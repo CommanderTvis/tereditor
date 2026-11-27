@@ -24,7 +24,7 @@ return Guard(() =>
     if (!OperatingSystem.IsWindows())
         return Run(Dotnet, ["run", "--project", "src/Tereditor.UI", "-c", configuration, "--", .. args]);
     Check(Dotnet, ["build", "src/Tereditor.UI", "-c", configuration]);
-    var info = new ProcessStartInfo(At("src", "Tereditor.UI", "bin", configuration, "net10.0", "Tereditor.UI.exe")) { UseShellExecute = false };
+    var info = new ProcessStartInfo(At("src", "Tereditor.UI", "bin", configuration, "net11.0", "Tereditor.UI.exe")) { UseShellExecute = false };
     foreach (var argument in args) info.ArgumentList.Add(argument);
     Process.Start(info);
     return 0;

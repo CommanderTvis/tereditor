@@ -204,8 +204,10 @@ internal static class WorkspaceSwitchProfile
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
-            // The synchronous part of an awaited call runs inside the switch's own state machine.
-            var fromSwitch = new StackTrace().GetFrames().Any(frame => frame.GetMethod()?.DeclaringType?.Name.Contains("OpenWorkspaceAsync", StringComparison.Ordinal) == true);
+            // The synchronous part of an awaited call runs inside the switch: its own frame (runtime async), or a lambda's or
+            // state machine's, which carries the name on the method or on its type.
+            var fromSwitch = new StackTrace().GetFrames().Any(frame => frame.GetMethod() is { } running
+                && (running.Name + running.DeclaringType?.Name).Contains("OpenWorkspaceAsync", StringComparison.Ordinal));
             log.Add(method!.Name.Replace("Async", ""), fromSwitch);
             try { return method.Invoke(inner, args); }
             catch (TargetInvocationException error) when (error.InnerException is not null)

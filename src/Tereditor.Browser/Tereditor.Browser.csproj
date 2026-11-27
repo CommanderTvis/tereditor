@@ -3,7 +3,7 @@
     <!-- Not locked: the browser-wasm restore resolves WebAssembly runtime and workload packs (wasm-tools) that vary with the installed workload manifest, so a lock cannot be reproduced from nuget.org alone. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <RuntimeIdentifiers></RuntimeIdentifiers>
-    <TargetFramework>net10.0-browser</TargetFramework>
+    <TargetFramework>net11.0-browser</TargetFramework>
     <OutputType>Exe</OutputType>
     <AssemblyName>Tereditor.UI</AssemblyName>
     <RootNamespace>Tereditor.UI</RootNamespace>
@@ -31,7 +31,7 @@
     <WasmGenerateAppBundle>true</WasmGenerateAppBundle>
     <WasmMainJSPath>wwwroot/main.js</WasmMainJSPath>
     <WasmMainHTMLPath>wwwroot/index.html</WasmMainHTMLPath>
-    <WasmAppDir>$(MSBuildProjectDirectory)/bin/$(Configuration)/net10.0-browser/AppBundle</WasmAppDir>
+    <WasmAppDir>$(MSBuildProjectDirectory)/bin/$(Configuration)/net11.0-browser/AppBundle</WasmAppDir>
     <WasmNativeDebugSymbols Condition="'$(Configuration)' == 'Release'">false</WasmNativeDebugSymbols>
     <!-- Release has no browser debugger: the native runtime omits the debugger component and the boot config lists no .pdb files (Chromium and Firefox download them at start otherwise). -->
     <WasmDebugLevel Condition="'$(Configuration)' == 'Release'">0</WasmDebugLevel>

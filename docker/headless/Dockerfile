@@ -13,6 +13,8 @@
 # new digest of its tag (`docker buildx imagetools inspect <image>:<tag>`) and replace the digest; the headless check fails
 # on a base image without one.
 
+# This stage supplies an Ubuntu noble userland; the SDK that builds is the one scripts/mise installs from the checkout's pin.
+# It stays on noble because .NET 11 publishes no noble image and a binary linked on a newer Ubuntu may not run on the noble base.
 FROM mcr.microsoft.com/dotnet/sdk:10.0.403@sha256:212fe4cb74627d5adf9817a4088906ae3edff1bd853bb27565d4b46731efe61e AS publish
 ARG TARGETARCH
 WORKDIR /src

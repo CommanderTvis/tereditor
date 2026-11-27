@@ -1,5 +1,5 @@
 // Prints the ManagedRuntimes pin entries for .NET SDK versions, after checking the publisher's SHA-512.
-// Run from the checkout root: dotnet run --file scripts/pin-dotnet-sdk.cs -- 10.0.401 10.0.403 [--rids linux-x64 linux-arm64 osx-arm64 osx-x64 win-x64]
+// Run from the checkout root: dotnet run --file scripts/pin-dotnet-sdk.cs -- 10.0.404 11.0.100 [--rids linux-x64 linux-arm64 osx-arm64 osx-x64 win-x64]
 //
 // For each SDK version and platform it reads the official release metadata, downloads the archive, requires the
 // publisher's SHA-512 to match, and prints a C# entry with our own SHA-256 (the value the host verifies before
@@ -58,7 +58,7 @@ try
             {
                 var name = file.GetProperty("name").GetString()!;
                 if (file.GetProperty("rid").GetString() == rid && name.StartsWith("dotnet-sdk-", StringComparison.Ordinal)
-                    && (name.EndsWith(".tar.gz", StringComparison.Ordinal) || name.EndsWith(".zip", StringComparison.Ordinal))) { entry = file; break; }
+                    && name.EndsWith(rid.StartsWith("win-", StringComparison.Ordinal) ? ".zip" : ".tar.gz", StringComparison.Ordinal)) { entry = file; break; }
             }
             if (entry is null) throw new Fail($"{version} has no SDK archive for {rid}");
             var url = entry.Value.GetProperty("url").GetString()!;

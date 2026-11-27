@@ -30,10 +30,10 @@ any macOS or Linux host and links `libGhosttyAvaloniaVt.so` (stripped, exporting
 `GhosttySkiaView` is supported there, with the Avalonia clipboard callback as on Windows.
 
 Copy this directory into an Avalonia application and add a project reference to
-`Ghostty.Avalonia.csproj`. It supplies .NET 10 settings and default dependency
+`Ghostty.Avalonia.csproj`. It supplies .NET 11 settings and default dependency
 versions when the application does not use central package management. With
-central package management, add Avalonia 12.1.6, Avalonia.Skia 12.1.6,
-SkiaSharp 4.148.0 and HarfBuzzSharp 14.2.1.301 to the application's package versions.
+central package management, add Avalonia 12.2.0, Avalonia.Skia 12.2.0,
+SkiaSharp 4.156.3 and HarfBuzzSharp 14.4.0.103 to the application's package versions.
 
 Build on macOS with Xcode command line tools, Git and curl. The script downloads pinned Ghostty
 sources and Zig toolchains into a machine-wide cache (`$TEREDITOR_CACHE_DIR/ghostty-avalonia`, default

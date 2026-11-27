@@ -15,5 +15,5 @@ return Guard(() =>
     var configuration = Env("TEREDITOR_CONFIGURATION") ?? (OperatingSystem.IsWindows() ? "Debug" : "Release");
     Check(Dotnet, ["build", "src/Tereditor.Host.Remote", "-c", configuration]);
     Check(Dotnet, ["run", "--file", "scripts/host-link.cs"]);
-    return Run(Dotnet, [At("src", "Tereditor.Host.Remote", "bin", configuration, "net10.0", "Tereditor.Host.Remote.dll"), .. args]);
+    return Run(Dotnet, [At("src", "Tereditor.Host.Remote", "bin", configuration, "net11.0", "Tereditor.Host.Remote.dll"), .. args]);
 });

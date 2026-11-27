@@ -32,7 +32,7 @@ internal static class WorkspaceCreateStallChecks
         }
         // TEREDITOR_CREATE_STALL_LSP (server ids, comma-separated) also starts language servers, as agents ask; the C# fixture gives csharp a project.
         var servers = Environment.GetEnvironmentVariable("TEREDITOR_CREATE_STALL_LSP")?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        if (servers.Length > 0) File.WriteAllText(Path.Combine(app.Root, "Probe.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>\n");
+        if (servers.Length > 0) File.WriteAllText(Path.Combine(app.Root, "Probe.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>\n");
         if (servers.Length > 0) File.WriteAllText(Path.Combine(app.Root, "Probe.cs"), "class Probe { }\n");
         Tereditor.Checks.E2E.IsolatedGit.Run(app.Root, "init", "-b", "main");
         Tereditor.Checks.E2E.IsolatedGit.Run(app.Root, "add", "-A");

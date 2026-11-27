@@ -146,7 +146,7 @@ internal sealed class BrowserWindow : IWindowImpl
     public WindowTransparencyLevel TransparencyLevel => WindowTransparencyLevel.Transparent;
     public AcrylicPlatformCompensationLevels AcrylicCompensationLevels => surface.AcrylicCompensationLevels;
     public Action<RawInputEventArgs>? Input { get => surface.Input; set => surface.Input = value; }
-    public Action<Rect>? Paint { get => surface.Paint; set => surface.Paint = value; }
+    public Action<ITopLevelImpl.PaintOptions?>? Paint { get => surface.Paint; set => surface.Paint = value; }
     public Action<Size, WindowResizeReason>? Resized
     {
         get => resized;

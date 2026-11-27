@@ -227,7 +227,7 @@ internal static partial class LanguageFreshnessChecks
             foreach (var file in known.Where(File.Exists).Order(StringComparer.Ordinal))
             {
                 var lines = File.ReadAllLines(file);
-                var project = Path.GetDirectoryName(file) == root ? "Freshness (net10.0)" : "Other (net10.0)";
+                var project = Path.GetDirectoryName(file) == root ? "Freshness (net11.0)" : "Other (net11.0)";
                 for (var line = 0; line < lines.Length; line++)
                 {
                     var type = TypeDeclaration().Match(lines[line]);

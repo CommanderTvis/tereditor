@@ -26,7 +26,7 @@ for (var i = 1; i <= (kind == "attribution" ? 1 : 3); i++)
 {
     if (!Power().Contains("'AC Power'")) throw new InvalidOperationException("AC power required");
     var output = Path.Combine(batch, i.ToString());
-    var info = new ProcessStartInfo(Path.GetFullPath($"benchmarks/ghostty/{kind}/bin/Release/net10.0/{executables[kind]}")) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+    var info = new ProcessStartInfo(Path.GetFullPath($"benchmarks/ghostty/{kind}/bin/Release/net11.0/{executables[kind]}")) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
     info.ArgumentList.Add(mode);
     info.ArgumentList.Add(output);
     info.Environment["DOTNET_ROOT"] = dotnetRoot;

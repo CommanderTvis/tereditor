@@ -53,7 +53,7 @@ public abstract class FdTransport : IDisposable
             // The handle was inherited, so it is still inheritable: a process the runner starts must not hold the channel.
             if (!Windows.SetHandleInformation(handle, Windows.HandleFlagInherit, 0))
                 throw new IOException("Could not keep the plugin channel from being inherited: " + Marshal.GetLastPInvokeError());
-            var pipe = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, handle);
+            var pipe = new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, handle);
             return new StreamFdTransport(pipe, export: null, adopt: true);
         }
         // Descriptor 3 was inherited without close-on-exec; a process the runner starts must not hold the channel.
@@ -413,6 +413,6 @@ internal static class WindowsPipe
         var handle = client.DangerousGetHandle();
         client.SetHandleAsInvalid();
         return (new NamedPipeServerStream(PipeDirection.InOut, isAsync: true, isConnected: true, server),
-            new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, isConnected: true, new SafePipeHandle(handle, true)));
+            new NamedPipeClientStream(PipeDirection.InOut, isAsync: true, new SafePipeHandle(handle, true)));
     }
 }

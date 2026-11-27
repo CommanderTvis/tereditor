@@ -18,7 +18,7 @@ return Guard(() =>
         Check("clang", ["-dynamiclib", "-O2", "-Wall", "-Wextra", "-Werror", "tests/Tereditor.Checks/Native/FSEventsProbe.c", "-framework", "CoreServices", "-o", probe]);
         var work = Path.Combine(scratch, "work");
         Directory.CreateDirectory(work);
-        return Run(Dotnet, [At("tests", "Tereditor.Checks", "bin", "Release", "net10.0", "Tereditor.Checks.dll"), "--native-fsevents"], work,
+        return Run(Dotnet, [At("tests", "Tereditor.Checks", "bin", "Release", "net11.0", "Tereditor.Checks.dll"), "--native-fsevents"], work,
             new Dictionary<string, string> { ["DYLD_INSERT_LIBRARIES"] = probe, ["TEREDITOR_FSEVENTS_PROBE"] = probe });
     }
     finally

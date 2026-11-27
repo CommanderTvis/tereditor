@@ -618,8 +618,8 @@ internal static class LanguageChecks
         var root = Path.Combine(fixture, "real-csharp"); Directory.CreateDirectory(root);
         Directory.CreateDirectory(Path.Combine(root, "Library")); Directory.CreateDirectory(Path.Combine(root, "Consumer"));
         await File.WriteAllTextAsync(Path.Combine(root, "Fixture.slnx"), "<Solution><Project Path=\"Library/Library.csproj\" /><Project Path=\"Consumer/Consumer.csproj\" /></Solution>");
-        await File.WriteAllTextAsync(Path.Combine(root, "Library", "Library.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
-        await File.WriteAllTextAsync(Path.Combine(root, "Consumer", "Consumer.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"../Library/Library.csproj\" /></ItemGroup></Project>");
+        await File.WriteAllTextAsync(Path.Combine(root, "Library", "Library.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
+        await File.WriteAllTextAsync(Path.Combine(root, "Consumer", "Consumer.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include=\"../Library/Library.csproj\" /></ItemGroup></Project>");
         const string declaration = "namespace Sample; public sealed class Widget { public int Value => 42; }\n";
         await File.WriteAllTextAsync(Path.Combine(root, "Library", "Widget.cs"), declaration);
         await File.WriteAllTextAsync(Path.Combine(root, "Consumer", "Usage.cs"), "namespace Consumer; public static class Usage { public static int Read() => new Sample.Widget().Value; }\n");

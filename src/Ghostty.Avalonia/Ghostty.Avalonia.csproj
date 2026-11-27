@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -17,10 +17,10 @@
     <Content Include="licenses/RoyalTerminal-MIT.txt" Link="licenses/RoyalTerminal-MIT.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup Condition="'$(ManagePackageVersionsCentrally)' != 'true'">
-    <PackageReference Update="Avalonia" Version="12.1.6" />
-    <PackageReference Update="Avalonia.Skia" Version="12.1.6" />
-    <PackageReference Update="SkiaSharp" Version="4.148.0" />
-    <PackageReference Update="HarfBuzzSharp" Version="14.2.1.301" />
+    <PackageReference Update="Avalonia" Version="12.2.0" />
+    <PackageReference Update="Avalonia.Skia" Version="12.2.0" />
+    <PackageReference Update="SkiaSharp" Version="4.156.3" />
+    <PackageReference Update="HarfBuzzSharp" Version="14.4.0.103" />
   </ItemGroup>
   <ItemGroup>
     <GhosttyNativeSource Include="$(MSBuildProjectDirectory)/Native/*" Exclude="$(MSBuildProjectDirectory)/Native/terminal-check.m;$(MSBuildProjectDirectory)/Native/Wasm.patch" />

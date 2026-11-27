@@ -17,7 +17,7 @@ not PASS. Nonzero exit status means at least one selected case failed or was blo
 Set `TEREDITOR_ROOT` to the absolute project directory, `TEREDITOR_STATE_DIR` to an
 isolated persistent directory, `TEREDITOR_TOKEN` to a private random value,
 `TEREDITOR_BIND=127.0.0.1`, `TEREDITOR_PORT=54124`, and `TEREDITOR_HEADLESS_MCP=1`.
-Run `dotnet src/Tereditor.Host.Remote/bin/Release/net10.0/Tereditor.Host.Remote.dll`.
+Run `dotnet src/Tereditor.Host.Remote/bin/Release/net11.0/Tereditor.Host.Remote.dll`.
 POST JSON-RPC MCP requests to `http://127.0.0.1:54124/mcp` with
 `Authorization: Bearer <token>`. `initialize`, `tools/list`, and `tools/call` use the
 same three language tools as agent terminals. The root is the default workspace;

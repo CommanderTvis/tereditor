@@ -208,7 +208,7 @@ internal sealed class RemoteTopLevel : IWindowImpl, IPopupImpl, IFramebufferPlat
     public double DesktopScaling => RenderScaling;
     public IPlatformRenderSurface[] Surfaces { get; }
     public Action<RawInputEventArgs>? Input { get; set; }
-    public Action<Rect>? Paint { get; set; }
+    public Action<ITopLevelImpl.PaintOptions?>? Paint { get; set; }
     public Action<Size, WindowResizeReason>? Resized { get; set; }
     public Action<double>? ScalingChanged { get; set; }
     public Compositor Compositor => RemotePlatform.Compositor;

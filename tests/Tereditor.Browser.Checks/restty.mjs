@@ -12,7 +12,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= cacheDir('playwright');
 const { chromium } = await import('../../src/Tereditor.Browser/node_modules/playwright/index.mjs');
 const scratch = path.join(root, process.argv.includes('--hover') ? '.bench/terminal-hover/checks' : process.argv.includes('--wheel') ? '.bench/terminal-wheel/checks' : process.argv.includes('--file-drop') ? '.bench/file-drop/browser' : process.argv.includes('--settings') ? '.bench/settings-flicker/checks' : '.bench/restty-default/checks');
 const fixture = path.join(scratch, 'fixture');
-const bundle = path.resolve(process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net10.0-browser/AppBundle'));
+const bundle = path.resolve(process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle'));
 const token = randomUUID();
 const profile = process.argv.includes('--profile');
 let host, browser, browserServer;
@@ -38,7 +38,7 @@ try {
   const server = net.createServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const port = server.address().port; await new Promise(resolve => server.close(resolve));
   const address = `http://127.0.0.1:${port}`;
-  host = spawn(process.env.DOTNET ?? 'dotnet', [path.join(root, 'src/Tereditor.Host.Remote/bin/Release/net10.0/Tereditor.Host.Remote.dll')], {
+  host = spawn(process.env.DOTNET ?? 'dotnet', [path.join(root, 'src/Tereditor.Host.Remote/bin/Release/net11.0/Tereditor.Host.Remote.dll')], {
     cwd: fixture, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, NO_COLOR: '', DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE: 'false',
       TEREDITOR_ROOT: fixture, TEREDITOR_STATE_DIR: path.join(scratch, 'state'), TEREDITOR_TOKEN: token, TEREDITOR_PORT: String(port),
       TEREDITOR_BROWSER_ROOT: bundle }

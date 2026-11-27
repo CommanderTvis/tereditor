@@ -29,7 +29,8 @@ internal static class NativeEditorFindChecks
         }
         public override void OnFrameworkInitializationCompleted()
         {
-            var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
+            if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+                throw new InvalidOperationException("The native check needs a desktop lifetime.");
             var window = new Window { Title = Title, Width = 1000, Height = 650 };
             NativeMenu.SetMenu(window, Tereditor.UI.ApplicationMenu.Build(window, null!));
             desktop.MainWindow = window;

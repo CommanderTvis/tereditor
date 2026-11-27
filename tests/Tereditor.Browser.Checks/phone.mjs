@@ -32,9 +32,9 @@ try {
   const server = net.createServer(); server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const port = server.address().port; await new Promise(resolve => server.close(resolve));
   const address = `http://127.0.0.1:${port}`;
-  host = spawn(process.env.DOTNET ?? 'dotnet', [path.join(root, 'src/Tereditor.Host.Remote/bin/Release/net10.0/Tereditor.Host.Remote.dll')], {
+  host = spawn(process.env.DOTNET ?? 'dotnet', [path.join(root, 'src/Tereditor.Host.Remote/bin/Release/net11.0/Tereditor.Host.Remote.dll')], {
     cwd: fixture, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TEREDITOR_ROOT: fixture, TEREDITOR_STATE_DIR: path.join(scratch, 'state'),
-      TEREDITOR_TOKEN: token, TEREDITOR_PORT: String(port), TEREDITOR_BROWSER_ROOT: path.join(root, 'src/Tereditor.Browser/bin/Release/net10.0-browser/AppBundle') }
+      TEREDITOR_TOKEN: token, TEREDITOR_PORT: String(port), TEREDITOR_BROWSER_ROOT: path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle') }
   });
   let hostErrors = ''; host.stderr.on('data', bytes => { hostErrors += bytes; });
   await until(async () => { try { return (await fetch(address)).ok; } catch { if (host.exitCode !== null) throw new Error(hostErrors); return false; } }, Boolean, 'Host did not start');

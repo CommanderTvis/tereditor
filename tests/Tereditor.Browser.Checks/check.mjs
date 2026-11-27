@@ -72,10 +72,10 @@ try {
   await fs.writeFile(path.join(outsider, 'assets/icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"/>');
   const browserPort = await port();
   const address = `http://127.0.0.1:${browserPort}`;
-  host = spawn(process.env.DOTNET ?? 'dotnet', ['src/Tereditor.Host.Remote/bin/Release/net10.0/Tereditor.Host.Remote.dll'], {
+  host = spawn(process.env.DOTNET ?? 'dotnet', ['src/Tereditor.Host.Remote/bin/Release/net11.0/Tereditor.Host.Remote.dll'], {
     cwd: root, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TEREDITOR_ROOT: fixture, TEREDITOR_STATE_DIR: path.join(scratch, 'state'),
       TEREDITOR_TOKEN: token, TEREDITOR_PORT: String(browserPort),
-      TEREDITOR_BROWSER_ROOT: process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net10.0-browser/AppBundle'), Logging__LogLevel__Default: 'Warning' }
+      TEREDITOR_BROWSER_ROOT: process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle'), Logging__LogLevel__Default: 'Warning' }
   });
   let hostError = ''; host.stderr.on('data', data => { hostError += data; });
   await until(async () => { try { return await fetch(address); } catch { if (host.exitCode !== null) throw new Error(hostError); } }, response => response?.ok, 'Browser host did not start.');

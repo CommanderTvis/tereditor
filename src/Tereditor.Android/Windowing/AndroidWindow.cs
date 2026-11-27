@@ -87,7 +87,7 @@ internal sealed class AndroidWindow : IWindowImpl
     public WindowTransparencyLevel TransparencyLevel { get; private set; } = WindowTransparencyLevel.None;
     public AcrylicPlatformCompensationLevels AcrylicCompensationLevels => surface.AcrylicCompensationLevels;
     public Action<RawInputEventArgs>? Input { get => surface.Input; set => surface.Input = value; }
-    public Action<Rect>? Paint { get => surface.Paint; set => surface.Paint = value; }
+    public Action<ITopLevelImpl.PaintOptions?>? Paint { get => surface.Paint; set => surface.Paint = value; }
     public Action<Size, WindowResizeReason>? Resized { get => surface.Resized; set => surface.Resized = value; }
     public Action<double>? ScalingChanged { get => surface.ScalingChanged; set => surface.ScalingChanged = value; }
     public Action<WindowTransparencyLevel>? TransparencyLevelChanged { get; set; }

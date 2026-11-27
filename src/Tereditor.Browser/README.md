@@ -13,7 +13,7 @@ draw cadence separately from the benchmark's output FPS under `artifacts/termina
 
 Build with `scripts/mise run browser build`. The script installs the checkout-local .NET WebAssembly workload;
 native sources, caches and built libraries stay in the machine-wide `$TEREDITOR_CACHE_DIR/wasm-native`, copied into `obj/wasm-native`. Node and pnpm come from `mise.browser.toml`; JavaScript dependencies are pinned by `pnpm-lock.yaml` and PDFium by checksum there, and both are inputs of the asset-staging target. The deployable
-files are in `src/Tereditor.Browser/bin/Release/net10.0-browser/AppBundle`.
+files are in `src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle`.
 
 To serve it with a standalone host:
 

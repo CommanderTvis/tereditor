@@ -50,7 +50,7 @@ return Guard(() =>
             Dotnet_("build", "src/Tereditor.Browser", "-c", configuration, "-m:2");
             Dotnet_("build", "src/Tereditor.Host.Remote", "-c", configuration, "-m:2");
             Environment.SetEnvironmentVariable("TEREDITOR_PORT", Env("TEREDITOR_PORT") ?? "54123");
-            Environment.SetEnvironmentVariable("TEREDITOR_BROWSER_ROOT", At("src", "Tereditor.Browser", "bin", configuration, "net10.0-browser", "AppBundle"));
+            Environment.SetEnvironmentVariable("TEREDITOR_BROWSER_ROOT", At("src", "Tereditor.Browser", "bin", configuration, "net11.0-browser", "AppBundle"));
             return Run(Dotnet, ["run", "--no-build", "--project", "src/Tereditor.Host.Remote", "-c", configuration]);
         default:
             throw new TaskFailure("Usage: scripts/mise run browser [build|run|publish|check]");

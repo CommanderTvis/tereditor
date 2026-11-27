@@ -12,7 +12,7 @@ import { cacheDir } from '../../scripts/cache-dir.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= cacheDir('playwright');
 const { chromium } = await import('../../src/Tereditor.Browser/node_modules/playwright/index.mjs');
-const bundle = path.join(root, 'src/Tereditor.Browser/bin/Release/net10.0-browser/AppBundle');
+const bundle = path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.ttf': 'font/ttf', '.woff2': 'font/woff2' };
 const server = http.createServer(async (request, response) => {
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');

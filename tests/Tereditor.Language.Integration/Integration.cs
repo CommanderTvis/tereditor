@@ -13,7 +13,7 @@ using System.Text.RegularExpressions;
 static class Suite
 {
     /// <summary>The Release host every script launches; build it first.</summary>
-    public static readonly string HostAssembly = Path.Combine(Tasks.Root, "src", "Tereditor.Host.Remote", "bin", "Release", "net10.0", "Tereditor.Host.Remote.dll");
+    public static readonly string HostAssembly = Path.Combine(Tasks.Root, "src", "Tereditor.Host.Remote", "bin", "Release", "net11.0", "Tereditor.Host.Remote.dll");
 
     public static readonly JsonSerializerOptions Compact = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     public static readonly JsonSerializerOptions Indented = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, WriteIndented = true, NewLine = "\n" };

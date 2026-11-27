@@ -15,28 +15,28 @@ lockfile = true
 zig = "0.17.1"
 
 # The .NET SDK (global.json must name the same version). mise's core dotnet backend records no URL or checksum, so the
-# archives come from Microsoft's release metadata (builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json,
+# archives come from Microsoft's release metadata (builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json,
 # which lists SHA-512; the SHA-256 below was computed from archives matching it).
 [tools."http:dotnet"]
-version = "10.0.403"
+version = "11.0.100"
 [tools."http:dotnet".platforms.macos-arm64]
-url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-osx-arm64.tar.gz"
-checksum = "sha256:826d7ff91fa83b16bccd7edd7822581fe32b5228a4501aabe61d864168129d73"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-osx-arm64.tar.gz"
+checksum = "sha256:a2e6635ffec544e9a7a98bde44d75bfbc71b2c19b33c3c088774ef2498edf380"
 [tools."http:dotnet".platforms.macos-x64]
-url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-osx-x64.tar.gz"
-checksum = "sha256:cccca37f1ce3a69f99982b80c9546019d149dd2ad26c4ecc01b3b3ab87abeb0e"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-osx-x64.tar.gz"
+checksum = "sha256:7e2adb537cf3259e75261c6a2f45e4aeb461e4974573ae8ffb7b1b70f0e652f1"
 [tools."http:dotnet".platforms.linux-x64]
-url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-linux-x64.tar.gz"
-checksum = "sha256:cd7224fe8e8ba57c15f1601439ff8785a1a72b54ae5c89dd5302a32dcfbddf18"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-linux-x64.tar.gz"
+checksum = "sha256:6fdb8822f47ccdba28f507dcd5d92e632d5b99cd27908d6838f0cc575be33baf"
 [tools."http:dotnet".platforms.linux-arm64]
-url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-linux-arm64.tar.gz"
-checksum = "sha256:21fe1a0963984206bfaeb19968da07e7a61d30c9bc4621b7372a762a30c88679"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-linux-arm64.tar.gz"
+checksum = "sha256:699951697c76af6ba714fbbe9b45372d1f189d00f303a67ba2e90d53acf630b2"
 [tools."http:dotnet".platforms.windows-x64]
-url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-win-x64.zip"
-checksum = "sha256:f398979a9cac2dba760771c4e01f16e431dcd6bcfb2213e3e8f5b3d354095cc0"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-win-x64.zip"
+checksum = "sha256:ae800f1fa1a6428e0d7c740bb745d9414f15334118c51e246dab9850b738fadd"
 [tools."http:dotnet".platforms.windows-arm64]
-url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-win-arm64.zip"
-checksum = "sha256:c8d5a6714ae9561c2c41f00325a8f9b34f80f520263059921a36a141cddf2ca8"
+url = "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-win-arm64.zip"
+checksum = "sha256:f9a271f91ea25a65f7eb742269b0881f657ff35b2b485016d27e2cc7b27c1969"
 
 # mise's core Zig has no Windows ARM64 build, so the Windows natives use this archive on both architectures.
 [tools."http:zig-windows"]

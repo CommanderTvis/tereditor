@@ -11,7 +11,7 @@
 using static Tasks;
 
 // The SDK packages the build needs. platform-tools has no versioned path, so sdkmanager installs its latest release.
-string[] packages = ["platforms;android-36", "build-tools;36.0.0", "platform-tools"];
+string[] packages = ["platforms;android-37", "build-tools;37.0.0", "platform-tools"];
 // sdkmanager records an accepted licence as the SHA-1 of its text in licenses/<name>. The user has accepted the Android
 // Software Development Kit License Agreement, which all three packages require, so the task writes its hash and
 // sdkmanager installs without asking. Google changes the hash when it changes the text; then sdkmanager asks again.
@@ -63,7 +63,7 @@ return Guard(() =>
     {
         Build("-c", "Release");
         Directory.CreateDirectory("artifacts/android");
-        File.Copy("src/Tereditor.Android/bin/Release/net10.0-android/dev.thinkrail.tereditor-Signed.apk", apk, true);
+        File.Copy("src/Tereditor.Android/bin/Release/net11.0-android/dev.thinkrail.tereditor-Signed.apk", apk, true);
         Console.WriteLine(apk);
     }
 

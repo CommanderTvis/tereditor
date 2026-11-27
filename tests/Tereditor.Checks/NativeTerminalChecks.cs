@@ -49,7 +49,8 @@ internal static class NativeTerminalChecks
             .With(new AvaloniaNativePlatformOptions { RenderingMode = [AvaloniaNativeRenderingMode.Metal] }).AfterSetup(_ =>
             Dispatcher.UIThread.Post(async () =>
             {
-                var desktop = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
+                if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+                    throw new InvalidOperationException("The native check needs a desktop lifetime.");
                 // Keyboard encoding depends on the layout, and Ghostty reloads it asynchronously; use U.S. for the whole
                 // run rather than switching mid-check, and give the user's layout back at the end.
                 var previousLayout = Native.SelectLayout("com.apple.keylayout.US");

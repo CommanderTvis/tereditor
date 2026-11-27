@@ -88,7 +88,8 @@ internal static class NativeTextureChecks
         }
         public override void OnFrameworkInitializationCompleted()
         {
-            var desktop = (IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
+            if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+                throw new InvalidOperationException("The native check needs a desktop lifetime.");
             var window = new Window { Title = Title, Width = 640, Height = 360, WindowDecorations = WindowDecorations.None };
             desktop.MainWindow = window;
             Dispatcher.UIThread.Post(async () =>

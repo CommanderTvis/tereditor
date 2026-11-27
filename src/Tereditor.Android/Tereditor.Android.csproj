@@ -6,7 +6,7 @@
   <PropertyGroup>
     <!-- Not locked: the android restore resolves workload packs and per-RID Android runtime packs from the installed workload manifest, outside nuget.org's lockable graph. -->
     <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
-    <TargetFramework>net10.0-android</TargetFramework>
+    <TargetFramework>net11.0-android</TargetFramework>
     <OutputType>Exe</OutputType>
     <AssemblyName>Tereditor.UI</AssemblyName>
     <RootNamespace>Tereditor.UI</RootNamespace>
@@ -22,8 +22,6 @@
     <UseNativeHttpHandler>false</UseNativeHttpHandler>
     <!-- Native marshal stubs are not generated for this assembly's Java peers; they register at run time instead. -->
     <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
-    <!-- The solution builds untrimmed (Directory.Build.props), and Android compiles ahead of time only what it trims. -->
-    <RunAOTCompilation>false</RunAOTCompilation>
     <UiSources>../Tereditor.UI/</UiSources>
     <!-- The shared sources keep their desktop-only paths (the terminal relay child), which Android never reaches. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
