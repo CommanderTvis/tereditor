@@ -11,7 +11,7 @@
 using static Tasks;
 
 // The SDK packages the build needs. platform-tools has no versioned path, so sdkmanager installs its latest release.
-string[] packages = ["platforms;android-37", "build-tools;37.0.0", "platform-tools"];
+string[] packages = ["platforms;android-37.0", "build-tools;37.0.0", "platform-tools"];
 // sdkmanager records an accepted licence as the SHA-1 of its text in licenses/<name>. The user has accepted the Android
 // Software Development Kit License Agreement, which all three packages require, so the task writes its hash and
 // sdkmanager installs without asking. Google changes the hash when it changes the text; then sdkmanager asks again.

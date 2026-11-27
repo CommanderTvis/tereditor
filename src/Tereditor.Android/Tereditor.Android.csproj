@@ -20,6 +20,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Remote calls use the managed WebSocket/HTTP stack on every platform. -->
     <UseNativeHttpHandler>false</UseNativeHttpHandler>
+    <!-- CoreCLR, which .NET 11 runs Android on, precompiles (ReadyToRun) only a trimmed app, and tereditor is not trimmed. -->
+    <PublishReadyToRun>false</PublishReadyToRun>
     <!-- Native marshal stubs are not generated for this assembly's Java peers; they register at run time instead. -->
     <AndroidEnableMarshalMethods>false</AndroidEnableMarshalMethods>
     <UiSources>../Tereditor.UI/</UiSources>
