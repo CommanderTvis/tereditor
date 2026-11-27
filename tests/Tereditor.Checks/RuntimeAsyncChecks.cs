@@ -30,8 +30,9 @@ internal static class RuntimeAsyncChecks
         Require(offenders.Count == 0, $"{offenders.Count} Task methods compiled to state machines instead of runtime async:\n" + string.Join('\n', offenders.Take(30)));
         foreach (var name in new[] { "Tereditor.Host.Core.dll", "Tereditor.UI.dll", "Tereditor.PluginRunner.dll", "Tereditor.Checks.dll" })
             Require(assemblies.Any(file => Path.GetFileName(file) == name && Read(file).Flagged > 0), name + " is missing or has no runtime-async method.");
-        // The runtime that runs the checks must take them the same way: a flagged method runs and its frames carry its own name.
-        Require((Probe().GetAwaiter().GetResult() & MethodImplAttributes.Async) != 0, "The running method is not runtime async.");
+        // The runtime that runs the checks must take them: a flagged method runs. On the pool, since the gate's UI checks
+        // leave a dispatcher context on this thread, which a blocked thread never pumps.
+        Require((Task.Run(Probe).GetAwaiter().GetResult() & MethodImplAttributes.Async) != 0, "The running method is not runtime async.");
         Console.WriteLine($"PASS runtime async: {total} methods in {assemblies.Length} assemblies, no Task state machine");
     }
 
