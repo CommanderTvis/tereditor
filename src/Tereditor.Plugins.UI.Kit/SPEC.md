@@ -69,6 +69,13 @@ as primary buttons: retain the manifest foreground when readable, otherwise use 
 black or white against both normal and hovered fills. Button factory labels and icons follow the
 control foreground. Disabled controls use the shared disabled colors.
 
+## Unreadable system fonts
+
+`ReadableSystemFonts` wraps Skia's font manager on Linux, in the app and in the plugin runner. Avalonia 12.2.0 throws
+out of text layout when fontconfig answers with a font that is not OpenType or TrueType
+([Avalonia#22972](https://github.com/AvaloniaUI/Avalonia/issues/22972)); the wrapper reports no match instead and logs
+it. Remove it with the first Avalonia release that carries the upstream fix. `--font-fallback` checks it.
+
 ## Menus filled before opening
 
 A native popup keeps the size it measured when it opened, so items added or changed afterwards are clipped.

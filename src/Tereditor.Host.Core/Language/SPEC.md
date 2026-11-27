@@ -236,8 +236,9 @@ mismatch, and a repeated install is a no-op. The cache root is the host's langua
 
 Pins are made with `scripts/pin-dotnet-sdk.cs <versions>`, which downloads each archive, requires the publisher's
 SHA-512 from the official release metadata to match, and prints the entries with our SHA-256, so a refresh is
-reviewable. Current .NET SDK pins (linux-x64, linux-arm64, osx-arm64, osx-x64, win-x64): 10.0.401 (this repository's
-`global.json`) and 10.0.403 (the latest 10.0 LTS SDK when pinned, 2026-10-25). A workspace's `global.json` picks the
+reviewable. Current .NET SDK pins (linux-x64, linux-arm64, osx-arm64, osx-x64, win-x64): 11.0.100 (this repository's
+`global.json`) and 10.0.404 (the latest 10.0 LTS SDK when pinned, 2026-11-27). A server built for an older runtime
+must roll forward to run on the newest pin; the C# server does. A workspace's `global.json` picks the
 pin by its `rollForward` policy; with none, the newest pin is used. When nothing fits, `Needs dotnet` names the version
 the project asks for and the versions that are pinned.
 

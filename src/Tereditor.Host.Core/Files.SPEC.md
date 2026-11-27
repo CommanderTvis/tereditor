@@ -184,7 +184,9 @@ A read of a file that is gone throws `FileNotFoundException` (a remote client ge
   stay intact, and conflict-checked saves prevent overwriting an agent's version on disk.
 - Watchers heal. A subscription or pre-warm that finds the root replaced by another directory (its
   creation time changed, the portable stand-in for upstream's inode) restarts the set in place, keeps
-  the subscribers and sends them a rescan. Watcher errors, including synchronous startup errors,
+  the subscribers and sends them a rescan. A watched root that is deleted or moved is an error that stops its watcher
+  (.NET 11): the set is looked for again with the same backoff, and a subscription or pre-warm that finds a folder
+  there restarts it at once. Watcher errors, including synchronous startup errors,
   defer recovery off the native callback stack. One pending retry per workspace backs off from 250 ms
   to 30 seconds; duplicate errors cannot multiply retries, and a stable 30 seconds resets the backoff.
   Retries preserve subscriptions and request a rescan, while last-unsubscribe, forgetting and pool

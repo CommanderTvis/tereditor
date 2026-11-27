@@ -32,7 +32,8 @@ is the connect screen, and the one page it replaces is Settings › Host.
 
 ## Composition
 
-`Tereditor.Android.csproj` targets `net10.0-android`, package id `dev.thinkrail.tereditor`, minimum Android 7.0
+`Tereditor.Android.csproj` targets `net11.0-android` (CoreCLR, API 37 SDK, no ReadyToRun since the app is not
+trimmed), package id `dev.thinkrail.tereditor`, minimum Android 7.0
 (API 24), ABIs `android-arm64` and `android-x64`. It is not in `Tereditor.slnx`, so desktop builds and CI need
 no Android workload.
 
@@ -181,7 +182,7 @@ Invariants:
 - One window fills the activity at a time. `ClientSession` closes the connect screen before it creates the
   workbench and the reverse on disconnect.
 
-The layer depends on Avalonia internals and is pinned to Avalonia 12.1.6. Any Avalonia version change must
+The layer depends on Avalonia internals and is pinned to Avalonia 12.2.0. Any Avalonia version change must
 recheck it:
 
 - Krafs.Publicizer exposes `TopLevelImpl`, its `InternalView`, `InvalidationAwareSurfaceView`, and

@@ -89,6 +89,14 @@ the editor before its layout pass. Kept fixtures upload as `checks-fixtures.tar.
 "subscription dropped" lines also fill the passing run. Checked on macOS: `--drawers`, `--pdf-preview`, seven gate
 cases and the format verify. Not verified: the full suite, Linux, the upload step on CI.
 
+## 2026-11-27 — .NET 11, Avalonia 12.2 and runtime async
+
+All heads retargeted; runtime async on every CoreCLR and NativeAOT build ([building](docs/develop/building.md)). The
+browser client does not build ([spec](src/Tereditor.Browser/SPEC.md#net-11-does-not-build)). Fixed: watchers after a
+deleted folder, unreadable Linux fallback fonts, rows shown twice in a list with a selection
+([kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md)). Checked on macOS arm64: build, format, merge lane, Android Release
+APK, NativeAOT headless and app packages. Not verified: Linux, Windows, an Android device, the running app, the container.
+
 ## 2026-11-28 — Metal underlines stay while the line is edited
 
 Ghostty's renderer now applies the Skia rule in the frame itself: `Native/line-links.zig` holds the known lines and the

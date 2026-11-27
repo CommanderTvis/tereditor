@@ -20,7 +20,7 @@ internal static class Program
         if (OperatingSystem.IsLinux()) builder.AfterPlatformServicesSetup(_ => Tereditor.Plugins.UI.Kit.ReadableSystemFonts.Install());
         // Avalonia's X11 backend ignores the extended client area unless it may draw the window frame itself. Allowing it is harmless
         // while a window asks for system decorations, so each window chooses at run time (WorkbenchWindow.ApplyLinuxChrome).
-        // The option is marked experimental in Avalonia 12.1; the desktop allowlist and the Window decorations setting contain that.
+        // The option is marked experimental in Avalonia 12.2; the desktop allowlist and the Window decorations setting contain that.
 #pragma warning disable AVALONIA_X11_CSD
         if (LinuxWindowChrome.Available) builder.With(new X11PlatformOptions { EnableDrawnDecorations = true });
 #pragma warning restore AVALONIA_X11_CSD

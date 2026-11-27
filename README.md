@@ -83,6 +83,7 @@ Headless tereditor runs inside a cloud session of Claude Code on <a href="https:
 ## Install
 
 Nightly builds are on the [releases page](https://github.com/CommanderTvis/tereditor/releases/tag/nightly).
+Intel and AMD computers need an x86-64-v2 processor (SSE4.2 and POPCNT).
 Every night also gets a dated release, such as [nightly-2026-11-15](https://github.com/CommanderTvis/tereditor/releases/tag/nightly-2026-11-15), whose links never change. Old days stay.
 
 - On macOS, download the disk image (not notarized) or use Homebrew through the

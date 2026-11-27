@@ -25,6 +25,44 @@ scripts/mise run native
 
 Publishes the desktop app as NativeAOT with `IlcInstructionSet=native` and `OptimizationPreference=Speed` into `artifacts/native` and runs it, on macOS from the bundle `artifacts/native/tereditor.app` so the Dock shows the app icon in the system's icon style (`--no-run` publishes only, `--print` shows the commands). The binary is tied to this machine's CPU and may not start on another one. The publish is slow compared with `mise run dev` and uses several GB of memory, and it does not go through `queue-heavy`; use it only for profiling or for daily use of an optimized build. Agents never run it.
 
+## .NET 11
+
+Every project targets .NET 11 (SDK 11.0.100, runtime 11.0.0). It is a standard-term release: support ends on
+2028-11-14, the date .NET 10 LTS ends too.
+
+- x64 builds need an x86-64-v2 CPU (SSE4.2 and POPCNT). Windows ARM64 needs the LSE instructions. Apple Silicon is
+  unaffected.
+- NativeAOT for `osx-x64` does not link on 11.0.0 ([dotnet/runtime#136007](https://github.com/dotnet/runtime/issues/136007));
+  no package ships it.
+- A macOS NativeAOT publish prints `dsymutil` warnings about the runtime pack's own libraries
+  ([dotnet/runtime#138018](https://github.com/dotnet/runtime/issues/138018)). They do not fail the build.
+- Android runs on CoreCLR. ReadyToRun needs a trimmed app, so the APK is compiled by the JIT on the device.
+- A watched folder that is deleted or moved now raises an error and stops its `FileSystemWatcher`. Host watchers
+  start again when the folder returns ([Files spec](../../src/Tereditor.Host.Core/Files.SPEC.md)).
+- The browser client does not build yet: see its [spec](../../src/Tereditor.Browser/SPEC.md).
+
+## Runtime async
+
+The runtime suspends and resumes `Task` and `ValueTask` methods itself (`Features=runtime-async=on`).
+`Directory.Build.targets` sets it for every build on CoreCLR or NativeAOT: desktop, hosts, plugin runner and plugins,
+checks, benchmarks, file-based scripts and Android, Debug and Release. `async void` methods and async iterators keep
+compiler state machines.
+
+- Browser WASM runs on Mono, which cannot execute these methods. That head and the libraries it references are built
+  with `TereditorMono`, into `bin/mono` and `obj/mono`.
+- A build fails when a CoreCLR project loses the feature or a Mono one gains it. The `runtime-async` check reads the
+  built assemblies for the method flag. The browser build verifies that its assemblies carry none.
+- Live stack traces name the method itself, not `MoveNext` on a generated type.
+- A continuation for a custom `SynchronizationContext` can take one extra thread-pool hop before `Post`
+  ([dotnet/runtime#137351](https://github.com/dotnet/runtime/issues/137351)), so the order of UI continuations can differ.
+- The 11.0.100 compiler does not report a `Span` or `ref struct` local used across `await` (CS4007), and the value is
+  lost ([dotnet/roslyn#86469](https://github.com/dotnet/roslyn/issues/86469)). Do not write one.
+- 11.0.0 has open or not yet released JIT fixes for these methods:
+  [#136000](https://github.com/dotnet/runtime/issues/136000) (a `ref struct` local with object fields, such as
+  `Lock.Scope`, kept across a suspension can corrupt the GC heap) and
+  [#137356](https://github.com/dotnet/runtime/issues/137356) (unoptimized code can lose a local across `await`).
+  Move to the first 11.0 patch that carries both.
+
 ## NativeAOT
 
 The desktop app, the remote host and headless tereditor are NativeAOT binaries; the checks and the plugin runner stay JIT. Packaging and its gate are in the [scripts spec](../../scripts/SPEC.md#nativeaot-packages).

@@ -8,6 +8,22 @@ parent: group-clients
 
 # Browser client
 
+## .NET 11: does not build
+
+The rest of this spec describes the client as it last built, on .NET 10 and Avalonia 12.1. On .NET 11 it compiles,
+compiles ahead of time and links (Mono, self-contained, Skia and HarfBuzz linked by the project, Onigwrap's newest
+WASM library, the workload's own Binaryen: the pinned Binaryen 131 did not finish on the linked module in an hour,
+the shipped 129 took 20 seconds). Two things stop it:
+
+- .NET 11 builds no app bundle for a project on the plain SDK, so `bin/.../AppBundle` is never written. The
+  project has to move to `Microsoft.NET.Sdk.WebAssembly` and its static web assets, with the compression, the
+  asset staging, the host's static files, the checks' paths and the Pages workflow following.
+- Avalonia 12.2 always uses its managed dispatcher when threads are on (`PreferManagedThreadDispatcher` does
+  nothing). Nothing runs that loop after `SetupBrowserAppAsync`, so the app would never process a dispatcher job.
+  This is read from the Avalonia source and not yet seen in a browser. Either threads go
+  (`WasmEnableThreads` off, after removing blocking waits such as `TabHost.Dispose`), or the UI moves to a thread
+  of its own as `StartBrowserAppAsync` does, with every `tereditor` script import marshaled to the page.
+
 The browser runs the same workbench as the desktop remote client. Feature parity is the contract: projects
 and workspaces, docking and windows, files and editable source, resource previews, Git and Review,
 terminal sharing and agent integrations, settings, and builtin plugin UI. External plugins are listed and

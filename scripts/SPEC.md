@@ -151,7 +151,7 @@ else.
   `windows-2025`, and `windows-11-arm`, whose Visual Studio has the ARM64 C++ tools. The zip still holds a `client`
   and a `host` payload.
 - Linux links with the system clang on the Ubuntu 22.04 runners, so the build host's glibc is the floor the packages promise:
-  2.35, the oldest glibc of the Ubuntu releases .NET 10 supports. The packaged gate fails any ELF file in a Linux payload
+  2.35, the oldest glibc of the Ubuntu releases .NET 11 supports. The packaged gate fails any ELF file in a Linux payload
   that needs a glibc symbol newer than 2.35. Measured once on linux-x64 with the pinned Zig against glibc 2.31: the app
   binary needed `GLIBC_2.29`, SkiaSharp `GLIBC_2.27`, the rest less.
 
@@ -184,9 +184,8 @@ What has run: the macOS remote host (RPC and its MCP tool list, locally and in t
 remote host and the linux-arm64 app's terminal relay in an Ubuntu 20.04 container (glibc 2.31). The desktop app's
 window under NativeAOT has not been started by any check; nothing in CI opens it. CI builds the Linux and Windows
 packages and runs their gates: Linux x64 and ARM64 and Windows x64 on every push, Windows ARM64 in the nightly.
-On the new SDK the browser client
-builds (Debug) with `Microsoft.NET.WebAssembly.Threading` pinned to the SDK's runtime (10.0.14, the version its
-WebAssembly workload installs); the Android build is first proven by the nightly.
+On .NET 11 the browser client does not build yet ([browser spec](../src/Tereditor.Browser/SPEC.md#net-11-does-not-build));
+the Android build is first proven by the nightly.
 
 ## Conformance gates
 

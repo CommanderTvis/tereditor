@@ -86,6 +86,9 @@ stdio for exactly one workspace. An agent such as Claude Code uses tereditor's l
 Built from `docker/headless/Dockerfile` by `.github/workflows/container.yml`, published as `ghcr.io/commandertvis/tereditor`.
 
 - Contents: the NativeAOT publish of this project (`NativeAot.props`: one native binary beside the `plugins` and `shell-integration` trees and the process-group helpers) on `dotnet/runtime-deps:10.0-noble-chiseled` (Microsoft's chiseled Ubuntu noble base: no shell, no package manager). The base adds no git, libicu, zlib or tzdata, so an Ubuntu noble stage supplies those files, git included, at the same paths.
+- Why still the .NET 10 tag: a NativeAOT binary carries its own runtime and the base only supplies OS libraries.
+  .NET 11 supports Ubuntu 24.04 but publishes base images for 26.04 only, and the 10.0 LTS image keeps being serviced.
+  The Dockerfile's publish stage stays on noble too, so a binary built there runs on the base.
 - Why this base: the native binary still loads libicu and libssl at run time, and the .NET SDK it installs for language servers needs those, libstdc++ and zlib. The base carries libssl and libstdc++; the noble stage supplies libicu and zlib. Globalization stays on ICU (the base sets invariant mode; the image turns it off).
 - Publish: always under `scripts/mise`, since Linux links with the host's clang, so Linux publishes run on a Linux host of their architecture (CI: Ubuntu 22.04).
 - User and paths: uid 1654 (the base's `app` user), `HOME=/cache/home`, `WORKDIR /workspace`, `VOLUME /cache`.
