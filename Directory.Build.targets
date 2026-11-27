@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Runtime async (.NET 11): the runtime suspends and resumes Task and ValueTask methods itself instead of running
+    compiler state machines. It is on for every build that runs on CoreCLR or NativeAOT. Mono cannot execute such
+    methods and Browser WASM runs on Mono, so that head and the libraries it references are compiled without it
+    (TereditorMono). Set here, after each project, so a project's own Features cannot drop it.
+    docs/develop/building.md, Runtime async.
+  -->
+  <PropertyGroup>
+    <TereditorRuntimeAsync Condition="'$(TereditorMono)' != 'true' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">true</TereditorRuntimeAsync>
+    <Features Condition="'$(TereditorRuntimeAsync)' == 'true'">$(Features);runtime-async=on</Features>
+  </PropertyGroup>
+  <Target Name="RequireRuntimeAsync" BeforeTargets="CoreCompile">
+    <Error Condition="'$(TereditorRuntimeAsync)' == 'true' and (!$(Features.Contains('runtime-async=on')) or '$(UseRuntimeAsync)' == 'false')"
+           Text="$(MSBuildProjectName) must compile with runtime async (Directory.Build.targets)." />
+    <Error Condition="('$(RuntimeIdentifier)' == 'browser-wasm' or '$(UseMonoRuntime)' == 'true') and ('$(TereditorMono)' != 'true' or $(Features.Contains('runtime-async=on')))"
+           Text="$(MSBuildProjectName) runs on Mono, which cannot execute runtime-async methods: set TereditorMono." />
+  </Target>
+</Project>

@@ -1242,6 +1242,11 @@ internal static class Program
             SpellingChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--runtime-async"]))
+        {
+            RuntimeAsyncChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--gc-settings"]))
         {
             GcSettingsChecks.Run(root);
@@ -1843,6 +1848,7 @@ internal static class Program
         Gate.Case("claude-chat-ui-transcript", () => { ClaudeChatUiChecks.RunTranscript(); ClaudeChatUiChecks.ResumeOfferDismiss(); ClaudeChatUiChecks.Launcher(root); });
         Gate.Case("claude-chat-ui-composer", ClaudeChatUiChecks.RunComposer);
         Gate.Case("claude-chat-ui-menus", () => { ClaudeChatUiChecks.PlusMenuAlignment(); ClaudeChatUiChecks.ActivityMark(); });
+        Gate.Case("runtime-async", RuntimeAsyncChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

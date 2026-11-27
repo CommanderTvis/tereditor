@@ -85,6 +85,7 @@ internal static partial class CiCoverageChecks
         ["--files-modes"] = Cases("files-modes-ui"),
         ["--frontmatter"] = Cases("MarkdownDocumentE2E"),
         ["--gc-settings"] = Cases("gc-settings"),
+        ["--runtime-async"] = Cases("runtime-async"),
         ["--spelling"] = Cases("spelling"),
         ["--ghostty-skia"] = Cases("GhosttySkiaChecks"),
         ["--git-host"] = Cases("git-host", "ChangesScopeE2E"),

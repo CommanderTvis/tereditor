@@ -8,6 +8,8 @@
     <AssemblyName>Tereditor.UI</AssemblyName>
     <RootNamespace>Tereditor.UI</RootNamespace>
     <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <!-- Browser WASM runs on Mono, which cannot execute runtime-async methods (Directory.Build.targets). -->
+    <TereditorMono>true</TereditorMono>
     <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
     <DefineConstants Condition="'$(BrowserChecks)' == 'true'">$(DefineConstants);BROWSER_CHECKS</DefineConstants>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -38,6 +40,11 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <UiSources>../Tereditor.UI/</UiSources>
   </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ProjectReference>
+      <AdditionalProperties>TereditorMono=true</AdditionalProperties>
+    </ProjectReference>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <Compile Include="../../tests/Tereditor.Browser.Checks/BrowserChecks.cs" Condition="'$(BrowserChecks)' == 'true'" />
     <Compile Include="../../tests/Tereditor.Browser.Checks/BrowserChecks.LocalApproval.cs" Condition="'$(BrowserChecks)' == 'true'" />

@@ -288,3 +288,4 @@ keymap
 claude-chat-ui-transcript
 claude-chat-ui-composer
 claude-chat-ui-menus
+runtime-async

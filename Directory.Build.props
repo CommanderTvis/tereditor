@@ -58,6 +58,11 @@
     <TereditorAotAnalyzed Condition="'$(TereditorAotAnalyzed)' == '' and $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/')) and '$(MSBuildProjectName)' != 'Tereditor.Android' and '$(MSBuildProjectName)' != 'Tereditor.Browser' and '$(MSBuildProjectName)' != 'Tereditor.Plugins.Runner' and '$(MSBuildProjectName)' != 'Tereditor.Plugins.Isolation.Generator'">true</TereditorAotAnalyzed>
     <IsAotCompatible Condition="'$(TereditorAotAnalyzed)' == 'true'">true</IsAotCompatible>
   </PropertyGroup>
+  <!-- The libraries the Browser head references are compiled a second time, without runtime async (Directory.Build.targets), apart from the CoreCLR output. -->
+  <PropertyGroup Condition="'$(TereditorMono)' == 'true'">
+    <BaseOutputPath>bin/mono/</BaseOutputPath>
+    <IntermediateOutputPath>obj/mono/$(Configuration)/</IntermediateOutputPath>
+  </PropertyGroup>
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation" Value="true" />
     <RuntimeHostConfigurationOption Include="System.Runtime.TieredPGO" Value="true" />
