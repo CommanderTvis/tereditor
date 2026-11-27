@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const assets = process.env.TEREDITOR_BROWSER_ASSETS_ROOT ?? root;
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= cacheDir('playwright');
 const { chromium } = await import(path.join(assets, 'src/Tereditor.Browser/node_modules/playwright/index.mjs'));
-const vendor = path.join(assets, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle/vendor');
+const vendor = path.join(assets, 'src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot/vendor');
 const server = http.createServer(async (request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost').pathname;

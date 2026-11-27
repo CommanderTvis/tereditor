@@ -1,6 +1,6 @@
 <Project>
   <Target Name="ValidateBrowserAotPolicy" BeforeTargets="PrepareForBuild" Condition="'$(TereditorBrowserAot)' == 'true'">
-    <Error Condition="'$(RunAOTCompilation)' != 'true' or '$(RunAOTCompilationAfterBuild)' != 'true'" Text="Browser selective AOT must apply consistently to Build and Publish." />
+    <Error Condition="'$(RunAOTCompilation)' != 'true'" Text="Browser selective AOT needs AOT compilation." />
     <Error Condition="'$(PublishAot)' == 'true' or '$(AOTMode)' != 'LLVMOnlyInterp'" Text="Browser selective AOT requires the hybrid managed runtime." />
     <Error Condition="'$(PublishTrimmed)' != 'true' or '$(TrimMode)' != 'copy' or '$(WasmStripILAfterAOT)' != 'false'" Text="Browser selective AOT must preserve managed assemblies and IL." />
     <Error Condition="'$(JsonSerializerIsReflectionEnabledByDefault)' != 'true'" Text="Browser selective AOT requires JSON reflection." />

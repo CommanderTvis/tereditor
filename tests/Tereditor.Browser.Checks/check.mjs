@@ -75,7 +75,7 @@ try {
   host = spawn(process.env.DOTNET ?? 'dotnet', ['src/Tereditor.Host.Remote/bin/Release/net11.0/Tereditor.Host.Remote.dll'], {
     cwd: root, stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TEREDITOR_ROOT: fixture, TEREDITOR_STATE_DIR: path.join(scratch, 'state'),
       TEREDITOR_TOKEN: token, TEREDITOR_PORT: String(browserPort),
-      TEREDITOR_BROWSER_ROOT: process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle'), Logging__LogLevel__Default: 'Warning' }
+      TEREDITOR_BROWSER_ROOT: process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot'), Logging__LogLevel__Default: 'Warning' }
   });
   let hostError = ''; host.stderr.on('data', data => { hostError += data; });
   await until(async () => { try { return await fetch(address); } catch { if (host.exitCode !== null) throw new Error(hostError); } }, response => response?.ok, 'Browser host did not start.');
@@ -178,7 +178,7 @@ try {
   const command = process.platform === 'darwin' ? 'Meta' : 'Control';
   const fields = async () => page.evaluate(async () => JSON.parse(await check.ConnectFields()));
   await page.waitForFunction(() => document.querySelector('.tereditor-window canvas')?.width > 100);
-  await until(fields, fields => fields.length === 2 && fields[0].Position?.Y > 0, 'The connect form did not appear.');
+  await until(fields, fields => ['ConnectAddress', 'ConnectToken'].every(name => fields.find(field => field.Name === name)?.Position?.Y > 0), 'The connect form did not appear.');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: address });
   const clipboard = await page.evaluate(() => navigator.clipboard.readText());
   try {
@@ -247,7 +247,8 @@ try {
   await page.keyboard.press(`${command}+s`);
   await until(() => fs.readFile(path.join(fixture, 'hello.txt'), 'utf8'), text => text.includes('edited in WASM'), 'Saving did not update the host file.');
   await page.keyboard.type(' local conflict');
-  await until(snapshot, windows => windows[0].Editors[0].IsModified, 'The browser document did not become dirty.');
+  // The host edit below announces itself at once, so the keys have to be in the editor before it is made.
+  await until(snapshot, windows => windows[0].Editors[0].IsModified && windows[0].Editors[0].Text.includes('local conflict'), 'The browser document did not take the unsaved edit.');
   await fs.writeFile(path.join(fixture, 'hello.txt'), 'External host edit\n');
   await page.keyboard.press(`${command}+s`);
   await until(snapshot, windows => windows[0].Messages.some(message => message?.includes('changed on disk')), 'The browser did not report the save conflict.');
@@ -275,9 +276,9 @@ try {
   await page.waitForFunction(async () => JSON.parse(await check.SettingsText()).length === 0);
   console.log('PASS browser modal plugin settings and keyboard dismissal');
   await page.evaluate(() => check.EnablePlugin('outsider'));
-  await page.evaluate(() => check.EnablePlugin('epub'));
-  await until(snapshot, windows => windows[0].Plugins.includes('epub'), 'The browser did not activate a plugin that was off.');
-  await until(() => fs.readFile(path.join(scratch, 'state/state.json'), 'utf8'), text => /"outsider"/.test(text) && /"epub"/.test(text), 'The host did not persist the plugin choices.');
+  await page.evaluate(() => check.EnablePlugin('epub-reader'));
+  await until(snapshot, windows => windows[0].Plugins.includes('epub-reader'), 'The browser did not activate a plugin that was off.');
+  await until(() => fs.readFile(path.join(scratch, 'state/state.json'), 'utf8'), text => /"outsider"/.test(text) && /"epub-reader"/.test(text), 'The host did not persist the plugin choices.');
   assert.ok(!(await snapshot())[0].Plugins.includes('outsider'), 'An enabled external plugin must stay refused, with nothing mounted.');
   console.log('PASS browser plugin UI activation, host settings persistence and external plugin refusal');
 

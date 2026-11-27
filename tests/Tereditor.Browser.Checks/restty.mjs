@@ -12,7 +12,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH ??= cacheDir('playwright');
 const { chromium } = await import('../../src/Tereditor.Browser/node_modules/playwright/index.mjs');
 const scratch = path.join(root, process.argv.includes('--hover') ? '.bench/terminal-hover/checks' : process.argv.includes('--wheel') ? '.bench/terminal-wheel/checks' : process.argv.includes('--file-drop') ? '.bench/file-drop/browser' : process.argv.includes('--settings') ? '.bench/settings-flicker/checks' : '.bench/restty-default/checks');
 const fixture = path.join(scratch, 'fixture');
-const bundle = path.resolve(process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle'));
+const bundle = path.resolve(process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot'));
 const token = randomUUID();
 const profile = process.argv.includes('--profile');
 let host, browser, browserServer;

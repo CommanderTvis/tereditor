@@ -5,7 +5,7 @@
 .tereditor-workbench{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 @media (pointer:coarse),(max-width:639px){html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}.tereditor-workbench{top:var(--tereditor-vt,0)!important;height:var(--tereditor-vh,100dvh)!important}}
 </style>
-</head><body><div id="tereditor-loading" role="status" aria-live="polite"><i></i><span>Loading tereditor…</span></div><script>
+</head><body><div id="tereditor-lifetime" hidden></div><div id="tereditor-loading" role="status" aria-live="polite"><i></i><span>Loading tereditor…</span></div><script>
 // The app's first window replaces the loader; a failed start says so instead of spinning forever.
 (()=>{const loader=document.getElementById('tereditor-loading');
 const observer=new MutationObserver(()=>{if(document.querySelector('.tereditor-window')){loader.remove();observer.disconnect()}});

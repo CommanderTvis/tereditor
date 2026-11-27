@@ -7,7 +7,7 @@ import { cacheDir } from '../../scripts/cache-dir.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 process.env.PLAYWRIGHT_BROWSERS_PATH ??= cacheDir('playwright');
 const { chromium } = await import('../../src/Tereditor.Browser/node_modules/playwright/index.mjs');
-const bundle = path.resolve(process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle'));
+const bundle = path.resolve(process.env.TEREDITOR_BROWSER_BUNDLE ?? path.join(root, 'src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot'));
 const origin = 'http://127.0.0.1:54129';
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.json': 'application/json' };
 const server = await chromium.launchServer({ channel: process.env.TEREDITOR_BROWSER_CHANNEL ?? 'chromium', headless: true });
