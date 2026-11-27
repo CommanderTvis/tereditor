@@ -20,6 +20,7 @@ internal static class ProjectLanguageFileChecks
     internal static async Task Run(string fixture)
     {
         foreach (var remote in new[] { false, true }) await Exercise(Path.Combine(fixture, "language-file", remote ? "remote" : "local"), remote);
+        await RecreatedFolder(Path.Combine(fixture, "language-file", "recreated"));
         Console.WriteLine("PASS project language file checks");
     }
 
@@ -27,6 +28,33 @@ internal static class ProjectLanguageFileChecks
     {
         for (var i = 0; i < 100; i++) { if (await condition()) return; await Task.Delay(100); }
         throw new InvalidOperationException(message);
+    }
+
+    /// <summary>
+    /// The whole .tereditor folder goes and comes back: it is watched again, so a later edit is published with nothing
+    /// asking. A bare state store, so that only the watchers can notice.
+    /// </summary>
+    private static async Task RecreatedFolder(string root)
+    {
+        var project = Path.Combine(root, "project");
+        var folder = Path.Combine(project, ".tereditor");
+        Directory.CreateDirectory(folder);
+        // The shared state names the file's servers, not their options.
+        Task Write(string server) => File.WriteAllTextAsync(Path.Combine(folder, "language.toml"), $"version = 1\n[servers.{server}]\nautoStart = false\n");
+        await Write("ruby");
+        var state = new HostStateStore(Path.Combine(root, "state"));
+        bool Published(string servers) => state.Current.ProjectLanguageFiles.GetValueOrDefault(project)?.Contains($"\"servers\":[{servers}]", StringComparison.Ordinal) == true;
+        state.ProjectLanguage(project);
+        await Until(() => Task.FromResult(Published("\"ruby\"")), "A read file was not published.");
+        Directory.Delete(folder, recursive: true);
+        await Until(() => Task.FromResult(Published("")), "Removing .tereditor was not published.");
+        Directory.CreateDirectory(folder);
+        await Write("go");
+        await Until(() => Task.FromResult(Published("\"go\"")), "A recreated .tereditor was not published.");
+        // Past the debounce of the folder's creation, so only a watcher inside the new folder can see this.
+        await Task.Delay(1000);
+        await Write("rust");
+        await Until(() => Task.FromResult(Published("\"rust\"")), "An edit in a recreated .tereditor was not published.");
     }
 
     private static async Task Exercise(string root, bool remote)

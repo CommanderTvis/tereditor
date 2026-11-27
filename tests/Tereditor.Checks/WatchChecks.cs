@@ -124,6 +124,22 @@ internal static class WatchChecks
         File.WriteAllText(Path.Combine(workspace, "healed.txt"), "two");
         await Next(first, change => change.Rescan || change.Paths.Contains("healed.txt")); await Next(third, change => change.Rescan || change.Paths.Contains("healed.txt"));
 
+        // The folder goes and comes back later, with no new subscriber: the watchers find it again.
+        var real = WorkspaceWatches.Accounting().Roots.Single(entry => entry.Root.EndsWith("watch-shared", StringComparison.Ordinal)).Root;
+        WorkspaceWatches.WatchState State() => WorkspaceWatches.Accounting().Roots.Single(entry => entry.Root == real);
+        async Task Until(Func<bool> condition)
+        {
+            while (!condition()) await Task.Delay(20, timeout.Token);
+        }
+        var generation = State().Generation;
+        Directory.Delete(workspace, recursive: true);
+        await Until(() => State() is { RetryPending: true } state && state.Generation > generation);
+        Directory.CreateDirectory(workspace);
+        await Until(() => State() is { Failed: false, EnabledWatchers: 1 });
+        File.WriteAllText(Path.Combine(workspace, "returned.txt"), "three");
+        await Next(first, change => change.Paths.Contains("returned.txt")); await Next(third, change => change.Paths.Contains("returned.txt"));
+        var settled = State().Generation;
+
         static async Task End(CancellationTokenSource source, IAsyncEnumerator<WorkspaceFileChanges> stream)
         {
             source.Cancel();
@@ -132,7 +148,7 @@ internal static class WatchChecks
             await stream.DisposeAsync();
         }
         await End(firstEnd, first); await End(secondEnd, second);
-        Require(WorkspaceWatches.Inspect(workspace) == (1, 2), "Leaving subscribers must not stop the watchers of the one that remains.");
+        Require(WorkspaceWatches.Inspect(workspace) == (1, settled), "Leaving subscribers must not stop the watchers of the one that remains.");
         await End(thirdEnd, third);
         Require(WorkspaceWatches.Inspect(workspace) is null, "The last subscriber leaving must release the watchers.");
 

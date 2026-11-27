@@ -78,6 +78,10 @@ public sealed partial class HostStateStore
         void Changed(object? sender, FileSystemEventArgs e)
         {
             if (e.Name is not null && !e.Name.StartsWith(".tereditor", StringComparison.Ordinal) && !e.Name.StartsWith("language.toml", StringComparison.Ordinal)) return;
+            Refresh();
+        }
+        void Refresh()
+        {
             lock (languageFileGate)
             {
                 watch.Debounce?.Dispose();
@@ -96,6 +100,17 @@ public sealed partial class HostStateStore
                 var created = new FileSystemWatcher(directory, filter) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size };
                 created.Created += Changed; created.Changed += Changed; created.Deleted += Changed;
                 created.Renamed += (_, e) => Changed(null, e);
+                // A watched folder that was deleted or moved is an error that stops its watcher (.NET 11): drop it, so the
+                // folder that takes its place is watched again.
+                created.Error += (_, _) =>
+                {
+                    lock (languageFileGate)
+                    {
+                        if (!watch.Watchers.Remove(created)) return;
+                        created.Dispose();
+                    }
+                    Refresh();
+                };
                 created.EnableRaisingEvents = true;
                 return created;
             }

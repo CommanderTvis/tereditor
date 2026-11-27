@@ -16,6 +16,7 @@ internal static partial class WorkspaceWatches
         public Timer? Retry { get; set; }
         public int Failures { get; set; }
         public bool Failed { get; set; }
+        public bool Gone { get; set; }
         public long StartedAt { get; set; }
         public Dictionary<long, (string Owner, Action<string?> Changed)> Subscribers { get; } = [];
         public List<FileSystemWatcher> Watchers { get; set; } = [];
@@ -99,7 +100,8 @@ internal static partial class WorkspaceWatches
         if (Entries.TryGetValue(root, out var entry))
         {
             // The same path can become another directory (a worktree removed and created again); its watchers follow the old one.
-            if (entry.Retry is null && entry.Identity != Identity(root)) Restart(entry);
+            // One that already reported the old directory gone does not wait for its retry once a directory is there again.
+            if (entry.Gone ? Directory.Exists(root) : entry.Retry is null && entry.Identity != Identity(root)) Restart(entry);
             return entry;
         }
         entry = new(root, startWatcher);
@@ -156,6 +158,8 @@ internal static partial class WorkspaceWatches
         entry.Failed = true;
         WatcherTelemetry.Log.Watcher("failed", entry.Root, "", entry.Generation, 0);
         if (Environment.TickCount64 - entry.StartedAt >= 30_000) entry.Failures = 0;
+        // A watched root that was deleted or moved is an error that stops its watcher (.NET 11).
+        entry.Gone = entry.Identity != Identity(entry.Root);
         entry.Identity = default;
         Console.Error.WriteLine($"Workspace watcher error for {entry.Root}: {error.Message}");
         var delay = TimeSpan.FromMilliseconds(Math.Min(30_000, 250 * Math.Pow(2, Math.Min(entry.Failures++, 7))));
@@ -166,7 +170,19 @@ internal static partial class WorkspaceWatches
                 if (Entries.GetValueOrDefault(entry.Root) != entry) return;
                 entry.Retry?.Dispose();
                 entry.Retry = null;
-                try { Start(entry); }
+                var gone = entry.Gone;
+                try
+                {
+                    Start(entry);
+                    // Nothing watches a root that is still gone, so it is looked for again: its subscribers must hear
+                    // from the directory that takes its place. They were already told to rescan the first time.
+                    if (gone && !Directory.Exists(entry.Root))
+                    {
+                        Failed(entry, new DirectoryNotFoundException("The folder is gone."));
+                        entry.Gone = true;
+                        if (entry.Failures > 2) return;
+                    }
+                }
                 catch (Exception retryError) when (retryError is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     Failed(entry, retryError);
@@ -181,7 +197,10 @@ internal static partial class WorkspaceWatches
         var previous = entry.Watchers;
         entry.Watchers = [];
         foreach (var watcher in previous) Release(entry, watcher);
+        entry.Retry?.Dispose();
+        entry.Retry = null;
         entry.Failed = false;
+        entry.Gone = false;
         entry.StartedAt = Environment.TickCount64;
         var root = entry.Root;
         entry.Identity = Identity(root);
