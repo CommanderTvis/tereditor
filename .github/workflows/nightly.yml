@@ -138,7 +138,7 @@ jobs:
         run: |
           [ -n "$SIGNING_KEY" ] || { echo "::error::ANDROID_SIGNING_KEY is not set"; exit 1; }
           printf '%s' "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/android-key.pk8"
-          apksigner="$(sh scripts/tool android-sdk)/build-tools/36.0.0/apksigner"
+          apksigner="$(sh scripts/tool android-sdk)/build-tools/37.0.0/apksigner"
           "$apksigner" sign --key "$RUNNER_TEMP/android-key.pk8" --cert signing/android-cert.pem artifacts/android/tereditor.apk
           rm -f "$RUNNER_TEMP/android-key.pk8"
           "$apksigner" verify --print-certs artifacts/android/tereditor.apk | tee "$RUNNER_TEMP/certs.txt"
