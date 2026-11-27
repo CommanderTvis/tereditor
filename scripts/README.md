@@ -90,8 +90,8 @@ the standalone host negotiates sidecars without request-time compression. See th
 [browser README](../src/Tereditor.Browser/README.md) for measured sizes,
 the interpreted diagnostic override and the optional prose performance journey.
 It installs the `wasm-experimental` workload when the
-multithreaded browser runtime pack is missing. Browser builds install Node, pnpm and
-Binaryen through mise (`scripts/tool`), and need Git and a macOS or Linux build host.
+multithreaded browser runtime pack is missing. Browser builds install Node and pnpm through
+mise (`scripts/tool`), use the Binaryen the workload ships, and need Git and a macOS or Linux build host.
 
 | Command | Purpose and output |
 | --- | --- |
@@ -122,11 +122,11 @@ native libraries, terminal renderer, publish task and package each target has).
 
 `mise.toml` is the manifest: the .NET SDK (`global.json` must name the same version), both Zig toolchains,
 Merman, the Temurin JDK 21 and the pinned Ghostty commits; `mise.android.toml` pins the
-NDK and Merman's Android archive, `mise.browser.toml` Node and Binaryen. `mise.lock`, `mise.android.lock` and
+NDK and Merman's Android archive, `mise.browser.toml` Node and PDFium's WASM build. `mise.lock`, `mise.android.lock` and
 `mise.browser.lock` record the resolved version and SHA-256 of every archive for every platform and are
 committed (`scripts/mise lock` refreshes them; CI sets `MISE_LOCKED=1`, which refuses anything not in them).
 The .NET SDK is an `http:dotnet` tool for the same reason: mise's core dotnet tool records no URL or checksum, so
-`mise.toml` names Microsoft's per-platform archives (from the 10.0 `releases.json`, whose SHA-512 the pinned SHA-256s
+`mise.toml` names Microsoft's per-platform archives (from the 11.0 `releases.json`, whose SHA-512 the pinned SHA-256s
 were checked against) and `global.json` pins the same version with `rollForward` disabled.
 
 With a mise installed on the machine, `scripts/mise` runs it as is; without one it downloads the pinned mise release. Either
@@ -137,7 +137,7 @@ safe. There is no bootstrap step and no link in the checkout: a task installs th
 `scripts/mise x -- <command>` get them on PATH, and `scripts/tool <name>` (`scripts\tool.cmd` on Windows) prints a tool's
 directory (installing it first when missing): `dotnet`, `zig-0.17.1`, `merman`, `jdk`, `appimagetool`,
 `appimage-runtime`, and from the android and browser mise files `android-ndk`, `merman-android`, `node`,
-`binaryen`, `pdfium-wasm`. The SDK directory stays writable because `dotnet workload install` adds packs to it; those
+`pdfium-wasm`. The SDK directory stays writable because `dotnet workload install` adds packs to it; those
 installs are serialized with a lock (`scripts/tasks/workload.cs`).
 
 Caches written during builds live in one machine-wide directory every checkout and worktree shares, never in the

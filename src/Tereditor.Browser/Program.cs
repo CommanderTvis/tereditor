@@ -10,7 +10,7 @@ using Tereditor.UI;
 using Tereditor.UI.Browser;
 
 await JSHost.ImportAsync("tereditor", "../tereditor.js");
-await AppBuilder.Configure<App>().UseBrowser().AfterSetup(_ => BrowserWindows.Install()).SetupBrowserAppAsync(new BrowserPlatformOptions { PreferManagedThreadDispatcher = false });
+await AppBuilder.Configure<App>().UseBrowser().AfterSetup(_ => BrowserWindows.Install()).SetupBrowserAppAsync();
 MermaidRenderer.PlatformRender = async (source, options) =>
 {
     try { return new(await BrowserInterop.RenderMermaid(source, options), null); }

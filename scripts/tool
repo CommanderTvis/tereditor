@@ -2,7 +2,7 @@
 # scripts/tool <name>: prints the directory mise keeps a pinned tool in (installing it first when it is missing), so
 # scripts and builds find a tool without a link in the checkout. A macOS JDK bundle prints its Contents/Home.
 # Names: dotnet, zig-0.17.1, merman, jdk, appimagetool, appimage-runtime, android-sdk, android-ndk, merman-android,
-# node, pnpm, binaryen, pdfium-wasm, zig-windows. The android and browser tools come from their own mise files.
+# node, pnpm, pdfium-wasm, zig-windows. The android and browser tools come from their own mise files.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 env_name=""
@@ -17,7 +17,6 @@ case "${1:?usage: scripts/tool <name>}" in
   android-ndk) spec=http:android-ndk; env_name=android ;;
   merman-android) spec=http:merman-android; env_name=android ;;
   node|pnpm) spec="$1"; env_name=browser ;;
-  binaryen) spec=http:binaryen; env_name=browser ;;
   pdfium-wasm) spec=http:pdfium-wasm; env_name=browser ;;
   *) echo "scripts/tool: unknown tool $1" >&2; exit 2 ;;
 esac

@@ -8,8 +8,12 @@
     <AssemblyName>Tereditor.UI</AssemblyName>
     <RootNamespace>Tereditor.UI</RootNamespace>
     <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
-    <!-- Browser WASM runs on Mono, which cannot execute runtime-async methods (Directory.Build.targets). -->
+    <!-- Mono, named: .NET 11 would otherwise build browser-wasm on CoreCLR, which is experimental there. Mono cannot
+         execute runtime-async methods, so this head is compiled without them (Directory.Build.targets). -->
+    <UseMonoRuntime>true</UseMonoRuntime>
     <TereditorMono>true</TereditorMono>
+    <!-- The framework's assemblies ship with the app; a RuntimeIdentifier alone no longer puts them in the build. -->
+    <SelfContained>true</SelfContained>
     <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>
     <DefineConstants Condition="'$(BrowserChecks)' == 'true'">$(DefineConstants);BROWSER_CHECKS</DefineConstants>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
@@ -110,7 +114,36 @@
     <WasmOptConfigurationFlags Include="-Oz" Condition="'$(Configuration)' == 'Release' and '$(TereditorWasmOz)' != 'false'" />
     <NativeFileReference Include="obj/wasm-native/GhosttyAvaloniaVt.a" />
   </ItemGroup>
+  <!--
+    Skia and HarfBuzz, linked here: their WASM packages do it only for the WebAssembly SDK, which this project does not
+    use, and Avalonia 12.2 no longer does it itself. The folders are the ones those packages name for .NET 11, and the
+    scripts are the WebGPU glue libSkiaSharp.a calls. Check both against the packages' targets when their pins move.
+  -->
+  <PropertyGroup>
+    <_SkiaWebGpuScripts>$(SkiaSharpStaticLibraryPath)/../emdawnwebgpu_pkg/webgpu/src</_SkiaWebGpuScripts>
+  </PropertyGroup>
+  <ItemGroup>
+    <NativeFileReference Include="$(SkiaSharpStaticLibraryPath)/6.0.2/mt/*.a" />
+    <NativeFileReference Include="$(HarfBuzzSharpStaticLibraryPath)/6.0.2/mt/*.a" />
+    <EmccExportedRuntimeMethod Include="WebGPU" />
+    <EmccExportedFunction Include="_wgpuTextureRelease;_wgpuCreateInstance" />
+  </ItemGroup>
+  <Target Name="LinkSkiaWebGpuScripts" BeforeTargets="_BrowserWasmWriteRspForLinking">
+    <ItemGroup>
+      <Content Include="$(_SkiaWebGpuScripts)/library_webgpu_enum_tables.js;$(_SkiaWebGpuScripts)/library_webgpu_generated_struct_info.js;$(_SkiaWebGpuScripts)/library_webgpu_generated_sig_info.js;$(_SkiaWebGpuScripts)/library_webgpu.js" Kind="js-library" />
+    </ItemGroup>
+  </Target>
   <Import Project="BrowserAot.targets" />
+  <!-- Onigwrap 1.0.11 (TextMate's regex engine) ships WASM libraries up to Emscripten 3.1.56, none for the one .NET 11
+       links with. Its threaded library calls only the C library, so it links as it is. Remove with an Onigwrap release
+       that carries .NET 11's Emscripten. -->
+  <Target Name="UseNewestOnigwrap" BeforeTargets="PrepareForBuild">
+    <ItemGroup>
+      <_Onigwrap Include="@(NativeFileReference)" Condition="'%(Filename)' == 'libonigwrap'" />
+      <NativeFileReference Remove="@(_Onigwrap)" />
+      <NativeFileReference Include="$(OnigwrapWasmLibraryPath)/3.1.56/mt/libonigwrap.a" />
+    </ItemGroup>
+  </Target>
   <Target Name="CompressBrowserBundle" AfterTargets="_WasmBuildAppCore" Condition="'$(Configuration)' == 'Release' and '$(WasmGenerateAppBundle)' == 'true'">
     <Exec Command="&quot;$(DOTNET_HOST_PATH)&quot; run --file &quot;$(MSBuildProjectDirectory)/../../scripts/browser-compress.cs&quot; -- &quot;$(WasmAppDir)&quot;" />
   </Target>
@@ -147,16 +180,6 @@
     <ItemGroup>
       <BrowserAsset Include="wwwroot/**/*" />
       <WasmExtraFilesToDeploy Include="@(BrowserAsset)" TargetPath="%(BrowserAsset.RecursiveDir)%(BrowserAsset.Filename)%(BrowserAsset.Extension)" />
-    </ItemGroup>
-  </Target>
-  <Target Name="UseBrowserBinaryen" AfterTargets="_SetupEmscripten">
-    <Exec Command="sh &quot;$(MSBuildProjectDirectory)/../../scripts/tool&quot; binaryen" ConsoleToMSBuild="true" StandardOutputImportance="low">
-      <Output TaskParameter="ConsoleOutput" PropertyName="BrowserBinaryen" />
-    </Exec>
-    <ItemGroup>
-      <EmscriptenEnvVars Remove="@(EmscriptenEnvVars)" Condition="$([System.String]::Copy('%(Identity)').StartsWith('DOTNET_EMSCRIPTEN_BINARYEN_ROOT=')) Or $([System.String]::Copy('%(Identity)').StartsWith('PATH='))" />
-      <EmscriptenEnvVars Include="DOTNET_EMSCRIPTEN_BINARYEN_ROOT=$(BrowserBinaryen)" />
-      <EmscriptenEnvVars Include="PATH=$(BrowserBinaryen)/bin$(_PathSeparator)$(_EmscriptenPrependPATHProperty)$(_PathSeparator)$([MSBuild]::Escape($(PATH)))" />
     </ItemGroup>
   </Target>
   <Target Name="UseAvaloniaImplementationAssemblies" AfterTargets="ResolveAssemblyReferences" BeforeTargets="CoreCompile">
