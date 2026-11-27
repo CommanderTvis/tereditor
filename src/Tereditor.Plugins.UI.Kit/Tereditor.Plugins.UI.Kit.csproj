@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault><AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled></PropertyGroup>
+  <!-- Avalonia's [Unstable] font manager interface and [PrivateApi] locator, for ReadableSystemFonts. -->
+  <PropertyGroup><AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis><NoWarn>$(NoWarn);AVA3001</NoWarn></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Tereditor.Scintilla/Tereditor.Scintilla.csproj" />
     <PackageReference Include="Avalonia" />
@@ -9,6 +11,7 @@
     <PackageReference Include="TextMateSharp.Grammars" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
     <InternalsVisibleTo Include="Tereditor.UI" />
+    <InternalsVisibleTo Include="Tereditor.PluginRunner" />
     <EmbeddedResource Include="Editor/Grammars/*.json" />
     <InternalsVisibleTo Include="Tereditor.Plugins.SpecDialect.UI" />
     <PackageReference Include="Markdig" />

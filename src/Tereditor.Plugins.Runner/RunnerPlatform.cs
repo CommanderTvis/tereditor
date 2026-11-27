@@ -23,6 +23,7 @@ internal static class RunnerPlatform
         AppBuilder.Configure<RunnerApp>()
             .UseSkia()
             .UseRemote()
+            .AfterPlatformServicesSetup(_ => { if (OperatingSystem.IsLinux()) ReadableSystemFonts.Install(); })
             .SetupWithoutStarting();
         var running = Task.Run(body);
         using var stop = new CancellationTokenSource();

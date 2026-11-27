@@ -84,6 +84,7 @@ internal static partial class CiCoverageChecks
         ["--files"] = Cases("FilesE2E", "projects", "watchers", "LiveRefreshE2E"),
         ["--files-modes"] = Cases("files-modes-ui"),
         ["--frontmatter"] = Cases("MarkdownDocumentE2E"),
+        ["--font-fallback"] = Cases("font-fallback"),
         ["--gc-settings"] = Cases("gc-settings"),
         ["--runtime-async"] = Cases("runtime-async"),
         ["--spelling"] = Cases("spelling"),

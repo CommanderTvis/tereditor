@@ -1247,6 +1247,14 @@ internal static class Program
             RuntimeAsyncChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--font-fallback"]))
+        {
+            FontFallbackChecks.Run();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia()
+                .AfterPlatformServicesSetup(_ => ReadableSystemFonts.Install()).SetupWithoutStarting();
+            FontFallbackChecks.RunInstalled();
+            return;
+        }
         if (args.SequenceEqual(["--gc-settings"]))
         {
             GcSettingsChecks.Run(root);
@@ -1849,6 +1857,7 @@ internal static class Program
         Gate.Case("claude-chat-ui-composer", ClaudeChatUiChecks.RunComposer);
         Gate.Case("claude-chat-ui-menus", () => { ClaudeChatUiChecks.PlusMenuAlignment(); ClaudeChatUiChecks.ActivityMark(); });
         Gate.Case("runtime-async", RuntimeAsyncChecks.Run);
+        Gate.Case("font-fallback", FontFallbackChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
