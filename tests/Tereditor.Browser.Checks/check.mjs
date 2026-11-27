@@ -85,7 +85,7 @@ try {
   page.on('response', response => {
     if (response.url().includes('/_framework/') && response.url().endsWith('.wasm') && response.headers()['content-encoding'] === 'br') brotliRuntime = true;
   });
-  let publishedPluginRequest = false, publishedPluginReply = false, proseDeliveredAt;
+  let publishedPluginRequest = false, graphReplyStarted = false, publishedPluginReply = false, proseDeliveredAt;
   page.on('websocket', socket => {
     socket.on('framesent', ({ payload }) => {
       const text = Buffer.from(payload).toString('utf8');
@@ -94,7 +94,9 @@ try {
     socket.on('framereceived', ({ payload }) => {
       const text = Buffer.from(payload).toString('utf8');
       if (text.includes('# Plain prose benchmark')) proseDeliveredAt ??= performance.now();
-      if (text.includes('\"commits\"') && text.includes('\"hasMore\"')) publishedPluginReply = true;
+      // A long history's reply spans several frames: its first one opens the list and its last one closes the record.
+      if (text.includes('\"commits\"')) graphReplyStarted = true;
+      if (graphReplyStarted && text.includes('\"hasMore\"')) publishedPluginReply = true;
     });
   });
   // The shared Skia pixel/input suite exercises the actual loading fallback.
@@ -166,10 +168,16 @@ try {
     }, rows => rows > 80, 'The published restored prose preview did not paint its body text');
     assert.ok(proseDeliveredAt, 'The normal bundle must read the restored prose document');
     console.log('Published prose data-to-paint: ' + (performance.now() - proseDeliveredAt).toFixed(0) + ' ms');
-    await page.mouse.click(1255, 35);
-    await page.waitForFunction(async () => JSON.parse(await check.SettingsText()).length > 0);
+    // The published bundle has no hooks to read its controls, so Settings is judged by what it covers.
+    const middle = () => page.screenshot({ clip: { x: 400, y: 300, width: 400, height: 300 } });
+    let settled;
+    await page.mouse.move(700, 880);
+    await until(async () => { settled = await middle(); await new Promise(resolve => setTimeout(resolve, 500)); return settled.equals(await middle()); }, Boolean, 'The published workbench did not come to rest.');
+    await page.mouse.click(44, 24);
+    await until(middle, shot => !shot.equals(settled), 'The header gear did not open Settings in the published bundle.');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(async () => JSON.parse(await check.SettingsText()).length === 0);
+    await page.mouse.move(700, 880);
+    await until(middle, shot => shot.equals(settled), 'Escape did not close Settings in the published bundle.');
     assert.deepEqual(errors, []);
     assert.ok(brotliRuntime, 'The published runtime must load through negotiated Brotli compression.');
     console.log('PASS Brotli runtime, published browser prose/Mermaid/Settings, external managed plugin JSON, full viewport and excluded test hooks');
