@@ -209,6 +209,10 @@ not the number of entries visited.
 The list preserves keyboard navigation and exposes tree/tree-item automation identities,
 selection and expand/collapse providers. File operations and spec navigation remain callbacks
 owned by their respective modules.
+A list that keeps a selection and is edited in place (this tree, the chat debug log) turns
+auto-scroll to the selection off during the edit and back on after it: Avalonia 12.2 otherwise
+scrolls from inside the collection change and shows rows twice or out of place. `FilesE2E` and
+the chat debug panel check cover it.
 
 Markdown documents with more than 32 top-level blocks, or with any split block, keep block content
 outside the mounted control tree and arrange only the viewport through a virtualizing panel.

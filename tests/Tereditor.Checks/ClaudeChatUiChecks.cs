@@ -1257,6 +1257,18 @@ internal static class ClaudeChatUiChecks
             for (var frame = 0; frame < 4; frame++) Frame(window);
             Require(panel.Total == ChatDebugLimits.MaxEntries && panel.Rows[0].Entry.Seq == 2109 - ChatDebugLimits.MaxEntries + 1 && panel.Rows[^1].Entry.Seq == 2109, $"The view keeps the last {ChatDebugLimits.MaxEntries} lines ({panel.Total}).");
             Require(panel.List.GetVisualDescendants().OfType<ListBoxItem>().Count() is > 0 and < 100, "Only the visible lines are realized.");
+            // A selected line moves up as the bound drops older ones; the list must still show every line once (ListEdits).
+            var picked = panel.Rows[panel.Rows.Count / 2];
+            panel.List.SelectedItem = picked;
+            for (var frame = 0; frame < 4; frame++) Frame(window);
+            panel.List.ScrollIntoView(panel.Rows.Count - 1);
+            for (var frame = 0; frame < 4; frame++) Frame(window);
+            chat.Handler!(new ChatDebugPush(Workspace, Chat, [.. Enumerable.Range(2200, 3).Select(seq => Line(seq, ChatDebugDirection.FromAgent, "stream_event", "stream_event/content_block_delta"))]));
+            for (var frame = 0; frame < 4; frame++) Frame(window);
+            var drawn = panel.List.GetRealizedContainers().Select(item => (At: panel.List.IndexFromContainer(item), item.DataContext)).ToList();
+            var wrong = drawn.Count(row => row.At < 0 || !ReferenceEquals(panel.Rows[row.At], row.DataContext));
+            Require(drawn.Any(row => ReferenceEquals(row.DataContext, picked)) && wrong == 0,
+                $"Dropping older lines brings the selected one into view with every row at its own place ({wrong} of {drawn.Count} are not).");
             chat.Handler!(new ChatDebugPush(Workspace, Chat, [.. Enumerable.Range(3000, 12).Select(seq => Line(seq, ChatDebugDirection.FromAgent, "assistant", "big", new string('x', 900_000)))]));
             Frame(window);
             Require(panel.Chars <= ChatDebugLimits.MaxChars, "The view keeps under 8 MB of text.");
