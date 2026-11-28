@@ -561,7 +561,8 @@ GAV_API void gav_vt_clear_selection(gav_vt *vt) { ghostty_terminal_set(vt->termi
 
 static size_t format(gav_vt *vt, const GhosttySelection *selection, char *out, size_t capacity) {
     GhosttyFormatter formatter;
-    if (ghostty_formatter_terminal_new(NULL, &formatter, vt->terminal) != GHOSTTY_SUCCESS) return 0;
+    // The default allocator grows WebAssembly memory itself, under the Emscripten heap's feet.
+    if (ghostty_formatter_terminal_new(GAV_ALLOCATOR, &formatter, vt->terminal) != GHOSTTY_SUCCESS) return 0;
     bool yes = true;
     ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &yes);
     ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_TRIM, &yes);
