@@ -3,7 +3,7 @@
 `dotnet run --file scripts/build-tailscale-wasm.cs` (or `scripts/mise run tailscale:wasm`) builds this module for
 `GOOS=js GOARCH=wasm` with the checksum-pinned Go from `scripts/tailscale-go.cs`, Tailscale v1.104.1 from
 `go.sum`, and `ts_omit_*` tags for features a browser node does not use. The browser build runs it when its
-inputs change. Output: `src/Tereditor.Browser/obj/tailscale-wasm`, deployed under `tailscale/` in the AppBundle:
+inputs change. Output: `src/Tereditor.Browser/obj/tailscale-wasm`, deployed under `tailscale/` in the bundle:
 
 - `manifest.json`: `version`, `build` (`<version>-<input hash>`), `module`, `exec`, `size`, `transferSize` (Brotli);
 - `<build>/tereditor-tailscale.wasm` and its `.br` sidecar, `<build>/wasm_exec.js` (from the pinned Go);

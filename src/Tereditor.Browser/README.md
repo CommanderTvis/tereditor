@@ -13,7 +13,7 @@ draw cadence separately from the benchmark's output FPS under `artifacts/termina
 
 Build with `scripts/mise run browser build`. The script installs the checkout-local .NET WebAssembly workload;
 native sources, caches and built libraries stay in the machine-wide `$TEREDITOR_CACHE_DIR/wasm-native`, copied into `obj/wasm-native`. Node and pnpm come from `mise.browser.toml`; JavaScript dependencies are pinned by `pnpm-lock.yaml` and PDFium by checksum there, and both are inputs of the asset-staging target. The deployable
-files are in `src/Tereditor.Browser/bin/Release/net11.0-browser/AppBundle`.
+files are in `src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot`.
 
 To serve it with a standalone host:
 
@@ -65,22 +65,22 @@ checks Settings repaint stability, reopening, dismissal and terminal input recov
 
 The acceptance runner also supports `TEREDITOR_BROWSER_BUNDLE=/absolute/bundle/path node tests/Tereditor.Browser.Checks/check.mjs` for a normal deployment-bundle smoke check.
 
-Release Build and Publish use selective hybrid WASM AOT for the runtime, layout, drawing, editor,
+A Release publish uses selective hybrid WASM AOT for the runtime, layout, drawing, editor,
 Markdown, highlighting and RPC hot paths (the list and its reasons are in [SPEC.md](SPEC.md)).
 The first native compilation takes longer; later builds reuse its cache. Managed assemblies,
 reflection and dynamically loaded plugins are preserved. Debug remains interpreted. For an
 interpreted diagnostic build, use
-`dotnet build src/Tereditor.Browser -c Release -p:TereditorBrowserAot=false`.
+`dotnet publish src/Tereditor.Browser -c Release -p:TereditorBrowserAot=false`.
 
-The measured native runtime grows from 11.61 MB interpreted to 61.9 MB with selective AOT
-(12.4 MB Brotli).
+On .NET 10 the measured native runtime grew from 11.61 MB interpreted to 61.9 MB with selective AOT
+(12.4 MB Brotli). On .NET 11 the compiled one is 61.5 MB (13.9 MB Brotli).
 Release bundles now include precompressed `.br` and `.gz` sidecars. The standalone host
 negotiates these at the original URLs using `Accept-Encoding`, retaining the original MIME type,
 COOP/COEP headers and conditional caching. Uncompressed bundles and clients remain supported.
 These historical measurements cover the runtime file, not the total bundle or startup latency.
-Compression runs after Release Build and Publish, including the `browser` task's `run`; unchanged sidecars
-are reused from a content-addressed cache under `$TEREDITOR_CACHE_DIR/browser-compression`, even when the SDK
-regenerates the bundle. Quality 11 Brotli adds initial bundling time and disk space, with no request-time
+Compression runs after a Release publish, including the `browser` task's `run`; unchanged files
+are reused from a content-addressed cache under `$TEREDITOR_CACHE_DIR/browser-compression`, even though the task
+publishes afresh. Quality 11 Brotli adds initial bundling time and disk space, with no request-time
 compression work. Separate static servers must configure sidecar negotiation themselves.
 Run `dotnet run --file tests/Tereditor.Browser.Checks/compression.cs` for the bundler regression checks; `scripts/mise run browser check` runs them first.
 

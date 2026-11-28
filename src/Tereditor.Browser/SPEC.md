@@ -8,22 +8,6 @@ parent: group-clients
 
 # Browser client
 
-## .NET 11: does not build
-
-The rest of this spec describes the client as it last built, on .NET 10 and Avalonia 12.1. On .NET 11 it compiles,
-compiles ahead of time and links (Mono, self-contained, Skia and HarfBuzz linked by the project, Onigwrap's newest
-WASM library, the workload's own Binaryen: the pinned Binaryen 131 did not finish on the linked module in an hour,
-the shipped 129 took 20 seconds). Two things stop it:
-
-- .NET 11 builds no app bundle for a project on the plain SDK, so `bin/.../AppBundle` is never written. The
-  project has to move to `Microsoft.NET.Sdk.WebAssembly` and its static web assets, with the compression, the
-  asset staging, the host's static files, the checks' paths and the Pages workflow following.
-- Avalonia 12.2 always uses its managed dispatcher when threads are on (`PreferManagedThreadDispatcher` does
-  nothing). Nothing runs that loop after `SetupBrowserAppAsync`, so the app would never process a dispatcher job.
-  This is read from the Avalonia source and not yet seen in a browser. Either threads go
-  (`WasmEnableThreads` off, after removing blocking waits such as `TabHost.Dispose`), or the UI moves to a thread
-  of its own as `StartBrowserAppAsync` does, with every `tereditor` script import marshaled to the page.
-
 The browser runs the same workbench as the desktop remote client. Feature parity is the contract: projects
 and workspaces, docking and windows, files and editable source, resource previews, Git and Review,
 terminal sharing and agent integrations, settings, and builtin plugin UI. External plugins are listed and
@@ -37,6 +21,32 @@ The client compiles the existing UI sources, XAML and assets under the same asse
 the Android composition. It excludes desktop host-serving entry points and composes remote adapters only.
 The browser project is built separately so desktop builds need no WebAssembly workload. There is no second
 implementation of the workbench and no reduced browser feature set.
+
+## Build and startup on .NET 11
+
+The client builds on `Microsoft.NET.Sdk.WebAssembly` with Mono and threads. Only a publish is servable: its
+`publish/wwwroot` is the bundle that the host serves, the checks load and Pages deploys. `scripts/mise run browser`
+publishes for build, run and check, and deletes the earlier publish first so no old fingerprinted file stays. The
+SDK's static web assets carry `wwwroot`, the staged vendor files and the Tailscale node. Skia and HarfBuzz link
+through their own WASM packages. The project links Onigwrap's newest WASM library itself, and the workload's
+Binaryen does the optimizing.
+
+With threads on, Avalonia 12.2 runs its dispatcher on a thread of its own, and only `StartBrowserAppAsync` starts
+it: after `SetupBrowserAppAsync` the page stays blank. `Program.cs` starts it, gives the entry point's own view a
+hidden element, and posts `BrowserSession.Start` to that thread. The runtime sends a script import from that thread
+to the page's thread, and a synchronous import blocks until the page answers. So every `[JSExport]` returns a task,
+and one that touches the UI goes through the dispatcher.
+
+The worker pool is a workaround. On .NET 11.0.0 a thread that finds every worker taken may never start
+([dotnet/runtime#133984](https://github.com/dotnet/runtime/issues/133984)). With the default pool of 7 no timer or
+`Task.Delay` fires and the app draws nothing. With 12 or 14 it starts and later hangs. The acceptance run used 17 at
+once on 12 processors. `main.js` asks for `max(32, processors + 20)` workers. Remove that when a runtime grows the
+pool itself. The acceptance check fails without it.
+
+Open defect: the UI thread can stop and never run another job, while the page and the host calls go on. It happened
+in 1 of about 40 compiled acceptance runs, and in 1 of 3 runs that opened and closed 60 terminal windows each. Both
+times a window had just closed; the cause is not known. The check bounds the hooks that met it and reports what still
+answers.
 
 ## Transport and state
 
@@ -158,7 +168,7 @@ so the managed interpreter does not process each cell of a common ASCII row. Bro
 compare the batched and shared paths pixel for pixel. The browser keeps its untrimmed managed
 runtime.
 
-Release Build and Publish use hybrid WASM AOT for the assemblies in `BrowserAotAssemblies`
+A Release publish uses hybrid WASM AOT for the assemblies in `BrowserAotAssemblies`
 (`BrowserAot.targets`) and their shared generic instances; other assemblies remain interpreted.
 This is not NativeAOT. The build fails when the selected or compiled set differs from that list.
 Debug remains interpreted; TereditorBrowserAot=false explicitly opts out for diagnostics. The pinned
@@ -209,11 +219,10 @@ for the version number; it now reads the one-line `vendor/tabpi-version.js`. The
 download. The standalone
 `host` task now also defaults to Release, with the existing configuration override.
 
-This project uses the plain WASM SDK rather than the Blazor static-web-assets pipeline.
-Release Build and Publish generate Brotli quality 11 and gzip level 9 sidecars for compressible
-runtime and vendor assets through `scripts/browser-compress.cs`. Files below 1 KiB and
+The SDK's own compression is off. A Release publish runs `scripts/browser-compress.cs`, which writes Brotli
+quality 11 and gzip level 9 sidecars for compressible runtime and vendor assets. Files below 1 KiB and
 representations that would grow use identity. SHA-256 keyed compressed bytes under
-`$TEREDITOR_CACHE_DIR/browser-compression` survive SDK bundle regeneration; complete sidecars and cache entries
+`$TEREDITOR_CACHE_DIR/browser-compression` survive republishing; complete sidecars and cache entries
 are published by atomic rename. The original
 bundle remains deployable. Compression adds bundling CPU time and disk space, avoiding
 compression CPU on every request. The standalone host negotiates fresh sidecars at original

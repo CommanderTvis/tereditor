@@ -184,8 +184,8 @@ What has run: the macOS remote host (RPC and its MCP tool list, locally and in t
 remote host and the linux-arm64 app's terminal relay in an Ubuntu 20.04 container (glibc 2.31). The desktop app's
 window under NativeAOT has not been started by any check; nothing in CI opens it. CI builds the Linux and Windows
 packages and runs their gates: Linux x64 and ARM64 and Windows x64 on every push, Windows ARM64 in the nightly.
-On .NET 11 the browser client does not build yet ([browser spec](../src/Tereditor.Browser/SPEC.md#net-11-does-not-build));
-the Android build is first proven by the nightly.
+The browser client builds only on request (`pages.yml` and the browser job of `slow.yml`); the Android build is
+first proven by the nightly.
 
 ## Conformance gates
 

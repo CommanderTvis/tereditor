@@ -39,7 +39,8 @@ Every project targets .NET 11 (SDK 11.0.100, runtime 11.0.0). It is a standard-t
 - Android runs on CoreCLR. ReadyToRun needs a trimmed app, so the APK is compiled by the JIT on the device.
 - A watched folder that is deleted or moved now raises an error and stops its `FileSystemWatcher`. Host watchers
   start again when the folder returns ([Files spec](../../src/Tereditor.Host.Core/Files.SPEC.md)).
-- The browser client does not build yet: see its [spec](../../src/Tereditor.Browser/SPEC.md).
+- The browser client publishes with `Microsoft.NET.Sdk.WebAssembly` and needs a larger worker pool than the default
+  ([spec](../../src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)).
 
 ## Runtime async
 
@@ -57,11 +58,16 @@ compiler state machines.
   ([dotnet/runtime#137351](https://github.com/dotnet/runtime/issues/137351)), so the order of UI continuations can differ.
 - The 11.0.100 compiler does not report a `Span` or `ref struct` local used across `await` (CS4007), and the value is
   lost ([dotnet/roslyn#86469](https://github.com/dotnet/roslyn/issues/86469)). Do not write one.
-- 11.0.0 has open or not yet released JIT fixes for these methods:
-  [#136000](https://github.com/dotnet/runtime/issues/136000) (a `ref struct` local with object fields, such as
-  `Lock.Scope`, kept across a suspension can corrupt the GC heap) and
-  [#137356](https://github.com/dotnet/runtime/issues/137356) (unoptimized code can lose a local across `await`).
-  Move to the first 11.0 patch that carries both.
+- 11.0.0 has known defects in these methods, and it is the only .NET 11 release (2026-11-10):
+  - A `ref struct` local with object fields, such as `Lock.Scope`, kept across a suspension can corrupt the GC heap
+    ([dotnet/runtime#136000](https://github.com/dotnet/runtime/issues/136000)). The fix
+    ([#136166](https://github.com/dotnet/runtime/pull/136166)) merged on 2026-11-16, the code complete date of
+    11.0.1.
+  - Native memory leaks. The fix ([#137437](https://github.com/dotnet/runtime/pull/137437)) merged on 2026-11-20,
+    after that date.
+  - Unoptimized code can lose a local across `await`
+    ([#137356](https://github.com/dotnet/runtime/issues/137356)). It is open with milestone 12.0.
+  Check a patch's release notes for all three before you move to it.
 
 ## NativeAOT
 

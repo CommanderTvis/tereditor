@@ -95,8 +95,8 @@ mise (`scripts/tool`), use the Binaryen the workload ships, and need Git and a m
 
 | Command | Purpose and output |
 | --- | --- |
-| `scripts/mise run browser build` | Build into `src/Tereditor.Browser/bin/<configuration>/net11.0-browser/AppBundle`. |
-| `scripts/mise run browser publish` | Publish the browser bundle into `artifacts/browser`. |
+| `scripts/mise run browser build` | Publish the bundle into `src/Tereditor.Browser/bin/<configuration>/net11.0-browser/publish/wwwroot`; only a publish is servable. |
+| `scripts/mise run browser publish` | Publish the browser bundle and copy it into `artifacts/browser`. |
 | `scripts/mise run browser check` | Build the desktop check harness (including the host) and browser test bundle, install Chromium, and run native selection, browser acceptance, local approval and terminal hover. It first runs the compression checks in C# (`tests/Tereditor.Browser.Checks/compression.cs`) and `tailscale.mjs`; every Node script runs on the browser environment's pinned Node (`MISE_ENV=browser`), never a `node` from PATH. |
 
 ### Remote host for desktop or Android clients
@@ -346,7 +346,7 @@ for its ABI and native tests; no system Go installation or separate Android VPN 
 
 `dotnet run --file scripts/build-tailscale-wasm.cs` (`scripts/mise run tailscale:wasm`) builds `src/Tereditor.Browser/Tailscale.Wasm` for
 js/wasm with the shared pinned Go and stages it under `src/Tereditor.Browser/obj/tailscale-wasm`; the browser build
-runs it and deploys the result under `tailscale/` in the AppBundle. It writes the Brotli sidecar itself. See the [bridge README](../src/Tereditor.Browser/Tailscale.Wasm/README.md).
+runs it and deploys the result under `tailscale/` in the bundle. It writes the Brotli sidecar itself. See the [bridge README](../src/Tereditor.Browser/Tailscale.Wasm/README.md).
 
 ### Headscale connectivity check
 

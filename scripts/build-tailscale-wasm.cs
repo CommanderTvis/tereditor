@@ -1,7 +1,7 @@
 #!/usr/bin/env dotnet
 // Builds the browser client's lazily downloaded userspace Tailscale node (Go -> js/wasm); no system Go installation is used.
 // Output: this checkout's src/Tereditor.Browser/obj/tailscale-wasm, which the browser build deploys under `tailscale/` in the
-// AppBundle: manifest.json (read first, never cached), and <version>-<build>/ with the module, its Brotli sidecar and Go's
+// bundle: manifest.json (read first, never cached), and <version>-<build>/ with the module, its Brotli sidecar and Go's
 // wasm_exec.js, plus licences. The finished result is cached machine-wide under $TEREDITOR_CACHE_DIR/tailscale-wasm/<key>.
 // Usage: dotnet run --file scripts/build-tailscale-wasm.cs
 #:include lib/Tasks.cs
