@@ -92,10 +92,12 @@ cases and the format verify. Not verified: the full suite, Linux, the upload ste
 ## 2026-11-27 — .NET 11, Avalonia 12.2 and runtime async
 
 All heads retargeted; runtime async on every CoreCLR and NativeAOT build ([building](docs/develop/building.md)). The
-browser client does not build ([spec](src/Tereditor.Browser/SPEC.md#net-11-does-not-build)). Fixed: watchers after a
-deleted folder, unreadable Linux fallback fonts, rows shown twice in a list with a selection
-([kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md)). Checked on macOS arm64: build, format, merge lane, Android Release
-APK, NativeAOT headless and app packages. Not verified: Linux, Windows, an Android device, the running app, the container.
+browser client publishes on the WebAssembly SDK and runs on one thread
+([spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)); delete `src/Tereditor.Browser/obj` after changing
+`WasmEnableThreads`. Fixed: watchers after a deleted folder, unreadable Linux fallback fonts, rows shown twice in a
+list with a selection, browser terminal text reads that grew memory behind the heap. Checked on macOS arm64: build,
+format, merge lane (earlier tip), Android Release APK, NativeAOT headless and app packages, the browser check task and
+published bundle. Not verified: Linux, Windows, an Android device, the running app, the container.
 
 ## 2026-11-28 — Metal underlines stay while the line is edited
 

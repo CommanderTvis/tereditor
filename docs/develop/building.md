@@ -39,8 +39,9 @@ Every project targets .NET 11 (SDK 11.0.100, runtime 11.0.0). It is a standard-t
 - Android runs on CoreCLR. ReadyToRun needs a trimmed app, so the APK is compiled by the JIT on the device.
 - A watched folder that is deleted or moved now raises an error and stops its `FileSystemWatcher`. Host watchers
   start again when the folder returns ([Files spec](../../src/Tereditor.Host.Core/Files.SPEC.md)).
-- The browser client publishes with `Microsoft.NET.Sdk.WebAssembly` and needs a larger worker pool than the default
-  ([spec](../../src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)).
+- The browser client publishes with `Microsoft.NET.Sdk.WebAssembly` and runs on one thread: the threaded runtime
+  corrupts its heap ([dotnet/runtime#137903](https://github.com/dotnet/runtime/issues/137903),
+  [spec](../../src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)).
 
 ## Runtime async
 

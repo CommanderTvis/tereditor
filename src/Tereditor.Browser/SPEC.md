@@ -24,29 +24,31 @@ implementation of the workbench and no reduced browser feature set.
 
 ## Build and startup on .NET 11
 
-The client builds on `Microsoft.NET.Sdk.WebAssembly` with Mono and threads. Only a publish is servable: its
+The client builds on `Microsoft.NET.Sdk.WebAssembly` with Mono, on one thread. Only a publish is servable: its
 `publish/wwwroot` is the bundle that the host serves, the checks load and Pages deploys. `scripts/mise run browser`
 publishes for build, run and check, and deletes the earlier publish first so no old fingerprinted file stays. The
 SDK's static web assets carry `wwwroot`, the staged vendor files and the Tailscale node. Skia and HarfBuzz link
 through their own WASM packages. The project links Onigwrap's newest WASM library itself, and the workload's
-Binaryen does the optimizing.
+Binaryen does the optimizing. `Program.cs` starts Avalonia with `StartBrowserAppAsync`, which runs the dispatcher
+with or without threads, gives the entry point's own view a hidden element, and posts `BrowserSession.Start`.
 
-With threads on, Avalonia 12.2 runs its dispatcher on a thread of its own, and only `StartBrowserAppAsync` starts
-it: after `SetupBrowserAppAsync` the page stays blank. `Program.cs` starts it, gives the entry point's own view a
-hidden element, and posts `BrowserSession.Start` to that thread. The runtime sends a script import from that thread
-to the page's thread, and a synchronous import blocks until the page answers. So every `[JSExport]` returns a task,
-and one that touches the UI goes through the dispatcher.
+One thread is a workaround. Mono's threaded browser runtime corrupts its heap when two threads allocate
+`WeakReference`s or finalizable objects at once
+([dotnet/runtime#137903](https://github.com/dotnet/runtime/issues/137903), open, and reproduced here on 11.0.0).
+SkiaSharp keeps a `WeakReference` for every native object, and Avalonia creates them on the UI and render threads.
+So `WasmEnableThreads` is off. The UI, drawing, the Playground's host and its plugins share the page's thread, and
+nothing can wait for a task: `BrowserSession` keeps the task of a stopping tab host and awaits it before it starts
+the next one.
 
-The worker pool is a workaround. On .NET 11.0.0 a thread that finds every worker taken may never start
-([dotnet/runtime#133984](https://github.com/dotnet/runtime/issues/133984)). With the default pool of 7 no timer or
-`Task.Delay` fires and the app draws nothing. With 12 or 14 it starts and later hangs. The acceptance run used 17 at
-once on 12 processors. `main.js` asks for `max(32, processors + 20)` workers. Remove that when a runtime grows the
-pool itself. The acceptance check fails without it.
+Threads need more than the property: Onigwrap's `mt` library, `atomics` and `-pthread` in
+`scripts/wasm-native.cs`, the `Microsoft.NET.WebAssembly.Threading` package, and a worker pool larger than all the
+threads the app starts. The default of 7 is too small, and on 11.0.0 a thread that finds the pool full never runs
+([dotnet/runtime#136492](https://github.com/dotnet/runtime/issues/136492)). Delete `src/Tereditor.Browser/obj` after
+changing the property: an incremental build links old native objects, and the runtime stops at "function signature
+mismatch".
 
-Open defect: the UI thread can stop and never run another job, while the page and the host calls go on. It happened
-in 1 of about 40 compiled acceptance runs, and in 1 of 3 runs that opened and closed 60 terminal windows each. Both
-times a window had just closed; the cause is not known. The check bounds the hooks that met it and reports what still
-answers.
+libghostty-vt's default allocator grows WebAssembly memory itself, behind the back of Emscripten's heap.
+`GhosttyVt.c` therefore gives every object it creates the Emscripten allocator.
 
 ## Transport and state
 
@@ -84,7 +86,7 @@ open documents remain client-local. Legacy tab-mode settings have no effect. Old
 their bottom zone and its automatic terminal before validation; the bottom placement repair marker is retired.
 
 The standalone host serves a built bundle from `TEREDITOR_BROWSER_ROOT` on `TEREDITOR_PORT`, including
-cross-origin isolation headers required by the threaded runtime. macOS browser platform detection accepts
+cross-origin isolation headers, which threads will need again. macOS browser platform detection accepts
 both `MacIntel` and `macOS`, so standard fields, editors and terminal shortcuts use Command consistently.
 The page reads three strings, in this order: `navigator.userAgentData.platform`, `navigator.platform`, then the user agent; the first
 non-empty one decides, and a name with `mac`, `iphone` or `ipad` is macOS (iPadOS reports `MacIntel`). That choice, made once at
@@ -206,7 +208,7 @@ graph builtin plugin performing a typed JSON request; test-only exports must be 
 ### Build and transfer settings
 
 Release is selected by the `browser` task for build, run, publish and checks. Selective hybrid AOT, preserved IL/reflection,
-SIMD, WASM exception handling and threads stay enabled. Release runs the post-link wasm-opt pass at `-Oz`
+SIMD and WASM exception handling stay enabled. Release runs the post-link wasm-opt pass at `-Oz`
 (`WasmOptConfigurationFlags`; `-p:TereditorWasmOz=false` turns it off for comparisons) and sets `WasmDebugLevel=0`, which drops the
 browser-debugger component and the `.pdb` files from the boot config (browsers download every listed `.pdb` at start). Pages serves gzip
 only, so `dotnet.native.wasm` is the largest single transfer.

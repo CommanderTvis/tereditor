@@ -3,7 +3,7 @@ name: Pages
 # Deploys the browser client's Playground (the host-less mode, where the tab is its own host) to
 # https://commandertvis.github.io/tereditor/. Dispatched by hand only (`gh workflow run pages.yml`).
 # Pages cannot set response headers, so a service worker (src/Tereditor.Browser/pages) supplies the COOP/COEP
-# headers multithreaded WebAssembly needs.
+# headers multithreaded WebAssembly needs. The client runs on one thread for now and keeps them for later.
 on:
   workflow_dispatch:
 

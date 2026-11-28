@@ -89,8 +89,8 @@ larger before compression. Release Build/Publish precompress browser assets as B
 the standalone host negotiates sidecars without request-time compression. See the
 [browser README](../src/Tereditor.Browser/README.md) for measured sizes,
 the interpreted diagnostic override and the optional prose performance journey.
-It installs the `wasm-experimental` workload when the
-multithreaded browser runtime pack is missing. Browser builds install Node and pnpm through
+It installs the `wasm-tools` workload when the
+browser runtime pack is missing. Browser builds install Node and pnpm through
 mise (`scripts/tool`), use the Binaryen the workload ships, and need Git and a macOS or Linux build host.
 
 | Command | Purpose and output |

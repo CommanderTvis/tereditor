@@ -13,7 +13,8 @@ draw cadence separately from the benchmark's output FPS under `artifacts/termina
 
 Build with `scripts/mise run browser build`. The script installs the checkout-local .NET WebAssembly workload;
 native sources, caches and built libraries stay in the machine-wide `$TEREDITOR_CACHE_DIR/wasm-native`, copied into `obj/wasm-native`. Node and pnpm come from `mise.browser.toml`; JavaScript dependencies are pinned by `pnpm-lock.yaml` and PDFium by checksum there, and both are inputs of the asset-staging target. The deployable
-files are in `src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot`.
+files are in `src/Tereditor.Browser/bin/Release/net11.0-browser/publish/wwwroot`. Delete `src/Tereditor.Browser/obj` after
+changing `WasmEnableThreads`: an incremental build links old native objects.
 
 To serve it with a standalone host:
 
@@ -49,7 +50,7 @@ GitHub Pages: the `Pages` workflow (`.github/workflows/pages.yml`, dispatched by
 `https://commandertvis.github.io/tereditor/` as the host-less Playground. Pages cannot set response headers, so the
 workflow adds `coi.js` and `coi-sw.js` from `src/Tereditor.Browser/pages`: the first visit registers a service worker and
 reloads once, after which every response carries the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`
-headers multithreaded WebAssembly needs. It also drops the pre-compressed `.br`/`.gz` sidecars (Pages compresses itself),
+headers. Only multithreaded WebAssembly needs them, and the client runs on one thread for now. It also drops the pre-compressed `.br`/`.gz` sidecars (Pages compresses itself),
 adds `.nojekyll`, and a `404.html` that sends unknown paths back to `/tereditor/`. All client URLs are relative, so the
 `/tereditor/` base path needs no rewriting. Pages must be set to the GitHub Actions source in the repository settings.
 
