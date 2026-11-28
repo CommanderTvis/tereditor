@@ -54,7 +54,9 @@ internal static partial class BrowserChecks
                 .Select(group => window.Layout.State.Groups.First(item => item.Id == group.Key).Region).ToArray(),
             Plugins = Workbench.PluginRegistry.Active.ToArray(),
             Messages = window.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsVisible).Select(text => text.Text).ToArray(),
-            Editors = window.GetVisualDescendants().OfType<ScintillaEditor>().Select(editor => new { editor.Text, editor.IsModified, Position = editor.TranslatePoint(default, window), Width = editor.Bounds.Width, Height = editor.Bounds.Height, editor.IsFocused, Recordings = typeof(ScintillaEditor).GetProperty("Recordings", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor) }).ToArray(),
+            // Clickable reads the drawn scene, as a pointer does: it follows the editor's first recording by a frame.
+            Editors = window.GetVisualDescendants().OfType<ScintillaEditor>().Select(editor => new { editor.Text, editor.IsModified, Position = editor.TranslatePoint(default, window), Width = editor.Bounds.Width, Height = editor.Bounds.Height, editor.IsFocused,
+                Clickable = editor.TranslatePoint(new(100, 40), window) is { } at && Avalonia.Input.InputExtensions.InputHitTest(window, at) is Visual hit && (hit == editor || editor.IsVisualAncestorOf(hit)), Recordings = typeof(ScintillaEditor).GetProperty("Recordings", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(editor) }).ToArray(),
             Terminals = window.GetVisualDescendants().OfType<GhosttySkiaView>().Select(terminal => new { Text = terminal.ReadScreen(), Position = terminal.TranslatePoint(default, window), Width = terminal.Bounds.Width, Height = terminal.Bounds.Height, terminal.IsFocused, terminal.Frames, Grid = terminal.Size, Frame = TerminalFrame(terminal) }).ToArray()
         }).ToArray()));
     }
@@ -129,7 +131,7 @@ internal static partial class BrowserChecks
                 if (await Dispatcher.UIThread.InvokeAsync(() => watching!.ReadScreen().Contains(marker, StringComparison.Ordinal))) return;
                 await Task.Delay(50);
             }
-            throw new InvalidOperationException("Browser watcher did not show " + marker);
+            throw new InvalidOperationException("Browser watcher did not show " + marker + ". It showed: " + await Dispatcher.UIThread.InvokeAsync(() => watching!.ReadScreen().Trim()));
         }
     }
 

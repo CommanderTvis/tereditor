@@ -247,7 +247,7 @@ try {
   }
   if (!reconnected) throw new Error(`The browser terminal did not reconnect to its host shell. It showed: ${JSON.stringify((await snapshot())[0]?.Terminals[0]?.Text.slice(-400))}`);
   await page.evaluate(() => check.OpenDocument('hello.txt'));
-  windows = await until(snapshot, windows => windows[0].Editors[0]?.Recordings > 0, 'Scintilla did not record the host file.');
+  windows = await until(snapshot, windows => windows[0].Editors[0]?.Recordings > 0 && windows[0].Editors[0].Clickable, 'Scintilla did not draw the host file.');
   const editor = windows[0].Editors[0];
   await page.mouse.click(editor.Position.X + 100, editor.Position.Y + 40);
   await page.keyboard.press('End'); await page.keyboard.type(' edited in WASM');
