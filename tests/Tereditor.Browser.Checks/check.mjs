@@ -183,6 +183,17 @@ try {
     console.log('PASS Brotli runtime, published browser prose/Mermaid/Settings, external managed plugin JSON, full viewport and excluded test hooks');
   } else {
   await page.evaluate(async () => { const exports = await getDotnetRuntime(0).getAssemblyExports('Tereditor.UI.dll'); globalThis.check = exports.Tereditor.Browser.Checks.BrowserChecks; });
+  // A hook that never answers would hang the run without a word: report what the runtime still does instead.
+  const answered = async (what, call) => {
+    const late = Symbol(); let timer;
+    const result = await Promise.race([call, new Promise(resolve => { timer = setTimeout(resolve, 60000, late); })]);
+    clearTimeout(timer);
+    if (result !== late) return result;
+    const ask = name => Promise.race([page.evaluate(name => check[name](), name), new Promise(resolve => setTimeout(resolve, 8000, 'no answer'))]);
+    const workers = await page.evaluate(() => { const pool = getDotnetRuntime(0).Module.PThread; return `${Object.keys(pool.pthreads).length} running, ${pool.unusedWorkers.length} unused`; });
+    const open = await page.evaluate(() => [...document.querySelectorAll('.tereditor-window')].map(element => `${element.id} ${element.style.visibility}`).join(', '));
+    throw new Error(`${what} did not answer. Dispatcher answers: ${await ask('DispatcherAnswers')}. Host calls pending: ${await ask('PendingCalls')}. Workers: ${workers}. Windows: ${open}.`);
+  };
   const command = process.platform === 'darwin' ? 'Meta' : 'Control';
   const fields = async () => page.evaluate(async () => JSON.parse(await check.ConnectFields()));
   await page.waitForFunction(() => document.querySelector('.tereditor-window canvas')?.width > 100);
@@ -283,14 +294,14 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForFunction(async () => JSON.parse(await check.SettingsText()).length === 0);
   console.log('PASS browser modal plugin settings and keyboard dismissal');
-  await page.evaluate(() => check.EnablePlugin('outsider'));
-  await page.evaluate(() => check.EnablePlugin('epub-reader'));
+  await answered('Enabling the external plugin', page.evaluate(() => check.EnablePlugin('outsider')));
+  await answered('Enabling the EPUB plugin', page.evaluate(() => check.EnablePlugin('epub-reader')));
   await until(snapshot, windows => windows[0].Plugins.includes('epub-reader'), 'The browser did not activate a plugin that was off.');
   await until(() => fs.readFile(path.join(scratch, 'state/state.json'), 'utf8'), text => /"outsider"/.test(text) && /"epub-reader"/.test(text), 'The host did not persist the plugin choices.');
   assert.ok(!(await snapshot())[0].Plugins.includes('outsider'), 'An enabled external plugin must stay refused, with nothing mounted.');
   console.log('PASS browser plugin UI activation, host settings persistence and external plugin refusal');
 
-  const watched = JSON.parse(await page.evaluate(() => check.CheckWatchedReplay()));
+  const watched = JSON.parse(await answered('The watched replay', page.evaluate(() => check.CheckWatchedReplay())));
   assert.equal(watched.Watching, true);
   assert.equal(watched.Renderer, "skia");
   assert.equal(watched.Columns, 100); assert.equal(watched.Rows, 30);

@@ -23,6 +23,17 @@ internal static partial class BrowserChecks
 {
     private static Workbench Workbench => BrowserSession.Current!.Workbench!;
 
+    // The check reads these two when another hook never answers.
+    [JSExport]
+    public static Task<string> PendingCalls() => Task.FromResult(string.Join(", ", Tereditor.Host.Client.RpcChannel.PendingCalls()));
+
+    [JSExport]
+    public static async Task<string> DispatcherAnswers()
+    {
+        await Dispatcher.UIThread.InvokeAsync(() => { });
+        return "yes";
+    }
+
     [JSExport]
     public static async Task<string> ConnectFields()
     {
