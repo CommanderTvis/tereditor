@@ -91,7 +91,8 @@ cases and the format verify. Not verified: the full suite, Linux, the upload ste
 
 ## 2026-11-27 — .NET 11, Avalonia 12.2 and runtime async
 
-All heads retargeted; runtime async on every CoreCLR and NativeAOT build ([building](docs/develop/building.md)). The
+All heads retargeted. Runtime async is off until .NET 11.0.1: 11.0.0 has defects in it, and .NET's own libraries
+still use it ([building](docs/develop/building.md#runtime-async)); `TereditorRuntimeAsync` turns it on. The
 browser client publishes on the WebAssembly SDK and runs on one thread
 ([spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)); delete `src/Tereditor.Browser/obj` after changing
 `WasmEnableThreads`. Fixed: watchers after a deleted folder, unreadable Linux fallback fonts, rows shown twice in a

@@ -1,19 +1,23 @@
 <Project>
   <!--
     Runtime async (.NET 11): the runtime suspends and resumes Task and ValueTask methods itself instead of running
-    compiler state machines. It is on for every build that runs on CoreCLR or NativeAOT. Mono cannot execute such
-    methods and Browser WASM runs on Mono, so that head and the libraries it references are compiled without it
-    (TereditorMono). Set here, after each project, so a project's own Features cannot drop it.
-    docs/develop/building.md, Runtime async.
+    compiler state machines. It is off, because 11.0.0 has known defects in such methods: a possible GC heap corruption,
+    native memory leaks and a local lost in unoptimized code (docs/develop/building.md, Runtime async). Turn it back on by
+    changing the default below to true. It then covers every build that runs on CoreCLR or NativeAOT. Mono cannot execute
+    such methods, so the Browser head and the libraries it references (TereditorMono) never get it. Set here, after each
+    project, so a project's own Features cannot change it.
   -->
   <PropertyGroup>
-    <TereditorRuntimeAsync Condition="'$(TereditorMono)' != 'true' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">true</TereditorRuntimeAsync>
+    <TereditorRuntimeAsync Condition="'$(TereditorRuntimeAsync)' == ''">false</TereditorRuntimeAsync>
+    <TereditorRuntimeAsync Condition="'$(TereditorMono)' == 'true' or !$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net11.0'))">false</TereditorRuntimeAsync>
     <Features Condition="'$(TereditorRuntimeAsync)' == 'true'">$(Features);runtime-async=on</Features>
   </PropertyGroup>
   <Target Name="RequireRuntimeAsync" BeforeTargets="CoreCompile">
-    <Error Condition="'$(TereditorRuntimeAsync)' == 'true' and (!$(Features.Contains('runtime-async=on')) or '$(UseRuntimeAsync)' == 'false')"
+    <Error Condition="'$(TereditorRuntimeAsync)' == 'true' and !$(Features.Contains('runtime-async=on'))"
            Text="$(MSBuildProjectName) must compile with runtime async (Directory.Build.targets)." />
-    <Error Condition="('$(RuntimeIdentifier)' == 'browser-wasm' or '$(UseMonoRuntime)' == 'true') and ('$(TereditorMono)' != 'true' or $(Features.Contains('runtime-async=on')))"
+    <Error Condition="'$(TereditorRuntimeAsync)' != 'true' and $(Features.Contains('runtime-async'))"
+           Text="$(MSBuildProjectName) must compile without runtime async, which is off (Directory.Build.targets)." />
+    <Error Condition="('$(RuntimeIdentifier)' == 'browser-wasm' or '$(UseMonoRuntime)' == 'true') and '$(TereditorMono)' != 'true'"
            Text="$(MSBuildProjectName) runs on Mono, which cannot execute runtime-async methods: set TereditorMono." />
   </Target>
 </Project>

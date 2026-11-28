@@ -11,6 +11,9 @@ Work that is still open. The linked specs hold the details.
 - Mermaid diagrams show as source text on Windows and Linux. [Rendering spec](src/Tereditor.UI/Rendering/SPEC.md#mermaid)
 - The browser client runs on one thread until dotnet/runtime#137903 is fixed.
   [Browser spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)
+- Runtime async is off, because .NET 11.0.0 has defects in it: a possible heap corruption, memory leaks and a lost
+  local. Turn it back on after .NET 11.0.1, once that release's notes show the fixes.
+  [Building](docs/develop/building.md#runtime-async)
 
 ## Missing tests
 

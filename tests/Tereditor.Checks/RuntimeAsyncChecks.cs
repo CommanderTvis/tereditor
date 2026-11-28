@@ -5,35 +5,47 @@ using System.Reflection.PortableExecutable;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Every assembly this build produced compiled its Task and ValueTask methods as runtime async (Directory.Build.targets):
-/// each such method carries the runtime's flag and none runs on a compiler state machine. It reads the built output, since
-/// the XAML compiler rewrites the UI assemblies after C# compiled them. Browser WASM, which cannot run such methods, is
-/// held to the opposite by scripts/verify-preserved-assemblies.cs.
+/// Every assembly this build produced follows the runtime async switch (Directory.Build.targets). Off, no method carries
+/// the runtime's flag. On, each Task and ValueTask method carries it and none runs on a compiler state machine. The check
+/// reads the built output, since the XAML compiler rewrites the UI assemblies after C# compiled them. Browser WASM, which
+/// cannot run such methods, is held to none by scripts/verify-preserved-assemblies.cs.
 /// </summary>
 internal static class RuntimeAsyncChecks
 {
     internal static void Run()
     {
+        // The switch this build compiled with, written into this assembly by its project.
+        var on = typeof(RuntimeAsyncChecks).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(attribute => attribute.Key == "TereditorRuntimeAsync").Value == "true";
+        // A build for one runtime (-r) or a publish leaves another whole output below this one, which this build did not make.
+        var others = Directory.EnumerateDirectories(AppContext.BaseDirectory)
+            .Where(folder => File.Exists(Path.Combine(folder, "Tereditor.Checks.dll")))
+            .Select(folder => folder + Path.DirectorySeparatorChar).ToArray();
         var assemblies = Directory.EnumerateFiles(AppContext.BaseDirectory, "*.dll", SearchOption.AllDirectories)
-            .Where(file => Path.GetFileName(file) is var name && (name.StartsWith("Tereditor.", StringComparison.Ordinal) || name.StartsWith("Ghostty.", StringComparison.Ordinal))
+            .Where(file => !others.Any(other => file.StartsWith(other, StringComparison.Ordinal)))
+            .Where(file => Path.GetFileName(file) is var name && (name.StartsWith("tereditor", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Ghostty.", StringComparison.Ordinal))
                 // A compiler component: netstandard2.0, which has no runtime async.
                 && name != "Tereditor.Plugins.Isolation.Generator.dll")
             .Order(StringComparer.Ordinal).ToArray();
-        var total = 0;
-        var offenders = new List<string>();
+        var flagged = new List<string>();
+        var machines = new List<string>();
         foreach (var file in assemblies)
         {
-            var (flagged, machines) = Read(file);
-            total += flagged;
-            offenders.AddRange(machines.Select(method => Path.GetRelativePath(AppContext.BaseDirectory, file) + ": " + method));
+            var found = Read(file);
+            var from = Path.GetRelativePath(AppContext.BaseDirectory, file) + ": ";
+            flagged.AddRange(found.Flagged.Select(method => from + method));
+            machines.AddRange(found.Machines.Select(method => from + method));
         }
-        Require(offenders.Count == 0, $"{offenders.Count} Task methods compiled to state machines instead of runtime async:\n" + string.Join('\n', offenders.Take(30)));
-        foreach (var name in new[] { "Tereditor.Host.Core.dll", "Tereditor.UI.dll", "Tereditor.PluginRunner.dll", "Tereditor.Checks.dll" })
-            Require(assemblies.Any(file => Path.GetFileName(file) == name && Read(file).Flagged > 0), name + " is missing or has no runtime-async method.");
-        // The runtime that runs the checks must take them: a flagged method runs. On the pool, since the gate's UI checks
-        // leave a dispatcher context on this thread, which a blocked thread never pumps.
-        Require((Task.Run(Probe).GetAwaiter().GetResult() & MethodImplAttributes.Async) != 0, "The running method is not runtime async.");
-        Console.WriteLine($"PASS runtime async: {total} methods in {assemblies.Length} assemblies, no Task state machine");
+        var wrong = on ? machines : flagged;
+        Require(wrong.Count == 0, wrong.Count + (on ? " Task methods compiled to state machines instead of runtime async:\n" : " methods compiled as runtime async while it is off:\n") + string.Join('\n', wrong.Take(30)));
+        foreach (var name in new[] { "Tereditor.Host.Core.dll", "Tereditor.UI.dll", "Tereditor.PluginRunner.dll", "tereditor-headless.dll", "Tereditor.Checks.dll" })
+            Require(assemblies.Any(file => Path.GetFileName(file) == name && Read(file) is var found && (on ? found.Flagged : found.Machines).Count > 0),
+                name + " is missing or has no " + (on ? "runtime-async method." : "async state machine."));
+        // The runtime that runs the checks agrees. On the pool, since the gate's UI checks leave a dispatcher context on
+        // this thread, which a blocked thread never pumps.
+        Require((Task.Run(Probe).GetAwaiter().GetResult() & MethodImplAttributes.Async) != 0 == on, "The running method does not follow the runtime async switch.");
+        Console.WriteLine(on ? $"PASS runtime async is on: {flagged.Count} methods in {assemblies.Length} assemblies, no Task state machine"
+            : $"PASS runtime async is off: no flagged method in {assemblies.Length} assemblies, {machines.Count} Task state machines");
     }
 
     private static async Task<MethodImplAttributes> Probe()
@@ -42,26 +54,28 @@ internal static class RuntimeAsyncChecks
         return typeof(RuntimeAsyncChecks).GetMethod(nameof(Probe), BindingFlags.Static | BindingFlags.NonPublic)!.MethodImplementationFlags;
     }
 
-    /// <summary>The number of runtime-async methods of an assembly, and its Task or ValueTask methods that have a state machine.</summary>
-    private static (int Flagged, List<string> Machines) Read(string file)
+    /// <summary>An assembly's runtime-async methods, and its Task or ValueTask methods that have a state machine.</summary>
+    private static (List<string> Flagged, List<string> Machines) Read(string file)
     {
         using var stream = File.OpenRead(file);
         using var image = new PEReader(stream);
         var metadata = image.GetMetadataReader();
-        var flagged = 0;
+        var flagged = new List<string>();
         var machines = new List<string>();
         foreach (var handle in metadata.MethodDefinitions)
         {
             var method = metadata.GetMethodDefinition(handle);
-            if ((method.ImplAttributes & MethodImplAttributes.Async) != 0) { flagged++; continue; }
+            if ((method.ImplAttributes & MethodImplAttributes.Async) != 0) { flagged.Add(Name(method)); continue; }
             // async void and async iterators stay state machines by design; only task-returning methods can be runtime async.
             if (!method.GetCustomAttributes().Any(attribute => AttributeName(metadata, attribute) == "AsyncStateMachineAttribute")) continue;
             var returns = method.DecodeSignature(new TypeNames(), null).ReturnType;
             if (returns is "System.Threading.Tasks.Task" or "System.Threading.Tasks.ValueTask" || returns.StartsWith("System.Threading.Tasks.Task`1<", StringComparison.Ordinal)
                 || returns.StartsWith("System.Threading.Tasks.ValueTask`1<", StringComparison.Ordinal))
-                machines.Add(metadata.GetString(metadata.GetTypeDefinition(method.GetDeclaringType()).Name) + "." + metadata.GetString(method.Name));
+                machines.Add(Name(method));
         }
         return (flagged, machines);
+
+        string Name(MethodDefinition method) => metadata.GetString(metadata.GetTypeDefinition(method.GetDeclaringType()).Name) + "." + metadata.GetString(method.Name);
     }
 
     private static string AttributeName(MetadataReader metadata, CustomAttributeHandle handle)

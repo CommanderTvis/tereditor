@@ -9,7 +9,7 @@
     <RootNamespace>Tereditor.UI</RootNamespace>
     <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
     <!-- Mono, named: .NET 11 would otherwise build browser-wasm on CoreCLR, which is experimental there. Mono cannot
-         execute runtime-async methods, so this head is compiled without them (Directory.Build.targets). -->
+         execute runtime-async methods, so this head and its libraries never get them (Directory.Build.targets). -->
     <UseMonoRuntime>true</UseMonoRuntime>
     <TereditorMono>true</TereditorMono>
     <DefineConstants>$(DefineConstants);BROWSER</DefineConstants>

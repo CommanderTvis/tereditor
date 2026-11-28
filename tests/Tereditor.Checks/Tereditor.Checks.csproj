@@ -2,6 +2,8 @@
   <!-- Private APIs: FontFallbackChecks implements Avalonia's [Unstable] font manager interface. -->
   <PropertyGroup><OutputType>Exe</OutputType><AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis><NoWarn>$(NoWarn);AVA3001</NoWarn></PropertyGroup>
   <ItemGroup>
+    <!-- The runtime async switch (Directory.Build.targets), which the runtime-async check holds the build output to. -->
+    <AssemblyMetadata Include="TereditorRuntimeAsync" Value="$(TereditorRuntimeAsync)" />
     <ProjectReference Include="../../src/Tereditor.UI/Tereditor.UI.csproj" />
     <ProjectReference Include="../../src/Tereditor.Host.Remote/Tereditor.Host.Remote.csproj" />
     <!-- Launched as a child process by the headless check; its output lands next to the checks. -->

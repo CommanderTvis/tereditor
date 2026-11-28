@@ -45,30 +45,41 @@ Every project targets .NET 11 (SDK 11.0.100, runtime 11.0.0). It is a standard-t
 
 ## Runtime async
 
-The runtime suspends and resumes `Task` and `ValueTask` methods itself (`Features=runtime-async=on`).
-`Directory.Build.targets` sets it for every build on CoreCLR or NativeAOT: desktop, hosts, plugin runner and plugins,
-checks, benchmarks, file-based scripts and Android, Debug and Release. `async void` methods and async iterators keep
-compiler state machines.
+With runtime async the runtime suspends and resumes `Task` and `ValueTask` methods itself instead of running compiler
+state machines. It is off: `TereditorRuntimeAsync` in `Directory.Build.targets` defaults to `false`.
 
+It is off because .NET 11.0.0, the only .NET 11 release (2026-11-10), has known defects in such methods:
+
+- A `ref struct` local with object fields, such as `Lock.Scope`, kept across a suspension can corrupt the GC heap
+  ([dotnet/runtime#136000](https://github.com/dotnet/runtime/issues/136000)). The fix
+  ([#136166](https://github.com/dotnet/runtime/pull/136166)) merged on 2026-11-16, the code complete date of 11.0.1.
+- Native memory leaks. The fix ([#137437](https://github.com/dotnet/runtime/pull/137437)) merged on 2026-11-20,
+  after that date.
+- Unoptimized code can lose a local across `await` ([#137356](https://github.com/dotnet/runtime/issues/137356)). It
+  is open with milestone 12.0.
+
+The switch covers only what this repository builds. .NET's own libraries ship compiled with runtime async, and no
+setting of 11.0.0 turns it off for them: about 900 methods in the CoreCLR and NativeAOT runtime packs (101 in
+`System.Private.CoreLib`, 107 on Windows, and 119 in `System.Net.Http`) and 853 in the ASP.NET Core pack, which the
+desktop app uses for its remote listener. The Android pack has 101, all in `System.Private.CoreLib`. A NativeAOT
+build compiles only the framework methods it uses. The desktop, headless and plugin runner outputs have none in their
+NuGet packages, and the browser runs on Mono.
+
+To turn it on after 11.0.1, check that release's notes for the three defects and change the default to `true`. It then
+applies to every build on CoreCLR or NativeAOT: desktop, hosts, plugin runner and plugins, checks, benchmarks,
+file-based scripts and Android, Debug and Release.
+
+- A build fails when a project disagrees with the switch. The `runtime-async` check reads the built assemblies for the
+  method flag and holds them to the switch either way. The browser build verifies that its assemblies carry none.
 - Browser WASM runs on Mono, which cannot execute these methods. That head and the libraries it references are built
-  with `TereditorMono`, into `bin/mono` and `obj/mono`.
-- A build fails when a CoreCLR project loses the feature or a Mono one gains it. The `runtime-async` check reads the
-  built assemblies for the method flag. The browser build verifies that its assemblies carry none.
-- Live stack traces name the method itself, not `MoveNext` on a generated type.
-- A continuation for a custom `SynchronizationContext` can take one extra thread-pool hop before `Post`
-  ([dotnet/runtime#137351](https://github.com/dotnet/runtime/issues/137351)), so the order of UI continuations can differ.
-- The 11.0.100 compiler does not report a `Span` or `ref struct` local used across `await` (CS4007), and the value is
-  lost ([dotnet/roslyn#86469](https://github.com/dotnet/roslyn/issues/86469)). Do not write one.
-- 11.0.0 has known defects in these methods, and it is the only .NET 11 release (2026-11-10):
-  - A `ref struct` local with object fields, such as `Lock.Scope`, kept across a suspension can corrupt the GC heap
-    ([dotnet/runtime#136000](https://github.com/dotnet/runtime/issues/136000)). The fix
-    ([#136166](https://github.com/dotnet/runtime/pull/136166)) merged on 2026-11-16, the code complete date of
-    11.0.1.
-  - Native memory leaks. The fix ([#137437](https://github.com/dotnet/runtime/pull/137437)) merged on 2026-11-20,
-    after that date.
-  - Unoptimized code can lose a local across `await`
-    ([#137356](https://github.com/dotnet/runtime/issues/137356)). It is open with milestone 12.0.
-  Check a patch's release notes for all three before you move to it.
+  with `TereditorMono`, into `bin/mono` and `obj/mono`, and never get the feature.
+- When it is on, `async void` methods and async iterators keep compiler state machines, and live stack traces name the
+  method itself, not `MoveNext` on a generated type.
+- When it is on, a continuation for a custom `SynchronizationContext` can take one extra thread-pool hop before
+  `Post` ([dotnet/runtime#137351](https://github.com/dotnet/runtime/issues/137351)), so UI continuations can run in
+  another order.
+- When it is on, the 11.0.100 compiler does not report a `Span` or `ref struct` local used across `await` (CS4007),
+  and the value is lost ([dotnet/roslyn#86469](https://github.com/dotnet/roslyn/issues/86469)). Do not write one.
 
 ## NativeAOT
 
