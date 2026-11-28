@@ -31,7 +31,10 @@
     <AOTMode>LLVMOnlyInterp</AOTMode>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <WasmBuildNative>true</WasmBuildNative>
-    <WasmEnableThreads>true</WasmEnableThreads>
+    <!-- Off while Mono's threaded browser runtime corrupts its heap when two threads allocate WeakReferences or
+         finalizable objects, which SkiaSharp does on the UI and render threads (dotnet/runtime#137903). Turning
+         threads on again also needs the threaded native libraries and a larger worker pool (dotnet/runtime#136492). -->
+    <WasmEnableThreads>false</WasmEnableThreads>
     <!-- scripts/browser-compress.cs writes the sidecars, from its cache. -->
     <CompressionEnabled>false</CompressionEnabled>
     <WasmNativeDebugSymbols Condition="'$(Configuration)' == 'Release'">false</WasmNativeDebugSymbols>
@@ -91,7 +94,6 @@
     <ProjectReference Include="../Tereditor.Plugins.Tailscale/UI/Tereditor.Plugins.Tailscale.UI.csproj" />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Browser" />
-    <PackageReference Include="Microsoft.NET.WebAssembly.Threading" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="SkiaSharp.NativeAssets.WebAssembly" />
@@ -112,13 +114,13 @@
   </ItemGroup>
   <Import Project="BrowserAot.targets" />
   <!-- Onigwrap 1.0.11 (TextMate's regex engine) ships WASM libraries up to Emscripten 3.1.56, none for the one .NET 11
-       links with. Its threaded library calls only the C library, so it links as it is. Remove with an Onigwrap release
+       links with. Its newest library calls only the C library, so it links as it is. Remove with an Onigwrap release
        that carries .NET 11's Emscripten. -->
   <Target Name="UseNewestOnigwrap" BeforeTargets="PrepareForBuild">
     <ItemGroup>
       <_Onigwrap Include="@(NativeFileReference)" Condition="'%(Filename)' == 'libonigwrap'" />
       <NativeFileReference Remove="@(_Onigwrap)" />
-      <NativeFileReference Include="$(OnigwrapWasmLibraryPath)/3.1.56/mt/libonigwrap.a" />
+      <NativeFileReference Include="$(OnigwrapWasmLibraryPath)/3.1.56/st/libonigwrap.a" />
     </ItemGroup>
   </Target>
   <Target Name="CompressBrowserBundle" AfterTargets="Publish" Condition="'$(Configuration)' == 'Release'">

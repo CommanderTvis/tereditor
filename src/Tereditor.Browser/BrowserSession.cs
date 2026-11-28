@@ -89,6 +89,8 @@ public sealed class BrowserSession() : IDisposable
     }
 
     private TabHost? tab;
+    // The last tab host stops its plugins as the page goes on; the next one starts after it has.
+    private Task stopping = Task.CompletedTask;
 
     private async Task OpenTabAsync(HostEndpoint endpoint, ConnectWindow connect)
     {
@@ -96,6 +98,7 @@ public sealed class BrowserSession() : IDisposable
         {
             await TabGit.StartAsync("/tereditor", "/workspace", "/home");
             await TabHost.EnsureProjectAsync();
+            await stopping;
             if (disposed) return;
             OpenTab(endpoint);
             _ = tab!.EnableDefaultsAsync();
@@ -221,7 +224,7 @@ public sealed class BrowserSession() : IDisposable
         route = null;
         if (keepTab) return;
         deferred?.Stop();
-        tab?.Dispose();
+        if (tab is { } host) stopping = host.StopAsync();
         tab = null;
     }
 

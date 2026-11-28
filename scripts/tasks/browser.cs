@@ -5,7 +5,7 @@ using static Tasks;
 
 return Guard(() =>
 {
-    EnsureWorkload("wasm-experimental", "Microsoft.NETCore.App.Runtime.Mono.multithread.browser-wasm", "--skip-manifest-update");
+    EnsureWorkload("wasm-tools", "Microsoft.NETCore.App.Runtime.Mono.browser-wasm", "--skip-manifest-update");
     var configuration = Env("TEREDITOR_CONFIGURATION") ?? "Release";
     void Dotnet_(params string[] arguments) => Check(Dotnet, arguments);
     // Node and pnpm are the browser mise environment's pins, not on PATH on a plain runner: every Node script runs through here.

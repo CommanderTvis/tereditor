@@ -71,9 +71,9 @@ return Guard(() =>
         Directory.CreateDirectory(result + ".partial");
         RestoreZigDeps();
         Check(zig, ["build", "--cache-dir", Path.Combine(cache, "zig-cache"), "--prefix", Path.Combine(cache, "ghostty"), "-Demit-lib-vt",
-            "-Dtarget=wasm32-freestanding", "-Dcpu=mvp+simd128+mutable_globals+sign_ext+nontrapping_fptoint+atomics+bulk_memory", "-Doptimize=ReleaseFast", "-Dstrip=true"], source);
+            "-Dtarget=wasm32-freestanding", "-Dcpu=mvp+simd128+mutable_globals+sign_ext+nontrapping_fptoint+bulk_memory", "-Doptimize=ReleaseFast", "-Dstrip=true"], source);
         var staged = Path.Combine(result + ".partial", "GhosttyVt.o");
-        Emscripten("emcc", "-pthread", "-O2", "-DGHOSTTY_STATIC", "-I", Path.Combine(source, "include"), "-c", Path.Combine(native, "GhosttyVt.c"), "-o", staged);
+        Emscripten("emcc", "-O2", "-DGHOSTTY_STATIC", "-I", Path.Combine(source, "include"), "-c", Path.Combine(native, "GhosttyVt.c"), "-o", staged);
         var library = Path.Combine(result + ".partial", "GhosttyAvaloniaVt.a");
         File.Copy(Path.Combine(cache, "ghostty", "lib", "libghostty-vt.a"), library);
         Emscripten("emar", "r", library, staged);

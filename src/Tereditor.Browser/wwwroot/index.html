@@ -10,6 +10,6 @@
 (()=>{const loader=document.getElementById('tereditor-loading');
 const observer=new MutationObserver(()=>{if(document.querySelector('.tereditor-window')){loader.remove();observer.disconnect()}});
 observer.observe(document.body,{childList:true,subtree:true});
-const failed=()=>{loader.querySelector('i')?.remove();loader.querySelector('span').textContent='tereditor could not start. Reload the page, or check that your browser supports WebAssembly threads.'};
+const failed=()=>{loader.querySelector('i')?.remove();loader.querySelector('span').textContent='tereditor could not start. Reload the page, or check that your browser supports WebAssembly.'};
 addEventListener('error',failed);addEventListener('unhandledrejection',failed)})();
 </script><script type="module" src="main.js"></script></body></html>

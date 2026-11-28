@@ -13,7 +13,7 @@ namespace Tereditor.UI.Browser;
 /// The host that runs inside this tab: the same in-process composition as the desktop app's own host, on the runtime's
 /// virtual disk, with no processes. Plugins that need the operating system are refused as unavailable on a pure web host.
 /// </summary>
-internal sealed class TabHost : IDisposable
+internal sealed class TabHost
 {
     /// <summary>The folder the tab's first project lives in.</summary>
     public const string ProjectRoot = "/workspace/project";
@@ -72,5 +72,10 @@ internal sealed class TabHost : IDisposable
 
     public IProjectServices Session() => new LocalProjectAdapter(new ProjectServices(ProjectRoot, local, runtime.AllowsExternalFile, isReadOnlyExternalFile: runtime.IsReadOnlyExternalFile));
 
-    public void Dispose() => Task.Run(async () => await runtime.DisposeAsync()).GetAwaiter().GetResult();
+    /// <summary>Stops the plugins. The page has one thread, which cannot wait for them, so the caller keeps the task.</summary>
+    public async Task StopAsync()
+    {
+        try { await runtime.DisposeAsync(); }
+        catch (Exception error) { Console.Error.WriteLine("The tab host did not stop cleanly: " + error); }
+    }
 }
