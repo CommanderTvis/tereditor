@@ -1,14 +1,18 @@
 <Project>
   <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally><CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled></PropertyGroup>
+  <!-- A nightly build of Avalonia's main branch (commit aab251fd99) for fixes 12.2.0 lacks (AvaloniaUI/Avalonia#22973 and
+       #22968). Its packages come only from the nightly feed (nuget.config). Move to the first release that has both:
+       scripts/README.md, NuGet packages. -->
+  <PropertyGroup><AvaloniaVersion>12.3.999-cibuild0101624-alpha</AvaloniaVersion></PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="Avalonia" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Headless" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.HarfBuzz" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Browser" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Android" Version="12.2.0" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.2.0" />
+    <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.HarfBuzz" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Browser" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Android" Version="$(AvaloniaVersion)" />
+    <PackageVersion Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="SkiaSharp.NativeAssets.WebAssembly" Version="4.156.3" />
     <PackageVersion Include="HarfBuzzSharp.NativeAssets.WebAssembly" Version="14.4.0.103" />
     <PackageVersion Include="SkiaSharp" Version="4.156.3" />

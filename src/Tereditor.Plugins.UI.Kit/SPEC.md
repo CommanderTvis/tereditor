@@ -69,13 +69,6 @@ as primary buttons: retain the manifest foreground when readable, otherwise use 
 black or white against both normal and hovered fills. Button factory labels and icons follow the
 control foreground. Disabled controls use the shared disabled colors.
 
-## Unreadable system fonts
-
-`ReadableSystemFonts` wraps Skia's font manager on Linux, in the app and in the plugin runner. Avalonia 12.2.0 throws
-out of text layout when fontconfig answers with a font that is not OpenType or TrueType
-([Avalonia#22972](https://github.com/AvaloniaUI/Avalonia/issues/22972)); the wrapper reports no match instead and logs
-it. Remove it with the first Avalonia release that carries the upstream fix. `--font-fallback` checks it.
-
 ## Menus filled before opening
 
 A native popup keeps the size it measured when it opened, so items added or changed afterwards are clipped.
@@ -210,7 +203,7 @@ The list preserves keyboard navigation and exposes tree/tree-item automation ide
 selection and expand/collapse providers. File operations and spec navigation remain callbacks
 owned by their respective modules.
 A list that keeps a selection and is edited in place (this tree, the chat debug log) turns
-auto-scroll to the selection off during the edit and back on after it: Avalonia 12.2 otherwise
+auto-scroll to the selection off during the edit and back on after it: Avalonia since 12.2.0 otherwise
 scrolls from inside the collection change and shows rows twice or out of place. `FilesE2E` and
 the chat debug panel check cover it.
 

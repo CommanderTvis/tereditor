@@ -182,8 +182,8 @@ Invariants:
 - One window fills the activity at a time. `ClientSession` closes the connect screen before it creates the
   workbench and the reverse on disconnect.
 
-The layer depends on Avalonia internals and is pinned to Avalonia 12.2.0. Any Avalonia version change must
-recheck it:
+The layer depends on Avalonia internals and is pinned to the Avalonia version in `Directory.Packages.props`. Any
+Avalonia version change must recheck it:
 
 - Krafs.Publicizer exposes `TopLevelImpl`, its `InternalView`, `InvalidationAwareSurfaceView`, and
   `AvaloniaView.TopLevelImpl`, `_root` and `Dispose` from `Avalonia.Android`.

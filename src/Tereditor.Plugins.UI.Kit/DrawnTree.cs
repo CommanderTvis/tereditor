@@ -135,7 +135,7 @@ internal sealed class DrawnTree : ListBox
         var focused = GetRealizedContainers().OfType<ListBoxItem>().FirstOrDefault(item => item.IsKeyboardFocusWithin)?.Content as DrawnTreeEntry;
         var changed = !rows.SequenceEqual(desired);
         var keep = desired.ToHashSet();
-        // Avalonia 12.2 scrolls to the selected row from inside the collection change that moves it (AvaloniaUI/Avalonia#22002;
+        // Avalonia since 12.2.0 scrolls to the selected row from inside the collection change that moves it (AvaloniaUI/Avalonia#22002;
         // 12.1 posted that scroll), before the virtualizing panel has taken the change, and rows are then shown twice or out of
         // place. The scroll waits here until the edit is done. Remove this when Avalonia scrolls after the change again.
         var follow = AutoScrollToSelectedItem;

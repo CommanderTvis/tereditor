@@ -179,7 +179,8 @@ Still shell: `headless-cloud-setup.sh` is pasted into a cloud environment before
 ### NuGet packages
 
 Packages are locked: every project commits a `packages.lock.json` (direct and transitive versions with content
-hashes), `nuget.org` is the only feed (`nuget.config`, with `<clear />` and a source mapping), and mise tasks
+hashes), every package has exactly one feed (`nuget.config`, with `<clear />` and a source mapping: `nuget.org`, except
+for the Avalonia packages of the nightly below), and mise tasks
 restore in locked mode (`RestoreLockedMode` in `mise.toml` `[env]`), so drift fails with NU1004 and a changed package
 with NU1403. `scripts/mise run restore:update` is the one task that rewrites the locks: run it after changing a
 `PackageReference` or a version in `Directory.Packages.props` and commit the locks with the change. Plain `dotnet`
@@ -192,6 +193,17 @@ Excluded from locking (`RestorePackagesWithLockFile=false`, reason in the projec
 `Tereditor.Browser`, whose restores resolve workload packs and per-RID runtime packs from the installed workload
 manifest. `benchmarks/` and any project outside `Tereditor.slnx` are locked too if restored; do not commit stray locks
 you did not mean to.
+
+Avalonia is pinned to a nightly build of its `main` branch (`AvaloniaVersion` in `Directory.Packages.props`), which
+carries fixes the latest release lacks. `nuget.config` sends exactly the Avalonia packages listed there to Avalonia's
+nightly feed, `nuget-feed-nightly.avaloniaui.net`; never add `nuget-feed-all`, which publishes builds of anyone's pull
+request. A new Avalonia package in the graph must be added to that list, or its restore fails (nuget.org has no such
+version). The feed documents no retention policy. If it drops the pinned build, every restore without a filled package
+cache fails (new machines, CI after cache eviction), and a
+replaced package fails with NU1403. A nightly is not published atomically: before moving the pin, check that every listed
+package has the same version and was built from the same commit. Return to nuget.org with the first release that
+carries the pinned fixes (AvaloniaUI/Avalonia#22973 and #22968): set `AvaloniaVersion`, delete the second source and
+its mapping, and run `restore:update`.
 
 Audit: `NuGetAudit` covers all packages, transitive included, at moderate severity and above. Advisories (NU1901 to
 NU1904) are warnings in builds, so a new advisory cannot break an unrelated build such as the nightly; the CI `build`

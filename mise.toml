@@ -143,7 +143,7 @@ description = "Release build of Tereditor.slnx: the compiler gate, and every nat
 run = "dotnet build Tereditor.slnx -c Release"
 
 [tasks.restore]
-description = "Restore the solution's packages in locked mode (packages.lock.json, nuget.org only)"
+description = "Restore the solution's packages in locked mode (packages.lock.json; feeds in nuget.config)"
 run = "dotnet restore Tereditor.slnx"
 
 [tasks."restore:update"]
