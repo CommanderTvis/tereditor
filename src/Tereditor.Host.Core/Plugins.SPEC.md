@@ -145,6 +145,10 @@ deactivations are started without an intervening await, every plugin is already 
 runs, so a dependent's disposer calling into its dependency gets the disabled error even though it runs first.
 Reverse order fixes the order of firing, not this.
 
+Nothing activates once shutdown began: an activation takes its place under the lock that stops plugins, so a pass
+that shutdown gave up waiting for admits no further plugin. An activation that finishes after its plugin was
+stopped has its disposer run at once, bounded like any other.
+
 A fourth step exists for one cause only: the user turned the plugin off (the reconcile pass finds the plugin not enabled in its settings, whatever the
 reason it was last active). After the disposer, the handlers the plugin registered with `OnUserDisabled` run, each started on the thread pool and
 bounded at two minutes, a failure logged. Host shutdown, a dependency being turned off, a plugin refused for a host kind and the removal of an external plugin's

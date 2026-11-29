@@ -416,6 +416,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         Publish();
         foreach (var entry in order)
         {
+            if (Volatile.Read(ref disposed) != 0) break;
             if (!desired[entry.Id] || entry.State is PluginStatus.Active or PluginStatus.Failed or PluginStatus.Refused) continue;
             string? broken;
             lock (gate)
@@ -504,16 +505,22 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         }
         RecheckNamespace(entry.Id);
         var tables = new ActivationTables(registry.NextActivationId());
-        lock (gate) entry.Activation = tables;
+        if (!Admit(entry, tables)) return;
         try
         {
             var disposer = await module.ActivateAsync(new PluginHostContext(this, entry, contract, tables));
+            bool stopped;
             lock (gate)
             {
-                if (!ReferenceEquals(entry.Activation, tables)) return;
-                tables.Disposer = disposer;
-                (entry.State, entry.Reason) = (PluginStatus.Active, null);
+                stopped = !ReferenceEquals(entry.Activation, tables);
+                if (!stopped)
+                {
+                    tables.Disposer = disposer;
+                    (entry.State, entry.Reason) = (PluginStatus.Active, null);
+                }
             }
+            // Stopped while it activated (shutdown gave up waiting): nothing else holds what it just made.
+            if (stopped && disposer is not null) await RunDisposerAsync(entry.Id, disposer);
         }
         catch (Exception error)
         {
@@ -560,20 +567,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         }
         foreach (var resource in tables.Resources) Guard(id, resource.Dispose);
         if (tables.Runner is { } runner) await runner.DisposeAsync();
-        if (dispose && tables.Disposer is { } disposer)
-        {
-            try
-            {
-                // Started inline, so disposers started in order begin in order.
-                Task disposal;
-                try { disposal = disposer().AsTask(); }
-                catch (Exception error) { disposal = Task.FromException(error); }
-                if (await Task.WhenAny(disposal, Task.Delay(Seams.DisposeTimeout)) != disposal)
-                    Log(id, "warn", $"plugin {id} disposer did not settle within {Seams.DisposeTimeout.TotalMilliseconds} ms", null);
-                else await disposal;
-            }
-            catch (Exception error) { Log(id, "error", "the disposer threw: " + error.Message, null); }
-        }
+        if (dispose && tables.Disposer is { } disposer) await RunDisposerAsync(id, disposer);
         if (!dispose || !userDisabled) return;
         foreach (var handler in tables.UserDisabled)
         {
@@ -584,6 +578,32 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                 else await running;
             }
             catch (Exception error) { Log(id, "error", "deleting the downloads failed: " + error.Message, null); }
+        }
+    }
+
+    private async Task RunDisposerAsync(string id, PluginDisposer disposer)
+    {
+        try
+        {
+            // Started inline, so disposers started in order begin in order.
+            Task disposal;
+            try { disposal = disposer().AsTask(); }
+            catch (Exception error) { disposal = Task.FromException(error); }
+            if (await Task.WhenAny(disposal, Task.Delay(Seams.DisposeTimeout)) != disposal)
+                Log(id, "warn", $"plugin {id} disposer did not settle within {Seams.DisposeTimeout.TotalMilliseconds} ms", null);
+            else await disposal;
+        }
+        catch (Exception error) { Log(id, "error", "the disposer threw: " + error.Message, null); }
+    }
+
+    // Takes the activation's place unless shutdown began: under the same lock as Stop, so shutdown either stops this activation or keeps it from starting.
+    private bool Admit(PluginEntry entry, ActivationTables tables)
+    {
+        lock (gate)
+        {
+            if (Volatile.Read(ref disposed) != 0) return false;
+            entry.Activation = tables;
+            return true;
         }
     }
 

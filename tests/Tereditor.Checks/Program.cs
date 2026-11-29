@@ -936,7 +936,7 @@ internal static class Program
             PluginHostChecks.StartupLockOrder(Path.Combine(root, "plugin-lock-order")).GetAwaiter().GetResult();
             return;
         }
-        // Known threading races, each failing until its fix lands: never a gate case (ThreadingRaces.cs).
+        // Every known threading race, failing while one is unfixed; the fixed ones are the gate case below (ThreadingRaces.cs).
         if (args.Length is 1 or 2 && args[0] == "--threading-races")
         {
             ThreadingRaces.Run(root, args.ElementAtOrDefault(1));
@@ -1862,6 +1862,7 @@ internal static class Program
         Gate.Case("claude-chat-ui-menus", () => { ClaudeChatUiChecks.PlusMenuAlignment(); ClaudeChatUiChecks.ActivityMark(); });
         Gate.Case("runtime-async", RuntimeAsyncChecks.Run);
         Gate.Case("font-fallback", FontFallbackChecks.Run);
+        Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -42,6 +42,7 @@ internal static partial class ThreadingRaces
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var late = 0;
+        var released = 0;
         var state = new HostStateStore(directory);
         var runtime = new PluginRuntime(new PluginHostSeams
         {
@@ -52,7 +53,12 @@ internal static partial class ThreadingRaces
             DisposeTimeout = TimeSpan.FromMilliseconds(50),
             Builtins =
             [
-                Fixture("race-first", async _ => { entered.TrySetResult(); await release.Task; return null; }),
+                Fixture("race-first", async _ =>
+                {
+                    entered.TrySetResult();
+                    await release.Task;
+                    return () => { Interlocked.Increment(ref released); return ValueTask.CompletedTask; };
+                }),
                 Fixture("race-second", _ => { Interlocked.Increment(ref late); return ValueTask.FromResult<PluginDisposer?>(null); }),
             ]
         });
@@ -67,7 +73,9 @@ internal static partial class ThreadingRaces
         await started.WaitAsync(Bound);
         if (Volatile.Read(ref late) != 0)
             throw new Proven("DisposeAsync returned while the first plugin was activating; when that activation finished, the running pass activated the second plugin into the disposed runtime.");
-        return "no plugin activated after the runtime was disposed";
+        if (Volatile.Read(ref released) != 1)
+            throw new Proven("the first plugin finished activating after the runtime was disposed, and its disposer never ran.");
+        return "no plugin activated after the runtime was disposed, and the one that finished late was disposed";
     }
 
     // Blueprint.gate -> terminal lock (Select writes to the author's terminal) against terminal lock -> Blueprint.gate (its revive hook).

@@ -24,7 +24,7 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
             return;
         }
         var tables = new ActivationTables(registry.NextActivationId());
-        lock (gate) entry.Activation = tables;
+        if (!Admit(entry, tables)) return;
         IsolatedPlugin runner;
         try
         {

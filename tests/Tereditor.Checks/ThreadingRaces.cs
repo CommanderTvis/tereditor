@@ -11,9 +11,9 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// <c>--threading-races [case]</c>: known races and deadlocks, each forced into its bad order through locks, held calls and
-/// seams the product already has. A case reports PROVEN when the harmful outcome happened, REFUTED when it did not, and ERROR
-/// when it could not set up the order. The mode fails while anything is proven, so it stays out of the merge gate; a fixed case
-/// moves into the gate with its fix. No sleep decides a race: a bound only turns a hang into a failure. Deadlock cases run last,
+/// seams of the product. A case reports PROVEN when the harmful outcome happened, REFUTED when it did not, and ERROR
+/// when it could not set up the order. The mode fails while anything is proven. A case marked fixed also runs in the merge
+/// gate, where it must be refuted. No sleep decides a race: a bound only turns a hang into a failure. Deadlock cases run last,
 /// because their threads stay stuck until the process exits.
 /// </summary>
 internal static partial class ThreadingRaces
@@ -22,19 +22,23 @@ internal static partial class ThreadingRaces
 
     private sealed class Proven(string seen) : Exception(seen);
 
-    private sealed record RaceCase(string Name, Func<string, string> Body);
+    private sealed record RaceCase(string Name, Func<string, string> Body)
+    {
+        /// <summary>The race is fixed: the case belongs to the merge gate.</summary>
+        public bool Fixed { get; init; }
+    }
 
-    internal static void Run(string root, string? only)
+    internal static void Run(string root, string? only, bool gate = false)
     {
         if (OperatingSystem.IsWindows()) { Console.WriteLine("SKIP threading races: the fixtures use /bin/sh and mkfifo"); return; }
-        RaceCase Host(string name, Func<string, Task<string>> body) => new(name, directory => body(directory).GetAwaiter().GetResult());
-        // Host cases come first: they block this thread, so no dispatcher context may be installed yet.
+        // Off any dispatcher context an earlier gate case left on this thread: nobody pumps it while a case blocks here.
+        RaceCase Host(string name, Func<string, Task<string>> body) => new(name, directory => Task.Run(() => body(directory)).GetAwaiter().GetResult());
         RaceCase[] hosts =
         [
             Host("open-project-behind-creation", OpenProjectBehindCreation),
             Host("hook-under-terminal-lock", HookUnderTerminalLock),
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival),
-            Host("activation-after-runtime-dispose", ActivationAfterDispose),
+            Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart),
             Host("claude-reopen-during-start", ClaudeReopenDuringStart),
             Host("pi-close-during-start", PiCloseDuringStart),
@@ -61,7 +65,7 @@ internal static partial class ThreadingRaces
         var verdicts = new List<string>();
         void Each(IEnumerable<RaceCase> cases)
         {
-            foreach (var item in cases.Where(item => only is null || item.Name == only))
+            foreach (var item in cases.Where(item => (only is null || item.Name == only) && (!gate || item.Fixed)))
             {
                 var directory = Path.Combine(root, "races", item.Name);
                 Directory.CreateDirectory(directory);
@@ -75,7 +79,7 @@ internal static partial class ThreadingRaces
             }
         }
         Each(hosts);
-        if (screens.Any(item => only is null || item.Name == only))
+        if (screens.Any(item => (only is null || item.Name == only) && (!gate || item.Fixed)))
         {
             UiChecks.EnsureHeadlessApp();
             Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
@@ -84,7 +88,7 @@ internal static partial class ThreadingRaces
             SynchronizationContext.SetSynchronizationContext(null);
         }
         Each(deadlocks);
-        if (only is null)
+        if (only is null && !gate)
             Console.WriteLine("SUSPECTED undo-expiry-kills-restored-tab: needs a hook between the lock's end and EndAsync in PtyTerminalService.ExpireAsync; no existing seam orders those two lines.");
         var summary = $"threading races: {verdicts.Count(v => v == "PROVEN")} proven, {verdicts.Count(v => v == "REFUTED")} refuted, {verdicts.Count(v => v == "ERROR")} errors";
         if (verdicts.Any(verdict => verdict != "REFUTED")) throw new InvalidOperationException(summary);

@@ -231,7 +231,8 @@ internal static partial class CiCoverageChecks
         ["--terminals"] = new Matrix("terminals"),
         ["--texture-fallback"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),
         ["--transport"] = Cases("browser-transport", "websocket-flow"),
-        ["--threading-races"] = new Exempt("Proves known races and fails while they exist; run by hand. A case joins the gate with the fix for its race (tests/Tereditor.Checks/ThreadingRaces.cs)"),
+        // The mode also holds the races nobody fixed yet; the gate case runs the cases marked fixed (ThreadingRaces.cs).
+        ["--threading-races"] = Cases("threading-races"),
         ["--tree-fixture"] = new Exempt("Fixture, not a check: the process tree that the runner case starts"),
         ["--tree-fixture-leaf"] = new Exempt("Fixture, not a check: the leaf of the runner case process tree"),
         ["--ui"] = Cases("workbench"),

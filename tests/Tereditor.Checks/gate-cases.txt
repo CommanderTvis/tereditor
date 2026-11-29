@@ -290,3 +290,4 @@ claude-chat-ui-composer
 claude-chat-ui-menus
 runtime-async
 font-fallback
+threading-races
