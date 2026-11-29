@@ -906,7 +906,8 @@ internal static class CodexChecks
         // Exit, a malformed line and a hang each invalidate the process; the next read starts a fresh one.
         foreach (var mode in new[] { "exit", "malformed", "hang" })
         {
-            var broken = Fixture(TimeSpan.FromSeconds(1));
+            // Only a hang waits out the deadline, which must also cover starting the next fake codex, a whole .NET process.
+            var broken = Fixture(mode == "hang" ? TimeSpan.FromSeconds(5) : null);
             broken.Configure(mode switch { "exit" => new() { Exit = "account/read" }, "malformed" => new() { Malformed = "account/read" }, _ => new() { Hang = "account/read" } });
             var rejected = false;
             try { await broken.Reader.ReadAsync(); } catch (Exception) { rejected = true; }
