@@ -1,0 +1,285 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+
+using Tereditor.Checks.E2E;
+using Tereditor.Host.Abstractions;
+using Tereditor.Host.Core;
+using Tereditor.Host.Core.Language;
+
+namespace Tereditor.Checks;
+
+/// <summary>
+/// <c>--threading-races [case]</c>: known races and deadlocks, each forced into its bad order through locks, held calls and
+/// seams the product already has. A case reports PROVEN when the harmful outcome happened, REFUTED when it did not, and ERROR
+/// when it could not set up the order. The mode fails while anything is proven, so it stays out of the merge gate; a fixed case
+/// moves into the gate with its fix. No sleep decides a race: a bound only turns a hang into a failure. Deadlock cases run last,
+/// because their threads stay stuck until the process exits.
+/// </summary>
+internal static partial class ThreadingRaces
+{
+    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
+
+    private sealed class Proven(string seen) : Exception(seen);
+
+    private sealed record RaceCase(string Name, Func<string, string> Body);
+
+    internal static void Run(string root, string? only)
+    {
+        if (OperatingSystem.IsWindows()) { Console.WriteLine("SKIP threading races: the fixtures use /bin/sh and mkfifo"); return; }
+        RaceCase Host(string name, Func<string, Task<string>> body) => new(name, directory => body(directory).GetAwaiter().GetResult());
+        // Host cases come first: they block this thread, so no dispatcher context may be installed yet.
+        RaceCase[] hosts =
+        [
+            Host("open-project-behind-creation", OpenProjectBehindCreation),
+            Host("hook-under-terminal-lock", HookUnderTerminalLock),
+            Host("canceled-attach-during-revival", CanceledAttachDuringRevival),
+            Host("activation-after-runtime-dispose", ActivationAfterDispose),
+            Host("claude-close-during-start", ClaudeCloseDuringStart),
+            Host("claude-reopen-during-start", ClaudeReopenDuringStart),
+            Host("pi-close-during-start", PiCloseDuringStart),
+            Host("pi-reopen-during-start", PiReopenDuringStart),
+            Host("acp-close-during-connect", AcpCloseDuringConnect),
+        ];
+        RaceCase[] screens =
+        [
+            new("superseded-switch-holds-gate", SupersededSwitch),
+            new("switch-during-workspace-creation", SwitchDuringCreation),
+            new("trash-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeDelete")),
+            new("rename-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeRename")),
+            new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")),
+            new("stale-watcher-reload", StaleWatcherReload),
+            new("stale-diff-refresh", StaleDiffRefresh),
+        ];
+        RaceCase[] deadlocks =
+        [
+            new("blueprint-terminal-deadlock", BlueprintTerminalDeadlock),
+            new("state-language-file-deadlock", StateLanguageFileDeadlock),
+        ];
+        var names = hosts.Concat(screens).Concat(deadlocks).Select(item => item.Name).ToArray();
+        if (only is not null && !names.Contains(only)) throw new ArgumentException($"Unknown case {only}. Cases: {string.Join(", ", names)}");
+        var verdicts = new List<string>();
+        void Each(IEnumerable<RaceCase> cases)
+        {
+            foreach (var item in cases.Where(item => only is null || item.Name == only))
+            {
+                var directory = Path.Combine(root, "races", item.Name);
+                Directory.CreateDirectory(directory);
+                var clock = Stopwatch.StartNew();
+                string verdict, detail;
+                try { detail = item.Body(directory); verdict = "REFUTED"; }
+                catch (Proven proven) { verdict = "PROVEN"; detail = proven.Message; }
+                catch (Exception error) { verdict = "ERROR"; detail = error.ToString(); }
+                Console.WriteLine($"{verdict} {item.Name} ({clock.Elapsed.TotalSeconds:F1} s): {detail}");
+                verdicts.Add(verdict);
+            }
+        }
+        Each(hosts);
+        if (screens.Any(item => only is null || item.Name == only))
+        {
+            UiChecks.EnsureHeadlessApp();
+            Avalonia.Threading.Dispatcher.UIThread.VerifyAccess();
+            SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext(Avalonia.Threading.Dispatcher.UIThread, Avalonia.Threading.DispatcherPriority.Normal));
+            Each(screens);
+            SynchronizationContext.SetSynchronizationContext(null);
+        }
+        Each(deadlocks);
+        if (only is null)
+            Console.WriteLine("SUSPECTED undo-expiry-kills-restored-tab: needs a hook between the lock's end and EndAsync in PtyTerminalService.ExpireAsync; no existing seam orders those two lines.");
+        var summary = $"threading races: {verdicts.Count(v => v == "PROVEN")} proven, {verdicts.Count(v => v == "REFUTED")} refuted, {verdicts.Count(v => v == "ERROR")} errors";
+        if (verdicts.Any(verdict => verdict != "REFUTED")) throw new InvalidOperationException(summary);
+        Console.WriteLine("PASS " + summary);
+    }
+
+    // A precondition of a case: without it the bad order was never set up, so the case reports ERROR, not a verdict.
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+
+    private static async Task<bool> Finishes(Task task, TimeSpan? bound = null)
+    {
+        if (await Task.WhenAny(task, Task.Delay(bound ?? Bound)) != task) return false;
+        await task;
+        return true;
+    }
+
+    private static bool Reached(Func<bool> condition, TimeSpan? bound = null) => SpinWait.SpinUntil(condition, bound ?? Bound);
+
+    private static object Field(object owner, string name) =>
+        owner.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(owner)
+        ?? throw new InvalidOperationException($"{owner.GetType().Name}.{name} is gone; update the case.");
+
+    // ProjectServices.OpenProjectAsync waits for the same semaphore a workspace listing holds while it waits for the host-wide creation gate.
+    private static async Task<string> OpenProjectBehindCreation(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        var other = Path.Combine(directory, "other");
+        IsolatedGit.Repository(project);
+        IsolatedGit.Repository(other);
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        await state.ChangeAsync([HostStateChange.OpenProject(project)]);
+        var session = new ProjectServices(project, state);
+        var creating = await state.LockWorkspacesAsync(CancellationToken.None);
+        Task listing, opening;
+        bool opened;
+        try
+        {
+            listing = session.ListWorkspacesAsync(project).AsTask();
+            Require(!listing.IsCompleted && ((SemaphoreSlim)Field(session, "mutations")).CurrentCount == 0, "The listing holds the session while it waits for the creation gate.");
+            opening = session.OpenProjectAsync(other).AsTask();
+            opened = await Finishes(opening);
+        }
+        finally { creating.Dispose(); }
+        Require(await Finishes(Task.WhenAll(listing, opening)), "Both calls end once the creation gate is free.");
+        if (!opened) throw new Proven($"OpenProjectAsync for another folder did not finish in {Bound.TotalSeconds} s while a workspace creation held the registry gate; it finished as soon as the gate was released.");
+        return "opening another folder finished while the creation gate was held";
+    }
+
+    // A plugin's terminal hook runs under PtyTerminalService.gate, which every other terminal call needs.
+    private static async Task<string> HookUnderTerminalLock(string directory)
+    {
+        var terminals = new PtyTerminalService("/bin/sh");
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        terminals.EnvironmentContributor = _ =>
+        {
+            entered.Set();
+            release.Wait(TimeSpan.FromMinutes(1));
+            return new Dictionary<string, string>();
+        };
+        var attaching = Task.Run(() => terminals.AttachAsync(new("slow", directory, "client") { TabKey = "tab" }).AsTask());
+        bool listed;
+        Task listing;
+        try
+        {
+            Require(entered.Wait(Bound), "The environment hook runs for a new terminal.");
+            listing = Task.Run(() => terminals.IsBusyAsync("some-other-session").AsTask());
+            listed = await Finishes(listing);
+        }
+        finally { release.Set(); }
+        await listing.WaitAsync(Bound);
+        await (await attaching.WaitAsync(Bound)).DisposeAsync();
+        await terminals.DisposeAsync();
+        if (!listed) throw new Proven($"IsBusyAsync for an unrelated terminal did not return in {Bound.TotalSeconds} s while a plugin's environment hook was running; it returned when the hook did.");
+        return "an unrelated terminal call returned while the hook ran";
+    }
+
+    // The attach creates the holder, then awaits revival preparation with the caller's token: canceling there leaves a holder nobody reads.
+    private static async Task<string> CanceledAttachDuringRevival(string directory)
+    {
+        var marker = Path.Combine(directory, "shell-finished");
+        var terminals = new PtyTerminalService("/bin/sh");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var never = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        terminals.RevivePrefill = _ => new TerminalPrefill("echo revived", false);
+        terminals.PrepareRevival = async (_, token) => { entered.TrySetResult(); await never.Task.WaitAsync(token); };
+        using var cancel = new CancellationTokenSource();
+        using var stop = new CancellationTokenSource();
+        try
+        {
+            // Four times the output an unread holder may queue (TerminalRecorder.ResumeBytes), then a marker file.
+            var request = new TerminalAttachRequest("revived", directory, "first")
+            { TabKey = "tab", Program = $"head -c {4 * TerminalRecorder.ResumeBytes} /dev/zero | tr '\\0' x; : > '{marker}'" };
+            var attaching = terminals.AttachAsync(request, cancel.Token).AsTask();
+            await entered.Task.WaitAsync(Bound);
+            await cancel.CancelAsync();
+            try { await attaching.WaitAsync(Bound); throw new InvalidOperationException("The canceled attach returned a session."); }
+            catch (OperationCanceledException) { }
+            terminals.PrepareRevival = null;
+            var drained = Reached(() => File.Exists(marker), TimeSpan.FromSeconds(5));
+            await using var viewer = await terminals.AttachAsync(new("revived", directory, "second") { TabKey = "tab", Yield = true });
+            var refused = viewer.Detached.IsCompleted;
+            // Taking over proves the cause: with a reader, the same shell finishes.
+            await using var holder = await terminals.AttachAsync(new("revived", directory, "second") { TabKey = "tab" });
+            var reading = Task.Run(async () => { try { await foreach (var _ in holder.ReadAsync(stop.Token)) { } } catch (OperationCanceledException) { } });
+            Require(Reached(() => File.Exists(marker)), "The shell finishes once a client takes the session over and reads it.");
+            await stop.CancelAsync();
+            await reading.WaitAsync(Bound);
+            if (!drained && refused)
+                throw new Proven("after the canceled attach the session still has a holder nobody reads: the shell blocked on its output and did not finish in 5 s, and another client's yielding attach came back already detached. A take-over let it finish.");
+            return $"output drained: {drained}, yielding attach refused: {refused}";
+        }
+        finally { await terminals.DisposeAsync(); }
+    }
+
+    // HostStateStore.gate -> languageFileGate (SaveWorkspaceLanguage) against languageFileGate -> gate (ProjectLanguage publishing a changed file).
+    private static string StateLanguageFileDeadlock(string directory)
+    {
+        const string server = "csharp";
+        var project = Path.Combine(directory, "project");
+        IsolatedGit.Repository(project);
+        string Portable(string value) => new System.Text.Json.Nodes.JsonObject { ["arguments"] = new System.Text.Json.Nodes.JsonArray(value) }.ToJsonString();
+        void Share(string value) => ProjectLanguageFile.Save(project, server, ProjectLanguageFile.PortableOf(WorkspaceLanguageConfiguration.Parse(Portable(value), server)));
+        Share("--first");
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        Task.Run(async () =>
+        {
+            await state.ChangeAsync([HostStateChange.OpenProject(project)]);
+            await new ProjectServices(project, state).ListWorkspacesAsync(project);
+        }).WaitAsync(Bound).GetAwaiter().GetResult();
+        var shared = state.ProjectLanguage(project);
+        Require(shared.Servers.ContainsKey(server), "The project file shares the server's options: " + shared.ToJson());
+        // The workspace's language metadata is read under the state lock. A FIFO there parks the writer inside that lock.
+        var metadata = (string)typeof(HostStateStore).GetMethod("LanguageMetadataPath", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(state, [project, server])!;
+        Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
+        if (File.Exists(metadata)) File.Delete(metadata);
+        using (var fifo = Process.Start("mkfifo", [metadata])) Require(fifo.WaitForExit((int)Bound.TotalMilliseconds) && fifo.ExitCode == 0, "mkfifo failed.");
+        var stateGate = Field(state, "gate");
+        var fileGate = (Lock)Field(state, "languageFileGate");
+        var fileGateHolder = Field(state, "languageFileGate");
+        var ownerField = typeof(Lock).GetField("_owningThreadId", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("System.Threading.Lock no longer has _owningThreadId; update the case.");
+        bool Waiting(Thread thread, object holds) => Convert.ToInt64(ownerField.GetValue(holds)) == thread.ManagedThreadId && (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0;
+
+        Exception? writerError = null, reloaderError = null;
+        // Saving the shared values with no local override: Localize gives "{}", so the save asks the file again under the state lock.
+        var writer = new Thread(() =>
+        {
+            try { state.SaveWorkspaceLanguage(project, server, shared.Servers[server].ToJsonString()); }
+            catch (Exception error) { writerError = error; }
+        })
+        { IsBackground = true, Name = "race-writer" };
+        var fileHeld = new ManualResetEventSlim();
+        var publish = new ManualResetEventSlim();
+        // What a watcher's debounce timer or any first load does: it is inside languageFileGate when it publishes a changed file.
+        var reloader = new Thread(() =>
+        {
+            try
+            {
+                lock (fileGate)
+                {
+                    fileHeld.Set();
+                    publish.Wait();
+                    state.ProjectLanguage(project);
+                }
+            }
+            catch (Exception error) { reloaderError = error; }
+        })
+        { IsBackground = true, Name = "race-reloader" };
+        writer.Start();
+        // Opening the write end returns only once the writer has opened the read end, inside the state lock.
+        var opening = Task.Run(() => new FileStream(metadata, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
+        Require(opening.Wait(Bound), "The writer never read the language metadata: " + writerError);
+        reloader.Start();
+        Require(fileHeld.Wait(Bound), "The reloader takes the language file lock while the writer holds the state lock.");
+        Share("--second");
+        var contended = Monitor.LockContentionCount;
+        using (var pipe = opening.Result)
+            pipe.Write(JsonSerializer.SerializeToUtf8Bytes(new HostStateStore.LanguageMetadata(project, server, "{}"), HostJson.Default.LanguageMetadata));
+        Require(Reached(() => Monitor.LockContentionCount > contended && Waiting(writer, stateGate)),
+            "The writer waits for the language file lock while it holds the state lock: " + writerError);
+        publish.Set();
+        var writerDone = writer.Join(Bound);
+        var reloaderDone = reloader.Join(TimeSpan.FromSeconds(1));
+        if (!writerDone && !reloaderDone && Waiting(writer, stateGate) && Waiting(reloader, fileGateHolder))
+        {
+            var read = new Thread(() => _ = state.Current) { IsBackground = true };
+            read.Start();
+            var blocked = !read.Join(TimeSpan.FromSeconds(2));
+            throw new Proven($"SaveWorkspaceLanguage holds the state lock and waits for languageFileGate, while a language file reload holds languageFileGate and waits for the state lock; both still waited after {Bound.TotalSeconds} s. A plain read of the host state then {(blocked ? "hung too" : "returned")}.");
+        }
+        Require(writerError is null && reloaderError is null, $"A thread failed: {writerError}{reloaderError}");
+        return "both threads finished";
+    }
+}

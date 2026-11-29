@@ -936,6 +936,12 @@ internal static class Program
             PluginHostChecks.StartupLockOrder(Path.Combine(root, "plugin-lock-order")).GetAwaiter().GetResult();
             return;
         }
+        // Known threading races, each failing until its fix lands: never a gate case (ThreadingRaces.cs).
+        if (args.Length is 1 or 2 && args[0] == "--threading-races")
+        {
+            ThreadingRaces.Run(root, args.ElementAtOrDefault(1));
+            return;
+        }
         if (args.SequenceEqual(["--plugins"]))
         {
             PluginHostChecks.Run(root).GetAwaiter().GetResult();

@@ -35,6 +35,12 @@ The ConPTY fixture waits for the rendered PowerShell prompt and flushes terminal
 query replies before sending its first command. Reader failures propagate, and
 timeouts include the current screen and a bounded tail of raw output.
 
+`--threading-races [case]` forces known races and deadlocks into their bad order through locks, held
+host calls and seams the product already has, and prints PROVEN, REFUTED or ERROR per case. It fails
+while any case is not refuted, so it stays out of the gate; a case moves into the gate with its fix.
+No sleep decides a race, and a bound only turns a hang into a failure. Deadlock cases run last,
+because their threads stay stuck until the process exits.
+
 `--drawn-rendering` covers viewport-bounded Markdown preview/diff controls, offscreen
 selection and source spans, Find and anchors, plus virtualized tree navigation,
 recycled row actions, bounded icon construction, provider invalidation and automation expansion.

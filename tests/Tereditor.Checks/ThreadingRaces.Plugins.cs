@@ -1,0 +1,392 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+using Tereditor.Host.Abstractions;
+using Tereditor.Host.Core;
+using Tereditor.Host.Core.Plugins;
+using Tereditor.Plugins.Acp.Host;
+using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.Host;
+using Tereditor.Plugins.Blueprint;
+using Tereditor.Plugins.Blueprint.Host;
+using Tereditor.Plugins.Chat;
+using Tereditor.Plugins.ClaudeCode;
+using Tereditor.Plugins.ClaudeCode.Host;
+using Tereditor.Plugins.Pi;
+using Tereditor.Plugins.Pi.Host;
+using Tereditor.Plugins.SpecDialect;
+
+namespace Tereditor.Checks;
+
+internal static partial class ThreadingRaces
+{
+    internal sealed record RaceNote(string Text);
+
+    [JsonSerializable(typeof(RaceNote))]
+    private sealed partial class RaceJson : JsonSerializerContext;
+
+    private sealed class RaceModule(string id, Func<IPluginHostContext, ValueTask<PluginDisposer?>> activate) : PluginHostModule
+    {
+        public override PluginContract Contract { get; } = PluginContract.Create(id, 1, [], [], RaceJson.Default);
+        public override ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context) => activate(context);
+    }
+
+    private static (PluginManifest, PluginHostModule?) Fixture(string id, Func<IPluginHostContext, ValueTask<PluginDisposer?>> activate) =>
+        (new(id, id, "puzzle-2-line", "1.0.0", PluginApi.Generation, 1) { EnabledByDefault = true, Host = id + ".dll" }, new RaceModule(id, activate));
+
+    // DisposeAsync gives up waiting for a wedged pass, and the pass goes on to activate the next plugin.
+    private static async Task<string> ActivationAfterDispose(string directory)
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var late = 0;
+        var state = new HostStateStore(directory);
+        var runtime = new PluginRuntime(new PluginHostSeams
+        {
+            StateDirectory = directory,
+            State = state,
+            Log = (_, _, _) => { },
+            DrainTimeout = TimeSpan.FromMilliseconds(50),
+            DisposeTimeout = TimeSpan.FromMilliseconds(50),
+            Builtins =
+            [
+                Fixture("race-first", async _ => { entered.TrySetResult(); await release.Task; return null; }),
+                Fixture("race-second", _ => { Interlocked.Increment(ref late); return ValueTask.FromResult<PluginDisposer?>(null); }),
+            ]
+        });
+        var started = runtime.Start();
+        try
+        {
+            await entered.Task.WaitAsync(Bound);
+            Require(Volatile.Read(ref late) == 0, "The second plugin waits for the first one's activation.");
+            await runtime.DisposeAsync().AsTask().WaitAsync(Bound);
+        }
+        finally { release.TrySetResult(); }
+        await started.WaitAsync(Bound);
+        if (Volatile.Read(ref late) != 0)
+            throw new Proven("DisposeAsync returned while the first plugin was activating; when that activation finished, the running pass activated the second plugin into the disposed runtime.");
+        return "no plugin activated after the runtime was disposed";
+    }
+
+    // Blueprint.gate -> terminal lock (Select writes to the author's terminal) against terminal lock -> Blueprint.gate (its revive hook).
+    private static string BlueprintTerminalDeadlock(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        Directory.CreateDirectory(project);
+        const string document = "Intro.\n\n!control select language\n= Python — most conventional\n- Haskell — strongest types\n";
+        var file = Path.Combine(project, BlueprintContract.File);
+        var terminals = new PtyTerminalService("/bin/sh");
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        var runtime = new PluginRuntime(new()
+        {
+            StateDirectory = Path.Combine(directory, "state"),
+            State = state,
+            Terminals = terminals,
+            Builtins = [(SpecDialectManifest.Manifest, new SpecDialectHost()), (BlueprintContract.Manifest, new BlueprintHost())],
+            Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([]),
+            Log = (_, _, _) => { }
+        });
+        async Task Call<P, TResult>(PluginMethod<P, TResult> method, P parameters) => await runtime.CallAsync(new("blueprint", method.Name, parameters, "race"));
+        Task.Run(async () =>
+        {
+            await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(SpecDialectContract.Id, true), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
+            await runtime.Start();
+            await Call(BlueprintContract.Open, new(project, new BlueprintIdea("a race"), BlueprintAgentId.Codex));
+            File.WriteAllText(file, document);
+            await Call(BlueprintContract.SetAuthor, new(project, new BlueprintTerminalAuthor("author")));
+            // A tab with an agent record, whose shell is about to start again: its attach runs the revive hooks.
+            state.SetTerminalAgent(new(project, "author"), new("claude", "claude") { SessionId = "race-conversation" });
+        }).WaitAsync(Bound).GetAwaiter().GetResult();
+        var contribute = terminals.EnvironmentContributor ?? throw new InvalidOperationException("The runtime wires the environment hook.");
+        var held = new ManualResetEventSlim();
+        var go = new ManualResetEventSlim();
+        terminals.EnvironmentContributor = terminal => { held.Set(); go.Wait(); return contribute(terminal); };
+        Exception? attachError = null, selectError = null;
+        var attach = new Thread(() =>
+        {
+            try { terminals.AttachAsync(new(TerminalTab.SessionFor(project, "author"), project, "race") { TabKey = "author" }).AsTask().GetAwaiter().GetResult(); }
+            catch (Exception error) { attachError = error; }
+        })
+        { IsBackground = true, Name = "race-attach" };
+        var select = new Thread(() =>
+        {
+            try { Call(BlueprintContract.Select, new(project, "language", "haskell")).GetAwaiter().GetResult(); }
+            catch (Exception error) { selectError = error; }
+        })
+        { IsBackground = true, Name = "race-select" };
+        attach.Start();
+        Require(held.Wait(Bound), "The attach holds the terminal lock in the environment hook: " + attachError);
+        select.Start();
+        // The file changes inside Blueprint's lock, right before it writes to the terminal, so Blueprint's lock is now held.
+        Require(Reached(() => File.ReadAllText(file) != document), "Choosing an option writes the file: " + selectError);
+        go.Set();
+        var attached = attach.Join(Bound);
+        var selected = select.Join(TimeSpan.FromSeconds(1));
+        if (!attached && !selected)
+        {
+            var list = new Thread(() => _ = terminals.List()) { IsBackground = true };
+            list.Start();
+            var blocked = !list.Join(TimeSpan.FromSeconds(2));
+            throw new Proven($"choosing a Blueprint option while the author's terminal restarts hung both calls for {Bound.TotalSeconds} s (Blueprint lock against terminal lock). Listing terminals then {(blocked ? "hung too" : "returned")}.");
+        }
+        Require(attachError is null && selectError is null, $"A call failed: {attachError}{selectError}");
+        return "both calls finished";
+    }
+
+    private sealed class ClaudeRace : IAsyncDisposable
+    {
+        public required PluginRuntime Runtime { get; init; }
+        public required PtyTerminalService Terminals { get; init; }
+        public required string Project { get; init; }
+        public required string Children { get; init; }
+        public string Chat { get; } = Guid.NewGuid().ToString();
+        public ManualResetEventSlim Held { get; } = new();
+        public ManualResetEventSlim Release { get; } = new();
+        public Dictionary<string, string?> Previous { get; } = [];
+
+        public async Task<TResult> Call<P, TResult>(PluginMethod<P, TResult> method, P parameters) =>
+            PluginJson.Convert<TResult>(await Runtime.CallAsync(new("claude-code", method.Name, parameters, "race")));
+
+        public int[] Pids() => File.Exists(Children) ? [.. File.ReadAllLines(Children).Where(line => line.Length > 0).Select(int.Parse)] : [];
+
+        public async Task<ChatStatus> Status() => (await Call(ChatContract.Snapshot, new ChatKey(Project, Chat))).OfType<ChatHeaderPush>().Last().Header.Status;
+
+        public async ValueTask DisposeAsync()
+        {
+            Release.Set();
+            await Runtime.DisposeAsync().AsTask().WaitAsync(Bound);
+            await Terminals.DisposeAsync();
+            foreach (var (name, value) in Previous) Environment.SetEnvironmentVariable(name, value);
+        }
+    }
+
+    private static bool Alive(int pid)
+    {
+        try { using var process = Process.GetProcessById(pid); return !process.HasExited; }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException) { return false; }
+    }
+
+    // The real plugin over the scripted CLI of the chat checks. A second plugin's launch contribution parks the first start
+    // after it took its generation and before it assigns the child, which is where Claude Code's own contributors run.
+    private static async Task<ClaudeRace> StartClaude(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        Directory.CreateDirectory(project);
+        var fake = Path.Combine(directory, "fake", "claude");
+        Directory.CreateDirectory(Path.GetDirectoryName(fake)!);
+        var children = Path.Combine(directory, "fake", "children.log");
+        const string marker = "echo $! > \"$D/grandchild.pid\"";
+        Require(ClaudeChatChecks.FakeClaude.Contains(marker, StringComparison.Ordinal), "The scripted CLI still records its chat spawns.");
+        File.WriteAllText(fake, ClaudeChatChecks.FakeClaude.Replace(marker, "echo $$ >> \"$D/children.log\"; " + marker).Replace("\r\n", "\n"));
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var previous = new Dictionary<string, string?>();
+        foreach (var (name, path) in new Dictionary<string, string>
+        {
+            ["CLAUDE_CONFIG_DIR"] = Path.Combine(directory, "claude-home"),
+            [ClaudeCodeContract.PluginDirectoryVariable] = Path.Combine(AppContext.BaseDirectory, "plugins", ClaudeCodeContract.Id, "assets", "marketplace", "claude-plugin")
+        })
+        {
+            previous[name] = Environment.GetEnvironmentVariable(name);
+            Directory.CreateDirectory(path);
+            Environment.SetEnvironmentVariable(name, path);
+        }
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        var terminals = new PtyTerminalService("/bin/sh");
+        ClaudeRace? race = null;
+        var armed = 0;
+        var runtime = new PluginRuntime(new()
+        {
+            StateDirectory = Path.Combine(directory, "state"),
+            State = state,
+            Terminals = terminals,
+            PublicBaseUrl = () => "http://127.0.0.1:1",
+            Log = (_, _, _) => { },
+            Builtins =
+            [
+                (ClaudeCodeManifest.Manifest, new ClaudeCodeHost()),
+                Fixture("race-contributor", context =>
+                {
+                    context.AgentLaunch(_ =>
+                    {
+                        if (Interlocked.Exchange(ref armed, 0) == 1) { race!.Held.Set(); race.Release.Wait(TimeSpan.FromMinutes(1)); }
+                        return null;
+                    });
+                    return ValueTask.FromResult<PluginDisposer?>(null);
+                }),
+            ],
+            Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([])
+        });
+        race = new ClaudeRace { Runtime = runtime, Terminals = terminals, Project = project, Children = children };
+        foreach (var (name, value) in previous) race.Previous[name] = value;
+        await state.ChangeAsync([HostStateChange.OpenProject(project)]);
+        await runtime.Start();
+        await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat" }))]);
+        await runtime.Schedule();
+        Require((await runtime.ListAsync()).All(entry => entry.Status == PluginStatus.Active), "Both plugins are active.");
+        Volatile.Write(ref armed, 1);
+        return race;
+    }
+
+    private static async Task<string> ClaudeCloseDuringStart(string directory)
+    {
+        await using var race = await StartClaude(directory);
+        await race.Call(ChatContract.Open, new ChatOpenParams(race.Project, race.Chat));
+        Require(race.Held.Wait(Bound) && race.Pids().Length == 0, "The start is parked before its child exists.");
+        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat));
+        race.Release.Set();
+        if (!Reached(() => race.Pids().Length > 0)) return "no child was started for the closed chat";
+        var child = race.Pids()[0];
+        if (Reached(() => !Alive(child))) return "the child started for the closed chat was stopped";
+        throw new Proven($"the chat was closed while it started; its claude process (pid {child}) started afterwards and still ran {Bound.TotalSeconds} s later, with the chat at status {await race.Status()}.");
+    }
+
+    private static async Task<string> ClaudeReopenDuringStart(string directory)
+    {
+        await using var race = await StartClaude(directory);
+        var open = new ChatOpenParams(race.Project, race.Chat);
+        await race.Call(ChatContract.Open, open);
+        Require(race.Held.Wait(Bound), "The first start is parked before its child exists.");
+        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat));
+        await race.Call(ChatContract.Open, open);
+        Require(Reached(() => race.Pids().Length == 1), "The second start has a child.");
+        var second = race.Pids()[0];
+        race.Release.Set();
+        // The first start's child, if it gets as far as recording itself, must be gone again, and the second one must stay the chat's.
+        Reached(() => race.Pids().Length > 1, TimeSpan.FromSeconds(3));
+        var extra = race.Pids().Skip(1).ToArray();
+        if (!Reached(() => extra.All(pid => !Alive(pid)))) throw new Proven($"reopening during a parked start left a second claude process running (pids {string.Join(", ", extra)}).");
+        Require(Alive(second), "The reopened chat keeps its child.");
+        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat));
+        if (!Reached(() => race.Pids().All(pid => !Alive(pid)))) throw new Proven("a claude process survived the reopened chat's Close.");
+        return "the parked start's child was discarded and Close stopped the reopened one";
+    }
+
+    private sealed class RacePiLink : IPiLink
+    {
+        private readonly TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Written { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public volatile bool Released;
+        public bool Alive => !ended.Task.IsCompleted;
+        public async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken) { await ended.Task.WaitAsync(cancellationToken); return null; }
+        public ValueTask WriteLineAsync(string line, CancellationToken cancellationToken) { Written.TrySetResult(); return default; }
+        public ValueTask CloseAsync() { Released = true; ended.TrySetResult(); return default; }
+        public void Dispose() { Released = true; ended.TrySetResult(); }
+    }
+
+    // PiLinks.InTab is the product's own seam for where Pi runs; here it lends links whose arrival the case decides.
+    private static async Task<string> PiCloseDuringStart(string directory)
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrive = new TaskCompletionSource<IPiLink>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var link = new RacePiLink();
+        var previous = PiLinks.InTab;
+        PiLinks.InTab = (_, _, _, _, _) => { requested.TrySetResult(); return arrive.Task; };
+        try
+        {
+            var session = new PiChatSession(directory, "race", _ => { }, _ => { }, (_, _) => { });
+            var spawn = new PiSpawn("pi", directory);
+            session.Begin(spawn);
+            var starting = session.StartAsync(spawn);
+            await requested.Task.WaitAsync(Bound);
+            await session.CloseAsync().WaitAsync(Bound);
+            await session.DisposeAsync().AsTask().WaitAsync(Bound);
+            arrive.SetResult(link);
+            var released = Reached(() => link.Released, TimeSpan.FromSeconds(5));
+            var status = session.Header.Status;
+            link.Dispose();
+            try { await starting.WaitAsync(Bound); }
+            catch (Exception error) when (error is OperationCanceledException or TimeoutException) { }
+            if (!released) throw new Proven($"the chat was closed and disposed while Pi started; the Pi that arrived afterwards was neither closed nor disposed (chat status {status}).");
+            return "the late Pi was released";
+        }
+        finally { PiLinks.InTab = previous; }
+    }
+
+    private static async Task<string> PiReopenDuringStart(string directory)
+    {
+        var links = new ConcurrentQueue<(RacePiLink Link, TaskCompletionSource<IPiLink> Arrive)>();
+        var previous = PiLinks.InTab;
+        var agent = Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR");
+        Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", Path.Combine(directory, "agent"));
+        PiLinks.InTab = (_, _, _, _, _) =>
+        {
+            var item = (Link: new RacePiLink(), Arrive: new TaskCompletionSource<IPiLink>(TaskCreationOptions.RunContinuationsAsynchronously));
+            links.Enqueue(item);
+            return item.Arrive.Task;
+        };
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        var runtime = new PluginRuntime(new()
+        {
+            StateDirectory = Path.Combine(directory, "state"),
+            State = state,
+            Builtins = [(PiManifest.Manifest, new PiHost())],
+            Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([]),
+            Log = (_, _, _) => { }
+        });
+        try
+        {
+            await state.ChangeAsync([HostStateChange.OpenProject(directory)]);
+            await runtime.Start();
+            await state.ChangeAsync([HostStateChange.PluginSettings("pi", JsonSerializer.Serialize(new { enabled = true }))]);
+            await runtime.Schedule();
+            async Task Call<P>(PluginMethodSpec method, P parameters) => await runtime.CallAsync(new("pi", method.Name, parameters, "race")).AsTask().WaitAsync(Bound);
+            var open = new ChatOpenParams(directory, "race-chat");
+            await Call(ChatContract.Open, open);
+            Require(Reached(() => links.Count == 1), "The first open asks for a Pi.");
+            // A second view of the chat, or a restored tab, opens it again before the first Pi is there.
+            await Call(ChatContract.Open, open);
+            if (!Reached(() => links.Count == 2, TimeSpan.FromSeconds(3))) return "the second open started no second Pi";
+            var started = links.ToArray();
+            foreach (var (link, arrive) in started)
+            {
+                arrive.SetResult(link);
+                await link.Written.Task.WaitAsync(Bound);
+            }
+            await Call(ChatContract.Close, new ChatKey(directory, "race-chat"));
+            var released = Reached(() => started.All(item => item.Link.Released), TimeSpan.FromSeconds(5));
+            var left = started.Count(item => !item.Link.Released);
+            if (!released) throw new Proven($"opening a Pi chat twice while it started ran two Pi processes; after Close, {left} of them was neither closed nor disposed.");
+            return "both Pi links were released";
+        }
+        finally
+        {
+            foreach (var (link, arrive) in links) { arrive.TrySetResult(link); link.Dispose(); }
+            await runtime.DisposeAsync().AsTask().WaitAsync(Bound);
+            PiLinks.InTab = previous;
+            Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", agent);
+        }
+    }
+
+    private sealed class RaceTransport(AcpFakeAgent agent) : IAcpTransport
+    {
+        public volatile bool Released;
+        public Stream FromAgent => agent.ClientInput;
+        public Stream ToAgent => agent.ClientOutput;
+        public string ErrorTail => "";
+        public ValueTask DisposeAsync() { Released = true; return agent.DisposeAsync(); }
+    }
+
+    private static async Task<string> AcpCloseDuringConnect(string directory)
+    {
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrive = new TaskCompletionSource<IAcpTransport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var transport = new RaceTransport(new AcpFakeAgent());
+        var session = new AcpChatSession(directory, "race", directory, () => { requested.TrySetResult(); return arrive.Task; }, _ => { }, _ => { });
+        session.Begin();
+        var starting = session.StartAsync(null);
+        await requested.Task.WaitAsync(Bound);
+        await session.DisposeAsync().AsTask().WaitAsync(Bound);
+        arrive.SetResult(transport);
+        var ended = await Task.WhenAny(starting, Task.Delay(Bound)) == starting;
+        var failure = starting.Exception?.GetBaseException().GetType().Name ?? (starting.IsCanceled ? "a cancellation" : null);
+        var released = Reached(() => transport.Released, TimeSpan.FromSeconds(2));
+        if (!released)
+        {
+            await transport.DisposeAsync();
+            throw new Proven($"the chat was closed while its agent was connecting; the connected agent was never disposed ({(ended ? "StartAsync ended with " + (failure ?? "no error") : "StartAsync never ended")}).");
+        }
+        return "the late agent was released";
+    }
+}
