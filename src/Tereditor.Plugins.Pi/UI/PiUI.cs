@@ -126,7 +126,7 @@ public sealed class PiUI : PluginUIModule
         // Like Claude's start button, Pi starts from the strip of a workspace's tabs: a chat, or a terminal in terminal mode.
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("pi-chat", (workspace, group) =>
         {
-            var button = AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi: a chat, or a terminal when Settings › Pi says so", PiGlyph.Create(16));
+            var button = AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi (early support)", PiGlyph.Create(16));
             button.Click += async (_, _) =>
             {
                 if (!InTerminal())
