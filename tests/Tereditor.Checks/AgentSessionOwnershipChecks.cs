@@ -93,7 +93,7 @@ internal static class AgentSessionOwnershipChecks
         await using var host = new PtyTerminalService(shell: "/bin/sh")
         {
             RevivePrefill = known => known.TabKey == terminal.TabKey ? new TerminalPrefill("claude --resume " + Session, false) : null,
-            ReviveGate = (_, _) => { offers++; return true; }
+            ReviveGate = (_, _) => () => offers++
         };
         var session = PtyTerminalService.SessionFor(terminal);
         var first = await host.AttachAsync(new(session, workspace, "window-1") { TabKey = terminal.TabKey });

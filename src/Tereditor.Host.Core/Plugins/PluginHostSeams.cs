@@ -12,7 +12,7 @@ public interface IPluginTerminalSeams
     void Write(TerminalRef terminal, string data);
     IReadOnlyList<TerminalProcess> List();
     string? WorkspaceForProcess(int pid);
-    /// <summary>Environment for a shell starting for a tab, after core's own variables.</summary>
+    /// <summary>Environment for a shell starting for a tab, after core's own variables. The hooks here run outside the terminal service's lock, and for different tabs at once.</summary>
     Func<TerminalRef, IReadOnlyDictionary<string, string>>? EnvironmentContributor { get; set; }
     /// <summary>Awaited before a shell starts for a tab with none running, outside the terminal service's lock.</summary>
     Func<TerminalRef, CancellationToken, ValueTask>? EnvironmentPreparer { get; set; }
@@ -21,10 +21,11 @@ public interface IPluginTerminalSeams
     /// <summary>Offered when a fresh shell starts for a tab; the prefill rides the creating attachment.</summary>
     Func<TerminalRef, TerminalPrefill?>? RevivePrefill { get; set; }
     /// <summary>
-    /// Asked about a revival's prefill when the attach named no program; true holds it back, so the shell starts alone and
-    /// the session waits for the user (an agent session is never resumed without being asked). Called under the service's lock.
+    /// Asked about a revival's prefill when the attach named no program. An answer holds the prefill back, so the shell starts
+    /// alone and the session waits for the user (an agent session is never resumed without being asked); the answer is run
+    /// once the shell runs. Null lets the revival run.
     /// </summary>
-    Func<TerminalRef, TerminalPrefill, bool>? ReviveGate { get; set; }
+    Func<TerminalRef, TerminalPrefill, Action?>? ReviveGate { get; set; }
     /// <summary>A session was closed: its id, and its tab when an attach named it.</summary>
     Action<string, TerminalRef?>? SessionClosed { get; set; }
 }

@@ -43,6 +43,16 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     private readonly Dictionary<string, CancellationTokenSource> closing = [];
     private readonly Func<bool>? shellIntegration;
     private readonly Dictionary<string, string> titleOf = [];
+    // Sessions whose shell is being prepared and has not started; further attaches wait for it.
+    private readonly Dictionary<string, Starting> starting = [];
+
+    private sealed class Starting(string directory)
+    {
+        public string Directory { get; } = directory;
+        // The session was closed while it was prepared: its shell must not start.
+        public bool Closed { get; set; }
+        public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
     private CancellationTokenSource? guardLoop;
     private TerminalMemoryGuard? memoryGuard;
     private Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect)?>? guardPolicy;
@@ -75,7 +85,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     public Func<TerminalRef, CancellationToken, ValueTask>? EnvironmentPreparer { get; set; }
     public Action<TerminalEvent>? Lifecycle { get; set; }
     public Func<TerminalRef, TerminalPrefill?>? RevivePrefill { get; set; }
-    public Func<TerminalRef, TerminalPrefill, bool>? ReviveGate { get; set; }
+    public Func<TerminalRef, TerminalPrefill, Action?>? ReviveGate { get; set; }
     internal Func<string, CancellationToken, ValueTask>? PrepareRevival { get; set; }
     public Action<string, TerminalRef?>? SessionClosed { get; set; }
 
@@ -203,7 +213,11 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         var ended = catalog.Forget(workspaceRoot).Select(tab => TerminalTab.SessionFor(workspaceRoot, tab.Key)).ToHashSet();
         // Sessions no tab names are rooted there too, and must not outlive the folder.
         var folder = Path.GetFullPath(workspaceRoot);
-        lock (gate) ended.UnionWith(roots.Where(entry => entry.Value == folder).Select(entry => entry.Key));
+        lock (gate)
+        {
+            ended.UnionWith(roots.Where(entry => entry.Value == folder).Select(entry => entry.Key));
+            ended.UnionWith(starting.Where(entry => entry.Value.Directory == folder).Select(entry => entry.Key));
+        }
         foreach (var session in ended) await EndAsync(session);
         return catalog.Current;
     }
@@ -221,37 +235,56 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         if (string.IsNullOrWhiteSpace(request.ClientId)) throw new ArgumentException("A terminal client id is required.", nameof(request));
         TerminalGrid.Require(request.Columns, request.Rows);
         var directory = Path.GetFullPath(request.WorkspaceRoot);
+        Starting mine;
+        TerminalRef? terminal, preparing;
+        string? mcp;
+        // Lookup and reservation happen under one lock so concurrent attaches never start two shells for a session.
+        while (true)
+        {
+            Starting? other;
+            lock (gate)
+            {
+                ObjectDisposedException.ThrowIf(disposed, this);
+                if (!string.IsNullOrEmpty(request.TabKey)) terminals.TryAdd(request.SessionId, new(directory, request.TabKey));
+                if (sessions.TryGetValue(request.SessionId, out var existing)) return existing.Attach(request, created: false);
+                if (!starting.TryGetValue(request.SessionId, out other))
+                {
+                    if (request.Resume) throw new IOException("The terminal session no longer exists.");
+                    if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
+                    terminal = terminals.GetValueOrDefault(request.SessionId);
+                    preparing = !string.IsNullOrEmpty(request.TabKey) ? new(directory, request.TabKey) : terminal;
+                    mcp = McpEndpoint is { } endpoint ? $"{endpoint}/mcp/{Mint(request.SessionId, directory, terminal)}" : null;
+                    starting.Add(request.SessionId, mine = new(directory));
+                    break;
+                }
+            }
+            // Another attach is starting this shell: join it, or start one if it failed.
+            await other.Done.Task.WaitAsync(cancellationToken);
+            if (other.Closed) throw ClosedWhileStarting();
+        }
         ITerminalProcess process;
         HostedTerminal hosted;
         Attachment attachment;
-        var started = Stopwatch.GetTimestamp();
-        TerminalRef? terminal;
-        // A plugin resolves the shell's environment here, awaited and outside the lock, so the contributor only reads it.
-        if (EnvironmentPreparer is { } preparer)
+        Action? offer = null;
+        bool revived;
+        long started;
+        try
         {
-            TerminalRef? starting;
-            lock (gate) starting = sessions.ContainsKey(request.SessionId) ? null
-                : !string.IsNullOrEmpty(request.TabKey) ? new(directory, request.TabKey) : terminals.GetValueOrDefault(request.SessionId);
-            if (starting is not null) await preparer(starting, cancellationToken);
-        }
-        var revived = false;
-        // Lookup and start happen under one lock so concurrent attaches never start two shells for a session.
-        lock (gate)
-        {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            if (!string.IsNullOrEmpty(request.TabKey)) terminals.TryAdd(request.SessionId, new(directory, request.TabKey));
-            if (sessions.TryGetValue(request.SessionId, out var existing)) return existing.Attach(request, created: false);
-            if (request.Resume) throw new IOException("The terminal session no longer exists.");
-            if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
-            terminal = terminals.GetValueOrDefault(request.SessionId);
-            var mcp = McpEndpoint is { } endpoint ? $"{endpoint}/mcp/{Mint(request.SessionId, directory, terminal)}" : null;
+            // A plugin resolves the shell's environment here, awaited, so the contributor only reads it.
+            if (preparing is not null && EnvironmentPreparer is { } preparer) await preparer(preparing, cancellationToken);
+            // Plugins' hooks and the host's settings are read outside the lock: a slow one delays this shell alone.
+            started = Stopwatch.GetTimestamp();
             var contributed = terminal is not null ? EnvironmentContributor?.Invoke(terminal) : null;
             // A revive hook's program, or the one the attach asked for, runs as the shell's program; on Windows it is
             // typed into the shell instead, as before.
             var prefill = terminal is not null ? RevivePrefill?.Invoke(terminal) : null;
             revived = prefill is not null;
-            // A revival nobody asked for waits for the user: the gate offers it and the shell starts alone.
-            if (prefill is not null && request.Program is not { Length: > 0 } && ReviveGate?.Invoke(terminal!, prefill) == true) prefill = null;
+            // A revival nobody asked for waits for the user: the gate holds it, and the shell starts alone.
+            if (prefill is not null && request.Program is not { Length: > 0 } && ReviveGate?.Invoke(terminal!, prefill) is { } held)
+            {
+                offer = held;
+                prefill = null;
+            }
             var program = request.Program is { Length: > 0 } asked ? asked : prefill is { Program: true } ? prefill.Text : null;
             if (program is not null && OperatingSystem.IsWindows())
             {
@@ -259,26 +292,47 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
                 program = null;
             }
             else if (program is not null) prefill = null;
-            process = Start(request, StartDirectory(request, directory), mcp, contributed, program);
-            pending.Remove(request.SessionId, out var restored);
+            var integrate = shellIntegration?.Invoke() == true;
             var replay = Math.Clamp(replayBytes?.Invoke() ?? TerminalRecorder.SnapshotBytes, 0, TerminalRecorder.MaxSnapshotBytes);
-            var known = terminal;
-            hosted = new HostedTerminal(process, request.Columns, request.Rows, restored, replay)
+            lock (gate)
             {
-                SessionId = request.SessionId,
-                Signaled = signals.Publish,
-                TitleChanged = known is null ? null : title => Retitled(request.SessionId, known, title),
-                PromptChanged = (status, foreground) =>
+                ObjectDisposedException.ThrowIf(disposed, this);
+                if (mine.Closed) throw ClosedWhileStarting();
+                if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
+                process = Start(request, StartDirectory(request, directory), mcp, contributed, program, integrate);
+                pending.Remove(request.SessionId, out var restored);
+                var known = terminal;
+                hosted = new HostedTerminal(process, request.Columns, request.Rows, restored, replay)
                 {
-                    if (known is not null && status.Phase != TerminalShellPhase.Unknown)
-                        Lifecycle?.Invoke(new TerminalPromptChanged(known, status.Phase != TerminalShellPhase.Running, status.LastExitCode, foreground));
-                }
-            };
-            sessions.Add(request.SessionId, hosted);
-            StartGuard();
-            directories[request.SessionId] = directory;
-            roots[request.SessionId] = directory;
-            attachment = hosted.Attach(request, created: true, prefill);
+                    SessionId = request.SessionId,
+                    Signaled = signals.Publish,
+                    TitleChanged = known is null ? null : title => Retitled(request.SessionId, known, title),
+                    PromptChanged = (status, foreground) =>
+                    {
+                        if (known is not null && status.Phase != TerminalShellPhase.Unknown)
+                            Lifecycle?.Invoke(new TerminalPromptChanged(known, status.Phase != TerminalShellPhase.Running, status.LastExitCode, foreground));
+                    }
+                };
+                sessions.Add(request.SessionId, hosted);
+                StartGuard();
+                directories[request.SessionId] = directory;
+                roots[request.SessionId] = directory;
+                attachment = hosted.Attach(request, created: true, prefill);
+            }
+        }
+        finally
+        {
+            lock (gate)
+                if (starting.GetValueOrDefault(request.SessionId) == mine) starting.Remove(request.SessionId);
+            mine.Done.TrySetResult();
+        }
+        if (offer is not null)
+        {
+            // Published once the shell runs, so that an answer finds it. A tab closed meanwhile forgets the offer too.
+            offer();
+            bool closed;
+            lock (gate) closed = !disposed && !sessions.ContainsKey(request.SessionId);
+            if (closed) SessionClosed?.Invoke(request.SessionId, terminal);
         }
         if (terminal is not null && keepAfterExit is not null) _ = CloseAfterExitAsync(request.SessionId, hosted, started);
         if (terminal is not null && Lifecycle is { } lifecycle)
@@ -297,6 +351,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             }
         return attachment;
     }
+
+    private static IOException ClosedWhileStarting() => new("The terminal was closed while its shell was starting.");
 
     // A tab whose shell exits closes for every client, as a user close would, unless the setting keeps it or the shell
     // failed to launch; its recording goes with it. A session closed for undo has no tab left to keep: its exit ends
@@ -381,6 +437,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         lock (gate)
         {
             sessions.Remove(sessionId, out terminal);
+            // Removed at once: an attach made after this close starts a shell of its own.
+            if (starting.Remove(sessionId, out var start)) start.Closed = true;
             roots.Remove(sessionId);
             foreach (var link in linkedFiles.Where(link => link.Value == sessionId)) linkedFiles.TryRemove(link.Key, out _);
             pending.Remove(sessionId);
@@ -428,7 +486,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         KeyValuePair<string, string>[] known;
         lock (gate)
             known = directories.Concat(tokens.Where(entry => owners.ContainsKey(entry.Value)).Select(entry =>
-                new KeyValuePair<string, string>(entry.Key, owners[entry.Value].Workspace))).ToArray();
+                new KeyValuePair<string, string>(entry.Key, owners[entry.Value].Workspace)))
+                .Concat(starting.Select(entry => new KeyValuePair<string, string>(entry.Key, entry.Value.Directory))).ToArray();
         return known.Where(entry => roots.Contains(entry.Value) || ProjectServices.KnownCheckout(entry.Value)?.ProjectRoot == projectRoot)
             .Select(entry => entry.Key).Distinct().ToArray();
     }
@@ -675,7 +734,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
 
     // The native reason, the executable path and the value of SHELL stay on the host: a client is told only
     // which choice failed and what to do about it.
-    private ITerminalProcess Start(TerminalAttachRequest request, string directory, string? mcpUrl, IReadOnlyDictionary<string, string>? contributed, string? program)
+    private ITerminalProcess Start(TerminalAttachRequest request, string directory, string? mcpUrl, IReadOnlyDictionary<string, string>? contributed, string? program,
+        bool integrate)
     {
         var fromEnvironment = shell is null && ConfiguredShell() is not null;
         var shellPath = shell ?? LoginShell();
@@ -684,7 +744,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             // macOS execs the shell from a trampoline, so a shell that cannot run would otherwise look like one that exited.
             if (!Runnable(shellPath)) throw new IOException("The shell is not an executable file.");
             if (OperatingSystem.IsWindows()) return ConPtySession.Start(request.SessionId, shellPath, directory, request.Columns, request.Rows, mcpUrl, contributed);
-            var integration = shellIntegration?.Invoke() == true ? ShellIntegrationResources : null;
+            var integration = integrate ? ShellIntegrationResources : null;
             return PtySession.Start(request.SessionId, shellPath, directory, request.Columns, request.Rows, mcpUrl, contributed, program, integration);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

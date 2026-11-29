@@ -72,7 +72,7 @@ internal static class ClaudeCodeChecks
         public Func<TerminalRef, CancellationToken, ValueTask>? EnvironmentPreparer { get; set; }
         public Action<TerminalEvent>? Lifecycle { get; set; }
         public Func<TerminalRef, TerminalPrefill?>? RevivePrefill { get; set; }
-        public Func<TerminalRef, TerminalPrefill, bool>? ReviveGate { get; set; }
+        public Func<TerminalRef, TerminalPrefill, Action?>? ReviveGate { get; set; }
         public Action<string, TerminalRef?>? SessionClosed { get; set; }
         public string Token(TerminalRef owner) => "claude-fixture-token";
         public TerminalRef? ForToken(string token) => token == "claude-fixture-token" ? terminal : null;

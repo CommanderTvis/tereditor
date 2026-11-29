@@ -73,6 +73,14 @@ internal static class SystemPrompt
     /// </summary>
     public static string Write(IReadOnlyList<string> tools, IReadOnlyList<string> sections)
     {
+        lock (Writing) return WriteAlone(tools, sections);
+    }
+
+    // Terminals and chats start side by side: one writer at a time keeps the file, its stamp and a saved edit in step.
+    private static readonly Lock Writing = new();
+
+    private static string WriteAlone(IReadOnlyList<string> tools, IReadOnlyList<string> sections)
+    {
         var path = FilePath();
         // The file was system-prompt.md before files were named by agent; an edited one moves over with its stamp.
         var legacy = Path.Combine(Path.GetDirectoryName(path)!, "system-prompt.md");

@@ -184,9 +184,15 @@ including draining output while closing the pseudoconsole.
   session id from, so a tab nobody attached this run still maps to its session.
 - Tokens are per session id and stable: `Token(TerminalRef)` mints or returns one, also for a tab with no
   shell yet, and `ForToken` and `McpOwner` resolve it. Closing the session forgets it.
-- Before a shell starts for a known tab with none running, `EnvironmentPreparer` is awaited outside the service's
-  lock; the plugin runtime resolves the workspace environment there (see `Plugins.SPEC.md`) and the synchronous
-  `EnvironmentContributor` only reads the result.
+- No plugin hook or host setting is read under the service's lock. An attach that starts a shell first reserves its
+  session id; further attaches for it wait for that start and join its shell, or start one if it failed, while other
+  sessions are unaffected. Closing the session meanwhile (or its workspace or project) refuses the start: no shell is
+  spawned and the attaches waiting for it fail. An attach made after the close starts a shell of its own.
+- Before a shell starts for a known tab with none running, `EnvironmentPreparer` is awaited; the plugin runtime
+  resolves the workspace environment there (see `Plugins.SPEC.md`) and the synchronous `EnvironmentContributor` only
+  reads the result. Hooks of different sessions may run at once.
+- `ReviveGate` may hold a prefill back and answers with what publishes the offer; the service runs it once the shell is
+  registered, so an answer to the offer always finds the shell.
 - Shell environment hooks (`ShellEnvironmentHooks.cs`): when the resolved environment carries a script for the shell being started
   (`TEREDITOR_SHELL_INIT_<SHELL>`, from mise's and direnv's steps), zsh is pointed at shim start-up files through
   `ZDOTDIR` that source the user's own `.zshenv`, `.zprofile` and `.zshrc` and then run the script (giving `ZDOTDIR` back,

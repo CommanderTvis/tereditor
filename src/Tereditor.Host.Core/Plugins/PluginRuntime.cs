@@ -1253,11 +1253,10 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
 
     // A revived tab never resumes its agent on its own: another tereditor process may have the same session open. The
     // tab's shell starts alone and every client shows the offer until the user answers it.
-    private bool OfferResume(TerminalRef terminal, TerminalPrefill prefill)
+    private Action? OfferResume(TerminalRef terminal, TerminalPrefill prefill)
     {
-        if (AgentRecord(terminal) is not { } record) return false;
-        Seams.State.OfferResume(new(terminal, record.Kind, record.SessionId ?? ""));
-        return true;
+        if (AgentRecord(terminal) is not { } record) return null;
+        return () => Seams.State.OfferResume(new(terminal, record.Kind, record.SessionId ?? ""));
     }
 
     private void OnResumeAnswered(TerminalRef terminal, string answer) => _ = Task.Run(() => AnswerResume(terminal, answer));

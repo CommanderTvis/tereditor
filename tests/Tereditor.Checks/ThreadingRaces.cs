@@ -38,7 +38,7 @@ internal static partial class ThreadingRaces
         RaceCase[] hosts =
         [
             Host("open-project-behind-creation", OpenProjectBehindCreation),
-            Host("hook-under-terminal-lock", HookUnderTerminalLock),
+            Host("hook-under-terminal-lock", HookUnderTerminalLock) with { Fixed = true },
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart),
@@ -143,33 +143,77 @@ internal static partial class ThreadingRaces
         return "opening another folder finished while the creation gate was held";
     }
 
-    // A plugin's terminal hook runs under PtyTerminalService.gate, which every other terminal call needs.
+    // A plugin's terminal hook must not run under PtyTerminalService.gate, which every other terminal call needs.
     private static async Task<string> HookUnderTerminalLock(string directory)
     {
         var terminals = new PtyTerminalService("/bin/sh");
         using var entered = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        terminals.EnvironmentContributor = _ =>
+        var offers = new List<bool>();
+        var closedStarts = 0;
+        terminals.EnvironmentContributor = terminal =>
         {
-            entered.Set();
-            release.Wait(TimeSpan.FromMinutes(1));
+            if (terminal.TabKey == "slow" || terminal.TabKey == "closed" && Interlocked.Increment(ref closedStarts) == 1)
+            {
+                entered.Set();
+                release.Wait(TimeSpan.FromMinutes(1));
+            }
             return new Dictionary<string, string>();
         };
-        var attaching = Task.Run(() => terminals.AttachAsync(new("slow", directory, "client") { TabKey = "tab" }).AsTask());
-        bool listed;
-        Task listing;
+        terminals.RevivePrefill = terminal => terminal.TabKey == "slow" ? new TerminalPrefill("echo revived", false) : null;
+        // The offer is published once the shell it is about runs.
+        terminals.ReviveGate = (terminal, _) => () => offers.Add(terminals.List().Any(process => process.Terminal == terminal && process.Pid is not null));
+        TerminalAttachRequest Request(string tab) => new(tab, directory, "client") { TabKey = tab };
+        Task<ITerminalSession> Start(string tab) => Task.Run(() => terminals.AttachAsync(Request(tab)).AsTask());
         try
         {
-            Require(entered.Wait(Bound), "The environment hook runs for a new terminal.");
-            listing = Task.Run(() => terminals.IsBusyAsync("some-other-session").AsTask());
-            listed = await Finishes(listing);
+            var attaching = Start("slow");
+            bool unrelated;
+            Task other;
+            Task<ITerminalSession> joining;
+            try
+            {
+                Require(entered.Wait(Bound), "The environment hook runs for a new terminal.");
+                other = Task.Run(async () =>
+                {
+                    await terminals.IsBusyAsync("some-other-session");
+                    await (await terminals.AttachAsync(Request("quick"))).DisposeAsync();
+                });
+                unrelated = await Finishes(other);
+                if (!unrelated) throw new Proven($"calls for an unrelated terminal did not return in {Bound.TotalSeconds} s while a plugin's environment hook was running.");
+                joining = terminals.AttachAsync(Request("slow")).AsTask();
+                Require(!joining.IsCompleted, "A second attach for a shell that is starting waits for it.");
+            }
+            finally { release.Set(); }
+            await using var first = await attaching.WaitAsync(Bound);
+            await using var second = await joining.WaitAsync(Bound);
+            Require(first.Created && !second.Created && terminals.List().Count(process => process.Terminal.TabKey == "slow") == 1,
+                "Both attaches share the one shell the first started.");
+            Require(offers is [true], "The resume offer was published once, after its shell started.");
+
+            entered.Reset();
+            release.Reset();
+            var closing = Start("closed");
+            try
+            {
+                Require(entered.Wait(Bound), "The environment hook runs for the terminal that is closed while it starts.");
+                var close = Task.Run(() => terminals.CloseAsync("closed").AsTask());
+                if (!await Finishes(close)) throw new Proven($"closing a terminal did not return in {Bound.TotalSeconds} s while a plugin's hook was starting its shell.");
+                var reopening = Start("closed");
+                if (!await Finishes(reopening)) throw new Proven("a tab reopened while its closed start was still running got no shell until that start ended.");
+                await (await reopening).DisposeAsync();
+            }
+            finally { release.Set(); }
+            try
+            {
+                await (await closing.WaitAsync(Bound)).DisposeAsync();
+                throw new Proven("a terminal closed while its shell was starting still got a shell.");
+            }
+            catch (IOException) { }
+            Require(terminals.List().Count(process => process.Terminal.TabKey == "closed") == 1, "Only the reopened tab has a shell.");
+            return "a running hook delayed only its own shell, a second attach joined it, and a closed start spawned nothing";
         }
-        finally { release.Set(); }
-        await listing.WaitAsync(Bound);
-        await (await attaching.WaitAsync(Bound)).DisposeAsync();
-        await terminals.DisposeAsync();
-        if (!listed) throw new Proven($"IsBusyAsync for an unrelated terminal did not return in {Bound.TotalSeconds} s while a plugin's environment hook was running; it returned when the hook did.");
-        return "an unrelated terminal call returned while the hook ran";
+        finally { await terminals.DisposeAsync(); }
     }
 
     // The attach creates the holder, then awaits revival preparation with the caller's token: canceling there leaves a holder nobody reads.
