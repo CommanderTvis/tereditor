@@ -116,3 +116,12 @@ Settings › Host names pairing's own listener and its address, and Stop listeni
 ([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Pairing sets up no Tailscale forwarding. Checked on macOS: build,
 `--tailscale`, `--serving`, format. Not verified: the running app, a real phone and tailnet. Whether the second
 listener should exist is still open.
+
+## 2026-11-29 — Avalonia nightly from the nightly feed
+
+Avalonia is 12.3.999-cibuild0101624-alpha (main, aab251fd99), with AvaloniaUI/Avalonia#22973 and #22968; its ids alone
+restore from Avalonia's nightly feed ([feeds and risk](scripts/README.md#nuget-packages)). The unreadable-font
+workaround is gone; the list auto-scroll one stays (#23038 still reproduces on this build). Checked on macOS arm64:
+build, format, audit, full suite (three shards), browser check, Android Release APK and package check. The new font
+check's source ran only in a small net10.0 harness on Linux arm64 (fails on 12.2.0, passes here); its gate case first
+runs on CI's Linux shards. Not verified: CI, Windows, desktop NativeAOT on this build, an Android device, the running app.
