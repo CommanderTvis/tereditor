@@ -125,3 +125,13 @@ workaround is gone; the list auto-scroll one stays (#23038 still reproduces on t
 build, format, audit, full suite (three shards), browser check, Android Release APK and package check. The new font
 check's source ran only in a small net10.0 harness on Linux arm64 (fails on 12.2.0, passes here); its gate case first
 runs on CI's Linux shards. Not verified: CI, Windows, desktop NativeAOT on this build, an Android device, the running app.
+
+## 2026-11-29 — Threading, host side: five proven hangs and races
+
+State changes compute with no lock held and only file work runs under the commit lock
+([host state](src/Tereditor.Host.Core/HostState.SPEC.md)); terminal hooks run before the terminal lock and a start
+reserves its session ([terminals](src/Tereditor.Host.Core/Terminals.SPEC.md)). Also fixed: the state/language file
+deadlock, the Blueprint/terminal deadlock, a canceled attach, late plugin activation, undo expiry against a restore.
+Fixed cases are the gate case `threading-races`; the rest of the mode still fails. Checked on macOS arm64: build,
+format, full suite (three shards). Not verified: Linux, Windows, CI, the running app. Open: shells still spawn under
+the terminal lock; the other `--threading-races` cases.
