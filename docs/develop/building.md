@@ -59,11 +59,11 @@ It is off because .NET 11.0.0, the only .NET 11 release (2026-11-10), has known 
   is open with milestone 12.0.
 
 The switch covers only what this repository builds. .NET's own libraries ship compiled with runtime async, and no
-setting of 11.0.0 turns it off for them: about 900 methods in the CoreCLR and NativeAOT runtime packs (101 in
-`System.Private.CoreLib`, 107 on Windows, and 119 in `System.Net.Http`) and 853 in the ASP.NET Core pack, which the
-desktop app uses for its remote listener. The Android pack has 101, all in `System.Private.CoreLib`. A NativeAOT
-build compiles only the framework methods it uses. The desktop, headless and plugin runner outputs have none in their
-NuGet packages, and the browser runs on Mono.
+runtime setting that turns it off for them was found in 11.0.0. The CoreCLR and NativeAOT runtime packs have about 900
+such methods (101 in `System.Private.CoreLib`, 107 on Windows, and 119 in `System.Net.Http`). The ASP.NET Core pack,
+which the desktop app uses for its remote listener, has 853. The Android pack has 101, all in
+`System.Private.CoreLib`. The Mono browser pack has none. A NativeAOT build compiles only the framework methods it
+uses. No NuGet package in the desktop, headless, plugin runner or Android output has any.
 
 To turn it on after 11.0.1, check that release's notes for the three defects and change the default to `true`. It then
 applies to every build on CoreCLR or NativeAOT: desktop, hosts, plugin runner and plugins, checks, benchmarks,

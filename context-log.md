@@ -89,17 +89,6 @@ the editor before its layout pass. Kept fixtures upload as `checks-fixtures.tar.
 "subscription dropped" lines also fill the passing run. Checked on macOS: `--drawers`, `--pdf-preview`, seven gate
 cases and the format verify. Not verified: the full suite, Linux, the upload step on CI.
 
-## 2026-11-27 — .NET 11, Avalonia 12.2 and runtime async
-
-All heads retargeted. Runtime async is off until .NET 11.0.1: 11.0.0 has defects in it, and .NET's own libraries
-still use it ([building](docs/develop/building.md#runtime-async)); `TereditorRuntimeAsync` turns it on. The
-browser client publishes on the WebAssembly SDK and runs on one thread
-([spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)); delete `src/Tereditor.Browser/obj` after changing
-`WasmEnableThreads`. Fixed: watchers after a deleted folder, unreadable Linux fallback fonts, rows shown twice in a
-list with a selection, browser terminal text reads that grew memory behind the heap. Checked on macOS arm64: build,
-format, merge lane (earlier tip), Android Release APK, NativeAOT headless and app packages, the browser check task and
-published bundle. Not verified: Linux, Windows, an Android device, the running app, the container.
-
 ## 2026-11-28 — Metal underlines stay while the line is edited
 
 Ghostty's renderer now applies the Skia rule in the frame itself: `Native/line-links.zig` holds the known lines and the
@@ -108,3 +97,15 @@ last resolution's names, and takes a push only for lines still showing what was 
 `test-lib-vt` scenario on a real Ghostty terminal that failed with the old code, build, format, gate cases
 `terminal-links-ui`, `terminal-commit-navigation`, `terminal-commit-links`. Not verified: the Metal view in a real
 window (draw, the view's push), macOS x64, CI.
+
+## 2026-11-28 — .NET 11 and Avalonia 12.2, runtime async off
+
+All heads retargeted. Runtime async is off until .NET 11.0.1: 11.0.0 has defects in it, and .NET's own libraries
+still use it ([building](docs/develop/building.md#runtime-async)); `TereditorRuntimeAsync` turns it on. The
+browser client publishes on the WebAssembly SDK and runs on one thread
+([spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)); delete `src/Tereditor.Browser/obj` after changing
+`WasmEnableThreads`. Fixed: watchers after a deleted folder, unreadable Linux fallback fonts, rows shown twice in a
+list with a selection, browser terminal text reads that grew memory behind the heap. Checked on macOS arm64 with it
+off: build, format, full suite, Android Release APK and package check, NativeAOT headless publish. On earlier tips:
+the browser check task, published bundle and app package. Not verified: Linux, Windows, an Android device, the running
+app, the container.
