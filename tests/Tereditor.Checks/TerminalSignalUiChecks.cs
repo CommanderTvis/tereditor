@@ -37,14 +37,14 @@ internal static class TerminalSignalUiChecks
         var notifier = new Recording();
         using var app = new E2eWorkspace(Path.Combine(root, "terminal-signals", "project"), openFiles: false, notifier: notifier);
         var workspace = app.Window.WorkspaceRoot;
+        HostTerminal View(string tab) => app.Terminals.Views.Last(view => view.SessionId == TerminalLaunch.SessionFor(workspace, tab));
+        bool Shown(string tab) => app.Terminals.Views.Any(view => view.SessionId == TerminalLaunch.SessionFor(workspace, tab));
         app.Window.Layout.NewTerminal(app.Center, a);
         app.Window.Layout.NewTerminal(app.Center, b);
-        Until(() => app.Workbench.WindowHolding(workspace, a) is not null && app.Workbench.WindowHolding(workspace, b) is not null);
+        // A new tab's body is made once the host has reserved it, and only while it is selected: leaving b earlier never makes it.
+        Until(() => Shown(b));
         app.Window.Layout.Select(app.Center, a);
-        HostTerminal View(string tab) => app.Terminals.Views.Last(view => view.SessionId == TerminalLaunch.SessionFor(workspace, tab));
-        // Both tabs' views must exist before either is driven: the second is created asynchronously and a slow runner reaches it first.
-        Until(() => app.Terminals.Views.Any(view => view.SessionId == TerminalLaunch.SessionFor(workspace, a)) && View(a).Text.Length > 0 &&
-            app.Terminals.Views.Any(view => view.SessionId == TerminalLaunch.SessionFor(workspace, b)));
+        Until(() => Shown(a) && View(a).Text.Length > 0);
         Settle();
 
         Control Tab(string tab) => app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "DockTab_" + tab.Replace(':', '_'));
