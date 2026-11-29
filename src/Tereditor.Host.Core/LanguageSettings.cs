@@ -104,13 +104,15 @@ public sealed partial class HostStateStore
     {
         var validated = WorkspaceLanguageConfiguration.Serialize(WorkspaceLanguageConfiguration.Parse(configuration, server));
         var project = ProjectOfWorkspace(workspace);
-        if (project is not null && ProjectLanguage(project).Servers.TryGetValue(server, out var portable))
+        // The project file is read before the state lock: a reload publishes under the file's lock, so the reverse order deadlocks.
+        var shared = project is null ? null : ProjectLanguage(project);
+        if (shared is not null && shared.Servers.TryGetValue(server, out var portable))
             validated = ProjectLanguageFile.Localize(LocalLanguage(workspace, server), validated, portable);
         lock (gate)
         {
             var configurations = state.WorkspaceLanguages.ToDictionary();
             var servers = System.Text.Json.Nodes.JsonNode.Parse(configurations.GetValueOrDefault(workspace) ?? "{}")!.AsObject();
-            if (validated == "{}" && project is not null && ProjectLanguage(project).Servers.ContainsKey(server)) servers.Remove(server);
+            if (validated == "{}" && shared?.Servers.ContainsKey(server) == true) servers.Remove(server);
             else servers[server] = System.Text.Json.Nodes.JsonNode.Parse(validated);
             configurations[workspace] = servers.ToJsonString();
             Publish(state with { WorkspaceLanguages = configurations }, persist: true);

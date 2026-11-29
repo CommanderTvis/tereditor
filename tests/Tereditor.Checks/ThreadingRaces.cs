@@ -60,7 +60,7 @@ internal static partial class ThreadingRaces
         RaceCase[] deadlocks =
         [
             new("blueprint-terminal-deadlock", BlueprintTerminalDeadlock) { Fixed = true },
-            new("state-language-file-deadlock", StateLanguageFileDeadlock),
+            new("state-language-file-deadlock", StateLanguageFileDeadlock) { Fixed = true },
         ];
         var names = hosts.Concat(screens).Concat(deadlocks).Select(item => item.Name).ToArray();
         if (only is not null && !names.Contains(only)) throw new ArgumentException($"Unknown case {only}. Cases: {string.Join(", ", names)}");
@@ -255,7 +255,8 @@ internal static partial class ThreadingRaces
         finally { await terminals.DisposeAsync(); }
     }
 
-    // HostStateStore.gate -> languageFileGate (SaveWorkspaceLanguage) against languageFileGate -> gate (ProjectLanguage publishing a changed file).
+    // A save of language options and a reload of the project's language file must not wait for each other. They did: the save
+    // asked for the file under the state lock, while the reload published under the file's lock.
     private static string StateLanguageFileDeadlock(string directory)
     {
         const string server = "csharp";
@@ -272,20 +273,15 @@ internal static partial class ThreadingRaces
         }).WaitAsync(Bound).GetAwaiter().GetResult();
         var shared = state.ProjectLanguage(project);
         Require(shared.Servers.ContainsKey(server), "The project file shares the server's options: " + shared.ToJson());
-        // The workspace's language metadata is read under the state lock. A FIFO there parks the writer inside that lock.
+        // A save reads the workspace's language metadata. A FIFO there parks the writer in the middle of its save.
         var metadata = (string)typeof(HostStateStore).GetMethod("LanguageMetadataPath", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(state, [project, server])!;
         Directory.CreateDirectory(Path.GetDirectoryName(metadata)!);
         if (File.Exists(metadata)) File.Delete(metadata);
-        using (var fifo = Process.Start("mkfifo", [metadata])) Require(fifo.WaitForExit((int)Bound.TotalMilliseconds) && fifo.ExitCode == 0, "mkfifo failed.");
-        var stateGate = Field(state, "gate");
+        Fifo(metadata);
         var fileGate = (Lock)Field(state, "languageFileGate");
-        var fileGateHolder = Field(state, "languageFileGate");
-        var ownerField = typeof(Lock).GetField("_owningThreadId", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("System.Threading.Lock no longer has _owningThreadId; update the case.");
-        bool Waiting(Thread thread, object holds) => Convert.ToInt64(ownerField.GetValue(holds)) == thread.ManagedThreadId && (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0;
 
         Exception? writerError = null, reloaderError = null;
-        // Saving the shared values with no local override: Localize gives "{}", so the save asks the file again under the state lock.
+        // Saving the shared values with no local override: Localize gives "{}", so the save asks what the file shares again.
         var writer = new Thread(() =>
         {
             try { state.SaveWorkspaceLanguage(project, server, shared.Servers[server].ToJsonString()); }
@@ -310,28 +306,30 @@ internal static partial class ThreadingRaces
         })
         { IsBackground = true, Name = "race-reloader" };
         writer.Start();
-        // Opening the write end returns only once the writer has opened the read end, inside the state lock.
+        // Opening the write end returns only once the writer has opened the read end.
         var opening = Task.Run(() => new FileStream(metadata, FileMode.Open, FileAccess.Write, FileShare.ReadWrite));
         Require(opening.Wait(Bound), "The writer never read the language metadata: " + writerError);
         reloader.Start();
-        Require(fileHeld.Wait(Bound), "The reloader takes the language file lock while the writer holds the state lock.");
+        Require(fileHeld.Wait(Bound), "The reloader takes the language file lock while the writer is parked.");
         Share("--second");
         var contended = Monitor.LockContentionCount;
+        publish.Set();
+        Require(Reached(() => Monitor.LockContentionCount > contended && Blocked(reloader)),
+            "The reload waits to publish behind the parked save: " + reloaderError);
         using (var pipe = opening.Result)
             pipe.Write(JsonSerializer.SerializeToUtf8Bytes(new HostStateStore.LanguageMetadata(project, server, "{}"), HostJson.Default.LanguageMetadata));
-        Require(Reached(() => Monitor.LockContentionCount > contended && Waiting(writer, stateGate)),
-            "The writer waits for the language file lock while it holds the state lock: " + writerError);
-        publish.Set();
-        var writerDone = writer.Join(Bound);
-        var reloaderDone = reloader.Join(TimeSpan.FromSeconds(1));
-        if (!writerDone && !reloaderDone && Waiting(writer, stateGate) && Waiting(reloader, fileGateHolder))
-        {
-            var read = new Thread(() => _ = state.Current) { IsBackground = true };
-            read.Start();
-            var blocked = !read.Join(TimeSpan.FromSeconds(2));
-            throw new Proven($"SaveWorkspaceLanguage holds the state lock and waits for languageFileGate, while a language file reload holds languageFileGate and waits for the state lock; both still waited after {Bound.TotalSeconds} s. A plain read of the host state then {(blocked ? "hung too" : "returned")}.");
-        }
+        var finished = writer.Join(Bound) && reloader.Join(Bound);
+        if (!finished)
+            throw new Proven($"a save of language options and a reload of the language file still waited for each other after {Bound.TotalSeconds} s, and every later change of the host state waits behind them.");
         Require(writerError is null && reloaderError is null, $"A thread failed: {writerError}{reloaderError}");
-        return "both threads finished";
+        return "the save and the reload both finished";
+    }
+
+    private static bool Blocked(Thread thread) => (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0;
+
+    private static void Fifo(string path)
+    {
+        using var fifo = Process.Start("mkfifo", [path]);
+        Require(fifo.WaitForExit((int)Bound.TotalMilliseconds) && fifo.ExitCode == 0, "mkfifo failed.");
     }
 }
