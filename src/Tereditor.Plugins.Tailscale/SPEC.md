@@ -96,10 +96,11 @@ running listener is reused when bound to that address or a wildcard. A listener 
 the loopback one that Serve on start opens, stays as it is: pairing opens its own listener on the Tailscale
 address beside it. That listener has a random token nobody learns, so only approved device secrets authenticate
 there. Pairing opens its own listener too when Serve on start is on and nothing is listening, so it never takes
-the shared listener's place. Stopping serving in Settings › Host does not stop pairing's own listener; disabling
-the plugin does. The plugin stops only the listeners it started, and the shared one only if that instance is still
-running. The standalone host reuses its configured listener and requires its bind address to be reachable through
-Tailscale. No local adapter is moved onto RPC.
+the shared listener's place. Settings › Host shows pairing's own listener and its address, and Stop listening there
+stops it with the shared one; disabling the plugin and quitting stop it too. The next pairing opens it again. Pairing
+sets up no Tailscale forwarding. Disabling the plugin stops only the listeners it started, and the shared one only if
+that instance is still running. The standalone host reuses its configured listener and requires its bind address to be
+reachable through Tailscale. No local adapter is moved onto RPC.
 
 A pairing failure says what is wrong and what to do; the client never shows a raw HTTP error. When the host cannot
 serve an approved device, it answers 503 with the state `unavailable` and a `problem`. The problem is a
@@ -149,7 +150,8 @@ logout switch to guard.
 
 `--tailscale` exercises registry expiry and limits, node binding, credential secrecy and persistence,
 actual HTTP discovery and approval against a fake Tailscale identity provider, embedded WebSocket RPC startup,
-pairing beside a listener the tailnet cannot reach and with Serve on start on, the client's failure messages,
+pairing beside a listener the tailnet cannot reach and with Serve on start on, how Stop listening, disabling and
+quitting end pairing's own listener, the client's failure messages,
 local/remote status parity, authenticated calls, revocation and plugin teardown, and a fake CLI that
 flips from disconnected to connected: no detection without a request, and a refresh then makes pairing ready. Fixtures never call the
 user's Tailscale daemon. `--android` also checks embedded state reuse, netmap validation and real

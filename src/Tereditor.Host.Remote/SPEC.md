@@ -216,7 +216,9 @@ validation through its injected serving bridge. The listener accepts those token
 master token, rejects revoked tokens, and aborts existing calls within one second of revocation. Embedded
 serving can start on the Tailscale address after approval. When the shared listener cannot be reached there, or
 Serve on start owns it and it is not running, `HostListener` runs a second listener on that address over the same
-state, plugins and terminals, with an unpublished random token and no local browser pairing. Standalone serving
+state, plugins and terminals, with an unpublished random token and no local browser pairing. `TailnetEndpoint` names
+it, `Changed` announces its start and stop, and `StopAsync` and disposal stop it with the shared listener. Both
+take the pairing gate first, so a pairing under way cannot open a listener after the stop. Standalone serving
 retains its configured bind and port. The plugin owns bootstrap and peer identity; Remote owns WebSocket RPC
 listener lifetime and authentication.
 

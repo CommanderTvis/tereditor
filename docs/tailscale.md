@@ -24,4 +24,6 @@ Later launches remember the pairing.
 ## Manage
 
 - Revoke a device in Settings › Tailscale on the host.
+- Sometimes pairing opens its own listener on the host. Settings › Host shows its address, and Stop listening stops
+  it. It opens again the next time an approved device pairs.
 - A standalone host must bind its listener to its Tailscale address.

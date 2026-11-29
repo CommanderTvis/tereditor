@@ -4,6 +4,7 @@ using Avalonia.LogicalTree;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
+using Tereditor.Plugins.Tailscale;
 using Tereditor.UI.Panels;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
@@ -86,6 +87,26 @@ internal static class HostServingE2E
         Until(() => app.Workbench.Listener.Endpoint is null && start.IsEnabled && Equals(start.Content, "Start listening"));
         Require(ReferenceEquals(host, Session()) && ReferenceEquals(document, app.Find<Control>("FilesTree")),
             "Stopping serving from another window must preserve the embedded UI and session.");
+        app.Click(start);
+        Until(() => start.IsEnabled && app.Workbench.Listener.Endpoint is not null);
+        app.Click(start);
+        Until(() => start.IsEnabled && app.Workbench.Listener.Endpoint is null);
+        // With Serve on start on and nothing listening, Tailscale pairing opens its own listener.
+        var tailscale = new TailscaleServing();
+        app.Workbench.Listener.ConfigureTailscale(tailscale);
+        var saved = Task.Run(async () => await app.Workbench.State.ChangeAsync(HostStateChange.Setting("serve-on-start", "true")));
+        Until(() => saved.IsCompleted && app.Workbench.State.Current.Settings.ServeOnStart);
+        var pairing = Task.Run(async () => await tailscale.EnsureListening!("127.0.0.1", CancellationToken.None));
+        var status = Field<TextBlock>(settings, "HostStatus");
+        Until(() => pairing.IsCompleted && Equals(start.Content, "Stop listening"));
+        var address = pairing.GetAwaiter().GetResult();
+        Require(app.Workbench.Listener.Endpoint is null && status.Text!.Contains("Tailscale pairing has its own listener at " + address, StringComparison.Ordinal) &&
+            !status.Text.Contains("Not listening", StringComparison.Ordinal) && !Field<Button>(settings, "HostCopyToken").IsEnabled,
+            "The page must show pairing's own listener and where it listens, without offering the shared listener's token.");
+        app.Click(start);
+        Until(() => start.IsEnabled && Equals(start.Content, "Start listening"));
+        Require(app.Workbench.Listener.TailnetEndpoint is null && status.Text == "Not listening", "Stop listening must stop pairing's own listener.");
+        using (var freed = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, new Uri(address).Port)) freed.Start();
         app.Click(start);
         Until(() => start.IsEnabled && app.Workbench.Listener.Endpoint is not null);
         settings.Close();

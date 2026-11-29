@@ -25,6 +25,9 @@ public sealed class HostListener(string root, HostStateStore state, ITerminalSer
     private WebApplication? tailnet;
     private Uri? tailnetEndpoint;
 
+    /// <summary>Where pairing's own listener serves paired devices, or null while there is none.</summary>
+    public Uri? TailnetEndpoint => Volatile.Read(ref tailnetEndpoint);
+
     public void ConfigureTailscale(TailscaleServing serving)
     {
         tailscale = serving;
@@ -51,7 +54,7 @@ public sealed class HostListener(string root, HostStateStore state, ITerminalSer
             await pairingGate.WaitAsync();
             try
             {
-                if (pairingEndpoint is not null && ReferenceEquals(Endpoint, pairingEndpoint)) await StopAsync();
+                if (pairingEndpoint is not null && ReferenceEquals(Endpoint, pairingEndpoint)) await StopSharedAsync();
                 pairingEndpoint = null;
                 await StopTailnetAsync();
             }
@@ -73,17 +76,23 @@ public sealed class HostListener(string root, HostStateStore state, ITerminalSer
             throw;
         }
         tailnet = candidate;
-        tailnetEndpoint = new UriBuilder("http", address.ToString(), new Uri(Bound(candidate)).Port).Uri;
-        return tailnetEndpoint.ToString();
+        var listening = new UriBuilder("http", address.ToString(), new Uri(Bound(candidate)).Port).Uri;
+        Volatile.Write(ref tailnetEndpoint, listening);
+        Changed?.Invoke();
+        return listening.ToString();
     }
 
     private async Task StopTailnetAsync()
     {
         if (tailnet is not { } active) return;
-        tailnet = null;
-        tailnetEndpoint = null;
         try { await active.StopAsync().ConfigureAwait(false); }
-        finally { await active.DisposeAsync().ConfigureAwait(false); }
+        finally
+        {
+            await active.DisposeAsync().ConfigureAwait(false);
+            tailnet = null;
+            Volatile.Write(ref tailnetEndpoint, null);
+            Changed?.Invoke();
+        }
     }
 
     private static string Bound(WebApplication app) => app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
@@ -99,7 +108,7 @@ public sealed class HostListener(string root, HostStateStore state, ITerminalSer
     public Uri? Endpoint => Volatile.Read(ref endpoint);
     /// <summary>Why the automatic start at launch failed, or null; a later start or stop clears it.</summary>
     public string? StartFailure { get; private set; }
-    /// <summary>Raised after a listener starts or stops, on a background thread.</summary>
+    /// <summary>Raised after a listener, shared or pairing's own, starts or stops, on a background thread.</summary>
     public event Action? Changed;
 
     /// <summary>
@@ -151,8 +160,23 @@ public sealed class HostListener(string root, HostStateStore state, ITerminalSer
         Changed?.Invoke();
     }, cancellationToken);
 
-    /// <summary>Disconnects remote clients while the embedded host and its shells continue running.</summary>
+    /// <summary>
+    /// Stops the shared listener and pairing's own one, disconnecting remote clients while the embedded host and its
+    /// shells continue running.
+    /// </summary>
     public Task StopAsync(CancellationToken cancellationToken = default) => Task.Run(async () =>
+    {
+        // The pairing gate comes first, as in pairing, so a pairing under way cannot open a listener after this stop.
+        await pairingGate.WaitAsync(cancellationToken);
+        try
+        {
+            await StopTailnetAsync();
+            await StopSharedAsync(cancellationToken);
+        }
+        finally { pairingGate.Release(); }
+    }, cancellationToken);
+
+    private Task StopSharedAsync(CancellationToken cancellationToken = default) => Task.Run(async () =>
     {
         await gate.WaitAsync(cancellationToken);
         try { await StopCore(); StartFailure = null; }

@@ -109,3 +109,10 @@ list with a selection, browser terminal text reads that grew memory behind the h
 off: build, format, full suite, Android Release APK and package check, NativeAOT headless publish. On earlier tips:
 the browser check task, published bundle and app package. Not verified: Linux, Windows, an Android device, the running
 app, the container.
+
+## 2026-11-29 — Host settings show Tailscale pairing's own listener
+
+Settings › Host names pairing's own listener and its address, and Stop listening stops it with the shared one
+([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Pairing sets up no Tailscale forwarding. Checked on macOS: build,
+`--tailscale`, `--serving`, format. Not verified: the running app, a real phone and tailnet. Whether the second
+listener should exist is still open.

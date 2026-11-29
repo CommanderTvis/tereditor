@@ -432,31 +432,48 @@ internal static class TailscaleChecks
         Require((await Pair()).State == "pending", "A new device waits for approval.");
         await runtime.CallAsync(new("tailscale", "decide", new TailscaleDecision(PairingRegistry.Hash(token), true), "fixture"), timeout.Token);
 
+        var changes = 0;
+        listener.Changed += () => Interlocked.Increment(ref changes);
+        // A refused credential would not tell a stopped listener from a running one; a free port does.
+        void Stopped(string address, string message)
+        {
+            Require(listener.TailnetEndpoint is null, message);
+            using var freed = new TcpListener(IPAddress.Loopback, new Uri(address).Port);
+            freed.Start();
+        }
         // Serve on start is on but has not started yet: pairing must leave the shared listener's place to it.
         await state.ChangeAsync([HostStateChange.Setting("serve-on-start", "true")], timeout.Token);
         var early = await Pair();
         Require(early.State == "approved" && listener.Endpoint is null, "With Serve on start on, pairing serves beside the shared listener.");
+        Require(listener.TailnetEndpoint?.ToString() == early.Address && changes == 1, "Pairing's own listener is announced with its address.");
+        Require((await Pair()).Address == early.Address && changes == 1, "Pairing again keeps the one listener.");
+        await listener.StopAsync(timeout.Token);
+        Require(changes > 1, "Stopping pairing's own listener is announced.");
+        Stopped(early.Address!, "Stop listening stops pairing's listener when nothing else listens.");
+        await Pair();
         await listener.StartOnLaunchAsync(0);
         Require(listener.Endpoint is not null && listener.StartFailure is null, "Serve on start still starts after a device paired first.");
+        Require(listener.TailnetEndpoint is not null, "Pairing's listener is still known after the shared one starts.");
         await listener.StopAsync(timeout.Token);
 
         await listener.StartAsync(IPAddress.IPv6Loopback, 0, listener.Token, timeout.Token);
         var shared = listener.Endpoint!;
         var ready = await Pair();
-        Require(ready.State == "approved" && ready.Address == early.Address && listener.Endpoint == shared,
-            "A listener the tailnet cannot reach stays as it is, and pairing keeps its own.");
+        Require(ready.State == "approved" && listener.TailnetEndpoint?.ToString() == ready.Address && listener.Endpoint == shared,
+            "A listener the tailnet cannot reach stays as it is, and pairing opens its own.");
         using (var paired = new RemoteStateAdapter(new Uri(ready.Address!), token))
             Require((await paired.GetStateAsync(timeout.Token)).ConnectedThroughTailscale, "The paired secret connects to the pairing listener.");
         await Rejected(ready.Address!, listener.Token, "The pairing listener accepts paired devices only, not the shared listener's token.");
         await listener.StopAsync(timeout.Token);
-        using (var paired = new RemoteStateAdapter(new Uri(ready.Address!), token)) await paired.GetHandshakeAsync(timeout.Token);
+        Require(listener.Endpoint is null, "Stop listening stops the shared listener.");
+        Stopped(ready.Address!, "Stop listening stops pairing's listener beside the shared one.");
 
         await listener.StartAsync(IPAddress.IPv6Loopback, 0, listener.Token, timeout.Token);
         shared = listener.Endpoint!;
+        ready = await Pair();
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", false)], timeout.Token);
         while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled) await Task.Delay(20, timeout.Token);
-        // A refused credential would not tell a stopped listener from a running one; a free port does.
-        using (var freed = new TcpListener(IPAddress.Loopback, new Uri(ready.Address!).Port)) freed.Start();
+        Stopped(ready.Address!, "Disabling the plugin stops pairing's listener.");
         Require(listener.Endpoint == shared, "Disabling the plugin leaves the user's listener serving.");
 
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", true)], timeout.Token);
@@ -478,6 +495,9 @@ internal static class TailscaleChecks
         message = await Refusal();
         Require(message.Contains("Open Settings › Tailscale on the host", StringComparison.Ordinal) && !message.Contains("private", StringComparison.Ordinal) &&
             (await Status()).Detail.Contains("private identity detail", StringComparison.Ordinal), "A failed identity check shows its cause on the host only: " + message);
+        var last = listener.TailnetEndpoint!.ToString();
+        await listener.DisposeAsync();
+        Stopped(last, "Quitting stops pairing's listener.");
     }
 
     private sealed class Network : TailscaleNetwork

@@ -88,13 +88,18 @@ public sealed partial class SettingsView
                 }
             }
             var running = listener.Endpoint is not null;
+            var pairing = listener.TailnetEndpoint;
+            var listening = running || pairing is not null;
             address.IsEnabled = port.IsEnabled = token.IsEnabled = !running && !busy;
             toggle.IsEnabled = !busy;
-            toggle.Content = busy ? running ? "Stopping…" : "Starting…" : running ? "Stop listening" : "Start listening";
+            toggle.Content = busy ? listening ? "Stopping…" : "Starting…" : listening ? "Stop listening" : "Start listening";
             serveOnStart.IsChecked = state.Current.Settings.ServeOnStart;
-            status.Text = running ? "Listening at " + listener.Endpoint
+            var shared = running ? "Listening at " + listener.Endpoint
                 : listener.StartFailure is { } failure ? "Not listening. The host could not start when the app started: " + failure
-                : "Not listening";
+                : pairing is null ? "Not listening" : null;
+            var own = pairing is null ? null
+                : $"Tailscale pairing has its own listener at {pairing}. Only devices you approved can connect to it. Stop listening stops it.";
+            status.Text = string.Join('\n', new[] { shared, own }.OfType<string>());
             copyEndpoint.IsEnabled = copyToken.IsEnabled = showCode.IsEnabled = running && !busy;
             if (!running) code.IsVisible = false;
             if (running)
@@ -109,7 +114,7 @@ public sealed partial class SettingsView
         toggle.Click += async (_, _) =>
         {
             error.IsVisible = false;
-            var stopping = listener.Endpoint is not null;
+            var stopping = listener.Endpoint is not null || listener.TailnetEndpoint is not null;
             if (!stopping && (!IPAddress.TryParse(address.Text, out _) ||
                 !int.TryParse(port.Text, NumberStyles.None, CultureInfo.InvariantCulture, out var number) || number is < 0 or > 65535 ||
                 string.IsNullOrWhiteSpace(token.Text)))
