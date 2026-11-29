@@ -16,6 +16,32 @@ internal sealed record PinnedPackage(string Name, string Package, string Version
 /// <summary>What the pinned copy says now. <paramref name="ManagedVersion"/> is the pinned copy's version or an earlier pin's.</summary>
 internal sealed record ManagedState(string InstalledVersion, string ManagedVersion, bool Installing, string Progress, string Error);
 
+/// <summary>What the program that runs a pinned copy says and sets (<see cref="ManagedBunPackage.WriteProgram"/>).</summary>
+/// <param name="Missing">The sentence printed while the checked copy or a needed file is missing.</param>
+/// <param name="NoBun">The sentence printed while Bun is not there.</param>
+internal sealed partial record BunProgram(string Missing, string NoBun)
+{
+    /// <summary>Files the program refuses to start without, besides the copy itself.</summary>
+    public IReadOnlyList<string> Needed { get; init; } = [];
+
+    /// <summary>Fixed variables exported after Bun's environment.</summary>
+    public IReadOnlyList<(string Name, string Value)> Variables { get; init; } = [];
+
+    /// <summary>The plugin's own POSIX shell lines, run just before Bun.</summary>
+    public IReadOnlyList<string> PosixLines { get; init; } = [];
+
+    /// <summary>The plugin's own Windows batch lines, run just before Bun.</summary>
+    public IReadOnlyList<string> WindowsLines { get; init; } = [];
+
+    /// <summary>A word quoted for a POSIX shell.</summary>
+    public static string Quote(string value) => "'" + value.Replace("'", "'\\''") + "'";
+
+    public static bool IsVariable(string name) => VariableName().IsMatch(name);
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
+    private static partial System.Text.RegularExpressions.Regex VariableName();
+}
+
 /// <summary>
 /// A pinned agent that tereditor downloads: the npm package at one exact version, installed with Bun into
 /// <c>&lt;root&gt;/&lt;version&gt;</c> and run as <c>bun --bun &lt;entry&gt;</c> (the way <c>bunx --bun</c> would), never the one on PATH.
@@ -122,6 +148,76 @@ internal class ManagedBunPackage(PinnedPackage pin, string root, Func<string, Ca
         Cancel();
         PluginDownloads.Purge(Downloads);
         lock (gate) error = "";
+    }
+
+    /// <summary>The folder next to the managed one (<c>&lt;root&gt;/../shim</c>) that holds the program in <c>bin</c> and any files it needs.</summary>
+    public string ShimDirectory => Path.Combine(Path.GetDirectoryName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? root, "shim");
+
+    /// <summary>The folder with the program alone.</summary>
+    protected string ProgramDirectory => Path.Combine(ShimDirectory, "bin");
+
+    /// <summary>
+    /// The program a terminal's launch line starts (<see cref="WriteProgram"/>): it keeps the agent's own name, so other plugins' launch
+    /// contributions still find their word. Forward slashes on Windows, where a line is not quoted for backslashes.
+    /// </summary>
+    public string ShimPath
+    {
+        get
+        {
+            var path = Path.Combine(ProgramDirectory, ProgramFile);
+            return OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
+        }
+    }
+
+    private string ProgramFile => pin.Name.ToLowerInvariant() + (OperatingSystem.IsWindows() ? ".cmd" : "");
+
+    /// <summary>
+    /// Writes the program that runs the pinned copy on Bun (<c>bun --bun &lt;entry&gt; "$@"</c>) with Bun's environment, and a <c>.cmd</c> on Windows.
+    /// After Bun's environment it exports <see cref="BunProgram.Variables"/>, then adds the plugin's own lines. It prints
+    /// <see cref="BunProgram.Missing"/> and exits 1 while the checked copy or a needed file is missing, and <see cref="BunProgram.NoBun"/> when
+    /// <paramref name="bun"/> is null (Bun is not there yet). The file is written atomically and only when its text changed, so a new pin or Bun
+    /// path rewrites it. Returns <see cref="ShimPath"/>.
+    /// </summary>
+    protected string WriteProgram(RuntimeResolution? bun, BunProgram program)
+    {
+        var environment = bun?.Env.Where(pair => BunProgram.IsVariable(pair.Key)).ToArray() ?? [];
+        var variables = program.Variables.Where(pair => BunProgram.IsVariable(pair.Name)).ToArray();
+        string[] needed = [EntryPoint, MarkerPath, .. program.Needed];
+        string text;
+        if (OperatingSystem.IsWindows())
+        {
+            static string Cmd(string value) => value.Replace("%", "%%");
+            var lines = new List<string> { "@echo off", "setlocal" };
+            if (bun is { Available: true })
+            {
+                lines.AddRange(needed.Select(file => $"if not exist \"{file}\" goto missing"));
+                lines.AddRange(environment.Select(pair => $"set \"{pair.Key}={Cmd(pair.Value)}\""));
+                lines.AddRange(variables.Select(pair => $"set \"{pair.Name}={Cmd(pair.Value)}\""));
+                lines.AddRange(program.WindowsLines);
+                lines.Add($"\"{bun.Command}\" --bun \"{EntryPoint}\" %*");
+                lines.Add("exit /b %errorlevel%");
+                lines.Add(":missing");
+                lines.Add($"echo {program.Missing} 1>&2");
+            }
+            else lines.Add($"echo {program.NoBun} 1>&2");
+            lines.Add("exit /b 1");
+            text = string.Join("\r\n", lines) + "\r\n";
+        }
+        else
+        {
+            var heading = $"#!/bin/sh\n# Written by tereditor: runs the pinned {pin.Name} on Bun.\n";
+            text = bun is { Available: true }
+                ? heading +
+                  $"if {string.Join(" || ", needed.Select(file => $"[ ! -f {BunProgram.Quote(file)} ]"))}; then echo {BunProgram.Quote(program.Missing)} >&2; exit 1; fi\n" +
+                  string.Concat(environment.Select(pair => $"export {pair.Key}={BunProgram.Quote(pair.Value)}\n")) +
+                  string.Concat(variables.Select(pair => $"export {pair.Name}={BunProgram.Quote(pair.Value)}\n")) +
+                  string.Concat(program.PosixLines.Select(line => line + "\n")) +
+                  $"exec {BunProgram.Quote(bun.Command)} --bun {BunProgram.Quote(EntryPoint)} \"$@\"\n"
+                : heading + $"echo {BunProgram.Quote(program.NoBun)} >&2\nexit 1\n";
+        }
+        OwnedFile.Write(Path.Combine(ProgramDirectory, ProgramFile), text,
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+        return ShimPath;
     }
 
     /// <summary>The folders <see cref="Remove"/> deletes.</summary>
