@@ -186,7 +186,7 @@ internal static partial class PluginHostChecks
     }
 
     // Before the first reconcile settles, the runtime lists the builtin language servers under its own lock while a settings change
-    // validates a namespace under the state's lock. Taking the two in opposite orders hung both threads, and with them every host call.
+    // validates a namespace. Taking the runtime's and the state's lock in opposite orders hung both threads, and with them every host call.
     internal static async Task StartupLockOrder(string directory)
     {
         Directory.CreateDirectory(directory);

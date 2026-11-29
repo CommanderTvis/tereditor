@@ -10,6 +10,8 @@ namespace Tereditor.Host.Core;
 public sealed partial class HostStateStore
 {
     private LanguageService? languages;
+    // Guards the lazy services below. Building them reads the catalog, so they have a lock of their own.
+    private readonly Lock services = new();
     internal bool AllowsLanguageFile(string workspace, string path) => languages?.AllowsRead(workspace, path) == true;
     /// <summary>Where language servers keep installations, caches and per-workspace state.</summary>
     internal string LanguageDirectory => Path.Combine(DirectoryPath ?? Path.Combine(Path.GetTempPath(), "tereditor-languages"), "language");
@@ -25,7 +27,7 @@ public sealed partial class HostStateStore
     {
         get
         {
-            lock (gate)
+            lock (services)
             {
                 if (languages is not null) return languages;
                 languages = new(LanguageDirectory,
@@ -63,7 +65,7 @@ public sealed partial class HostStateStore
     {
         if (!Current.Settings.LspEnabled) return null;
         ProjectLanguageCache cache;
-        lock (gate)
+        lock (services)
             cache = projectLanguages ??= new(Path.Combine(DirectoryPath ?? Path.Combine(Path.GetTempPath(), "tereditor-languages"), "language"),
                 (path, token) => Languages.LanguageProfile(path, token));
         return cache.Get(Path.TrimEndingDirectorySeparator(workspace));
@@ -90,7 +92,7 @@ public sealed partial class HostStateStore
     internal void LanguageServersChanged()
     {
         LanguageService? service;
-        lock (gate) service = languages;
+        lock (services) service = languages;
         if (service is not null) _ = service.CatalogChangedAsync();
     }
 

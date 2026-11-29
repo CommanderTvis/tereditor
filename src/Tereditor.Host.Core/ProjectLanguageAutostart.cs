@@ -12,31 +12,29 @@ public sealed partial class HostStateStore
     {
         token.ThrowIfCancellationRequested();
         var workspace = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.Workspace));
-        string project;
-        string[] selected;
+        var project = "";
+        string[] selected = [];
         var shared = (ProjectOfWorkspace(workspace) ?? (Current.Projects.Contains(workspace) ? workspace : null)) is { } known
             ? ProjectLanguage(known).Servers.Where(item => item.Value["autoStart"]?.GetValue<bool>() == true).Select(item => item.Key).Order(StringComparer.Ordinal).ToArray()
             : [];
-        lock (gate)
+        Mutate(current =>
         {
-            project = state.Workspaces.FirstOrDefault(item => item.Path == workspace)?.ProjectRoot
-                ?? (state.Projects.Contains(workspace) ? workspace : null)
+            project = current.Workspaces.FirstOrDefault(item => item.Path == workspace)?.ProjectRoot
+                ?? (current.Projects.Contains(workspace) ? workspace : null)
                 ?? throw new ArgumentException("Choose a registered project workspace.");
             // The local list, once it exists, overrides the project file; its first change starts from the file's choices.
-            selected = state.ProjectLanguageAutostart.TryGetValue(project, out var local)
+            selected = current.ProjectLanguageAutostart.TryGetValue(project, out var local)
                 ? JsonSerializer.Deserialize(local, HostJson.Default.StringArray) ?? []
                 : shared;
-            if (request.Operation == "setProjectAutostart")
-            {
-                if (LanguageServers.Known(request.Server) is null) throw new ArgumentException("Unknown language server.");
-                if (!bool.TryParse(request.Configuration, out var enabled)) throw new ArgumentException("Choose true or false for project autostart.");
-                selected = (enabled ? selected.Append(request.Server) : selected.Where(id => id != request.Server))
-                    .Distinct().Order(StringComparer.Ordinal).ToArray();
-                var projects = state.ProjectLanguageAutostart.ToDictionary();
-                projects[project] = JsonSerializer.Serialize(selected, HostJson.Default.StringArray);
-                Publish(state with { ProjectLanguageAutostart = projects }, persist: true);
-            }
-        }
+            if (request.Operation != "setProjectAutostart") return current;
+            if (LanguageServers.Known(request.Server) is null) throw new ArgumentException("Unknown language server.");
+            if (!bool.TryParse(request.Configuration, out var enabled)) throw new ArgumentException("Choose true or false for project autostart.");
+            selected = (enabled ? selected.Append(request.Server) : selected.Where(id => id != request.Server))
+                .Distinct().Order(StringComparer.Ordinal).ToArray();
+            var projects = current.ProjectLanguageAutostart.ToDictionary();
+            projects[project] = JsonSerializer.Serialize(selected, HostJson.Default.StringArray);
+            return current with { ProjectLanguageAutostart = projects };
+        });
         if (request.Operation != "prepareAgent") return new("ready") { Configuration = JsonSerializer.Serialize(selected, HostJson.Default.StringArray) };
         // The project's autostart choices belong to its Default workspace; a created workspace starts a server on its first request or from workspace_create.
         if (workspace != project) return new("ready", "A created workspace starts language servers on demand.");
@@ -78,23 +76,21 @@ public sealed partial class HostStateStore
     {
         token.ThrowIfCancellationRequested();
         var workspace = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.Workspace));
-        string[] hidden;
-        lock (gate)
+        string[] hidden = [];
+        Mutate(current =>
         {
             // An unregistered folder is its own project, as the pane treats it.
-            var project = state.Workspaces.FirstOrDefault(item => item.Path == workspace)?.ProjectRoot ?? workspace;
-            hidden = state.ProjectLanguageHidden.TryGetValue(project, out var json) ? JsonSerializer.Deserialize(json, HostJson.Default.StringArray) ?? [] : [];
-            if (request.Operation == "setProjectHidden")
-            {
-                if (LanguageServers.Known(request.Server) is null) throw new ArgumentException("Unknown language server.");
-                if (!bool.TryParse(request.Configuration, out var hide)) throw new ArgumentException("Choose true or false for hiding.");
-                hidden = (hide ? hidden.Append(request.Server) : hidden.Where(id => id != request.Server)).Distinct().Order(StringComparer.Ordinal).ToArray();
-                var projects = state.ProjectLanguageHidden.ToDictionary();
-                if (hidden.Length > 0) projects[project] = JsonSerializer.Serialize(hidden, HostJson.Default.StringArray);
-                else projects.Remove(project);
-                Publish(state with { ProjectLanguageHidden = projects }, persist: true);
-            }
-        }
+            var project = current.Workspaces.FirstOrDefault(item => item.Path == workspace)?.ProjectRoot ?? workspace;
+            hidden = current.ProjectLanguageHidden.TryGetValue(project, out var json) ? JsonSerializer.Deserialize(json, HostJson.Default.StringArray) ?? [] : [];
+            if (request.Operation != "setProjectHidden") return current;
+            if (LanguageServers.Known(request.Server) is null) throw new ArgumentException("Unknown language server.");
+            if (!bool.TryParse(request.Configuration, out var hide)) throw new ArgumentException("Choose true or false for hiding.");
+            hidden = (hide ? hidden.Append(request.Server) : hidden.Where(id => id != request.Server)).Distinct().Order(StringComparer.Ordinal).ToArray();
+            var projects = current.ProjectLanguageHidden.ToDictionary();
+            if (hidden.Length > 0) projects[project] = JsonSerializer.Serialize(hidden, HostJson.Default.StringArray);
+            else projects.Remove(project);
+            return current with { ProjectLanguageHidden = projects };
+        });
         return ValueTask.FromResult(new LanguageResult("ready") { Configuration = JsonSerializer.Serialize(hidden, HostJson.Default.StringArray) });
     }
 }

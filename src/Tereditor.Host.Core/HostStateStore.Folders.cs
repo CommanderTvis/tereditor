@@ -55,8 +55,7 @@ public sealed partial class HostStateStore
         try
         {
             var now = FolderClock();
-            HostState current;
-            lock (gate) current = state;
+            var current = Snapshot;
             string[]? mounts = null;
             string[] Mounts() => mounts ??= MountRoots();
 
@@ -74,7 +73,7 @@ public sealed partial class HostStateStore
                     if (project) StartWorkspaceLanguages(root);
                     System.Diagnostics.Trace.WriteLine($"The folder of {FolderName(current, root)} is back: {root}");
                     // The rail shows it again with the next snapshot.
-                    lock (gate) Publish(state with { }, persist: false);
+                    Mutate(latest => latest with { }, persist: false);
                 }
             }
 

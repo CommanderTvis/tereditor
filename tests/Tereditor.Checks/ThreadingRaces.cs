@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 
 using Tereditor.Checks.E2E;
@@ -61,6 +62,9 @@ internal static partial class ThreadingRaces
         [
             new("blueprint-terminal-deadlock", BlueprintTerminalDeadlock) { Fixed = true },
             new("state-language-file-deadlock", StateLanguageFileDeadlock) { Fixed = true },
+            new("state-callbacks-under-lock", StateCallbacksUnderLock) { Fixed = true },
+            new("state-write-under-lock", StateWriteUnderLock) { Fixed = true },
+            new("state-concurrent-changes", StateConcurrentChanges) { Fixed = true },
         ];
         var names = hosts.Concat(screens).Concat(deadlocks).Select(item => item.Name).ToArray();
         if (only is not null && !names.Contains(only)) throw new ArgumentException($"Unknown case {only}. Cases: {string.Join(", ", names)}");
@@ -316,13 +320,168 @@ internal static partial class ThreadingRaces
         publish.Set();
         Require(Reached(() => Monitor.LockContentionCount > contended && Blocked(reloader)),
             "The reload waits to publish behind the parked save: " + reloaderError);
+        var read = Task.Run(() => state.Current);
+        var readable = read.Wait(Bound);
         using (var pipe = opening.Result)
             pipe.Write(JsonSerializer.SerializeToUtf8Bytes(new HostStateStore.LanguageMetadata(project, server, "{}"), HostJson.Default.LanguageMetadata));
         var finished = writer.Join(Bound) && reloader.Join(Bound);
         if (!finished)
             throw new Proven($"a save of language options and a reload of the language file still waited for each other after {Bound.TotalSeconds} s, and every later change of the host state waits behind them.");
+        if (!readable) throw new Proven($"a read of the host state did not return in {Bound.TotalSeconds} s while a save of language options read a file.");
         Require(writerError is null && reloaderError is null, $"A thread failed: {writerError}{reloaderError}");
         return "the save and the reload both finished";
+    }
+
+    // The settings validator, the dependency cascade and a registry rewrite are outside code: the state computes with them
+    // while any other change and any read go through, and computes again if the state moved meanwhile.
+    private static string StateCallbacksUnderLock(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        Directory.CreateDirectory(project);
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        var record = new TerminalAgentRecord("claude", "claude");
+        // Runs `change`, parks it in the callback's run number `parkAt` and changes the state from here meanwhile.
+        void Interleave(string callback, int parkAt, Action<Action> install, Action change, Func<HostState, bool> applied)
+        {
+            var runs = 0;
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            install(() =>
+            {
+                if (Interlocked.Increment(ref runs) != parkAt) return;
+                entered.Set();
+                release.Wait(TimeSpan.FromMinutes(1));
+            });
+            Exception? error = null;
+            var changing = new Thread(() =>
+            {
+                try { change(); }
+                catch (Exception thrown) { error = thrown; }
+            })
+            { IsBackground = true, Name = "race-" + callback };
+            changing.Start();
+            Require(entered.Wait(Bound), $"The {callback} runs: {error}");
+            var other = new TerminalRef(project, callback);
+            var meanwhile = Task.Run(() =>
+            {
+                state.SetTerminalAgent(other, record);
+                _ = state.Current;
+            });
+            var passed = meanwhile.Wait(Bound);
+            release.Set();
+            if (!passed) throw new Proven($"another change and a read of the host state did not finish in {Bound.TotalSeconds} s while the {callback} ran.");
+            Require(changing.Join(Bound) && error is null, $"The change with the {callback} ends: {error}");
+            var current = state.Current;
+            Require(runs == parkAt + 1, $"The {callback} ran again on the newer state: {runs} runs.");
+            Require(applied(current) && current.TerminalAgents.Any(agent => agent.Terminal == other), $"Both the change with the {callback} and the one made meanwhile hold.");
+        }
+
+        var settings = JsonSerializer.Serialize(new { level = 1 });
+        // A batch runs its callbacks once before it acts and once in the step that applies it, which is the run to interleave.
+        Interleave("validator", 2,
+            hook => state.PluginNamespaceValidator = (_, value) => { hook(); return value; },
+            () => state.ChangeAsync([HostStateChange.PluginSettings("race", settings)]).AsTask().GetAwaiter().GetResult(),
+            current => current.PluginSettings.ContainsKey("race"));
+        state.PluginNamespaceValidator = null;
+        Interleave("cascade", 2,
+            hook => state.PluginDependents = (_, _) => { hook(); return [("race-dependent", null)]; },
+            () => state.ChangeAsync([HostStateChange.PluginEnabled("race", false)]).AsTask().GetAwaiter().GetResult(),
+            current => current.PluginSettings.ContainsKey("race-dependent"));
+        state.PluginDependents = null;
+        Action rewriting = () => { };
+        Interleave("registry-rewrite", 1,
+            hook => rewriting = hook,
+            () => state.ChangeWorkspaces(current =>
+            {
+                rewriting();
+                return current.Append(new("race", project, WorkspaceKinds.Default, project, "main", "main"));
+            }),
+            current => current.Workspaces.Any(workspace => workspace.Id == "race"));
+
+        // A callback that changes the state would make its own change run for ever, so it is refused.
+        state.PluginNamespaceValidator = (_, value) =>
+        {
+            state.SetTerminalAgent(new(project, "reentrant"), record);
+            return value;
+        };
+        try
+        {
+            state.ChangeAsync([HostStateChange.PluginSettings("race", JsonSerializer.Serialize(new { level = 2 }))]).AsTask().GetAwaiter().GetResult();
+            throw new Proven("a settings validator changed the state while its own change was applied.");
+        }
+        catch (InvalidOperationException) { }
+        return "changes and reads went through while the validator, the cascade and a registry rewrite ran";
+    }
+
+    // The state file is written outside the lock that reads and watchers take, and before anyone sees the change.
+    private static string StateWriteUnderLock(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        var home = Path.Combine(directory, "state");
+        Directory.CreateDirectory(project);
+        var state = new HostStateStore(home);
+        var temporary = Path.Combine(home, HostStateStore.FileName + ".tmp");
+        Fifo(temporary);
+        var slow = new TerminalRef(project, "slow");
+        // Far more than a pipe holds, so the write cannot end before the case reads it.
+        var command = new string('x', 1 << 20);
+        Exception? error = null;
+        var writer = new Thread(() =>
+        {
+            try { state.SetTerminalAgent(slow, new("claude", command)); }
+            catch (Exception thrown) { error = thrown; }
+        })
+        { IsBackground = true, Name = "race-writer" };
+        writer.Start();
+        // Opening the read end returns only once the writer has opened the write end.
+        var opening = Task.Run(() => new FileStream(temporary, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        Require(opening.Wait(Bound), "The writer never opened the state file: " + error);
+        var reading = Task.Run(async () =>
+        {
+            _ = state.Current;
+            await foreach (var snapshot in state.WatchAsync()) return snapshot;
+            throw new InvalidOperationException("The watch ended.");
+        });
+        var readable = reading.Wait(Bound);
+        using var written = new MemoryStream();
+        using (var pipe = opening.Result) pipe.CopyTo(written);
+        Require(writer.Join(Bound) && error is null, "The change ends once its file is written: " + error);
+        if (!readable) throw new Proven($"a read and a new watcher of the host state did not finish in {Bound.TotalSeconds} s while the state file was being written.");
+        if (reading.Result.TerminalAgents.Any(agent => agent.Terminal == slow)) throw new Proven("a watcher saw a change before it was on disk.");
+        Require(Encoding.UTF8.GetString(written.ToArray()).Contains(command, StringComparison.Ordinal) && state.Current.TerminalAgents.Any(agent => agent.Terminal == slow),
+            "The change was written and then published.");
+        return "reads and watchers went on while the state file was written, and saw the change only after it";
+    }
+
+    // Changes computed at the same time must all hold, reach a watcher in revision order and be on disk.
+    private static string StateConcurrentChanges(string directory)
+    {
+        const int writers = 8, each = 40;
+        var project = Path.Combine(directory, "project");
+        var home = Path.Combine(directory, "state");
+        Directory.CreateDirectory(project);
+        var state = new HostStateStore(home);
+        using var limit = new CancellationTokenSource(Bound * 3);
+        var revisions = new List<long>();
+        var watcher = state.WatchStoredAsync(limit.Token).GetAsyncEnumerator();
+        Require(watcher.MoveNextAsync().AsTask().Wait(Bound), "A watcher starts with the current snapshot.");
+        revisions.Add(watcher.Current.Revision);
+        var watching = Task.Run(async () =>
+        {
+            while (watcher.Current.TerminalAgents.Count < writers * each && await watcher.MoveNextAsync()) revisions.Add(watcher.Current.Revision);
+            await watcher.DisposeAsync();
+        });
+        var changing = Enumerable.Range(0, writers).Select(writer => Task.Run(() =>
+        {
+            for (var index = 0; index < each; index++) state.SetTerminalAgent(new(project, $"{writer}-{index}"), new("claude", "claude"));
+        })).ToArray();
+        Require(Task.WhenAll(changing).Wait(Bound * 2) && watching.Wait(Bound), "Every change ends and reaches the watcher.");
+        if (!revisions.SequenceEqual(Enumerable.Range(0, writers * each + 1).Select(step => revisions[0] + step)))
+            throw new Proven("a watcher did not see every concurrent change once, in revision order.");
+        var reloaded = new HostStateStore(home).Current.TerminalAgents.Count;
+        if (state.Current.TerminalAgents.Count != writers * each || reloaded != writers * each)
+            throw new Proven($"concurrent changes were lost: {state.Current.TerminalAgents.Count} in memory and {reloaded} on disk of {writers * each}.");
+        return "every concurrent change held, in order, and is on disk";
     }
 
     private static bool Blocked(Thread thread) => (thread.ThreadState & System.Threading.ThreadState.WaitSleepJoin) != 0;

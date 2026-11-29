@@ -987,7 +987,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     // Its own method so the closures this builds are not allocated by the calls that find the roster settled: the catalog is queried constantly and allocates nothing.
     private IReadOnlyList<LanguageServerSpec> StartupLanguageServerSpecs()
     {
-        // The state takes its lock first and then validates a namespace under this runtime's lock, so the state is never read under it.
+        // The state is read before this runtime's lock is taken: reading it probes folders, which no lock should hold.
         var settings = Seams.State.Current.PluginSettings;
         lock (gate)
             return [.. registry.All.Where(entry => entry.Origin == PluginOrigin.Builtin && Enabled(entry, settings, Seams.Kind)

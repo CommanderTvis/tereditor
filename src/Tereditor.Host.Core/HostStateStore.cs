@@ -53,7 +53,12 @@ public sealed partial class HostStateStore : IHostStateService
     }
 
     private static readonly JsonSerializerOptions Json = HostJson.Resolving(new() { WriteIndented = true });
+    // Guards the snapshot's swap and the watchers, and nothing else: no callback, no folder probe and no file is touched under it.
     private readonly Lock gate = new();
+    // Orders changes and their writes to disk. Only file work happens under it, and gate is the one lock taken inside it.
+    private readonly Lock commits = new();
+    // The store whose change this thread is computing: a change that changed the state would make itself run for ever.
+    [ThreadStatic] private static HostStateStore? computing;
     private readonly string? path;
     internal string? DirectoryPath => path is null ? null : Path.GetDirectoryName(path);
     private readonly List<Channel<HostState>> watchers = [];
@@ -62,7 +67,6 @@ public sealed partial class HostStateStore : IHostStateService
     private static readonly HashSet<string> KnownSettings = Json.Info<HostSettings>().Properties.Select(property => property.Name).ToHashSet();
     private HostState state;
     private readonly SemaphoreSlim changesGate = new(1, 1);
-    private readonly Dictionary<string, TerminalRef> workspaceCreators = [];
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<bool>> emigrationAnswers = new(StringComparer.Ordinal);
 
     /// <summary>Which agent sessions this host and every other tereditor process on the machine have open.</summary>
@@ -102,9 +106,11 @@ public sealed partial class HostStateStore : IHostStateService
 
     private void PublishOwnedProcesses()
     {
-        var owned = terminals?.Owned.List() ?? [];
-        lock (gate)
-            if (!state.OwnedProcesses.SequenceEqual(owned)) Publish(state with { OwnedProcesses = owned }, persist: false);
+        Mutate(current =>
+        {
+            var owned = terminals?.Owned.List() ?? [];
+            return current.OwnedProcesses.SequenceEqual(owned) ? current : current with { OwnedProcesses = owned };
+        }, persist: false);
     }
 
     private void ProgramTitle(TerminalRef terminal, string? title) => SetTerminalTitle(terminal, title, TerminalTitleSource.Program);
@@ -115,24 +121,17 @@ public sealed partial class HostStateStore : IHostStateService
     /// Adds what the memory guard did in a tab to that tab's banner, collapsing with the notices not dismissed yet; null drops the banner
     /// with its ended terminal. Never persisted.
     /// </summary>
-    internal void NoteGuard(TerminalRef terminal, GuardEvent? guard)
+    internal void NoteGuard(TerminalRef terminal, GuardEvent? guard) => Mutate(current =>
     {
-        lock (gate)
-        {
-            var known = state.GuardNotices.FirstOrDefault(notice => notice.Terminal == terminal);
-            var others = state.GuardNotices.Where(notice => notice.Terminal != terminal);
-            if (guard is null)
-            {
-                if (known is not null) Publish(state with { GuardNotices = others.ToArray() }, persist: false);
-                return;
-            }
-            var line = guard.Banner.Length > 0 ? guard.Banner : guard.Text;
-            var lines = (known?.Lines ?? []).Append(line).TakeLast(TerminalGuardNotice.MaxLines).ToArray();
-            var count = (known?.Count ?? 0) + (guard.Kind is GuardEventKind.Stopped or GuardEventKind.Killed or GuardEventKind.TreeKilled ? 1 : 0);
-            var notice = new TerminalGuardNotice(terminal, GuardSummary(line, count), lines, count, ++guardSequence);
-            Publish(state with { GuardNotices = others.Append(notice).ToArray() }, persist: false);
-        }
-    }
+        var known = current.GuardNotices.FirstOrDefault(notice => notice.Terminal == terminal);
+        var others = current.GuardNotices.Where(notice => notice.Terminal != terminal);
+        if (guard is null) return known is null ? current : current with { GuardNotices = others.ToArray() };
+        var line = guard.Banner.Length > 0 ? guard.Banner : guard.Text;
+        var lines = (known?.Lines ?? []).Append(line).TakeLast(TerminalGuardNotice.MaxLines).ToArray();
+        var count = (known?.Count ?? 0) + (guard.Kind is GuardEventKind.Stopped or GuardEventKind.Killed or GuardEventKind.TreeKilled ? 1 : 0);
+        var notice = new TerminalGuardNotice(terminal, GuardSummary(line, count), lines, count, Interlocked.Increment(ref guardSequence));
+        return current with { GuardNotices = others.Append(notice).ToArray() };
+    }, persist: false);
 
     // Counts only stops and kills; warnings show but do not count. Up to one stop the latest notice shows as it is; more as their number
     // with the latest: "Memory guard stopped 3 processes in this terminal. Latest: stopped dotnet (...)".
@@ -155,13 +154,15 @@ public sealed partial class HostStateStore : IHostStateService
         => ValueTask.FromResult(new HostHandshake(HostProtocol.Current, HostProtocol.BuildVersion));
     /// <summary>
     /// Normalizes a merged plugin settings namespace before it is persisted, or throws to reject the whole batch.
-    /// The plugin runtime registers it; without one, namespaces merge unvalidated.
+    /// The plugin runtime registers it; without one, namespaces merge unvalidated. It runs with no lock held, may run more
+    /// than once for one change and must not change the state.
     /// </summary>
     public Func<string, JsonElement, JsonElement>? PluginNamespaceValidator { get; set; }
 
     /// <summary>
     /// Every transitive dependent of a plugin given the namespaces stored now, so turning it off turns them off in the same
     /// batch. A dependent that was on carries the dependency that took it down, which the batch writes as its suspension mark.
+    /// It runs as the validator does.
     /// </summary>
     public Func<string, IReadOnlyDictionary<string, JsonElement>, IReadOnlyList<(string Id, string? Cause)>>? PluginDependents { get; set; }
 
@@ -175,6 +176,7 @@ public sealed partial class HostStateStore : IHostStateService
         ChildProcess.StripMallocDiagnostics();
         path = directory is null ? null : Path.Combine(directory, FileName);
         HostState initial;
+        var creators = new Dictionary<string, TerminalRef>();
         var fileIconsConfigured = false;
         List<string>? legacyContextWorkspaces = null;
         try
@@ -185,7 +187,7 @@ public sealed partial class HostStateStore : IHostStateService
                 var stored = JsonSerializer.Deserialize(text, Json.Info<Stored>()) ?? new();
                 legacyContextWorkspaces = stored.ContextWorkspaces;
                 foreach (var (workspace, creator) in stored.WorkspaceCreators ?? [])
-                    if (creator?.WorkspaceId is { Length: > 0 } && creator.TabKey is { Length: > 0 } && Directory.Exists(workspace)) workspaceCreators[workspace] = creator;
+                    if (creator?.WorkspaceId is { Length: > 0 } && creator.TabKey is { Length: > 0 } && Directory.Exists(workspace)) creators[workspace] = creator;
                 if (JsonNode.Parse(text)?[nameof(Stored.Settings)] is JsonObject settings)
                 {
                     fileIconsConfigured = settings.ContainsKey(nameof(HostSettings.FileTypeIconsEnabled));
@@ -269,7 +271,7 @@ public sealed partial class HostStateStore : IHostStateService
             try { AirContextMigration.Migrate(directory, [.. (legacyContextWorkspaces ?? []).Where(ValidPath).Distinct().Order(StringComparer.Ordinal)]); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { LastError = error.Message; }
         }
-        state = Normalize(migrated) with { WorkspaceCreators = CreatorEntries() };
+        state = Normalize(migrated) with { WorkspaceCreators = [.. creators.Select(entry => new WorkspaceCreatorEntry(entry.Key, entry.Value))] };
         state = state with
         {
             Settings = state.Settings with
@@ -289,15 +291,10 @@ public sealed partial class HostStateStore : IHostStateService
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { LastError ??= error.Message; }
     }
 
-    public HostState Current
-    {
-        get
-        {
-            HostState current;
-            lock (gate) current = state;
-            return Visible(current);
-        }
-    }
+    public HostState Current => Visible(Snapshot);
+
+    // The stored state as of now. Snapshots never change, so reading one needs no lock.
+    private HostState Snapshot => Volatile.Read(ref state);
 
     // Projects, their workspaces and recents are a projection checked against the filesystem on every read: a folder that no
     // longer exists, or became a file, drops out, while other filesystem errors keep it. The stored lists are untouched, so a
@@ -315,11 +312,7 @@ public sealed partial class HostStateStore : IHostStateService
     private static bool FolderExists(string path) => FolderProbe.Exists(path);
 
     /// <summary>Sends every client a fresh snapshot without changing the state, so a folder found gone leaves their rails.</summary>
-    internal void Republish()
-    {
-        lock (gate)
-            if (!ReferenceEquals(Visible(state), state)) Publish(state with { }, persist: false);
-    }
+    internal void Republish() => Mutate(current => ReferenceEquals(Visible(current), current) ? current : current with { }, persist: false);
 
     public ValueTask<HostState> GetStateAsync(CancellationToken cancellationToken = default) => ValueTask.FromResult(Current);
 
@@ -328,14 +321,8 @@ public sealed partial class HostStateStore : IHostStateService
         await changesGate.WaitAsync(cancellationToken);
         try
         {
-            HostState previous;
-            HostState next;
-            lock (gate)
-            {
-                previous = state;
-                next = state;
-                foreach (var change in changes) next = Apply(next, change);
-            }
+            var previous = Snapshot;
+            var next = Compute(current => Apply(current, changes), previous);
             if (Terminals is { } terminals)
                 foreach (var project in previous.Projects.Except(next.Projects))
                 {
@@ -353,18 +340,17 @@ public sealed partial class HostStateStore : IHostStateService
                 foreach (var project in previous.Projects.Except(next.Projects))
                     foreach (var workspace in previous.WorkspacesOf(project).Select(workspace => workspace.Path).Append(project).Distinct())
                         await closing.StopWorkspaceAsync(workspace, "its project was closed");
-            lock (gate)
+            // Terminal closure can remove agent records while the shells drain.
+            next = Visible(Mutate(current =>
             {
-                // Terminal closure can remove agent records while the shells drain.
-                next = state;
-                foreach (var change in changes) next = Apply(next, change);
-                if (!ReferenceEquals(next, state)) next = next with { ProjectRecords = Records(next, next.ProjectRecords) };
+                var changed = Apply(current, changes);
+                if (!ReferenceEquals(changed, current)) changed = changed with { ProjectRecords = Records(changed, changed.ProjectRecords) };
                 // A client that predates theme modes sends only the theme and means it to take effect.
-                if (next.Settings.ThemeMode != "fixed" && changes.Any(change => change is { Kind: "setting", Key: "theme" }) &&
+                if (changed.Settings.ThemeMode != "fixed" && changes.Any(change => change is { Kind: "setting", Key: "theme" }) &&
                     !changes.Any(change => change is { Kind: "setting", Key: "theme-mode" }))
-                    next = next with { Settings = next.Settings with { ThemeMode = "fixed" } };
-                next = Visible(Publish(next, persist: true));
-            }
+                    changed = changed with { Settings = changed.Settings with { ThemeMode = "fixed" } };
+                return changed;
+            }));
             foreach (var answer in changes.Where(change => change.Kind == "terminal-resume-answer"))
                 if (JsonSerializer.Deserialize(answer.Key ?? "", HostJson.Default.TerminalRef) is { } answered) ResumeAnswered?.Invoke(answered, answer.Value);
             foreach (var answer in changes.Where(change => change.Kind == "terminal-emigration-answer"))
@@ -387,51 +373,46 @@ public sealed partial class HostStateStore : IHostStateService
         finally { changesGate.Release(); }
     }
 
+    private HostState Apply(HostState current, IReadOnlyList<HostStateChange> changes)
+    {
+        foreach (var change in changes) current = Apply(current, change);
+        return current;
+    }
+
     private static IReadOnlyDictionary<string, string> Without(IReadOnlyDictionary<string, string> entries, string key) =>
         entries.ContainsKey(key) ? entries.Where(entry => entry.Key != key).ToDictionary() : entries;
 
     /// <summary>Publishes the plugin roster the runtime reconciled; it rides every later snapshot and is never persisted.</summary>
-    public void PublishPlugins(IReadOnlyList<PluginRosterEntry> roster)
-    {
-        lock (gate)
-        {
-            if (PluginJson.Serialize(roster) == PluginJson.Serialize(state.Plugins)) return;
-            Publish(state with { Plugins = roster.ToArray() }, persist: false);
-        }
-    }
+    public void PublishPlugins(IReadOnlyList<PluginRosterEntry> roster) => Mutate(current =>
+        PluginJson.Serialize(roster) == PluginJson.Serialize(current.Plugins) ? current : current with { Plugins = roster.ToArray() }, persist: false);
 
     /// <summary>Publishes one unexpected language-server death so every client can notify; the value rides later snapshots and is never persisted.</summary>
-    internal void PublishLanguageDeath(string workspace, string server, string time, string reason)
+    internal void PublishLanguageDeath(string workspace, string server, string time, string reason) => Mutate(current =>
     {
-        lock (gate)
-        {
-            var deaths = state.LanguageDeaths.ToDictionary();
-            deaths[workspace + "\0" + server] = time + "|" + reason;
-            while (deaths.Count > 64) deaths.Remove(deaths.OrderBy(pair => pair.Value, StringComparer.Ordinal).First().Key);
-            Publish(state with { LanguageDeaths = deaths }, persist: false);
-        }
-    }
+        var deaths = current.LanguageDeaths.ToDictionary();
+        deaths[workspace + "\0" + server] = time + "|" + reason;
+        while (deaths.Count > 64) deaths.Remove(deaths.OrderBy(pair => pair.Value, StringComparer.Ordinal).First().Key);
+        return current with { LanguageDeaths = deaths };
+    }, persist: false);
 
     /// <summary>Sets or clears one terminal's agent record.</summary>
-    public void SetTerminalAgent(TerminalRef terminal, TerminalAgentRecord? record)
+    public void SetTerminalAgent(TerminalRef terminal, TerminalAgentRecord? record) => Mutate(current =>
     {
-        lock (gate)
-        {
-            var agents = state.TerminalAgents.Where(agent => agent.Terminal != terminal).ToList();
-            if (record is not null) agents.Add(new(terminal, record));
-            if (!agents.SequenceEqual(state.TerminalAgents)) Publish(state with { TerminalAgents = agents }, persist: true);
-        }
-    }
+        var agents = current.TerminalAgents.Where(agent => agent.Terminal != terminal).ToList();
+        if (record is not null) agents.Add(new(terminal, record));
+        return agents.SequenceEqual(current.TerminalAgents) ? current : current with { TerminalAgents = agents };
+    });
 
     /// <summary>Drops the agent records of terminals that closed and returns them.</summary>
     public IReadOnlyList<TerminalRef> RemoveTerminalAgents(Func<TerminalRef, bool> closed)
     {
-        lock (gate)
+        TerminalRef[] removed = [];
+        Mutate(current =>
         {
-            var removed = state.TerminalAgents.Where(agent => closed(agent.Terminal)).Select(agent => agent.Terminal).ToArray();
-            if (removed.Length > 0) Publish(state with { TerminalAgents = state.TerminalAgents.Where(agent => !closed(agent.Terminal)).ToArray() }, persist: true);
-            return removed;
-        }
+            removed = current.TerminalAgents.Where(agent => closed(agent.Terminal)).Select(agent => agent.Terminal).ToArray();
+            return removed.Length > 0 ? current with { TerminalAgents = current.TerminalAgents.Where(agent => !closed(agent.Terminal)).ToArray() } : current;
+        });
+        return removed;
     }
 
     /// <summary>
@@ -441,36 +422,25 @@ public sealed partial class HostStateStore : IHostStateService
     /// <returns>False when a stronger source's title kept the tab.</returns>
     public bool SetTerminalTitle(TerminalRef terminal, string? title, TerminalTitleSource source)
     {
-        lock (gate)
+        var taken = true;
+        Mutate(current =>
         {
-            var existing = state.TerminalTitles.FirstOrDefault(known => known.Terminal == terminal);
-            if (existing is not null && existing.Source < source) return false;
-            var titles = state.TerminalTitles.Where(known => known.Terminal != terminal).ToList();
+            var existing = current.TerminalTitles.FirstOrDefault(known => known.Terminal == terminal);
+            taken = existing is null || existing.Source >= source;
+            if (!taken) return current;
+            var titles = current.TerminalTitles.Where(known => known.Terminal != terminal).ToList();
             if (title is not null) titles.Add(new(terminal, title, source));
-            if (titles.SequenceEqual(state.TerminalTitles)) return true;
-            Publish(state with { TerminalTitles = titles }, persist: source != TerminalTitleSource.Program);
-            return true;
-        }
+            return titles.SequenceEqual(current.TerminalTitles) ? current : current with { TerminalTitles = titles };
+        }, persist: source != TerminalTitleSource.Program);
+        return taken;
     }
 
     /// <summary>Records the terminal whose <c>workspace_create</c> made a workspace, so only it may emigrate there.</summary>
-    public void RecordWorkspaceCreator(string workspace, TerminalRef creator)
-    {
-        lock (gate)
-        {
-            workspaceCreators.Remove(workspace);
-            workspaceCreators[workspace] = creator;
-            Publish(state with { WorkspaceCreators = CreatorEntries() }, persist: true);
-        }
-    }
-
-    private WorkspaceCreatorEntry[] CreatorEntries() => [.. workspaceCreators.Select(entry => new WorkspaceCreatorEntry(entry.Key, entry.Value))];
+    public void RecordWorkspaceCreator(string workspace, TerminalRef creator) => Mutate(current =>
+        current with { WorkspaceCreators = [.. current.WorkspaceCreators.Where(entry => entry.Workspace != workspace), new(workspace, creator)] });
 
     /// <summary>The terminal that created a workspace through <c>workspace_create</c>, or null for any other workspace.</summary>
-    public TerminalRef? WorkspaceCreator(string workspace)
-    {
-        lock (gate) return workspaceCreators.GetValueOrDefault(workspace);
-    }
+    public TerminalRef? WorkspaceCreator(string workspace) => Snapshot.WorkspaceCreators.FirstOrDefault(entry => entry.Workspace == workspace)?.Creator;
 
     /// <summary>
     /// Publishes an emigration request for every client and waits for the user's answer through
@@ -480,14 +450,13 @@ public sealed partial class HostStateStore : IHostStateService
     {
         var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!emigrationAnswers.TryAdd(request.Id, answer)) throw new InvalidOperationException("An emigration request with this id is already pending.");
-        lock (gate) Publish(state with { PendingEmigrations = [.. state.PendingEmigrations, request] }, persist: false);
+        Mutate(current => current with { PendingEmigrations = [.. current.PendingEmigrations, request] }, persist: false);
         try { return await answer.Task.WaitAsync(cancellationToken); }
         finally
         {
             emigrationAnswers.TryRemove(request.Id, out _);
-            lock (gate)
-                if (state.PendingEmigrations.Any(pending => pending.Id == request.Id))
-                    Publish(state with { PendingEmigrations = state.PendingEmigrations.Where(pending => pending.Id != request.Id).ToArray() }, persist: false);
+            Mutate(current => current.PendingEmigrations.Any(pending => pending.Id == request.Id)
+                ? current with { PendingEmigrations = current.PendingEmigrations.Where(pending => pending.Id != request.Id).ToArray() } : current, persist: false);
         }
     }
 
@@ -495,67 +464,48 @@ public sealed partial class HostStateStore : IHostStateService
     public event Action<TerminalRef, string>? ResumeAnswered;
 
     /// <summary>Publishes or replaces a revived tab's resume offer; never persisted.</summary>
-    public void OfferResume(TerminalResumeOffer offer)
+    public void OfferResume(TerminalResumeOffer offer) => Mutate(current =>
     {
-        lock (gate)
-        {
-            var offers = state.ResumeOffers.Where(known => known.Terminal != offer.Terminal).Append(offer).ToArray();
-            if (!offers.SequenceEqual(state.ResumeOffers)) Publish(state with { ResumeOffers = offers }, persist: false);
-        }
-    }
+        var offers = current.ResumeOffers.Where(known => known.Terminal != offer.Terminal).Append(offer).ToArray();
+        return offers.SequenceEqual(current.ResumeOffers) ? current : current with { ResumeOffers = offers };
+    }, persist: false);
 
     /// <summary>Withdraws a tab's resume offer, returning it; null when it had none.</summary>
     public TerminalResumeOffer? WithdrawResume(Func<TerminalRef, bool> terminal)
     {
-        lock (gate)
+        TerminalResumeOffer? found = null;
+        Mutate(current =>
         {
-            var found = state.ResumeOffers.FirstOrDefault(offer => terminal(offer.Terminal));
-            if (found is not null) Publish(state with { ResumeOffers = state.ResumeOffers.Where(offer => !terminal(offer.Terminal)).ToArray() }, persist: false);
-            return found;
-        }
+            found = current.ResumeOffers.FirstOrDefault(offer => terminal(offer.Terminal));
+            return found is null ? current : current with { ResumeOffers = current.ResumeOffers.Where(offer => !terminal(offer.Terminal)).ToArray() };
+        }, persist: false);
+        return found;
     }
 
     /// <summary>Publishes an approved emigration whose relaunch failed so every client can notify; kept for the last 16, never persisted.</summary>
-    public void PublishEmigrationFailure(TerminalEmigrationRequest failure)
-    {
-        lock (gate) Publish(state with { FailedEmigrations = [.. state.FailedEmigrations.TakeLast(15), failure] }, persist: false);
-    }
+    public void PublishEmigrationFailure(TerminalEmigrationRequest failure) =>
+        Mutate(current => current with { FailedEmigrations = [.. current.FailedEmigrations.TakeLast(15), failure] }, persist: false);
 
     /// <summary>Drops the titles of terminals that closed.</summary>
-    public void RemoveTerminalTitles(Func<TerminalRef, bool> closed)
-    {
-        lock (gate)
-        {
-            if (state.TerminalTitles.Any(title => closed(title.Terminal)))
-                Publish(state with { TerminalTitles = state.TerminalTitles.Where(title => !closed(title.Terminal)).ToArray() }, persist: true);
-        }
-    }
+    public void RemoveTerminalTitles(Func<TerminalRef, bool> closed) => Mutate(current => current.TerminalTitles.Any(title => closed(title.Terminal))
+        ? current with { TerminalTitles = current.TerminalTitles.Where(title => !closed(title.Terminal)).ToArray() } : current);
 
     /// <summary>Replaces one plugin settings namespace as is, for a namespace found invalid once its plugin's contract loads.</summary>
-    public void ReplacePluginSettings(string id, JsonElement value)
-    {
-        lock (gate)
-        {
-            var namespaces = state.PluginSettings.ToDictionary();
-            namespaces[id] = JsonSerializer.SerializeToElement(value, HostJson.Default.JsonElement);
-            Publish(state with { PluginSettings = namespaces }, persist: true);
-        }
-    }
+    public void ReplacePluginSettings(string id, JsonElement value) => Mutate(current => WithPluginSettings(current, id, value));
 
     /// <summary>
     /// Changes one plugin settings namespace from what it holds now, in one step with every other change, so a switch made meanwhile is never overwritten.
     /// </summary>
     /// <param name="id">The plugin.</param>
-    /// <param name="update">Receives the stored namespace (undefined when there is none) and returns the new one, or null to leave it.</param>
-    internal void UpdatePluginSettings(string id, Func<JsonElement, JsonElement?> update)
+    /// <param name="update">Receives the stored namespace (undefined when there is none) and returns the new one, or null to leave it. It may be called more than once.</param>
+    internal void UpdatePluginSettings(string id, Func<JsonElement, JsonElement?> update) => Mutate(current =>
+        update(current.PluginSettings.GetValueOrDefault(id)) is { } value ? WithPluginSettings(current, id, value) : current);
+
+    private static HostState WithPluginSettings(HostState current, string id, JsonElement value)
     {
-        lock (gate)
-        {
-            if (update(state.PluginSettings.GetValueOrDefault(id)) is not { } value) return;
-            var namespaces = state.PluginSettings.ToDictionary();
-            namespaces[id] = JsonSerializer.SerializeToElement(value, HostJson.Default.JsonElement);
-            Publish(state with { PluginSettings = namespaces }, persist: true);
-        }
+        var namespaces = current.PluginSettings.ToDictionary();
+        namespaces[id] = JsonSerializer.SerializeToElement(value, HostJson.Default.JsonElement);
+        return current with { PluginSettings = namespaces };
     }
 
     public IAsyncEnumerable<HostState> WatchAsync(CancellationToken cancellationToken = default) => WatchAsync(visible: true, everySnapshot: false, cancellationToken);
@@ -589,16 +539,52 @@ public sealed partial class HostStateStore : IHostStateService
         finally { lock (gate) watchers.Remove(channel); }
     }
 
-    private HostState Publish(HostState next, bool persist)
+    /// <summary>
+    /// Applies a change: computes the next state from a snapshot with no lock held, then saves and publishes it only if that
+    /// snapshot is still current, and otherwise computes it again. So <paramref name="change"/> may run more than once, the
+    /// last run being the one that counts; it must not change the state itself. A change that answers its argument does nothing.
+    /// </summary>
+    /// <returns>The state the change was applied as.</returns>
+    private HostState Mutate(Func<HostState, HostState> change, bool persist = true)
     {
-        if (ReferenceEquals(next, state)) return state;
-        var previous = state;
-        if (persist) PersistLanguageMetadata(previous.WorkspaceLanguages, next.WorkspaceLanguages);
-        state = next with { Revision = state.Revision + 1 };
-        if (persist) Save(state);
-        foreach (var watcher in watchers) watcher.Writer.TryWrite(state);
-        PublishLifecycle(previous, state);
-        return state;
+        if (computing == this) throw new InvalidOperationException("A state change must not change the state while it is computed.");
+        // Retried until nothing else changed the state meanwhile: changes are short and rare enough that one soon gets through.
+        while (true)
+        {
+            var current = Snapshot;
+            var next = Compute(change, current);
+            // A change that does nothing is checked too: it must not overtake one that is being written.
+            lock (commits)
+                if (ReferenceEquals(Snapshot, current)) return ReferenceEquals(next, current) ? current : Commit(next, persist);
+        }
+    }
+
+    private HostState Compute(Func<HostState, HostState> change, HostState current)
+    {
+        var outer = computing;
+        computing = this;
+        try { return change(current); }
+        finally { computing = outer; }
+    }
+
+    // Called under commits. A persisted change is on disk before anyone sees it, and one whose language settings cannot be
+    // written is not applied at all.
+    private HostState Commit(HostState next, bool persist)
+    {
+        var previous = Snapshot;
+        var published = next with { Revision = previous.Revision + 1 };
+        if (persist)
+        {
+            PersistLanguageMetadata(previous.WorkspaceLanguages, published.WorkspaceLanguages);
+            Save(published);
+        }
+        lock (gate)
+        {
+            state = published;
+            foreach (var watcher in watchers) watcher.Writer.TryWrite(published);
+            PublishLifecycle(previous, published);
+        }
+        return published;
     }
 
     private void Save(HostState snapshot)
@@ -630,7 +616,8 @@ public sealed partial class HostStateStore : IHostStateService
                 TerminalAgents = snapshot.TerminalAgents.ToList(),
                 // A program's OSC title lives only as long as its shell.
                 TerminalTitles = snapshot.TerminalTitles.Where(title => title.Source != TerminalTitleSource.Program).ToList(),
-                WorkspaceCreators = workspaceCreators.Where(entry => snapshot.Workspaces.Any(workspace => workspace.Path == entry.Key)).ToDictionary()
+                WorkspaceCreators = snapshot.WorkspaceCreators.Where(entry => snapshot.Workspaces.Any(workspace => workspace.Path == entry.Workspace))
+                    .ToDictionary(entry => entry.Workspace, entry => entry.Creator)
             };
             var document = JsonSerializer.SerializeToNode(stored, Json.Info<Stored>())!;
             foreach (var (name, value) in unknownSettings) document[nameof(Stored.Settings)]![name] = value?.DeepClone();
@@ -642,7 +629,7 @@ public sealed partial class HostStateStore : IHostStateService
     }
 
     /// <summary>
-    /// Writes the state file after the state's lock is released, newest snapshot only. A host whose file system is
+    /// Writes the state file after the change's locks are released, newest snapshot only. A host whose file system is
     /// reached through another thread (a browser tab's) must not hold a lock the page's thread also takes while it waits.
     /// </summary>
     public bool WriteInBackground { get; set; }

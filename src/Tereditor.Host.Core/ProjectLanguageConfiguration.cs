@@ -26,7 +26,7 @@ public sealed partial class HostStateStore
 
     private string? ProjectOfWorkspace(string workspace)
     {
-        lock (gate) return state.Workspaces.FirstOrDefault(item => item.Path == workspace)?.ProjectRoot;
+        return Snapshot.Workspaces.FirstOrDefault(item => item.Path == workspace)?.ProjectRoot;
     }
 
     /// <summary>The project's current file snapshot; starts watching the project's file on first use.</summary>
@@ -63,15 +63,12 @@ public sealed partial class HostStateStore
         return next;
     }
 
-    private void PublishLanguageFile(string project, ProjectLanguageFile.Snapshot snapshot)
+    private void PublishLanguageFile(string project, ProjectLanguageFile.Snapshot snapshot) => Mutate(current =>
     {
-        lock (gate)
-        {
-            var files = state.ProjectLanguageFiles.ToDictionary();
-            files[project] = snapshot.ToJson();
-            Publish(state with { ProjectLanguageFiles = files }, persist: false);
-        }
-    }
+        var files = current.ProjectLanguageFiles.ToDictionary();
+        files[project] = snapshot.ToJson();
+        return current with { ProjectLanguageFiles = files };
+    }, persist: false);
 
     private void StartLanguageFileWatchers(string project, FileWatch watch)
     {
@@ -171,8 +168,7 @@ public sealed partial class HostStateStore
 
     private JsonObject LocalWorkspaceLanguage(string workspace, string server)
     {
-        lock (gate)
-            return JsonNode.Parse(state.WorkspaceLanguages.GetValueOrDefault(workspace) ?? "{}")?[server] as JsonObject ?? new JsonObject();
+        return JsonNode.Parse(Snapshot.WorkspaceLanguages.GetValueOrDefault(workspace) ?? "{}")?[server] as JsonObject ?? new JsonObject();
     }
 
     /// <summary>
@@ -188,10 +184,10 @@ public sealed partial class HostStateStore
         ProjectLanguageFile.Save(project, server, ProjectLanguageFile.PortableOf(options));
         ReloadLanguageFile(project);
         var local = JsonNode.Parse(WorkspaceLanguageConfiguration.Serialize(options))!.AsObject();
-        lock (gate)
+        Mutate(current =>
         {
-            var configurations = state.WorkspaceLanguages.ToDictionary();
-            foreach (var item in state.Workspaces.Where(item => item.ProjectRoot == project))
+            var configurations = current.WorkspaceLanguages.ToDictionary();
+            foreach (var item in current.Workspaces.Where(item => item.ProjectRoot == project))
             {
                 var servers = JsonNode.Parse(configurations.GetValueOrDefault(item.Path) ?? "{}")!.AsObject();
                 var kept = new JsonObject();
@@ -206,8 +202,8 @@ public sealed partial class HostStateStore
                 if (kept.Count > 0) servers[server] = kept; else servers.Remove(server);
                 configurations[item.Path] = servers.ToJsonString();
             }
-            Publish(state with { WorkspaceLanguages = configurations }, persist: true);
-        }
+            return current with { WorkspaceLanguages = configurations };
+        });
         return new("ready") { Configuration = WorkspaceLanguage(workspace, server) };
     }
 }

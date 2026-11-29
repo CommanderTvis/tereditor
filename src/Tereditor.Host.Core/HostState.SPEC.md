@@ -51,6 +51,14 @@ presets belong to the UI.
 - The workspace registry is persisted with the rest. `ChangeWorkspaces` rewrites it atomically, keeps
   each project's Default workspace first and drops the label of a record that leaves. Loading keeps only
   well-formed records, one per id and path ([Workspaces.SPEC.md](Workspaces.SPEC.md)).
+- A change is computed from a snapshot with no lock held, then saved and published only if that snapshot is still
+  current; otherwise it is computed again. The validator, the dependency cascade, `ChangeWorkspaces` and
+  `UpdatePluginSettings` callbacks, the predicates of the removal calls and the folder probes therefore run with no
+  lock held, may run more than once for one change (the last run counts), and must not change the state; one that does
+  is refused. One lock orders changes and covers only their file writes, so reads and watchers never wait for a disk.
+  A second lock covers only the snapshot's swap and the watchers. A persisted change is on disk before any watcher
+  sees it and before the call returns; watchers see every revision in order (a visible watcher that falls behind skips
+  to the latest). One whose language settings cannot be written is not applied.
 - After each published snapshot the store pushes the lifecycle events of its difference to
   `WatchLifecycleAsync` subscribers: projects opened and closed, workspaces created, updated and removed.
   The stream replays nothing, so a subscriber that needs the present state reads the snapshot.
@@ -157,9 +165,9 @@ remote clients as `StateReply` member 25, and dropped with the workspace's recor
 
 ## Settings and presets
 
-- Converge on broadcast, no client optimism. `ChangeAsync` serializes batches and validates them under
-  the state lock. Project shutdown runs outside that lock; the final changes are applied, persisted,
-  assigned a new `Revision` and published under it to every watcher, the initiator included.
+- Converge on broadcast, no client optimism. `ChangeAsync` serializes batches and validates them before it acts.
+  Project shutdown runs next; the changes are then applied to the state as it is by then, persisted, assigned a new
+  `Revision` and published to every watcher, the initiator included.
   A control keeps showing the host's value until the broadcast arrives. A change that leaves state equal
   publishes nothing.
 - An invalid change rejects the whole batch before persistence or broadcast. Line widths accept whole
@@ -249,7 +257,7 @@ remote clients as `StateReply` member 25, and dropped with the workspace's recor
   code already survives the local and remote adapters.
 
 The first agent title may fill an unnamed generated managed workspace label through the workspace
-tool. The write checks under the state lock that no manual label arrived in the meantime; manual
+tool. The write checks, in the same step that applies it, that no manual label arrived in the meantime; manual
 labels always take precedence. The workspace tool owns the corresponding initial branch rename.
 
 Host-state stream channel waits continue without capturing their caller's synchronization context.

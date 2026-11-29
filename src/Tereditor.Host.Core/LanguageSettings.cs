@@ -77,9 +77,11 @@ public sealed partial class HostStateStore
 
     private string LocalLanguage(string workspace, string server)
     {
-        lock (gate)
+        // The metadata file and the state agree under the commit lock, so a difference is a change made on disk, which the
+        // state takes over.
+        lock (commits)
         {
-            var settings = state.WorkspaceLanguages.GetValueOrDefault(workspace) ?? "{}";
+            var settings = Snapshot.WorkspaceLanguages.GetValueOrDefault(workspace) ?? "{}";
             var file = LanguageMetadataPath(workspace, server);
             if (file is not null && File.Exists(file))
             {
@@ -91,9 +93,9 @@ public sealed partial class HostStateStore
                 {
                     values[server] = System.Text.Json.Nodes.JsonNode.Parse(entry.Configuration);
                     settings = values.ToJsonString();
-                    var configurations = state.WorkspaceLanguages.ToDictionary();
+                    var configurations = Snapshot.WorkspaceLanguages.ToDictionary();
                     configurations[workspace] = settings;
-                    Publish(state with { WorkspaceLanguages = configurations }, persist: false);
+                    Commit(Snapshot with { WorkspaceLanguages = configurations }, persist: false);
                 }
             }
             return System.Text.Json.Nodes.JsonNode.Parse(settings)?[server]?.ToJsonString() ?? "{}";
@@ -104,19 +106,18 @@ public sealed partial class HostStateStore
     {
         var validated = WorkspaceLanguageConfiguration.Serialize(WorkspaceLanguageConfiguration.Parse(configuration, server));
         var project = ProjectOfWorkspace(workspace);
-        // The project file is read before the state lock: a reload publishes under the file's lock, so the reverse order deadlocks.
         var shared = project is null ? null : ProjectLanguage(project);
         if (shared is not null && shared.Servers.TryGetValue(server, out var portable))
             validated = ProjectLanguageFile.Localize(LocalLanguage(workspace, server), validated, portable);
-        lock (gate)
+        Mutate(current =>
         {
-            var configurations = state.WorkspaceLanguages.ToDictionary();
+            var configurations = current.WorkspaceLanguages.ToDictionary();
             var servers = System.Text.Json.Nodes.JsonNode.Parse(configurations.GetValueOrDefault(workspace) ?? "{}")!.AsObject();
             if (validated == "{}" && shared?.Servers.ContainsKey(server) == true) servers.Remove(server);
             else servers[server] = System.Text.Json.Nodes.JsonNode.Parse(validated);
             configurations[workspace] = servers.ToJsonString();
-            Publish(state with { WorkspaceLanguages = configurations }, persist: true);
-        }
+            return current with { WorkspaceLanguages = configurations };
+        });
     }
 
     internal void StartWorkspaceLanguages(string workspace)

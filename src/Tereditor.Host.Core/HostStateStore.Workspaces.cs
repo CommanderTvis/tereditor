@@ -33,24 +33,25 @@ public sealed partial class HostStateStore
     /// <summary>
     /// Rewrites the workspace registry atomically. A record that leaves it loses its label, creation base and
     /// review target, and <see cref="WorkspaceRemoved"/> is raised with its path; the result is saved before the snapshot
-    /// and the lifecycle events of the difference are published.
+    /// and the lifecycle events of the difference are published. <paramref name="change"/> runs with no lock held and may
+    /// run more than once, the last run being the one that counts; it must not change the state.
     /// </summary>
     public IReadOnlyList<WorkspaceRecord> ChangeWorkspaces(Func<IReadOnlyList<WorkspaceRecord>, IEnumerable<WorkspaceRecord>> change)
     {
-        string[] removed;
-        IReadOnlyList<WorkspaceRecord> workspaces;
-        lock (gate)
+        string[] removed = [];
+        var published = Mutate(current =>
         {
+            removed = [];
             // Each project's Default workspace leads its rows, as every client lists them.
-            var next = change(state.Workspaces).Where(ValidWorkspace).OrderBy(workspace => workspace.Kind != WorkspaceKinds.Default).ToArray();
-            if (next.SequenceEqual(state.Workspaces)) return state.Workspaces;
+            var next = change(current.Workspaces).Where(ValidWorkspace).OrderBy(workspace => workspace.Kind != WorkspaceKinds.Default).ToArray();
+            if (next.SequenceEqual(current.Workspaces)) return current;
             var paths = next.Select(workspace => workspace.Path).ToHashSet();
-            removed = state.Workspaces.Select(workspace => workspace.Path).Where(path => !paths.Contains(path)).ToArray();
-            var configurations = state.WorkspaceLanguages.ToDictionary();
-            foreach (var added in next.Where(workspace => !state.Workspaces.Any(known => known.Path == workspace.Path)))
+            removed = current.Workspaces.Select(workspace => workspace.Path).Where(path => !paths.Contains(path)).ToArray();
+            var configurations = current.WorkspaceLanguages.ToDictionary();
+            foreach (var added in next.Where(workspace => !current.Workspaces.Any(known => known.Path == workspace.Path)))
                 if (added.Kind != WorkspaceKinds.Default && !configurations.ContainsKey(added.Path))
                     configurations[added.Path] = WithoutAutoStart(configurations.GetValueOrDefault(added.ProjectRoot) ?? "{}");
-            var result = state with { Workspaces = next, WorkspaceLanguages = configurations };
+            var result = current with { Workspaces = next, WorkspaceLanguages = configurations };
             foreach (var gone in removed)
                 result = result with
                 {
@@ -61,11 +62,12 @@ public sealed partial class HostStateStore
                     WorkspaceDiffBases = Without(result.WorkspaceDiffBases, gone)
                 };
             // A path is reused by the next workspace made there, so its creator must not outlive it.
-            if (removed.Any(workspaceCreators.Remove)) result = result with { WorkspaceCreators = CreatorEntries() };
-            workspaces = Publish(result, persist: true).Workspaces;
-        }
+            if (result.WorkspaceCreators.Any(entry => removed.Contains(entry.Workspace)))
+                result = result with { WorkspaceCreators = result.WorkspaceCreators.Where(entry => !removed.Contains(entry.Workspace)).ToArray() };
+            return result;
+        });
         foreach (var path in removed) WorkspaceRemoved?.Invoke(path);
-        return workspaces;
+        return published.Workspaces;
     }
 
     /// <summary>A created workspace inherits a server's options but not its autoStart: it starts servers on demand.</summary>
@@ -76,25 +78,16 @@ public sealed partial class HostStateStore
         return servers.ToJsonString();
     }
 
-    internal void SetInferredWorkspaceLabel(string path, string title)
-    {
-        lock (gate)
-        {
-            if (state.WorkspaceLabels.ContainsKey(path) || !state.Workspaces.Any(workspace => workspace.Path == path)) return;
-            Publish(state with { WorkspaceLabels = new Dictionary<string, string>(state.WorkspaceLabels) { [path] = title } }, persist: true);
-        }
-    }
+    internal void SetInferredWorkspaceLabel(string path, string title) => Mutate(current =>
+        current.WorkspaceLabels.ContainsKey(path) || !current.Workspaces.Any(workspace => workspace.Path == path) ? current
+            : current with { WorkspaceLabels = new Dictionary<string, string>(current.WorkspaceLabels) { [path] = title } });
 
     /// <summary>Records the ref a workspace was just created from as its review target, clearing any override left at that path.</summary>
-    public void RecordWorkspaceBase(string path, string reference)
+    public void RecordWorkspaceBase(string path, string reference) => Mutate(current => current with
     {
-        lock (gate)
-            Publish(state with
-            {
-                WorkspaceBases = new Dictionary<string, string>(state.WorkspaceBases) { [path] = GitRefs.Require(reference) },
-                WorkspaceDiffBases = Without(state.WorkspaceDiffBases, path)
-            }, persist: true);
-    }
+        WorkspaceBases = new Dictionary<string, string>(current.WorkspaceBases) { [path] = GitRefs.Require(reference) },
+        WorkspaceDiffBases = Without(current.WorkspaceDiffBases, path)
+    });
 
     public async IAsyncEnumerable<LifecycleEvent> WatchLifecycleAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
