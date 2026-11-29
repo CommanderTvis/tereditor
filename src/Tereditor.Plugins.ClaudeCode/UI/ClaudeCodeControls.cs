@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.ClaudeCode.UI.Chat;
 using Tereditor.Plugins.UI.Kit;
@@ -19,7 +20,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
     private readonly TextBox command;
     private readonly AutoCompleteBox model;
     private readonly ComboBox effort;
-    private readonly OptionCards mode;
+    private readonly PresentationChoice mode;
     private readonly ComboBox permissionMode;
     private readonly TextBlock permissionNote;
     private readonly ComboBox advisor;
@@ -49,17 +50,8 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
                 new TextBlock { Text = ClaudeLaunch.ModelSuggestions.FirstOrDefault(suggestion => suggestion.Id == id)?.Description, Foreground = Ui.Muted }
             }
         });
-        mode = this.FindControl<OptionCards>("ClaudeMode")!;
-        mode.SetOptions(
-        [
-            new(nameof(ClaudeCodeMode.Terminal), "Terminal", "Run the agent in a terminal tab."),
-            new(nameof(ClaudeCodeMode.Chat), "Chat", "Use the chat view with history, attachments and review.")
-        ], null);
-        mode.Chosen += id =>
-        {
-            if (Enum.TryParse<ClaudeCodeMode>(id, out var value))
-                Update(settings => settings with { Mode = value }, "Couldn't change how Claude Code is presented");
-        };
+        mode = new PresentationChoice(this.FindControl<OptionCards>("ClaudeMode")!, "Use the chat view with history, attachments and review.");
+        mode.Chosen += chat => Update(settings => settings with { Mode = chat ? ClaudeCodeMode.Chat : ClaudeCodeMode.Terminal }, "Couldn't change how Claude Code is presented");
         effort = this.FindControl<ComboBox>("ClaudeDefaultEffort")!;
         effort.Items.Add(new ComboBoxItem { Content = "Use CLI default", Tag = "" });
         foreach (var level in ClaudeValues.EffortLevels) effort.Items.Add(new ComboBoxItem { Content = level, Tag = level });
@@ -124,7 +116,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         applying = true;
         command.Text = settings.Command;
         if (!model.IsKeyboardFocusWithin) model.Text = settings.Model;
-        mode.Show(settings.Mode.ToString());
+        mode.Show(settings.Mode == ClaudeCodeMode.Chat);
         effort.SelectedItem = effort.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Effort ?? ""));
         if (!permissionMode.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, settings.PermissionMode)))
             FillPermissionModes(PermissionModeSource.Current, settings.PermissionMode);

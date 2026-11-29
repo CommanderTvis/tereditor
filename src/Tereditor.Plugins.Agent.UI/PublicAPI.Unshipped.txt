@@ -150,3 +150,11 @@ abstract Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatu
 virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.SourceNote.get -> string!
 abstract Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.Render(TSettings! settings) -> void
 Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.Start(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.OptionCard!>! sources, string! commandTitle, string! commandName, Tereditor.Plugins.Api.PluginMethod<TParams, TStatus!>! install, Tereditor.Plugins.Api.PluginMethod<TParams, TStatus!>! cancel, Tereditor.Plugins.Api.PluginMethod<TParams, TStatus!>! remove) -> void
+Tereditor.Plugins.Agent.UI.PresentationChoice
+Tereditor.Plugins.Agent.UI.PresentationChoice.Chosen -> System.Action<bool>?
+Tereditor.Plugins.Agent.UI.PresentationChoice.NoTerminal(string? reason) -> void
+Tereditor.Plugins.Agent.UI.PresentationChoice.PresentationChoice(Tereditor.Plugins.UI.Kit.OptionCards! cards, string! chatDescription, Avalonia.Controls.TextBlock? note = null) -> void
+Tereditor.Plugins.Agent.UI.PresentationChoice.Show(bool chatView) -> void
+Tereditor.Plugins.Agent.UI.PresentationChoice.TerminalOffered.get -> bool
+const Tereditor.Plugins.Agent.UI.PresentationChoice.Chat = "Chat" -> string!
+const Tereditor.Plugins.Agent.UI.PresentationChoice.Terminal = "Terminal" -> string!
