@@ -34,7 +34,7 @@ public sealed partial class WorkbenchWindow
 
     internal static string ResumeOfferText(TerminalResumeOffer offer)
     {
-        var agent = offer.Agent switch { "claude" => "Claude", "codex" => "Codex", "omp" => "omp", var other => other };
+        var agent = offer.Agent switch { "claude" => "Claude", "codex" => "Codex", "omp" => "omp", "pi" => "Pi", var other => other };
         var session = offer.SessionId.Length > 0 ? $"{agent} session {offer.SessionId[..Math.Min(8, offer.SessionId.Length)]}" : $"A {agent} session";
         var text = offer.OpenElsewhere
             ? offer.OwnerText.Length > 0 ? $"{session} {offer.OwnerText}" : $"{session} is already open in another tab, tereditor window or instance, so it is not resumed here."

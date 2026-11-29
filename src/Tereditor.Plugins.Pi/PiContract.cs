@@ -26,6 +26,12 @@ public sealed record PiStatus(bool Installed, string Command)
     public string Error { get; set; } = "";
     /// <summary>The ids of the models the open Pi chats listed, offered as suggestions for the model setting.</summary>
     public IReadOnlyList<string> Models { get; set; } = [];
+    /// <summary>The program a terminal launch of the pinned Pi starts (it runs the copy on Bun); empty for the system command.</summary>
+    public string LaunchCommand { get; set; } = "";
+    /// <summary>The host's copy of tereditor's MCP extension that a terminal launch loads with <c>-e</c>; empty when the host has none.</summary>
+    public string McpExtension { get; set; } = "";
+    /// <summary>Why this host has no terminal for Pi, in plain words (Pi runs inside the browser tab); empty when it has one.</summary>
+    public string NoTerminal { get; set; } = "";
 }
 
 /// <summary>Where the Pi that a chat runs comes from.</summary>
@@ -72,6 +78,8 @@ public sealed record PiSettings
     public string Thinking { get; set; } = "";
     /// <summary><c>--tools +codemode</c>: adds Pi's codemode tool, which lets the model run scripts over Pi's other tools. Old settings without it get on.</summary>
     public bool Codemode { get; set; } = true;
+    /// <summary>How a start presents Pi: <see cref="PiPresentations.Chat"/> (default; old settings without it get it) or <see cref="PiPresentations.Terminal"/>.</summary>
+    public string Presentation { get; set; } = PiPresentations.Chat;
 }
 
 public static class PiThinking

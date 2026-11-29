@@ -207,6 +207,7 @@ internal static class ProcessModel
         var value when value.Contains("claude", StringComparison.OrdinalIgnoreCase) => "Claude Code",
         var value when value.Contains("codex", StringComparison.OrdinalIgnoreCase) => "Codex",
         var value when value.Contains("omp", StringComparison.OrdinalIgnoreCase) => "omp",
+        "pi" => "Pi",
         var value => value
     };
 

@@ -7,11 +7,16 @@
       <TextBlock Text="Pi" FontSize="15" FontWeight="SemiBold" />
       <agent:EarlySupportBadge />
     </StackPanel>
-    <TextBlock Classes="detail" Text="Pi chats run the pi coding agent over its RPC mode, from your system installation or from a pinned copy that tereditor downloads and runs on Bun. Model providers and keys are managed in Settings › Plugins › Model providers." />
+    <TextBlock Classes="detail" Text="Pi runs as a chat over its RPC mode, or with its own interface in a terminal tab. It comes from your system installation or from a pinned copy that tereditor downloads and runs on Bun. Model providers and keys are managed in Settings › Plugins › Model providers." />
     <TextBlock x:Name="PiVersion" Classes="detail" />
   </StackPanel>
   <StackPanel x:Name="ModelSourceHost" />
   <agent:AgentSourceSection x:Name="SourceSection" />
+  <StackPanel Spacing="4">
+    <TextBlock Text="Presentation" />
+    <kit:OptionCards x:Name="PiPresentation" AutomationProperties.Name="Pi presentation" />
+    <TextBlock x:Name="PiPresentationNote" Classes="detail" IsVisible="False" />
+  </StackPanel>
   <StackPanel Spacing="4">
     <TextBlock Text="Model (--model)" />
     <AutoCompleteBox x:Name="PiModel" PlaceholderText="Use Pi's default" MinimumPrefixLength="0" FilterMode="None" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="pi model" />

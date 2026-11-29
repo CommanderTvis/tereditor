@@ -9,7 +9,7 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Pi.UI;
 
-/// <summary>Settings › Pi: where Pi comes from (the command, or the pinned copy tereditor downloads) and the model and thinking level a new chat starts with.</summary>
+/// <summary>Settings › Pi: where Pi comes from (the command, or the pinned copy tereditor downloads), how a start presents it (chat or terminal) and the model and thinking level it starts with.</summary>
 internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiNoParams, PiStatus>
 {
     private readonly IPluginUIContext context;
@@ -17,6 +17,7 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
     private readonly AutoCompleteBox model;
     private readonly OptionCards thinking;
     private readonly CheckBox codemode;
+    private readonly PresentationChoice presentation;
 
     internal PiSettingsView(IPluginUIContext context, Func<PiStatus?> status, Action<PiStatus?> update) : base(context, "Pi", PiContract.Status, status, update)
     {
@@ -27,6 +28,9 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
         model = this.FindControl<AutoCompleteBox>("PiModel")!;
         thinking = this.FindControl<OptionCards>("PiThinking")!;
         codemode = this.FindControl<CheckBox>("PiCodemode")!;
+        presentation = new PresentationChoice(this.FindControl<OptionCards>("PiPresentation")!, "Use the chat view with history, attachments and the model and thinking pickers.",
+            this.FindControl<TextBlock>("PiPresentationNote"));
+        presentation.Chosen += chat => Save(settings => settings with { Presentation = chat ? PiPresentations.Chat : PiPresentations.Terminal });
         model.ItemsSource = ModelChoices();
         model.GotFocus += (_, _) => model.IsDropDownOpen = true;
         model.AddHandler(InputElement.PointerPressedEvent, (_, _) => model.IsDropDownOpen = true, handledEventsToo: true);
@@ -73,6 +77,8 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
         if (thinking.Options.Count != ThinkingOptions(settings.Thinking).Count) thinking.SetOptions(ThinkingOptions(settings.Thinking), null);
         thinking.Show(settings.Thinking);
         codemode.IsChecked = settings.Codemode;
+        presentation.NoTerminal(Status?.NoTerminal);
+        presentation.Show(settings.Presentation != PiPresentations.Terminal);
         version.Text = Status switch
         {
             { Source: PiSources.Managed, Installed: true, Version: { } pinned } => "Pi v" + pinned + " (pinned)",

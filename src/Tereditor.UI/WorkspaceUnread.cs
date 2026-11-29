@@ -48,7 +48,7 @@ public sealed partial class WorkbenchWindow
         return item;
     }
 
-    private static string AgentName(string kind) => kind switch { "claude" => "Claude Code", "codex" => "Codex", "omp" => "omp", var other => other };
+    private static string AgentName(string kind) => kind switch { "claude" => "Claude Code", "codex" => "Codex", "omp" => "omp", "pi" => "Pi", var other => other };
 
     private string TabTitle(string workspace, string tab) =>
         state.Current.TerminalTitles.FirstOrDefault(title => title.Terminal.WorkspaceId == workspace && title.Terminal.TabKey == tab)?.Title is { Length: > 0 } title ? title

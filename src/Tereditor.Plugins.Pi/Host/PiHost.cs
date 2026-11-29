@@ -82,13 +82,24 @@ public sealed class PiHost : PluginHostModule
         }
         var managed = new PiManaged(PiManaged.DefaultRoot(), (workspace, token) => context.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, token).AsTask(), FindBunAsync);
         var chats = new PiChatHost(context, managed: managed);
-        async Task<PiStatus> StatusAsync() => (await ReadStatusAsync(context.Settings<PiSettings>(), managed, context.AgentLaunchContributions(PiManifest.Id))) with { Models = chats.ReportedModels() };
+        var extensions = PiMcpExtension.DefaultDirectory();
+        async Task<PiStatus> StatusAsync()
+        {
+            var settings = context.Settings<PiSettings>();
+            var status = (await ReadStatusAsync(settings, managed, context.AgentLaunchContributions(PiManifest.Id))) with { Models = chats.ReportedModels() };
+            return await PiTerminals.WithTerminalAsync(status, settings, managed, FindBunAsync, extensions, message => context.Log.Warn(message));
+        }
+        var terminals = PiTerminals.Register(context, managed, extensions);
         context.Method(PiContract.Status, async (_, _, _) => await Task.Run(() => StatusAsync()));
         context.Method(PiContract.Config, (request, _, token) => ConfigAsync(context, chats, request.WorkspaceId, token));
         context.Method(PiContract.PackageInstall, (request, _, token) => PackageAsync(context, managed, "install", request, token));
         context.Method(PiContract.PackageRemove, (request, _, token) => PackageAsync(context, managed, "remove", request, token));
         ManagedDownloads.Register(context, managed, PiContract.Install, PiContract.CancelInstall, PiContract.Remove, token => Task.Run(StatusAsync, token));
         chats.Register();
-        return ValueTask.FromResult<PluginDisposer?>(() => new ValueTask(chats.DisposeAsync()));
+        return ValueTask.FromResult<PluginDisposer?>(() =>
+        {
+            terminals.Dispose();
+            return new ValueTask(chats.DisposeAsync());
+        });
     }
 }

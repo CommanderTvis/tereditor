@@ -37,6 +37,46 @@ internal static class AgentUiChecks
         Settings(page, host, "Pi", PiContract.Status.Name, PiContract.Install.Name, settings => settings.Command, new() { Source = PiSources.Managed });
     }
 
+    // Settings › Pi › Presentation is the shared choice Claude Code's page uses: Terminal and Chat cards, Chat by default. A host whose Pi runs in the
+    // browser tab drops the Terminal card and says why; a saved terminal choice stays saved.
+    internal static void PiPresentation()
+    {
+        foreach (var noTerminal in new[] { "", "Pi runs inside this browser tab, and a browser tab has no terminal for it. Here Pi always opens as a chat." })
+        {
+            var host = new Fake<PiSettings>(new() { Presentation = noTerminal.Length > 0 ? PiPresentations.Terminal : PiPresentations.Chat }, new PiStatus(true, "pi") { NoTerminal = noTerminal });
+            PiStatus? status = null;
+            var page = new PiSettingsView(host.Context, () => status, read => status = read);
+            var window = new Window { Width = 600, Height = 1400, Content = new ScrollViewer { Content = page } };
+            window.Show();
+            try
+            {
+                for (var pass = 0; pass < 3; pass++) Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                T Named<T>(string name) where T : Control => page.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+                var cards = Named<OptionCards>("PiPresentation");
+                var note = Named<TextBlock>("PiPresentationNote");
+                if (noTerminal.Length == 0)
+                {
+                    Require(cards.Options.Select(option => option.Id).SequenceEqual([PresentationChoice.Terminal, PresentationChoice.Chat]) && cards.SelectedId == PresentationChoice.Chat && !note.IsVisible,
+                        "Pi offers Terminal and Chat, with today's chat view chosen.");
+                    Named<Button>("PiPresentation_Terminal").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    for (var pass = 0; pass < 3; pass++) Dispatcher.UIThread.RunJobs();
+                    Require(host.Settings.Presentation == PiPresentations.Terminal && host.Saved == 1, "Picking Terminal saves it.");
+                    host.Change(host.Settings with { Presentation = PiPresentations.Chat });
+                    Require(cards.SelectedId == PresentationChoice.Chat && host.Saved == 1, "A settings broadcast shows the choice and saves nothing.");
+                }
+                else
+                {
+                    Require(cards.Options.Select(option => option.Id).SequenceEqual([PresentationChoice.Chat]) && cards.SelectedId == PresentationChoice.Chat,
+                        "Without a terminal for Pi only Chat is offered.");
+                    Require(note.IsVisible && note.Text == noTerminal && host.Saved == 0 && host.Settings.Presentation == PiPresentations.Terminal,
+                        "The page says why in plain words and keeps the saved choice.");
+                }
+            }
+            finally { window.Close(); }
+        }
+    }
+
     internal static void OmpSettings()
     {
         var host = new Fake<OmpSettings>(new(), new OmpStatus(false, "omp") { Source = OmpSources.Managed, PinnedVersion = "1.0.0" });

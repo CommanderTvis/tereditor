@@ -50,4 +50,15 @@ internal sealed class PiManaged(string root, Func<string, CancellationToken, Tas
         environment["PI_SELF_UPDATE_COMMAND"] = SelfUpdateCommand;
         return spawn with { Command = bun.Command, Prefix = ["--bun", EntryPoint], Environment = environment, Started = id => track(bun, id) };
     }
+
+    /// <summary>
+    /// Writes the <c>pi</c> program a terminal launch of the pinned Pi starts (<see cref="ManagedBunPackage.ShimPath"/>): it runs the copy on Bun with Bun's
+    /// environment and the same switches against updates as a chat, or prints why it cannot. It keeps the word <c>pi</c>, so a model source still applies.
+    /// </summary>
+    public string WriteShim(RuntimeResolution? bun) =>
+        WriteProgram(bun, new(NotDownloaded, NoBun) { Variables = [("PI_SKIP_VERSION_CHECK", "1"), ("PI_SELF_UPDATE_COMMAND", SelfUpdateCommand)] });
+
+    protected override IEnumerable<string> Downloads => [Root, ShimDirectory];
+
+    protected override void Installed(RuntimeResolution bun) => WriteShim(bun);
 }

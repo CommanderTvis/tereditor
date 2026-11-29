@@ -150,10 +150,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
     /// The pinned Pi runs on Bun, so a Model source that replaces the executable with its own launcher (a wrapper such as `tool run pi --`) cannot start it:
     /// the start is blocked with a sentence naming the source. JetBrains (Air Gateway) does not do this for Pi; it adds Central's extension instead.
     /// </summary>
-    internal static string? ManagedBlock(IReadOnlyList<AgentLaunchContribution> contributions) =>
-        contributions.FirstOrDefault(contribution => contribution.ReplacesExecutable && contribution.Wrapper.Count > 0) is { } replacer
-            ? $"{(replacer.Provider is { Length: > 0 } name ? name : "The chosen Model source")} starts Pi itself, so the pinned Pi cannot run with it. Switch Pi source to System command, or choose another Model source."
-            : null;
+    internal static string? ManagedBlock(IReadOnlyList<AgentLaunchContribution> contributions) => PiLaunch.ManagedBlock(contributions);
 
     /// <summary>The ids of the models the open chats' Pi listed, for the Settings model suggestions.</summary>
     internal IReadOnlyList<string> ReportedModels() =>

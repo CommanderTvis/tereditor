@@ -1584,6 +1584,7 @@ internal static class Program
         if (args.SequenceEqual(["--pi"]))
         {
             PiChecks.Run(Path.Combine(root, "pi")).GetAwaiter().GetResult();
+            PiTerminalChecks.RunHost(Path.Combine(root, "pi-terminal")).GetAwaiter().GetResult();
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             PiChecks.PackagesLayout();
@@ -1593,6 +1594,8 @@ internal static class Program
             PiChecks.PaneLive(Path.Combine(root, "pi"));
             AgentUiChecks.PiPaneHeader();
             AgentUiChecks.PiSettings();
+            AgentUiChecks.PiPresentation();
+            PiTerminalChecks.RunUi();
             PiChecks.ExtensionUiView();
             AccountProviderChecks.Run();
             Console.WriteLine("PASS Pi checks");
@@ -1761,7 +1764,11 @@ internal static class Program
         Gate.Case("providers", () => ProvidersChecks.Run(root));
         Gate.Case("cloud-platforms", () => CloudPlatformChecks.Run(Path.Combine(root, "cloud-platforms")));
         Gate.Case("acp", () => AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult());
-        Gate.Case("pi", () => PiChecks.Run(Path.Combine(root, "pi")).GetAwaiter().GetResult());
+        Gate.Case("pi", () =>
+        {
+            PiChecks.Run(Path.Combine(root, "pi")).GetAwaiter().GetResult();
+            PiTerminalChecks.RunHost(Path.Combine(root, "pi-terminal")).GetAwaiter().GetResult();
+        });
         Gate.Case("account-providers", () => AccountProviderChecks.Run());
         Gate.Case("workspace-watch", () => WorkspaceWatchChecks.Run(root).GetAwaiter().GetResult());
         UiChecks.Run(root);
@@ -1830,7 +1837,7 @@ internal static class Program
         Gate.Case("workspace-switch", () => E2E.WorkspaceSwitchProfile.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("agent-pane", () => AgentPaneChecks.Run(root));
         Gate.Case("pane-retarget", () => { PaneRetargetChecks.Run(root); PaneRetargetChecks.InstructionSections(); });
-        Gate.Case("pi-pane", () => { PiChecks.PaneLive(Path.Combine(root, "pi")); AgentUiChecks.PiPaneHeader(); AgentUiChecks.PiSettings(); });
+        Gate.Case("pi-pane", () => { PiChecks.PaneLive(Path.Combine(root, "pi")); AgentUiChecks.PiPaneHeader(); AgentUiChecks.PiSettings(); AgentUiChecks.PiPresentation(); PiTerminalChecks.RunUi(); });
         Gate.Case("content-ui", () => ContentChecks.RunUi(root));
         Gate.Case("claude-chat-e2e", () => { ClaudeChatE2E.TabClicks(root); ClaudeChatE2E.Run(root); ClaudeChatE2E.StartWork(root); ClaudeChatDraftE2E.Run(root); });
         Gate.Case("codex-terminals", () => E2E.CodexE2E.RunTerminals(root));
