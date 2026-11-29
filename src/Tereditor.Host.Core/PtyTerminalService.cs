@@ -158,6 +158,9 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         return ValueTask.FromResult(result);
     }
 
+    /// <summary>Awaited once an undo window has passed and the session is to end; a check restores the tab there.</summary>
+    internal Func<Task>? ExpiryDecided { get; set; }
+
     /// <summary>Sessions closed for undo and not yet ended.</summary>
     public int ClosingCount { get { lock (gate) return closing.Count; } }
 
@@ -192,13 +195,17 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     {
         try { await Task.Delay(after, expiry.Token); }
         catch (OperationCanceledException) { return; }
+        (HostedTerminal?, TerminalRef?) taken;
         lock (gate)
         {
             if (!closing.TryGetValue(session, out var current) || current != expiry) return;
             closing.Remove(session);
             if (catalog.Sessions().Contains(session)) return;
+            // Taken in the step that decided it: a restore either came first and kept the shell, or starts a new one.
+            taken = Take(session);
         }
-        await EndAsync(session);
+        if (ExpiryDecided is { } decided) await decided();
+        await FinishAsync(session, taken);
     }
 
     public async ValueTask<TerminalCatalog> CloseTabAsync(string workspaceRoot, string key, CancellationToken cancellationToken = default)
@@ -432,22 +439,31 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
 
     private async ValueTask EndAsync(string sessionId)
     {
-        HostedTerminal? terminal;
-        TerminalRef? closed;
-        lock (gate)
-        {
-            sessions.Remove(sessionId, out terminal);
-            // Removed at once: an attach made after this close starts a shell of its own.
-            if (starting.Remove(sessionId, out var start)) start.Closed = true;
-            roots.Remove(sessionId);
-            foreach (var link in linkedFiles.Where(link => link.Value == sessionId)) linkedFiles.TryRemove(link.Key, out _);
-            pending.Remove(sessionId);
-            if (closing.Remove(sessionId, out var expiry)) expiry.Cancel();
-            terminals.Remove(sessionId, out closed);
-            titleOf.Remove(sessionId);
-            directories.Remove(sessionId);
-            if (tokens.Remove(sessionId, out var token)) owners.TryRemove(token, out _);
-        }
+        (HostedTerminal?, TerminalRef?) taken;
+        lock (gate) taken = Take(sessionId);
+        await FinishAsync(sessionId, taken);
+    }
+
+    // Called under the lock: the session leaves the service, so no later attach finds it. FinishAsync ends what it was.
+    private (HostedTerminal?, TerminalRef?) Take(string sessionId)
+    {
+        sessions.Remove(sessionId, out var terminal);
+        // Removed at once: an attach made after this close starts a shell of its own.
+        if (starting.Remove(sessionId, out var start)) start.Closed = true;
+        roots.Remove(sessionId);
+        foreach (var link in linkedFiles.Where(link => link.Value == sessionId)) linkedFiles.TryRemove(link.Key, out _);
+        pending.Remove(sessionId);
+        if (closing.Remove(sessionId, out var expiry)) expiry.Cancel();
+        terminals.Remove(sessionId, out var closed);
+        titleOf.Remove(sessionId);
+        directories.Remove(sessionId);
+        if (tokens.Remove(sessionId, out var token)) owners.TryRemove(token, out _);
+        return (terminal, closed);
+    }
+
+    private async ValueTask FinishAsync(string sessionId, (HostedTerminal?, TerminalRef?) taken)
+    {
+        var (terminal, closed) = taken;
         store?.Delete(sessionId);
         signals.End(sessionId);
         if (terminal is not null) await terminal.DisposeAsync();

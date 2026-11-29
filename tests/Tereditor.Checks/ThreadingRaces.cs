@@ -7,6 +7,7 @@ using Tereditor.Checks.E2E;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Language;
+using Tereditor.Plugins.Api;
 
 namespace Tereditor.Checks;
 
@@ -42,6 +43,7 @@ internal static partial class ThreadingRaces
             Host("hook-under-terminal-lock", HookUnderTerminalLock) with { Fixed = true },
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
+            Host("undo-expiry-kills-restored-tab", UndoExpiryKillsRestoredTab) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart),
             Host("claude-reopen-during-start", ClaudeReopenDuringStart),
             Host("pi-close-during-start", PiCloseDuringStart),
@@ -94,8 +96,6 @@ internal static partial class ThreadingRaces
             SynchronizationContext.SetSynchronizationContext(null);
         }
         Each(deadlocks);
-        if (only is null && !gate)
-            Console.WriteLine("SUSPECTED undo-expiry-kills-restored-tab: needs a hook between the lock's end and EndAsync in PtyTerminalService.ExpireAsync; no existing seam orders those two lines.");
         var summary = $"threading races: {verdicts.Count(v => v == "PROVEN")} proven, {verdicts.Count(v => v == "REFUTED")} refuted, {verdicts.Count(v => v == "ERROR")} errors";
         SynchronizationContext.SetSynchronizationContext(context);
         if (verdicts.Any(verdict => verdict != "REFUTED")) throw new InvalidOperationException(summary);
@@ -216,6 +216,36 @@ internal static partial class ThreadingRaces
             catch (IOException) { }
             Require(terminals.List().Count(process => process.Terminal.TabKey == "closed") == 1, "Only the reopened tab has a shell.");
             return "a running hook delayed only its own shell, a second attach joined it, and a closed start spawned nothing";
+        }
+        finally { await terminals.DisposeAsync(); }
+    }
+
+    // The undo window passes just as the tab is restored: the restored tab must keep a shell.
+    private static async Task<string> UndoExpiryKillsRestoredTab(string directory)
+    {
+        var terminals = new PtyTerminalService("/bin/sh", undoCloseSeconds: () => 1);
+        var tab = new TerminalTab("tab", "Terminal");
+        var session = TerminalTab.SessionFor(directory, tab.Key);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<ITerminalSession>? restoring = null;
+        terminals.SessionClosed = (_, _) => ended.TrySetResult();
+        terminals.ExpiryDecided = async () =>
+        {
+            await terminals.ReserveAsync(directory, tab);
+            restoring = terminals.AttachAsync(new(session, directory, "second") { TabKey = tab.Key }).AsTask();
+        };
+        try
+        {
+            await terminals.ReserveAsync(directory, tab);
+            await using var first = await terminals.AttachAsync(new(session, directory, "first") { TabKey = tab.Key });
+            await terminals.CloseTabForUndoAsync(directory, tab.Key);
+            Require(await Finishes(ended.Task), "The undo window passes and the closed session ends.");
+            Require(restoring is not null, "The tab was restored after the expiry decided and before the session ended.");
+            await using var restored = await restoring!.WaitAsync(Bound);
+            if (!terminals.List().Any(process => process.Terminal.TabKey == tab.Key && process.Pid is not null))
+                throw new Proven("a tab restored as its undo window passed got its old shell, which the expiry then ended: the restored tab has no shell.");
+            Require(restored.Created, "A tab restored after the expiry took the old shell starts a new one.");
+            return "the tab restored as its undo window passed has a shell of its own";
         }
         finally { await terminals.DisposeAsync(); }
     }
