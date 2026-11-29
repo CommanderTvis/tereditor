@@ -31,8 +31,10 @@ internal static partial class ThreadingRaces
     internal static void Run(string root, string? only, bool gate = false)
     {
         if (OperatingSystem.IsWindows()) { Console.WriteLine("SKIP threading races: the fixtures use /bin/sh and mkfifo"); return; }
-        // Off any dispatcher context an earlier gate case left on this thread: nobody pumps it while a case blocks here.
-        RaceCase Host(string name, Func<string, Task<string>> body) => new(name, directory => Task.Run(() => body(directory)).GetAwaiter().GetResult());
+        RaceCase Host(string name, Func<string, Task<string>> body) => new(name, directory => body(directory).GetAwaiter().GetResult());
+        // Cases block this thread, so no dispatcher context an earlier gate case left on it may stay: nobody would pump it.
+        var context = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
         RaceCase[] hosts =
         [
             Host("open-project-behind-creation", OpenProjectBehindCreation),
@@ -57,7 +59,7 @@ internal static partial class ThreadingRaces
         ];
         RaceCase[] deadlocks =
         [
-            new("blueprint-terminal-deadlock", BlueprintTerminalDeadlock),
+            new("blueprint-terminal-deadlock", BlueprintTerminalDeadlock) { Fixed = true },
             new("state-language-file-deadlock", StateLanguageFileDeadlock),
         ];
         var names = hosts.Concat(screens).Concat(deadlocks).Select(item => item.Name).ToArray();
@@ -91,6 +93,7 @@ internal static partial class ThreadingRaces
         if (only is null && !gate)
             Console.WriteLine("SUSPECTED undo-expiry-kills-restored-tab: needs a hook between the lock's end and EndAsync in PtyTerminalService.ExpireAsync; no existing seam orders those two lines.");
         var summary = $"threading races: {verdicts.Count(v => v == "PROVEN")} proven, {verdicts.Count(v => v == "REFUTED")} refuted, {verdicts.Count(v => v == "ERROR")} errors";
+        SynchronizationContext.SetSynchronizationContext(context);
         if (verdicts.Any(verdict => verdict != "REFUTED")) throw new InvalidOperationException(summary);
         Console.WriteLine("PASS " + summary);
     }

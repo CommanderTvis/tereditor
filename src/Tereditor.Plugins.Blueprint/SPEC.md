@@ -75,6 +75,8 @@ choices stay locked through rewrites, reinserting a dropped selected option as n
 
 Selecting and confirming deliver exactly the reconciliation text plus Return through
 the host's terminal write capability. Delivery does not require an attached client.
+The plugin writes to the terminal outside its state lock, which its revive hook also takes; a separate delivery lock keeps
+the messages in the order of the choices.
 Agent-session events update only the matching author terminal. Its revival hook
 contributes `submit: true`, composed with the first text offered by another plugin.
 

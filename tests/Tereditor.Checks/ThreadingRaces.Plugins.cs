@@ -78,7 +78,8 @@ internal static partial class ThreadingRaces
         return "no plugin activated after the runtime was disposed, and the one that finished late was disposed";
     }
 
-    // Blueprint.gate -> terminal lock (Select writes to the author's terminal) against terminal lock -> Blueprint.gate (its revive hook).
+    // Choosing an option types into the author's terminal, and the terminal service calls Blueprint's revive hook for that tab.
+    // The two deadlocked when the hook ran under the terminal lock while the choice held Blueprint's lock across its write.
     private static string BlueprintTerminalDeadlock(string directory)
     {
         var project = Path.Combine(directory, "project");
@@ -104,43 +105,41 @@ internal static partial class ThreadingRaces
             await Call(BlueprintContract.Open, new(project, new BlueprintIdea("a race"), BlueprintAgentId.Codex));
             File.WriteAllText(file, document);
             await Call(BlueprintContract.SetAuthor, new(project, new BlueprintTerminalAuthor("author")));
-            // A tab with an agent record, whose shell is about to start again: its attach runs the revive hooks.
+            // A tab with an agent record, which is what makes the host ask the revive hooks about it.
             state.SetTerminalAgent(new(project, "author"), new("claude", "claude") { SessionId = "race-conversation" });
         }).WaitAsync(Bound).GetAwaiter().GetResult();
-        var contribute = terminals.EnvironmentContributor ?? throw new InvalidOperationException("The runtime wires the environment hook.");
-        var held = new ManualResetEventSlim();
-        var go = new ManualResetEventSlim();
-        terminals.EnvironmentContributor = terminal => { held.Set(); go.Wait(); return contribute(terminal); };
-        Exception? attachError = null, selectError = null;
-        var attach = new Thread(() =>
-        {
-            try { terminals.AttachAsync(new(TerminalTab.SessionFor(project, "author"), project, "race") { TabKey = "author" }).AsTask().GetAwaiter().GetResult(); }
-            catch (Exception error) { attachError = error; }
-        })
-        { IsBackground = true, Name = "race-attach" };
+        var revive = terminals.RevivePrefill ?? throw new InvalidOperationException("The runtime wires the revive hook.");
+        var terminalGate = (Lock)Field(terminals, "gate");
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holder = new Thread(() => { lock (terminalGate) { held.Set(); release.Wait(); } }) { IsBackground = true, Name = "race-terminal-lock" };
+        Exception? selectError = null;
         var select = new Thread(() =>
         {
             try { Call(BlueprintContract.Select, new(project, "language", "haskell")).GetAwaiter().GetResult(); }
             catch (Exception error) { selectError = error; }
         })
         { IsBackground = true, Name = "race-select" };
-        attach.Start();
-        Require(held.Wait(Bound), "The attach holds the terminal lock in the environment hook: " + attachError);
-        select.Start();
-        // The file changes inside Blueprint's lock, right before it writes to the terminal, so Blueprint's lock is now held.
-        Require(Reached(() => File.ReadAllText(file) != document), "Choosing an option writes the file: " + selectError);
-        go.Set();
-        var attached = attach.Join(Bound);
-        var selected = select.Join(TimeSpan.FromSeconds(1));
-        if (!attached && !selected)
+        TerminalPrefill? offered = null;
+        var hook = new Thread(() => offered = revive(new(project, "author"))) { IsBackground = true, Name = "race-revive" };
+        bool hooked;
+        try
         {
-            var list = new Thread(() => _ = terminals.List()) { IsBackground = true };
-            list.Start();
-            var blocked = !list.Join(TimeSpan.FromSeconds(2));
-            throw new Proven($"choosing a Blueprint option while the author's terminal restarts hung both calls for {Bound.TotalSeconds} s (Blueprint lock against terminal lock). Listing terminals then {(blocked ? "hung too" : "returned")}.");
+            holder.Start();
+            Require(held.Wait(Bound), "The case takes the terminal lock.");
+            select.Start();
+            // The file changes inside Blueprint's lock, before the choice writes to the terminal, which now waits for the held lock.
+            Require(Reached(() => File.ReadAllText(file) != document), "Choosing an option writes the file: " + selectError);
+            hook.Start();
+            hooked = hook.Join(Bound);
         }
-        Require(attachError is null && selectError is null, $"A call failed: {attachError}{selectError}");
-        return "both calls finished";
+        finally { release.Set(); }
+        Require(select.Join(Bound) && hook.Join(Bound) && selectError is null, "Both calls end once the terminal lock is free: " + selectError);
+        Task.Run(async () => { await runtime.DisposeAsync(); await terminals.DisposeAsync(); }).WaitAsync(Bound).GetAwaiter().GetResult();
+        if (!hooked)
+            throw new Proven($"choosing a Blueprint option holds Blueprint's lock while it writes to the terminal: with the terminal lock held, Blueprint's revive hook did not return in {Bound.TotalSeconds} s, which is the deadlock of the two locks.");
+        Require(offered is { Submit: true }, "The revive hook offers the author's tab its prefill.");
+        return "the revive hook returned while a choice waited for the terminal lock";
     }
 
     private sealed class ClaudeRace : IAsyncDisposable

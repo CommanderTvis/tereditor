@@ -37,18 +37,32 @@ public sealed class BlueprintHost : PluginHostModule
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
         var gate = new object();
+        // Keeps messages to an author's terminal in the order of the choices. Only delivering calls take it, so it may be held
+        // across the terminal write. The state lock may not: the terminal service calls the revive hook, which takes it.
+        var delivery = new object();
         var sessions = new BlueprintSessions(() => context.ReadState<Dictionary<string, PersistedBlueprint>>("blueprints", []),
             records => context.WriteState("blueprints", records), payload => context.Publish(BlueprintContract.Changed, payload));
-
-        void Deliver(string workspaceId, string? text)
-        {
-            if (text is not null && sessions.Author(workspaceId) is BlueprintTerminalAuthor author)
-                context.WriteTerminal(new(workspaceId, author.TabKey), text + "\r");
-        }
 
         ValueTask<BlueprintAck> Change(Action action)
         {
             lock (gate) action();
+            return ValueTask.FromResult(new BlueprintAck());
+        }
+
+        // Applies a choice and types what it says into the author's terminal, outside the state lock.
+        ValueTask<BlueprintAck> Deliver(string workspaceId, Func<string?> choose)
+        {
+            lock (delivery)
+            {
+                TerminalRef? terminal = null;
+                string? text;
+                lock (gate)
+                {
+                    text = choose();
+                    if (text is not null && sessions.Author(workspaceId) is BlueprintTerminalAuthor author) terminal = new(workspaceId, author.TabKey);
+                }
+                if (terminal is not null) context.WriteTerminal(terminal, text + "\r");
+            }
             return ValueTask.FromResult(new BlueprintAck());
         }
 
@@ -87,10 +101,10 @@ public sealed class BlueprintHost : PluginHostModule
             sessions.SetAuthor(parameters.WorkspaceId, parameters.Author);
         }));
         context.Method(BlueprintContract.Close, (parameters, _, _) => Change(() => sessions.Close(parameters.WorkspaceId)));
-        context.Method(BlueprintContract.Select, (parameters, _, _) => Change(() =>
-            Deliver(parameters.WorkspaceId, sessions.Select(parameters.WorkspaceId, parameters.ControlId, parameters.OptionId))));
+        context.Method(BlueprintContract.Select, (parameters, _, _) => Deliver(parameters.WorkspaceId,
+            () => sessions.Select(parameters.WorkspaceId, parameters.ControlId, parameters.OptionId)));
         context.Method(BlueprintContract.Edit, (parameters, _, _) => Change(() => sessions.Edit(parameters.WorkspaceId, parameters.Target, parameters.Text)));
-        context.Method(BlueprintContract.ConfirmEdits, (parameters, _, _) => Change(() => Deliver(parameters.WorkspaceId, sessions.ConfirmEdits(parameters.WorkspaceId))));
+        context.Method(BlueprintContract.ConfirmEdits, (parameters, _, _) => Deliver(parameters.WorkspaceId, () => sessions.ConfirmEdits(parameters.WorkspaceId)));
         context.Method(BlueprintContract.DiscardEdits, (parameters, _, _) => Change(() => sessions.DiscardEdits(parameters.WorkspaceId)));
         context.OnFilesChanged(change =>
         {
