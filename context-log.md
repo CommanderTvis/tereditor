@@ -135,3 +135,12 @@ deadlock, the Blueprint/terminal deadlock, a canceled attach, late plugin activa
 Fixed cases are the gate case `threading-races`; the rest of the mode still fails. Checked on macOS arm64: build,
 format, full suite (three shards). Not verified: Linux, Windows, CI, the running app. Open: shells still spawn under
 the terminal lock; the other `--threading-races` cases.
+
+## 2026-11-29 — Pi in a terminal
+
+Settings › Pi › Presentation (Chat by default) can run Pi's own interface in a terminal tab from every start, with the same Pi,
+model source and tereditor tools; the cards are Claude Code's, now the shared `PresentationChoice`, and the pinned Pi's terminal
+program comes from the writer omp now shares ([Pi spec](src/Tereditor.Plugins.Pi/SPEC.md), Terminal presentation). A browser
+tab's Pi offers only Chat and says why. Checked on Linux x64 with the native Ghostty library not built (Zig cannot fetch through
+this VM's proxy): Release build, format, `--pi`, `--omp`, `--claude-code`, `--agent-launches`, `--conformance`, `--spelling`.
+Not verified: macOS (a system `pi` under node may not mark its tab), Windows, the running app, a real Pi.

@@ -23,7 +23,12 @@ Every type is internal and opened to the three host halves and the checks.
   temporary folder next to `<root>/<version>`. The copy counts as installed only when Bun's lock file named the pinned integrity.
   One download runs at a time; later requests share it. Cancel kills Bun and leaves no partial folder; a folder of an earlier pin is
   deleted after an update; Remove deletes what the download made. Bun comes from the resolver the plugin passes. The plugin adds
-  its pin, its folder and how it runs the copy (Pi: the chat's command; omp: the `omp` program it writes after a download).
+  its pin, its folder and how it runs the copy (Pi: the chat's command; both: the program a terminal starts).
+- `WriteProgram` writes that program, `<root>/../shim/bin/<name>` (`.cmd` on Windows), named after the agent so other plugins' launch
+  contributions still find their word: it refuses with the plugin's sentence while the checked copy or a needed file is missing, or names Bun
+  as missing, else exports Bun's environment and the plugin's fixed variables, runs the plugin's own lines and `exec`s
+  `bun --bun <entry> "$@"`. It is written atomically and only when its text changes. omp adds its settings and manager files and lines; Pi
+  adds its switches against updates.
 - Nothing is downloaded without a user click. Only `EnsureAsync` downloads, and only `ManagedDownloads` calls it, for the
   plugin's install request, which the UI sends from the Download button alone.
 - `ManagedDownloads` serves a plugin's install, cancel and remove requests, each answering with the plugin's status, and deletes the

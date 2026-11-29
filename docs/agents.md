@@ -138,9 +138,12 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 
 ## Pi
 
-[Pi](https://github.com/badlogic/pi-mono) has early support, as a chat tab rather than a terminal.
+[Pi](https://github.com/badlogic/pi-mono) has early support. It opens as a chat tab by default.
 
 - Start Pi from the agent launcher; the chat runs `pi --mode rpc` from your system installation, in the workspace directory.
+- To use Pi's own interface instead, choose Terminal under Presentation in Settings › Pi. Every start then opens a terminal tab with
+  the same Pi, model source and tereditor tools. Tabs that are already open stay as they are. Where Pi runs inside the browser tab,
+  there is no terminal for it, so Pi always opens as a chat there.
 - The chat shows replies, thinking, tool calls with their output, and the model and thinking level, which you can change.
   Earlier Pi sessions of the directory are listed and can be resumed.
 - The Pi pane (side tool) lists what a Pi session here loads: instruction files, extensions, skills, prompt templates and MCP servers, each marked USER or PROJECT. It shows the project trust state, the open chat's commands, model and thinking level, and installs or removes packages with `pi install` and `pi remove`. Change trust with `/trust` in Pi; the pane does not change it.

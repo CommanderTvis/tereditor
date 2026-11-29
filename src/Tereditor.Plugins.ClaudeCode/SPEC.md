@@ -97,7 +97,8 @@ fall back to defaults, so mismatched host/UI halves stay dormant.
 ## Chat mode (host)
 
 The `Mode` setting (Terminal by default, or Chat) says how a tereditor launch is presented; the host serves chat whatever
-the setting says, and the view chooses by it. The wire is `ChatContract` (in `Tereditor.Plugins.Chat`, merged into `ClaudeCodeContract`): items, a header, three push kinds on the keyed `chatUpdates` state channel (workspace id and chat id), and the
+the setting says, and the view chooses by it. Settings › Claude Code shows it as the Presentation cards (`ClaudeMode_Terminal`, `ClaudeMode_Chat`)
+of the shared `PresentationChoice` (Agent UI), which Pi's page uses too. The wire is `ChatContract` (in `Tereditor.Plugins.Chat`, merged into `ClaudeCodeContract`): items, a header, three push kinds on the keyed `chatUpdates` state channel (workspace id and chat id), and the
 methods open, snapshot, send, interrupt, close, set model, set permission mode, set effort, answer, rewind, fork, stop task,
 item detail, sessions and files. Chat mode drives Claude Code over its stream-json protocol, as the official VS Code
 extension does. The host half lives in `Host/Chat`. Messages to the CLI are built as JSON nodes and the host's other JSON

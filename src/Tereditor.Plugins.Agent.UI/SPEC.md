@@ -11,7 +11,7 @@ tags: [ui, plugins]
 # Agent UI
 
 Presentation code that agent plugins share lives in `Tereditor.Plugins.Agent.UI`: terminal facts and account parts for Codex and
-Claude Code, and the Agent pane and settings page parts of Pi and omp. Each plugin UI project references this module;
+Claude Code, the Agent pane and settings page parts of Pi and omp, and the Presentation choice of Claude Code and Pi. Each plugin UI project references this module;
 none depends on another plugin.
 
 ## Boundary
@@ -27,6 +27,10 @@ the module owns no session, account or terminal state.
   and, when given, its documents.
   It also has the terminal-ownership test (`Runs`) and the workspace strip's start button (`StartButton`).
 - `EarlySupportBadge` is the compact tag of both panes and both settings pages.
+- `PresentationChoice` is the Presentation setting of an agent that starts in a terminal tab or in the chat view (Claude Code, Pi): two
+  `OptionCards`, Terminal ("Run the agent in a terminal tab.") then Chat with the plugin's own description, card ids `Terminal` and `Chat`.
+  It raises the user's pick and saves nothing; `Show` never raises. Where the host has no terminal for the agent (`NoTerminal` with a reason),
+  it offers only Chat and shows the reason in the plugin's note line; a saved terminal choice shows as Chat and stays saved.
 - `AgentSettingsPage` with `AgentSourceSection` is the settings page of an agent that runs from a system
   command or a pinned download: the source as two option cards, the download's line, error,
   progress with Cancel, Download or Update and Remove download, the command box, saving settings and text boxes, and asking the host
@@ -90,4 +94,4 @@ The public surface is recorded in `PublicAPI.Unshipped.txt` and checked by
 Moving the components preserves control names, callbacks, formatting, theme brushes
 and compiled layouts. Release compilation checks both consumers and the public
 surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--pi` checks the shared parts through Pi's pane and settings
-page (`AgentUiChecks`), and `--omp` through omp's.
+page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's.

@@ -9,7 +9,7 @@ parent: group-plugins-agents
 # Pi builtin
 
 Early support for the Pi coding agent (https://github.com/badlogic/pi-mono), shown as a chat tab in the shared chat view
-(`src/Tereditor.Plugins.Chat/SPEC.md`). Disabled by default; the manifest declares `Support = early`. Pi runs as a child
+(`src/Tereditor.Plugins.Chat/SPEC.md`), or with Settings › Pi › Presentation set to Terminal, as Pi's own interface in a terminal tab (below). Disabled by default; the manifest declares `Support = early`. Pi runs as a child
 process of the host, so a browser tab reaches it only through a host. By default tereditor installs nothing:
 it runs the `pi` the host finds on PATH (or the configured command). Settings › Pi can choose the pinned Pi instead (below).
 
@@ -44,9 +44,46 @@ Facts below come from Pi's RPC documentation (`docs/rpc.md`, `docs/providers.md`
   directory's files newest first, titled by the session's name or first prompt; opening one resumes it with `--session`. The host remembers each
   chat's session file so reopening its tab continues it.
 - tereditor tools: each chat's `pi --mode rpc` gets `-e ~/.tereditor/pi/tereditor-mcp.mjs` (a fixed extension the host writes atomically; never `~/.pi` or the project) and `THINKRAIL_MCP_URL` set to the host's MCP address keyed to the chat, the same address Claude Code chats get. The extension calls Pi's `pi.registerMcpServer("tereditor", { url, exposure: "codemode" })`, so the project tools (lsp_*, context_*, workspace_*, processes_status, resources) reach Pi through its codemode tool (`tools.mcp__tereditor__<tool>`), which Pi's MCP support turns on by itself. It works with the system and the pinned Pi (both read `-e`), a user's own `tereditor` entry in `mcp.json` wins by Pi's rule, and the browser-tab launch gets none. The pane's MCP SERVERS section lists it as a read-only row with the TEREDITOR scope while a chat runs.
-- Launcher: "Pi" in the agent launchers always opens a chat tab (there is no terminal mode yet); Settings › Pi has the Pi source, the command, a default model, a thinking level, a Codemode switch and the version read from `pi --version`. Model providers and keys are managed only in Settings › Plugins › Model providers; Pi has no provider or key page of its own.
+- Launcher: "Pi" in the agent launchers opens a chat tab, or a terminal in terminal mode (Terminal presentation, below); Settings › Pi has the Pi source, the command, the Presentation, a default model, a thinking level, a Codemode switch and the version read from `pi --version`. Model providers and keys are managed only in Settings › Plugins › Model providers; Pi has no provider or key page of its own.
 
 Settings › Pi shows the Model source control from Model providers as its first setting, above everything else (Plugin API `UiSlots.ModelSourceView`): the agent's own provider (default) or a provider the user added that speaks an API Pi takes. With a provider chosen, Model providers writes Pi's `models.json` in tereditor's own agent directory (`<state>/providers/pi/agent`) with the key as a `!command` for the `provider-key` helper, and the chat's `pi --mode rpc` child runs with `PI_CODING_AGENT_DIR` set to that directory (an agent launch contribution; sessions are listed from it). The key is never in an argument or the environment, and `auth.json` is never written. With none chosen or the plugin off, the child starts as before. With that plugin off the page shows one hint line and nothing else changes. With Air Gateway on, JetBrains (Air Gateway) is one more choice of that control (Central declares wiring for Pi): Pi is not wrapped in `central run`: it runs as itself (the system command or the pinned copy, both stay selectable) with Central's extension, the one `central add pi` writes (`~/.pi/agent/extensions/jetbrains-central.ts`, which Pi loads itself, or the per-run `~/.jetbrains-central/pi/jetbrains-central.run.ts`, which the chat passes as `-e` only when the global file is absent, so it never registers twice). Without either file the contribution is blocked with a reason and the chat does not start; the Air Gateway pane has Connect Pi to JetBrains AI (`central add pi`) and Disconnect Pi (`central remove pi`). A contribution's `Arguments` follow `--mode rpc`. Only a Model source that replaces the executable with its own launcher blocks the pinned Pi (`PiChatHost.ManagedBlock`); a contribution blocked with a reason stops the chat from starting. This follows thinkrail's `docs/central-integration.md` and `packages/shared/src/jbcentral.ts` (the reference for the extension, the `central --version` and `central status` reads, and `central remove pi`). Pi does not depend on Model providers; its manifest declares `agentRouting` (Anthropic, OpenAI Responses and OpenAI Chat through its models file).
+
+## Terminal presentation
+
+`PiSettings.Presentation` is `chat` (default; settings saved before it existed read as chat) or `terminal`. Settings › Pi shows it below Pi source
+with the Presentation cards Claude Code's page uses (`PresentationChoice` in [Agent UI](../Tereditor.Plugins.Agent.UI/SPEC.md)): Terminal, then Chat.
+
+- Starts: in terminal mode every start runs Pi's terminal interface in a terminal tab in the workspace folder: the launcher (its `Open` runs first
+  for Create workspace and Project Home and falls back to the line), the start button on the workspace strip, the workspace and project menus that
+  start a launcher, and a resume (`LauncherCommandOptions.ResumeSessionId`). In chat mode they open a chat as before. The launcher's line
+  (`TerminalCommand`) is the terminal line in both modes, for a start that has no chat (an edited command, Blueprint).
+- Line (`PiLaunch.Line`, shared by the UI and the host's revive): `[TEREDITOR_UI_LAUNCH=pi] [VAR=value…] pi [contributed arguments]
+  [--session <file> | --session-id <id>] [--model <m>] [--thinking <level>] [--tools +codemode] [-e <extension>] [--append-system-prompt <text>]
+  [-- @image… prompt]`, from Pi's `docs/cli.md` (1.6.0). A new start gets its own `--session-id` (Pi 0.76.0 or later; Pi prints a one-line warning
+  that it creates the session); a resume opens the session file with `--session` and sends no opening prompt. Model, thinking and Codemode come
+  from the settings, the launcher's model wins over the setting, and the system prompt is the launcher's (Create workspace, Blueprint).
+- Program: the same Pi as a chat. System runs the Command. Managed runs the program `~/.tereditor/pi/shim/bin/pi` that the host writes
+  (`ManagedBunPackage.WriteProgram`, shared with omp): it runs the pinned copy on the Bun that is already there, with Bun's environment,
+  `PI_SKIP_VERSION_CHECK=1` and `PI_SELF_UPDATE_COMMAND`, or prints why it cannot (not downloaded, no Bun) and exits 1. The host writes it on
+  each status read (looking Bun up, never downloading it) and after a download; Remove deletes it. Until the host has named it, a terminal start
+  runs no Pi ("Pi is still being checked."). A start with the pinned Pi not downloaded shows the Download sentence as a toast and opens nothing.
+- Model source: the launch contributions apply to the `pi` word as for the other agents (`AgentLaunchComposition.Apply`): the source's
+  `PI_CODING_AGENT_DIR` (its models file and key helper) and JetBrains (Air Gateway)'s `-e` reach the process; a blocked contribution runs only the
+  line that says why. With Managed, a source that starts its own Pi blocks the start with the chat's sentence (`PiLaunch.ManagedBlock`), and the
+  launcher is unavailable with that reason. A custom command whose program is not named `pi` keeps its words (no source applies), and a Windows line
+  carries no variables.
+- tereditor's tools: the line loads the host's `tereditor-mcp.mjs` with `-e` (`PiStatus.McpExtension`; the host writes it on a status read), and the
+  extension reads the terminal's own `THINKRAIL_MCP_URL`, so the terminal gets the same project tools as a chat.
+- Tab: the host's process poll (`AgentWatch`, a descendant named `pi`, or Bun running the pinned copy) gives the terminal an agent record of kind
+  `pi` with the session from the command line (`PiLaunch.SessionOf`) and whether the UI started it. The tab then wears Pi's mark, the Processes
+  pane and away notices name it "Pi", and a revived tab runs `--session-id <id>` (or `--session <file>`) again, with Start fresh as a new session.
+  None of this reads the Presentation, so changing it leaves open chats and terminals alone.
+- No terminal: where Pi runs inside the browser tab (`PiLinks.InTab`) the host reports `PiStatus.NoTerminal` ("Pi runs inside this browser tab, and a
+  browser tab has no terminal for it. Here Pi always opens as a chat."). The page then offers only Chat and shows that line; a saved Terminal choice
+  stays saved and starts chats.
+- Not in a terminal, compared with a chat: the chat view itself (history list, image attachments after the start, review of the transcript, the
+  model and thinking pickers, extension dialogs as cards, the activity mark), the pane's Capabilities and its TEREDITOR MCP row (they read open
+  chats), and the model suggestions from open chats. Pi's own interface has its equivalents (`/model`, its dialogs, `/resume`).
 
 ## Pi mark
 
@@ -95,10 +132,17 @@ Pi, the managed copy on Bun, or a Model source's wrapper), in the workspace dire
 
 ## Not yet
 
-The browser-tab launch (`PiLinks.InTab`) does not pass the codemode flag yet. A terminal launch of Pi, permission-style gating, rewind and fork through Pi's `fork` and session tree, MCP and tereditor's
+The browser-tab launch (`PiLinks.InTab`) does not pass the codemode flag yet. Permission-style gating, rewind and fork through Pi's `fork` and session tree, MCP and tereditor's
 tools for Pi, and running Pi inside a browser tab.
 
 ## Checks
 
 `--pi` (gate case `pi`): the manifest, the folding of recorded events and stored messages, a session against a fixture `pi` (start, state, models,
 commands, a streamed turn, model and thinking changes, close, a missing binary, the version probe) and the sessions list, a launch contribution that replaces the executable or blocks the start, the managed launch's switches against updates, and codemode: a fresh setting is on, and the launch carries `--tools +codemode` (the managed launch too). Codemode needs Pi 1.1.0 or later (the `+name` form of `--tools`); the system command is not probed for it. The pinned Pi runs against a fixture `bun`, with no network: a download whose lock file lacks the pinned integrity is refused and leaves nothing, cancel leaves nothing, two requests share one download, the install arguments, folder and environment, an earlier copy replaced, no second download, the launch as `bun --bun cli.js --mode rpc …` with the process tracked, a blocked launch passed on, a start with nothing downloaded failing with the Download sentence and running no Bun, a missing Bun failing the chat with the Runtimes sentence, Remove, and the system source unchanged. The pane's reads (`PiChecks.Config`: a fixture home and project, the trust gate, the nearest trust decision, the scope labels and the agent directory choice) and the package runner (`PiChecks.Packages`: the arguments, a fake `pi` that records its arguments and working directory, a failed install and a blocked launch). The `--pi` mode and the gate case `pi-pane` also run `PiChecks.PaneLive` headless: the pane over the real plugin host and a fixture `pi`, opened before any chat, follows a chat that opens, ends by itself, opens again and closes and a workspace switch, does not probe the version again, stops listening off screen, and shows its hint wrapped under the heading.
+
+`PiTerminalChecks` (in `--pi` and the gate cases `pi` and `pi-pane`) covers the terminal presentation: the setting's default, also for settings saved
+without it, and its round trip; the launch line with and without a model source (run through a shell into a fixture `pi` that records its arguments,
+the agent directory and the UI marker), a blocked contribution, a custom command, the pinned Pi's program and its block; resume and revive
+(`--session`, `--session-id`, Start fresh) and the session read from a command line; the program written for a missing Bun and a missing copy, with
+no download, and removed with it; the browser tab's status and fall back to chat; the UI's line, availability and "still being checked".
+`AgentUiChecks.PiPresentation` checks the page's cards, the save, and the browser tab's note.
