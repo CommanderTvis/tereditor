@@ -37,7 +37,7 @@ internal static partial class ThreadingRaces
         [
             Host("open-project-behind-creation", OpenProjectBehindCreation),
             Host("hook-under-terminal-lock", HookUnderTerminalLock),
-            Host("canceled-attach-during-revival", CanceledAttachDuringRevival),
+            Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart),
             Host("claude-reopen-during-start", ClaudeReopenDuringStart),
@@ -191,7 +191,7 @@ internal static partial class ThreadingRaces
             try { await attaching.WaitAsync(Bound); throw new InvalidOperationException("The canceled attach returned a session."); }
             catch (OperationCanceledException) { }
             terminals.PrepareRevival = null;
-            var drained = Reached(() => File.Exists(marker), TimeSpan.FromSeconds(5));
+            var drained = Reached(() => File.Exists(marker));
             await using var viewer = await terminals.AttachAsync(new("revived", directory, "second") { TabKey = "tab", Yield = true });
             var refused = viewer.Detached.IsCompleted;
             // Taking over proves the cause: with a reader, the same shell finishes.
@@ -201,8 +201,9 @@ internal static partial class ThreadingRaces
             await stop.CancelAsync();
             await reading.WaitAsync(Bound);
             if (!drained && refused)
-                throw new Proven("after the canceled attach the session still has a holder nobody reads: the shell blocked on its output and did not finish in 5 s, and another client's yielding attach came back already detached. A take-over let it finish.");
-            return $"output drained: {drained}, yielding attach refused: {refused}";
+                throw new Proven($"after the canceled attach the session still has a holder nobody reads: the shell blocked on its output and did not finish in {Bound.TotalSeconds} s, and another client's yielding attach came back already detached. A take-over let it finish.");
+            Require(drained && !refused, $"The two signs of a stuck holder agree: output drained: {drained}, yielding attach refused: {refused}.");
+            return "the canceled attach let go: the shell finished its output and another client's yielding attach held it";
         }
         finally { await terminals.DisposeAsync(); }
     }

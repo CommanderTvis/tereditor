@@ -287,7 +287,14 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             _ = process.Exit.ContinueWith(exit => lifecycle(new TerminalExited(terminal, exit.Result)),
                 CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
         }
-        if (revived && PrepareRevival is { } prepare) await prepare(directory, cancellationToken);
+        if (revived && PrepareRevival is { } prepare)
+            try { await prepare(directory, cancellationToken); }
+            catch
+            {
+                // The caller never gets this attachment: left attached it would hold the shell with nobody reading it.
+                await attachment.DisposeAsync();
+                throw;
+            }
         return attachment;
     }
 

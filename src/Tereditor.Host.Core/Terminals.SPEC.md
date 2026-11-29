@@ -496,6 +496,8 @@ signals. `MemoryTerminalCatalog` has no shells and reports `NotSupportedExceptio
   and every recording still pending, before ending the shells. Writes are atomic (temporary file, then
   rename) and best effort; a recording over 1 MiB (the largest replay size) plus the mode preamble, or with an unreadable name, is
   ignored, and at most 256 recordings load, newest first, the rest being deleted.
+- An attach that is canceled or fails while the revival is prepared lets go of what it took: the shell keeps running
+  with no holder, so its output drains into the recording and the next attach, yielding or not, holds it.
 - Loaded recordings wait in a pending table. The first attach of a session id starts a new shell and only
   then consumes its entry: `TerminalRecorder.Restore` re-parses the bytes like live output, so modes are
   tracked again rather than copied and the alternate screen and mouse modes stay absent. The attach reports
