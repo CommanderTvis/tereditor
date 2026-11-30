@@ -265,14 +265,14 @@ public sealed partial class WorkbenchWindow
         return button;
     }
 
-    private async Task<BranchActionResult?> BranchActionAsync(BranchStatus status, BranchAction action, string? failure = null)
+    private async Task<BranchActionResult?> BranchActionAsync(ActionTarget at, BranchAction action, string? failure = null)
     {
         if (shipBusy) return null;
         var key = branchStatusKey;
         shipBusy = true; UpdateShipSegments();
         try
         {
-            var result = await Task.Run(async () => await host.ApplyBranchActionAsync(action, lifetime.Token), lifetime.Token);
+            var result = await Task.Run(async () => await at.Host.ApplyBranchActionAsync(action, lifetime.Token), lifetime.Token);
             if (result.Outcome == "authFailed") Toasts.Push(ToastVariant.Error, "git push could not authenticate; check your SSH keys or credentials.", "Push failed");
             else if (result.Outcome == "done") Toasts.Push(ToastVariant.Success, result.Message, "Done");
             return result;
@@ -292,11 +292,12 @@ public sealed partial class WorkbenchWindow
 
     private async Task PushBranchAsync(BranchStatus status)
     {
-        var result = await BranchActionAsync(status, new("push", status.Branch, status.Head), "Push failed");
+        var at = Target();
+        var result = await BranchActionAsync(at, new("push", status.Branch, status.Head), "Push failed");
         if (result?.Outcome != "confirmBase") return;
         // A branch that is its own base is shared: pushing it is asked first and names the branch.
-        if (!await Dialogs.Confirm(this, $"Push {status.Branch}?", result.Message + " Push it to origin anyway?", "Push", "RemotePushConfirm")) return;
-        await BranchActionAsync(status, new("push", status.Branch, status.Head, ConfirmBase: true), "Push failed");
+        if (!await Dialogs.Confirm(this, $"Push {status.Branch}?", result.Message + " Push it to origin anyway?", "Push", "RemotePushConfirm", at.Removed)) return;
+        await BranchActionAsync(at, new("push", status.Branch, status.Head, ConfirmBase: true), "Push failed");
     }
 
     /// <summary>Sync shows the shell-inert integration command to copy; it never force-pushes.</summary>

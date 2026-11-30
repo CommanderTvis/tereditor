@@ -20,6 +20,7 @@ public sealed partial class WorkbenchWindow
     {
         if (!state.Supports(HostProtocol.ChangeWritePath)) return;
         var request = projectRequest;
+        var at = Target();
         // A retargeted branch diff keeps its tab and view, so the comparison is read at the time of the click.
         if (Layout.State.Workspaces.GetValueOrDefault(workspaceRoot)?.Documents.Values.SelectMany(tabs => tabs)
             .FirstOrDefault(tab => tab.Id == tabId) is not { } tab) return;
@@ -30,8 +31,8 @@ public sealed partial class WorkbenchWindow
             // The block's lines are those of the diff this tab drew, so the sides' hashes are trusted only while the
             // host still answers with that diff; the host then refuses if either side moved after this read.
             var (sides, diff) = await Task.Run(async () => (
-                await host.GetDiffSidesAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token),
-                await host.GetDiffAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token)), lifetime.Token);
+                await at.Host.GetDiffSidesAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token),
+                await at.Host.GetDiffAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token)), lifetime.Token);
             if (request != projectRequest || !documents.TryGetValue(key, out var shown)) return;
             if (diff != shown.Text)
             {
@@ -41,20 +42,20 @@ public sealed partial class WorkbenchWindow
                 Toasts.Push(ToastVariant.Info, StaleDiff);
                 return;
             }
-            var receipt = await host.RevertChangeAsync(tab.Path, tab.Scope, tab.Comparison, target, new(sides.OriginalHash, sides.ModifiedHash), lifetime.Token);
+            var receipt = await at.Host.RevertChangeAsync(tab.Path, tab.Scope, tab.Comparison, target, new(sides.OriginalHash, sides.ModifiedHash), lifetime.Token);
             Toasts.Push(ToastVariant.Success,
                 !target.IsFile ? $"Reverted hunk in {name}" : receipt.Trashed is null ? $"Reverted {name}" : $"Moved {name} to the trash",
-                duration: UndoWindow, action: state.Supports(HostProtocol.ChangeWritePath) ? new("Undo", () => _ = UndoAsync(receipt)) : null);
+                duration: UndoWindow, action: state.Supports(HostProtocol.ChangeWritePath) ? new("Undo", () => _ = UndoAsync(at, receipt)) : null);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { ReportChangeFailure(error, target.IsFile ? "Couldn't revert the file" : "Couldn't revert the hunk"); }
         if (request == projectRequest) await RefreshGitAsync(request);
     }
 
-    private async Task UndoAsync(ChangeReceipt receipt)
+    private async Task UndoAsync(ActionTarget at, ChangeReceipt receipt)
     {
         var request = projectRequest;
-        try { await host.UndoChangeAsync(receipt.Id, receipt.After.Hash, lifetime.Token); }
+        try { await at.Host.UndoChangeAsync(receipt.Id, receipt.After.Hash, lifetime.Token); }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { ReportChangeFailure(error, "Couldn't undo the revert"); }
         if (request == projectRequest) await RefreshGitAsync(request);

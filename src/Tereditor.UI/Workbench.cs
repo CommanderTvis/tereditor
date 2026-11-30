@@ -142,6 +142,8 @@ public sealed class Workbench : IDisposable
     public IReadOnlyDictionary<string, int> WorkspaceRevisions => new Dictionary<string, int>(workspaceRevisions);
     public IReadOnlyList<WorkbenchWindow> Windows => windows;
     public bool CanOpenWindows => sessions is not null;
+    /// <summary>How a window gets the session each of its workspaces keeps: the session factory, unless a check composes its own.</summary>
+    internal Func<IProjectServices>? WindowSessions { get => field ?? sessions; init; }
     /// <summary>A further project session of the same host, for looking at a project a window has not opened; the caller disposes it.</summary>
     public IProjectServices? NewSession() => sessions?.Invoke();
     /// <summary>Set while the app quits, so closing windows keep their profile entries for the next launch.</summary>
@@ -172,7 +174,8 @@ public sealed class Workbench : IDisposable
             ProjectionChanged?.Invoke();
             if (!ShuttingDown && windows.Count > 0) Profile.Data.Windows.Remove(window.Slot);
             Profile.Save();
-            if (window.Host is IDisposable session && sessions is not null) session.Dispose();
+            // A window composed around a session its caller owns (no factory) leaves it to the caller.
+            if (sessions is not null) window.DisposeSessions();
             if (windows.Count == 0) Dispose();
         };
         WindowOpened?.Invoke(window);

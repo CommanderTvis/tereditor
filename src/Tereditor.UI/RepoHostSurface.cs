@@ -20,6 +20,9 @@ public sealed partial class WorkbenchWindow
 {
     private sealed class RepoSurface(WorkbenchWindow window) : IRepoHostSurface
     {
+        // The workspace a pull request draft was read in; opening the request acts there, wherever the window is by then.
+        private ActionTarget? drafted;
+
         public RepoBranchStatus? Status => window.branchStatus is { } status ? Map(status) : null;
         public bool IsBusy => window.shipBusy;
         public event Action? Changed;
@@ -29,20 +32,23 @@ public sealed partial class WorkbenchWindow
 
         public async Task<RepoActionResult?> ApplyAsync(RepoAction action, string? failureTitle = null)
         {
-            if (window.branchStatus is not { } status) return null;
-            var result = await window.BranchActionAsync(status, new(action.Kind, action.Branch, action.Head, Method: action.Method, DeleteBranch: action.DeleteBranch), failureTitle);
+            if (window.branchStatus is null) return null;
+            var result = await window.BranchActionAsync(window.Target(), new(action.Kind, action.Branch, action.Head, Method: action.Method, DeleteBranch: action.DeleteBranch), failureTitle);
             return result is null ? null : new(result.Outcome, result.Message);
         }
 
         public async Task<RepoPrDraft> PreviewAsync(CancellationToken cancellationToken)
         {
-            var draft = await Task.Run(async () => await window.host.PreviewPrAsync(cancellationToken), cancellationToken);
+            var at = window.Target();
+            drafted = at;
+            var draft = await Task.Run(async () => await at.Host.PreviewPrAsync(cancellationToken), cancellationToken);
             return new(draft.Title, draft.Body);
         }
 
         public async Task<RepoPrResult> OpenPrAsync(RepoPrRequest request, CancellationToken cancellationToken)
         {
-            var result = await Task.Run(async () => await window.host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft), cancellationToken), cancellationToken);
+            var at = drafted ?? window.Target();
+            var result = await Task.Run(async () => await at.Host.OpenPrAsync(new(request.Title, request.TitleEdited, request.Body, request.Draft), cancellationToken), cancellationToken);
             return new(result.Action, result.Url, result.Number, result.DirtyFiles, result.Problem);
         }
 
@@ -52,7 +58,7 @@ public sealed partial class WorkbenchWindow
             window.Toasts.Push(kind switch { "error" => ToastVariant.Error, "success" => ToastVariant.Success, _ => ToastVariant.Info }, message, title);
 
         public Task<bool> ConfirmAsync(string title, string explanation, string confirmLabel, string automationName) =>
-            Dialogs.Confirm(window, title, explanation, confirmLabel, automationName);
+            Dialogs.Confirm(window, title, explanation, confirmLabel, automationName, window.Target().Removed);
 
         public Task NoticeAsync(string title, string description) => Dialogs.Notice(window, title, description);
         public Task CopyCommandAsync(string command) => window.CopyIntegrateAsync(command);

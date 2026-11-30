@@ -182,6 +182,8 @@ public sealed partial class WorkbenchWindow
         var parent = HostPaths.Parent(file.Path);
         var into = file.IsDirectory ? file.Path : parent;
         var menu = new ContextMenu { Name = "FileNodeActions" };
+        // The menu is built as it opens, so its actions belong to the workspace whose row was asked.
+        var at = Target();
         // Only some rows carry an icon; the menu's shared icon column keeps every label on the same edge.
         void Add(string header, string name, Action action, ActionIcon? icon = null)
         {
@@ -189,17 +191,17 @@ public sealed partial class WorkbenchWindow
             item.Name = name;
             menu.Items.Add(item);
         }
-        Add("New file…", "FileNodeNewFile", () => _ = CreatePathAsync(into, false, expand), ActionIcon.NewFile);
-        Add("New folder…", "FileNodeNewFolder", () => _ = CreatePathAsync(into, true, expand), ActionIcon.NewFolder);
+        Add("New file…", "FileNodeNewFile", () => _ = CreatePathAsync(at, into, false, expand), ActionIcon.NewFile);
+        Add("New folder…", "FileNodeNewFolder", () => _ = CreatePathAsync(at, into, true, expand), ActionIcon.NewFolder);
         menu.Items.Add(new Separator());
         // The file lives on the host's machine, so a remote host has no file manager to show it in.
-        if (!remote) Add(RevealLabel, "FileNodeReveal", () => _ = FileActionAsync(new("reveal", file.Path)));
+        if (!remote) Add(RevealLabel, "FileNodeReveal", () => _ = FileActionAsync(at, new("reveal", file.Path)));
         Add("Copy path", "FileNodeCopyRelativePath", () => _ = CopyTextAsync(file.Path), ActionIcon.CopyPath);
         Add("Copy absolute path", "FileNodeCopyPath", () => _ = CopyTextAsync(Path.Combine(workspaceRoot, file.Path)), ActionIcon.CopyAbsolutePath);
-        Add("Rename…", "FileNodeRename", () => _ = RenamePathAsync(file));
-        Add("Move…", "FileNodeMove", () => _ = TransferPathAsync(file, false));
-        Add("Copy…", "FileNodeCopy", () => _ = TransferPathAsync(file, true));
-        Add(file.IsDirectory ? "Delete folder" : "Delete file", "FileNodeDelete", () => _ = TrashPathAsync(file), ActionIcon.Delete);
+        Add("Rename…", "FileNodeRename", () => _ = RenamePathAsync(at, file));
+        Add("Move…", "FileNodeMove", () => _ = TransferPathAsync(at, file, false));
+        Add("Copy…", "FileNodeCopy", () => _ = TransferPathAsync(at, file, true));
+        Add(file.IsDirectory ? "Delete folder" : "Delete file", "FileNodeDelete", () => _ = TrashPathAsync(at, file), ActionIcon.Delete);
         ProjectFileActions(menu, file);
         var offered = FileActionItems(new(workspaceRoot, file.Path, file.IsDirectory));
         if (offered.Count > 0)
@@ -213,57 +215,56 @@ public sealed partial class WorkbenchWindow
     private static bool PathListed(IReadOnlyList<ProjectFile> entries, string path) => entries.Any(entry =>
         entry.Path == path || HostPaths.IsUnder(entry.Path, path));
 
-    private async Task CreatePathAsync(string folder, bool directory, Action expand)
+    private async Task CreatePathAsync(ActionTarget at, string folder, bool directory, Action expand)
     {
-        var workspace = workspaceRoot;
-        string Target(string name) => HostPaths.Join(folder, name);
+        string Entry(string name) => HostPaths.Join(folder, name);
         // A collapsed folder has not been listed yet; its names are needed to warn about a collision as it is typed.
         if (!folderCache.TryGetValue(folder, out var entries))
         {
-            try { entries = await host.ListFilesAsync(folder, lifetime.Token); }
+            try { entries = await at.Host.ListFilesAsync(folder, lifetime.Token); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { entries = []; }
             catch (Exception error) when (error is not OperationCanceledException) { Report(error); return; }
-            if (workspace != workspaceRoot) return;
+            if (at.Workspace != workspaceRoot) return;
         }
         await Dialogs.PathName(this, directory ? "New folder" : "New file", "", "Create",
-            name => PathListed(entries, Target(name)), async name =>
+            name => PathListed(entries, Entry(name)), async name =>
             {
-                await host.ApplyFileActionAsync(new(directory ? "create-folder" : "create-file", Target(name)), lifetime.Token);
-                if (workspace != workspaceRoot) return;
+                await at.Host.ApplyFileActionAsync(new(directory ? "create-folder" : "create-file", Entry(name)) { WorkspaceRoot = at.Workspace }, lifetime.Token);
+                if (at.Workspace != workspaceRoot) return;
                 expand();
                 await RefreshFilesAsync(projectRequest);
-                if (!directory) await BrowseDocumentAsync(Target(name), true);
-            });
+                if (!directory) await BrowseDocumentAsync(Entry(name), true);
+            }, dismiss: at.Removed);
     }
 
-    private async Task RenamePathAsync(ProjectFile file)
+    private async Task RenamePathAsync(ActionTarget at, ProjectFile file)
     {
         var parent = HostPaths.Parent(file.Path);
-        string Target(string name) => HostPaths.Join(parent, name);
+        string Entry(string name) => HostPaths.Join(parent, name);
+        var siblings = folderCache.GetValueOrDefault(parent) ?? [];
         await Dialogs.PathName(this, "Rename " + Path.GetFileName(file.Path), Path.GetFileName(file.Path), "Rename",
-            name => !string.Equals(Target(name), file.Path, StringComparison.OrdinalIgnoreCase) &&
-                PathListed(folderCache.GetValueOrDefault(parent) ?? [], Target(name)),
+            name => !string.Equals(Entry(name), file.Path, StringComparison.OrdinalIgnoreCase) && PathListed(siblings, Entry(name)),
             async name =>
             {
-                var workspace = workspaceRoot;
-                await host.ApplyFileActionAsync(new("rename", file.Path, Target(name)), lifetime.Token);
-                if (workspace == workspaceRoot) FollowRename(workspace, file.Path, Target(name));
+                await at.Host.ApplyFileActionAsync(new("rename", file.Path, Entry(name)) { WorkspaceRoot = at.Workspace }, lifetime.Token);
+                // The tabs follow in the renamed file's own workspace, shown or not.
+                FollowRename(at.Workspace, file.Path, Entry(name));
                 await RefreshFilesAsync(projectRequest);
-            });
+            }, dismiss: at.Removed);
     }
 
-    private async Task TransferPathAsync(ProjectFile file, bool copy)
+    private async Task TransferPathAsync(ActionTarget at, ProjectFile file, bool copy)
     {
-        var workspace = workspaceRoot;
+        var workspace = at.Workspace;
         var request = projectRequest;
-        static string Target(string path) => HostPaths.Join("", path);
+        static string Entry(string path) => HostPaths.Join("", path);
         await Dialogs.PathName(this, (copy ? "Copy " : "Move ") + Path.GetFileName(file.Path), file.Path, copy ? "Copy" : "Move",
-            path => folderCache.Values.Any(entries => PathListed(entries, Target(path))), async path =>
+            path => folderCache.Values.Any(entries => PathListed(entries, Entry(path))), async path =>
             {
                 if (workspace != workspaceRoot || request != projectRequest) throw new IOException("The workspace changed. Close this dialog and try again.");
-                var target = Target(path);
+                var target = Entry(path);
                 if (!CanTransferPath(file.Path, target)) throw new IOException("Choose a destination outside the source file or folder.");
-                await Task.Run(async () => await host.ApplyFileActionAsync(new(copy ? "copy" : "rename", file.Path, target) { WorkspaceRoot = workspace }, lifetime.Token), lifetime.Token);
+                await Task.Run(async () => await at.Host.ApplyFileActionAsync(new(copy ? "copy" : "rename", file.Path, target) { WorkspaceRoot = workspace }, lifetime.Token), lifetime.Token);
                 if (workspace != workspaceRoot || request != projectRequest) return;
                 if (!copy) FollowRename(workspace, file.Path, target);
                 var parents = new List<string>();
@@ -277,23 +278,23 @@ public sealed partial class WorkbenchWindow
                     foreach (var parent in parents.AsEnumerable().Reverse())
                         if (tree.Rows.FirstOrDefault(entry => entry.Tag is ProjectFile folder && folder.IsDirectory && folder.Path == parent) is { } entry)
                             tree.Expand(entry, true);
-            }, explanation: "Destination path relative to this workspace. Existing files and folders are not replaced.", selectStem: false);
+            }, explanation: "Destination path relative to this workspace. Existing files and folders are not replaced.", selectStem: false, dismiss: at.Removed);
     }
 
-    private async Task TrashPathAsync(ProjectFile file)
+    private async Task TrashPathAsync(ActionTarget at, ProjectFile file)
     {
         var name = Path.GetFileName(file.Path);
         var kind = file.IsDirectory ? "Delete folder" : "Delete file";
         if (!await Dialogs.Confirm(this, $"Delete {name}?",
-            $"{name} moves to the {(OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash")}, where it can be restored.", kind, "FileNodeDeleteConfirm")) return;
-        await FileActionAsync(new("trash", file.Path));
+            $"{name} moves to the {(OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash")}, where it can be restored.", kind, "FileNodeDeleteConfirm", at.Removed)) return;
+        await FileActionAsync(at, new("trash", file.Path));
     }
 
-    private async Task FileActionAsync(FileAction action)
+    private async Task FileActionAsync(ActionTarget at, FileAction action)
     {
         try
         {
-            await host.ApplyFileActionAsync(action, lifetime.Token);
+            await at.Host.ApplyFileActionAsync(action with { WorkspaceRoot = at.Workspace }, lifetime.Token);
             // The local watcher refreshes the tree too; a remote workspace has only this refresh.
             if (action.Kind != "reveal") await RefreshFilesAsync(projectRequest);
         }

@@ -49,8 +49,9 @@ public sealed partial class WorkbenchWindow
     internal async Task<PluginBranchDeleteOutcome> DeleteBranchWithConfirmationAsync(string name)
     {
         if (!WorkspaceMounted) return PluginBranchDeleteOutcome.Refused;
+        var at = Target();
         BranchCatalog catalog;
-        try { catalog = await host.ListBranchesAsync(false, lifetime.Token); }
+        try { catalog = await at.Host.ListBranchesAsync(false, lifetime.Token); }
         catch (Exception error) when (error is not OperationCanceledException) { Report(error); return PluginBranchDeleteOutcome.Failed; }
         var plan = PlanBranchDeletion(name, catalog, git.Worktrees);
         if (plan.Refusal is { } refusal)
@@ -58,14 +59,14 @@ public sealed partial class WorkbenchWindow
             Toasts.Push(ToastVariant.Info, refusal, "Branch not deleted");
             return PluginBranchDeleteOutcome.Refused;
         }
-        if (!await Dialogs.Confirm(this, plan.Title, plan.Text, plan.ConfirmLabel, BranchDeleteConfirmName)) return PluginBranchDeleteOutcome.Cancelled;
-        if (!await GitActionAsync(new("delete-branch", "", name))) { await LoadBranchesAsync(); return PluginBranchDeleteOutcome.Failed; }
+        if (!await Dialogs.Confirm(this, plan.Title, plan.Text, plan.ConfirmLabel, BranchDeleteConfirmName, at.Removed)) return PluginBranchDeleteOutcome.Cancelled;
+        if (!await GitActionAsync(at, new("delete-branch", "", name))) { await LoadBranchesAsync(); return PluginBranchDeleteOutcome.Failed; }
         await LoadBranchesAsync();
         if (plan.Sha.Length > 0)
             Toasts.Push(ToastVariant.Info, $"Deleted branch {name} (was {plan.ShortSha})", duration: TimeSpan.FromSeconds(15), countdown: true,
                 action: ToastAction.Async("Undo", async () =>
                 {
-                    await GitActionAsync(new("create-branch", "", name, plan.Sha));
+                    await GitActionAsync(at, new("create-branch", "", name, plan.Sha));
                     await LoadBranchesAsync();
                 }));
         return PluginBranchDeleteOutcome.Deleted;

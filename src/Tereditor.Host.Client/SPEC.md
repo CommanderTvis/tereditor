@@ -65,6 +65,7 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
   long waits, because an interactive client is waiting.
 - The project adapter remembers the root it opened last and sends it with each
   call, so the host needs no per-client session and a reconnect resumes silently.
+  A window uses one adapter per workspace, so that root is fixed; the adapters share one connection.
 - `HostConnection` is one client's identity towards a host; the composition root shares one between the
   state proxy and every window's project proxy. A mutation (`ReplayHeaders.IsReplayable`) carries that
   identity, a request id and the connection's unresolved ids. When its call ends `Unavailable`, the

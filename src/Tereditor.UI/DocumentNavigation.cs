@@ -66,17 +66,18 @@ public sealed partial class WorkbenchWindow
     private async Task SearchWorkspaceAsync()
     {
         if (OwnedWindows.Any(window => Equals(window.Tag, "SearchDialog"))) return;
-        var request = projectRequest; var workspace = workspaceRoot;
+        var request = projectRequest; var at = Target();
         var dialog = new Panels.SearchDialog(async (query, token) =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-            return await Task.Run(async () => await host.SearchAsync(query, linked.Token), linked.Token);
+            return await Task.Run(async () => await at.Host.SearchAsync(query, linked.Token), linked.Token);
         }, !FileIconsHidden);
         var undim = Dim();
         Host.Abstractions.SearchHit? hit;
+        using var dismissal = at.Removed.Register(dialog.Window.Close);
         try { hit = await dialog.ShowAsync(this); }
         finally { undim(); }
-        if (hit is null || request != projectRequest || workspace != workspaceRoot) return;
+        if (hit is null || request != projectRequest || at.Workspace != workspaceRoot) return;
         await OpenDocumentAsync(hit.Path, true, line: hit.Line);
     }
 

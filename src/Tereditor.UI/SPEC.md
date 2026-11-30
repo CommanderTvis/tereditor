@@ -135,11 +135,26 @@ headless on a loaded development machine on 2026-10-22, 12 switches per row, tim
 Ranges span two runs. The first-frame time includes a full software render of the headless window, about
 30 ms when idle, so on this machine it is noise beyond the removed loading frame.
 
+## Workspace sessions
+
+A window keeps one project session per workspace (`WorkspaceSessions`). A switch opens its target on a
+session that no workspace owns yet, and the window moves to it in the same synchronous step that changes the
+shown workspace. A session is never pointed at another folder afterwards, so a call made on it late reaches
+the checkout it was prepared for. Sessions live until the window closes, because editors, panels and toasts
+keep theirs. A removed workspace's session is not reused.
+
+An action that waits for the user captures its target when it starts: the workspace, its session and a
+token canceled when the workspace is removed. File dialogs and menus, Changes row menus, branch deletion and
+its Undo, push confirmation, revert and its Undo, drops, the search dialog and the pull request calls use
+it. A dialog still open when its workspace is removed closes, changes nothing and says "<name> was removed.
+Its open dialog was closed." The host also refuses path actions, reverts and undo in a workspace whose
+folder is gone. A window composed without a session factory (some checks) keeps a single session.
+
 ## Windows
 
 Every window comes from the same app-owned services; there is no second process and no daemon. New window (header
 menu, Mod+Shift+N) opens another window at the source window's Project Home with a fresh frame and the
-source's size. Each window is its own terminal client and its own project session, while windows share
+source's size. Each window is its own terminal client with its own project sessions, while windows share
 host state, the terminal host and the profile. Closing a window while others remain forgets its profile
 entry; quitting keeps every entry so the next launch restores the same set.
 Closing the last window, or quitting, while any agent terminal is in the middle of a turn asks first

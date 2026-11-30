@@ -57,10 +57,12 @@ internal static partial class ThreadingRaces
         RaceCase[] screens =
         [
             new("superseded-switch-holds-gate", SupersededSwitch),
-            new("switch-during-workspace-creation", SwitchDuringCreation),
-            new("trash-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeDelete")),
-            new("rename-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeRename")),
-            new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")),
+            new("switch-during-workspace-creation", SwitchDuringCreation) { Fixed = true },
+            new("trash-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeDelete")) { Fixed = true },
+            new("rename-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeRename")) { Fixed = true },
+            new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")) { Fixed = true },
+            new("dialog-after-switch", DialogAfterSwitch) { Fixed = true },
+            new("stage-after-switch", StageAfterSwitch) { Fixed = true },
             new("stale-watcher-reload", StaleWatcherReload),
             new("stale-diff-refresh", StaleDiffRefresh),
             new("stale-channel-snapshot", StaleChannelSnapshot) { Fixed = true },

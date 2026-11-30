@@ -112,8 +112,10 @@ public static class Dialogs
     /// cannot be confirmed; the dialog stays open while <paramref name="submit"/> runs and shows its failure.
     /// </summary>
     public static async Task PathName(Window owner, string title, string initial, string confirmLabel,
-        Func<string, bool> exists, Func<string, Task> submit, string? explanation = null, bool selectStem = true, bool pathLike = true)
+        Func<string, bool> exists, Func<string, Task> submit, string? explanation = null, bool selectStem = true, bool pathLike = true,
+        CancellationToken dismiss = default)
     {
+        if (dismiss.IsCancellationRequested) return;
         var window = Create(title, 520);
         if (explanation is not null)
         {
@@ -161,6 +163,7 @@ public static class Dialogs
             input.SelectionStart = 0;
             input.SelectionEnd = selectStem && dot > 0 ? dot : initial.Length;
         };
+        using var dismissal = dismiss.Register(window.Close);
         await window.ShowDialog(owner);
     }
 
@@ -176,6 +179,7 @@ public static class Dialogs
     public static async Task<bool> Confirm(Window owner, string title, string explanation, string confirmLabel = "Remove worktree", string? confirmName = null,
         CancellationToken dismiss = default)
     {
+        if (dismiss.IsCancellationRequested) return false;
         var window = Create(title, 520);
         window.FindControl<StackPanel>("DialogFields")!.IsVisible = false;
         var text = window.FindControl<TextBlock>("DialogExplanation")!;

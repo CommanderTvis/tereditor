@@ -98,9 +98,14 @@ internal sealed class E2eWorkspace : IDisposable
         Host = new(firstAdapter);
         Terminals = terminals ?? new();
         var first = true;
+        // As the app does, every further session of this client shares one connection.
+        var connection = new HostConnection();
+        RemoteProjectAdapter Adapter() { var adapter = new RemoteProjectAdapter(endpoint, token, connection); lock (remoteSessions) remoteSessions.Add(adapter); return adapter; }
         Workbench = new(profile, new SharedState(service, profile.Data.Preferences), Terminals.Factory, true,
-            () => { if (!first) { var adapter = new RemoteProjectAdapter(endpoint, token); lock (remoteSessions) remoteSessions.Add(adapter); return new E2eHost(adapter); } first = false; return Host; }, remotePlugins, Terminals.Catalog, uiPlugins)
+            () => { if (!first) return new E2eHost(Adapter()); first = false; return Host; }, remotePlugins, Terminals.Catalog, uiPlugins)
         {
+            // A workspace's own session obeys the rules a check sets on Host.
+            WindowSessions = () => new E2eHost(Adapter(), Host),
             Endpoint = endpoint.ToString(),
             Compact = compact,
             Touch = touch,
@@ -161,7 +166,8 @@ internal sealed class E2eWorkspace : IDisposable
         var allowsExternalFile = (Func<string, string, bool>)pluginRuntime.AllowsExternalFile;
         // The app's embedded host is reached through its local adapter, which keeps Core off the dispatcher; checks of that opt in.
         IProjectServices Services() => embedded ? new LocalProjectAdapter(new ProjectServices(root, State, allowsExternalFile, pluginRuntime.RepoHostFor, isReadOnlyExternalFile: pluginRuntime.IsReadOnlyExternalFile)) : new ProjectServices(root, State, allowsExternalFile, pluginRuntime.RepoHostFor, isReadOnlyExternalFile: pluginRuntime.IsReadOnlyExternalFile);
-        Host = new(wrap?.Invoke(Services()) ?? Services());
+        IProjectServices Ruled() => wrap?.Invoke(Services()) ?? Services();
+        Host = new(Ruled());
         prepare?.Invoke(Host);
         ownsTerminals = terminals is null;
         Terminals = terminals ?? hosted ?? E2eTerminals.ForProfile(profile.DirectoryPath);
@@ -172,6 +178,8 @@ internal sealed class E2eWorkspace : IDisposable
             () => { if (!first) return new E2eHost(Services()); first = false; return Host; },
             plugins?.Invoke(new LocalPluginAdapter(pluginRuntime)) ?? new LocalPluginAdapter(pluginRuntime), Terminals.Catalog, uiPlugins)
         {
+            // A workspace's own session is wrapped as the first is and obeys the rules a check sets on Host.
+            WindowSessions = () => new E2eHost(Ruled(), Host),
             Listener = serving ? new HostListener(root, State, Terminals.HostService, pluginRuntime) : null,
             // As the host's seam: an external plugin's UI half opens on the in-process host only when a check asks for it.
             IsolatedPlugins = isolation is null ? null : async (entry, client, ended, token) =>
@@ -531,36 +539,41 @@ internal sealed class E2eWorkspace : IDisposable
     }
 }
 
-internal sealed class E2eHost(IProjectServices inner) : IProjectServices
+/// <summary>
+/// A project session with the rules a check sets. The sessions a window opens for its workspaces take <paramref name="shared"/>,
+/// so a rule set on the first session holds on all of them.
+/// </summary>
+internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : IProjectServices
 {
+    private E2eHost Rules => shared ?? this;
     /// <summary>A slow status read: every branch status waits this long first.</summary>
     internal TimeSpan StatusDelay { get; set; }
     /// <summary>When set, every branch status read answers this (checks drive the Remote block's content variants with it).</summary>
     internal Func<BranchStatus?, BranchStatus?>? StatusMap { get; set; }
     public async ValueTask<BranchStatus?> GetBranchStatusAsync(bool fresh, CancellationToken cancellationToken = default)
     {
-        if (StatusDelay > TimeSpan.Zero) await Task.Delay(StatusDelay, cancellationToken);
+        if (Rules.StatusDelay > TimeSpan.Zero) await Task.Delay(Rules.StatusDelay, cancellationToken);
         var status = await inner.GetBranchStatusAsync(fresh, cancellationToken);
-        if (StatusMap is not null) status = StatusMap(status);
-        return status is null || Review is null ? status : status with { Review = Review(status.Review) };
+        if (Rules.StatusMap is not null) status = Rules.StatusMap(status);
+        return status is null || Rules.Review is null ? status : status with { Review = Rules.Review(status.Review) };
     }
     public ValueTask<BranchActionResult> ApplyBranchActionAsync(BranchAction action, CancellationToken cancellationToken = default) => inner.ApplyBranchActionAsync(action, cancellationToken);
     internal Func<LanguageRequest, LanguageResult?>? LanguageReply { get; set; }
     public ValueTask<LanguageResult> LanguageAsync(LanguageRequest request, CancellationToken cancellationToken = default) =>
-        LanguageReply?.Invoke(request) is { } result ? ValueTask.FromResult(result) : inner.LanguageAsync(request, cancellationToken);
+        Rules.LanguageReply?.Invoke(request) is { } result ? ValueTask.FromResult(result) : inner.LanguageAsync(request, cancellationToken);
     internal Func<LanguageTermsRequest, LanguageTermsResult?>? TermsReply { get; set; }
     /// <summary>Awaited before every terms read answers, so a check can hold a read open or let it fail.</summary>
     internal Func<LanguageTermsRequest, CancellationToken, Task>? TermsBefore { get; set; }
     public async ValueTask<LanguageTermsResult> LanguageTermsAsync(LanguageTermsRequest request, CancellationToken cancellationToken = default)
     {
-        if (TermsBefore is { } before) await before(request, cancellationToken);
-        return TermsReply?.Invoke(request) is { } result ? result : await inner.LanguageTermsAsync(request, cancellationToken);
+        if (Rules.TermsBefore is { } before) await before(request, cancellationToken);
+        return Rules.TermsReply?.Invoke(request) is { } result ? result : await inner.LanguageTermsAsync(request, cancellationToken);
     }
     private TaskCompletionSource? watchGate;
     internal TaskCompletionSource HoldWatch() => watchGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public async IAsyncEnumerable<WorkspaceFileChanges> WatchFilesAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var gate = watchGate; watchGate = null;
+        var gate = Rules.watchGate; Rules.watchGate = null;
         if (gate is not null) await gate.Task.WaitAsync(cancellationToken);
         await foreach (var changes in inner.WatchFilesAsync(cancellationToken)) yield return changes;
     }
@@ -573,12 +586,12 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     internal TaskCompletionSource Hold(string path)
     {
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        gates.Add(path, gate); return gate;
+        Rules.gates.Add(path, gate); return gate;
     }
     public async ValueTask<FileDocument> ReadFileAsync(string path, CancellationToken ct = default)
     {
-        Reads[path] = Reads.GetValueOrDefault(path) + 1;
-        gates.Remove(path, out var gate);
+        Rules.Reads[path] = Rules.Reads.GetValueOrDefault(path) + 1;
+        Rules.gates.Remove(path, out var gate);
         var document = await inner.ReadFileAsync(path, ct);
         if (gate is not null) await gate.Task.WaitAsync(ct);
         return document;
@@ -588,7 +601,7 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     public ValueTask SaveFileAsync(FileSaveRequest request, CancellationToken ct = default) => inner.SaveFileAsync(request, ct);
     public async ValueTask<WorkspaceInfo> OpenProjectAsync(string path, CancellationToken ct = default)
     {
-        var gate = openGate; openGate = null;
+        var gate = Rules.openGate; Rules.openGate = null;
         var workspace = await inner.OpenProjectAsync(path, ct);
         if (gate is not null) await gate.Task.WaitAsync(ct);
         return workspace;
@@ -597,7 +610,7 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     /// <summary>While set, listing specs fails with this error.</summary>
     internal Exception? SpecsFailure { get; set; }
     public ValueTask<IReadOnlyList<SpecDocument>> ListSpecsAsync(CancellationToken ct = default) =>
-        SpecsFailure is { } failure ? ValueTask.FromException<IReadOnlyList<SpecDocument>>(failure) : inner.ListSpecsAsync(ct);
+        Rules.SpecsFailure is { } failure ? ValueTask.FromException<IReadOnlyList<SpecDocument>>(failure) : inner.ListSpecsAsync(ct);
     public ValueTask<SpecGraph> GetSpecGraphAsync(CancellationToken ct = default) => inner.GetSpecGraphAsync(ct);
     public ValueTask<bool> HasDurableSpecsAsync(CancellationToken ct = default) => inner.HasDurableSpecsAsync(ct);
     public ValueTask<ProjectPathKind> InspectProjectPathAsync(string path, CancellationToken ct = default) => inner.InspectProjectPathAsync(path, ct);
@@ -610,10 +623,10 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     internal List<string> FindHeld { get; } = [];
     public async ValueTask<SearchHits> FindFilesAsync(string query, CancellationToken ct = default)
     {
-        if (FindGate?.Invoke(query) is not { } gate) return await inner.FindFilesAsync(query, ct);
+        if (Rules.FindGate?.Invoke(query) is not { } gate) return await inner.FindFilesAsync(query, ct);
         // A held query ignores cancellation, so a superseded one still answers late, as a slow remote host would.
         var found = await inner.FindFilesAsync(query, CancellationToken.None);
-        lock (FindHeld) FindHeld.Add(query);
+        lock (Rules.FindHeld) Rules.FindHeld.Add(query);
         await gate;
         return found;
     }
@@ -623,10 +636,10 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     public ValueTask<string> CloneProjectAsync(string url, string parentPath, string name, int? depth = null, CancellationToken ct = default) => inner.CloneProjectAsync(url, parentPath, name, depth, ct);
     public async ValueTask<GitSnapshot> GetGitAsync(string comparison = "", CancellationToken ct = default, string scope = "all")
     {
-        var gate = gitGate;
+        var gate = Rules.gitGate;
         var snapshot = await inner.GetGitAsync(comparison, ct, scope);
         if (gate is not null) await gate.Task.WaitAsync(ct);
-        if (ReferenceEquals(gitGate, gate)) gitGate = null;
+        if (ReferenceEquals(Rules.gitGate, gate)) Rules.gitGate = null;
         return snapshot;
     }
     public ValueTask<string> GetDiffAsync(string path, string scope, string comparison = "", CancellationToken ct = default) => inner.GetDiffAsync(path, scope, comparison, ct);
@@ -636,7 +649,7 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     internal Action? BeforeRevert { get; set; }
     public ValueTask<ChangeReceipt> RevertChangeAsync(string path, string scope, string comparison, RevertTarget target, ChangeExpectation expect, CancellationToken ct = default)
     {
-        BeforeRevert?.Invoke();
+        Rules.BeforeRevert?.Invoke();
         return inner.RevertChangeAsync(path, scope, comparison, target, expect, ct);
     }
     public ValueTask<ChangeReceipt> UndoChangeAsync(string receiptId, string? expectModifiedHash, CancellationToken ct = default) => inner.UndoChangeAsync(receiptId, expectModifiedHash, ct);
@@ -650,12 +663,12 @@ internal sealed class E2eHost(IProjectServices inner) : IProjectServices
     }
     private async Task WaitForActionAsync(CancellationToken ct)
     {
-        var gate = actionGate; actionGate = null;
+        var gate = Rules.actionGate; Rules.actionGate = null;
         if (gate is not null)
         {
-            GitActionPending = true;
+            Rules.GitActionPending = true;
             try { await gate.Task.WaitAsync(ct); }
-            finally { GitActionPending = false; }
+            finally { Rules.GitActionPending = false; }
         }
     }
     public ValueTask<BranchCatalog> ListBranchesAsync(bool fetchDefault, CancellationToken ct = default) => inner.ListBranchesAsync(fetchDefault, ct);

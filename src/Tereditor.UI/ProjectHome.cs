@@ -392,15 +392,16 @@ public sealed partial class WorkbenchWindow
         {
             var request = projectRequest;
             var project = projectRoot;
+            var shown = host;
             BranchCatalog catalog;
             bool hasGit;
             try
             {
                 hasGit = !gitLoading && gitError is null ? git.IsRepository
-                    : (await Task.Run(async () => await host.GetGitAsync("", lifetime.Token), lifetime.Token)).IsRepository;
+                    : (await Task.Run(async () => await shown.GetGitAsync("", lifetime.Token), lifetime.Token)).IsRepository;
                 if (request != projectRequest) return;
                 catalog = hasGit
-                    ? await Task.Run(async () => await host.ListBranchesAsync(false, lifetime.Token), lifetime.Token)
+                    ? await Task.Run(async () => await shown.ListBranchesAsync(false, lifetime.Token), lifetime.Token)
                     : new([], [], "");
             }
             catch (Exception error) when (error is not OperationCanceledException)
@@ -415,7 +416,7 @@ public sealed partial class WorkbenchWindow
             {
                 try
                 {
-                    if (picked == project) return await host.ListBranchesAsync(false, lifetime.Token);
+                    if (picked == project) return await shown.ListBranchesAsync(false, lifetime.Token);
                     probe ??= workbench.NewSession();
                     if (probe is null) return null;
                     await probe.OpenProjectAsync(picked, lifetime.Token);
@@ -427,7 +428,7 @@ public sealed partial class WorkbenchWindow
                     return null;
                 }
             };
-            if (hasGit) _ = PrefetchDefaultAsync(dialog, project);
+            if (hasGit) _ = PrefetchDefaultAsync(shown, dialog, project);
             var choice = await dialog.ShowAsync(this);
             if (choice is null || request != projectRequest) return;
             if (choice.Project != project)
@@ -474,11 +475,11 @@ public sealed partial class WorkbenchWindow
         Console.Error.WriteLine(error);
     }
 
-    private async Task PrefetchDefaultAsync(NewWorkspaceDialog dialog, string project)
+    private async Task PrefetchDefaultAsync(IProjectServices shown, NewWorkspaceDialog dialog, string project)
     {
         try
         {
-            var fresh = await host.ListBranchesAsync(true, lifetime.Token);
+            var fresh = await shown.ListBranchesAsync(true, lifetime.Token);
             if (dialog.Window.IsVisible) dialog.Update(fresh, project);
         }
         catch (Exception error) when (error is not OperationCanceledException) { Console.Error.WriteLine(error.Message); }
@@ -489,7 +490,10 @@ public sealed partial class WorkbenchWindow
         gitRefresh?.Cancel();
         try
         {
-            git = await host.ApplyGitActionAsync(new("create-worktree", choice.Path, choice.Branch, choice.Base), lifetime.Token);
+            var request = projectRequest;
+            var snapshot = await host.ApplyGitActionAsync(new("create-worktree", choice.Path, choice.Branch, choice.Base), lifetime.Token);
+            // The snapshot describes the project the creation started in; a window that moved on meanwhile keeps its own.
+            if (request == projectRequest) git = snapshot;
             removedWorkspaces.Remove(choice.Path);
             if (choice.Base.Length > 0 && choice.Base != "HEAD") profile.Data.GitSelections[choice.Path] = new(choice.Base, "All changes", null);
             if (choice.Name is { } name) await state.ChangeAsync(HostStateChange.Label(choice.Path, name));

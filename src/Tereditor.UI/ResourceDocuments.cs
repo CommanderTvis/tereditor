@@ -85,13 +85,18 @@ public sealed partial class WorkbenchWindow
     private static ContentMetadata? Described(FileDocument document) => document.Info ??
         (document.ImageData is { } data ? new("", data.Length, false, ResourceRegistry.InferredMime(document.Path) ?? "image/png") : null);
 
-    private ResourceContent FileContent(FileDocument document) => ResourceContent.Of(Described(document), document.Text,
-        token => document.ImageData is { } data ? Task.FromResult(data) : ReadBytesAsync(document.Path, null, document.Info?.Sha256, token));
-
-    // The hash is the identity: bytes that moved since the metadata was read are not what the view describes.
-    private async Task<byte[]> ReadBytesAsync(string path, string? revision, string? hash, CancellationToken token)
+    private ResourceContent FileContent(FileDocument document)
     {
-        var content = await Task.Run(async () => await host.ReadContentBytesAsync(path, revision, token), token);
+        var session = host;
+        return ResourceContent.Of(Described(document), document.Text,
+            token => document.ImageData is { } data ? Task.FromResult(data) : ReadBytesAsync(session, document.Path, null, document.Info?.Sha256, token));
+    }
+
+    // The hash is the identity: bytes that moved since the metadata was read are not what the view describes. The session is
+    // the one of the workspace the content was described in, however late the viewer asks for the bytes.
+    private static async Task<byte[]> ReadBytesAsync(IProjectServices session, string path, string? revision, string? hash, CancellationToken token)
+    {
+        var content = await Task.Run(async () => await session.ReadContentBytesAsync(path, revision, token), token);
         return string.IsNullOrEmpty(hash) || content.Info.Sha256 == hash ? content.Data : throw new IOException("The file changed since it was opened.");
     }
 
@@ -123,7 +128,7 @@ public sealed partial class WorkbenchWindow
             {
                 if (documentContent.GetValueOrDefault(key) is ResourcePane pane)
                     pane.Reload(view.Resource, ResourceContent.Of(Described(document), code.Editor.Text,
-                        token => ReadBytesAsync(document.Path, null, document.Info?.Sha256, token)), code);
+                        token => ReadBytesAsync(sessions.For(view.Resource.Workspace), document.Path, null, document.Info?.Sha256, token)), code);
             };
         }
         return code;

@@ -137,7 +137,7 @@ public sealed partial class WorkbenchWindow
 
     private async Task FetchBranchesAsync()
     {
-        await GitActionAsync(new("fetch"));
+        await GitActionAsync(Target(), new("fetch"));
         await LoadBranchesAsync();
     }
 }

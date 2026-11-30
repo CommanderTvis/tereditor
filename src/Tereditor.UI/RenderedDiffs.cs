@@ -59,8 +59,11 @@ public sealed partial class WorkbenchWindow
                 return content;
             }))];
 
-    private ResourceContent DiffSide(string path, ContentMetadata? info, string text, string? revision) =>
-        ResourceContent.Of(info, text, token => ReadBytesAsync(path, revision, info?.Sha256, token));
+    private ResourceContent DiffSide(string path, ContentMetadata? info, string text, string? revision)
+    {
+        var session = host;
+        return ResourceContent.Of(info, text, token => ReadBytesAsync(session, path, revision, info?.Sha256, token));
+    }
 
     private static string SidesIdentity(DiffSides sides) => sides.OriginalInfo?.Sha256 + ":" + sides.ModifiedInfo?.Sha256;
 

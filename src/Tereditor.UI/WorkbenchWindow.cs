@@ -23,7 +23,10 @@ namespace Tereditor.UI;
 
 public sealed partial class WorkbenchWindow : Window, IDialogOwner
 {
-    private readonly IProjectServices host;
+    private readonly WorkspaceSessions sessions;
+    // The shown workspace's own session. It changes with workspaceRoot, in the same synchronous step; what a user prepares for
+    // a workspace and confirms later keeps its ActionTarget instead of reading this again.
+    private IProjectServices host => sessions.Current;
     private readonly Workbench workbench;
     private readonly ProfileStore profile;
     private readonly WindowProfile slot;
@@ -66,6 +69,11 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     public Workbench Workbench => workbench;
     public WindowProfile Slot => slot;
     internal IProjectServices Host => host;
+    internal void DisposeSessions() => sessions.Dispose();
+
+    // Where an action goes, fixed when the user starts it: the workspace, that workspace's session and its removal.
+    private readonly record struct ActionTarget(string Workspace, IProjectServices Host, CancellationToken Removed);
+    private ActionTarget Target() => new(workspaceRoot, host, sessions.Removal(workspaceRoot));
 
     /// <summary>
     /// A standalone window with its own workbench over the profile's local host state; it restores the profile's first
@@ -96,7 +104,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     {
         StartupPhases.Mark("window-constructor-entered");
         unified = UnifiedChrome.Enabled && !workbench.Compact;
-        this.workbench = workbench; this.host = host; this.slot = slot; profile = workbench.Profile; state = workbench.State;
+        this.workbench = workbench; sessions = new(host, workbench.WindowSessions); this.slot = slot; profile = workbench.Profile; state = workbench.State;
         initialRoot = rootPath; remote = workbench.Remote; terminals = workbench.Terminals;
         FontSize = Ui.FontSize;
         AvaloniaXamlLoader.Load(this);
@@ -466,6 +474,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         timeline?.Mark("requested");
         try { await projectGate.WaitAsync(lifetime.Token); }
         catch (OperationCanceledException) { return; }
+        // The target opens on a session of its own: the shown workspace's session is never pointed elsewhere.
+        IProjectServices? prepared = null;
         try
         {
             if (request != projectRequest) return;
@@ -478,20 +488,23 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
                 if (request != projectRequest || lifetime.IsCancellationRequested) return;
                 timeline?.Mark("frame");
             }
-            var workspace = await host.OpenProjectAsync(path, lifetime.Token);
+            prepared = sessions.Prepare();
+            var workspace = await prepared.OpenProjectAsync(path, lifetime.Token);
             timeline?.Mark("host-open");
             if (request != projectRequest) return;
             // A workspace removed while this open was in flight is not entered again.
             if (!home && workspace.RootPath != workspace.ProjectRoot && removedWorkspaces.Contains(workspace.RootPath)) home = true;
             if (home && workspace.RootPath != workspace.ProjectRoot)
             {
-                workspace = await host.OpenProjectAsync(workspace.ProjectRoot, lifetime.Token);
+                workspace = await prepared.OpenProjectAsync(workspace.ProjectRoot, lifetime.Token);
                 if (request != projectRequest) return;
             }
             // A workspace of another project opens that project, whichever row or tab asked for it.
             project |= workspace.ProjectRoot != projectRoot;
             // Workspaces of one project share its worktrees, so the rail and its list survive the switch.
             var sameProject = previous is not null && workspace.ProjectRoot == projectRoot;
+            sessions.Enter(workspace.RootPath, prepared);
+            prepared = null;
             workspaceRoot = workspace.RootPath;
             if (project && projectRoot != workspace.ProjectRoot) selectionHistory.Clear();
             else if (previous is not null) { selectionHistory.Remove(previous); selectionHistory.Add(previous); }
@@ -597,6 +610,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
                 // A switch that failed or was refused after making the panes inert must not leave the Code Intelligence pane unclickable and unscrollable.
                 if (toolContent.GetValueOrDefault("lsp") is { IsHitTestVisible: false } inert) inert.IsHitTestVisible = true;
             }
+            if (prepared is not null) sessions.Discard(prepared);
             projectGate.Release();
         }
         if (request == projectRequest && WorkspaceMounted)

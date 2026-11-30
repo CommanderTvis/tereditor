@@ -37,6 +37,8 @@ public sealed partial class WorkbenchWindow
     private void DropWorkspaceState(string path)
     {
         removedWorkspaces.Add(path);
+        // Closes the dialogs that were waiting to act on it.
+        sessions.Remove(path);
         selectionHistory.Remove(path);
         if (profile.Data.GitSelections.Remove(path) | profile.Data.FilesTrees.Remove(path)) SaveProfile();
         Layout.DropWorkspace(path);
@@ -187,15 +189,19 @@ public sealed partial class WorkbenchWindow
         var gone = previous.Workspaces.Where(workspace => !paths.Contains(workspace.Path)).ToArray();
         var shown = WorkspaceMounted && !atHome && gone.Any(workspace => workspace.Path == workspaceRoot);
         var name = shown ? previous.WorkspaceLabels.GetValueOrDefault(workspaceRoot) ?? DirectoryName(workspaceRoot) : "";
-        foreach (var workspace in gone) DropWorkspaceState(workspace.Path);
-        Layout.PruneWorkspaces(paths);
-        if (shown)
+        string? closedFor = null;
+        foreach (var workspace in gone)
         {
-            _ = OpenProjectHomeAsync(projectRoot);
-            ShowNotification($"{name} was removed.");
+            var dialogs = DialogWindow.On(this).Count;
+            DropWorkspaceState(workspace.Path);
+            if (DialogWindow.On(this).Count < dialogs) closedFor ??= previous.WorkspaceLabels.GetValueOrDefault(workspace.Path) ?? DirectoryName(workspace.Path);
         }
+        Layout.PruneWorkspaces(paths);
+        if (shown) _ = OpenProjectHomeAsync(projectRoot);
         else if (WorkspaceMounted && !previous.WorkspacesOf(projectRoot).Select(workspace => workspace.Path)
             .SequenceEqual(next.WorkspacesOf(projectRoot).Select(workspace => workspace.Path))) RefreshGitAfterLoad();
+        if (closedFor is not null) ShowNotification($"{closedFor} was removed. Its open dialog was closed.");
+        else if (shown) ShowNotification($"{name} was removed.");
     }
 
     /// <summary>

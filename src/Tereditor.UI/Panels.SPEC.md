@@ -306,6 +306,8 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
   shows a later rejection beside the input. A created file opens as a kept tab and a created child expands
   its folder. Delete asks first, then moves the entry to the OS trash. Every action is
   `IProjectServices.ApplyFileActionAsync`; the tree re-lists after it, and the local watcher does too.
+  An action goes to the workspace whose row was asked, even if the window switches while its dialog is open;
+  removing that workspace closes the dialog ([UI spec](SPEC.md), Workspace sessions).
 - Move and Copy take a destination path relative to the current workspace in the same name dialog, with
   the complete path selected. They support files and whole folders without interpreting a remote host's
   path as a client-local folder. Canceling before confirmation changes nothing. Existing destinations are

@@ -30,6 +30,7 @@ internal sealed class ResourcePane : Grid, IDisposable
     private ResourceContent content;
     private readonly string tabId;
     private bool disposed;
+    internal string Workspace => resource.Workspace;
 
     internal ResourcePane(IReadOnlyList<ResourceRenderer> candidates, ResourceDescriptor resource, string tabId, ResourceContent content,
         Func<TabView> read, Action<TabView> write, string? readOnlyNotice = null)

@@ -80,7 +80,7 @@ public sealed partial class WorkbenchWindow
             var files = e.DataTransfer.TryGetFiles()?.ToArray() ?? [];
             var copy = e.KeyModifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Alt : KeyModifiers.Control);
             e.Handled = true;
-            var workspace = workspaceRoot; var request = projectRequest;
+            var workspace = workspaceRoot; var request = projectRequest; var at = Target();
             if (!WorkspaceMounted || switchingWorkspace || progress.Busy) return;
             try
             {
@@ -89,13 +89,13 @@ public sealed partial class WorkbenchWindow
                     if (source is not null)
                     {
                         if (!ReferenceEquals(source.Owner, workbench) || source.Root != workspace || !CanDropPath(source.Path, folder)) return;
-                        await Task.Run(async () => await host.ApplyFileActionAsync(new(copy ? "copy" : "rename", source.Path, Path.Combine(folder, Path.GetFileName(source.Path))) { WorkspaceRoot = workspace }, token), token);
+                        await Task.Run(async () => await at.Host.ApplyFileActionAsync(new(copy ? "copy" : "rename", source.Path, Path.Combine(folder, Path.GetFileName(source.Path))) { WorkspaceRoot = workspace }, token), token);
                     }
                     else if (files.Length > 0)
                     {
                         var entries = await ReadDroppedFilesAsync(files, token);
                         if (workspace != workspaceRoot || request != projectRequest) return;
-                        await Task.Run(async () => await host.ImportFilesAsync(new(workspace, folder, entries), token), token);
+                        await Task.Run(async () => await at.Host.ImportFilesAsync(new(workspace, folder, entries), token), token);
                     }
                 });
                 if (workspace != workspaceRoot || request != projectRequest) return;

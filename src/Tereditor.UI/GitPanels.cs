@@ -351,13 +351,16 @@ public sealed partial class WorkbenchWindow
         actions.Classes.Add("change-actions");
         AutomationProperties.SetName(actions, "Actions for " + change.Path);
         button.ContextMenu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedRight, PlacementTarget = actions };
+        // A row can outlive a workspace switch, so the menu's actions take the workspace shown as it opens.
+        ActionTarget? opened = null;
+        button.ContextMenu.Opening += (_, _) => opened = Target();
         button.ContextMenu.Items.Add(Ui.Menu("View", () => OpenChanges(change)));
         button.ContextMenu.Items.Add(Ui.Menu("Open as tab", () => _ = OpenDiffAsync(change)));
         button.ContextMenu.Items.Add(Ui.Menu("Jump to file", () => _ = BrowseDocumentAsync(change.Path, true)));
         button.ContextMenu.Items.Add(Ui.IconMenu("Copy path", () => _ = CopyChangePathAsync(change.Path), ActionIcon.CopyPath));
         var canStage = selectedCommit is null && (comparison.Length == 0 || changeScope is "Uncommitted" or "Staged");
-        button.ContextMenu.Items.Add(Ui.Menu("Stage file", () => _ = GitActionAsync(new("stage", change.Path)), canStage && change.WorktreeStatus != " "));
-        button.ContextMenu.Items.Add(Ui.Menu("Unstage file", () => _ = GitActionAsync(new("unstage", change.Path)), canStage && change.IndexStatus is not (" " or "?")));
+        button.ContextMenu.Items.Add(Ui.Menu("Stage file", () => _ = GitActionAsync(opened ?? Target(), new("stage", change.Path)), canStage && change.WorktreeStatus != " "));
+        button.ContextMenu.Items.Add(Ui.Menu("Unstage file", () => _ = GitActionAsync(opened ?? Target(), new("unstage", change.Path)), canStage && change.IndexStatus is not (" " or "?")));
         if (CanExcludeTereditor(change))
         {
             button.ContextMenu.Items.Add(new Separator());
@@ -447,15 +450,18 @@ public sealed partial class WorkbenchWindow
         catch (Exception error) when (error is not OperationCanceledException) { Report(error); }
     }
 
-    /// <summary>Applies a Git action and refreshes the panels; false when it failed (already reported) or the project changed meanwhile.</summary>
-    private async Task<bool> GitActionAsync(GitAction action, string? failure = null)
+    /// <summary>
+    /// Applies a Git action in the workspace it was prepared for and refreshes the panels; false when it failed (already
+    /// reported) or that workspace is no longer the one shown.
+    /// </summary>
+    private async Task<bool> GitActionAsync(ActionTarget at, GitAction action, string? failure = null)
     {
-        gitRefresh?.Cancel();
+        if (at.Workspace == workspaceRoot) gitRefresh?.Cancel();
         try
         {
             var request = projectRequest;
-            var snapshot = await host.ApplyGitActionAsync(action, lifetime.Token);
-            if (request != projectRequest) return false;
+            var snapshot = await at.Host.ApplyGitActionAsync(action, lifetime.Token);
+            if (request != projectRequest || at.Workspace != workspaceRoot) return false;
             gitRefresh?.Cancel();
             ClearError();
             if (changeScope == "Staged" || selectedCommit is not null || comparison.Length > 0) await RefreshGitAsync(request);

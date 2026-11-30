@@ -104,7 +104,7 @@ public sealed partial class WorkbenchWindow
             else if (documentContent[key] is Tereditor.UI.Resources.ResourcePane pane)
             {
                 if (pane.Find<MarkdownPreviewBody>() is { } markdown)
-                    markdown.Refresh(Rendering.MarkdownContexts.For(host, Preferences, FollowLink, SpecLink()));
+                    markdown.Refresh(Rendering.MarkdownContexts.For(sessions.For(pane.Workspace), Preferences, FollowLink, SpecLink()));
                 pane.Reset(body => body is Editor.CodeDocumentView or MarkdownPreviewBody);
                 if (pane.Find<Editor.CodeDocumentView>() is { } view) ApplyEditorPreferences(view);
             }
