@@ -503,7 +503,7 @@ The Settings value composer suggests documented values for keys whose value set 
 `modelSettings.*.effortLevel`, `theme`, `tui`, `outputStyle`, `forceLoginMethod`,
 `autoUpdatesChannel` and similar) as chips that fill the text field; the field still saves any
 string, since a newer Claude Code may accept values the table lacks. A `*` segment matches one key
-segment. Keys the schema types as boolean are composed as two side-by-side `true` and `false` options (the current one selected, none while unset; arrows move and select) and written unquoted; a setting value that opens the editor is underlined in the link color with a hand cursor and a focus wash, a read-only one is plain; unknown keys
+segment. Keys the schema types as boolean are composed as two side-by-side On and Off options, named `…_true` and `…_false` (the current one selected, none while unset; arrows move and select) and written unquoted; a setting value that opens the editor is underlined in the link color with a hand cursor and a focus wash, a read-only one is plain; unknown keys
 keep the free shape switch. Sources, cited per row: the settings JSON schema at
 https://json.schemastore.org/claude-code-settings.json, https://code.claude.com/docs/en/model-config
 and `claude --help` (`--permission-mode` choices). The edit review names its scopes "Your settings",
@@ -520,12 +520,41 @@ documented keys. Every documented key links to `settings-reference#<anchor>` wit
 (`permissions.allow` → `#permissions-allow`); an unlisted nested key links to its nearest documented ancestor, an
 unknown key has no link. The checks verify each anchor against the pinned heading ids offline.
 
-Every set key's row shows the reference's one-line summary under the key, muted, wrapping, with the key never cut,
-and under it the type, then the default on a line of its own, so a long type never hides it
-(`ClaudeSettingsReference.NoteFor`, drawn by the shared `ScopedSetting.SettingRow`; the summary, the type and the
-default are the row's accessible description). A key matches exactly first, then a documented pattern
-whose `*` segment stands for any one key segment, then its nearest documented ancestor, which gives the summary but no
-type or default. A key the reference does not list shows no description and no placeholder.
+The Settings tab reads as words, not JSON (`UI/ClaudeSettingsSurface.cs`, words in `UI/ClaudeSettingWords.cs`, drawn
+by the kit's `ScopedSetting.SettingRow` and `ScopedSetting.SettingGroup`). A key with no dot is a row of its own: a plain
+title ("Extended thinking", "Auto-compact window"; a curated table, else the key's words through `SettingWords.Title`)
+linked to its reference entry, the value beside it, the reference's one-line summary under it, then the default on a
+line of its own, then the file, scope chip and actions. The type stays with the unset keys. A key with a dot belongs to
+its family (its first key path segment, taken from the snapshot's key path so a plugin or model id with a dot stays one
+name) and the family is one block: its title ("Per-model settings", "Environment variables", "Permissions", "Hooks",
+"Plugins", "Plugin marketplaces", "Skills", "Sandbox", "Status line", "Attribution", any other object's words) linked to
+its entry, its summary once, the file and scope of most of its lines once, then one compact line per key. Lines read:
+per-model settings as the model's name ("Fable 5.1", from `ClaudeSettingWords.ModelName`; an unknown id as written),
+the field muted ("Effort", "Auto-compact window") and the value; environment variables as name and value in the code
+font; permissions as Allow, Ask first, Deny, Starting mode, Extra folders with each rule on its own line as written;
+hooks as when they run ("Before a tool runs") with each matcher ("Every tool" when none) and its command; plugins as the
+name, "from" the marketplace, and On or Off; marketplaces as the name, the field (Source, Repository) and the value
+("GitHub"); skills as the name and On, Name only, Only when you call it or Off; the MCP keys at the top level
+(`enabledMcpjsonServers` and the rest) as one "MCP servers from .mcp.json" block; nested objects (`sandbox.network.*`) as
+"Network › Allowed domains". A line repeats the summary only where its own differs from the block's, and names its own
+file and scope only where they differ from the header's. Blocks and rows sort by title.
+
+Values have no quotes, brackets or braces (`SettingWords.Plain`, `ScopedSetting.ValueView`): true and false read On and
+Off, numbers carry separators (400,000), a closed-set value reads as its word (`acceptEdits` "Accept edits", `xhigh`
+"Extra high"; the composer's suggestion table decides which keys are closed), `model` and `advisorModel` as model names,
+an empty text "Empty" and null "None"; free text (commands, paths, rules, names) keeps its spelling, in the code font
+when people type it exactly. A list shows one item per line and goes under its label at the row's width; a map or a
+list of maps shows name and value pairs. A key tereditor has no words for still shows all of its value, under its
+key's words, with the exact key in small code text under the title. The exact key stays reachable everywhere: it is the
+row's and line's tag (`ClaudeSetting`) and its title's tooltip, the right-click menu copies the key or the exact JSON
+value and opens the file at the key, and the filter matches the exact key as well as titles, labels, fields and the
+value's words; a family's title finds all of its lines. An editable scalar is a value link (Change); an editable list
+gets Edit; a structured value gets Edit in file, which opens the file at the key; every line has Remove. Overridden
+values read in words, struck through, with their scope chip. A family's header path opens its file at the family's key.
+The summary comes from `ClaudeSettingsReference.NoteFor`: a key matches exactly first, then a documented pattern whose
+`*` segment stands for any one key segment, then its nearest documented ancestor, which gives the summary but no
+default. A key the reference does not list shows no description and no placeholder. `--setting-words` checks all of
+this over one fixture with every family and renders the tab at 330 and 760 pixels in both themes.
 
 Settings tereditor sets itself for a session it starts carry a small info icon after the value (not a second chip), with the
 tip "Tereditor sets this for sessions it starts. The value in this file is not used there." The file value stays shown and
@@ -539,8 +568,9 @@ flags and the generated settings file's keys match this list. tereditor does not
 The Settings tab lists the set keys (with source, shadowed values and Remove) and, after them, the documented keys no
 file sets, under "Not set · documented by Claude Code": every match while the filter has text, behind a "Show N
 documented settings that are not set" button while it is empty. A key above or below a set one is not listed
-(`permissions` while `permissions.allow` is set). Each row shows the key linked to its entry, its type (with the values
-of a closed set), its summary and its default, and Set, which opens the value composer with the editor the type implies
+(`permissions` while `permissions.allow` is set). Each row shows the key's title (under its family's for a nested key,
+"Permissions › Deny") linked to its entry, the exact key under it, its summary, its type (with the values of a closed
+set in words) and its default, and Set, which opens the value composer with the editor the type implies
 (boolean → `true`/`false`, number, text with value chips, list of text) and hands the value to the same scoped review.
 A documented key is offered only in the files the reference says Claude Code reads it from ("Any file" → user, project,
 local; "User or managed" → user; "User, local, or managed" → user, local), and the host refuses others; removing a key

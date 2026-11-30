@@ -1064,6 +1064,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     bool IClaudeSettingsHost.ShowDocumented { get => showDocumented; set => showDocumented = value; }
     void IClaudeSettingsHost.Open(string path, IReadOnlyList<string>? keyPath) => OpenSource(path, keyPath);
     void IClaudeSettingsHost.Review(PendingEdit pending) => Edit(pending);
+    void IClaudeSettingsHost.Copy(string text) => context.CopyText(text, "Copied");
 
     // What the capabilities surface asks of the pane: open a source, review an edit, run one of Claude's commands.
     void IClaudeCapabilityHost.Open(string path, IReadOnlyList<string>? keyPath) => OpenSource(path, keyPath);

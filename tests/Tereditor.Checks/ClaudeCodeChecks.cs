@@ -603,9 +603,14 @@ internal static class ClaudeCodeChecks
         var allow = rows.Single(row => Equals(row.Tag, "permissions.allow"));
         var allowNote = ClaudeSettingsReference.NoteFor("permissions.allow");
         Require(allowNote is not null && allow.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "ClaudeSettingSummary").Text == allowNote.Summary &&
-            allowNote.Hint is { Length: > 0 } hint && allow.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "ClaudeSettingHint").Text == hint &&
+            !allow.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ClaudeSettingHint") &&
             Avalonia.Automation.AutomationProperties.GetHelpText(allow)!.StartsWith(allowNote.Summary, StringComparison.Ordinal),
-            "A set documented key shows its summary and its type and default under the key, and says so to assistive tools.");
+            "A set documented key shows its summary under it (its type stays with the unset keys), and says so to assistive tools.");
+        var permissions = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeSettingGroup" && Equals(control.Tag, "permissions"));
+        Require(permissions.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ClaudeGroupSettingTitle" && text.Text == "Permissions") &&
+            allow.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ClaudeSettingTitle" && text.Text == "Allow") &&
+            allow.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Read"),
+            "The set permission rules read as the Permissions block's Allow line, its rule as written.");
         var advisor = ClaudeSettingsReference.NoteFor("advisorModel");
         var longType = Tereditor.Plugins.UI.Kit.ScopedSetting.SettingRow("Claude", "advisorModel", new TextBlock(), new("user", null), [], _ => { }, description: advisor!.Summary, hint: advisor.Hint, fallback: advisor.Default)
             .GetLogicalDescendants().OfType<TextBlock>().ToArray();
