@@ -27,7 +27,7 @@ internal sealed class AcpChipChoices(IPluginUIContext context, AcpTabIcons agent
             ?? throw new InvalidOperationException("The chat's agent is not known yet. Try again in a moment.");
         var settings = context.Settings<AcpSettings>();
         var all = new Dictionary<string, IReadOnlyList<string>>(settings.ChatHiddenChips) { [agent] = hidden };
-        await context.UpdateSettingsAsync(ChatChipChoices.Member(settings with { ChatHiddenChips = all }, nameof(AcpSettings.ChatHiddenChips)));
+        await context.UpdateSettingsAsync(ChatChipChoices.Member(settings with { ChatHiddenChips = all }, ChatChips.SettingsMember));
     }
 
     private IDisposable Watch(string workspaceId, string chatId, Action changed)

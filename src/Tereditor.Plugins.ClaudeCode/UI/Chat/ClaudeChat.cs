@@ -34,7 +34,7 @@ internal static class ClaudeChat
     {
         DebugModeOn = () => context.Settings<ClaudeCodeSettings>().DebugMode,
         WatchDebugMode = changed => context.OnSettings<ClaudeCodeSettings>(_ => changed()),
-        ChipChoices = ChatChipChoices.InSettings<ClaudeCodeSettings>(context, nameof(ClaudeCodeSettings.ChatHiddenChips), settings => settings.ChatHiddenChips, (settings, hidden) => settings with { ChatHiddenChips = hidden })
+        ChipChoices = ChatChipChoices.InSettings<ClaudeCodeSettings>(context, ChatChips.SettingsMember, settings => settings.ChatHiddenChips, (settings, hidden) => settings with { ChatHiddenChips = hidden })
     };
 
     public static ChatAgent Agent(Func<Task<PermissionModesResult>> permissionModes) => new("Claude Code", "Claude", DocumentScheme, "asset:claude.svg")

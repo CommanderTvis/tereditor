@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -17,6 +16,9 @@ internal static class ChatChips
 
     /// <summary>Every chip the view knows, in the order the popup lists them.</summary>
     public static readonly IReadOnlyList<string> All = [Environment, Advisor, Cwd, Ide, Chrome, Attach, Mode, Context, Usage];
+
+    /// <summary>The wire name of the settings member each agent plugin keeps its hidden chips in.</summary>
+    public const string SettingsMember = "chatHiddenChips";
 
     /// <summary>What a fresh setup hides: the working directory, the token spending and the advisor.</summary>
     public static readonly IReadOnlyList<string> DefaultHidden = [Cwd, Usage, Advisor];
@@ -49,7 +51,7 @@ internal sealed record ChatChipChoices(Func<string, string, IReadOnlyList<string
 
     /// <summary>
     /// A choice kept in one member of the plugin's settings namespace, which the host stores and broadcasts to every client. A save writes that
-    /// member alone, so it never puts back another client's older value of the other settings.
+    /// member alone (<paramref name="member"/> is its wire name), so it never puts back another client's older value of the other settings.
     /// </summary>
     public static ChatChipChoices InSettings<TSettings>(IPluginUIContext context, string member, Func<TSettings, IReadOnlyList<string>?> read, Func<TSettings, IReadOnlyList<string>, TSettings> write)
         where TSettings : class =>
@@ -57,13 +59,13 @@ internal sealed record ChatChipChoices(Func<string, string, IReadOnlyList<string
             (_, _, hidden) => context.UpdateSettingsAsync(Member(write(context.Settings<TSettings>(), hidden), member)).AsTask(),
             (_, _, changed) => context.OnSettings<TSettings>(_ => changed()));
 
-    /// <summary>One member of a settings record as the namespace stores it: an object holding only that member, under its wire name.</summary>
+    /// <summary>One member of a settings record as the namespace stores it: an object holding only that member, by its wire name.</summary>
+    /// <exception cref="ArgumentException">The record has no member by that wire name.</exception>
     public static JsonObject Member<TSettings>(TSettings settings, string member)
     {
-        var info = PluginJson.TypeInfo<TSettings>();
-        var property = info.Properties.Single(candidate => candidate.AttributeProvider is MemberInfo { Name: var name } && name == member);
-        var whole = JsonSerializer.SerializeToNode(settings, info)!.AsObject();
-        return new JsonObject { [property.Name] = whole[property.Name]?.DeepClone() };
+        var whole = JsonSerializer.SerializeToNode(settings, PluginJson.TypeInfo<TSettings>())!.AsObject();
+        if (!whole.TryGetPropertyValue(member, out var value)) throw new ArgumentException($"{typeof(TSettings).Name} has no member named {member}.", nameof(member));
+        return new JsonObject { [member] = value?.DeepClone() };
     }
 
     private sealed class Watcher(Action stop) : IDisposable

@@ -8,8 +8,10 @@ namespace Tereditor.Plugins.Acp;
 public sealed record AcpSettings
 {
     /// <summary>The agent a new chat starts, by entry id; blank asks the user.</summary>
+    [JsonPropertyName("defaultAgent")]
     public string DefaultAgent { get; set; } = "";
     /// <summary>The chips under the input that each agent's chats hide, by agent entry id (the chat view's chip keys); an agent missing here hides the view's defaults.</summary>
+    [JsonPropertyName("chatHiddenChips")]
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ChatHiddenChips { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 }
 

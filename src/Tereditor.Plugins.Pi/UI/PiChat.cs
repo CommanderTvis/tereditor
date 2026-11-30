@@ -17,6 +17,6 @@ internal static class PiChat
     /// <summary>The agent with the user's chip choice kept in Pi's settings, which the host stores for every client.</summary>
     public static ChatAgent For(IPluginUIContext context) => Agent with
     {
-        ChipChoices = ChatChipChoices.InSettings<PiSettings>(context, nameof(PiSettings.ChatHiddenChips), settings => settings.ChatHiddenChips, (settings, hidden) => settings with { ChatHiddenChips = hidden })
+        ChipChoices = ChatChipChoices.InSettings<PiSettings>(context, ChatChips.SettingsMember, settings => settings.ChatHiddenChips, (settings, hidden) => settings with { ChatHiddenChips = hidden })
     };
 }
