@@ -340,7 +340,7 @@ internal static class CodexE2E
             E2eWorkspace.Until(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(codex.App.Window).Any());
         }
         Toggle(true);
-        E2eWorkspace.Until(() => SettingRow(panel, "features.hooks").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "false"));
+        E2eWorkspace.Until(() => SettingRow(panel, "features.hooks").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Off"));
         Toggle(false);
 
         codex.App.Click(One<Button>(SettingRow(panel, "model"), "CodexSettingChange"));

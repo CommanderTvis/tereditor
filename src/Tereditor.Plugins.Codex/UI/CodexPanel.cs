@@ -269,7 +269,7 @@ public static class CodexPanel
             return frame;
         }
 
-        Control SettingsSurface(CodexConfigSnapshot current) => CodexSettingsSurface.Create(current.ProjectTrusted, current.Settings, Save, Open);
+        Control SettingsSurface(CodexConfigSnapshot current) => CodexSettingsSurface.Create(current.ProjectTrusted, current.Settings, Save, Open, text => context.CopyText(text, "Copied"));
 
         Control CapabilitiesSurface(CodexConfigSnapshot current)
         {

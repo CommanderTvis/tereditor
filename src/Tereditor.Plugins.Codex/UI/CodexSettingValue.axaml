@@ -3,17 +3,16 @@
        x:Class="Tereditor.Plugins.Codex.UI.CodexSettingValue" x:ClassModifier="internal">
   <Panel.Styles>
     <Style Selector="TextBlock.value">
-      <Setter Property="FontFamily" Value="{x:Static kit:Ui.CodeFont}" />
       <Setter Property="FontSize" Value="12" />
-      <Setter Property="Foreground" Value="{x:Static kit:Ui.Accent}" />
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.TextBrush}" />
       <Setter Property="TextWrapping" Value="Wrap" />
       <Setter Property="MaxLines" Value="4" />
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
   </Panel.Styles>
-  <Button x:Name="CodexSettingChange" Padding="0" Background="Transparent" BorderThickness="0"
-          HorizontalContentAlignment="Left" ToolTip.Tip="Edit">
-    <TextBlock x:Name="ChangeText" Classes="value" />
+  <Button x:Name="CodexSettingChange" Padding="0" MinHeight="0" Background="Transparent" BorderThickness="0"
+          HorizontalContentAlignment="Left" VerticalAlignment="Top" Cursor="Hand" ToolTip.Tip="Edit">
+    <TextBlock x:Name="ChangeText" Classes="value" Foreground="{x:Static kit:Ui.Accent}" TextDecorations="Underline" />
   </Button>
   <TextBlock x:Name="StaticValue" Classes="value" />
 </Panel>

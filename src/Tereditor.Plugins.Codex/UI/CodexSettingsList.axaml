@@ -6,5 +6,5 @@
   </Border>
   <ContentControl x:Name="Toolbar" />
   <StackPanel x:Name="Rows" />
-  <TextBlock x:Name="NoKeys" Text="No keys match." Margin="8" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" IsVisible="False" />
+  <TextBlock x:Name="NoKeys" Text="No settings match." Margin="8" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" IsVisible="False" />
 </StackPanel>
