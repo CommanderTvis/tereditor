@@ -67,17 +67,23 @@ internal static class ReconnectChecks
         using (var channel = new Tereditor.Host.Client.RpcChannel(new Uri(Address(app))))
         {
             var rpc = channel.CreateService<IStateRpc>();
-            await using var watch = rpc.WatchAsync(new(), Call()).GetAsyncEnumerator(timeout.Token);
-            Require(await watch.MoveNextAsync(), "The watch stream opens.");
-            var watching = watch.MoveNextAsync().AsTask();
-            var reply = rpc.ChangeAsync(change, Call()).AsTask();
-            await stopped.WaitAsync(timeout.Token);
-            try { await rpc.GetStateAsync(new(), Call()); throw new InvalidOperationException("A call opened while the listener stops was served."); }
-            catch (RpcException error) when (error.StatusCode == StatusCode.Unavailable && error.Status.Detail == "The host is stopping.") { }
-            state.Release.TrySetResult();
-            await reply.WaitAsync(timeout.Token);
-            await state.Stopping!.WaitAsync(timeout.Token);
-            Require(await Status(async () => await watching) == StatusCode.Unavailable, "A stream ends with the connection, not with a clean reply.");
+            var watch = rpc.WatchAsync(new(), Call()).GetAsyncEnumerator(timeout.Token);
+            Task<bool>? watching = null;
+            try
+            {
+                Require(await watch.MoveNextAsync(), "The watch stream opens.");
+                watching = watch.MoveNextAsync().AsTask();
+                var reply = rpc.ChangeAsync(change, Call()).AsTask();
+                await stopped.WaitAsync(timeout.Token);
+                try { await rpc.GetStateAsync(new(), Call()); throw new InvalidOperationException("A call opened while the listener stops was served."); }
+                catch (RpcException error) when (error.StatusCode == StatusCode.Unavailable && error.Status.Detail == "The host is stopping.") { }
+                state.Release.TrySetResult();
+                await reply.WaitAsync(timeout.Token);
+                await state.Stopping!.WaitAsync(timeout.Token);
+                Require(await Status(async () => await watching) == StatusCode.Unavailable, "A stream ends with the connection, not with a clean reply.");
+            }
+            // Disposing during a pending read would throw and hide the failure that left it pending.
+            finally { if (watching is null || watching.IsCompleted) await watch.DisposeAsync(); }
         }
         state.Streams.TrySetResult();
 

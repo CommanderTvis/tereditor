@@ -20,8 +20,8 @@ public sealed class RpcPeer : IAsyncDisposable
     private int disposed;
     // Set once when the host starts stopping: frames of these calls are no longer sent, and new calls are refused.
     private volatile HashSet<long>? quiet;
-    private RpcFrame? flushMarker;
-    private readonly TaskCompletionSource flushed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private RpcFrame? closeMarker;
+    private bool closing;
     private static long peers;
     /// <summary>Identifies this connection in <see cref="Ended"/> reports.</summary>
     public long Id { get; } = Interlocked.Increment(ref peers);
@@ -128,7 +128,7 @@ public sealed class RpcPeer : IAsyncDisposable
         finally
         {
             foreach (var call in calls.Values) call.Fail(failure);
-            lifetime.Cancel(); socket.Abort(); outgoing.Writer.TryComplete(); flushed.TrySetResult();
+            lifetime.Cancel(); socket.Abort(); outgoing.Writer.TryComplete();
             try { await sending; } catch (Exception) { }
             try { await pulse; } catch (Exception) { }
         }
@@ -148,8 +148,14 @@ public sealed class RpcPeer : IAsyncDisposable
         {
             await foreach (var frame in outgoing.Reader.ReadAllAsync(lifetime.Token))
             {
-                if (ReferenceEquals(frame, flushMarker)) { flushed.TrySetResult(); continue; }
-                if (quiet is { } stopped && stopped.Contains(frame.Id)) continue;
+                if (closing || (quiet is { } stopped && stopped.Contains(frame.Id))) continue;
+                if (ReferenceEquals(frame, closeMarker))
+                {
+                    // A close after the last reply: an abort could discard replies the server still buffers.
+                    closing = true;
+                    await socket.CloseOutputAsync(WebSocketCloseStatus.EndpointUnavailable, "The host is stopping.", lifetime.Token);
+                    continue;
+                }
                 var bytes = RpcWire.Encode(frame);
                 if (bytes.Length > RpcWire.FrameBytes) throw new IOException("RPC frame exceeds the size limit.");
                 await socket.SendAsync(bytes, WebSocketMessageType.Binary, true, lifetime.Token);
@@ -172,9 +178,10 @@ public sealed class RpcPeer : IAsyncDisposable
         finally { socket.Abort(); }
     }
     /// <summary>
-    /// Lets the replies of calls that <paramref name="holds"/> (by method) and that are already open reach the client,
-    /// for at most <paramref name="bound"/>; the caller closes the connection afterwards. From now on new calls are
-    /// refused as Unavailable and other calls send nothing more, so they end with the connection as before. Never throws.
+    /// Closes the connection once the replies of calls that <paramref name="holds"/> (by method) and that are already open
+    /// reached the client, waiting at most <paramref name="bound"/>; the caller aborts the socket afterwards. From now on
+    /// new calls are refused as Unavailable and other calls send nothing more, so they end with the connection as before.
+    /// Never throws.
     /// </summary>
     public async Task Drain(Func<string, bool> holds, TimeSpan bound)
     {
@@ -190,11 +197,12 @@ public sealed class RpcPeer : IAsyncDisposable
         try
         {
             await Task.WhenAll(held.Select(call => call.Done)).WaitAsync(limit.Token);
-            // The queue is first in, first out: once this marker is reached, every reply above has been sent.
+            // The queue is first in, first out: the close follows every reply above it. The connection ends once the
+            // client, having read them, answers the close.
             var marker = new RpcFrame { Kind = RpcFrameKind.Ping };
-            Volatile.Write(ref flushMarker, marker);
+            Volatile.Write(ref closeMarker, marker);
             await outgoing.Writer.WriteAsync(marker, limit.Token);
-            await flushed.Task.WaitAsync(limit.Token);
+            await run.WaitAsync(limit.Token);
         }
         catch (Exception error) when (error is OperationCanceledException or ChannelClosedException) { }
     }
@@ -325,16 +333,23 @@ public sealed class RpcStream : IAsyncDisposable
             // Parsing a large response must never run on the caller's UI dispatcher.
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             MemoryStream bytes;
-            try
-            {
-                if (!await incoming.Reader.WaitToReadAsync(linked.Token)) yield break;
-                bytes = await incoming.Reader.ReadAsync(linked.Token);
-            }
-            catch (OperationCanceledException)
+            // A call the other side already completed keeps its replies: the connection may end right after the last one.
+            if (Volatile.Read(ref completed) && incoming.Reader.TryRead(out var ready)) bytes = ready;
+            else if (Volatile.Read(ref completed) && incoming.Reader.Completion.IsCompleted)
             {
                 if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
-                throw Cancelled();
+                yield break;
             }
+            else try
+                {
+                    if (!await incoming.Reader.WaitToReadAsync(linked.Token)) yield break;
+                    bytes = await incoming.Reader.ReadAsync(linked.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+                    throw Cancelled();
+                }
             T value;
             try { value = RpcWire.Decode<T>(bytes.GetBuffer().AsSpan(0, (int)bytes.Length)); }
             finally { peer.Release(bytes.Capacity); bytes.Dispose(); }

@@ -37,7 +37,8 @@ The platform choice belongs to Core's process backend, not to the wire protocol.
   Unary calls already open finish, and their replies reach the client: a remote change that turns Tailscale
   off gets its answer although the plugin's teardown stops that same listener a few milliseconds later. Calls
   opened after the stop began are refused as `Unavailable` ("The host is stopping."). Streams and duplex calls
-  send nothing more and end with the connection, as before. The drain lasts at most two seconds
+  send nothing more and end with the connection, as before. The connection then closes with a WebSocket close
+  behind the last reply, not an abort, which could drop buffered replies under load. The drain lasts at most two seconds
   (`WebSocketRpc.DrainBound`), so a stuck or hostile client cannot hold the stop open. The generated
   `RpcDispatch.Unary` lists the unary routes. The `reconnect` check forces a reply that is ready only after the
   stop began, and checks the refusal, the stream and the bound.

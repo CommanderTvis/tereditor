@@ -132,6 +132,39 @@ internal static class WebSocketFlowChecks
             Console.WriteLine("PASS WebSocket multiplexing, chunking, slow-consumer isolation, remote cancellation, deadlines and receive-credit enforcement");
         }
         finally { await app.StopAsync(); }
+        await ReplyOutlivesConnection();
+    }
+
+    /// <summary>
+    /// A host that answers and then closes (a listener that stops) leaves the client a complete reply, even when the
+    /// client reads it only after its connection ended. Before, the ended connection's cancellation won: "RPC canceled".
+    /// </summary>
+    private static async Task ReplyOutlivesConnection()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new System.Net.Sockets.TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, ((IPEndPoint)listener.LocalEndpoint).Port, timeout.Token);
+        using var accepted = await listener.AcceptTcpClientAsync(timeout.Token);
+        using var host = WebSocket.CreateFromStream(accepted.GetStream(), new WebSocketCreationOptions { IsServer = true });
+        await using var peer = new RpcPeer(WebSocket.CreateFromStream(client.GetStream(), new WebSocketCreationOptions()));
+        var call = await peer.Open("answer", new CallContext(new(cancellationToken: timeout.Token)));
+        var open = await RpcWire.Receive(host, timeout.Token);
+        foreach (var frame in new RpcFrame[]
+        {
+            new() { Kind = RpcFrameKind.Data, Id = open.Id, Payload = RpcWire.Encode(new WorkspaceReply { Name = "kept" }), Last = true },
+            new() { Kind = RpcFrameKind.Complete, Id = open.Id, Code = StatusCode.OK }
+        })
+            await host.SendAsync(RpcWire.Encode(frame), WebSocketMessageType.Binary, true, timeout.Token);
+        await host.CloseOutputAsync(WebSocketCloseStatus.EndpointUnavailable, "The host is stopping.", timeout.Token);
+        // The forced order: the client's connection is over before anyone reads the reply.
+        await peer.Completion.WaitAsync(timeout.Token);
+        Require(!peer.IsAlive, "The client's connection ended with the host's close.");
+        var replies = new List<string>();
+        await foreach (var reply in call.Read<WorkspaceReply>(timeout.Token)) replies.Add(reply.Name);
+        Require(replies.SequenceEqual(["kept"]), "A completed reply survives its connection's end: " + string.Join(",", replies));
+        Console.WriteLine("PASS a reply completed before the connection ended still reaches its reader");
     }
     private static async Task Expect(StatusCode code, Func<Task> action)
     {
