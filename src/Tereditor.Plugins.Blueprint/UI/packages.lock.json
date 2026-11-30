@@ -21,8 +21,8 @@
       },
       "Avalonia.Remote.Protocol": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "5twEDnBtV83TiK4TmzceroGwubgJ4CInZg77jh2qJV/xba1vSp8fdbD4gWaG3zpjmq353Wm6Zv1+tjh0mDDqVw=="
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "qKUCcenLpWiMmfCCM2y4QqJK6X95IAKBeykOH8EyOwpNuFeEMCI6Ttg0uMcRQUnHlWfpOR2mMXiFSTY9KEoVWw=="
       },
       "ExCSS": {
         "type": "Transitive",
@@ -104,7 +104,7 @@
       "tereditor.plugins.api.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
@@ -123,8 +123,8 @@
       "tereditor.plugins.ui.kit": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
-          "Avalonia.Themes.Fluent": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia.Themes.Fluent": "[12.3.999-cibuild0101745-alpha, )",
           "Markdig": "[1.4.0, )",
           "SkiaSharp": "[4.156.3, )",
           "Svg.Controls.Skia.Avalonia": "[12.2.0, )",
@@ -136,30 +136,30 @@
       "tereditor.scintilla": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
-          "Avalonia.Skia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia.Skia": "[12.3.999-cibuild0101745-alpha, )",
           "HarfBuzzSharp": "[14.4.0.103, )",
           "SkiaSharp": "[4.156.3, )"
         }
       },
       "Avalonia": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "24mY/dTjyn/aaRKnASKMDOvRJU28BbazSc5Ct+uIyUXlkMzPmSQW+IpbuP1n0vRqRXjAC1MMMv8k+yWxf1dKOQ==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "sjEXDps9Frqyebb+9jRMSA9svmXmVJ5krMwLeu0NsZoO1HDO+Qv02nFpuOeC/tQHhQCcJC64jV36yqVL7SPFvw==",
         "dependencies": {
           "Avalonia.BuildServices": "12.0.0",
-          "Avalonia.Remote.Protocol": "12.3.999-cibuild0101624-alpha",
+          "Avalonia.Remote.Protocol": "12.3.999-cibuild0101745-alpha",
           "MicroCom.Runtime": "0.11.7"
         }
       },
       "Avalonia.Skia": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "AuvofY6UD6m6KVNKSxHv3U8/lNj8sITUuyGH9EFw2KnsBtEAcqwpl3YKOi6WWDNgzcDdrnd/rK2M+iQwk4QyuA==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "iv0KGrcaTC/pWCRvarGvn+ELvzfHrM9yc53Lvop8iMEFvuh66Q/UpbERiuv2l8A9ysDy5pLZLJpZ8t7D5Ka6ew==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
@@ -167,11 +167,11 @@
       },
       "Avalonia.Themes.Fluent": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "wHzWoDTA+XP40O6iT78u9VZHlxncucmbmu7GTygxRYNAXfTfJ5F6V0yM11gMt02D/MwhsAaW5msaVCyZ8+MCYg==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "qbVmecAlmhWL5n1v3SaR+0Sx2a2PcqRecZbhFd/vRoaXFeerLib1kLIVil6jHliVEA2mCheGRNy2LYRRoa1QEA==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "HarfBuzzSharp": {

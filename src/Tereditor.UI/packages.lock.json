@@ -4,36 +4,36 @@
     "net11.0": {
       "Avalonia": {
         "type": "Direct",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "24mY/dTjyn/aaRKnASKMDOvRJU28BbazSc5Ct+uIyUXlkMzPmSQW+IpbuP1n0vRqRXjAC1MMMv8k+yWxf1dKOQ==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "sjEXDps9Frqyebb+9jRMSA9svmXmVJ5krMwLeu0NsZoO1HDO+Qv02nFpuOeC/tQHhQCcJC64jV36yqVL7SPFvw==",
         "dependencies": {
           "Avalonia.BuildServices": "12.0.0",
-          "Avalonia.Remote.Protocol": "12.3.999-cibuild0101624-alpha",
+          "Avalonia.Remote.Protocol": "12.3.999-cibuild0101745-alpha",
           "MicroCom.Runtime": "0.11.7"
         }
       },
       "Avalonia.Desktop": {
         "type": "Direct",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "31HxODcUNePrGznnL5+xJXA+t1zq5kvTiAMCePo2cIE+619PGuMld7W9b/sz9YZp3w/Z9aUYfzZRMbacv8jtjg==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "tDCBcj1Muwc0NULIoNycAEJ5T2RuS+VmAlHan54/opZ4YengHqUvhFhngDonhvJIQk0co619/24JgzrmvCu6xg==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.HarfBuzz": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.Native": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.Skia": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.Win32": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.X11": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.HarfBuzz": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.Native": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.Skia": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.Win32": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.X11": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Avalonia.Themes.Fluent": {
         "type": "Direct",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "wHzWoDTA+XP40O6iT78u9VZHlxncucmbmu7GTygxRYNAXfTfJ5F6V0yM11gMt02D/MwhsAaW5msaVCyZ8+MCYg==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "qbVmecAlmhWL5n1v3SaR+0Sx2a2PcqRecZbhFd/vRoaXFeerLib1kLIVil6jHliVEA2mCheGRNy2LYRRoa1QEA==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "bblanchon.PDFium.Linux": {
@@ -114,52 +114,52 @@
       },
       "Avalonia.FreeDesktop": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "DeNz+Qc6iO8RQln+eWlzJ8EV40O/56K6eCZos63ieAZ7/4UqAgbtwg4ZkmoKI33JjiVEaXwKayUOSuExYni4eg==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "DlM6SmRYJvnHgXHzKK9nw4+X4KB5hojlQjQmAsQ9Yqgo2Wy8Kxfopo/mUhX0D4KTYsxIpV3Oku0rs4epFX2eiw==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
           "Tmds.DBus.Protocol": "0.94.1"
         }
       },
       "Avalonia.FreeDesktop.AtSpi": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "+zjvjDI5XgyIwptvhXyeez/ve8kKXbJLzvRqfew71woMZ/rNR6anMcF0ttPsXIlJWxOTdgckEPBvQOvJUiuYpw==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4Hi72MAS1TdUdsvJ4XxHgoTshT1tYSolTpLk+20dpjulKzDksCGVawANoG0cd4KT7iO5RIynjefT5rXpgQsXPQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Avalonia.Remote.Protocol": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "5twEDnBtV83TiK4TmzceroGwubgJ4CInZg77jh2qJV/xba1vSp8fdbD4gWaG3zpjmq353Wm6Zv1+tjh0mDDqVw=="
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "qKUCcenLpWiMmfCCM2y4QqJK6X95IAKBeykOH8EyOwpNuFeEMCI6Ttg0uMcRQUnHlWfpOR2mMXiFSTY9KEoVWw=="
       },
       "Avalonia.Win32": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "NZQNjiu/XamilmjSyBKlS6iCBl8bmSKh3hIFm1U81JIxUChxWqn3qKI0qUq/S1d6dOAQ3obV8rnRMA003Cqy/A==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "SKiOUv4u+Igss8y/D+Rf5I8FwgI0QbMmQ6vRVoKWT34h/URNpY6HVJIrJJyzm9L3blI4Hh5hK5G4jVxl/GLpLw==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
           "Avalonia.Angle.Windows.Natives": "2.1.27548.20260419"
         }
       },
       "Avalonia.X11": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "FtbyUk+iOU9ceYMIMJ98ftTccCG52fRnWgK01/mcXorFlimXKJ4sHYqIys+cEfyAK9++z4DY1eO/VPzgYRKt6A==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "GqTV0HJYotDkEDW62LDZl/X8+1BE34TXF55ZXdIMvBWBl5/IYHxlQUtIkOQ7DUqp7/xKrWTqA4fL/UEQ80xAqQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.FreeDesktop": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.FreeDesktop.AtSpi": "12.3.999-cibuild0101624-alpha",
-          "Avalonia.Skia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.FreeDesktop": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.FreeDesktop.AtSpi": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.Skia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "ExCSS": {
@@ -257,8 +257,8 @@
       "ghostty.avalonia": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
-          "Avalonia.Skia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia.Skia": "[12.3.999-cibuild0101745-alpha, )",
           "HarfBuzzSharp": "[14.4.0.103, )",
           "SkiaSharp": "[4.156.3, )"
         }
@@ -365,7 +365,7 @@
       "tereditor.plugins.acp.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Acp": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
@@ -381,7 +381,7 @@
       "tereditor.plugins.agent.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -403,7 +403,7 @@
       "tereditor.plugins.aircontext.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.AirContext": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -426,7 +426,7 @@
       "tereditor.plugins.airgateway.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.AirGateway": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -444,7 +444,7 @@
       "tereditor.plugins.api.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
@@ -465,7 +465,7 @@
       "tereditor.plugins.bedrock.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Bedrock": "[1.0.0, )",
           "Tereditor.Plugins.Providers": "[1.0.0, )",
@@ -511,7 +511,7 @@
       "tereditor.plugins.branchgraph.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.BranchGraph": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -526,7 +526,7 @@
       "tereditor.plugins.chat.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat": "[1.0.0, )",
@@ -551,7 +551,7 @@
       "tereditor.plugins.claudecode.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
@@ -575,7 +575,7 @@
       "tereditor.plugins.codeintelligence.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.CodeIntelligence": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -599,7 +599,7 @@
       "tereditor.plugins.codex.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Codex": "[1.0.0, )",
@@ -622,7 +622,7 @@
       "tereditor.plugins.discord.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Discord": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -644,7 +644,7 @@
       "tereditor.plugins.env.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Env": "[1.0.0, )",
@@ -754,7 +754,7 @@
       "tereditor.plugins.github.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.GitHub": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -893,7 +893,7 @@
       "tereditor.plugins.omp.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Omp": "[1.0.0, )",
@@ -910,7 +910,7 @@
       "tereditor.plugins.openai.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.OpenAi": "[1.0.0, )",
           "Tereditor.Plugins.Providers": "[1.0.0, )",
@@ -935,7 +935,7 @@
       "tereditor.plugins.pi.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
@@ -959,7 +959,7 @@
       "tereditor.plugins.processes.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Processes": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -981,7 +981,7 @@
       "tereditor.plugins.providers.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Providers": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -1003,7 +1003,7 @@
       "tereditor.plugins.review.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Review": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -1025,7 +1025,7 @@
       "tereditor.plugins.runtimes.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Runtimes": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -1048,7 +1048,7 @@
       "tereditor.plugins.specdialect.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.SpecDialect": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -1070,7 +1070,7 @@
       "tereditor.plugins.tailscale.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Tailscale": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -1079,8 +1079,8 @@
       "tereditor.plugins.ui.kit": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
-          "Avalonia.Themes.Fluent": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia.Themes.Fluent": "[12.3.999-cibuild0101745-alpha, )",
           "Markdig": "[1.4.0, )",
           "SkiaSharp": "[4.156.3, )",
           "Svg.Controls.Skia.Avalonia": "[12.2.0, )",
@@ -1106,7 +1106,7 @@
       "tereditor.plugins.vertex.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Providers": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )",
@@ -1129,7 +1129,7 @@
       "tereditor.plugins.visualize.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )",
           "Tereditor.Plugins.Visualize": "[1.0.0, )"
@@ -1138,8 +1138,8 @@
       "tereditor.scintilla": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101624-alpha, )",
-          "Avalonia.Skia": "[12.3.999-cibuild0101624-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia.Skia": "[12.3.999-cibuild0101745-alpha, )",
           "HarfBuzzSharp": "[14.4.0.103, )",
           "SkiaSharp": "[4.156.3, )"
         }
@@ -1149,11 +1149,11 @@
       },
       "Avalonia.HarfBuzz": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "+2ZxemqzRp4ZH/gZK+Q9LTeedTeKjqUprL9lvRWvkqLLsPruSicXt9sCWLqwNQnGE1CmTDGmjAq7PzMslwJNbg==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "3PzO3ngtZUVrC9jaiPWLpQoMTBC+76cjcVCaSGFvO2viVVMye3pUIsm+PoPV81zAsPXHkzgjvAD0xh3cgb8rBg==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
           "HarfBuzzSharp": "8.3.1.3",
           "HarfBuzzSharp.NativeAssets.Linux": "8.3.1.3",
           "HarfBuzzSharp.NativeAssets.WebAssembly": "8.3.1.3"
@@ -1161,11 +1161,11 @@
       },
       "Avalonia.Skia": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101624-alpha, )",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "AuvofY6UD6m6KVNKSxHv3U8/lNj8sITUuyGH9EFw2KnsBtEAcqwpl3YKOi6WWDNgzcDdrnd/rK2M+iQwk4QyuA==",
+        "requested": "[12.3.999-cibuild0101745-alpha, )",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "iv0KGrcaTC/pWCRvarGvn+ELvzfHrM9yc53Lvop8iMEFvuh66Q/UpbERiuv2l8A9ysDy5pLZLJpZ8t7D5Ka6ew==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha",
+          "Avalonia": "12.3.999-cibuild0101745-alpha",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
@@ -1301,10 +1301,10 @@
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Microsoft.Win32.SystemEvents": {
@@ -1396,10 +1396,10 @@
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Microsoft.Win32.SystemEvents": {
@@ -1491,10 +1491,10 @@
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Microsoft.Win32.SystemEvents": {
@@ -1586,10 +1586,10 @@
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Microsoft.Win32.SystemEvents": {
@@ -1681,10 +1681,10 @@
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Microsoft.Win32.SystemEvents": {
@@ -1776,10 +1776,10 @@
       },
       "Avalonia.Native": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101624-alpha",
-        "contentHash": "jQMXM0zbCyp0uhEkNqE76GY6IG9j4n17vOJF8q+JSKYTl9ac6a9S146i1+Yg4Aos/BGLikUhxBef1H9tLvU1cA==",
+        "resolved": "12.3.999-cibuild0101745-alpha",
+        "contentHash": "4y3bYoOgMQRuOhPVSOq6zvGGFQ5eUaBXuU1eKI10ygoDwdAq3TF9J3beOh/5OW2j3a4mTtEF5ZfdlFG45bsuKQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101624-alpha"
+          "Avalonia": "12.3.999-cibuild0101745-alpha"
         }
       },
       "Microsoft.Win32.SystemEvents": {

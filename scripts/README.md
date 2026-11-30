@@ -194,16 +194,17 @@ Excluded from locking (`RestorePackagesWithLockFile=false`, reason in the projec
 manifest. `benchmarks/` and any project outside `Tereditor.slnx` are locked too if restored; do not commit stray locks
 you did not mean to.
 
-Avalonia is pinned to a nightly build of its `main` branch (`AvaloniaVersion` in `Directory.Packages.props`), which
-carries fixes the latest release lacks. `nuget.config` sends exactly the Avalonia packages listed there to Avalonia's
-nightly feed, `nuget-feed-nightly.avaloniaui.net`; never add `nuget-feed-all`, which publishes builds of anyone's pull
-request. A new Avalonia package in the graph must be added to that list, or its restore fails (nuget.org has no such
-version). The feed documents no retention policy. If it drops the pinned build, every restore without a filled package
-cache fails (new machines, CI after cache eviction), and a
-replaced package fails with NU1403. A nightly is not published atomically: before moving the pin, check that every listed
-package has the same version and was built from the same commit. Return to nuget.org with the first release that
-carries the pinned fixes (AvaloniaUI/Avalonia#22973 and #22968): set `AvaloniaVersion`, delete the second source and
-its mapping, and run `restore:update`.
+Avalonia is pinned to the build of AvaloniaUI/Avalonia#23047 (`AvaloniaVersion` in `Directory.Packages.props`; commit
+`35c0fd4d85`, the pull request merged into main at `ad3875d4a6`). It carries the list auto-scroll fix (#23038) and the fixes
+the latest release lacks (AvaloniaUI/Avalonia#22973 and #22968). `nuget.config` sends exactly the Avalonia packages listed
+there to that pull request's feed, `nuget-feed-prs.avaloniaui.net/sub/pr-23047`; never add `nuget-feed-all`, which publishes
+builds of anyone's pull request. A new Avalonia package in the graph must be added to that list, or its restore fails
+(nuget.org has no such version). The feed documents no retention policy, and a pull request feed may go away after the merge.
+If it drops the pinned build, every restore without a filled package cache fails (new machines, CI after cache eviction),
+and a replaced package fails with NU1403. Before moving the pin, check that every listed package has the same version and
+was built from the same commit. Return to nuget.org with the first release that carries all three fixes, or move to
+Avalonia's nightly feed (`nuget-feed-nightly.avaloniaui.net`, `main` builds from cibuild0101752 on contain the merge): set
+`AvaloniaVersion`, change or delete the source and its mapping, and run `restore:update`.
 
 Audit: `NuGetAudit` covers all packages, transitive included, at moderate severity and above. Advisories (NU1901 to
 NU1904) are warnings in builds, so a new advisory cannot break an unrelated build such as the nightly; the CI `build`

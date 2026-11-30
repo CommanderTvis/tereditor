@@ -1,9 +1,9 @@
 <Project>
   <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally><CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled></PropertyGroup>
-  <!-- A nightly build of Avalonia's main branch (commit aab251fd99) for fixes 12.2.0 lacks (AvaloniaUI/Avalonia#22973 and
-       #22968). Its packages come only from the nightly feed (nuget.config). Move to the first release that has both:
-       scripts/README.md, NuGet packages. -->
-  <PropertyGroup><AvaloniaVersion>12.3.999-cibuild0101624-alpha</AvaloniaVersion></PropertyGroup>
+  <!-- The build of AvaloniaUI/Avalonia#23047 (commit 35c0fd4d85, a merge of that pull request into main at ad3875d4a6), for the
+       list auto-scroll fix (#23038) and the fixes 12.2.0 lacks (#22973 and #22968). Its packages come only from that pull
+       request's feed (nuget.config). Move to the first release that has all three: scripts/README.md, NuGet packages. -->
+  <PropertyGroup><AvaloniaVersion>12.3.999-cibuild0101745-alpha</AvaloniaVersion></PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
