@@ -24,6 +24,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
     // The commands of each open chat as last announced to the Pi pane; a chat that is not open has no entry.
     private readonly ConcurrentDictionary<(string, string), string> listed = new();
     private readonly Lock recordsGate = new();
+    private readonly ChatTurns turns = new();
     private readonly Func<string> sessionsRoot = sessionsRoot ?? (() => ContributedEnvironment(context).GetValueOrDefault("PI_CODING_AGENT_DIR") is { } agent ? Path.Combine(agent, "sessions") : DefaultSessionsRoot());
 
     /// <summary>
@@ -101,9 +102,9 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
 
     public void Register()
     {
-        context.Method(ChatContract.Open, (p, _, _) => OpenAsync(p));
+        context.Method(ChatContract.Open, (p, _, _) => new ValueTask<ChatHeader>(turns.Run((p.WorkspaceId, p.ChatId), () => OpenAsync(p).AsTask())));
         context.Method(ChatContract.ActivitySnapshot, (p, _, _) => ValueTask.FromResult(activity.Snapshot(p.WorkspaceId)));
-        context.Method(ChatContract.Snapshot, (p, _, _) => ValueTask.FromResult(sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? session.Snapshot() : []));
+        context.Method(ChatContract.Snapshot, async (p, _, _) => sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? await session.SnapshotAsync() : []);
         context.Method(ChatContract.Send, async (p, _, _) =>
         {
             await Session(p.WorkspaceId, p.ChatId).SendAsync(p.Text, p.Attachments, p.ClientId);
@@ -114,12 +115,12 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
             await Session(p.WorkspaceId, p.ChatId).InterruptAsync();
             return new Ack();
         });
-        context.Method(ChatContract.Close, async (p, _, _) =>
+        context.Method(ChatContract.Close, async (p, _, _) => await turns.Run((p.WorkspaceId, p.ChatId), async () =>
         {
             if (sessions.TryRemove((p.WorkspaceId, p.ChatId), out var session)) await session.DisposeAsync();
             if (activity.Set(p.WorkspaceId, p.ChatId, ChatActivity.Idle) is { } closed) context.Publish(ChatContract.Activity, closed);
             return new Ack();
-        });
+        }));
         context.Method(ChatContract.SetModel, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModelAsync(p.Value));
         context.Method(ChatContract.SetEffort, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetEffortAsync(p.Value));
         context.Method(ChatContract.SetPermissionMode, (p, _, _) => ValueTask.FromResult(Session(p.WorkspaceId, p.ChatId).Header));
@@ -161,7 +162,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
 
     private async ValueTask<ChatHeader> OpenAsync(ChatOpenParams p)
     {
-        if (sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var existing) && existing.Active) return existing.Header;
+        if (sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var existing) && existing.IsOpen) return existing.Header;
         var settings = context.Settings<PiSettings>();
         var cwd = await RootOf(p.WorkspaceId, CancellationToken.None);
         var record = await Task.Run(() => LoadRecord(p.WorkspaceId, p.ChatId));
@@ -189,7 +190,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
             _ => new PiChatSession(p.WorkspaceId, p.ChatId, Publish, message => context.Log.Warn(message), (chat, file) => SaveSessionFile(p.WorkspaceId, chat, file)),
             (_, current) => current);
         var header = session.Begin(spawn);
-        _ = pinned is null ? session.StartAsync(spawn) : Task.Run(() => StartPinnedAsync(session, spawn, pinned));
+        _ = session.StartAsync(spawn, pinned is null ? null : (own, cancellationToken) => PrepareAsync(pinned, own, cancellationToken));
         return header;
     }
 
@@ -209,17 +210,13 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         }
     }
 
-    // Downloads the pinned Pi when it is not there yet, then runs it on Bun.
-    private async Task StartPinnedAsync(PiChatSession session, PiSpawn spawn, PiManaged pinned)
+    // Points the spawn at the pinned Pi and the Bun that runs it.
+    private async Task<PiSpawn> PrepareAsync(PiManaged pinned, PiSpawn spawn, CancellationToken cancellationToken)
     {
-        try
+        try { return await pinned.PrepareAsync(spawn, context.TrackRuntimeProcess, cancellationToken); }
+        catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
         {
-            spawn = await pinned.PrepareAsync(spawn, context.TrackRuntimeProcess);
-            await session.StartAsync(spawn);
-        }
-        catch (Exception error) when (error is InvalidOperationException or IOException or UnauthorizedAccessException or OperationCanceledException)
-        {
-            session.Fail(pinned.LastError is { Length: > 0 } failure ? failure : error.Message);
+            throw new InvalidOperationException(pinned.LastError is { Length: > 0 } failure ? failure : error.Message);
         }
     }
 

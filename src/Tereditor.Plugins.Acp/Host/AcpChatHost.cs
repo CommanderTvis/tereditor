@@ -24,6 +24,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
     private readonly ConcurrentDictionary<(string, string), AcpChatSession> sessions = new();
     private readonly ChatActivityBoard activity = new();
     private readonly Lock recordsGate = new();
+    private readonly ChatTurns turns = new();
     private readonly AcpBuffers buffers = new(context);
 
     /// <summary>Where the registry copy and installed binaries live; ~/.tereditor/acp unless a check says otherwise.</summary>
@@ -91,7 +92,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         return AddAgent(entry);
     }
 
-    private async Task<IAcpTransport> LaunchAsync(AcpAgentEntry entry, string cwd)
+    private async Task<IAcpTransport> LaunchAsync(AcpAgentEntry entry, string cwd, CancellationToken cancellationToken = default)
     {
         var directory = entry.Cwd.Length > 0 ? entry.Cwd : cwd;
         var env = entry.Env;
@@ -102,7 +103,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         // (Runtimes for tooling). A command the user chose runs as it is.
         if (entry.CommandOverride.Length == 0 && entry.Origin == "registry" && command is "npx" or "uvx")
         {
-            runtime = await context.ResolveRuntimeAsync(command == "npx" ? RuntimeKind.Bun : RuntimeKind.Uv, directory);
+            runtime = await context.ResolveRuntimeAsync(command == "npx" ? RuntimeKind.Bun : RuntimeKind.Uv, directory, cancellationToken);
             if (runtime.Available)
             {
                 (command, args) = command == "npx" ? AcpEntryText.Bun(runtime.Command, args) : (runtime.Command, ["tool", "run", .. args]);
@@ -112,6 +113,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
             else if (command == "uvx" || !OnPath("npx"))
                 throw runtime.OfferEnable ? new AcpRuntimeOffException(command == "npx" ? "bun" : "uv", command == "npx" ? "Bun" : "uv", runtime.Message) : new InvalidOperationException(runtime.Message);
         }
+        cancellationToken.ThrowIfCancellationRequested();
         var transport = await ProcessAcpTransport.StartAsync(new AcpLaunch(command, args, env, directory));
         if (runtime is { Available: true }) context.TrackRuntimeProcess(runtime, transport.ProcessId);
         return transport;
@@ -296,14 +298,14 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
             if (ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId) is { } chosen) _ = AgentIcons.EnsureAsync(chosen);
             return ValueTask.FromResult(new Ack());
         });
-        context.Method(ChatContract.Open, (p, call, _) => OpenAsync(p, call));
+        context.Method(ChatContract.Open, (p, call, _) => new ValueTask<ChatHeader>(turns.Run((p.WorkspaceId, p.ChatId), () => OpenAsync(p, call).AsTask())));
         context.Method(AcpContract.BufferReply, (p, _, _) =>
         {
             buffers.Settle(p);
             return ValueTask.FromResult(new Ack());
         });
         context.Method(ChatContract.ActivitySnapshot, (p, _, _) => ValueTask.FromResult(activity.Snapshot(p.WorkspaceId)));
-        context.Method(ChatContract.Snapshot, (p, _, _) => ValueTask.FromResult(sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? session.Snapshot() : []));
+        context.Method(ChatContract.Snapshot, async (p, _, _) => sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? await session.SnapshotAsync() : []);
         context.Method(ChatContract.Send, async (p, _, _) =>
         {
             await Session(p.WorkspaceId, p.ChatId).SendAsync(p.Text, p.Attachments);
@@ -314,12 +316,12 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
             await Session(p.WorkspaceId, p.ChatId).InterruptAsync();
             return new Ack();
         });
-        context.Method(ChatContract.Close, async (p, _, _) =>
+        context.Method(ChatContract.Close, async (p, _, _) => await turns.Run((p.WorkspaceId, p.ChatId), async () =>
         {
             if (sessions.TryRemove((p.WorkspaceId, p.ChatId), out var session)) await session.DisposeAsync();
             if (activity.Set(p.WorkspaceId, p.ChatId, ChatActivity.Idle) is { } closed) context.Publish(ChatContract.Activity, closed);
             return new Ack();
-        });
+        }));
         context.Method(ChatContract.SetModel, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModelAsync(p.Value));
         context.Method(ChatContract.SetPermissionMode, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModeAsync(p.Value));
         context.Method(ChatContract.SetOption, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetOptionAsync(p.OptionId, p.Value));
@@ -359,20 +361,21 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         var record = await Task.Run(() => LoadRecord(p.WorkspaceId, p.ChatId));
         var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == record?.AgentId) ?? throw new InvalidOperationException("Choose an ACP agent for this chat first.");
         buffers.Client(p.WorkspaceId, call);
+        // A chat still connecting to the same agent is left to it: a second connection would only replace the first.
+        if (existing is { IsOpen: true } && existing.AgentId == entry.Id) return existing.Header;
         AcpChatSession? created = null;
         var methods = new AcpClientMethods(cwd,
             async (path, token) => await buffers.UnsavedAsync(p.WorkspaceId, Path.GetRelativePath(cwd, path).Replace('\\', '/'), token),
             (path, why, before, after, token) => created is null ? Task.FromResult(false) : created.AskAsync(path, why, before, after, token),
             id => created?.SessionId is { } own && own != id ? null : [cwd]);
-        var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, () => connect is null ? LaunchAsync(entry, cwd) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
+        var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, cancellationToken => connect is null ? LaunchAsync(entry, cwd, cancellationToken) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
-            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId), support => RememberSupport(entry.Id, support)));
+            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId), support => RememberSupport(entry.Id, support))) { AgentId = entry.Id };
         sessions[(p.WorkspaceId, p.ChatId)] = session;
         if (existing is not null) await existing.DisposeAsync();
         var header = session.Begin();
-        _ = Task.Run(async () =>
+        _ = session.StartAsync(p.ResumeSessionId ?? record?.SessionId, () =>
         {
-            await session.StartAsync(p.ResumeSessionId ?? record?.SessionId);
             if (session.Header.Status == ChatStatus.Failed) failures[entry.Id] = session.Header.Error ?? "the agent did not start";
             else failures.TryRemove(entry.Id, out _);
             if (session.SessionId is { } id) SaveRecord(p.WorkspaceId, p.ChatId, current => current with { SessionId = id });

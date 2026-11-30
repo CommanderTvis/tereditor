@@ -12,7 +12,7 @@ namespace Tereditor.Plugins.ClaudeCode.Host.Chat;
 /// </summary>
 internal sealed class ChatDebugLog(string workspaceId, string chatId, Action<ChatPush> publish, Func<long>? clock = null, Action<Action>? later = null)
 {
-    private static readonly TimeSpan BatchInterval = TimeSpan.FromMilliseconds(100);
+    internal static readonly TimeSpan BatchInterval = TimeSpan.FromMilliseconds(100);
 
     private readonly Lock gate = new();
     private readonly Queue<ChatDebugEntry> ring = new();

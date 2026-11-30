@@ -194,6 +194,10 @@ session with `--effort` and a notice. A chip never shows an arrow: a change unde
 replays the transcript up to the chosen prompt and resumes the CLI at the message before it with `--fork-session`.
 A fork is a new chat record that branches the same way when first opened.
 
+Lifetime. A chat's child and tasks follow the shared session lifecycle (`src/Tereditor.Plugins.Chat/SPEC.md`, "Session lifecycle"): a
+chat closed while it starts starts no child, a restart stops the old child before it spawns, and an interrupt settles only the turn of the
+child it was sent to.
+
 Shared draft. `chatSetDraft` and the `ChatDraftPush` on `chatUpdates` (rules in `src/Tereditor.Plugins.Chat/SPEC.md`, "Shared draft") are
 served by `ChatDrafts` in `Host/Chat`, independent of whether the chat's child runs. Drafts persist in the plugin's user state (`drafts.json`
 under the plugin state directory, never in a project) as one map keyed by workspace and chat, each entry with text, revision, the revision

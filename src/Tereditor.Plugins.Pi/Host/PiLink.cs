@@ -64,7 +64,15 @@ internal sealed class ProcessPiLink : IPiLink
         return new(process);
     }
 
-    public bool Alive => !process.HasExited;
+    public bool Alive
+    {
+        get
+        {
+            // A released link's process is disposed, which counts as ended.
+            try { return !process.HasExited; }
+            catch (InvalidOperationException) { return false; }
+        }
+    }
 
     public async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken) => await process.StandardOutput.ReadLineAsync(cancellationToken);
 

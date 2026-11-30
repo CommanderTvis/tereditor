@@ -40,7 +40,8 @@ internal sealed record ChatDeps(
 
 /// <summary>
 /// One chat: the headless child, the folder that turns its messages into items, the control requests in flight and the
-/// pushes that tell the view what changed. Everything the child says is folded under one lock; I/O happens outside it.
+/// pushes that tell the view what changed. Everything the child says is folded under one lock. Its <see cref="ChatLifecycle"/>
+/// holds the child and every task; pushes, status reports and record saves are posted under the lock and run outside it, in order.
 /// </summary>
 internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
 {
@@ -50,12 +51,13 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     private readonly Lock gate = new();
     private readonly ChatFolder folder = new();
     private readonly Dictionary<string, TaskCompletionSource<JsonElement>> controls = [];
-    private readonly CancellationTokenSource lifetime = new();
+    private readonly ChatLifecycle life = new(deps.Warn);
     private readonly List<ShellEntry> shells = [];
     private readonly List<SideEntry> sides = [];
     private ChatRecord record = initial;
     private ChatProcess? process;
-    private int generation;
+    // The start whose child the chat listens to; null once the chat was closed.
+    private ChatRun? run;
     private bool awaitingNewSession;
     private long controlSequence;
     private int flushing;
@@ -80,6 +82,20 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
             return [.. folder.Items.Select(item => (ChatPush)new ChatItemPush(record.WorkspaceId, record.ChatId, item)), new ChatHeaderPush(record.WorkspaceId, record.ChatId, folder.Header)];
     }
 
+    /// <summary>The <see cref="Snapshot"/>, answered once every push posted before it was taken has gone out.</summary>
+    public async Task<IReadOnlyList<ChatPush>> SnapshotAsync()
+    {
+        IReadOnlyList<ChatPush> snapshot;
+        Task sent;
+        lock (gate)
+        {
+            snapshot = Snapshot();
+            sent = life.Flushed();
+        }
+        await sent;
+        return snapshot;
+    }
+
     /// <summary>The running child's process id, or null when none runs.</summary>
     public int? Pid
     {
@@ -94,23 +110,54 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     /// <summary>Marks the chat as starting at once, so the header an open returns is never the stale one of a chat that exited.</summary>
     public ChatHeader Begin()
     {
+        var mine = life.Begin();
         lock (gate)
         {
+            Take(mine, "Claude Code is restarting.");
             folder.SetStatus(ChatStatus.Starting);
             FlushNow();
             return folder.Header;
         }
     }
 
+    // Callers hold the gate. What an earlier start made is no longer the chat's: the lifecycle releases it.
+    private void Take(ChatRun mine, string reason)
+    {
+        if (mine.Over) return;
+        run = mine;
+        process = null;
+        FailControls(reason);
+    }
+
+    // Callers hold the gate.
+    private void FailControls(string reason)
+    {
+        foreach (var pending in controls.Values) pending.TrySetException(new IOException(reason));
+        controls.Clear();
+    }
+
+    // Callers hold the gate. Nothing a start that is over, or replaced, says or does reaches the chat.
+    private bool Stale(ChatRun mine) => mine != run || mine.Over;
+
     /// <summary>
-    /// Brings the chat up: replays the transcript of the session it resumes into the items first, so the view has the
-    /// conversation before the child is ready, then spawns. Runs off the caller's thread.
+    /// Brings up what <see cref="Begin"/> marked as starting: replays the transcript of the session it resumes into the items first,
+    /// so the view has the conversation before the child is ready, then spawns. Runs off the caller's thread; a chat closed since
+    /// does nothing.
     /// </summary>
-    public Task StartAsync(ChatSpawn spawn, string? transcript, string? stopBefore = null) => Task.Run(async () =>
+    public Task StartAsync(ChatSpawn spawn, string? transcript, string? stopBefore = null)
+    {
+        ChatRun? mine;
+        lock (gate) mine = run;
+        return mine is null ? Task.CompletedTask : StartAsync(mine, spawn, transcript, stopBefore);
+    }
+
+    private Task StartAsync(ChatRun mine, ChatSpawn spawn, string? transcript, string? stopBefore) => life.Start(mine, async () =>
     {
         try
         {
             lock (gate)
+            {
+                if (Stale(mine)) return;
                 folder.SetHeader(header => header with
                 {
                     SessionId = record.SessionId ?? header.SessionId,
@@ -120,64 +167,67 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
                     PermissionMode = record.PermissionMode ?? header.PermissionMode,
                     Title = record.Title ?? header.Title
                 });
-            if (transcript is not null)
-            {
-                lock (gate)
+                if (transcript is not null)
                 {
                     folder.Clear();
-                    deps.Push(new ChatResetPush(record.WorkspaceId, record.ChatId));
-                    var replayed = ChatTranscript.Replay(folder, transcript, stopBefore, lifetime.Token);
+                    Push(new ChatResetPush(record.WorkspaceId, record.ChatId));
+                    var replayed = ChatTranscript.Replay(folder, transcript, stopBefore, mine.Token);
                     // Branching before a prompt continues from the message that preceded it; with none, the branch starts afresh.
                     if (stopBefore is not null)
                         spawn = replayed.LastUuid is { } at ? spawn with { ResumeAt = at } : new ChatSpawn(Guid.NewGuid().ToString(), null, false, null);
-                    folder.SetStatus(ChatStatus.Starting);
-                    FlushNow();
                 }
+                folder.SetStatus(ChatStatus.Starting);
+                FlushNow();
             }
-            else lock (gate) { folder.SetStatus(ChatStatus.Starting); FlushNow(); }
-            await SpawnAsync(spawn);
+            await SpawnAsync(mine, spawn);
         }
         catch (OperationCanceledException) { }
         catch (Exception error)
         {
-            Fail("Could not start Claude Code: " + error.Message);
+            Fail(mine, "Could not start Claude Code: " + error.Message);
         }
     });
 
-    private async Task SpawnAsync(ChatSpawn spawn)
+    private async Task SpawnAsync(ChatRun mine, ChatSpawn spawn)
     {
         ChatRecord current;
-        int mine;
         lock (gate)
         {
+            if (Stale(mine)) return;
             current = record;
-            mine = ++generation;
             awaitingNewSession = false;
             stderrTail.Clear();
         }
         var launch = deps.Launch(current, spawn);
         var advisorAt = launch.Arguments.ToList().IndexOf("--advisor");
-        lock (gate) folder.SetHeader(header => header with { Advisor = advisorAt >= 0 && advisorAt + 1 < launch.Arguments.Count ? launch.Arguments[advisorAt + 1] : null, Chrome = launch.Arguments.Contains("--chrome"), CanSendQueuedNow = true, CanRunShell = true, DebugLog = launch.Debug });
         ChatDebugLog? log;
-        lock (gate) log = debugLog = launch.Debug ? debugLog ?? new ChatDebugLog(record.WorkspaceId, record.ChatId, deps.Push) : null;
-        lock (gate) folder.AllowBypass = current.PermissionMode == "bypassPermissions" || launch.Arguments.Any(argument => argument is "--dangerously-skip-permissions" or "--allow-dangerously-skip-permissions");
-        var started = ChatProcess.Start(launch.Executable, launch.Arguments, launch.Environment, launch.Cwd,
-            line => OnLineAsync(mine, line), text => OnError(mine, text), log is null ? null : (direction, text) => RecordDebug(log, direction, text));
         lock (gate)
         {
-            if (closed || mine != generation) { _ = started.StopAsync(); return; }
+            // The chat may have been closed while the command line was composed: then nothing is started for it.
+            if (Stale(mine)) return;
+            folder.SetHeader(header => header with { Advisor = advisorAt >= 0 && advisorAt + 1 < launch.Arguments.Count ? launch.Arguments[advisorAt + 1] : null, Chrome = launch.Arguments.Contains("--chrome"), CanSendQueuedNow = true, CanRunShell = true, DebugLog = launch.Debug });
+            log = debugLog = launch.Debug ? debugLog ?? NewDebugLog() : null;
+            folder.AllowBypass = current.PermissionMode == "bypassPermissions" || launch.Arguments.Any(argument => argument is "--dangerously-skip-permissions" or "--allow-dangerously-skip-permissions");
+        }
+        var started = ChatProcess.Start(launch.Executable, launch.Arguments, launch.Environment, launch.Cwd,
+            line => OnLineAsync(mine, line), text => OnError(mine, text), log is null ? null : (direction, text) => RecordDebug(log, direction, text));
+        if (!await life.Hold(mine, () => new ValueTask(started.StopAsync()))) return;
+        lock (gate)
+        {
+            if (Stale(mine)) return;
             process = started;
         }
-        _ = started.Exited.ContinueWith(task => OnExit(mine, task.IsCompletedSuccessfully ? task.Result : -1), TaskScheduler.Default);
+        // The wait ends with the session too: something the child left behind can keep its output open for ever.
+        _ = life.Run(async cancellationToken => OnExit(mine, await started.Exited.WaitAsync(cancellationToken)));
         // The initialize request returns the models and commands; the chat is ready once it, or the init message, says so.
-        _ = Task.Run(async () =>
+        _ = life.Run(async _ =>
         {
             try
             {
                 var response = await ControlAsync(mine, new JsonObject { ["subtype"] = "initialize" });
                 lock (gate)
                 {
-                    if (mine != generation) return;
+                    if (Stale(mine)) return;
                     folder.ApplyInitialize(response);
                     if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
                     ScheduleFlush();
@@ -185,10 +235,17 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
             }
             catch (Exception error) when (error is InvalidOperationException or TimeoutException or OperationCanceledException or IOException)
             {
-                lock (gate) if (mine == generation && folder.Header.Status == ChatStatus.Starting && process is not null) { folder.SetStatus(ChatStatus.Idle); ScheduleFlush(); }
+                lock (gate) if (!Stale(mine) && folder.Header.Status == ChatStatus.Starting && process is not null) { folder.SetStatus(ChatStatus.Idle); ScheduleFlush(); }
             }
         });
     }
+
+    // The log's batches are the session's own tasks and leave in order with its other pushes.
+    private ChatDebugLog NewDebugLog() => new(record.WorkspaceId, record.ChatId, Push, later: flush => _ = life.Run(async cancellationToken =>
+    {
+        await Task.Delay(ChatDebugLog.BatchInterval, cancellationToken);
+        flush();
+    }));
 
     private ChatDebugLog? debugLog;
 
@@ -214,11 +271,11 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     private const int StderrTailChars = 4096;
     private readonly Queue<string> stderrTail = new();
 
-    private void OnError(int mine, string text)
+    private void OnError(ChatRun mine, string text)
     {
         lock (gate)
         {
-            if (mine != generation) return;
+            if (Stale(mine)) return;
             var clean = ChatFolder.Sanitise(text).TrimEnd();
             if (clean.Length > 0)
             {
@@ -230,14 +287,13 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         }
     }
 
-    private void OnExit(int mine, int code)
+    private void OnExit(ChatRun mine, int code)
     {
         lock (gate)
         {
-            if (mine != generation || closed) return;
+            if (Stale(mine)) return;
             process = null;
-            foreach (var pending in controls.Values) pending.TrySetException(new IOException("Claude Code exited."));
-            controls.Clear();
+            FailControls("Claude Code exited.");
             folder.Settle(ChatToolState.Failed);
             if (code == 0 || folder.Header.Status == ChatStatus.Exited) folder.SetStatus(ChatStatus.Exited);
             else
@@ -252,10 +308,11 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         }
     }
 
-    private void Fail(string text)
+    private void Fail(ChatRun mine, string text)
     {
         lock (gate)
         {
+            if (Stale(mine)) return;
             folder.AddNotice(ChatNoticeLevel.Error, text);
             folder.SetStatus(ChatStatus.Failed, text);
             ReportStatus("stop_failure");
@@ -263,7 +320,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         }
     }
 
-    private async Task OnLineAsync(int mine, string line)
+    private async Task OnLineAsync(ChatRun mine, string line)
     {
         JsonElement message;
         try { message = JsonElement.Parse(line); }
@@ -273,7 +330,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         string? refusedId = null;
         lock (gate)
         {
-            if (mine != generation) return;
+            if (Stale(mine)) return;
             switch (ChatFolder.Str(message, "type"))
             {
                 case "control_response":
@@ -307,14 +364,14 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         {
             // /clear: the CLI starts a new conversation, so the rows go, the counters restart and the next message names the new session.
             folder.ResetConversation();
-            deps.Push(new ChatResetPush(record.WorkspaceId, record.ChatId));
+            Push(new ChatResetPush(record.WorkspaceId, record.ChatId));
             folder.AddNotice(ChatNoticeLevel.Info, "Conversation cleared");
             awaitingNewSession = true;
             if (folder.ResetConversationId is { } named)
             {
                 awaitingNewSession = false;
                 record = record with { SessionId = named };
-                deps.Save(record);
+                Save();
                 folder.SetHeader(current => current with { SessionId = named });
             }
         }
@@ -322,7 +379,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         {
             awaitingNewSession = false;
             record = record with { SessionId = fresh };
-            deps.Save(record);
+            Save();
             folder.SetHeader(current => current with { SessionId = fresh });
             ReportStatus("session_start");
         }
@@ -330,7 +387,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         {
             var header = folder.Header;
             record = record with { SessionId = header.SessionId ?? record.SessionId, Cwd = header.Cwd ?? record.Cwd, Model = header.Model ?? record.Model, PermissionMode = header.PermissionMode ?? record.PermissionMode, ForkOf = null, ForkBefore = null };
-            deps.Save(record);
+            Save();
             folder.SetHeader(current => current with { Pending = null });
             awaitingNewSession = false;
             if (header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
@@ -395,12 +452,23 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         ScheduleFlush();
     }
 
+    // Callers hold the gate.
     private void ReportStatus(string @event)
     {
         var header = folder.Header;
-        deps.Status(new ClaudeCodeStatusPush(record.WorkspaceId, record.ChatId,
+        var report = new ClaudeCodeStatusPush(record.WorkspaceId, record.ChatId,
             new AgentStatusReport(@event) { SessionId = header.SessionId ?? record.SessionId, Cwd = header.Cwd ?? record.Cwd, Model = header.Model, Effort = record.Effort, ToolName = null },
-            ClaudeValues.StatusForAgentEvent(@event)));
+            ClaudeValues.StatusForAgentEvent(@event));
+        life.Post(() => deps.Status(report));
+    }
+
+    private void Push(ChatPush push) => life.Post(() => deps.Push(push));
+
+    // Callers hold the gate.
+    private void Save()
+    {
+        var saved = record;
+        life.Post(() => deps.Save(saved));
     }
 
     // At most one push per changed item per interval: the first change arms a short timer and everything that lands before
@@ -408,10 +476,9 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     private void ScheduleFlush()
     {
         if (Interlocked.Exchange(ref flushing, 1) == 1) return;
-        _ = Task.Run(async () =>
+        _ = life.Run(async cancellationToken =>
         {
-            try { await Task.Delay(FlushInterval, lifetime.Token); }
-            catch (OperationCanceledException) { }
+            await Task.Delay(FlushInterval, cancellationToken);
             Interlocked.Exchange(ref flushing, 0);
             lock (gate) FlushNow();
         });
@@ -421,41 +488,41 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     private void FlushNow()
     {
         var (items, header, removed) = folder.Drain();
-        foreach (var id in removed) deps.Push(new ChatRemovePush(record.WorkspaceId, record.ChatId, id));
-        foreach (var item in items) deps.Push(new ChatItemPush(record.WorkspaceId, record.ChatId, item));
-        if (header is not null) deps.Push(new ChatHeaderPush(record.WorkspaceId, record.ChatId, header));
+        foreach (var id in removed) Push(new ChatRemovePush(record.WorkspaceId, record.ChatId, id));
+        foreach (var item in items) Push(new ChatItemPush(record.WorkspaceId, record.ChatId, item));
+        if (header is not null) Push(new ChatHeaderPush(record.WorkspaceId, record.ChatId, header));
     }
 
     private Task WriteAsync(JsonObject message)
     {
         ChatProcess? target;
         lock (gate) target = process;
-        return target is null ? Task.FromException(new InvalidOperationException("Claude Code is not running.")) : target.WriteAsync(message.ToJsonString(), lifetime.Token);
+        return target is null ? Task.FromException(new InvalidOperationException("Claude Code is not running.")) : target.WriteAsync(message.ToJsonString(), life.Lifetime);
     }
 
     private static JsonObject TextBlock(string text) => new() { ["type"] = "text", ["text"] = text };
 
-    private async Task<JsonElement> ControlAsync(int mine, JsonObject request, TimeSpan? timeout = null, string? requestId = null)
+    private async Task<JsonElement> ControlAsync(ChatRun? mine, JsonObject request, TimeSpan? timeout = null, string? requestId = null)
     {
         var id = requestId ?? "sr-" + Interlocked.Increment(ref controlSequence);
         var pending = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
-            if (mine != generation || process is null) throw new InvalidOperationException("Claude Code is not running.");
+            if (mine is null || Stale(mine) || process is null) throw new InvalidOperationException("Claude Code is not running.");
             controls[id] = pending;
         }
         try
         {
             await WriteAsync(new JsonObject { ["type"] = "control_request", ["request_id"] = id, ["request"] = request });
-            return await pending.Task.WaitAsync(timeout ?? ControlTimeout, lifetime.Token);
+            return await pending.Task.WaitAsync(timeout ?? ControlTimeout, life.Lifetime);
         }
         finally { lock (gate) controls.Remove(id); }
     }
 
     private Task<JsonElement> ControlAsync(JsonObject request)
     {
-        int mine;
-        lock (gate) mine = generation;
+        ChatRun? mine;
+        lock (gate) mine = run;
         return ControlAsync(mine, request);
     }
 
@@ -557,7 +624,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
             folder.PutShell(entry.Id, command, "", "", "", running: true);
             ScheduleFlush();
         }
-        _ = Task.Run(async () =>
+        _ = life.Run(async _ =>
         {
             ChatShellResult result;
             try
@@ -594,9 +661,15 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     /// <summary>Ends the running bash-mode command; its card settles with what it printed.</summary>
     public Task StopShellAsync()
     {
-        lock (gate) foreach (var entry in shells.Where(entry => !entry.Done)) entry.Stop.Cancel();
+        ShellEntry[] running;
+        lock (gate) running = RunningShells();
+        // Canceling runs the command's kill at once, so it happens outside the gate.
+        foreach (var entry in running) entry.Stop.Cancel();
         return Task.CompletedTask;
     }
+
+    // Callers hold the gate.
+    private ShellEntry[] RunningShells() => [.. shells.Where(entry => !entry.Done)];
 
     /// <summary>One <c>/btw</c> side question: its bubble, the control request that asks it, and the answer once it came.</summary>
     private sealed class SideEntry(string id, string requestId, string question)
@@ -624,18 +697,18 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         if (attachments is { Count: > 0 }) throw new InvalidOperationException("A side question cannot carry attachments.");
         SideEntry entry;
         JsonArray history;
-        int mine;
+        ChatRun? mine;
         lock (gate)
         {
             if (closed || process is null) throw new InvalidOperationException("The chat is not running.");
             history = new JsonArray([.. sides.Where(earlier => earlier.Answer is not null).TakeLast(SideHistory).Select(earlier => (JsonNode)new JsonObject { ["question"] = earlier.Question, ["response"] = earlier.Answer })]);
             entry = new SideEntry("s:" + Guid.NewGuid(), "sr-" + Interlocked.Increment(ref controlSequence), question);
             sides.Add(entry);
-            mine = generation;
+            mine = run;
             folder.PutSide(entry.Id, question, "", running: true, failed: false);
             ScheduleFlush();
         }
-        _ = Task.Run(async () =>
+        _ = life.Run(async _ =>
         {
             string text;
             var failed = true;
@@ -696,29 +769,33 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         catch (Exception error) when (error is InvalidOperationException or IOException or OperationCanceledException) { }
     }
 
-    public Task InterruptAsync()
+    public async Task InterruptAsync()
     {
+        ChatRun? mine;
         lock (gate)
         {
+            mine = run;
             if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission) folder.MarkInterrupted();
             foreach (var permission in folder.Items.OfType<ChatPermissionItem>().Where(item => item.Decision == ChatPermissionDecision.Pending))
                 folder.Decide(permission.RequestId, ChatPermissionDecision.Denied);
             foreach (var question in folder.Items.OfType<ChatQuestionItem>().Where(item => item.Decision == ChatPermissionDecision.Pending))
                 folder.DecideQuestion(question.RequestId, ChatPermissionDecision.Denied, null);
         }
-        return ControlAsync(new JsonObject { ["subtype"] = "interrupt" }).ContinueWith(task =>
+        // The turn settles whether or not the CLI answers.
+        try { await ControlAsync(mine, new JsonObject { ["subtype"] = "interrupt" }); }
+        catch (Exception error) when (error is InvalidOperationException or TimeoutException or IOException or OperationCanceledException) { }
+        lock (gate)
         {
-            lock (gate)
+            // A child started since has its own turn, which this interrupt was not for.
+            if (mine is null || Stale(mine)) return;
+            if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission)
             {
-                if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission)
-                {
-                    folder.Settle(ChatToolState.Failed);
-                    folder.SetStatus(ChatStatus.Idle);
-                    ReportStatus("interrupted");
-                }
-                ScheduleFlush();
+                folder.Settle(ChatToolState.Failed);
+                folder.SetStatus(ChatStatus.Idle);
+                ReportStatus("interrupted");
             }
-        }, TaskScheduler.Default);
+            ScheduleFlush();
+        }
     }
 
     /// <summary>Switches the model; the header changes only when the CLI's answer arrives.</summary>
@@ -728,7 +805,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { Model = model };
-            deps.Save(record);
+            Save();
             folder.SetHeader(header => header with { Model = model });
             FlushNow();
             return folder.Header;
@@ -741,7 +818,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { PermissionMode = mode };
-            deps.Save(record);
+            Save();
             folder.SetHeader(header => header with { PermissionMode = mode });
             FlushNow();
             return folder.Header;
@@ -755,6 +832,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     /// </summary>
     public async Task<ChatHeader> SetEffortAsync(string effort)
     {
+        var opened = life.Closings;
         try
         {
             await ControlAsync(new JsonObject { ["subtype"] = "apply_flag_settings", ["settings"] = new JsonObject { ["effortLevel"] = effort } });
@@ -770,7 +848,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
                 if (applied == effort)
                 {
                     record = record with { Effort = effort };
-                    deps.Save(record);
+                    Save();
                     folder.SetHeader(header => header with { Effort = effort });
                     FlushNow();
                 }
@@ -782,13 +860,13 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { Effort = effort };
-            deps.Save(record);
+            Save();
             folder.AddNotice(ChatNoticeLevel.Info, $"Restarting Claude Code to apply effort {effort}.", ChatNoticeKinds.Restart);
             folder.SetHeader(header => header with { Pending = "effort " + effort });
             spawn = ResumeSpawn();
             FlushNow();
         }
-        await RestartAsync(spawn, null, null);
+        await RestartAsync(opened, spawn, null, null);
         lock (gate)
         {
             folder.SetHeader(header => header with { Effort = effort });
@@ -804,20 +882,16 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         return AgentResume.SessionExists(record.Cwd ?? record.WorkspaceId, id) ? new(null, id, false, null) : new(id, null, false, null);
     }
 
-    private async Task RestartAsync(ChatSpawn spawn, string? transcript, string? stopBefore)
+    // Starts the child anew, unless the chat was closed since the change that asks for it began.
+    private async Task RestartAsync(int opened, ChatSpawn spawn, string? transcript, string? stopBefore)
     {
-        ChatProcess? old;
+        if (life.Restart(opened) is not { } mine) return;
         lock (gate)
         {
-            old = process;
-            process = null;
-            generation++;
-            foreach (var pending in controls.Values) pending.TrySetException(new IOException("Claude Code is restarting."));
-            controls.Clear();
+            Take(mine, "Claude Code is restarting.");
             folder.Settle(ChatToolState.Failed);
         }
-        if (old is not null) await old.StopAsync();
-        await StartAsync(spawn, transcript, stopBefore);
+        await StartAsync(mine, spawn, transcript, stopBefore);
     }
 
     /// <summary>A dry run of rewinding the code to a prompt: whether it can, and what would change.</summary>
@@ -846,6 +920,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
 
     public async Task RewindAsync(string uuid, bool files)
     {
+        var opened = life.Closings;
         if (files)
         {
             JsonElement rewound;
@@ -863,7 +938,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         if (transcript is null) throw new InvalidOperationException("The conversation has no saved transcript to rewind.");
         // The conversation up to the message before the prompt stays; the CLI continues from there under a new session.
         var spawn = new ChatSpawn(null, record.SessionId ?? record.ChatId, true, null);
-        await RestartAsync(spawn, transcript, uuid);
+        await RestartAsync(opened, spawn, transcript, uuid);
     }
 
     public Task StopTaskAsync(string taskId) => ControlAsync(new JsonObject { ["subtype"] = "stop_task", ["task_id"] = taskId });
@@ -985,43 +1060,48 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { Title = title };
-            deps.Save(record);
+            Save();
             folder.SetHeader(header => header with { Title = title });
             ScheduleFlush();
         }
     }
 
-    /// <summary>Ends the child; the transcript stays on disk and a later open resumes it.</summary>
+    /// <summary>
+    /// Ends the child; the transcript stays on disk and a later open resumes it. A start still under way is over at once and starts
+    /// nothing; disposal awaits it.
+    /// </summary>
     public async Task CloseAsync()
     {
-        ChatProcess? old;
+        var ended = life.End();
+        ShellEntry[] running;
         lock (gate)
         {
-            old = process;
+            running = RunningShells();
+            run = null;
             process = null;
-            foreach (var entry in shells.Where(entry => !entry.Done)) entry.Stop.Cancel();
             folder.SetStatus(ChatStatus.Exited);
             folder.Settle(ChatToolState.Failed);
-            foreach (var pending in controls.Values) pending.TrySetException(new IOException("The chat was closed."));
-            controls.Clear();
+            FailControls("The chat was closed.");
             ReportStatus("interrupted");
             FlushNow();
         }
-        if (old is not null) await old.StopAsync();
+        foreach (var entry in running) entry.Stop.Cancel();
+        await ended;
+        await life.Flushed();
     }
 
-    /// <summary>Final teardown: the child goes, and nothing is pushed afterwards.</summary>
+    /// <summary>Final teardown: the child and every task the chat started are gone when this returns, and nothing is pushed afterwards.</summary>
     public async Task DisposeAsync()
     {
-        ChatProcess? old;
+        ShellEntry[] running;
         lock (gate)
         {
             closed = true;
-            foreach (var entry in shells.Where(entry => !entry.Done)) entry.Stop.Cancel();
-            old = process;
+            running = RunningShells();
+            run = null;
             process = null;
         }
-        lifetime.Cancel();
-        if (old is not null) await old.StopAsync();
+        foreach (var entry in running) entry.Stop.Cancel();
+        await life.DisposeAsync();
     }
 }

@@ -169,7 +169,8 @@ and roster registration still precede reconciliation, preserving dormant tools a
   draft and session-only UI state while agent records and other projections change.
 - `Subscribe` on a state channel is snapshot-then-stream: it calls the snapshot method the roster names with
   the scope as params on subscribe and after every reconnect, delivers the result, then delivers pushes; a push
-  whose key fields disagree with the scope is dropped even if the host sent it.
+  that arrives while the snapshot is read is held and delivered after it (also when the read fails), so an older
+  snapshot never lands on newer state. A push whose key fields disagree with the scope is dropped even if the host sent it.
 - A `PluginCallException` with `Disabled` arriving while its plugin is being unmounted is expected and dropped
   rather than reported.
 - The client key every call and subscription carries is one id per app run and host, so a publish addressed to

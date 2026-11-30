@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The chat wire contract (items, header, pushes, methods) shared by every plugin that offers a chat and by the chat view. -->
   <ItemGroup>
+    <!-- The session lifecycle is the chat hosts' own: internal, not plugin API. -->
+    <InternalsVisibleTo Include="Tereditor.Plugins.ClaudeCode.Host" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.Pi.Host" />
+    <InternalsVisibleTo Include="Tereditor.Plugins.Acp.Host" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
     <ProjectReference Include="../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
   </ItemGroup>
 </Project>

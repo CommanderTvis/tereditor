@@ -46,7 +46,7 @@ internal sealed partial class PiChatSession
         }
     }
 
-    private void PublishDraft() => publish(new ChatDraftPush(workspaceId, chatId, new ChatDraft(draftText, draftRevision) { Origin = draftOrigin }));
+    private void PublishDraft() => Push(new ChatDraftPush(workspaceId, chatId, new ChatDraft(draftText, draftRevision) { Origin = draftOrigin }));
 
     private void ExtensionRequest(JsonElement request)
     {
@@ -100,7 +100,7 @@ internal sealed partial class PiChatSession
                 return;
             default:
                 // The docs define no reply for a method they do not list.
-                log("Pi sent an extension request this host does not know: " + method);
+                Warn("Pi sent an extension request this host does not know: " + method);
                 return;
         }
     }
@@ -135,10 +135,9 @@ internal sealed partial class PiChatSession
             ScheduleFlush();
         }
         if (request.TryGetProperty("timeout", out var timeout) && timeout.ValueKind == JsonValueKind.Number && timeout.TryGetInt32(out var milliseconds) && milliseconds > 0)
-            _ = Task.Run(async () =>
+            _ = life.Run(async cancellationToken =>
             {
-                try { await Task.Delay(milliseconds, lifetime.Token); }
-                catch (OperationCanceledException) { return; }
+                await Task.Delay(milliseconds, cancellationToken);
                 // Pi resolves a dialog that ran out of time on its own: nothing is sent.
                 if (SettleDialogs(id, "no-answer")) lock (gate) { folder.Notice(ChatNoticeLevel.Info, $"A request from an extension timed out: {title}"); ScheduleFlush(); }
             });
@@ -211,14 +210,14 @@ internal sealed partial class PiChatSession
     }
 
     /// <summary>Closing the chat cancels every open dialog, so the extension does not wait for a user who is gone.</summary>
-    private async Task CancelDialogsAsync()
+    private async Task CancelDialogsAsync(Pipe ending)
     {
         string[] open;
         lock (gate) open = [.. dialogs.Keys];
         foreach (var id in open)
         {
             if (!SettleDialogs(id, "session-ended")) continue;
-            await TrySendAsync(new JsonObject { ["type"] = "extension_ui_response", ["id"] = id, ["cancelled"] = true });
+            await TrySendAsync(new JsonObject { ["type"] = "extension_ui_response", ["id"] = id, ["cancelled"] = true }, ending);
         }
     }
 }

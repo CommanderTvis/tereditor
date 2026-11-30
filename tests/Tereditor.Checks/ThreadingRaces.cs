@@ -44,13 +44,13 @@ internal static partial class ThreadingRaces
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
             Host("undo-expiry-kills-restored-tab", UndoExpiryKillsRestoredTab) with { Fixed = true },
-            Host("claude-close-during-start", ClaudeCloseDuringStart),
-            Host("claude-reopen-during-start", ClaudeReopenDuringStart),
-            Host("pi-close-during-start", PiCloseDuringStart),
-            Host("pi-reopen-during-start", PiReopenDuringStart),
-            Host("acp-close-during-connect", AcpCloseDuringConnect),
-            Host("pi-request-after-exit", PiRequestAfterExit),
-            Host("claude-interrupt-after-restart", ClaudeInterruptAfterRestart),
+            Host("claude-close-during-start", ClaudeCloseDuringStart) with { Fixed = true },
+            Host("claude-reopen-during-start", ClaudeReopenDuringStart) with { Fixed = true },
+            Host("pi-close-during-start", PiCloseDuringStart) with { Fixed = true },
+            Host("pi-reopen-during-start", PiReopenDuringStart) with { Fixed = true },
+            Host("acp-close-during-connect", AcpCloseDuringConnect) with { Fixed = true },
+            Host("pi-request-after-exit", PiRequestAfterExit) with { Fixed = true },
+            Host("claude-interrupt-after-restart", ClaudeInterruptAfterRestart) with { Fixed = true },
         ];
         RaceCase[] screens =
         [
@@ -61,7 +61,7 @@ internal static partial class ThreadingRaces
             new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")),
             new("stale-watcher-reload", StaleWatcherReload),
             new("stale-diff-refresh", StaleDiffRefresh),
-            new("stale-channel-snapshot", StaleChannelSnapshot),
+            new("stale-channel-snapshot", StaleChannelSnapshot) { Fixed = true },
         ];
         RaceCase[] deadlocks =
         [

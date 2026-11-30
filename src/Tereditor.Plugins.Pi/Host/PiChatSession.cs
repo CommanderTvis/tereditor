@@ -38,7 +38,8 @@ internal sealed record PiSpawn(string Command, string Cwd)
 
 /// <summary>
 /// One <c>pi --mode rpc</c> child and the conversation it folds into. Commands go to stdin as LF-delimited JSON, events and
-/// responses come back on stdout (https://github.com/badlogic/pi-mono, docs/rpc.md); everything is asynchronous.
+/// responses come back on stdout (https://github.com/badlogic/pi-mono, docs/rpc.md); everything is asynchronous. Its
+/// <see cref="ChatLifecycle"/> holds the child and every task; pushes are posted under the gate and leave outside it, in order.
 /// </summary>
 internal sealed partial class PiChatSession : IAsyncDisposable
 {
@@ -51,13 +52,12 @@ internal sealed partial class PiChatSession : IAsyncDisposable
     private readonly Action<ChatPush> publish;
     private readonly Action<string> log;
     private readonly Action<string, string?> remember;
-    private readonly Dictionary<string, TaskCompletionSource<JsonElement>> pending = [];
-    private readonly SemaphoreSlim writer = new(1, 1);
-    private readonly CancellationTokenSource lifetime = new();
+    private readonly ChatLifecycle life;
     private readonly Queue<string> errors = new();
-    private IPiLink? child;
+    // The start whose Pi the chat listens to, and that Pi; both null once the chat was closed.
+    private ChatRun? run;
+    private Pipe? pipe;
     private int requests;
-    private int closing;
     private bool flushing;
     private string? sessionFile;
 
@@ -68,18 +68,62 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         this.publish = publish;
         this.log = log;
         this.remember = remember;
+        life = new ChatLifecycle(log);
     }
 
-    public bool Active => child is { Alive: true };
-
-    /// <summary>Ends a chat that could not start, with the reason.</summary>
-    public void Fail(string message)
+    /// <summary>One running Pi: its link, the writes to it and the commands that wait for its replies.</summary>
+    private sealed class Pipe(IPiLink link)
     {
-        lock (gate)
+        // A leaf lock over the waiting commands.
+        private readonly Dictionary<string, TaskCompletionSource<JsonElement>> pending = [];
+        private bool ended;
+
+        public IPiLink Link { get; } = link;
+        public SemaphoreSlim Writer { get; } = new(1, 1);
+        /// <summary>Canceled to stop reading before the link is disposed.</summary>
+        public CancellationTokenSource Stop { get; } = new();
+
+        /// <summary>The reply a command about to be written waits for. A Pi that ended answers nothing, so it is refused at once.</summary>
+        public TaskCompletionSource<JsonElement> Expect(string id)
         {
-            folder.SetStatus(ChatStatus.Failed, message);
-            FlushNow();
+            var waiting = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (pending)
+            {
+                if (ended) throw new InvalidOperationException("Pi exited.");
+                pending[id] = waiting;
+            }
+            return waiting;
         }
+
+        public TaskCompletionSource<JsonElement>? Take(string id)
+        {
+            lock (pending) return pending.Remove(id, out var waiting) ? waiting : null;
+        }
+
+        /// <summary>Fails every waiting command, and every later one.</summary>
+        public void End()
+        {
+            TaskCompletionSource<JsonElement>[] waiting;
+            lock (pending)
+            {
+                ended = true;
+                waiting = [.. pending.Values];
+                pending.Clear();
+            }
+            foreach (var one in waiting) one.TrySetException(new InvalidOperationException("Pi exited."));
+        }
+    }
+
+    /// <summary>Whether a Pi runs for this chat.</summary>
+    public bool Active
+    {
+        get { lock (gate) return pipe is { Link.Alive: true }; }
+    }
+
+    /// <summary>Whether the chat is starting or running, so that opening it again changes nothing.</summary>
+    public bool IsOpen
+    {
+        get { lock (gate) return run is { Over: false } && folder.Header.Status is not (ChatStatus.Exited or ChatStatus.Failed); }
     }
 
     public ChatHeader Header
@@ -101,10 +145,27 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         }
     }
 
-    public ChatHeader Begin(PiSpawn spawn)
+    /// <summary>The <see cref="Snapshot"/>, answered once every push posted before it was taken has gone out.</summary>
+    public async Task<IReadOnlyList<ChatPush>> SnapshotAsync()
     {
+        IReadOnlyList<ChatPush> snapshot;
+        Task sent;
         lock (gate)
         {
+            snapshot = Snapshot();
+            sent = life.Flushed();
+        }
+        await sent;
+        return snapshot;
+    }
+
+    /// <summary>Marks the chat as starting at once. An earlier start is over and its Pi is released.</summary>
+    public ChatHeader Begin(PiSpawn spawn)
+    {
+        var mine = life.Begin();
+        lock (gate)
+        {
+            if (!mine.Over) (run, pipe) = (mine, null);
             folder.Update(header => header with
             {
                 Status = ChatStatus.Starting,
@@ -120,81 +181,121 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         }
     }
 
-    public async Task StartAsync(PiSpawn spawn)
+    // Callers hold the gate. Nothing a start that is over, or replaced, says or does reaches the chat.
+    private bool Stale(ChatRun mine) => mine != run || mine.Over;
+
+    /// <summary>
+    /// Starts Pi for what <see cref="Begin"/> marked as starting; a chat closed since does nothing. <paramref name="prepare"/> makes
+    /// the spawn ready first (the pinned Pi downloads itself there); its token is canceled when this start is over.
+    /// </summary>
+    public Task StartAsync(PiSpawn spawn, Func<PiSpawn, CancellationToken, Task<PiSpawn>>? prepare = null)
     {
-        try
+        ChatRun? mine;
+        lock (gate) mine = run;
+        if (mine is null) return Task.CompletedTask;
+        return life.Start(mine, async () =>
         {
-            var link = PiLinks.InTab is { } inTab
-                ? await inTab(spawn.Cwd, spawn.Session, spawn.Model, spawn.Thinking, lifetime.Token)
-                : await ProcessPiLink.StartAsync(spawn, text =>
-                {
-                    lock (errors)
-                    {
-                        errors.Enqueue(text);
-                        while (errors.Count > 8) errors.Dequeue();
-                    }
-                });
-            child = link;
-            _ = Task.Run(() => ReadAsync(link));
-            await InitializeAsync(spawn);
-        }
-        catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or TimeoutException)
-        {
-            lock (gate)
+            try
             {
-                folder.SetStatus(ChatStatus.Failed, error is System.ComponentModel.Win32Exception
-                    ? spawn.Wrapper.Count > 0 ? $"{spawn.Executable} was not found. Install it, or choose another Model source for Pi." : $"{spawn.Command} was not found. Install Pi, or set its command in Settings."
-                    : error.Message);
-                FlushNow();
+                if (prepare is not null) spawn = await prepare(spawn, mine.Token);
+                mine.Token.ThrowIfCancellationRequested();
+                var link = PiLinks.InTab is { } inTab
+                    ? await inTab(spawn.Cwd, spawn.Session, spawn.Model, spawn.Thinking, mine.Token)
+                    : await ProcessPiLink.StartAsync(spawn, text =>
+                    {
+                        lock (errors)
+                        {
+                            errors.Enqueue(text);
+                            while (errors.Count > 8) errors.Dequeue();
+                        }
+                    });
+                var started = new Pipe(link);
+                if (!await life.Hold(mine, () => EndAsync(started))) return;
+                lock (gate)
+                {
+                    if (Stale(mine)) return;
+                    pipe = started;
+                }
+                _ = life.Run(cancellationToken => ReadAsync(mine, started, cancellationToken));
+                await InitializeAsync(mine, started, spawn);
             }
+            catch (OperationCanceledException) when (mine.Over) { }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
+            {
+                lock (gate)
+                {
+                    if (Stale(mine)) return;
+                    folder.SetStatus(ChatStatus.Failed, error is System.ComponentModel.Win32Exception
+                        ? spawn.Wrapper.Count > 0 ? $"{spawn.Executable} was not found. Install it, or choose another Model source for Pi." : $"{spawn.Command} was not found. Install Pi, or set its command in Settings."
+                        : error.Message);
+                    FlushNow();
+                }
+            }
+        });
+    }
+
+    // How a Pi is released: its open dialogs are canceled, it is asked to end and forced after a moment.
+    private async ValueTask EndAsync(Pipe ending)
+    {
+        await CancelDialogsAsync(ending);
+        try { await ending.Link.CloseAsync(); }
+        finally
+        {
+            // Reading stops before the link goes; disposal awaits the reader.
+            await ending.Stop.CancelAsync();
+            ending.End();
+            ending.Link.Dispose();
         }
     }
 
-    private async Task InitializeAsync(PiSpawn spawn)
+    private async Task InitializeAsync(ChatRun mine, Pipe to, PiSpawn spawn)
     {
-        var state = await RequestAsync(new JsonObject { ["type"] = "get_state" });
-        ApplyState(state);
+        var state = await RequestAsync(new JsonObject { ["type"] = "get_state" }, to);
+        ApplyState(mine, state);
         if (spawn.Thinking is { Length: > 0 } thinking)
         {
             try
             {
-                await RequestAsync(new JsonObject { ["type"] = "set_thinking_level", ["level"] = thinking });
-                lock (gate) folder.Update(header => header with { Effort = thinking });
+                await RequestAsync(new JsonObject { ["type"] = "set_thinking_level", ["level"] = thinking }, to);
+                lock (gate) if (!Stale(mine)) folder.Update(header => header with { Effort = thinking });
             }
             catch (Exception error) when (error is TimeoutException or InvalidOperationException) { log("Pi did not take the thinking level: " + error.Message); }
         }
         try
         {
-            var models = await RequestAsync(new JsonObject { ["type"] = "get_available_models" });
-            lock (gate) { folder.Update(header => header with { Models = ModelsOf(models) }); ScheduleFlush(); }
+            var models = await RequestAsync(new JsonObject { ["type"] = "get_available_models" }, to);
+            lock (gate) if (!Stale(mine)) { folder.Update(header => header with { Models = ModelsOf(models) }); ScheduleFlush(); }
         }
         catch (Exception error) when (error is TimeoutException or InvalidOperationException) { log("Pi models were not listed: " + error.Message); }
         try
         {
-            var commands = await RequestAsync(new JsonObject { ["type"] = "get_commands" });
-            lock (gate) { folder.Update(header => header with { Commands = CommandsOf(commands) }); ScheduleFlush(); }
+            var commands = await RequestAsync(new JsonObject { ["type"] = "get_commands" }, to);
+            lock (gate) if (!Stale(mine)) { folder.Update(header => header with { Commands = CommandsOf(commands) }); ScheduleFlush(); }
         }
         catch (Exception error) when (error is TimeoutException or InvalidOperationException) { log("Pi commands were not listed: " + error.Message); }
         if (spawn.Session is { Length: > 0 })
         {
-            var messages = await RequestAsync(new JsonObject { ["type"] = "get_messages" });
+            var messages = await RequestAsync(new JsonObject { ["type"] = "get_messages" }, to);
             lock (gate)
             {
+                if (Stale(mine)) return;
                 if (messages.TryGetProperty("messages", out var stored) && stored.ValueKind == JsonValueKind.Array) folder.Replay(stored.EnumerateArray().Select(message => message.Clone()));
                 ScheduleFlush();
             }
         }
         lock (gate)
         {
+            if (Stale(mine)) return;
             if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
             FlushNow();
         }
     }
 
-    private void ApplyState(JsonElement state)
+    private void ApplyState(ChatRun mine, JsonElement state)
     {
         lock (gate)
         {
+            if (Stale(mine)) return;
             var model = state.TryGetProperty("model", out var current) && current.ValueKind == JsonValueKind.Object ? $"{PiFolder.Str(current, "provider")}/{PiFolder.Str(current, "id")}" : null;
             var window = state.TryGetProperty("model", out var m) && m.ValueKind == JsonValueKind.Object && m.TryGetProperty("contextWindow", out var w) && w.TryGetInt64(out var tokens) ? tokens : (long?)null;
             sessionFile = PiFolder.Str(state, "sessionFile") is { Length: > 0 } file ? file : sessionFile;
@@ -250,91 +351,98 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         return [.. commands.EnumerateArray().Select(command => new ChatCommand(PiFolder.Str(command, "name"), PiFolder.Str(command, "description") is { Length: > 0 } text ? text : null) { Source = PiFolder.Str(command, "source") })];
     }
 
-    private async Task ReadAsync(IPiLink link)
+    private async Task ReadAsync(ChatRun mine, Pipe from, CancellationToken cancellationToken)
     {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, from.Stop.Token);
         try
         {
-            while (await link.ReadLineAsync(lifetime.Token) is { } line)
+            while (await from.Link.ReadLineAsync(stop.Token) is { } line)
             {
                 if (line.Length == 0) continue;
                 JsonElement element;
                 try { element = JsonDocument.Parse(line).RootElement.Clone(); }
                 catch (JsonException) { continue; }
-                Handle(element);
+                Handle(mine, from, element);
             }
         }
         catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException) { }
-        if (Volatile.Read(ref closing) == 0)
+        string detail;
+        lock (errors) detail = string.Join(" ", errors);
+        lock (gate)
         {
-            string detail;
-            lock (errors) detail = string.Join(" ", errors);
-            lock (gate)
+            if (!Stale(mine))
             {
                 folder.SetStatus(ChatStatus.Exited, detail.Length > 0 ? detail : null);
                 FlushNow();
+                SettleDialogs(null, "session-ended");
             }
         }
-        SettleDialogs(null, "session-ended");
-        foreach (var waiting in pending.Values.ToArray()) waiting.TrySetException(new InvalidOperationException("Pi exited."));
+        from.End();
     }
 
-    private void Handle(JsonElement line)
+    private void Handle(ChatRun mine, Pipe from, JsonElement line)
     {
         var type = PiFolder.Str(line, "type");
         if (type == "response")
         {
             if (PiFolder.Str(line, "id") is { Length: > 0 } id)
             {
-                TaskCompletionSource<JsonElement>? waiting;
-                lock (pending) pending.Remove(id, out waiting);
-                if (waiting is null) return;
+                if (from.Take(id) is not { } waiting) return;
                 if (PiFolder.Bool(line, "success")) waiting.TrySetResult(line.TryGetProperty("data", out var data) ? data.Clone() : default);
                 else waiting.TrySetException(new InvalidOperationException(PiFolder.Str(line, "error") is { Length: > 0 } text ? text : "Pi refused the command."));
             }
             return;
         }
-        if (type == "extension_ui_request")
-        {
-            ExtensionRequest(line);
-            return;
-        }
         lock (gate)
         {
-            if (!folder.Apply(line)) log("Pi sent an event this host does not fold: " + type);
+            if (Stale(mine)) return;
+            if (type == "extension_ui_request")
+            {
+                ExtensionRequest(line);
+                return;
+            }
+            if (!folder.Apply(line)) Warn("Pi sent an event this host does not fold: " + type);
             ScheduleFlush();
         }
     }
 
-    private async Task<JsonElement> RequestAsync(JsonObject command)
+    // For what is logged under the gate: it leaves with the pushes.
+    private void Warn(string message) => life.Post(() => log(message));
+
+    private Pipe Running()
     {
+        lock (gate) return pipe ?? throw new InvalidOperationException("Pi is not running.");
+    }
+
+    private async Task<JsonElement> RequestAsync(JsonObject command, Pipe? to = null)
+    {
+        var target = to ?? Running();
         var id = "r" + Interlocked.Increment(ref requests);
         command["id"] = id;
-        var waiting = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (pending) pending[id] = waiting;
+        var waiting = target.Expect(id);
         try
         {
-            await WriteAsync(command.ToJsonString());
-            return await waiting.Task.WaitAsync(ResponseTimeout, lifetime.Token);
+            await WriteAsync(target, command.ToJsonString());
+            return await waiting.Task.WaitAsync(ResponseTimeout, life.Lifetime);
         }
         catch
         {
-            lock (pending) pending.Remove(id);
+            target.Take(id);
             throw;
         }
     }
 
-    private async Task TrySendAsync(JsonObject command)
+    private async Task TrySendAsync(JsonObject command, Pipe? to = null)
     {
-        try { await WriteAsync(command.ToJsonString()); }
+        try { await WriteAsync(to ?? Running(), command.ToJsonString()); }
         catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException) { }
     }
 
-    private async Task WriteAsync(string line)
+    private async Task WriteAsync(Pipe to, string line)
     {
-        var link = child ?? throw new InvalidOperationException("Pi is not running.");
-        await writer.WaitAsync(lifetime.Token);
-        try { await link.WriteLineAsync(line, lifetime.Token); }
-        finally { writer.Release(); }
+        await to.Writer.WaitAsync(life.Lifetime);
+        try { await to.Link.WriteLineAsync(line, life.Lifetime); }
+        finally { to.Writer.Release(); }
     }
 
     public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments, string? clientId = null)
@@ -398,37 +506,49 @@ internal sealed partial class PiChatSession : IAsyncDisposable
     {
         if (flushing) return;
         flushing = true;
-        _ = Task.Run(async () =>
+        _ = life.Run(async cancellationToken =>
         {
-            try { await Task.Delay(FlushInterval, lifetime.Token); }
-            catch (OperationCanceledException) { return; }
+            await Task.Delay(FlushInterval, cancellationToken);
             lock (gate) FlushNow();
         });
     }
 
+    private void Push(ChatPush push) => life.Post(() => publish(push));
+
+    // Callers hold the gate.
     private void FlushNow()
     {
         flushing = false;
         var (items, removed, reset, header) = folder.Drain();
-        if (reset) publish(new ChatResetPush(workspaceId, chatId));
-        foreach (var id in removed) publish(new ChatRemovePush(workspaceId, chatId, id));
-        foreach (var item in items) publish(new ChatItemPush(workspaceId, chatId, item));
-        if (header || reset) publish(new ChatHeaderPush(workspaceId, chatId, folder.Header));
+        if (reset) Push(new ChatResetPush(workspaceId, chatId));
+        foreach (var id in removed) Push(new ChatRemovePush(workspaceId, chatId, id));
+        foreach (var item in items) Push(new ChatItemPush(workspaceId, chatId, item));
+        if (header || reset) Push(new ChatHeaderPush(workspaceId, chatId, folder.Header));
     }
 
+    /// <summary>
+    /// Ends Pi and settles what was open. A start still under way is over at once; whatever it still makes is released, and
+    /// disposal awaits it.
+    /// </summary>
     public async Task CloseAsync()
     {
-        if (Interlocked.Exchange(ref closing, 1) == 1) return;
-        if (child is not { } link) return;
-        await CancelDialogsAsync();
-        await link.CloseAsync();
-        lock (gate) { folder.SetStatus(ChatStatus.Exited); FlushNow(); }
+        var ended = life.End();
+        lock (gate)
+        {
+            (run, pipe) = (null, null);
+            folder.SetStatus(ChatStatus.Exited);
+            FlushNow();
+        }
+        await ended;
+        // Releasing Pi settled its open dialogs.
+        lock (gate) FlushNow();
+        await life.Flushed();
     }
 
+    /// <summary>Closes the chat and returns once every task it started has ended; nothing is pushed afterwards.</summary>
     public async ValueTask DisposeAsync()
     {
         await CloseAsync();
-        await lifetime.CancelAsync();
-        child?.Dispose();
+        await life.DisposeAsync();
     }
 }

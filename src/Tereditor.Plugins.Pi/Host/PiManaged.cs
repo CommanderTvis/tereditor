@@ -38,11 +38,11 @@ internal sealed class PiManaged(string root, Func<string, CancellationToken, Tas
     /// The run gets Pi's own switches against updates (<c>docs/environment-variables.md</c> in the package): no version check, and <see cref="SelfUpdateCommand"/>.
     /// </summary>
     /// <param name="track">Told which process started from which Bun, so turning Runtimes for tooling off stops it.</param>
-    public async Task<PiSpawn> PrepareAsync(PiSpawn spawn, Action<RuntimeResolution, int> track)
+    public async Task<PiSpawn> PrepareAsync(PiSpawn spawn, Action<RuntimeResolution, int> track, CancellationToken cancellationToken = default)
     {
         if (spawn.Blocked is not null) return spawn;
         if (InstalledVersion().Length == 0) throw new InvalidOperationException(NotDownloaded);
-        var bun = await findBun(spawn.Cwd, CancellationToken.None);
+        var bun = await findBun(spawn.Cwd, cancellationToken);
         if (!bun.Available) throw new InvalidOperationException(bun.Message);
         var environment = new Dictionary<string, string>(spawn.Environment);
         foreach (var (name, value) in bun.Env) environment[name] = value;

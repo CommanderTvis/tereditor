@@ -24,6 +24,7 @@ internal sealed class ClaudeChatHost
     private readonly string hookPluginDirectory;
     private readonly ConcurrentDictionary<(string, string), ClaudeChatSession> sessions = new();
     private readonly Lock recordsGate = new();
+    private readonly ChatTurns turns = new();
     private readonly ChatDrafts drafts;
 
     public ClaudeChatHost(IPluginHostContext context, Func<TerminalRef, IReadOnlyDictionary<string, string>> pluginEnvironment, Func<string> loopbackRoot,
@@ -84,8 +85,12 @@ internal sealed class ClaudeChatHost
     public void Register()
     {
         context.AgentSessions(() => [.. sessions.Values.Where(session => session.Pid is not null).Select(session => new AgentSession(session.Record.WorkspaceId, session.Record.ChatId, session.Pid!.Value, "claude-code", session.Record.Title))]);
-        context.Method(ChatContract.Open, (p, _, _) => OpenAsync(p));
-        context.Method(ChatContract.Snapshot, (p, _, _) => ValueTask.FromResult<IReadOnlyList<ChatPush>>([new ChatDraftPush(p.WorkspaceId, p.ChatId, drafts.Get(p.WorkspaceId, p.ChatId)), .. sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? session.Snapshot() : []]));
+        context.Method(ChatContract.Open, (p, _, _) => new ValueTask<ChatHeader>(turns.Run((p.WorkspaceId, p.ChatId), () => OpenAsync(p).AsTask())));
+        context.Method(ChatContract.Snapshot, async (p, _, _) =>
+        {
+            var draft = new ChatDraftPush(p.WorkspaceId, p.ChatId, drafts.Get(p.WorkspaceId, p.ChatId));
+            return (IReadOnlyList<ChatPush>)[draft, .. sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? await session.SnapshotAsync() : []];
+        });
         context.Method(ChatContract.DebugLog, (p, _, _) => ValueTask.FromResult(new ChatDebugLogResult(sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? session.DebugEntries() : [])));
         context.Method(ChatContract.DebugClear, (p, _, _) =>
         {
@@ -113,11 +118,11 @@ internal sealed class ClaudeChatHost
             await Session(p.WorkspaceId, p.ChatId).InterruptAsync();
             return new Ack();
         });
-        context.Method(ChatContract.Close, async (p, _, _) =>
+        context.Method(ChatContract.Close, async (p, _, _) => await turns.Run((p.WorkspaceId, p.ChatId), async () =>
         {
             if (sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session)) await session.CloseAsync();
             return new Ack();
-        });
+        }));
         context.Method(ChatContract.SetModel, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModelAsync(p.Value));
         context.Method(ChatContract.SetPermissionMode, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetPermissionModeAsync(p.Value));
         context.Method(ChatContract.SetEffort, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetEffortAsync(p.Value));

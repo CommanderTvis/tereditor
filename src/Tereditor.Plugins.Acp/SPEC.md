@@ -81,6 +81,8 @@ The agent is untrusted code. It is never sandboxed by tereditor; the rules below
 - Process: `ProcessAcpTransport` starts the agent in the workspace directory (or the entry's directory) with the entry's environment added; closing
   stdin and then killing the process tree ends it. An exit shows the chat as Exited with the last stderr lines and a retryable failure notice;
   opening the chat again starts a new agent and resumes the stored session through `session/load` when the agent can.
+- Lifetime: the shared session lifecycle (`src/Tereditor.Plugins.Chat/SPEC.md`, "Session lifecycle"). Closing a chat cancels its connect and
+  disposes a connection that arrives anyway; opening a chat that is connecting to the same agent changes nothing.
 
 ## Registry
 

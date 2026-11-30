@@ -100,12 +100,15 @@ internal static class ChatShell
         }
         var pumps = Task.WhenAll(Pump(child.StandardOutput, output), Pump(child.StandardError, errors));
         var stopped = false;
-        using (stop.Register(() => { stopped = true; _ = Terminate(child); }))
+        var terminating = Task.CompletedTask;
+        using (stop.Register(() => { stopped = true; terminating = Terminate(child); }))
         {
             await child.WaitForExitAsync(CancellationToken.None);
             // A grandchild that kept the pipes open must not hold the card open once the shell is gone.
             await Task.WhenAny(pumps, Task.Delay(TimeSpan.FromSeconds(2)));
         }
+        // The kill of the whole group ends before the command does, so a disposed chat leaves none of it behind.
+        await terminating;
         return new ChatShellResult(output.Text(), errors.Text(), stopped ? null : child.ExitCode, stopped);
     }
 

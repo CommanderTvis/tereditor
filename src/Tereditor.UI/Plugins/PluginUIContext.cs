@@ -51,8 +51,9 @@ internal sealed class PluginUIContext : IPluginUIContext
     public IDisposable Subscribe<TPayload>(PluginChannel<TPayload> channel, Action<TPayload> handler, object? scope = null) =>
         Track(Channel(Id, channel.Name, handler, scope));
 
-    // Snapshot-then-stream for a state channel: the snapshot is read on every (re)subscription, and a push whose
-    // key fields disagree with the scope is dropped. A dropped connection resubscribes when the host returns.
+    // Snapshot-then-stream for a state channel: the snapshot is read on every (re)subscription and delivered before the
+    // pushes that arrived while it was read, so an older snapshot never lands on newer state. A push whose key fields
+    // disagree with the scope is dropped. A dropped connection resubscribes when the host returns.
     internal IDisposable Channel<TPayload>(string pluginId, string name, Action<TPayload> handler, object? scope)
     {
         var lifetime = new CancellationTokenSource();
@@ -66,13 +67,24 @@ internal sealed class PluginUIContext : IPluginUIContext
                 var reconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 void Signal() => reconnected.TrySetResult();
                 loader.Connected += Signal;
+                // Pushes held back until this subscription's snapshot has been delivered.
+                var hydration = new Hydration();
                 try
                 {
                     var stream = service.SubscribeAsync(new(pluginId, name, scope, loader.ClientKey), lifetime.Token).GetAsyncEnumerator(lifetime.Token);
+                    // The first read starts the subscription, so the snapshot is asked for only after it.
+                    var moving = stream.MoveNextAsync();
                     if (spec is { Kind: PluginChannelKind.State, Snapshot: { } snapshot } && (scope is not null || spec.Key.Count == 0))
-                        _ = ReadSnapshotAsync(service, snapshot);
-                    while (await stream.MoveNextAsync())
-                        Deliver(stream.Current);
+                    {
+                        hydration.Held = [];
+                        _ = HydrateAsync(service, snapshot, hydration);
+                    }
+                    while (await moving)
+                    {
+                        if (hydration.Held is { } held) held.Add(stream.Current);
+                        else Deliver(stream.Current);
+                        moving = stream.MoveNextAsync();
+                    }
                     await stream.DisposeAsync();
                     return;
                 }
@@ -82,6 +94,8 @@ internal sealed class PluginUIContext : IPluginUIContext
                     if (!activation.Unmounting) Console.Error.WriteLine($"Plugin {pluginId} channel {name} dropped: {error.Message}");
                 }
                 finally { loader.Connected -= Signal; }
+                // The next subscription reads a snapshot of its own; this one's must not land after it.
+                hydration.Dropped = true;
                 try
                 {
                     if (Workbench.State.Connected) await Task.Delay(250, lifetime.Token);
@@ -92,11 +106,26 @@ internal sealed class PluginUIContext : IPluginUIContext
         });
         return Disposable(lifetime.Cancel);
 
-        async Task ReadSnapshotAsync(IPluginService service, string snapshot)
+        async Task HydrateAsync(IPluginService service, string snapshot, Hydration hydration)
+        {
+            try { await ReadSnapshotAsync(service, snapshot, hydration); }
+            finally
+            {
+                if (hydration.Held is { } held)
+                {
+                    hydration.Held = null;
+                    if (!hydration.Dropped)
+                        foreach (var payload in held) Deliver(payload);
+                }
+            }
+        }
+
+        async Task ReadSnapshotAsync(IPluginService service, string snapshot, Hydration hydration)
         {
             try
             {
                 var result = await service.CallAsync(new(pluginId, snapshot, scope ?? EmptyParams, loader.ClientKey), lifetime.Token);
+                if (hydration.Dropped) return;
                 if (!typeof(System.Collections.IEnumerable).IsAssignableFrom(typeof(TPayload)) && result is JsonElement { ValueKind: JsonValueKind.Array } rows)
                     foreach (var row in rows.EnumerateArray()) Deliver(row);
                 else if (result is System.Collections.IEnumerable list && result is not TPayload && result is not string)
@@ -123,6 +152,13 @@ internal sealed class PluginUIContext : IPluginUIContext
                 catch (Exception error) { Console.Error.WriteLine($"Plugin {pluginId} channel handler failed: {error.Message}"); }
             });
         }
+    }
+
+    // One subscription's wait for its snapshot. Only the UI thread reads or changes it.
+    private sealed class Hydration
+    {
+        public List<object?>? Held { get; set; }
+        public bool Dropped { get; set; }
     }
 
     // The params of a snapshot method a subscription gives no scope.

@@ -161,10 +161,15 @@ internal static partial class ThreadingRaces
 
         public async Task<ChatStatus> Status() => (await Call(ChatContract.Snapshot, new ChatKey(Project, Chat))).OfType<ChatHeaderPush>().Last().Header.Status;
 
+        private Task? stopped;
+
+        // Disposing the runtime disposes the chats, which returns once every task they started has ended.
+        public Task Stop() => stopped ??= Runtime.DisposeAsync().AsTask().WaitAsync(Bound);
+
         public async ValueTask DisposeAsync()
         {
             Release.Set();
-            await Runtime.DisposeAsync().AsTask().WaitAsync(Bound);
+            await Stop();
             await Terminals.DisposeAsync();
             foreach (var (name, value) in Previous) Environment.SetEnvironmentVariable(name, value);
         }
@@ -240,35 +245,35 @@ internal static partial class ThreadingRaces
     private static async Task<string> ClaudeCloseDuringStart(string directory)
     {
         await using var race = await StartClaude(directory);
-        await race.Call(ChatContract.Open, new ChatOpenParams(race.Project, race.Chat));
+        await race.Call(ChatContract.Open, new ChatOpenParams(race.Project, race.Chat)).WaitAsync(Bound);
         Require(race.Held.Wait(Bound) && race.Pids().Length == 0, "The start is parked before its child exists.");
-        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat));
+        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat)).WaitAsync(Bound);
+        var status = await race.Status();
         race.Release.Set();
-        if (!Reached(() => race.Pids().Length > 0)) return "no child was started for the closed chat";
-        var child = race.Pids()[0];
-        if (Reached(() => !Alive(child))) return "the child started for the closed chat was stopped";
-        throw new Proven($"the chat was closed while it started; its claude process (pid {child}) started afterwards and still ran {Bound.TotalSeconds} s later, with the chat at status {await race.Status()}.");
+        await race.Stop();
+        if (race.Pids() is [var child, ..])
+            throw new Proven($"the chat was closed while it started, at status {status}; its claude process (pid {child}) started afterwards.");
+        return "no child was started for the closed chat";
     }
 
     private static async Task<string> ClaudeReopenDuringStart(string directory)
     {
         await using var race = await StartClaude(directory);
         var open = new ChatOpenParams(race.Project, race.Chat);
-        await race.Call(ChatContract.Open, open);
+        var key = new ChatKey(race.Project, race.Chat);
+        await race.Call(ChatContract.Open, open).WaitAsync(Bound);
         Require(race.Held.Wait(Bound), "The first start is parked before its child exists.");
-        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat));
-        await race.Call(ChatContract.Open, open);
+        await race.Call(ChatContract.Close, key).WaitAsync(Bound);
+        await race.Call(ChatContract.Open, open).WaitAsync(Bound);
         Require(Reached(() => race.Pids().Length == 1), "The second start has a child.");
         var second = race.Pids()[0];
         race.Release.Set();
-        // The first start's child, if it gets as far as recording itself, must be gone again, and the second one must stay the chat's.
-        Reached(() => race.Pids().Length > 1, TimeSpan.FromSeconds(3));
-        var extra = race.Pids().Skip(1).ToArray();
-        if (!Reached(() => extra.All(pid => !Alive(pid)))) throw new Proven($"reopening during a parked start left a second claude process running (pids {string.Join(", ", extra)}).");
         Require(Alive(second), "The reopened chat keeps its child.");
-        await race.Call(ChatContract.Close, new ChatKey(race.Project, race.Chat));
-        if (!Reached(() => race.Pids().All(pid => !Alive(pid)))) throw new Proven("a claude process survived the reopened chat's Close.");
-        return "the parked start's child was discarded and Close stopped the reopened one";
+        await race.Call(ChatContract.Close, key).WaitAsync(Bound);
+        if (Alive(second)) throw new Proven($"Close returned while the reopened chat's claude process (pid {second}) still ran.");
+        await race.Stop();
+        if (race.Pids().Length > 1) throw new Proven($"reopening during a parked start started a second claude process (pids {string.Join(", ", race.Pids().Skip(1))}).");
+        return "the parked start started nothing and Close stopped the reopened one";
     }
 
     private sealed class RacePiLink : IPiLink
@@ -299,30 +304,37 @@ internal static partial class ThreadingRaces
             var starting = session.StartAsync(spawn);
             await requested.Task.WaitAsync(Bound);
             await session.CloseAsync().WaitAsync(Bound);
-            await session.DisposeAsync().AsTask().WaitAsync(Bound);
+            var disposing = session.DisposeAsync().AsTask();
+            // This Pi ignores the cancellation, so disposal, which awaits what the session started, cannot be over yet.
+            var early = disposing.IsCompleted;
             arrive.SetResult(link);
-            var released = Reached(() => link.Released, TimeSpan.FromSeconds(5));
-            var status = session.Header.Status;
-            link.Dispose();
-            try { await starting.WaitAsync(Bound); }
-            catch (Exception error) when (error is OperationCanceledException or TimeoutException) { }
-            if (!released) throw new Proven($"the chat was closed and disposed while Pi started; the Pi that arrived afterwards was neither closed nor disposed (chat status {status}).");
-            return "the late Pi was released";
+            await disposing.WaitAsync(Bound);
+            await starting.WaitAsync(Bound);
+            if (early || !link.Released)
+                throw new Proven($"the chat was closed and disposed while Pi started; disposal returned before the start ended: {early}; the Pi that arrived was closed: {link.Released} (chat status {session.Header.Status}).");
+            return "disposal waited for the late Pi and released it";
         }
-        finally { PiLinks.InTab = previous; }
+        finally { link.Dispose(); PiLinks.InTab = previous; }
     }
 
     private static async Task<string> PiReopenDuringStart(string directory)
     {
-        var links = new ConcurrentQueue<(RacePiLink Link, TaskCompletionSource<IPiLink> Arrive)>();
+        var links = new ConcurrentQueue<RacePiLink>();
+        var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var arrive = new TaskCompletionSource<IPiLink>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var first = new RacePiLink();
         var previous = PiLinks.InTab;
         var agent = Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR");
         Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", Path.Combine(directory, "agent"));
+        // The first Pi arrives when the case says; any further one would be there at once.
         PiLinks.InTab = (_, _, _, _, _) =>
         {
-            var item = (Link: new RacePiLink(), Arrive: new TaskCompletionSource<IPiLink>(TaskCreationOptions.RunContinuationsAsynchronously));
-            links.Enqueue(item);
-            return item.Arrive.Task;
+            var initial = requested.Task.IsCompleted is false;
+            var link = initial ? first : new RacePiLink();
+            links.Enqueue(link);
+            if (!initial) return Task.FromResult<IPiLink>(link);
+            requested.TrySetResult();
+            return arrive.Task;
         };
         var state = new HostStateStore(Path.Combine(directory, "state"));
         var runtime = new PluginRuntime(new()
@@ -342,25 +354,21 @@ internal static partial class ThreadingRaces
             async Task Call<P>(PluginMethodSpec method, P parameters) => await runtime.CallAsync(new("pi", method.Name, parameters, "race")).AsTask().WaitAsync(Bound);
             var open = new ChatOpenParams(directory, "race-chat");
             await Call(ChatContract.Open, open);
-            Require(Reached(() => links.Count == 1), "The first open asks for a Pi.");
+            await requested.Task.WaitAsync(Bound);
             // A second view of the chat, or a restored tab, opens it again before the first Pi is there.
             await Call(ChatContract.Open, open);
-            if (!Reached(() => links.Count == 2, TimeSpan.FromSeconds(3))) return "the second open started no second Pi";
-            var started = links.ToArray();
-            foreach (var (link, arrive) in started)
-            {
-                arrive.SetResult(link);
-                await link.Written.Task.WaitAsync(Bound);
-            }
+            arrive.SetResult(first);
+            await first.Written.Task.WaitAsync(Bound);
+            // Close disposes the chat, which returns once every start it made has ended.
             await Call(ChatContract.Close, new ChatKey(directory, "race-chat"));
-            var released = Reached(() => started.All(item => item.Link.Released), TimeSpan.FromSeconds(5));
-            var left = started.Count(item => !item.Link.Released);
-            if (!released) throw new Proven($"opening a Pi chat twice while it started ran two Pi processes; after Close, {left} of them was neither closed nor disposed.");
-            return "both Pi links were released";
+            var left = links.Count(link => !link.Released);
+            if (links.Count != 1 || left != 0) throw new Proven($"opening a Pi chat twice while it started ran {links.Count} Pi processes; after Close, {left} of them was neither closed nor disposed.");
+            return "one Pi ran and Close released it";
         }
         finally
         {
-            foreach (var (link, arrive) in links) { arrive.TrySetResult(link); link.Dispose(); }
+            arrive.TrySetResult(first);
+            foreach (var link in links) link.Dispose();
             await runtime.DisposeAsync().AsTask().WaitAsync(Bound);
             PiLinks.InTab = previous;
             Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", agent);
@@ -477,16 +485,17 @@ internal static partial class ThreadingRaces
         session.Begin();
         var starting = session.StartAsync(null);
         await requested.Task.WaitAsync(Bound);
-        await session.DisposeAsync().AsTask().WaitAsync(Bound);
+        await session.CloseAsync().WaitAsync(Bound);
+        var disposing = session.DisposeAsync().AsTask();
+        // This agent ignores the cancellation, so disposal, which awaits what the session started, cannot be over yet.
+        var early = disposing.IsCompleted;
         arrive.SetResult(transport);
-        var ended = await Task.WhenAny(starting, Task.Delay(Bound)) == starting;
-        var failure = starting.Exception?.GetBaseException().GetType().Name ?? (starting.IsCanceled ? "a cancellation" : null);
-        var released = Reached(() => transport.Released, TimeSpan.FromSeconds(2));
-        if (!released)
-        {
-            await transport.DisposeAsync();
-            throw new Proven($"the chat was closed while its agent was connecting; the connected agent was never disposed ({(ended ? "StartAsync ended with " + (failure ?? "no error") : "StartAsync never ended")}).");
-        }
-        return "the late agent was released";
+        await disposing.WaitAsync(Bound);
+        await starting.WaitAsync(Bound);
+        var released = transport.Released;
+        if (!released) await transport.DisposeAsync();
+        if (early || !released)
+            throw new Proven($"the chat was closed while its agent was connecting; disposal returned before the start ended: {early}; the agent that connected was disposed: {released}.");
+        return "disposal waited for the late agent and disposed it";
     }
 }

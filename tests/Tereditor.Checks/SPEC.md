@@ -36,9 +36,9 @@ query replies before sending its first command. Reader failures propagate, and
 timeouts include the current screen and a bounded tail of raw output.
 
 `--threading-races [case]` forces known races and deadlocks into their bad order through locks, held
-host calls and seams the product already has, and prints PROVEN, REFUTED or ERROR per case. It fails
-while any case is not refuted, so it stays out of the gate; a case moves into the gate with its fix.
-No sleep decides a race, and a bound only turns a hang into a failure. Deadlock cases run last,
+host calls and seams of the product, and prints PROVEN, REFUTED or ERROR per case. It fails
+while any case is not refuted. A case marked fixed also runs in the gate (case `threading-races`), where it must
+be refuted. No sleep decides a race, and a bound only turns a hang into a failure. Deadlock cases run last,
 because their threads stay stuck until the process exits.
 
 `--drawn-rendering` covers viewport-bounded Markdown preview/diff controls, offscreen

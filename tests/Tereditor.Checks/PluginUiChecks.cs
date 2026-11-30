@@ -201,8 +201,8 @@ internal static partial class PluginUiChecks
     private sealed partial class PluginUiJson : JsonSerializerContext;
 
     /// <summary>
-    /// What a state channel's handler sees when a newer push (2) arrives while the older snapshot (1) is still being read. Used by
-    /// the gate and by <c>--threading-races</c>.
+    /// What a state channel's handler sees when a newer push (2) arrives while the older snapshot (1) is still being read; the
+    /// <c>--threading-races</c> case <c>stale-channel-snapshot</c>.
     /// </summary>
     internal static int[] PushDuringSnapshot(string root)
     {
