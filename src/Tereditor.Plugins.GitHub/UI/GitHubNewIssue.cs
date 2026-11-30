@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -15,6 +16,9 @@ namespace Tereditor.Plugins.GitHub.UI;
 /// </summary>
 internal sealed class GitHubNewIssue : Border
 {
+    /// <summary>What a click on Create sends: the text and the choices (empty when the account cannot set them).</summary>
+    internal sealed record Draft(string Title, string Body, IReadOnlyList<string> Labels, IReadOnlyList<string> Assignees);
+
     internal const double Inset = 16;
 
     /// <summary>A send that has not answered yet: what it will say and how to stop it. One per workspace, shared by every form of that workspace.</summary>
@@ -25,7 +29,14 @@ internal sealed class GitHubNewIssue : Border
     private static readonly Dictionary<string, Send> InFlight = [];
 
     private readonly string workspace;
-    private readonly Func<string, string, CancellationToken, Task<GitHubCreateIssueResult>> create;
+    private readonly Func<Draft, CancellationToken, Task<GitHubCreateIssueResult>> create;
+    private readonly Func<CancellationToken, Task<GitHubAssignees>>? loadPeople;
+    private readonly HashSet<string> chosenLabels = new(StringComparer.OrdinalIgnoreCase), chosenPeople = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> labelColors = new(StringComparer.OrdinalIgnoreCase);
+    private readonly StackPanel extras = new() { Name = "GitHubIssueExtras", Spacing = 6, IsVisible = false };
+    private readonly WrapPanel chosen = new() { Name = "GitHubIssueChosen" };
+    private readonly Button labelsButton, peopleButton;
+    private bool syncing, peopleRequested;
     private readonly Action<GitHubCreateIssueResult> created;
     private readonly Action leave;
     private readonly TextBox title = new() { Name = "GitHubIssueTitle", PlaceholderText = "Title" };
@@ -34,9 +45,14 @@ internal sealed class GitHubNewIssue : Border
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 13);
     private readonly ProgressBar progress = new() { Name = "GitHubIssueProgress", IsIndeterminate = true, IsVisible = false, Height = 4 };
 
-    public GitHubNewIssue(string workspace, GitHubLinker? linker, Func<string, string, CancellationToken, Task<GitHubCreateIssueResult>> create, Action<GitHubCreateIssueResult> created, Action leave)
+    /// <summary>The ticked rows of the two pick lists (the lists are the flyouts' content).</summary>
+    internal ListBox LabelList { get; } = new() { Name = "GitHubIssueLabelList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
+    internal ListBox PeopleList { get; } = new() { Name = "GitHubIssuePeopleList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
+
+    public GitHubNewIssue(string workspace, GitHubLinker? linker, Func<Draft, CancellationToken, Task<GitHubCreateIssueResult>> create, Action<GitHubCreateIssueResult> created, Action leave,
+        Func<CancellationToken, Task<GitHubAssignees>>? loadPeople = null)
     {
-        this.workspace = workspace; this.create = create; this.created = created; this.leave = leave;
+        this.workspace = workspace; this.create = create; this.created = created; this.leave = leave; this.loadPeople = loadPeople;
         Name = "GitHubNewIssue";
         editor = new("GitHubIssueBody", "Add a description", 220, linker);
         status.TextWrapping = TextWrapping.Wrap; status.TextTrimming = TextTrimming.None;
@@ -48,7 +64,15 @@ internal sealed class GitHubNewIssue : Border
         submit = Ui.Button("Create", CreateAsync);
         submit.Name = "GitHubIssueCreate"; submit.Background = GitHubTab.Open; submit.Foreground = Brushes.White;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, submit } };
-        Child = new StackPanel { Spacing = 8, Children = { heading, titleLabel, title, bodyLabel, editor, status, progress, buttons } };
+        labelsButton = Ui.Button("Labels ▾", () => { }); labelsButton.Name = "GitHubIssueLabels"; labelsButton.Flyout = new Flyout { Content = LabelList };
+        peopleButton = Ui.Button("Assignees ▾", () => { }); peopleButton.Name = "GitHubIssueAssignees"; peopleButton.Flyout = new Flyout { Content = PeopleList };
+        var pickers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { labelsButton, peopleButton } };
+        extras.Children.Add(pickers); extras.Children.Add(chosen);
+        foreach (var name in Split(GitHubDrafts.Get(LabelsKey(workspace)))) chosenLabels.Add(name);
+        foreach (var name in Split(GitHubDrafts.Get(PeopleKey(workspace)))) chosenPeople.Add(name);
+        LabelList.SelectionChanged += (_, e) => Picked(LabelList, chosenLabels, LabelsKey(workspace));
+        PeopleList.SelectionChanged += (_, e) => Picked(PeopleList, chosenPeople, PeopleKey(workspace));
+        Child = new StackPanel { Spacing = 8, Children = { heading, titleLabel, title, extras, bodyLabel, editor, status, progress, buttons } };
         Padding = new Thickness(Inset);
         Margin = new Thickness(24, 16);
         MaxWidth = 1012;
@@ -60,11 +84,15 @@ internal sealed class GitHubNewIssue : Border
         editor.Box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) GitHubDrafts.Set(BodyKey(workspace), editor.Text); };
         // A send that a form of an earlier tab started is still running: this form shows it and takes its answer too.
         if (Current(workspace) is { } running) { status.Text = "Creating the issue…"; _ = FollowAsync(running); }
+        Chosen();
         Update();
     }
 
     private static string TitleKey(string workspace) => workspace + "|new-issue|title";
     private static string BodyKey(string workspace) => workspace + "|new-issue|body";
+    private static string LabelsKey(string workspace) => workspace + "|new-issue|labels";
+    private static string PeopleKey(string workspace) => workspace + "|new-issue|assignees";
+    private static IEnumerable<string> Split(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     private static string OpenKey(string workspace) => workspace + "|new-issue|open";
 
     /// <summary>Whether the form is open for this workspace (it stays open across tab switches).</summary>
@@ -86,7 +114,7 @@ internal sealed class GitHubNewIssue : Border
     {
         var has = (title.Text ?? "").Trim().Length > 0;
         submit.IsEnabled = has && !Busy;
-        title.IsEnabled = !Busy; editor.IsEnabled = !Busy;
+        title.IsEnabled = !Busy; editor.IsEnabled = !Busy; labelsButton.IsEnabled = !Busy; peopleButton.IsEnabled = !Busy;
         progress.IsVisible = Busy;
     }
 
@@ -111,20 +139,90 @@ internal sealed class GitHubNewIssue : Border
         }
         status.Foreground = Ui.Muted; status.Text = "Creating the issue…";
         Update();
-        _ = DriveAsync(name, editor.Text, running, done);
+        _ = DriveAsync(new(name, editor.Text, extras.IsVisible ? [.. chosenLabels] : [], extras.IsVisible ? [.. chosenPeople] : []), running, done);
         _ = FollowAsync(running);
     }
 
     /// <summary>Makes the request and publishes what came of it; the workspace is free again before anyone hears.</summary>
-    private async Task DriveAsync(string name, string body, Send running, TaskCompletionSource<Outcome> done)
+    private async Task DriveAsync(Draft draft, Send running, TaskCompletionSource<Outcome> done)
     {
         Outcome outcome;
-        try { outcome = new(await create(name, body, running.Stop.Token), false); }
+        try { outcome = new(await create(draft, running.Stop.Token), false); }
         catch (OperationCanceledException) { outcome = new(new(false, "Canceled. The issue may already exist on GitHub. Check the Issues list before you try again."), true); }
         catch (Exception error) { outcome = new(new(false, error.Message), false); }
         lock (InFlight) InFlight.Remove(workspace);
         running.Stop.Dispose();
         done.SetResult(outcome);
+    }
+
+    /// <summary>Tells the form the repository's labels and whether this account may set labels and assignees (push access). Without it the pickers stay hidden and nothing but text is sent.</summary>
+    public void SetChoices(IReadOnlyList<GitHubLabel> labels, bool allowed)
+    {
+        labelColors.Clear();
+        foreach (var label in labels) labelColors[label.Name] = label.Color;
+        syncing = true;
+        LabelList.Items.Clear();
+        foreach (var label in labels) LabelList.Items.Add(new ListBoxItem { Tag = label.Name, Content = GitHubTab.LabelChip(label) });
+        syncing = false;
+        extras.IsVisible = allowed;
+        Sync(); Chosen();
+        if (allowed && !peopleRequested && loadPeople is not null) { peopleRequested = true; _ = LoadPeopleAsync(); }
+    }
+
+    private async Task LoadPeopleAsync()
+    {
+        PeopleList.Items.Clear();
+        PeopleList.Items.Add(new ListBoxItem { Content = Ui.Text("Loading…"), IsEnabled = false });
+        GitHubAssignees answer;
+        try { answer = await loadPeople!(CancellationToken.None); }
+        catch (Exception error) when (error is not OperationCanceledException) { answer = new([], error.Message); }
+        syncing = true;
+        PeopleList.Items.Clear();
+        if (answer.Problem is not null || answer.People.Count == 0)
+        {
+            PeopleList.Items.Add(new ListBoxItem { Content = Ui.Text(answer.Problem ?? "Nobody can be assigned."), IsEnabled = false });
+            peopleRequested = false;
+        }
+        else foreach (var person in answer.People) PeopleList.Items.Add(new ListBoxItem { Tag = person.Login, Content = Ui.Text(person.Login, Ui.TextBrush, 13) });
+        syncing = false;
+        Sync(); Chosen();
+    }
+
+    /// <summary>Ticks the rows of what is chosen, without taking the ticks for a click.</summary>
+    private void Sync()
+    {
+        syncing = true;
+        foreach (var (list, set) in new[] { (LabelList, chosenLabels), (PeopleList, chosenPeople) })
+        {
+            list.SelectedItems?.Clear();
+            foreach (var item in list.Items.OfType<ListBoxItem>())
+                if (item.Tag is string name && set.Contains(name)) list.SelectedItems?.Add(item);
+        }
+        syncing = false;
+    }
+
+    private void Picked(ListBox list, HashSet<string> set, string key)
+    {
+        if (syncing) return;
+        foreach (var item in list.Items.OfType<ListBoxItem>())
+        {
+            if (item.Tag is not string name) continue;
+            if (list.SelectedItems!.Contains(item)) set.Add(name); else set.Remove(name);
+        }
+        GitHubDrafts.Set(key, string.Join('\n', set));
+        Chosen();
+    }
+
+    /// <summary>Shows what is chosen, as chips under the pickers; a name the loaded lists do not have yet still shows.</summary>
+    private void Chosen()
+    {
+        chosen.Children.Clear();
+        foreach (var name in chosenLabels.Order(StringComparer.CurrentCultureIgnoreCase)) chosen.Children.Add(GitHubTab.LabelChip(new(name, labelColors.GetValueOrDefault(name, ""))));
+        foreach (var login in chosenPeople.Order(StringComparer.CurrentCultureIgnoreCase))
+        {
+            var chip = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 1), Margin = new Thickness(0, 0, 4, 0), Child = Ui.Text("@" + login, Ui.TextBrush, 12) };
+            chosen.Children.Add(chip);
+        }
     }
 
     private async Task FollowAsync(Send running)
@@ -133,6 +231,8 @@ internal sealed class GitHubNewIssue : Border
         if (result.Ok)
         {
             GitHubDrafts.Set(TitleKey(workspace), ""); GitHubDrafts.Set(BodyKey(workspace), ""); SetOpen(workspace, false);
+            GitHubDrafts.Set(LabelsKey(workspace), ""); GitHubDrafts.Set(PeopleKey(workspace), "");
+            chosenLabels.Clear(); chosenPeople.Clear(); Sync(); Chosen();
             title.Text = ""; editor.Text = ""; status.Text = "";
             Update();
             created(result);

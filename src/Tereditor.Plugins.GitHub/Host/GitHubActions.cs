@@ -67,7 +67,13 @@ public sealed partial class GitHubBrowser
             if (title.Length == 0) return new(false, "Write a title first.");
             var repo = await RepoAsync(directory, ct);
             if (repo.NewIssueBlocked is { } blocked) return new(false, blocked);
-            var result = await run("gh", directory, ["api", "-X", "POST", $"repos/{repo.Slug}/issues", "-f", "title=" + title, "-f", "body=" + p.Body.TrimEnd()], CreateTimeout, GhEnvironment, ct);
+            // GitHub drops labels and assignees without a word unless the account has push access, so they are sent only when it has.
+            var labels = repo.CanPush ? Clean(p.Labels) : [];
+            var assignees = repo.CanPush ? Clean(p.Assignees) : [];
+            var args = new List<string> { "api", "-X", "POST", $"repos/{repo.Slug}/issues", "-f", "title=" + title, "-f", "body=" + p.Body.TrimEnd() };
+            foreach (var label in labels) { args.Add("-f"); args.Add("labels[]=" + label); }
+            foreach (var login in assignees) { args.Add("-f"); args.Add("assignees[]=" + login); }
+            var result = await run("gh", directory, args, CreateTimeout, GhEnvironment, ct);
             if (result.ExitCode != 0) return new(false, WriteProblem(result.Error, "repo"));
             // gh answered with success: the issue exists, whatever is made of the answer below.
             await ForgetIssueListsAsync(directory);
@@ -75,10 +81,12 @@ public sealed partial class GitHubBrowser
             {
                 using var json = JsonDocument.Parse(result.Output);
                 var root = json.RootElement;
-                var item = new GitHubItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", [], 0,
+                var applied = root.TryGetProperty("labels", out var made) && made.ValueKind == JsonValueKind.Array ? made.EnumerateArray().Select(l => new GitHubLabel(Text(l, "name"), Text(l, "color"))).ToList() : [];
+                var people = root.TryGetProperty("assignees", out var who) && who.ValueKind == JsonValueKind.Array ? who.EnumerateArray().Select(a => new GitHubPerson(Text(a, "login"), Text(a, "avatar_url"))).ToList() : [];
+                var item = new GitHubItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", applied, 0,
                     Text(root, "created_at"), Text(root, "updated_at"), null, Text(root, "html_url"), "none", "none")
-                { AuthorPerson = Person(root, "user") };
-                return new(true, null, item);
+                { AuthorPerson = Person(root, "user"), Assignees = people };
+                return new(true, null, item) { Note = NotApplied(p, labels, assignees, applied, people) };
             }
             catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
             {
@@ -87,6 +95,37 @@ public sealed partial class GitHubBrowser
         }
         catch (TimeoutException) { return new(false, "GitHub did not answer in time. The issue may have been created. Check the Issues list before you try again."); }
         catch (Exception error) when (IsExpected(error)) { return new(false, WriteProblem(error is IOException ? error.Message : Describe(error), "repo")); }
+    }
+
+    private static IReadOnlyList<string> Clean(IReadOnlyList<string>? names) => [.. (names ?? []).Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>Says what the user chose and the issue does not have: choices the host did not send (no push access) and ones GitHub dropped.</summary>
+    private static string? NotApplied(GitHubCreateIssueParams p, IReadOnlyList<string> sentLabels, IReadOnlyList<string> sentAssignees, IReadOnlyList<GitHubLabel> labels, IReadOnlyList<GitHubPerson> people)
+    {
+        var wantedLabels = Clean(p.Labels); var wantedPeople = Clean(p.Assignees);
+        var missingLabels = wantedLabels.Where(w => !labels.Any(l => string.Equals(l.Name, w, StringComparison.OrdinalIgnoreCase))).ToList();
+        var missingPeople = wantedPeople.Where(w => !people.Any(a => string.Equals(a.Login, w, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (missingLabels.Count == 0 && missingPeople.Count == 0) return null;
+        var parts = new List<string>();
+        if (missingLabels.Count > 0) parts.Add((missingLabels.Count == 1 ? "label " : "labels ") + string.Join(", ", missingLabels));
+        if (missingPeople.Count > 0) parts.Add((missingPeople.Count == 1 ? "assignee " : "assignees ") + string.Join(", ", missingPeople));
+        var sent = sentLabels.Count + sentAssignees.Count > 0;
+        return "Not applied: " + string.Join(" and ", parts) + ". " + (sent ? "GitHub dropped them." : "Your account needs write access to set them.") + " Set them on GitHub.";
+    }
+
+    /// <summary>People GitHub lists as assignable here (the first 100), for the New issue form.</summary>
+    public async Task<GitHubAssignees> AssigneesAsync(string directory, CancellationToken ct)
+    {
+        try
+        {
+            if (Offline) return new([], "GitHub is switched off for this session.");
+            var repo = await RepoAsync(directory, ct);
+            var result = await run("gh", directory, ["api", $"repos/{repo.Slug}/assignees?per_page=100"], Query, GhEnvironment, ct);
+            if (result.ExitCode != 0) return new([], Trim(result.Error, "gh could not list the people who can be assigned."));
+            using var json = JsonDocument.Parse(result.Output);
+            return new([.. json.RootElement.EnumerateArray().Select(e => new GitHubPerson(Text(e, "login"), Text(e, "avatar_url"))).Where(p => p.Login.Length > 0)]);
+        }
+        catch (Exception error) when (IsExpected(error)) { return new([], Describe(error)); }
     }
 
     /// <summary>Drops the saved copies of this repository's issue lists and the list requests still running, so the next read goes to GitHub.</summary>

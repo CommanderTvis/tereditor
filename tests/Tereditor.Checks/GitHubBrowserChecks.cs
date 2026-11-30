@@ -21,6 +21,19 @@ internal static partial class GitHubBrowserChecks
 
     private const string RepoIssuesOff = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":false,"hasIssuesEnabled":false,"isArchived":false}""";
     private const string RepoArchived = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":false,"hasIssuesEnabled":true,"isArchived":true}""";
+    private const string RepoWrite = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":false,"hasIssuesEnabled":true,"isArchived":false,"viewerPermission":"WRITE"}""";
+    private const string RepoRead = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":false,"hasIssuesEnabled":true,"isArchived":false,"viewerPermission":"READ"}""";
+
+    /// <summary>What GitHub answers to a new issue: the labels and assignees that were sent in <paramref name="args"/>, unless it drops them.</summary>
+    private static string CreatedWith(IReadOnlyList<string> args, bool drop)
+    {
+        string[] Sent(string key) => [.. args.Where(a => a.StartsWith(key + "[]=", StringComparison.Ordinal)).Select(a => a[(key.Length + 3)..])];
+        var labels = drop ? [] : Sent("labels");
+        var people = drop ? [] : Sent("assignees");
+        return CreatedIssue[..^1] + ",\"labels\":[" + string.Join(',', labels.Select(l => "{\"name\":\"" + l + "\",\"color\":\"d73a4a\"}")) + "],\"assignees\":["
+            + string.Join(',', people.Select(a => "{\"login\":\"" + a + "\",\"avatar_url\":\"https://avatars.githubusercontent.com/u/2?s=48\"}")) + "]}";
+    }
+
     private const string CreatedIssue = """{"number":12,"title":"Fix it","state":"open","html_url":"https://github.com/o/r/issues/12","created_at":"2026-11-05T10:00:00Z","updated_at":"2026-11-05T10:00:00Z","user":{"login":"me","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"}}""";
 
     private const string Item = """
@@ -169,7 +182,7 @@ internal static partial class GitHubBrowserChecks
     }
 
     /// <summary>Creating an issue through the host, with the fake gh: the exact gh call, refusals before any call, GitHub's reason, an unknown outcome and the New issue gate on the list.</summary>
-    private static async Task CreateIssueHost(GitHubBrowser browser, List<string> calls, Action<bool> fails, Action<bool> slow, Action<bool> garbled)
+    private static async Task CreateIssueHost(GitHubBrowser browser, List<string> calls, Action<bool> fails, Action<bool> slow, Action<bool> garbled, Action<bool> drop)
     {
         int Posts() => calls.Count(call => call.StartsWith("api -X POST repos/o/r/issues ", StringComparison.Ordinal));
         var made = await browser.CreateIssueAsync("/w", new("w", "  Fix it  ", "Steps\n"), default);
@@ -201,6 +214,26 @@ internal static partial class GitHubBrowserChecks
         var unreadable = await browser.CreateIssueAsync("/w", new("w", "Fix it", "Body"), default);
         Require(unreadable is { Ok: true, Item: null } && unreadable.Problem!.Contains("was created", StringComparison.Ordinal), "A successful gh call with an unreadable answer still says the issue was made");
         garbled(false);
+
+        // Labels and assignees: GitHub drops them without a word unless the account has push access.
+        Require((await browser.ListAsync("/push", new("w", "issues", "is:open"), default)).NewIssueExtras, "An account with write access is offered labels and assignees");
+        Require(!(await browser.ListAsync("/read", new("w", "issues", "is:open"), default)).NewIssueExtras && !(await browser.ListAsync("/w", new("w", "issues", "is:open"), default)).NewIssueExtras && !(await browser.ListAsync("/push", new("w", "pulls", "is:open"), default)).NewIssueExtras,
+            "Read access, an unknown right and the pull request list are not offered labels or assignees");
+        var chosen = await browser.CreateIssueAsync("/push", new("w", "Fix it", "Body", ["bug", " bug ", "help wanted"], ["ann"]), default);
+        Require(calls.Last() == "api -X POST repos/o/r/issues -f title=Fix it -f body=Body -f labels[]=bug -f labels[]=help wanted -f assignees[]=ann", "Labels and assignees go as raw array fields, once each: " + calls.Last());
+        Require(chosen is { Ok: true, Note: null } && chosen.Item!.Labels.Select(l => l.Name).SequenceEqual(["bug", "help wanted"]), "A made issue carries what GitHub applied");
+        var plain = await browser.CreateIssueAsync("/push", new("w", "Fix it", "Body", ["bug"], ["ann"]), default);
+        Require(plain is { Ok: true, Note: null } && plain.Item!.Labels.Select(l => l.Name).SequenceEqual(["bug"]) && plain.Item.Assignees.Select(a => a.Login).SequenceEqual(["ann"]), "Applied labels and assignees come back on the row with no note");
+        drop(true);
+        var dropped = await browser.CreateIssueAsync("/push", new("w", "Fix it", "Body", ["bug"], ["ann", "bob"]), default);
+        Require(dropped is { Ok: true } && dropped.Note == "Not applied: label bug and assignees ann, bob. GitHub dropped them. Set them on GitHub.", "Choices GitHub dropped are named on the new issue: " + dropped.Note);
+        drop(false);
+        var posts = Posts();
+        var blind = await browser.CreateIssueAsync("/read", new("w", "Fix it", "Body", ["bug"], ["ann"]), default);
+        Require(blind.Ok && Posts() == posts + 1 && !calls.Last().Contains("labels[]", StringComparison.Ordinal) && !calls.Last().Contains("assignees[]", StringComparison.Ordinal)
+            && blind.Note == "Not applied: label bug and assignee ann. Your account needs write access to set them. Set them on GitHub.", "Without push access nothing is sent and the issue says so: " + blind.Note);
+        var people = await browser.AssigneesAsync("/w", default);
+        Require(people.Problem is null && people.People.Select(p => p.Login).SequenceEqual(["ann", "bob"]) && calls.Last() == "api repos/o/r/assignees?per_page=100", "The people who can be assigned come from GitHub");
     }
 
     /// <summary>A selectable title paints exactly the pixels of the plain text it replaced, in both themes (no style that names TextBlock skips it).</summary>
@@ -386,13 +419,14 @@ internal static partial class GitHubBrowserChecks
         var createFails = false;
         var createSlow = false;
         var createGarbled = false;
+        var dropExtras = false;
         var jobDone = false;
         var browser = new GitHubBrowser((tool, directory, args, timeout, environment, ct) =>
         {
             calls.Add(string.Join(' ', args));
             var text = string.Join('\n', args);
             if (failing) return ValueTask.FromResult(new RepoHostToolResult(1, "", "HTTP 401: bad credentials"));
-            if (args[0] == "repo") return ValueTask.FromResult(new RepoHostToolResult(0, directory == "/off" ? RepoIssuesOff : directory == "/archived" ? RepoArchived : Repo, ""));
+            if (args[0] == "repo") return ValueTask.FromResult(new RepoHostToolResult(0, directory == "/off" ? RepoIssuesOff : directory == "/archived" ? RepoArchived : directory == "/push" ? RepoWrite : directory == "/read" ? RepoRead : Repo, ""));
             if (text.Contains("list: search", StringComparison.Ordinal)) return ValueTask.FromResult(new RepoHostToolResult(0, ListJson(), ""));
             if (text.Contains("issueOrPullRequest", StringComparison.Ordinal))
             {
@@ -415,11 +449,13 @@ internal static partial class GitHubBrowserChecks
                 return ValueTask.FromResult(Ok("""[{"tag_name":"v2","name":"Two","draft":false,"prerelease":false,"published_at":"2026-11-01T10:00:00Z","author":{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"body":"## Notes","html_url":"https://github.com/o/r/releases/tag/v2","assets":[{"name":"a.zip","size":2097152}]}]"""));
             if (args[0] == "api" && args[1].StartsWith("orgs/o/packages", StringComparison.Ordinal))
                 return ValueTask.FromResult(new RepoHostToolResult(1, "", "gh: You need at least read:packages scope to list packages. (HTTP 403)"));
+            if (args[0] == "api" && args.Contains("repos/o/r/assignees?per_page=100"))
+                return ValueTask.FromResult(Ok("""[{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},{"login":"bob","avatar_url":""}]"""));
             if (args[0] == "api" && args.Contains("repos/o/r/issues") && args.Contains("POST"))
             {
                 if (createSlow) throw new TimeoutException();
                 if (createGarbled) return ValueTask.FromResult(Ok("not json"));
-                return ValueTask.FromResult(createFails ? new RepoHostToolResult(1, "{\"message\":\"Validation Failed\"}", "gh: Validation Failed (HTTP 422)\nTitle is too long") : Ok(CreatedIssue));
+                return ValueTask.FromResult(createFails ? new RepoHostToolResult(1, "{\"message\":\"Validation Failed\"}", "gh: Validation Failed (HTTP 422)\nTitle is too long") : Ok(CreatedWith(args, dropExtras)));
             }
             if (args[0] == "api" && args.Contains("repos/o/r/issues/7/comments"))
                 return ValueTask.FromResult(posting ? new RepoHostToolResult(1, "", "gh: Resource not accessible by personal access token (HTTP 403)") : Ok("""{"id":555,"user":{"login":"me","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"created_at":"2026-11-02T10:00:00Z","body":"Thanks"}"""));
@@ -521,7 +557,7 @@ internal static partial class GitHubBrowserChecks
         posting = false;
         var reply = await browser.PostAsync("/w", new("w", "discussions", 3, "comment", "Hi"), default);
         Require(reply.Ok && reply.Event is { Id: "901" }, "A discussion comment goes through the GraphQL mutation");
-        await CreateIssueHost(browser, calls, v => createFails = v, v => createSlow = v, v => createGarbled = v);
+        await CreateIssueHost(browser, calls, v => createFails = v, v => createSlow = v, v => createGarbled = v, v => dropExtras = v);
         var timeline = new GitHubEvent[] { new("comment", "me", "t", "Thanks", "") { Id = "555" } };
         Require(GitHubPending.Remaining([ok.Event!], timeline).Count == 0 && GitHubPending.Remaining([ok.Event!], []).Count == 1, "A posted comment is shown until the poll returns it, then once");
         GitHubDrafts.Set("w|pulls|7", "half a thought");

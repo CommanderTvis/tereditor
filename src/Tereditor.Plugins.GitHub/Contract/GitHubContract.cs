@@ -53,6 +53,9 @@ public sealed record GitHubList(bool Unchanged, string Revision, string Repo, IR
     /// <summary>Why this repository cannot take a new issue (issues turned off, archived), in plain words; null when it can. Only the issue list asks.</summary>
     public string? NewIssueBlocked { get; init; }
 
+    /// <summary>Whether the signed-in account has push access, so GitHub applies labels and assignees on a new issue (it drops them silently otherwise). The form offers them only then.</summary>
+    public bool NewIssueExtras { get; init; }
+
     /// <summary>Not null when this answer is the saved copy.</summary>
     public GitHubCacheNote? Cached { get; init; }
 }
@@ -159,10 +162,20 @@ public sealed record GitHubPostParams(string WorkspaceId, string Kind, int Numbe
 public sealed record GitHubPostResult(bool Ok, string? Problem, GitHubEvent? Event = null, string? State = null);
 
 /// <summary>A new issue: a title and a description (Markdown, may be empty). Sent only by a click on Create.</summary>
-public sealed record GitHubCreateIssueParams(string WorkspaceId, string Title, string Body);
+public sealed record GitHubCreateIssueParams(string WorkspaceId, string Title, string Body, IReadOnlyList<string>? Labels = null, IReadOnlyList<string>? Assignees = null);
 
 /// <summary>Ok is false when no issue was made; Problem is GitHub's own text. Item is the new issue, as a list row.</summary>
-public sealed record GitHubCreateIssueResult(bool Ok, string? Problem, GitHubItem? Item = null);
+public sealed record GitHubCreateIssueResult(bool Ok, string? Problem, GitHubItem? Item = null)
+{
+    /// <summary>What was asked for and not applied (labels or assignees GitHub dropped, or that the host did not send); null when everything was.</summary>
+    public string? Note { get; init; }
+}
+
+/// <summary>Asks who can be assigned to an issue of this workspace's repository.</summary>
+public sealed record GitHubAssigneesParams(string WorkspaceId);
+
+/// <summary>The first 100 people GitHub lists as assignable; Problem is set when gh could not say.</summary>
+public sealed record GitHubAssignees(IReadOnlyList<GitHubPerson> People, string? Problem = null);
 
 public sealed record GitHubLogParams(string WorkspaceId, string JobId);
 
@@ -280,12 +293,13 @@ public static class GitHubContract
     public static readonly PluginMethod<GitHubViewParams, GitHubView> View = new("view");
     public static readonly PluginMethod<GitHubPostParams, GitHubPostResult> Post = new("post");
     public static readonly PluginMethod<GitHubCreateIssueParams, GitHubCreateIssueResult> CreateIssue = new("createIssue");
+    public static readonly PluginMethod<GitHubAssigneesParams, GitHubAssignees> Assignees = new("assignees");
     public static readonly PluginMethod<GitHubLogParams, GitHubLog> Log = new("log");
     public static readonly PluginMethod<GitHubCacheQuery, GitHubCacheSize> Cache = new("cache");
     public static readonly PluginMethod<GitHubContributorsParams, GitHubContributors> ContributorStats = new("contributors");
     public static readonly PluginMethod<GitHubAvatarQuery, GitHubAvatarData> Avatar = new("avatar");
     public static readonly PluginMethod<GitHubCommitQuery, GitHubCommitFound> HasCommit = new("hasCommit");
-    public static readonly PluginContract Contract = PluginContract.Create<GitHubSettings>(Id, 1, [SignIn, List, Detail, Info, View, Post, CreateIssue, Log, Cache, ContributorStats, Avatar, HasCommit], [], GitHubJson.Default);
+    public static readonly PluginContract Contract = PluginContract.Create<GitHubSettings>(Id, 1, [SignIn, List, Detail, Info, View, Post, CreateIssue, Assignees, Log, Cache, ContributorStats, Avatar, HasCommit], [], GitHubJson.Default);
 
     public const string Tool = "github";
     public const string Scheme = "github";
@@ -320,6 +334,8 @@ public static class GitHubContract
 [JsonSerializable(typeof(GitHubPostResult))]
 [JsonSerializable(typeof(GitHubCreateIssueParams))]
 [JsonSerializable(typeof(GitHubCreateIssueResult))]
+[JsonSerializable(typeof(GitHubAssigneesParams))]
+[JsonSerializable(typeof(GitHubAssignees))]
 [JsonSerializable(typeof(GitHubLogParams))]
 [JsonSerializable(typeof(GitHubLog))]
 [JsonSerializable(typeof(GitHubCacheQuery))]

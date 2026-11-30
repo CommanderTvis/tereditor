@@ -50,6 +50,9 @@ internal sealed class GitHubTab : Border
     private CancellationTokenSource? lifetime;
     private readonly GitHubFreshness freshness;
     private GitHubNewIssue? form;
+    private bool factsKnown, loadingFacts, newIssueExtras;
+    private string? createdNote;
+    private int createdNoteFor;
     private bool composing;
     private GitHubItem? created;
     private DateTimeOffset createdAt;
@@ -94,7 +97,11 @@ internal sealed class GitHubTab : Border
 
     private void ShowForm()
     {
-        form ??= new GitHubNewIssue(workspace, linker, (title, body, ct) => Task.Run(async () => await context.RequestAsync(GitHubContract.CreateIssue, new GitHubCreateIssueParams(workspace, title, body), ct).AsTask(), ct), IssueCreated, LeaveForm);
+        form ??= new GitHubNewIssue(workspace, linker,
+            (draft, ct) => Task.Run(async () => await context.RequestAsync(GitHubContract.CreateIssue, new GitHubCreateIssueParams(workspace, draft.Title, draft.Body, draft.Labels, draft.Assignees), ct).AsTask(), ct),
+            IssueCreated, LeaveForm,
+            ct => Task.Run(async () => await context.RequestAsync(GitHubContract.Assignees, new GitHubAssigneesParams(workspace), ct).AsTask(), ct));
+        if (factsKnown) form.SetChoices(repoLabels, newIssueExtras);
         (form.Parent as Panel)?.Children.Remove(form);
         if (form.Parent is ContentControl holder) holder.Content = null;
         page.Show(null, form);
@@ -118,6 +125,8 @@ internal sealed class GitHubTab : Border
         }
         if (!this.IsAttachedToVisualTree()) context?.Notify(PluginNotificationKind.Info, "Issue #" + item.Number + " created", item.Title);
         created = item; createdAt = DateTimeOffset.UtcNow;
+        createdNote = result.Note; createdNoteFor = item.Number;
+        if (result.Note is not null) context?.Notify(PluginNotificationKind.Info, "Issue #" + item.Number + " created", result.Note);
         form = null; composing = false;
         number = item.Number; revision = null;
         Refresh();
@@ -155,7 +164,12 @@ internal sealed class GitHubTab : Border
 
     private void Refresh()
     {
-        if (composing) return;
+        if (composing)
+        {
+            // The form needs the labels and the account's rights; a restored form has not seen a list yet.
+            if (!factsKnown && !loadingFacts) _ = LoadChoicesAsync();
+            return;
+        }
         Interval();
         var mine = ++generation;
         var token = lifetime?.Token ?? CancellationToken.None;
@@ -176,6 +190,19 @@ internal sealed class GitHubTab : Border
         }
         catch (OperationCanceledException) { return null; }
         catch (Exception error) when (mine == generation) { Show(Message(error.Message)); return null; }
+    }
+
+    private async Task LoadChoicesAsync()
+    {
+        loadingFacts = true;
+        try
+        {
+            var token = lifetime?.Token ?? CancellationToken.None;
+            var list = await Task.Run(async () => await context.RequestAsync(GitHubContract.List, new(workspace, kind, "is:open", 1, null), token).AsTask(), token);
+            if (list is { Problem: null }) { repoSlug = list.Repo; repoLabels = list.RepoLabels; newIssueExtras = list.NewIssueExtras; factsKnown = true; form?.SetChoices(repoLabels, newIssueExtras); }
+        }
+        catch (Exception error) when (error is not OutOfMemoryException) { }
+        finally { loadingFacts = false; }
     }
 
     private async Task LoadListAsync(int mine, CancellationToken token)
@@ -226,6 +253,8 @@ internal sealed class GitHubTab : Border
         }
         authors = [.. list.Items.Select(item => item.AuthorPerson ?? new(item.Author, "")).DistinctBy(person => person.Login).OrderBy(person => person.Login, StringComparer.CurrentCulture)];
         repoLabels = list.RepoLabels;
+        newIssueExtras = list.NewIssueExtras; factsKnown = true;
+        form?.SetChoices(repoLabels, newIssueExtras);
         var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
         chips.Children.Add(Chip("Author", "author", [.. authors.Select(a => (a.Login, a.Login))], authors));
         chips.Children.Add(Chip("Label", "label", [.. repoLabels.Select(l => (l.Name, l.Name.Contains(' ') ? "\"" + l.Name + "\"" : l.Name))]));
@@ -371,6 +400,13 @@ internal sealed class GitHubTab : Border
         var comments = detail.Timeline.Count(e => e.Kind is "comment" or "review");
         meta.Children.Add(Ui.Text($"{detail.Author} opened this {noun} {Ago(detail.CreatedAt)} · {comments} comments", Ui.Muted, 13));
         root.Children.Add(meta);
+        if (createdNote is not null && createdNoteFor == detail.Number && detail.Kind == Issues)
+        {
+            // What the user chose for this new issue and GitHub did not apply: said on the issue itself, since GitHub drops it without a word.
+            var note = Ui.Text(createdNote, Ui.Danger, 13);
+            note.Name = "GitHubCreatedNote"; note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.None;
+            root.Children.Add(note);
+        }
         if (detail.Pull is { } pull)
         {
             root.Children.Add(Ui.Text($"{detail.Author} wants to merge {detail.Timeline.Count(e => e.Kind == "commit")} commits into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}", Ui.Muted, 13));

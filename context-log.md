@@ -350,3 +350,7 @@ view headless). Not checked: macOS, a real Junie sign-in, and a real terminal ta
 The plugin-surface checks accepted a capture taken before the plugin had the new size: a resize is one-way and a capture call can
 overtake it, so app and plugin agreed on the 1-pixel frame. Settle now needs the size last sent ([spec](src/Tereditor.Plugins.Runner/SPEC.md)).
 Proven by holding resizes back in the runner: the old check fails as in the gate, the new one passes.
+
+## 2026-11-30 — GitHub: labels and assignees on a new issue
+
+The New issue form offers labels and assignees (chips show the choice; the draft keeps it) only to accounts with push access, because GitHub drops them silently otherwise; anything not applied is named on the new issue. Checked: `--github-browser` (calls, permission gate, dropped choices, draft rules, light and dark pictures). Not checked: a real gh and github.com, and repositories with more than 100 labels or assignable people.
