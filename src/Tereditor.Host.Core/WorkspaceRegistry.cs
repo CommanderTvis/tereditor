@@ -30,9 +30,8 @@ public sealed partial class ProjectServices
             .Any(known => Path.TrimEndingDirectorySeparator(known) == project))
             throw new UnauthorizedAccessException("That folder is not a project of this host.");
         // Behind this session's own Git actions too, so folder truth read before an init is not written after it.
-        await mutations.WaitAsync(cancellationToken);
-        try { return await ListAsync(project, cancellationToken); }
-        finally { mutations.Release(); }
+        using var ordered = await GitActionTurnAsync(cancellationToken);
+        return await ListAsync(project, cancellationToken);
     }
 
     private async Task<WorkspaceCatalog> ListAsync(string project, CancellationToken cancellationToken)
@@ -86,6 +85,7 @@ public sealed partial class ProjectServices
     /// </summary>
     internal async Task CreateAgentWorkspaceAsync(string path, string branch, string baseBranch, CancellationToken cancellationToken)
     {
+        using var ordered = await GitActionTurnAsync(cancellationToken);
         await mutations.WaitAsync(cancellationToken);
         try { await CreateWorkspaceAsync(await MainWorktreeAsync(root, cancellationToken), "", baseBranch, path, branch, cancellationToken); }
         finally { mutations.Release(); }

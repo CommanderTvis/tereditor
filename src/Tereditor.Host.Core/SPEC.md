@@ -104,7 +104,8 @@ Invalid input is rejected atomically; Core never tokenizes text.
 - Creating a project creates one new empty folder inside an existing parent. It rejects existing
   targets and names containing path separators; opening the project remains a separate operation.
 - A project session serializes its mutations (open, Git actions, saves) with one gate, while reads use the
-  root they started with, so a concurrent project switch never redirects an in-flight write.
+  root they started with, so a concurrent project switch never redirects an in-flight write. The app's
+  windows and a remote host go further and give each workspace its own session, which is never re-pointed.
 - Plain-folder workspace listing preserves the opened project's path identity, including a trailing
   separator, in the returned Default workspace. Known-project authorization treats paths with and
   without that separator as the same folder.

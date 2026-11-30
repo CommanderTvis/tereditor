@@ -101,7 +101,8 @@ mutations.
 ## Path actions
 
 `ApplyFileActionAsync(FileAction)` changes one workspace path through the same containment, serialized with
-the session's other mutations:
+the session's other mutations. Path actions, reverts and undo are refused when the session's workspace folder
+no longer exists, so a session left on a removed workspace cannot bring its folder back. The actions are:
 
 - `create-file` / `create-folder` make an empty file or folder, plus any folders on the way, and refuse an
   existing path.

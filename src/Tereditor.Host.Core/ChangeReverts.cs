@@ -45,7 +45,7 @@ public sealed partial class ProjectServices
             if (scope is not ("untracked" or "staged" or "working" or "all" or "uncommitted" or "branch" or "commit" or "pinned")) throw new ArgumentException("Unknown diff scope.");
             if (scope is "commit" or "staged")
                 throw new ChangeException(ChangeFailure.ScopeImmutable, "This diff's modified side is not the worktree, so there is nothing to revert.");
-            var full = ResolveForWrite(currentRoot, path);
+            var full = ResolveForWrite(Existing(currentRoot), path);
             var original = await OriginalSideAsync(currentRoot, path, scope, comparisonBranch, cancellationToken);
             var modified = WorktreeState(full, path);
             if (original.Hash != expect.OriginalHash || modified.Hash != expect.ModifiedHash)
@@ -83,7 +83,7 @@ public sealed partial class ProjectServices
                 throw new ChangeException(ChangeFailure.ReceiptUnknown, $"This change can no longer be undone (receipt {receiptId} is not held by the host).");
             var held = receipts[index];
             var path = held.Receipt.Path;
-            var full = ResolveForWrite(root, path);
+            var full = ResolveForWrite(Existing(root), path);
             var current = WorktreeState(full, path);
             var modeMoved = held.Receipt.After.Mode is { } moved && current.Mode is { } mode && mode != moved;
             if (current.Hash != expectModifiedHash || modeMoved)

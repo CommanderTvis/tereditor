@@ -14,7 +14,8 @@ public sealed partial class ProjectServices
         {
             var currentRoot = root;
             if (action.WorkspaceRoot is { } expected && !string.Equals(Path.GetFullPath(expected), currentRoot, StringComparison.Ordinal))
-                throw new IOException("The workspace changed before the files were dropped.");
+                throw new IOException("The workspace changed. Nothing was done.");
+            Existing(currentRoot);
             var path = Resolve(currentRoot, action.Path);
             var exists = File.Exists(path) || Directory.Exists(path);
             if (action.Kind is "create-file" or "create-folder")

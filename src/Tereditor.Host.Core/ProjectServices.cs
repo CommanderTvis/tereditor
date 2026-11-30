@@ -16,6 +16,9 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
 {
     private string root = Path.GetFullPath(initialRoot);
     private readonly SemaphoreSlim mutations = new(1, 1);
+    // Orders workspace listings behind this session's Git actions. Taken before `mutations` and the workspace gate, never after
+    // either; opening a folder does not need it, so a listing that waits for a slow workspace creation holds nobody else up.
+    private readonly SemaphoreSlim gitActions = new(1, 1);
 
     // An absolute path some active plugin exposes for this workspace, or null for an ordinary workspace path.
     private string? External(string currentRoot, string path) =>
@@ -321,6 +324,7 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
 
     public async ValueTask<GitSnapshot> ApplyGitActionAsync(GitAction action, CancellationToken cancellationToken = default)
     {
+        using var ordered = await GitActionTurnAsync(cancellationToken);
         await mutations.WaitAsync(cancellationToken);
         try
         {
@@ -391,4 +395,19 @@ public sealed partial class ProjectServices(string initialRoot, HostStateStore? 
     }
 
     private static string Resolve(string currentRoot, string path) => Contain(currentRoot, path);
+
+    // A session bound to a workspace whose folder is gone writes nothing: creating parents would bring the removed checkout back.
+    private static string Existing(string currentRoot) => Directory.Exists(currentRoot) ? currentRoot
+        : throw new DirectoryNotFoundException($"This workspace's folder no longer exists: {currentRoot}");
+
+    private async ValueTask<IDisposable> GitActionTurnAsync(CancellationToken cancellationToken)
+    {
+        await gitActions.WaitAsync(cancellationToken);
+        return new Turn(gitActions);
+    }
+
+    private sealed class Turn(SemaphoreSlim held) : IDisposable
+    {
+        public void Dispose() => held.Release();
+    }
 }

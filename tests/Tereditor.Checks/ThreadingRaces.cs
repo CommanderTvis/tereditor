@@ -39,7 +39,8 @@ internal static partial class ThreadingRaces
         SynchronizationContext.SetSynchronizationContext(null);
         RaceCase[] hosts =
         [
-            Host("open-project-behind-creation", OpenProjectBehindCreation),
+            Host("open-project-behind-creation", OpenProjectBehindCreation) with { Fixed = true },
+            Host("mutation-after-folder-removed", MutationAfterFolderRemoved) with { Fixed = true },
             Host("hook-under-terminal-lock", HookUnderTerminalLock) with { Fixed = true },
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
@@ -141,7 +142,7 @@ internal static partial class ThreadingRaces
         try
         {
             listing = session.ListWorkspacesAsync(project).AsTask();
-            Require(!listing.IsCompleted && ((SemaphoreSlim)Field(session, "mutations")).CurrentCount == 0, "The listing holds the session while it waits for the creation gate.");
+            Require(!listing.IsCompleted, "The listing waits for the creation gate.");
             opening = session.OpenProjectAsync(other).AsTask();
             opened = await Finishes(opening);
         }
@@ -149,6 +150,24 @@ internal static partial class ThreadingRaces
         Require(await Finishes(Task.WhenAll(listing, opening)), "Both calls end once the creation gate is free.");
         if (!opened) throw new Proven($"OpenProjectAsync for another folder did not finish in {Bound.TotalSeconds} s while a workspace creation held the registry gate; it finished as soon as the gate was released.");
         return "opening another folder finished while the creation gate was held";
+    }
+
+    // A session bound to a checkout that is then removed must not bring its folder back by creating parents.
+    private static async Task<string> MutationAfterFolderRemoved(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        var removed = Path.Combine(directory, "removed");
+        IsolatedGit.Repository(project);
+        IsolatedGit.Repository(removed);
+        var session = new ProjectServices(project, new HostStateStore(Path.Combine(directory, "state")));
+        await session.OpenProjectAsync(removed);
+        Directory.Delete(removed, true);
+        var refused = false;
+        try { await session.ApplyFileActionAsync(new("create-file", "sub/created.txt")); }
+        catch (DirectoryNotFoundException) { refused = true; }
+        if (Directory.Exists(removed)) throw new Proven("creating a file through a session whose workspace was removed brought the removed folder back.");
+        Require(refused, "The host refuses the action.");
+        return "the host refused to write into a removed workspace";
     }
 
     // A plugin's terminal hook must not run under PtyTerminalService.gate, which every other terminal call needs.
