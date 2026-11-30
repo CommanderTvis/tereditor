@@ -32,7 +32,23 @@ internal sealed record LanguageServerLimits(int IdleMinutes, int MemoryBudgetMb,
     /// <summary>The memory budget in bytes: the setting, or 30% of physical memory clamped to 3–24 GiB.</summary>
     internal long BudgetBytes => MemoryBudgetMb > 0 ? MemoryBudgetMb * 1024L * 1024 : AutomaticBudget(LanguageMemory.PhysicalBytes);
 
-    internal static long AutomaticBudget(long physical) => Math.Clamp(physical * 3 / 10, 3L << 30, 24L << 30);
+    internal const long AutomaticBudgetMin = 3L << 30, AutomaticBudgetMax = 24L << 30;
+
+    internal static long AutomaticBudget(long physical) => Math.Clamp(physical * 3 / 10, AutomaticBudgetMin, AutomaticBudgetMax);
+
+    /// <summary>
+    /// How the automatic budget came from this machine's memory, in the MiB Settings uses for the budget: "30% of 24,576 MiB", and when a bound
+    /// applies "the minimum, since 30% of 8,192 MiB is only 2,457 MiB". Null while physical memory is unknown.
+    /// </summary>
+    internal static string? DescribeAutomaticBudget(long physical)
+    {
+        if (physical <= 0) return null;
+        static string Mib(long bytes) => (bytes / (1024 * 1024)).ToString("N0", System.Globalization.CultureInfo.InvariantCulture) + "\u00A0MiB";
+        var share = physical * 3 / 10;
+        return share < AutomaticBudgetMin ? $"the minimum, since 30% of {Mib(physical)} is only {Mib(share)}"
+            : share > AutomaticBudgetMax ? $"the maximum, since 30% of {Mib(physical)} would be {Mib(share)}"
+            : $"30% of {Mib(physical)}";
+    }
 
     internal static LanguageServerLimits Parse(string json)
     {

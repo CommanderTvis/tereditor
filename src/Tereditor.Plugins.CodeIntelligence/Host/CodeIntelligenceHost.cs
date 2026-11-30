@@ -155,7 +155,8 @@ public sealed class CodeIntelligenceHost : PluginHostModule
         if (root.TryGetProperty("defaultCaps", out var defaults) && defaults.ValueKind == JsonValueKind.Object)
             foreach (var cap in defaults.EnumerateObject()) caps[cap.Name] = cap.Value.GetInt32();
         return new([.. Items(result, "servers").Select(server => new LanguageRunningRow(Text(server, "id"), Text(server, "workspace"), Number(server, "memoryBytes"), Number(server, "idleSeconds")))],
-            Number(root, "budgetBytes"), Number(root, "physicalBytes"), Flag(root, "automaticBudget"), Flag(root, "pressure"), caps);
+            Number(root, "budgetBytes"), Number(root, "physicalBytes"), Flag(root, "automaticBudget"), Flag(root, "pressure"), caps)
+        { AutomaticBudgetText = Text(root, "automaticBudgetText") is { Length: > 0 } how ? how : null };
     }
 
     internal static LanguageTermsState Terms(JsonElement result)

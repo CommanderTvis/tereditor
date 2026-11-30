@@ -78,7 +78,11 @@ public sealed record LanguageRunningRow(string Id, string Workspace, long Memory
 /// <param name="Pressure">Whether the system reports memory pressure.</param>
 /// <param name="DefaultCaps">The default cap per kind, by kind id.</param>
 public sealed record LanguageRunningState(IReadOnlyList<LanguageRunningRow> Servers, long BudgetBytes, long PhysicalBytes, bool AutomaticBudget, bool Pressure,
-    IReadOnlyDictionary<string, int> DefaultCaps);
+    IReadOnlyDictionary<string, int> DefaultCaps)
+{
+    /// <summary>How the host's memory gave the automatic budget, computed where it is enforced ("30% of 24,576 MiB"); null from an older host.</summary>
+    public string? AutomaticBudgetText { get; init; }
+}
 
 /// <summary>A terms call: read the terms, or record the user's acceptance.</summary>
 /// <param name="Workspace">The absolute workspace path.</param>

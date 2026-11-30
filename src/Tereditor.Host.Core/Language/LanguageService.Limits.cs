@@ -193,6 +193,7 @@ public sealed partial class LanguageService
             ["automaticBudget"] = limits.MemoryBudgetMb == 0,
             ["totalBytes"] = total,
             ["physicalBytes"] = LanguageMemory.PhysicalBytes,
+            ["automaticBudgetText"] = LanguageServerLimits.DescribeAutomaticBudget(LanguageMemory.PhysicalBytes),
             ["pressure"] = Pressure(),
             ["limits"] = JsonNode.Parse(limits.Serialize()),
             ["defaultCaps"] = new JsonObject(LanguageServerLimits.DefaultCaps.Select(pair => KeyValuePair.Create(pair.Key, (JsonNode?)pair.Value))),

@@ -58,12 +58,15 @@ internal sealed partial class LanguageLimitsView : UserControl
     {
         defaults = new JsonObject(result.DefaultCaps.Select(cap => KeyValuePair.Create(cap.Key, (JsonNode?)cap.Value)));
         var budget = result.BudgetBytes;
-        var physical = result.PhysicalBytes;
         Control<OptionalNumberRow>("LimitsBudget").ShowWhenOff((int)Math.Min(budget / (1024 * 1024), 1_048_576));
-        Control<TextBlock>("LimitsSummary").Text = $"Memory budget now: {Mib(budget)}" +
-            (result.AutomaticBudget ? $" (automatic: 30% of {Mib(physical)} physical memory, 3–24 GiB)" : "") +
-            (result.Pressure ? " · the system reports memory pressure" : "");
+        Control<TextBlock>("LimitsSummary").Text = Summary(result);
     }
+
+    /// <summary>"Memory budget now: 7,372 MiB (automatic: 30% of 24,576 MiB)": the host's numbers, as the host computed them.</summary>
+    internal static string Summary(LanguageRunningState result) =>
+        $"Memory budget now: {Mib(result.BudgetBytes)}" +
+            (!result.AutomaticBudget ? "" : result.AutomaticBudgetText is { } how ? $" (automatic: {how})" : " (automatic)") +
+            (result.Pressure ? " · the system reports memory pressure" : "");
 
     private void ShowLimits()
     {
