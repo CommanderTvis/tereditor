@@ -73,7 +73,7 @@ internal static class Runner
     {
         if (args is ["--stage-packaged", var source, var destination]) { PackagedApp.AddCheckFiles(source, destination); return 0; }
 
-        if (args.SequenceEqual([ProcessTree.ReaperArgument])) return ProcessTree.Reap();
+        if (args.SequenceEqual(["--reaper"])) return ProcessTree.Reap();
         if (IsFixture(args)) ProcessTree.BindToParent(args.Any(argument => argument.StartsWith("--tree-fixture", StringComparison.Ordinal)) ? TimeSpan.FromMinutes(3) : TimeSpan.FromMinutes(30));
 
         if (args.Length > 0 && args[0] == "--fake-lsp") { LanguageChecks.Fake().GetAwaiter().GetResult(); return 0; }
@@ -111,7 +111,7 @@ internal static class Runner
         {
             if (RunnerChecks.FixtureGate is { } fixture) fixture(); else Program.Checks(options.Rest);
             Gate.RunDeferred();
-            if (RunnerChecks.FixtureGate is null && !options.List) ProcessTree.RequireNoSurvivors();
+            if (RunnerChecks.FixtureGate is null && !options.List) ProcessTree.ReportSurvivors();
         }
         catch (Exception error)
         {

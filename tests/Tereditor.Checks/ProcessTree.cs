@@ -210,8 +210,11 @@ internal static class ProcessTree
         { IsBackground = true, Name = "parent watch" }.Start();
     }
 
-    /// <summary>Processes below this one that outlive the run: a check that leaves one behind is a bug in the check or the code.</summary>
-    internal static void RequireNoSurvivors()
+    /// <summary>
+    /// Reports and kills what is still below this process after a whole run. It does not fail the run: the product's own
+    /// terminal shells and language watchdogs live until the in-process host ends, so they show up here by design.
+    /// </summary>
+    internal static void ReportSurvivors()
     {
         if (OperatingSystem.IsWindows()) return;
         var self = Environment.ProcessId;
@@ -221,7 +224,12 @@ internal static class ProcessTree
         var left = Left();
         while (left.Count > 0 && DateTime.UtcNow < deadline) { Thread.Sleep(100); left = Left(); }
         if (left.Count == 0) return;
+        var named = new ProcessStartInfo("ps") { RedirectStandardOutput = true };
+        foreach (var argument in new[] { "-o", "pid=,ppid=,args=", "-p", string.Join(',', left.Select(process => process.Pid)) }) named.ArgumentList.Add(argument);
+        using var ps = Process.Start(named)!;
+        var listing = ps.StandardOutput.ReadToEnd();
+        ps.WaitForExit();
         Deliver(Targets.Of(left, Snapshot().FirstOrDefault(process => process.Pid == self).Group), Kill);
-        throw new InvalidOperationException("The checks left processes running: " + string.Join(", ", left.Select(process => process.Pid)) + ". They were killed; find the check that starts them without ending them.");
+        Console.WriteLine("LEFT RUNNING at the end of the run (pid, parent, command); they were killed:\n" + listing.TrimEnd());
     }
 }

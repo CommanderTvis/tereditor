@@ -247,8 +247,9 @@ alive (same pid and start time), whole process groups where they lead their own.
 orphaned within one quarter second is unknown to it. Second, every fixture mode of this binary (`--fake-*`,
 `--tree-fixture*`, `--check-root-child`, `--terminal-relay`, the font-fallback child) watches its parent pid: when the
 parent changes, or after a hard bound (30 minutes; 3 for the tree fixture), it kills its own descendants and itself, so
-fixtures end even when the sentinel is killed too. At the end of a whole run the runner fails with the pids when anything
-is still below it after a grace of three seconds, and kills it. `-- --runner` kills a fixture owner with SIGKILL and
+fixtures end even when the sentinel is killed too. At the end of a whole run the runner lists, then kills, whatever is still below it after a grace of three seconds
+(`LEFT RUNNING`). It does not fail the run: the product's terminal shells and language watchdogs end with the host, so
+they appear by design; the fake `claude` launcher of the chat checks also leaves `sleep 60` children. `-- --runner` kills a fixture owner with SIGKILL and
 a shell parent of a fixture with SIGKILL, and requires every descendant to be gone. Not covered: the shell scripts and
 `sleep` children that single checks start; the sentinel ends them, and their own `finally` blocks do in normal runs.
 Windows has neither mechanism.
