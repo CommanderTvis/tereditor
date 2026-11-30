@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 27;
+    public const int Current = 28;
+
+    /// <summary>Custom layout presets left the shared state, with their <c>preset-save</c>, <c>preset-rename</c> and <c>preset-delete</c> changes (state field 3, retired). A client below it still offers them, and this host rejects the changes.</summary>
+    public const int LayoutPresetsRemoved = 28;
 
     /// <summary>The <c>editor-soft-wrap</c> and <c>diff-soft-wrap</c> settings: long lines wrap at the pane edge in editors and diffs. A host below it rejects the keys, so a client leaves the choices disabled.</summary>
     public const int SoftWrapSettings = 27;

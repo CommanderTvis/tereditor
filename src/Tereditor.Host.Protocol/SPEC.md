@@ -56,7 +56,8 @@ project: local adapters call Core directly, with no serialization.
   path, slug, last opened), workspace labels, workspaces per project, plugin settings, roots, roster, agent records and platform),
   `ChangeAsync` taking an ordered batch of `(Kind, Key, Value)` changes and
   returning the resulting snapshot, and a server-streamed `WatchAsync` of full
-  snapshots. No layout travels on the wire: frames and geometry stay client-local.
+  snapshots. No layout travels on the wire: frames and geometry stay client-local. Field 3 carried custom layout
+  presets and is retired (protocol 28, `HostProtocol.LayoutPresetsRemoved`).
 - Agent records carry the session's latest model and effort through snapshots and broadcasts.
   Empty strings on the wire represent unknown values and map back to null in the client.
 - Terminal catalog: `OpenWorkspace`, `Reserve`, `CloseTab` and `CloseWorkspace` each return the complete

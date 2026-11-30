@@ -2196,7 +2196,8 @@ Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.get -> string!
 Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.set -> void
 Tereditor.Host.Abstractions.HostState.KeymapPresets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.KeymapPreset!>!
 Tereditor.Host.Abstractions.HostState.KeymapPresets.init -> void
-const Tereditor.Host.Abstractions.HostProtocol.Current = 27 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 28 -> int
+const Tereditor.Host.Abstractions.HostProtocol.LayoutPresetsRemoved = 28 -> int
 const Tereditor.Host.Abstractions.HostProtocol.SoftWrapSettings = 27 -> int
 const Tereditor.Host.Abstractions.HostProtocol.AgentIconColors = 26 -> int
 Tereditor.Host.Abstractions.HostSettings.AgentIconsColored.get -> bool
