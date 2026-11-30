@@ -156,7 +156,7 @@ else.
   binary needed `GLIBC_2.29`, SkiaSharp `GLIBC_2.27`, the rest less.
 
 Native libraries sit beside the binary, which finds them through its base directory as before: Ghostty, SkiaSharp,
-HarfBuzzSharp and Oniguruma everywhere, PDFium on macOS and Linux, and on macOS Avalonia's library, Merman and the
+HarfBuzzSharp, Oniguruma and Merman everywhere, PDFium on macOS and Linux, and on macOS Avalonia's library and the
 notification library. So do the process-group helpers (macOS, Linux) and the `plugins` and `shell-integration`
 directories. Ghostty's `terminfo` ships on macOS only, in the bundle's `Contents/Resources`, where `plugins` also
 lives behind a link. The runtimeconfig options (`DesktopGc.props`) are compiled into the binary.

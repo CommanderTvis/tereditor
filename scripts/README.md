@@ -121,10 +121,11 @@ Every command goes through `scripts/mise` (`scripts\mise.cmd` on Windows), a che
 native libraries, terminal renderer, publish task and package each target has).
 
 `mise.toml` is the manifest: the .NET SDK (`global.json` must name the same version), both Zig toolchains,
-Merman, the Temurin JDK 21 and the pinned Ghostty commits; `mise.android.toml` pins the
-NDK and Merman's Android archive, `mise.browser.toml` Node and PDFium's WASM build. `mise.lock`, `mise.android.lock` and
+Merman's release SDK per target (macOS, Linux) and its source commit, the Rust that builds Merman on Windows, the
+Temurin JDK 21 and the pinned Ghostty commits; `mise.android.toml` pins the NDK and the Rust that builds Merman for
+Android, `mise.browser.toml` Node and PDFium's WASM build. `mise.lock`, `mise.android.lock` and
 `mise.browser.lock` record the resolved version and SHA-256 of every archive for every platform and are
-committed. `scripts/mise` runs in locked mode (`MISE_LOCKED=1`, as CI does): a tool comes only from the lock, and an install never rewrites it. After changing a pin run `MISE_LOCKED=0 scripts/mise lock` (add `MISE_ENV=android` or `browser` for the other two) and commit the result; the `--mise-lock` check fails when a lock is incomplete. Without locked mode, mise adds the entries it learns on the machine: Merman is macOS-only but its archive URL applies to every platform, so Linux and Windows installs added its other six platforms, and a Zig install adds `provenance` for its own platform.
+committed. `scripts/mise` runs in locked mode (`MISE_LOCKED=1`, as CI does): a tool comes only from the lock, and an install never rewrites it. After changing a pin run `MISE_LOCKED=0 scripts/mise lock` (add `MISE_ENV=android` or `browser` for the other two) and commit the result; the `--mise-lock` check fails when a lock is incomplete. Without locked mode, mise adds the entries it learns on the machine: a Merman SDK pin limited to one OS still has an archive URL that applies to every platform, so `mise lock` records all eight platforms for it, and a Zig install adds `provenance` for its own platform.
 The .NET SDK is an `http:dotnet` tool for the same reason: mise's core dotnet tool records no URL or checksum, so
 `mise.toml` names Microsoft's per-platform archives (from the 11.0 `releases.json`, whose SHA-512 the pinned SHA-256s
 were checked against) and `global.json` pins the same version with `rollForward` disabled.
@@ -135,8 +136,9 @@ checkout and worktree of the user shares, so checkouts at the same pin share one
 checkouts valid. mise installs into a temporary directory and renames it, under its own lock, so concurrent installs are
 safe. There is no bootstrap step and no link in the checkout: a task installs the tools it needs on first use, tasks and
 `scripts/mise x -- <command>` get them on PATH, and `scripts/tool <name>` (`scripts\tool.cmd` on Windows) prints a tool's
-directory (installing it first when missing): `dotnet`, `zig-0.17.1`, `merman`, `jdk`, `appimagetool`,
-`appimage-runtime`, and from the android and browser mise files `android-ndk`, `merman-android`, `node`,
+directory (installing it first when missing): `dotnet`, `zig-0.17.1`, `merman-osx-arm64`, `merman-osx-x64`,
+`merman-linux-x64`, `merman-linux-arm64`, `jdk`, `appimagetool`, `appimage-runtime`, and from the android and browser
+mise files `android-ndk`, `node`,
 `pdfium-wasm`. The SDK directory stays writable because `dotnet workload install` adds packs to it; those
 installs are serialized with a lock (`scripts/tasks/workload.cs`).
 
@@ -235,8 +237,8 @@ downloaded from upstream.
 mise installs the pinned Android SDK from `mise.android.toml`, and `scripts/tool android-sdk` prints it. The task installs
 the SDK packages it needs into it on first use. It writes the pinned license hash from `scripts/tasks/android.cs`
 first, so sdkmanager never asks. A set `ANDROID_HOME` names another SDK, used as it is. The JDK is provisioned like the .NET SDK: mise installs the pinned Temurin 21
-from `mise.toml` on first use and `scripts/tool jdk` prints it (on macOS, at the bundle's `Contents/Home`; Windows has no pin, see `mise.toml`); `scripts/tool merman-android`
-prints Merman's Android archive, whose per-ABI `.so` the APK packages as `libTereditorMermaid.so`. A
+from `mise.toml` on first use and `scripts/tool jdk` prints it (on macOS, at the bundle's `Contents/Home`; Windows has no pin, see `mise.toml`); Merman's per-ABI `libTereditorMermaid.so` is built from source by `scripts/build-merman.cs` with the pinned NDK and
+Rust (Merman 0.11's Android archive has no C ABI library). A
 `JAVA_HOME` in the environment, when set, names another JDK 17 or 21 instead. The task installs the .NET
 Android workload when missing and the pinned NDK.
 

@@ -247,19 +247,20 @@ profile) and the endpoint.
 | `libGhosttyAvaloniaVt.so` | libghostty-vt at the commit pinned in `mise.toml`, behind the Skia control's C shim | `scripts/build-ghostty-android.cs` |
 | `libTereditorTailscale.so` | pinned Tailscale `tsnet` behind the app-private C ABI | `scripts/build-tailscale-android.cs` |
 | `libpdfium.so` | `bblanchon.PDFium.Android`, pinned with the desktop PDFium packages | NuGet |
-| `libTereditorMermaid.so` | Merman 0.7.0's prebuilt `libmerman_ffi.so` (the desktop's C ABI) from `merman-android-v0.7.0.aar`, pinned in `mise.android.lock` | `scripts/tool merman-android` |
+| `libTereditorMermaid.so` | Merman 0.11.0's `merman-ffi` (the desktop's C ABI 3) at `MERMAN_COMMIT`, with the release SDK's standard features, built with the Rust of `mise.android.toml` | `scripts/build-merman.cs` |
 
-The `BuildNativeLibraries` target runs the native scripts (Tailscale, Ghostty) for `arm64-v8a` and `x86_64` before every build,
-copies Merman's `jni/<abi>/libmerman_ffi.so` to `obj/native/android/<abi>/libTereditorMermaid.so` (the name `MermaidRenderer`'s
-P/Invoke loads; the library has no SONAME, depends only on libc, libm and libdl, and its release build already aligns
-segments to 16 KB), and adds their outputs as `AndroidNativeLibrary` items. All use the NDK r27d that mise installs on first use (`scripts/tool android-ndk`), target API 24 and align segments to 16 KB pages. The Ghostty library lands in the
+The `BuildNativeLibraries` target runs the native scripts (Tailscale, Ghostty, Merman) for `arm64-v8a` and `x86_64` before every build
+and adds their outputs as `AndroidNativeLibrary` items. Merman 0.11's own Android archive carries only a JNI library, so
+`scripts/build-merman.cs` (under `MISE_ENV=android`) builds `merman-ffi` from source into
+`obj/native/android/<abi>/libTereditorMermaid.so` (the name `MermaidRenderer`'s P/Invoke loads, also its SONAME; it depends
+only on libc, libm and libdl). A cold build takes about 11 minutes per ABI on four cores; the result is cached by its inputs. All use the NDK r27d that mise installs on first use (`scripts/tool android-ndk`), target API 24 and align segments to 16 KB pages. The Ghostty library lands in the
 checkout's `src/Ghostty.Avalonia/obj/native/android/<abi>`, copied from the machine-wide cache. PDF Preview's desktop PDFium packages are referenced with
 their assets excluded.
 
 Terminals draw with `GhosttySkiaView` only: `TerminalBackends` returns the Skia terminal on Android whatever
 the renderer preference says, and Settings › Terminal does not offer the choice. The Claude Code and Codex
 start buttons open their launch menus on a tap, each led by the plain start a click gives on a desktop. Text files open in Scintilla wherever `ScintillaEditor.IsSupported` holds, which
-includes Android. Mermaid fences and the Visualize pane render through the same Merman C ABI as macOS;
+includes Android. Mermaid fences and the Visualize pane render through the same Merman C ABI as the desktop;
 `--android-package` checks that the built APK carries it for both ABIs, aligned to 16 KB.
 
 While the soft keyboard is open and a terminal has focus, the terminal shows one compact row of touch

@@ -172,21 +172,29 @@ publish toggle automation changes without requesting another update.
 - Owns, in `Tereditor.Plugins.UI.Kit.Visualization`: `MermaidRenderer` and `MermaidDialog` (inline and
   full-screen diagram rendering, pan and zoom). The full-screen viewer claims trackpad magnify gestures
   and clamps their scale through `ZoomGesture`.
-  `MermaidRenderer` removes the implicit "/" root row that Mermaid's tree view (and Merman 0.7, matching it)
-  draws above the source's first node, shifting the drawing up a row and left a level. Merman 0.7 has no
-  tree view annotations (`:::class`, `## description`, `icon(...)`, from Mermaid 12); they stay parse errors.
-  It themes diagrams through Merman's `host_theme`: the appearance plus design-token roles (canvas, surface,
-  text, line, border, note, actor, status colors), which Merman expands into every diagram's theme variables.
-  Plain base-theme variables are not enough: Merman 0.7 does not derive sequence, gantt and similar variables
-  from them, and its tree view reads only its own `treeView` variables, so it drew black text and lines on dark
-  themes. On a dark theme the renderer also maps the near-black ink Merman 0.7 still writes as literals (gantt
-  ticks, mindmap labels, markers) to the theme text color, a Merman limitation handled centrally for every
-  surface. `--visualize-selection` holds text at 4.5:1 and connecting lines at 3:1 in dark and light themes
+  `MermanNative` binds Merman's C ABI 3: `merman_get_native_api` hands out a function table, and a pool of
+  engines serves concurrent renders (an engine admits one operation at a time). Merman 0.11.0 renders on every
+  platform; where its library cannot load, the unavailable view shows the source.
+  `MermaidRenderer` removes the implicit "/" root row that Mermaid's tree view (and Merman, matching it)
+  draws above the source's first node, shifting the drawing up a row and left a level. Merman 0.11 draws
+  directory names without their trailing "/" and supports tree view annotations (`:::class`).
+  It themes diagrams with Merman's `editor` theme preset (`Visualization/Merman/editor-theme.json`, the
+  library's own export, which `--mermaid-render` compares): Options() sets the preset's tokens for the current
+  appearance (canvas, surface, text, line, border, note, actor and critical colors) from the design tokens, and
+  the preset's rules carry them into every diagram type; a translucent token is composited over the surface.
+  Plain base-theme variables are not enough: Merman does not derive sequence, gantt and similar variables from
+  them, and its tree view reads only its own variables. It also corrects Merman's output for Svg.Skia: label
+  viewports (nested `<svg>` sized by Merman's text estimate) let text overflow instead of clipping its first and
+  last letters; a treemap label's inline color wins over its class rule, as in browsers; on a dark theme the
+  near-black ink Merman still writes as literals (gantt ticks, packet text, sequence markers, timeline and journey
+  lines) becomes the theme text color, except in treemaps and kanban boards, whose dark labels sit on bright
+  tiles on purpose. Timeline and journey titles (`font-size="4ex"`) and timeline event text (stacked `dy`)
+  still draw wrongly in Svg.Skia, as with Merman 0.7. `--visualize-selection` holds text at 4.5:1 and connecting lines at 3:1 in dark and light themes
   in the Visualize card, Markdown preview and their full-screen viewers.
 - Public API analyzers validate declarations against committed API baselines during compilation.
 - Allowed deps: Avalonia and Avalonia.Themes.Fluent, SkiaSharp, Markdig, Svg.Controls.Skia.Avalonia, and
-  `Tereditor.Scintilla`. The Merman native library stays copied by the app's project (the Android project packages the release's
-  `.so` per ABI under the same name); the kit binds it by name.
+  `Tereditor.Scintilla`. The Merman native library stays copied by the app's project (the Android project packages its
+  source-built `.so` per ABI under the same name); the kit binds it by name.
 - Forbidden: any `Tereditor.Host.*` project, `Tereditor.UI`, and the plugin API assemblies. A parameter or
   callback replaces every reach the moved code had: `MarkdownPreview` takes an image reader
   (`Func<string, CancellationToken, ValueTask<byte[]?>>`) instead of `IProjectServices`, a spec-link resolver

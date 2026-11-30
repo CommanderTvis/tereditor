@@ -19,8 +19,8 @@ missing; tasks run under `scripts/mise` find `dotnet` and the others on PATH.
 
 | Tool (`scripts/tool` name) | Pinned in | Used by |
 | --- | --- | --- |
-| .NET SDK (`dotnet`), Zig 0.17.1 (`zig-0.17.1`; Windows: `zig-windows`), Merman (`merman`, macOS), Temurin JDK 21 (`jdk`; not Windows, where `JAVA_HOME` names a JDK) | `mise.toml` | every build, check and package task |
-| Android NDK r27d (`android-ndk`), Merman's Android libraries (`merman-android`) | `mise.android.toml` | `android`, `package:android` |
+| .NET SDK (`dotnet`), Zig 0.17.1 (`zig-0.17.1`; Windows: `zig-windows`), Merman's release SDK (`merman-osx-arm64`, `merman-osx-x64`, `merman-linux-x64`, `merman-linux-arm64`), Rust 1.100.0 (Windows, for Merman), Temurin JDK 21 (`jdk`; not Windows, where `JAVA_HOME` names a JDK) | `mise.toml` | every build, check and package task |
+| Android NDK r27d (`android-ndk`), Rust 1.100.0 with the Android targets (for Merman) | `mise.android.toml` | `android`, `package:android` |
 | Node, pnpm, PDFium WASM (`node`, `pnpm`, `pdfium-wasm`) | `mise.browser.toml` | `browser`, `package:browser` |
 | appimagetool and the AppImage runtime (`appimagetool`, `appimage-runtime`) | `mise.toml` | `package:linux` |
 
@@ -59,15 +59,17 @@ managed language servers at runtime, not the build.
 
 - Windows 10 1809 or later or Windows 11, x64 or ARM64; Git for Windows, Windows PowerShell and `tar.exe`
   ([docs/windows.md](../windows.md)). Zig compiles the native libraries (`scripts/build-ghostty-windows.cs`).
-- `package:windows` only: Visual Studio 2022 or its Build Tools with the C++ build tools for the target
-  architecture (`Microsoft.VisualStudio.Component.VC.Tools.x86.x64` or `.ARM64`) and a Windows SDK; NativeAOT links
-  the client and host with them. `build` and `dev` do not need them.
+- Visual Studio 2022 or its Build Tools with the C++ build tools for the machine's architecture
+  (`Microsoft.VisualStudio.Component.VC.Tools.x86.x64` or `.ARM64`) and a Windows SDK. The first `build` compiles
+  Merman (`TereditorMermaid.dll`) from source with the pinned Rust, which links with them; the result is cached by its
+  inputs. `package:windows` also links the NativeAOT client and host with them, for the target architecture.
 - Android builds need macOS or Linux (the NDK pin has no Windows archives).
 
 ### Android (`android`, `package:android`; macOS or Linux)
 
-- Nothing to install: the Android SDK, JDK, NDK and Merman's prebuilt `.so` come from mise, and the .NET `android`
-  workload installs into the .NET SDK on first use.
+- Nothing to install: the Android SDK, JDK, NDK and Rust come from mise, and the .NET `android` workload installs into
+  the .NET SDK on first use. The first build compiles Merman from source for both ABIs (about 11 minutes each on four
+  cores), then reuses the cached result.
 - The Android SDK is pinned in `mise.android.toml` (`scripts/tool android-sdk`). On first use the task installs
   `platforms;android-37.0`, `build-tools;37.0.0` and `platform-tools` into it. It records the accepted SDK license from a
   pinned hash in `scripts/tasks/android.cs`, so it never asks you to accept it.

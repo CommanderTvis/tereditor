@@ -469,10 +469,10 @@ line-width preference. The choice is per tab, survives tab switches, and is not
 persisted across reload. Mode switches retain both views; disk reloads preserve
 mode, source editor identity and scroll position. Closing the tab disposes both views.
 Source and diff views remain read-only. See [Rendering/SPEC.md](src/Tereditor.UI/Rendering/SPEC.md).
-` ```mermaid ` fences render on macOS and Android through Merman's native library (the browser
-through its WASM build) as vector diagrams
-themed from the current appearance tokens, with a full-screen pan/zoom view; other
-platforms show the source with an unavailability message. Invalid diagrams show
+` ```mermaid ` fences render on macOS, Windows, Linux and Android through Merman's native library (the
+browser through its WASM build) as vector diagrams
+themed from the current appearance tokens, with a full-screen pan/zoom view; where the
+library cannot load, the source shows with an unavailability message. Invalid diagrams show
 "Diagram failed to render" with Merman's message above the source as a code block;
 other fences stay code. The rendered diff keeps diagrams as source.
 

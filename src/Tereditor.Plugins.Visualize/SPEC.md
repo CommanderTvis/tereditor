@@ -142,8 +142,8 @@ The host half contributes the `visualize` item to the agent instructions (H20, o
 - The state channel and render report cross the existing plugin WebSocket RPC adapter remotely and remain typed
   calls in embedded mode. Register the pending render verdict before publication: an embedded client
   may report synchronously where the fork sends a WebSocket message.
-- The kit renders Mermaid off the UI thread through the pinned Merman native library (macOS, Android; the
-  browser client uses its WASM build) instead of browser Mermaid. Pan and zoom use the same gesture math as PDF Preview (25–600%, toolbar factor 1.15).
+- The kit renders Mermaid off the UI thread through the pinned Merman native library (macOS, Windows, Linux,
+  Android; the browser client uses its WASM build) instead of browser Mermaid. Pan and zoom use the same gesture math as PDF Preview (25–600%, toolbar factor 1.15).
   Comparison, diagram, error, navigation and companion frames are compiled Avalonia XAML.
 - Diagram text and comparison cards are selectable and copyable in the pane (see the UI Kit spec).
 - Theme rerenders update the existing diagram navigation control, retaining its zoom and scroll.
@@ -179,8 +179,7 @@ after close/reopen; a second terminal of the same workspace receiving only its o
 and disabling then re-enabling the plugin, which unmounts every button and pane and resubscribes from scratch.
 The UI activation owns its per-workspace subscriptions and releases them in its disposer, since a companion
 availability predicate has no unmount of its own.
-These companion checks run only on macOS, where Merman is available, so the Linux gate jobs in CI skip them, and
-no macOS CI job runs them. They
+These companion checks run wherever Merman loads (macOS, Windows, Linux); the Linux gate jobs in CI run them. They
 widen the window so the terminal can give the companion more than 640 and still keep its own minimum.
 
 Remaining before marking the port complete: deterministic remount render cancellation (the view cancels its

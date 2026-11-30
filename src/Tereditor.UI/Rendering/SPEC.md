@@ -153,8 +153,8 @@ brushes at render time, and because Mermaid bakes color into the SVG, every diag
 480 px that clips rather than scrolls, so a tall diagram never pushes the prose out of reach. The box carries
 the same zoom controls as the full-screen viewer, and ⌘/Ctrl+wheel zooms: zoom scales the drawing, never the
 box, a drag pans inside it, and a plain wheel keeps scrolling the document. A diagram opens in the full-screen viewer, which fits the viewer width at 100% and offers
-drag panning, trackpad pinch and 25–500% zoom. Where Merman is unavailable (Windows and Linux builds; macOS and Android load the native library, the browser its WASM build) the source is shown with an
-unavailability message. Rendered Markdown diffs render unchanged Mermaid fences once, changed fences as labeled Before/After diagrams, and added or removed fences as a single labeled diagram. Each side keeps complete source syntax and its source-line bounds. Both standalone document diffs and continuous Changes sections share this renderer, including its theme refresh, zoom and error/unavailability source fallback.
+drag panning, trackpad pinch and 25–500% zoom. macOS, Windows, Linux and Android load Merman's native library and the browser its WASM build; where it
+cannot load, the source is shown with an unavailability message. Rendered Markdown diffs render unchanged Mermaid fences once, changed fences as labeled Before/After diagrams, and added or removed fences as a single labeled diagram. Each side keeps complete source syntax and its source-line bounds. Both standalone document diffs and continuous Changes sections share this renderer, including its theme refresh, zoom and error/unavailability source fallback.
 
 ## Diffs
 

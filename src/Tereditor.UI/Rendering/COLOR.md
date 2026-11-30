@@ -87,7 +87,7 @@ input and reference no tereditor project, so the app's adapters to them are wher
 | --- | --- | --- |
 | Scintilla editor | text, its canvas (`Workspace` for a document, `Surface` for a diff), muted gutter, `EditorSelection` composited over the canvas (`Ui.Over`), the nullable editor selection foreground, the accent caret and, for a document, the `Hover` current line | the control's own defaults |
 | Ghostty terminal | `Terminal` background, text foreground, accent cursor, composited editor selection and its foreground, all 16 ANSI colors | Ghostty's configuration shim |
-| Mermaid | the base theme variables derived in `MermaidRenderer` | Merman's base theme |
+| Mermaid | the editor theme preset's tokens, set from the design tokens in `MermaidRenderer` | Merman's `editor` preset |
 | Fluent | the palette accent for the current variant | Fluent's own palette |
 
 This is a bounded, accepted gap. If a theme looks wrong in one of these, add that specific value rather than
