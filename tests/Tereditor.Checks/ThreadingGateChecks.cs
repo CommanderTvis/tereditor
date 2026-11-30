@@ -311,6 +311,10 @@ internal static class ThreadingGateChecks
             //! TDT002
             [SuppressMessage("ApiDesign", "RS0030")]
             public static void NoReason(Task task) => task.Wait();
+
+            //! TDT002
+            [UnconditionalSuppressMessage("ApiDesign", "RS0030")]
+            public static void Unconditional(Task task) => task.Wait();
         }
 
         //! TDT002

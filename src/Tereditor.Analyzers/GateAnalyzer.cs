@@ -78,8 +78,10 @@ public sealed class GateAnalyzer : DiagnosticAnalyzer
     private static void Suppression(SyntaxNodeAnalysisContext context)
     {
         var attribute = (AttributeSyntax)context.Node;
+        // The compiler honors both attributes the same way.
         if (context.SemanticModel.GetSymbolInfo(attribute, context.CancellationToken).Symbol?.ContainingType.ToDisplayString()
-            != "System.Diagnostics.CodeAnalysis.SuppressMessageAttribute" || attribute.ArgumentList is not { } list) return;
+            is not ("System.Diagnostics.CodeAnalysis.SuppressMessageAttribute" or "System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessageAttribute")
+            || attribute.ArgumentList is not { } list) return;
         string? check = null, justification = null, scope = null, target = null;
         var position = 0;
         foreach (var argument in list.Arguments)
