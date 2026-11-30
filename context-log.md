@@ -284,6 +284,7 @@ with Files moved off the first tab. Not verified: macOS, Windows, Android, the r
 The batch from the Listening mark to protocol 28 was verified in a Linux x64 container: Release build, format, the brief's
 modes, and each batch check failing with its fix reverted. Number box corners were compared before and after. Fixed
 checks that depended on the machine: Git before 2.48, root's `.bashrc` and `#` prompt; the replay setting check
-now runs on Linux. Still failing here and at the base (root or no IPv6 in the container): `owned-processes`, `tailscale`,
-`language-editor`, `language-services`, `BranchGraphChecks-RunUi`, `codex-terminals`, `codex-ui`, and the browser
-terminal colors step. Not verified: macOS, Windows, Android (the SDK license step), the running app.
+now runs on Linux. Still failing here and at the base: `owned-processes`, `language-services`, `BranchGraphChecks-RunUi`
+(root ignores permissions), `tailscale` (no IPv6), `language-editor` (cause not found). Root's stock `.bashrc`, which
+titles every prompt, fails `codex-terminals`, `codex-ui` and the browser terminal colors step, where typed input was
+lost; with an empty HOME they and all of `check.mjs` pass. Not verified: macOS, Windows, Android (the SDK license step), the running app.
