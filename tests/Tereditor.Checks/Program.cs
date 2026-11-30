@@ -1671,7 +1671,6 @@ internal static class Program
         Gate.Case("boundaries", () => BoundaryChecks.Run(root));
         Gate.Case("action-icons", ActionIconChecks.Run);
         Gate.Case("zig-deps", () => ZigDepsChecks.Run());
-        Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Gate.Case("lock-script", () => LockScriptChecks.Run());
         Gate.Case("run-file", RunFileChecks.Run);
         Gate.Case("check-root", CheckRootChecks.Run);
@@ -1876,6 +1875,7 @@ internal static class Program
         Gate.Case("runtime-async", RuntimeAsyncChecks.Run);
         Gate.Case("font-fallback", FontFallbackChecks.Run);
         Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
+        Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
