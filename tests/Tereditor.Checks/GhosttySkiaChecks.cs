@@ -52,6 +52,8 @@ internal static class GhosttySkiaChecks
 
     internal static void Run(string root)
     {
+        // Settings › Terminal needs no terminal renderer, so it runs wherever the checks do.
+        TerminalHostChecks.ReplaySetting(root);
         if (!OperatingSystem.IsMacOS()) { Console.WriteLine("SKIP Skia terminal renderer (libghostty-vt is built on macOS)"); return; }
         CheckClusters();
         CheckPlaceholderCells();
@@ -75,7 +77,6 @@ internal static class GhosttySkiaChecks
         CheckSession(root);
         CheckWatching(root);
         CheckRendererSetting(root);
-        TerminalHostChecks.ReplaySetting(root);
         Console.WriteLine("PASS Skia terminal renderer: libghostty-vt cells, colors, wide/combining text, box drawing, cursor, keyboard and mouse encoding, paste, selection, scrollback, resize, touch and soft-keyboard input, and a host PTY session that survives a renderer restart");
     }
 
