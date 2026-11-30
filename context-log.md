@@ -317,5 +317,7 @@ Blocking waits, `Thread.Sleep`, unscheduled `ContinueWith`/`StartNew` and `async
 build of `src/`, Browser included; allowed sites state a reason, and 25 member entries wait for other threading slices
 ([analyzers spec](src/Tereditor.Analyzers/SPEC.md)). A project that loses an analyzer fails too. Checked on Linux:
 Release build, format, `--threading-gates` (also failing with each guard removed), the Browser build (also failing on
-code under `#if BROWSER`), the argument-free suite in three shards. Not verified: the Android build (SDK packages need a
-license accept), macOS and Windows.
+code under `#if BROWSER`). The argument-free suite (three shards, run as root without IPv6) failed 9 cases: 7 fail the
+same on the commit before the gates, `codex-ui` fails only in one checkout path (it passes in a fresh worktree), and
+`language-exit` failed once and passed alone. Not verified: the Android build (SDK packages need a license accept),
+macOS and Windows.
