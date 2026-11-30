@@ -148,10 +148,11 @@ internal static partial class GitHubBrowserChecks
         // An open form is not replaced by the refresh that runs when the tab is shown.
         GitHubNewIssue.SetOpen("w-poll", true);
         var form = new GitHubTab(context, "w-poll", GitHubTab.Issues);
+        // Nothing is waited for: the refresh that runs when the tab is attached is synchronous inside Show, and it returns before any request while the form is open.
+        var requests = Volatile.Read(ref fake.Requests);
+        var listsBefore = Volatile.Read(ref fake.Lists);
         var window = Show(form);
-        var before = Volatile.Read(ref fake.Requests);
-        Thread.Sleep(100); Frame(window);
-        Require(Named(form, "GitHubNewIssue") is GitHubNewIssue && Volatile.Read(ref fake.Requests) == before, "Showing a tab with an open form keeps the form and asks GitHub for nothing");
+        Require(Named(form, "GitHubNewIssue") is GitHubNewIssue && Volatile.Read(ref fake.Requests) == requests && Volatile.Read(ref fake.Lists) == listsBefore, "Showing a tab with an open form keeps the form and asks GitHub for nothing");
         window.Close();
         GitHubNewIssue.SetOpen("w-poll", false);
     }
