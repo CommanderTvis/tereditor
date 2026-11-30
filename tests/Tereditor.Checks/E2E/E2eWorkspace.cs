@@ -687,7 +687,7 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
     internal Action<string>? Listing { get; set; }
     public ValueTask<WorkspaceCatalog> ListWorkspacesAsync(string projectRoot, CancellationToken ct = default)
     {
-        Listing?.Invoke(projectRoot);
+        Rules.Listing?.Invoke(projectRoot);
         return inner.ListWorkspacesAsync(projectRoot, ct);
     }
     public async ValueTask<WorkspaceRecord?> ApplyWorkspaceActionAsync(WorkspaceAction action, CancellationToken ct = default)
