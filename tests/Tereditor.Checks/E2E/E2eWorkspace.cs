@@ -682,7 +682,13 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
     public ValueTask<IReadOnlyList<EditorInfo>> ListEditorsAsync(CancellationToken ct = default) => inner.ListEditorsAsync(ct);
     public ValueTask ApplyFileActionAsync(FileAction action, CancellationToken ct = default) => inner.ApplyFileActionAsync(action, ct);
     public ValueTask OpenInEditorAsync(string editorId, string worktreePath, CancellationToken ct = default) => inner.OpenInEditorAsync(editorId, worktreePath, ct);
-    public ValueTask<WorkspaceCatalog> ListWorkspacesAsync(string projectRoot, CancellationToken ct = default) => inner.ListWorkspacesAsync(projectRoot, ct);
+    /// <summary>Runs as a listing of a project's workspaces reaches the host, off the dispatcher.</summary>
+    internal Action<string>? Listing { get; set; }
+    public ValueTask<WorkspaceCatalog> ListWorkspacesAsync(string projectRoot, CancellationToken ct = default)
+    {
+        Listing?.Invoke(projectRoot);
+        return inner.ListWorkspacesAsync(projectRoot, ct);
+    }
     public async ValueTask<WorkspaceRecord?> ApplyWorkspaceActionAsync(WorkspaceAction action, CancellationToken ct = default)
     {
         await WaitForActionAsync(ct);

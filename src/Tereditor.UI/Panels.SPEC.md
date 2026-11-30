@@ -74,7 +74,8 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   when the workspace has a branch: display name on top, branch beneath in the hint tier. The Default
   workspace (the project folder itself) is pinned first with a home icon, an attached external worktree has
   an open-folder icon and a managed one the branch glyph. The active workspace's icon and name use the accent.
-  Until the host has listed the shown project, its folder alone stands in as the Default row.
+  Until the host has listed the shown project, its folder alone stands in as the Default row. A window asks for that
+  listing only after the host has recorded the project it opened, since a host lists no folder it does not know.
   A name wraps between words and takes up to three lines in a short list; the more workspaces a project has,
   the fewer lines every name in that list may take (two, then one), so the list fits without scrolling. A
   shortened name is kept whole in the row's tooltip, above the path. A status indicator (unread dot, busy

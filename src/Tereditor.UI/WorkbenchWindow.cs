@@ -595,7 +595,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             if (changesPanel is not null) toolContent["changes"] = changesPanel;
             if (rail is not null) { toolContent["projects"] = rail; UpdateRailSelection(); }
             if (!state.Current.Projects.Contains(projectRoot) || state.Current.RecentProjects.Contains(projectRoot))
-                _ = ShareAsync(HostStateChange.OpenProject(projectRoot));
+                projectRecord = (projectRoot, ShareAsync(HostStateChange.OpenProject(projectRoot)));
             slot.LastProject = workspaceRoot;
             slot.LastProjectRoot = projectRoot;
             slot.LastAtHome = home;

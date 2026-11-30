@@ -24,11 +24,15 @@ public sealed partial class WorkbenchWindow
     // Workspaces whose removal this window asked for and the host has not finished; their rows say so.
     private readonly HashSet<string> removingWorkspaces = [];
     private string syncedProject = "";
+    // The project this window last asked the host to record. The host lists only projects it records, so a listing waits for it.
+    private (string Project, Task<bool> Recorded) projectRecord = ("", Task.FromResult(true));
 
     /// <summary>Has the host ensure and re-sync a project's registry; the rail follows the broadcast, never this call.</summary>
     private async Task SyncWorkspacesAsync(string project)
     {
         var session = host;
+        // A refused record is already reported, and the listing after it could only fail too.
+        if (project == projectRecord.Project && !await projectRecord.Recorded) return;
         try { await Task.Run(async () => await session.ListWorkspacesAsync(project, lifetime.Token), lifetime.Token); }
         catch (OperationCanceledException) { }
         catch (Exception error) { Console.Error.WriteLine("Workspaces could not be listed: " + error.Message); }

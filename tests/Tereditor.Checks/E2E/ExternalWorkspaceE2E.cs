@@ -17,6 +17,45 @@ internal static class ExternalWorkspaceE2E
         AttachAndForget(Path.Combine(root, "external-attach"));
         BackgroundProjectRows(Path.Combine(root, "external-background"));
         Reveal(Path.Combine(root, "external-reveal"));
+        ListingFollowsTheRecord(Path.Combine(root, "external-record"));
+    }
+
+    /// <summary>A host slow to record an opened project: it lists no folder it has not recorded, so the window must wait.</summary>
+    private static void ListingFollowsTheRecord(string directory)
+    {
+        HeldOpens? state = null;
+        using var app = new E2eWorkspace(Path.Combine(directory, "sample-project"), openFiles: false, state: service => state = new(service));
+        var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
+        var listed = new System.Collections.Concurrent.ConcurrentQueue<(string Project, bool Recorded)>();
+        app.Host.Listing = project => listed.Enqueue((project, !state!.Holding));
+        state!.Hold();
+        AddProject(app, "Open project", second);
+        // The Git read starts with the listing, so the branch shows only after the window had its chance to ask.
+        Until(() => app.Window.ProjectRoot == second && app.Window.WorkspaceMounted && app.Find<TextBlock>("BranchLabel").Text == "main");
+        Settle();
+        Require(!listed.Any(entry => entry.Project == second), "The window listed a project's workspaces before the host had recorded the project.");
+        state.Release();
+        Until(() => app.State!.Current.WorkspacesOf(second).Any(workspace => workspace.Kind == WorkspaceKinds.Default));
+        Require(listed.Where(entry => entry.Project == second).All(entry => entry.Recorded) && listed.Any(entry => entry.Project == second),
+            "The listing must follow the host's record of the project.");
+        Console.WriteLine("PASS external workspaces: a window lists an opened project's workspaces only after the host has recorded it");
+    }
+
+    private sealed class HeldOpens(IHostStateService inner) : IHostStateService
+    {
+        private TaskCompletionSource? held;
+        internal bool Holding => held is { Task.IsCompleted: false };
+        internal void Hold() => held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal void Release() => held!.TrySetResult();
+        public ValueTask<HostHandshake> GetHandshakeAsync(CancellationToken cancellationToken = default) => inner.GetHandshakeAsync(cancellationToken);
+        public ValueTask<HostState> GetStateAsync(CancellationToken cancellationToken = default) => inner.GetStateAsync(cancellationToken);
+        public async ValueTask<HostState> ChangeAsync(IReadOnlyList<HostStateChange> changes, CancellationToken cancellationToken = default)
+        {
+            if (held is { } gate && changes.Any(change => change.Kind == HostStateChange.OpenProject("").Kind)) await gate.Task.WaitAsync(cancellationToken);
+            return await inner.ChangeAsync(changes, cancellationToken);
+        }
+        public IAsyncEnumerable<HostState> WatchAsync(CancellationToken cancellationToken = default) => inner.WatchAsync(cancellationToken);
+        public IAsyncEnumerable<LifecycleEvent> WatchLifecycleAsync(CancellationToken cancellationToken = default) => inner.WatchLifecycleAsync(cancellationToken);
     }
 
     private static WorkspaceRecord Record(E2eWorkspace app, string path) => app.State!.Current.Workspaces.Single(workspace => workspace.Path == path);
