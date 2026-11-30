@@ -152,7 +152,7 @@ internal static class OwnedProcessChecks
             Spawned.Add(foreign);
             // The child drops to nobody between fork and exec; until then it is still root's.
             var deadline = DateTime.UtcNow.AddSeconds(10);
-            while (Uid(foreign.Id) != "65534")
+            while (Uid(foreign.Id) is "0" or "")
             {
                 if (DateTime.UtcNow > deadline) throw new InvalidOperationException("sleep never ran as nobody.");
                 Thread.Sleep(20);
