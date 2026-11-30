@@ -78,6 +78,13 @@ public interface IProcessHost
     string MemoryGuardReport(string? workspace) => "";
 
     /// <summary>
+    /// The memory guard's automatic limits on this host, from the code that enforces them: physical memory, the per-terminal and total limit in bytes,
+    /// and each as Settings words it ("8 GB (a third of 24 GB)", "14.4 GB (60% of 24 GB)"). Null where the host has no terminals or does not know its memory.
+    /// </summary>
+    /// <returns>The limits, or null.</returns>
+    (long PhysicalBytes, long PerTerminalBytes, string PerTerminal, long TotalBytes, string Total)? MemoryGuardAutomatic() => null;
+
+    /// <summary>
     /// Switches agent-owned process management on: reported processes are stopped with their terminal and on quit, and records of dead
     /// hosts are swept now. While it is off nothing can be reported and nothing is stopped.
     /// </summary>

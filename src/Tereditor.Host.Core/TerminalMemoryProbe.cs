@@ -15,11 +15,11 @@ internal readonly record struct ProcessEntry(int Pid, int Ppid, long Group, stri
 /// The guard's real sampler and killer. They read the process table with system calls and /proc, never by launching <c>ps</c>: macOS libproc
 /// (<c>proc_listallpids</c>, <c>proc_pidinfo</c>, <c>proc_pid_rusage</c>), Linux /proc, Windows a toolhelp snapshot and the process API.
 /// </summary>
-internal sealed class NativeGuardSampler : IGuardSampler, IGuardKiller
+internal sealed class NativeGuardSampler(Func<long>? physical = null) : IGuardSampler, IGuardKiller
 {
     private List<ProcessEntry> table = [];
 
-    public long PhysicalBytes => LanguageMemory.PhysicalBytes;
+    public long PhysicalBytes => physical?.Invoke() ?? LanguageMemory.PhysicalBytes;
 
     private string pressureDetail = "";
 

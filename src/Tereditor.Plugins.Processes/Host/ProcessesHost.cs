@@ -21,6 +21,9 @@ public sealed class ProcessesHost : PluginHostModule
             await processes.RefreshAsync(token);
             return await Task.Run(sampler.Sample, token);
         });
+        // Physical memory is a system call; the hop keeps it off a caller's UI thread under the embedded adapter.
+        context.Method(ProcessesContract.Limits, async (_, _, token) => await Task.Run(() => new MemoryLimitsResult(processes.MemoryGuardAutomatic() is { } automatic
+            ? new AutomaticMemoryLimits(automatic.PhysicalBytes, automatic.PerTerminalBytes, automatic.PerTerminal, automatic.TotalBytes, automatic.Total) : null), token));
         context.Method(ProcessesContract.Stop, async (parameters, _, token) => new ProcessStopResult(await sampler.StopAsync(parameters.Id, token)));
 
         // A browser tab starts no process an agent could own, so the tools and their prompt would only mislead.

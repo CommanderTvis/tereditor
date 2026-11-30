@@ -10,13 +10,33 @@ internal sealed record TerminalMemoryLimits(bool Enabled, int PerTerminalMb, int
     internal const int DefaultGraceSeconds = 10, MaxMb = 1_048_576, MinMb = 64;
     internal static readonly TerminalMemoryLimits Default = new(true, 0, 0, DefaultGraceSeconds, []);
 
+    /// <summary>The bounds of the automatic per-terminal limit.</summary>
+    internal const long AutomaticPerTerminalMin = 4L << 30, AutomaticPerTerminalMax = 32L << 30;
+
     /// <summary>A terminal's limit in bytes: the setting, or a third of physical memory clamped to 4–32 GiB.</summary>
     internal long PerTerminalBytes(long physical) => PerTerminalMb > 0 ? PerTerminalMb * 1024L * 1024 : AutomaticPerTerminal(physical);
 
     /// <summary>All terminals' limit in bytes: the setting, or 60% of physical memory.</summary>
     internal long TotalBytes(long physical) => TotalMb > 0 ? TotalMb * 1024L * 1024 : AutomaticTotal(physical);
 
-    internal static long AutomaticPerTerminal(long physical) => Math.Clamp(physical / 3, 4L << 30, 32L << 30);
+    internal static long AutomaticPerTerminal(long physical) => Math.Clamp(physical / 3, AutomaticPerTerminalMin, AutomaticPerTerminalMax);
+
+    /// <summary>
+    /// The automatic per-terminal limit as Settings shows it: "8 GB (a third of 24 GB)", and when a bound applies, "4 GB, the minimum (a third of
+    /// 8 GB is only 2.7 GB)" or "32 GB, the maximum (a third of 128 GB would be 42.7 GB)". Null while physical memory is unknown (0), never a guess.
+    /// </summary>
+    internal static string? DescribeAutomaticPerTerminal(long physical)
+    {
+        if (physical <= 0) return null;
+        var (limit, third, machine) = (TerminalMemoryGuard.Size(AutomaticPerTerminal(physical)), physical / 3, TerminalMemoryGuard.Size(physical));
+        return third < AutomaticPerTerminalMin ? $"{limit}, the minimum (a third of {machine} is only {TerminalMemoryGuard.Size(third)})"
+            : third > AutomaticPerTerminalMax ? $"{limit}, the maximum (a third of {machine} would be {TerminalMemoryGuard.Size(third)})"
+            : $"{limit} (a third of {machine})";
+    }
+
+    /// <summary>The automatic total limit as Settings shows it: "14.4 GB (60% of 24 GB)"; null while physical memory is unknown.</summary>
+    internal static string? DescribeAutomaticTotal(long physical) =>
+        physical <= 0 ? null : $"{TerminalMemoryGuard.Size(AutomaticTotal(physical))} (60% of {TerminalMemoryGuard.Size(physical)})";
 
     /// <summary>
     /// Build tools by executable name. The per-terminal limit and system pressure only warn about them (see Terminals SPEC "Memory guard") until

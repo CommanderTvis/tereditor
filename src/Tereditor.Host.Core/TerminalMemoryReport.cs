@@ -117,6 +117,9 @@ internal static class TerminalMemoryReport
             {
                 writer.WriteString("perTerminalLimit", TerminalMemoryGuard.Size(limits.PerTerminalBytes(physical)));
                 writer.WriteString("totalLimit", TerminalMemoryGuard.Size(limits.TotalBytes(physical)));
+                // An automatic limit says how this machine's memory gave it; a fixed one has no such field.
+                if (limits.PerTerminalMb == 0 && TerminalMemoryLimits.DescribeAutomaticPerTerminal(physical) is { } perTerminal) writer.WriteString("perTerminalAutomatic", perTerminal);
+                if (limits.TotalMb == 0 && TerminalMemoryLimits.DescribeAutomaticTotal(physical) is { } total) writer.WriteString("totalAutomatic", total);
                 writer.WriteNumber("graceSeconds", limits.GraceSeconds);
                 writer.WriteStartArray("protect");
                 foreach (var name in limits.Protect) writer.WriteStringValue(name);

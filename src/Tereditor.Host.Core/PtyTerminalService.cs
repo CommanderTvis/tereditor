@@ -542,7 +542,21 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         lock (gate)
             live = [.. sessions.Where(entry => !entry.Value.Process.Exit.IsCompleted).Select(entry => new GuardTerminal(TerminalName(entry.Key), terminals.GetValueOrDefault(entry.Key), memoryGuard?.UsageOf(entry.Key)))];
         var on = GuardOn;
-        return TerminalMemoryReport.Build(on, MemoryLimits(), OperatingSystem.IsBrowser() ? 0 : Language.LanguageMemory.PhysicalBytes, live, GuardEventLog.Recent(TerminalMemoryReport.MaxEvents), workspace);
+        return TerminalMemoryReport.Build(on, MemoryLimits(), PhysicalBytes(), live, GuardEventLog.Recent(TerminalMemoryReport.MaxEvents), workspace);
+    }
+
+    /// <summary>
+    /// This host's physical memory as the guard enforces against it, 0 when unknown (a browser tab). Settings and the status tool read the same source,
+    /// so a remote or browser client shows the host's number, never its own; checks substitute a size.
+    /// </summary>
+    internal Func<long> PhysicalBytes { get; set; } = () => OperatingSystem.IsBrowser() ? 0 : Language.LanguageMemory.PhysicalBytes;
+
+    /// <summary>The automatic limits on this host with their wording for Settings; null while physical memory is unknown.</summary>
+    internal (long PhysicalBytes, long PerTerminalBytes, string PerTerminal, long TotalBytes, string Total)? AutomaticMemoryLimits()
+    {
+        var physical = PhysicalBytes();
+        return TerminalMemoryLimits.DescribeAutomaticPerTerminal(physical) is { } perTerminal && TerminalMemoryLimits.DescribeAutomaticTotal(physical) is { } total
+            ? (physical, TerminalMemoryLimits.AutomaticPerTerminal(physical), perTerminal, TerminalMemoryLimits.AutomaticTotal(physical), total) : null;
     }
 
     private TerminalMemoryLimits MemoryLimits() =>
@@ -562,7 +576,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     private void StartGuard()
     {
         if (memoryGuard is not null) return;
-        var sampler = new NativeGuardSampler();
+        var sampler = new NativeGuardSampler(() => PhysicalBytes());
         memoryGuard = new TerminalMemoryGuard(sampler, sampler, MemoryLimits, AnnounceGuardEvent);
         guardLoop = new();
         var token = guardLoop.Token;

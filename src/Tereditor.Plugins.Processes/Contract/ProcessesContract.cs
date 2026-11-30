@@ -33,6 +33,20 @@ public sealed record OwnedProcessReportParams(int Pid, string? Description = nul
 /// <param name="Pid">The pid that was reported.</param>
 public sealed record OwnedProcessReleaseParams(int Pid);
 
+public sealed record MemoryLimitsParams;
+
+/// <summary>
+/// The memory guard's automatic limits on the host that runs the terminals, computed by the code that enforces them. Settings shows these words, so a
+/// remote or browser client shows the host's numbers, never its own memory.
+/// </summary>
+/// <param name="PhysicalBytes">The host's physical memory.</param>
+/// <param name="PerTerminal">The automatic per-terminal limit in words: "8 GB (a third of 24 GB)", or with a bound "4 GB, the minimum (…)".</param>
+/// <param name="Total">The automatic total limit in words: "14.4 GB (60% of 24 GB)".</param>
+public sealed record AutomaticMemoryLimits(long PhysicalBytes, long PerTerminalBytes, string PerTerminal, long TotalBytes, string Total);
+
+/// <summary>The answer of <see cref="ProcessesContract.Limits"/>; <see cref="Automatic"/> is null while the host does not know its memory or has no terminals.</summary>
+public sealed record MemoryLimitsResult(AutomaticMemoryLimits? Automatic);
+
 /// <summary>The status tool takes no arguments.</summary>
 public sealed record ProcessesStatusParams;
 
@@ -66,7 +80,13 @@ public static class ProcessesContract
     /// <summary>Samples now (at most once a second; a closer call returns the last sample). Only a visible pane calls it, so nothing samples while it is hidden.</summary>
     public static readonly PluginMethod<ProcessSnapshotParams, ProcessSnapshot> Snapshot = new("snapshot");
     public static readonly PluginMethod<ProcessStopParams, ProcessStopResult> Stop = new("stop");
-    public static readonly PluginContract Contract = PluginContract.Create<ProcessesSettings>(ProcessesPlugin.Id, 1, [Snapshot, Stop], [], ProcessesJson.Default);
+
+    /// <summary>The memory guard's automatic limits on the host, for Settings.</summary>
+    public static readonly PluginMethod<MemoryLimitsParams, MemoryLimitsResult> Limits = new("memoryLimits");
+
+    /// <summary>2 added <see cref="Limits"/>.</summary>
+    public const int WireVersion = 2;
+    public static readonly PluginContract Contract = PluginContract.Create<ProcessesSettings>(ProcessesPlugin.Id, WireVersion, [Snapshot, Stop, Limits], [], ProcessesJson.Default);
 }
 
 public static class ProcessesPlugin
@@ -78,7 +98,7 @@ public static class ProcessesPlugin
     public const string ReleaseTool = "owned_process_release";
     public const string StatusTool = "processes_status";
 
-    public static readonly PluginManifest Manifest = new(Id, "Processes", "node-tree", "0.1.0", PluginApi.Generation, 1)
+    public static readonly PluginManifest Manifest = new(Id, "Processes", "node-tree", "0.1.0", PluginApi.Generation, ProcessesContract.WireVersion)
     {
         Category = PluginCategories.Agents,
         Description = "Shows the language servers, agents and spawned agents tereditor runs, with CPU and memory, and stops the processes agents report as theirs.",
@@ -101,4 +121,6 @@ public static class ProcessesPlugin
 [JsonSerializable(typeof(OwnedProcessReportParams))]
 [JsonSerializable(typeof(OwnedProcessReleaseParams))]
 [JsonSerializable(typeof(ProcessesStatusParams))]
+[JsonSerializable(typeof(MemoryLimitsParams))]
+[JsonSerializable(typeof(MemoryLimitsResult))]
 internal sealed partial class ProcessesJson : JsonSerializerContext;
