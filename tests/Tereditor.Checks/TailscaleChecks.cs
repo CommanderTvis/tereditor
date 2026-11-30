@@ -607,7 +607,9 @@ internal static class TailscaleChecks
         Require(ready.State == "approved" && ready.Address == listener.Endpoint!.ToString(), "Approval starts the embedded listener and returns its actual port.");
         var firstAddress = ready.Address;
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", false)], timeout.Token);
-        while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled) await Task.Delay(20, timeout.Token);
+        // The plugin reads Disabled at once; its disposer drops authentication and the listener after in-flight calls drain.
+        while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled || bridge.Authenticate is not null || listener.Endpoint is not null)
+            await Task.Delay(20, timeout.Token);
         Require(bridge.Authenticate is null && listener.Endpoint is null, "Stopping the plugin drops its authentication and listener.");
         using var previousPort = new TcpListener(IPAddress.Loopback, new Uri(firstAddress!).Port);
         previousPort.Start();
