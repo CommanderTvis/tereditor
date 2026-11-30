@@ -167,11 +167,7 @@ internal sealed class ChatDebugPanel : Grid
         if (drop == 0) return;
         all.RemoveRange(0, drop);
         var first = all.Count > 0 ? all[0].Seq : long.MaxValue;
-        // Dropping lines above the selected one moves it. The list scrolls to it only after the whole edit, as in DrawnTree.Rebuild.
-        var follow = list.AutoScrollToSelectedItem;
-        list.SetCurrentValue(Avalonia.Controls.Primitives.SelectingItemsControl.AutoScrollToSelectedItemProperty, false);
         while (rows.Count > 0 && rows[0].Entry.Seq < first) rows.RemoveAt(0);
-        list.SetCurrentValue(Avalonia.Controls.Primitives.SelectingItemsControl.AutoScrollToSelectedItemProperty, follow);
     }
 
     internal void ClearLocal()

@@ -301,6 +301,48 @@ internal static class DrawnRenderingChecks
             Require(tree.GetVisualDescendants().OfType<DrawnTreeLabel>().Count() < 60, "Tree navigation does not grow the control window.");
         }
         finally { window.Close(); }
+        TreeEditsKeepRows();
         Console.WriteLine("PASS drawn trees: bounded rows, recycling, keyboard navigation, current-row menus and accessible expansion");
+    }
+
+    // AvaloniaUI/Avalonia#23038: a list that scrolls to its selected item from inside a collection change that moves it showed a
+    // row twice. Collapsing a branch above a selected row below the viewport removes rows ahead of it, expanding inserts them.
+    // The selected row must end in view, and every realized container must show the row its index names, each row once.
+    private static void TreeEditsKeepRows()
+    {
+        var first = new DrawnTreeEntry("first", "First") { CanExpand = true, Expanded = true, Children = Enumerable.Range(0, 30).Select(index => new DrawnTreeEntry("a-" + index, "A " + index)).ToArray() };
+        var second = new DrawnTreeEntry("second", "Second") { CanExpand = true, Expanded = true, Children = Enumerable.Range(0, 30).Select(index => new DrawnTreeEntry("b-" + index, "B " + index)).ToArray() };
+        var tree = new DrawnTree();
+        tree.SetRoots([first, second]);
+        var window = new Window { Width = 360, Height = 300, Content = tree, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Frame(window);
+            var scroll = tree.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            var target = second.Children[20];
+            foreach (var expanded in new[] { false, true })
+            {
+                tree.SelectedItem = target; Frame(window);
+                scroll.Offset = default; Frame(window);
+                var verb = expanded ? "expanding" : "collapsing";
+                tree.Expand(first, expanded); Frame(window);
+                var shown = tree.GetVisualDescendants().OfType<ListBoxItem>().Where(item => item.IsVisible).ToArray();
+                Require(shown.Length > 0, $"A tree shows rows after {verb} a branch above its selected row.");
+                foreach (var item in shown)
+                {
+                    var index = tree.IndexFromContainer(item);
+                    Require(index >= 0 && index < tree.Rows.Count && ReferenceEquals(item.Content, tree.Rows[index]),
+                        $"After {verb} a branch, the container at row {index} shows {(item.Content as DrawnTreeEntry)?.Id} instead of {(index >= 0 && index < tree.Rows.Count ? tree.Rows[index].Id : "(none)")}.");
+                }
+                var duplicate = shown.GroupBy(item => item.Content).FirstOrDefault(group => group.Count() > 1);
+                Require(duplicate is null, $"After {verb} a branch, {(duplicate?.Key as DrawnTreeEntry)?.Id} is in {duplicate?.Count()} rows.");
+                var selected = tree.ContainerFromItem(target);
+                var top = selected is null ? double.NaN : selected.TranslatePoint(default, scroll)?.Y ?? double.NaN;
+                Require(selected is not null && top >= 0 && top + selected.Bounds.Height <= scroll.Viewport.Height + 0.5,
+                    $"After {verb} a branch above it, the selected row is scrolled into view (top {top}, viewport {scroll.Viewport.Height}).");
+            }
+        }
+        finally { window.Close(); }
     }
 }
