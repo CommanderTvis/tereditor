@@ -176,12 +176,19 @@ internal sealed class PiConfigPanel : AgentConfigPane
         list.Children.Add(block);
         var keys = current.Settings.Select(setting =>
         {
-            var line = new DockPanel { Name = "PiConfigSetting", Margin = new Thickness(8, 4) };
-            var value = Ui.Text(setting.Loaded ? setting.Value : setting.Value + " · not loaded until the project is trusted", Ui.Hint, 11);
+            var line = new DockPanel { Name = "PiConfigSetting", Tag = setting.Key, Margin = new Thickness(8, 4) };
+            // The host sends the value as JSON text, cut at 120 characters; a whole value reads in words, a cut one as sent.
+            var words = setting.Value;
+            try { using var json = System.Text.Json.JsonDocument.Parse(setting.Value); words = SettingWords.Plain(json.RootElement); }
+            catch (System.Text.Json.JsonException) { }
+            var value = Ui.Text(setting.Loaded ? words : words + " · not loaded until the project is trusted", Ui.Hint, 11);
             value.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+            ToolTip.SetTip(value, setting.Value);
             var column = new StackPanel();
             var title = new WrapPanel();
-            title.Children.Add(Ui.Text(setting.Key, Ui.TextBrush, 13));
+            var name = Ui.Text(SettingWords.Title(setting.Key), Ui.TextBrush, 13);
+            ToolTip.SetTip(name, setting.Key);
+            title.Children.Add(name);
             title.Children.Add(ScopedSetting.ScopeChip(PiScopes.Label(setting.Scope), "PiScopeChip"));
             column.Children.Add(title);
             column.Children.Add(value);
