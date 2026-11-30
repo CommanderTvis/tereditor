@@ -52,6 +52,7 @@ internal static class RunnerChecks
         CheckLanes(Path.Combine(root, "runner"));
         IdleSleepAssertion();
         Interrupt();
+        KilledRunner();
         Packaged(Path.Combine(root, "packaged"));
         Console.WriteLine("PASS runner: shard composition, lanes, last-failed repair, idle-sleep assertion, interrupt cleanup and packaged-file identity");
     }
@@ -307,6 +308,7 @@ internal static class RunnerChecks
         leaf.RedirectStandardOutput = true;
         var lane = Process.Start(leaf)!;
         var nested = lane.StandardOutput.ReadLine();
+        ProcessTree.Track();
         Console.WriteLine($"PIDS {plain.Id} {deaf.Id} {lane.Id} {nested}");
         Thread.Sleep(Timeout.Infinite);
         return 0;
@@ -319,6 +321,61 @@ internal static class RunnerChecks
         Console.WriteLine(deaf.Id);
         Thread.Sleep(Timeout.Infinite);
         return 0;
+    }
+
+    /// <summary>A runner that is killed outright cannot clean up; nothing it started may stay behind.</summary>
+    private static void KilledRunner()
+    {
+        if (OperatingSystem.IsWindows()) { Console.WriteLine("SKIP killed runner cleanup: POSIX signals"); return; }
+        var start = Self("--tree-fixture");
+        start.RedirectStandardOutput = true;
+        using var owner = Process.Start(start)!;
+        var pids = Array.Empty<int>();
+        try
+        {
+            var line = owner.StandardOutput.ReadLine();
+            Require(line?.StartsWith("PIDS ", StringComparison.Ordinal) == true, "The kill fixture did not start: " + line);
+            pids = line![5..].Split(' ').Select(int.Parse).ToArray();
+            Require(pids.All(Running), "The kill fixture's descendants must be running.");
+            ProcessTree.Slay(owner.Id);
+            Require(owner.WaitForExit(TimeSpan.FromSeconds(20)), "A killed runner must be gone.");
+            WaitGone(pids, "Every descendant of a runner that was killed with SIGKILL must end by itself, including ones that ignore the signal.");
+        }
+        finally
+        {
+            ProcessTree.KillTree(owner.Id, pids);
+        }
+
+        // A fixture ends with its parent even when no sentinel is watching: the parent is a shell killed outright.
+        var holder = new ProcessStartInfo("/bin/sh") { RedirectStandardOutput = true };
+        var leaf = Self("--tree-fixture-leaf");
+        holder.ArgumentList.Add("-c");
+        holder.ArgumentList.Add($"'{leaf.FileName}' {string.Join(' ', leaf.ArgumentList.Select(argument => $"'{argument}'"))} & echo $!; wait");
+        using var shell = Process.Start(holder)!;
+        var fixture = new List<int>();
+        try
+        {
+            fixture.Add(int.Parse(shell.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture));
+            // The fixture prints the pid of the child that ignores signals once it runs.
+            fixture.Add(int.Parse(shell.StandardOutput.ReadLine()!, CultureInfo.InvariantCulture));
+            Require(fixture.All(Running), "The orphan fixture and its child must be running.");
+            ProcessTree.Slay(shell.Id);
+            shell.WaitForExit();
+            WaitGone([.. fixture], "A fixture must end by itself when its parent is killed, and take its children along.");
+        }
+        finally
+        {
+            ProcessTree.KillTree(shell.Id, [.. fixture]);
+        }
+    }
+
+    private static bool Running(int pid) => ProcessTree.Snapshot().Any(process => process.Pid == pid && !process.Zombie);
+
+    private static void WaitGone(int[] pids, string message)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (pids.Any(Running) && DateTime.UtcNow < deadline) Thread.Sleep(50);
+        Require(!pids.Any(Running), message);
     }
 
     private static void Interrupt()
@@ -343,7 +400,7 @@ internal static class RunnerChecks
                 ProcessTree.Send(owner.Id, signal);
                 Require(owner.WaitForExit(ProcessTree.Grace + TimeSpan.FromSeconds(20)), "An interrupted runner must exit.");
                 Require(owner.ExitCode == code, $"An interrupted runner must report the signal: {owner.ExitCode}.");
-                Require(sent.Elapsed >= ProcessTree.Grace - TimeSpan.FromMilliseconds(200), "Descendants that ignore the signal must get the grace period before being killed.");
+                Require(sent.Elapsed >= ProcessTree.Grace - TimeSpan.FromMilliseconds(200), $"Descendants that ignore the signal must get the grace period before being killed ({signal} {sent.Elapsed}).");
                 var deadline = DateTime.UtcNow.AddSeconds(5);
                 while (Alive() && DateTime.UtcNow < deadline) Thread.Sleep(50);
                 Require(!Alive(), "Every descendant of an interrupted runner must be gone, including ones that ignore the signal.");

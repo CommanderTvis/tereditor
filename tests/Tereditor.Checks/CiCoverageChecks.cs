@@ -222,6 +222,7 @@ internal static partial class CiCoverageChecks
         ["--terminal-badges"] = Cases("terminal-links-ui"),
         ["--terminal-directory"] = Cases("TerminalsE2E"),
         ["--terminal-links"] = Cases("terminal-links", "terminal-links-ui", "GhosttySkiaChecks"),
+        ["--reaper"] = new Exempt("Fixture, not a check: the sentinel every runner starts to end what a killed run leaves behind"),
         ["--terminal-relay"] = new Exempt("Fixture, not a check: the relay child process that the remote terminal checks start"),
         ["--terminal-replay"] = Cases("terminal-hosts"),
         ["--terminal-resume-hint"] = Cases("TerminalResumeHintChecks"),

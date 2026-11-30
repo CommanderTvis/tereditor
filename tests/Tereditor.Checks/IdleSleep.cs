@@ -9,6 +9,9 @@ namespace Tereditor.Checks;
 /// </summary>
 internal static class IdleSleep
 {
+    /// <summary>The pid of the assertion this process holds, or 0.</summary>
+    internal static int HeldBy { get; private set; }
+
     internal static Process? Hold(string executable = "/usr/bin/caffeinate")
     {
         if (!OperatingSystem.IsMacOS()) return null;
@@ -17,6 +20,7 @@ internal static class IdleSleep
         var assertion = Process.Start(start)!;
         if (assertion.WaitForExit(100))
             throw new InvalidOperationException($"macOS idle-sleep assertion exited during startup with code {assertion.ExitCode}.");
+        HeldBy = assertion.Id;
         return assertion;
     }
 }

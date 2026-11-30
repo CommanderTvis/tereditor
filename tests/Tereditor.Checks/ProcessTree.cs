@@ -18,13 +18,23 @@ internal static class ProcessTree
     [DllImport("libc", EntryPoint = "kill")] private static extern int Signal(int pid, int signal);
     [DllImport("libc", EntryPoint = "signal")] private static extern nint SetHandler(int signal, nint handler);
     [DllImport("libc", EntryPoint = "setpgid")] private static extern int SetProcessGroup(int pid, int group);
+    [DllImport("libc", EntryPoint = "getppid")] private static extern int ParentId();
 
-    internal readonly record struct Entry(int Pid, int Parent, int Group, bool Zombie);
+    /// <summary>A process of the snapshot; <paramref name="Start"/> tells a reused pid from the process that was seen.</summary>
+    internal readonly record struct Entry(int Pid, int Parent, int Group, bool Zombie, string Start = "");
 
     /// <summary>The groups to signal as a whole and the processes that share the runner's own group.</summary>
     internal readonly record struct Targets(int[] Groups, int[] Pids)
     {
         internal bool Alive(IEnumerable<Entry> processes) => processes.Any(Contains);
+
+        /// <summary>Groups other than <paramref name="own"/> are signaled whole; the rest one process at a time.</summary>
+        internal static Targets Of(IReadOnlyList<Entry> found, int own)
+        {
+            bool Separate(Entry process) => process.Group > 1 && process.Group != own;
+            return new([.. found.Where(Separate).Select(process => process.Group).Distinct()], [.. found.Where(process => !Separate(process)).Select(process => process.Pid)]);
+        }
+
         private bool Contains(Entry process) => !process.Zombie && (Pids.Contains(process.Pid) || Groups.Contains(process.Group));
     }
 
@@ -36,6 +46,9 @@ internal static class ProcessTree
 
     internal static void Send(int pid, PosixSignal signal) => _ = Signal(pid, signal == PosixSignal.SIGINT ? Interrupt : Terminate);
 
+    /// <summary>Kills one process outright, as a memory guard or a closed terminal would.</summary>
+    internal static void Slay(int pid) => _ = Signal(pid, Kill);
+
     /// <summary>Kills a process and everything below it; a check uses it to leave no orphans behind.</summary>
     internal static void KillTree(int pid, params int[] known)
     {
@@ -43,6 +56,8 @@ internal static class ProcessTree
         Deliver(Descendants(Snapshot(), pid), Kill);
         foreach (var process in known.Append(pid)) _ = Signal(process, Kill);
     }
+
+    private static Process? reaper;
 
     internal static void Own()
     {
@@ -57,12 +72,14 @@ internal static class ProcessTree
                 Stop(number);
                 Environment.Exit(128 + number);
             }));
+        // After the handlers: starting a process first would make the runtime record SIGINT as ignored.
+        StartReaper();
     }
 
     internal static List<Entry> Snapshot()
     {
         var start = new ProcessStartInfo("ps") { RedirectStandardOutput = true };
-        foreach (var argument in new[] { "-axo", "pid=,ppid=,pgid=,stat=" }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "-axo", "pid=,ppid=,pgid=,stat=,lstart=" }) start.ArgumentList.Add(argument);
         using var ps = Process.Start(start)!;
         var entries = new List<Entry>();
         while (ps.StandardOutput.ReadLine() is { } line)
@@ -70,15 +87,15 @@ internal static class ProcessTree
             var fields = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (fields.Length < 4 || fields[0] == ps.Id.ToString(CultureInfo.InvariantCulture)) continue;
             entries.Add(new(int.Parse(fields[0], CultureInfo.InvariantCulture), int.Parse(fields[1], CultureInfo.InvariantCulture),
-                int.Parse(fields[2], CultureInfo.InvariantCulture), fields[3].StartsWith('Z')));
+                int.Parse(fields[2], CultureInfo.InvariantCulture), fields[3].StartsWith('Z'), string.Join(' ', fields[4..])));
         }
         ps.WaitForExit();
         return entries;
     }
 
-    internal static Targets Descendants(IReadOnlyList<Entry> processes, int root)
+    /// <summary>Every process below <paramref name="root"/>, however deep.</summary>
+    internal static List<Entry> Below(IReadOnlyList<Entry> processes, int root)
     {
-        var own = processes.FirstOrDefault(process => process.Pid == root).Group;
         var found = new List<Entry>();
         var parents = new Queue<int>([root]);
         while (parents.TryDequeue(out var parent))
@@ -86,9 +103,10 @@ internal static class ProcessTree
             {
                 found.Add(child); parents.Enqueue(child.Pid);
             }
-        bool Separate(Entry process) => process.Group > 1 && process.Group != own;
-        return new([.. found.Where(Separate).Select(process => process.Group).Distinct()], [.. found.Where(process => !Separate(process)).Select(process => process.Pid)]);
+        return found;
     }
+
+    internal static Targets Descendants(IReadOnlyList<Entry> processes, int root) => Targets.Of(Below(processes, root), processes.FirstOrDefault(process => process.Pid == root).Group);
 
     private static void Stop(int signal)
     {
@@ -103,5 +121,107 @@ internal static class ProcessTree
     {
         foreach (var group in targets.Groups) _ = Signal(-group, signal);
         foreach (var pid in targets.Pids) _ = Signal(pid, signal);
+    }
+
+    // A killed runner cannot clean up after itself, so a sentinel process holds a pipe to it and remembers everything below it.
+    // When the pipe closes, however the runner ended, the sentinel kills what is left.
+    private static void StartReaper()
+    {
+        var start = RunnerChecks.Self(ReaperArgument);
+        start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
+        start.UseShellExecute = false;
+        reaper = Process.Start(start);
+    }
+
+    internal const string ReaperArgument = "--reaper";
+
+    /// <summary>
+    /// Has the sentinel look at the process tree now and waits for its answer. The sentinel looks on its own every
+    /// quarter second; a process that starts and is orphaned within that window is not known to it.
+    /// </summary>
+    internal static void Track()
+    {
+        if (reaper is null) return;
+        reaper.StandardInput.WriteLine();
+        reaper.StandardInput.Flush();
+        if (reaper.StandardOutput.ReadLine() is null) throw new InvalidOperationException("The process sentinel is gone.");
+    }
+
+    /// <summary>The sentinel: tracks the owner's descendants and kills the survivors when the owner is gone.</summary>
+    internal static int Reap()
+    {
+        var owner = ParentId();
+        var wake = new AutoResetEvent(false);
+        var requests = 0;
+        var closed = false;
+        new Thread(() =>
+        {
+            try
+            {
+                using var input = new StreamReader(Console.OpenStandardInput());
+                while (input.ReadLine() is not null) { Interlocked.Increment(ref requests); wake.Set(); }
+            }
+            catch (IOException) { }
+            Volatile.Write(ref closed, true);
+            wake.Set();
+        })
+        { IsBackground = true }.Start();
+        var tracked = new Dictionary<int, Entry>();
+        var ownGroup = 0;
+        var self = Environment.ProcessId;
+        while (true)
+        {
+            wake.WaitOne(250);
+            if (Volatile.Read(ref closed) || ParentId() != owner) break;
+            var asked = Volatile.Read(ref requests);
+            var processes = Snapshot();
+            ownGroup = processes.FirstOrDefault(process => process.Pid == owner).Group;
+            foreach (var process in Below(processes, owner).Where(process => process.Pid != self)) tracked[process.Pid] = process;
+            for (; asked > 0; asked--) { Interlocked.Decrement(ref requests); Console.Out.WriteLine("ok"); Console.Out.Flush(); }
+        }
+        var alive = Snapshot().Where(process => !process.Zombie && tracked.TryGetValue(process.Pid, out var seen) && seen.Start == process.Start).ToList();
+        Deliver(Targets.Of(alive, ownGroup), Kill);
+        return 0;
+    }
+
+    /// <summary>
+    /// Ends a fixture process of the checks binary when its parent goes away, and at the latest after <paramref name="lifetime"/>,
+    /// together with everything it started. A parent that was killed cannot stop its fixtures, so they stop themselves.
+    /// </summary>
+    internal static void BindToParent(TimeSpan lifetime)
+    {
+        var parent = OperatingSystem.IsWindows() ? 0 : ParentId();
+        var started = Stopwatch.StartNew();
+        static void End()
+        {
+            KillTree(Environment.ProcessId);
+            _ = Signal(Environment.ProcessId, Kill);
+            Environment.Exit(137);
+        }
+        if (parent == 1) End();
+        new Thread(() =>
+        {
+            while (true)
+            {
+                Thread.Sleep(250);
+                if (started.Elapsed > lifetime || (parent != 0 && ParentId() != parent)) End();
+            }
+        })
+        { IsBackground = true, Name = "parent watch" }.Start();
+    }
+
+    /// <summary>Processes below this one that outlive the run: a check that leaves one behind is a bug in the check or the code.</summary>
+    internal static void RequireNoSurvivors()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var self = Environment.ProcessId;
+        List<Entry> Left() => [.. Below(Snapshot(), self).Where(process => !process.Zombie && process.Pid != reaper?.Id && process.Pid != IdleSleep.HeldBy)];
+        // A process that is already exiting gets the grace period; one that is still there after it is a leak.
+        var deadline = DateTime.UtcNow + Grace;
+        var left = Left();
+        while (left.Count > 0 && DateTime.UtcNow < deadline) { Thread.Sleep(100); left = Left(); }
+        if (left.Count == 0) return;
+        Deliver(Targets.Of(left, Snapshot().FirstOrDefault(process => process.Pid == self).Group), Kill);
+        throw new InvalidOperationException("The checks left processes running: " + string.Join(", ", left.Select(process => process.Pid)) + ". They were killed; find the check that starts them without ending them.");
     }
 }

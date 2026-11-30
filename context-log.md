@@ -171,3 +171,8 @@ Sign in again" in Settings, the pane and the tool replies, instead of "did not r
 bounded, redacted excerpt. New fixture scenarios in the `--context` native-command case. The real CLI's stdout and exit code in
 that state were not observed (spec). Linux sandbox: the native Ghostty library could not be fetched, so it was stubbed for the
 build. Not verified: macOS, the running app.
+## 2026-11-29 — No leftover check processes
+
+A killed check run no longer leaves `Tereditor.Checks --tree-fixture` and other fixtures running for days: a sentinel kills
+the run's survivors, fixtures end with their parent or after a hard bound, and a whole run fails on survivors
+([spec](tests/Tereditor.Checks/SPEC.md)). Checked on Linux only; macOS (`ps` flags, `lstart`) is untested.

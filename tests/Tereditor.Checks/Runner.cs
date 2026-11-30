@@ -73,6 +73,9 @@ internal static class Runner
     {
         if (args is ["--stage-packaged", var source, var destination]) { PackagedApp.AddCheckFiles(source, destination); return 0; }
 
+        if (args.SequenceEqual([ProcessTree.ReaperArgument])) return ProcessTree.Reap();
+        if (IsFixture(args)) ProcessTree.BindToParent(args.Any(argument => argument.StartsWith("--tree-fixture", StringComparison.Ordinal)) ? TimeSpan.FromMinutes(3) : TimeSpan.FromMinutes(30));
+
         if (args.Length > 0 && args[0] == "--fake-lsp") { LanguageChecks.Fake().GetAwaiter().GetResult(); return 0; }
         if (args.Length > 0 && args[0] == "--fake-stderr-flood") { LanguageExitChecks.FloodServer(args[1..]).GetAwaiter().GetResult(); return 0; }
         if (args.SequenceEqual(["--fake-lsp-push"])) { LanguageChecks.Fake(push: true).GetAwaiter().GetResult(); return 0; }
@@ -108,6 +111,7 @@ internal static class Runner
         {
             if (RunnerChecks.FixtureGate is { } fixture) fixture(); else Program.Checks(options.Rest);
             Gate.RunDeferred();
+            if (RunnerChecks.FixtureGate is null && !options.List) ProcessTree.RequireNoSurvivors();
         }
         catch (Exception error)
         {
@@ -126,6 +130,10 @@ internal static class Runner
         if (Gate.Failures.Count > 0 || (gate && Gate.Failed.Count > 0)) Evidence();
         return Gate.Failures.Count > 0 ? 1 : 0;
     }
+
+    /// <summary>The modes that exist only to be started by a check: each ends with its parent, however the parent ends.</summary>
+    private static bool IsFixture(string[] args) => args.Any(argument => argument.StartsWith("--fake-", StringComparison.Ordinal) ||
+        argument.StartsWith("--tree-fixture", StringComparison.Ordinal) || argument is "--check-root-child" or "--terminal-relay" or FontFallbackChecks.ChildArgument);
 
     // Fixture gates fail on purpose; only a real run keeps its fixtures as evidence.
     private static void Evidence() { if (RunnerChecks.FixtureGate is null) CheckRoot.MarkFailed(); }

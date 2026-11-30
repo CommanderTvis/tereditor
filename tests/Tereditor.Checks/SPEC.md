@@ -240,6 +240,19 @@ plain child, a child that ignores the signal and a lane with its own deaf grandc
 composition, option conflicts, lanes, the repair loop through real child processes of a stand-in gate, the
 live idle-sleep assertion in `pmset`, and packaged-file identity.
 
+No process of the checks outlives its run, however the run ends, SIGKILL included. Two mechanisms share
+`ProcessTree.cs`. First, every owning runner starts a sentinel (`--reaper`) that holds a pipe to it. The sentinel looks
+at the runner's descendants every quarter second and, when the pipe closes or its parent changes, kills those still
+alive (same pid and start time), whole process groups where they lead their own. Only a process that starts and is
+orphaned within one quarter second is unknown to it. Second, every fixture mode of this binary (`--fake-*`,
+`--tree-fixture*`, `--check-root-child`, `--terminal-relay`, the font-fallback child) watches its parent pid: when the
+parent changes, or after a hard bound (30 minutes; 3 for the tree fixture), it kills its own descendants and itself, so
+fixtures end even when the sentinel is killed too. At the end of a whole run the runner fails with the pids when anything
+is still below it after a grace of three seconds, and kills it. `-- --runner` kills a fixture owner with SIGKILL and
+a shell parent of a fixture with SIGKILL, and requires every descendant to be gone. Not covered: the shell scripts and
+`sleep` children that single checks start; the sentinel ends them, and their own `finally` blocks do in normal runs.
+Windows has neither mechanism.
+
 ## Conformance
 
 `-- --conformance` (also in the gate) runs the repository's two source gates; both skip visibly when the
