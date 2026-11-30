@@ -119,8 +119,9 @@ return Guard(() =>
         Directory.CreateDirectory(result + ".partial");
         Copy(built, Path.Combine(result + ".partial", library));
         PublishResult(result);
-        // Several GB of intermediate files; the cache keeps only results.
+        // Several GB of intermediate files and a large checkout; the cache keeps only results.
         Delete(Path.Combine(work, "target"));
+        Delete(checkout);
     }
     InstallOutput(result, output, library);
     File.WriteAllText(Path.Combine(output, "merman.fingerprint"), fingerprint + "\n");

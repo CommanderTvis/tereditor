@@ -605,6 +605,13 @@ pans the zoomed diagram by the pointer's travel, clamps at the edges, ends on re
 buttons and unpressed movement; Reset returns the scroll origin. Malformed-source fallback, full-screen
 growth, zoom reset and Escape are in the same case; theme checks cover re-rendering.
 
+The Mermaid checks run wherever Merman's library loads: macOS, Windows and Linux (the Markdown, Visualize,
+selection and theme cases no longer skip off macOS). `--mermaid-render` (gate case `mermaid-render`) requires
+Merman 0.11.0 through its C ABI 3, the embedded editor theme to equal the library's own export, eight parallel
+renders to succeed, and 16 diagram types to render under the light and dark themes with the renderer's Svg.Skia
+fixes in place. It writes each SVG and a 2x PNG on the surface color to `artifacts/mermaid/` for a person to
+look at; they were looked at on Linux when Merman 0.11 landed.
+
 ## Android client
 
 `AndroidClientChecks` compiles the client's `HostEndpoint.cs` into the checks, since the Android project builds

@@ -71,7 +71,9 @@ internal static unsafe class MermanNative
         }
         // No library for this platform, or one without the version 3 entry point.
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { return null; }
-        var complete = api.StructSize >= (uint)Marshal.OffsetOf<Api>(nameof(Api.EngineNewWithServices));
+        // MERMAN_NATIVE_API_MINIMUM_PREFIX_SIZE: the table must reach past engine_new_with_services.
+        var prefix = (uint)((byte*)&api.EngineNewWithServices - (byte*)&api) + (uint)sizeof(nint);
+        var complete = api.StructSize >= prefix;
         return api.AbiVersion == AbiVersion && complete && api.EngineNew != null && api.ExecuteCollect != null && api.ResultFree != null ? api : null;
     }
 

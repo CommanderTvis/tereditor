@@ -66,12 +66,14 @@ url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-n
 checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
 [tools."http:merman-linux-x64"]
 version = "0.11.0"
-os = ["linux"]
+# macOS too: Linux packages also publish from a macOS host (Directory.Build.props).
+os = ["linux", "macos"]
 url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
 checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
 [tools."http:merman-linux-arm64"]
 version = "0.11.0"
-os = ["linux"]
+# macOS too: Linux packages also publish from a macOS host (Directory.Build.props).
+os = ["linux", "macos"]
 url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
 
