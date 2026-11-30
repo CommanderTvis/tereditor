@@ -32,6 +32,8 @@ internal static class GestureCancellationE2E
     {
         var directory = Path.Combine(root, "gesture-quiet-transitions");
         using var app = new E2eWorkspace(directory, prepare: _ => WorkspaceTabsE2E.Git(directory, "init", "-q", "-b", "main"));
+        // The first Git read lands after the mount and cancels a drag in progress, as any layout change does.
+        Until(() => app.Window.Layout.Tools.Any(tool => tool.Id == DockState.ReviewTool));
         var before = app.Find<Grid>("AuxiliaryStack_right").Bounds.Width;
         var (_, start) = StartResize(app);
         app.Window.MouseUp(start + new Vector(-60, 0), MouseButton.Left); Settle();
