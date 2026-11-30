@@ -33,6 +33,7 @@ internal static partial class ClaudeChatUiChecks
     {
         T(nameof(ChipsPerAgent), ChipsPerAgent);
         T(nameof(AcpChipsFollowLateAgent), AcpChipsFollowLateAgent);
+        T(nameof(ChipChoiceWritesItsMemberAlone), ChipChoiceWritesItsMemberAlone);
         T(nameof(ChipChoicesInHostState), () => ChipChoicesInHostState(root));
         Console.WriteLine("PASS chat chips per agent");
     }
@@ -104,8 +105,9 @@ internal static partial class ClaudeChatUiChecks
     // follows that agent's own choice; a save never lands under another agent.
     private static void AcpChipsFollowLateAgent()
     {
-        var settings = new AcpSettings { ChatHiddenChips = new Dictionary<string, IReadOnlyList<string>> { ["gemini"] = [ChatChips.Usage], ["junie"] = [ChatChips.Environment] } };
+        var settings = new AcpSettings { ChatHiddenChips = new Dictionary<string, IReadOnlyList<string>> { ["Gemini.CLI_2"] = [ChatChips.Usage], ["junie"] = [ChatChips.Environment] } };
         var asked = 0;
+        var writes = new List<string>();
         var context = DispatchProxy.Create<IPluginUIContext, PiChecks.Stub>();
         ((PiChecks.Stub)(object)context).Handle = (method, args) =>
         {
@@ -114,11 +116,12 @@ internal static partial class ClaudeChatUiChecks
                 case nameof(IPluginUIContext.Settings): return settings;
                 case nameof(IPluginUIContext.UpdateSettingsAsync):
                     var written = PluginJson.SerializeToElement((System.Text.Json.Nodes.JsonObject)args![0]!);
+                    writes.Add(string.Join(",", written.EnumerateObject().Select(member => member.Name)));
                     settings = settings with { ChatHiddenChips = PluginJson.Convert<AcpSettings>(written).ChatHiddenChips };
                     return ValueTask.CompletedTask;
                 case nameof(IPluginUIContext.RequestAsync):
                     Interlocked.Increment(ref asked);
-                    return Activator.CreateInstance(method.ReturnType, new AcpChatAgents(new Dictionary<string, string> { [Chat] = "gemini" }));
+                    return Activator.CreateInstance(method.ReturnType, new AcpChatAgents(new Dictionary<string, string> { [Chat] = "Gemini.CLI_2" }));
             }
             if (method.ReturnType == typeof(IDisposable)) return Stream.Null;
             return method.ReturnType == typeof(void) || !method.ReturnType.IsValueType ? null : Activator.CreateInstance(method.ReturnType);
@@ -134,19 +137,51 @@ internal static partial class ClaudeChatUiChecks
         try
         {
             Frame(window);
-            E2eWorkspace.Until(() => icons.AgentOf(Workspace, Chat) == "gemini");
+            E2eWorkspace.Until(() => icons.AgentOf(Workspace, Chat) == "Gemini.CLI_2");
             Frame(window); Frame(window);
             Require(asked == 1, $"The chat asked the host for its agent once ({asked}).");
             Require(Shows(view, "TerminalAgentFact_cwd") && !view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "ChatHint" && text.IsVisible),
                 "Once the host names the agent, the chat follows that agent's choice (gemini shows the folder and hides the spending).");
             view.SetChipShown(ChatChips.Ide, false);
             Frame(window);
-            Require(settings.ChatHiddenChips["gemini"].SequenceEqual([ChatChips.Usage, ChatChips.Ide]) && settings.ChatHiddenChips["junie"].SequenceEqual([ChatChips.Environment]),
+            Require(settings.ChatHiddenChips["Gemini.CLI_2"].SequenceEqual([ChatChips.Usage, ChatChips.Ide]) && settings.ChatHiddenChips["junie"].SequenceEqual([ChatChips.Environment]),
                 "A toggle changes that agent's choice and keeps the other agent's.");
+            Require(writes.SequenceEqual([ChatChips.SettingsMember]), $"A toggle writes the chip member alone: {string.Join(" / ", writes)}.");
             Require(!Shows(view, "TerminalIdeContextToggle"), "The toggle applies at once.");
         }
         finally { window.Close(); }
         Console.WriteLine("PASS ACP chips: a chat whose agent arrives late follows that agent's choice");
+    }
+
+    // A Claude or Pi toggle sends only the chip member, so it cannot put back another client's older command, model or mode.
+    private static void ChipChoiceWritesItsMemberAlone()
+    {
+        _ = ClaudeCodeContract.Contract; _ = PiContract.Contract;
+        static List<string> Writes<TSettings>(TSettings settings, Func<IPluginUIContext, ChatAgent> agent) where TSettings : class
+        {
+            var writes = new List<string>();
+            var context = DispatchProxy.Create<IPluginUIContext, PiChecks.Stub>();
+            ((PiChecks.Stub)(object)context).Handle = (method, args) =>
+            {
+                switch (method.Name)
+                {
+                    case nameof(IPluginUIContext.Settings): return settings;
+                    case nameof(IPluginUIContext.UpdateSettingsAsync):
+                        var written = PluginJson.SerializeToElement((System.Text.Json.Nodes.JsonObject)args![0]!);
+                        writes.Add(string.Join(",", written.EnumerateObject().Select(member => member.Name + "=" + member.Value.GetRawText())));
+                        return ValueTask.CompletedTask;
+                }
+                if (method.ReturnType == typeof(IDisposable)) return Stream.Null;
+                return method.ReturnType == typeof(void) || !method.ReturnType.IsValueType ? null : Activator.CreateInstance(method.ReturnType);
+            };
+            agent(context).ChipChoices!.SaveAsync(Workspace, Chat, [ChatChips.Usage]).GetAwaiter().GetResult();
+            return writes;
+        }
+        var expected = $"{ChatChips.SettingsMember}=[\"{ChatChips.Usage}\"]";
+        var claude = Writes(new ClaudeCodeSettings { Command = "/opt/claude", Model = "opus" }, ClaudeChat.Agent);
+        var pi = Writes(new PiSettings { Command = "/opt/pi", Model = "anthropic/x" }, PiChat.For);
+        Require(claude.SequenceEqual([expected]) && pi.SequenceEqual([expected]), $"A toggle writes the chip member alone: Claude {string.Join(" / ", claude)}, Pi {string.Join(" / ", pi)}.");
+        Console.WriteLine("PASS chat chips: a toggle writes the chip member alone");
     }
 
     // The choices live in each agent plugin's settings in host state: a toggle in a Pi chat changes Pi's namespace alone and reaches another open
@@ -169,10 +204,13 @@ internal static partial class ClaudeChatUiChecks
         string[]? Stored(string id) => Space(id) is { ValueKind: JsonValueKind.Object } space && space.TryGetProperty("chatHiddenChips", out var list) && list.ValueKind == JsonValueKind.Array
             ? [.. list.EnumerateArray().Select(item => item.GetString()!)] : null;
         var commandBefore = claude.Settings<ClaudeCodeSettings>().Command;
+        // Pi and ACP run, so the host checks each write against the plugin's settings type as it does in a real chat; ACP's host knows no chats here.
+        _ = app.Workbench.State.ChangeAsync(Tereditor.Host.Abstractions.HostStateChange.PluginEnabled(PiManifest.Id, true), Tereditor.Host.Abstractions.HostStateChange.PluginEnabled(AcpManifest.Id, true));
+        E2eWorkspace.Until(() => app.Workbench.PluginRegistry.Active.Contains(PiManifest.Id) && app.Workbench.PluginRegistry.Active.Contains(AcpManifest.Id));
 
         var icons = new AcpTabIcons();
         icons.SetAgent(app.Root, "acp-junie", "junie");
-        icons.SetAgent(app.Root, "acp-gemini", "gemini");
+        icons.SetAgent(app.Root, "acp-gemini", "Gemini.CLI_2");
         var notes = new List<string>();
         var header = new ChatHeader(ChatStatus.Idle) { Model = "m", PermissionMode = "default", Cwd = app.Root, Usage = new ChatUsage { Input = 1200, Output = 300 } };
         ChatView View(IPluginUIContext context, ChatAgent agent, string chatId)
@@ -218,9 +256,9 @@ internal static partial class ClaudeChatUiChecks
             E2eWorkspace.Until(() => acp.Settings<AcpSettings>().ChatHiddenChips.TryGetValue("junie", out var hidden) && !hidden.Contains(ChatChips.Cwd));
             Pump();
             Require(Shows(junie, "TerminalAgentFact_cwd") && !Shows(gemini, "TerminalAgentFact_cwd"), "Each ACP agent keeps its own choice.");
-            Require(!acp.Settings<AcpSettings>().ChatHiddenChips.ContainsKey("gemini"), "Gemini's choice stays unset.");
+            Require(!acp.Settings<AcpSettings>().ChatHiddenChips.ContainsKey("Gemini.CLI_2"), "Gemini's choice stays unset.");
 
-            // The host does not know this chat's agent (the plugin is off here), so the save is refused rather than stored under another agent.
+            // The host does not know this chat's agent, so the save is refused rather than stored under another agent.
             stranger.SetChipShown(ChatChips.Cwd, true);
             E2eWorkspace.Until(() => notes.Count > 0);
             Require(notes[0].StartsWith("Couldn't save the chip choice", StringComparison.Ordinal) && acp.Settings<AcpSettings>().ChatHiddenChips.Keys.SequenceEqual(["junie"]),
@@ -229,6 +267,6 @@ internal static partial class ClaudeChatUiChecks
             Require(!Shows(stranger, "TerminalAgentFact_cwd"), "The refused choice does not show.");
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS chat chips in host state: one choice per agent, written alone and applied on the broadcast");
+        Console.WriteLine("PASS chat chips in host state: one choice per agent, applied on the broadcast");
     }
 }
