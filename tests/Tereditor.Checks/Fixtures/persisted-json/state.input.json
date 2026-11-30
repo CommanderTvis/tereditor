@@ -33,6 +33,9 @@
     "FutureSetting": { "nested": [1, "two", null, true], "text": "café ✳ <b>&amp;</b>" },
     "FutureFlag": false
   },
+  "Presets": [
+    { "Name": "Wide éditeur", "Layout": "{\"Schema\":1,\"LeftWidth\":0.25}" }
+  ],
   "KeymapPresets": [
     { "Name": "Mine", "Bindings": "{\"bindings\":{\"editor.save\":[\"Ctrl+S\",\"Ctrl+Alt+S\"]}}" }
   ],
