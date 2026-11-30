@@ -49,6 +49,8 @@ internal static partial class ThreadingRaces
             Host("pi-close-during-start", PiCloseDuringStart),
             Host("pi-reopen-during-start", PiReopenDuringStart),
             Host("acp-close-during-connect", AcpCloseDuringConnect),
+            Host("pi-request-after-exit", PiRequestAfterExit),
+            Host("claude-interrupt-after-restart", ClaudeInterruptAfterRestart),
         ];
         RaceCase[] screens =
         [
@@ -59,6 +61,7 @@ internal static partial class ThreadingRaces
             new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")),
             new("stale-watcher-reload", StaleWatcherReload),
             new("stale-diff-refresh", StaleDiffRefresh),
+            new("stale-channel-snapshot", StaleChannelSnapshot),
         ];
         RaceCase[] deadlocks =
         [

@@ -200,6 +200,49 @@ internal static partial class PluginUiChecks
     [JsonSerializable(typeof(IReadOnlyList<Count>))]
     private sealed partial class PluginUiJson : JsonSerializerContext;
 
+    /// <summary>
+    /// What a state channel's handler sees when a newer push (2) arrives while the older snapshot (1) is still being read. Used by
+    /// the gate and by <c>--threading-races</c>.
+    /// </summary>
+    internal static int[] PushDuringSnapshot(string root)
+    {
+        PluginJson.Register(PluginUiJson.Default);
+        Directory.CreateDirectory(root);
+        var profile = new ProfileStore(root + "-profile");
+        var store = profile.OpenState();
+        var probe = new Probe();
+        var manifest = new PluginManifest("probe", "probe", "puzzle", "1", PluginApi.Generation, 1)
+        { Contributes = new() { SideTools = [new("panel", "Panel", "puzzle", PluginToolSide.Right)] } };
+        var entry = new PluginRosterEntry("probe", "Probe", "puzzle", "1", 1, PluginOrigin.Builtin, PluginStatus.Disabled)
+        {
+            Contributes = manifest.Contributes,
+            Channels = new Dictionary<string, PluginRosterChannel> { ["count"] = new(PluginChannelKind.State, "count", ["workspace"]) }
+        };
+        var host = new FakePluginHost(new LocalStateAdapter(store), store.Current, entry);
+        var state = new SharedState(host, profile.Data.Preferences);
+        using var workbench = new Workbench(profile, state, E2eTerminals.Plain, false, null, host);
+        var loader = new PluginLoader(workbench, [(manifest, () => probe)]);
+        loader.Start();
+        _ = state.ChangeAsync(HostStateChange.PluginEnabled("probe", true));
+        E2eWorkspace.Until(() => probe.Context is not null && loader.Idle.IsCompleted);
+
+        var snapshot = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        host.Replies["count"] = snapshot.Task;
+        var seen = new List<int>();
+        using (probe.Context!.Subscribe(PluginChannel<Count>.State("count", new PluginMethod<Scope, Count>("count"), "workspace"),
+            count => seen.Add(count.Value), new Scope("/w1")))
+        {
+            E2eWorkspace.Until(() => host.Calls.Any(call => call.Method == "count") && host.Subscriptions == 1);
+            var taken = host.Taken;
+            host.Push("probe", "count", new Count("/w1", 2));
+            E2eWorkspace.Until(() => host.Taken > taken);
+            snapshot.SetResult(new Count("/w1", 1));
+            E2eWorkspace.Until(() => seen.Count == 2);
+        }
+        loader.Stop();
+        return [.. seen];
+    }
+
     private static void Loader(string root)
     {
         PluginJson.Register(PluginUiJson.Default);

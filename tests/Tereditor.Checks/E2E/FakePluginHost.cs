@@ -35,6 +35,10 @@ internal sealed class FakePluginHost : IHostStateService, IPluginService
     internal Dictionary<string, object?> Replies { get; } = [];
     internal int Subscriptions { get { lock (subscriptions) return subscriptions.Count; } }
 
+    /// <summary>How many pushes subscribers have taken.</summary>
+    internal int Taken => Volatile.Read(ref taken);
+    private int taken;
+
     internal IReadOnlyList<PluginRosterEntry> Roster() => [.. entries.Values.Select(entry =>
         entry.Status is PluginStatus.Refused or PluginStatus.Failed ? entry :
         entry with { Status = Enabled(entry.Id) ? PluginStatus.Active : PluginStatus.Disabled })];
@@ -125,7 +129,8 @@ internal sealed class FakePluginHost : IHostStateService, IPluginService
         if (Roster().FirstOrDefault(entry => entry.Id == request.PluginId) is not { } entry)
             throw new PluginCallException(PluginCallError.Unknown, $"No plugin {request.PluginId}.");
         if (entry.Status != PluginStatus.Active) throw new PluginCallException(PluginCallError.Disabled, $"Plugin {request.PluginId} is disabled.");
-        if (Replies.TryGetValue(request.Method, out var reply)) return ValueTask.FromResult(reply);
+        // A check that decides when a reply arrives configures a task.
+        if (Replies.TryGetValue(request.Method, out var reply)) return reply is Task<object?> later ? new(later) : ValueTask.FromResult(reply);
         throw new PluginCallException(PluginCallError.Unknown, $"Plugin {request.PluginId} has no method {request.Method}.");
     }
 
@@ -153,7 +158,12 @@ internal sealed class FakePluginHost : IHostStateService, IPluginService
         lock (subscriptions) subscriptions.Add(entry);
         try
         {
-            await foreach (var payload in pushes.Reader.ReadAllAsync(cancellationToken)) yield return payload;
+            await foreach (var payload in pushes.Reader.ReadAllAsync(cancellationToken))
+            {
+                yield return payload;
+                // The subscriber asked for the next push, so it has taken this one.
+                Interlocked.Increment(ref taken);
+            }
         }
         finally { lock (subscriptions) subscriptions.Remove(entry); }
     }

@@ -14,6 +14,7 @@ using Tereditor.Plugins.Blueprint.Host;
 using Tereditor.Plugins.Chat;
 using Tereditor.Plugins.ClaudeCode;
 using Tereditor.Plugins.ClaudeCode.Host;
+using Tereditor.Plugins.ClaudeCode.Host.Chat;
 using Tereditor.Plugins.Pi;
 using Tereditor.Plugins.Pi.Host;
 using Tereditor.Plugins.SpecDialect;
@@ -364,6 +365,98 @@ internal static partial class ThreadingRaces
             PiLinks.InTab = previous;
             Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", agent);
         }
+    }
+
+    // Pi's output ending fails what waits for a reply. A command sent after that has nobody to answer it.
+    private static async Task<string> PiRequestAfterExit(string directory)
+    {
+        var link = new RacePiLink();
+        var previous = PiLinks.InTab;
+        PiLinks.InTab = (_, _, _, _, _) => Task.FromResult<IPiLink>(link);
+        try
+        {
+            await using var session = new PiChatSession(directory, "race", _ => { }, _ => { }, (_, _) => { });
+            var spawn = new PiSpawn("pi", directory);
+            session.Begin(spawn);
+            var starting = session.StartAsync(spawn);
+            await link.Written.Task.WaitAsync(Bound);
+            link.Dispose();
+            // The start waits for Pi's first reply, so it ends only once the end of the output failed that wait.
+            await starting.WaitAsync(Bound);
+            var late = session.SendAsync("too late", null);
+            if (await Task.WhenAny(late, Task.Delay(Bound)) != late)
+                throw new Proven($"a prompt sent after Pi's output ended still waited {Bound.TotalSeconds} s for a reply, with the chat at status {session.Header.Status}.");
+            Require(late.Exception?.GetBaseException() is InvalidOperationException, "A prompt to an ended Pi fails: " + late.Exception);
+            return "a prompt to an ended Pi failed at once";
+        }
+        finally { PiLinks.InTab = previous; }
+    }
+
+    // Runs the first task it is given and keeps every later one until asked, so the check decides when a call's continuations run.
+    private sealed class HeldScheduler : TaskScheduler
+    {
+        private readonly ConcurrentQueue<Task> held = new();
+        protected override void QueueTask(Task task) => held.Enqueue(task);
+        protected override bool TryExecuteTaskInline(Task task, bool taskWasPreviouslyQueued) => false;
+        protected override IEnumerable<Task> GetScheduledTasks() => held;
+
+        public Task Call(Func<Task> call)
+        {
+            var calling = new Task<Task>(call);
+            calling.Start(this);
+            Require(held.TryDequeue(out var first) && TryExecuteTask(first), "The call runs on the held scheduler.");
+            return calling.Unwrap();
+        }
+
+        public void RunHeld()
+        {
+            while (held.TryDequeue(out var task)) TryExecuteTask(task);
+        }
+    }
+
+    // A child that answers the initialize request and nothing else, so a turn stays running and an interrupt unanswered.
+    private const string SilentClaude = """
+        #!/bin/sh
+        while IFS= read -r line; do
+          case "$line" in
+            *'"subtype":"initialize"'*)
+              id=$(printf '%s' "$line" | sed 's/.*"request_id":"\([^"]*\)".*/\1/')
+              printf '{"type":"control_response","response":{"subtype":"success","request_id":"%s","response":{}}}\n' "$id" ;;
+          esac
+        done
+        """;
+
+    // What follows an interrupt runs only after the chat was closed, reopened and given a new turn.
+    private static async Task<string> ClaudeInterruptAfterRestart(string directory)
+    {
+        var fake = Path.Combine(directory, "claude");
+        File.WriteAllText(fake, SilentClaude.Replace("\r\n", "\n"));
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var environment = new Dictionary<string, string>();
+        var session = new ClaudeChatSession(new ChatRecord(directory, "race"), new ChatDeps(
+            (_, _) => new ChatLaunch(fake, [], environment, directory), _ => { }, _ => { }, _ => { }, _ => { },
+            (_, _) => Task.FromResult<(IReadOnlyDictionary<string, string>, string)>((environment, directory))));
+        async Task RunTurn()
+        {
+            session.Begin();
+            await session.StartAsync(new ChatSpawn("race", null, false, null), null).WaitAsync(Bound);
+            Require(Reached(() => session.Header.Status == ChatStatus.Idle), "The child answers initialize: " + session.Header.Error);
+            await session.SendAsync("work", null).WaitAsync(Bound);
+            Require(session.Header.Status == ChatStatus.Running, "A sent prompt runs a turn.");
+        }
+        try
+        {
+            await RunTurn();
+            var held = new HeldScheduler();
+            var interrupt = held.Call(session.InterruptAsync);
+            await session.CloseAsync().WaitAsync(Bound);
+            await RunTurn();
+            Require(Reached(() => { held.RunHeld(); return interrupt.IsCompleted; }), "The interrupt call ends once its continuations run.");
+            var status = session.Header.Status;
+            if (status != ChatStatus.Running) throw new Proven($"the end of an interrupt sent to the closed child put the reopened chat's running turn at status {status}.");
+            return "the old interrupt left the new turn running";
+        }
+        finally { await session.DisposeAsync(); }
     }
 
     private sealed class RaceTransport(AcpFakeAgent agent) : IAcpTransport

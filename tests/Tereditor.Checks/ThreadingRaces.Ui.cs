@@ -250,4 +250,12 @@ internal static partial class ThreadingRaces
         if (stale) throw new Proven("a Git LFS pointer diff showed the newer change and then went back to the older diff, while the file on disk holds the newer one.");
         return "the older diff was dropped";
     }
+
+    // A push that arrives while the snapshot is read is newer than the snapshot, and must stay the last value the plugin sees.
+    private static string StaleChannelSnapshot(string directory)
+    {
+        var seen = PluginUiChecks.PushDuringSnapshot(directory);
+        if (!seen.SequenceEqual([1, 2])) throw new Proven($"a state channel handler saw {string.Join(", ", seen)}: the snapshot (1), read before the push (2), was delivered after it.");
+        return "the snapshot was delivered before the push";
+    }
 }
