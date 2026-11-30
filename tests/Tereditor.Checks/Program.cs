@@ -891,6 +891,11 @@ internal static class Program
             CiCoverageChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--mise-lock"]))
+        {
+            MiseLockChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--zig-deps"]))
         {
             ZigDepsChecks.Run();
@@ -1666,6 +1671,7 @@ internal static class Program
         Gate.Case("boundaries", () => BoundaryChecks.Run(root));
         Gate.Case("action-icons", ActionIconChecks.Run);
         Gate.Case("zig-deps", () => ZigDepsChecks.Run());
+        Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Gate.Case("lock-script", () => LockScriptChecks.Run());
         Gate.Case("run-file", RunFileChecks.Run);
         Gate.Case("check-root", CheckRootChecks.Run);

@@ -109,6 +109,7 @@ internal static partial class CiCoverageChecks
         ["--local-browser-approval"] = Cases("local-browser-approval", "LocalBrowserApprovalE2E"),
         ["--local-browser-fixture"] = new Job("slow.yml", "browser check"),
         ["--lock-script"] = Cases("lock-script"),
+        ["--mise-lock"] = Cases("mise-lock"),
         ["--loopback-terminals"] = Cases("loopback-terminals"),
         ["--lsp"] = Cases("language-services"),
         ["--lsp-catalog"] = Cases("language-catalog"),

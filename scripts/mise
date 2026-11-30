@@ -8,6 +8,12 @@ set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # mise's dotnet tool would adopt an SDK that DOTNET_ROOT points at (another checkout's, say) instead of installing the pin.
 unset DOTNET_ROOT DOTNET_ROOT_ARM64 DOTNET_ROOT_X64
+# Locked mode: a tool comes only from the committed lock files, with its checksum, and an install never rewrites them
+# (without it mise adds the platform entries and provenance it learns on this machine). `MISE_LOCKED=0 scripts/mise lock`
+# refreshes the locks after a pin changes; the --mise-lock check fails when a lock is incomplete.
+export MISE_LOCKED="${MISE_LOCKED:-1}"
+# Only this checkout's lock: a tool from the user's own global config is not in it and must keep resolving.
+export MISE_LOCKED_SCOPES="${MISE_LOCKED_SCOPES:-project}"
 export MISE_TRUSTED_CONFIG_PATHS="$root${MISE_TRUSTED_CONFIG_PATHS:+:$MISE_TRUSTED_CONFIG_PATHS}"
 system="$(command -v mise 2>/dev/null || true)"
 case "$system" in "$root"/*) system="" ;; esac

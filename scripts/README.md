@@ -124,7 +124,7 @@ native libraries, terminal renderer, publish task and package each target has).
 Merman, the Temurin JDK 21 and the pinned Ghostty commits; `mise.android.toml` pins the
 NDK and Merman's Android archive, `mise.browser.toml` Node and PDFium's WASM build. `mise.lock`, `mise.android.lock` and
 `mise.browser.lock` record the resolved version and SHA-256 of every archive for every platform and are
-committed (`scripts/mise lock` refreshes them; CI sets `MISE_LOCKED=1`, which refuses anything not in them).
+committed. `scripts/mise` runs in locked mode (`MISE_LOCKED=1`, as CI does): a tool comes only from the lock, and an install never rewrites it. After changing a pin run `MISE_LOCKED=0 scripts/mise lock` (add `MISE_ENV=android` or `browser` for the other two) and commit the result; the `--mise-lock` check fails when a lock is incomplete. Without locked mode, mise adds the entries it learns on the machine: Merman is macOS-only but its archive URL applies to every platform, so Linux and Windows installs added its other six platforms, and a Zig install adds `provenance` for its own platform.
 The .NET SDK is an `http:dotnet` tool for the same reason: mise's core dotnet tool records no URL or checksum, so
 `mise.toml` names Microsoft's per-platform archives (from the 11.0 `releases.json`, whose SHA-512 the pinned SHA-256s
 were checked against) and `global.json` pins the same version with `rollForward` disabled.
