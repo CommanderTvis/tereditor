@@ -858,6 +858,18 @@ internal static class Program
             ChangesReviewChecks.Run(Path.Combine(root, "diff-virtualization"));
             return;
         }
+        if (args.Length >= 1 && args[0] == "--review-toolbar")
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            if (args.Length == 1)
+            {
+                ChangesReviewToolbarChecks.Toolbar();
+                ChangesReviewToolbarChecks.Outline();
+            }
+            ChangesReviewToolbarChecks.Renders(args.Length > 1 ? args[1] : "review");
+            return;
+        }
         if (args.SequenceEqual(["--review-retention"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
