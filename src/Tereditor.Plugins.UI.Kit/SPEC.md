@@ -61,7 +61,11 @@ is vertically centered by default (Fluent leaves it stretched, which tops the te
 a control that wants otherwise sets it locally. Italic text in a `TextBlock` is not clipped to its layout box, so the
 slant of its last letter stays visible; its width, and every indicator after it, is the same as upright text. A number box (`NumericUpDown`) centers its value vertically and keeps
 a text box's padding, so its digits start where a text box's text does; its inner text box and spinner take no minimum
-height of their own, so a fixed-height box holds them, and an unconstrained one is as high as a text box. An `Expander` header is plain text with a chevron and a hover fill only; the expanded (checked)
+height of their own, so a fixed-height box holds them, and an unconstrained one is as high as a text box. A number
+box is one field with one rounded outline around its value and its stepper buttons: the inner text box draws no frame
+or fill of its own, a stepper paints a fill only under the pointer, and the outline itself takes the active border color
+with focus and the disabled colors when disabled. `--number-box-centering` compares its corners, and those of an editable
+combo box and a text box with a button, with a plain border at 1x and 2x. An `Expander` header is plain text with a chevron and a hover fill only; the expanded (checked)
 toggle never takes the primary fill. `FlyoutPresenter.flat-list` with `Button.option-row` is the flat
 option list (no per-option frame, hover/selected fill, flush with its anchor), used by Blueprint choices. Selected toggles
 retain an accent outline when hovered or pressed. Checkbox glyphs use the same contrast-safe foreground

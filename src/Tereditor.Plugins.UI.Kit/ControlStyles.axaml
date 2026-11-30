@@ -43,6 +43,22 @@
   <Style Selector="NumericUpDown /template/ ButtonSpinner#PART_Spinner, NumericUpDown /template/ TextBox#PART_TextBox">
     <Setter Property="MinHeight" Value="0" />
   </Style>
+  <!-- A number box is one field with one outline, the spinner's, and nothing inside may paint over its rounded corners.
+       Fluent's inner text box draws a second frame with its own radius under the pointer and with focus, and a resting
+       stepper repeats the field's fill right up to the outline's curve. The outline itself shows focus and disabled. -->
+  <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox /template/ Border#PART_BorderElement">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="NumericUpDown /template/ ButtonSpinner#PART_Spinner /template/ RepeatButton:not(:pointerover)">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="NumericUpDown:focus-within /template/ ButtonSpinner#PART_Spinner">
+    <Setter Property="BorderBrush" Value="{x:Static kit:Ui.ControlBorderActive}" />
+  </Style>
+  <Style Selector="NumericUpDown:disabled /template/ ButtonSpinner#PART_Spinner">
+    <Setter Property="Background" Value="{x:Static kit:Ui.ControlDisabledFill}" />
+    <Setter Property="BorderBrush" Value="{x:Static kit:Ui.ControlDisabledBorder}" />
+  </Style>
   <!-- Window controls of the Linux integrated header: flat, header-high, muted until hovered; Close turns red. -->
   <Style Selector="Button.caption-button">
     <Setter Property="Width" Value="40" />
