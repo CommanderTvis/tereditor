@@ -1941,6 +1941,7 @@ internal static class Program
         Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
         Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("setting-words", SettingWordsChecks.Run);
+        Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

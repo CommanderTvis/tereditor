@@ -301,3 +301,4 @@ mise-lock
 acp-sign-in-ui
 terminal-focus
 setting-words
+review-toolbar

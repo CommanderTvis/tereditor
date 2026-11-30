@@ -194,7 +194,7 @@ internal static partial class CiCoverageChecks
         ["--review-plugin"] = Cases("review-plugin", "review-plugin-ui", "layout", "gitless-panes", "StartupChecks"),
         ["--review-presentation"] = Cases("ChangesReviewChecks"),
         ["--review-retention"] = Cases("ChangesReviewChecks"),
-        ["--review-toolbar"] = Cases("ChangesReviewToolbarChecks"),
+        ["--review-toolbar"] = Cases("review-toolbar"),
         ["--rpc-codec"] = Cases("rpc-codec"),
         ["--run-file"] = Cases("run-file"),
         ["--runner"] = Cases("runner"),

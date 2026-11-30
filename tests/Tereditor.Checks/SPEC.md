@@ -471,7 +471,7 @@ Review regression coverage also checks compact end-marker sizing, bordered file 
 `--review-retention` runs the watcher-independent retention subset: delayed hidden and visible refreshes
 keep existing content, source selection and scroll offset until fresh content arrives, while changed
 diffs still replace the body. Markdown coverage includes natural height, resizing and returning to a tab.
-`--review-toolbar` (gate case `ChangesReviewToolbarChecks`) checks the review toolbar and outline over fake
+`--review-toolbar` (gate case `review-toolbar`) checks the review toolbar and outline over fake
 snapshots: every control in a wide row; segments of equal height and top; checkboxes for on/off options; names and
 tooltips; a width sweep from 1400 to 400 px and back where every shown control keeps the row's center, stays inside it
 without overlap, and the More level only grows as the row narrows and matches both ways; and an option toggled from

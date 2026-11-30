@@ -317,5 +317,5 @@ The review's toolbar is one aligned row (segmented Stacked | One file and Split 
 actions, separated title and counts) that moves parts to a More menu as it narrows; an outline column lists the changed
 files, follows scrolling and jumps in the virtualized review, and becomes a drawer below 720 px
 ([spec](src/Tereditor.UI/Panels.SPEC.md#changes-review)). Checked on Linux headless: `--review-toolbar` (also gate
-case `ChangesReviewToolbarChecks`, with renders looked at in both themes), `--review-presentation`, `--review-retention`,
+case `review-toolbar`, with renders looked at in both themes), `--review-presentation`, `--review-retention`,
 `--diff-virtualization`, `--persisted-json`. Not checked: macOS, the running app, VoiceOver.
