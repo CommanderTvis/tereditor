@@ -138,7 +138,7 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 
 ## Pi
 
-[Pi](https://github.com/badlogic/pi-mono) has early support. It opens as a chat tab by default.
+[Pi](https://github.com/earendil-works/pi) has early support. It opens as a chat tab by default.
 
 - Start Pi from the agent launcher; the chat runs `pi --mode rpc` from your system installation, in the workspace directory.
 - To use Pi's own interface instead, choose Terminal under Presentation in Settings › Pi. Every start then opens a terminal tab with

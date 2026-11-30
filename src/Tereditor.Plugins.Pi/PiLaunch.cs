@@ -41,7 +41,7 @@ public sealed record PiLaunchOptions
 
 /// <summary>
 /// The command line that runs Pi's terminal interface, shared by the launcher, the start action and the host's revive prefill. Flags are Pi's
-/// documented ones (<c>docs/cli.md</c> in <c>@earendil-works/pi-coding-agent</c> 1.6.0; <c>--session-id</c> since 0.76.0, <c>+codemode</c> since 1.1.0).
+/// documented ones (<c>docs/cli.md</c> in <c>@earendil-works/pi-coding-agent</c> 1.7.0; <c>--session-id</c> since 0.76.0, <c>+codemode</c> since 1.1.0).
 /// </summary>
 public static partial class PiLaunch
 {

@@ -38,7 +38,7 @@ internal sealed record PiSpawn(string Command, string Cwd)
 
 /// <summary>
 /// One <c>pi --mode rpc</c> child and the conversation it folds into. Commands go to stdin as LF-delimited JSON, events and
-/// responses come back on stdout (https://github.com/badlogic/pi-mono, docs/rpc.md); everything is asynchronous. Its
+/// responses come back on stdout (https://github.com/earendil-works/pi, docs/rpc.md); everything is asynchronous. Its
 /// <see cref="ChatLifecycle"/> holds the child and every task; pushes are posted under the gate and leave outside it, in order.
 /// </summary>
 internal sealed partial class PiChatSession : IAsyncDisposable

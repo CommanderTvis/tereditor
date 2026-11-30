@@ -8,9 +8,9 @@ internal sealed class PiManaged(string root, Func<string, CancellationToken, Tas
     : ManagedBunPackage(new("Pi", Package, Version, Integrity, "dist/bundle/cli.js"), root, resolveBun)
 {
     public const string Package = "@earendil-works/pi-coding-agent";
-    public const string Version = "1.6.0";
+    public const string Version = "1.7.0";
     /// <summary>The npm registry's <c>dist.integrity</c> of <see cref="Package"/> at <see cref="Version"/>; change both together.</summary>
-    public const string Integrity = "sha512-zX1BVEsshx7A2MRuQ6jfr3RJGWw4Wn+vLq5ZfmlvS1RskhRmByaSZVXH/zcwRrWHO7qPgs98pNCbPOEti/t0fQ==";
+    public const string Integrity = "sha512-opRelA1oqV/o+cByICMYU87oiHuICeCkghHMqsZsDwDz9F6qo8HFhoH4J/wZkr6tBeFor7ryOSwEmpZsusYrbA==";
     public const string NotDownloaded = "Pi is not downloaded yet. Open Settings, choose Pi and press Download.";
     public const string NoBun = "Pi needs Bun. Open Settings, choose Runtimes and press Download, or install Bun yourself.";
     /// <summary>

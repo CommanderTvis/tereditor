@@ -55,7 +55,7 @@ public sealed class PiUI : PluginUIModule
     internal static LauncherAvailability Availability(IPluginUIContext context, PiStatus? status)
     {
         var settings = context.Settings<PiSettings>();
-        var missing = status is { Installed: false, Source: PiSources.System } ? "Pi is not installed; see https://github.com/badlogic/pi-mono" : null;
+        var missing = status is { Installed: false, Source: PiSources.System } ? "Pi is not installed; see https://github.com/earendil-works/pi" : null;
         if (!PiPresentations.InTerminal(settings, status)) return missing is null ? new(true, null, status?.Installed) : new(false, missing, false);
         if (settings.Source == PiSources.Managed && status is not { Source: PiSources.Managed, LaunchCommand.Length: > 0 }) return new(false, "Pi is still being checked.");
         var contributions = context.AgentLaunchContributions(PiManifest.Id);

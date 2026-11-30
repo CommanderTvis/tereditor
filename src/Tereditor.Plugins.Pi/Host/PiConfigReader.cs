@@ -6,7 +6,7 @@ namespace Tereditor.Plugins.Pi.Host;
 internal sealed record PiConfigRoots(string AgentDir, string Home, string Cwd);
 
 /// <summary>
-/// Reads what a Pi session in a directory would load, from the files Pi 1.6.0 reads (docs/configuration.md, skills.md, mcp.md,
+/// Reads what a Pi session in a directory would load, from the files Pi 1.7.0 reads (docs/configuration.md, skills.md, mcp.md,
 /// packages.md, security.md). It only reads: no Pi process runs and no file is written. Project resources load only after the
 /// project is trusted (trust.json in the agent directory); context files load regardless of trust.
 /// </summary>
