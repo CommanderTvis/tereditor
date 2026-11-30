@@ -71,13 +71,17 @@ The Claude Code plugin's hook scripts and test (`src/Tereditor.Plugins.ClaudeCod
 `packages/plugin-claude-code` plugin payload (Apache 2.0): tereditor's endpoints and tool names replace the
 originals, and much of the shell remains near-verbatim.
 
-Mermaid diagrams are laid out by Merman 0.7.0 (https://github.com/Latias94/merman,
-MIT OR Apache-2.0): its released macOS merman-ffi static library is linked into
-libTereditorMermaid, its released Android merman-ffi shared libraries
-(merman-android-v0.7.0.aar) ship as libTereditorMermaid.so, and its SVG is drawn with Svg.Skia (MIT) and Svg.Custom (MS-PL, licenses/MS-PL.txt). Merman's Rust crate
-dependencies retain their licenses; licenses/Merman-Crates.txt lists each crate
-with its license. Three crates (cssparser, dtoa-short, selectors) are MPL-2.0 and linked unmodified;
-see licenses/Copyleft-Components.md and licenses/MPL-2.0.txt.
+Mermaid diagrams are laid out by Merman 0.11.0 (https://github.com/Latias94/merman,
+MIT OR Apache-2.0), its native standard SDK on every platform: the released macOS merman-ffi static
+library is linked into libTereditorMermaid.dylib, the released Linux shared library ships as
+libTereditorMermaid.so, and the Windows and Android libraries are built from the same source commit
+(2ce0fa4589f13c6c80c4e0be9d3292eedfbc4471) with the same features. Its SVG is drawn with Svg.Skia (MIT) and
+Svg.Custom (MS-PL, licenses/MS-PL.txt). The library embeds the Cousine fonts (SIL OFL 1.1) and code
+ported from Mermaid, Dagre, Cytoscape and other projects; licenses/Merman/THIRD_PARTY_NOTICES.md
+records each with its license, and licenses/Merman/ holds the texts. Merman's Rust crate dependencies
+retain their licenses; licenses/Merman-Crates.txt lists each crate with its license. Three crates
+(cssparser, cssparser-macros, dtoa-short) are MPL-2.0 and used unmodified; see
+licenses/Copyleft-Components.md and licenses/MPL-2.0.txt.
 
 The theme manifests in src/Tereditor.UI/Assets/Themes and `theme.schema.json` are adapted from
 Thinkrail's apps/web/src/themes/bundled (Apache 2.0; licenses/Thinkrail-Apache-2.0.txt): a few values differ from the
@@ -118,7 +122,8 @@ The Linux AppImage starts with the AppImage type 2 runtime 20251108 (https://git
 Copyright (c) 2004-23 probonopd), which links its own libraries statically; appimagetool 1.9.1 (MIT License) writes the image
 and is not part of it. Both are fetched at the pinned checksums in mise.toml.
 The browser client uses the same chromium/8076 release's official PDFium WASM distribution and
-Merman 0.7.0's WASM package. Their licenses and the project's dependency notices are included in the
+Merman 0.11.0's WASM SVG renderer (@mermanjs/web-render), which also carries ELK (EPL-2.0) and
+RaTeX. Their licenses and the project's dependency notices are included in the
 browser bundle under `vendor/`; native terminal/editor dependencies retain the licenses listed here.
 The PDFium license and the linked libraries' notices from the checksummed
 chromium/8076 release archive are collected in licenses/PDFium.txt.

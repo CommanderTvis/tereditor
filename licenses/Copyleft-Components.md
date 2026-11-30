@@ -13,10 +13,20 @@ runtime, which satisfies the LGPL's replace-the-library requirement.
 
 ## Rust crates under MPL-2.0, inside Merman
 
-`cssparser` 0.36.0, `dtoa-short` 0.3.5 and `selectors` 0.37.0 are linked, unmodified, into Merman's
-`merman-ffi` (libTereditorMermaid on macOS, Android and the browser). The MPL-2.0 text is in `MPL-2.0.txt`.
-Source: https://crates.io/crates/cssparser, https://crates.io/crates/dtoa-short and
-https://crates.io/crates/selectors; the versions are listed in `Merman-Crates.txt`.
+`cssparser` 0.38.0, `cssparser-macros` 0.7.1 and `dtoa-short` 0.3.5 are used, unmodified, by Merman's
+`merman-ffi` (libTereditorMermaid on macOS, Linux and Android, TereditorMermaid.dll on Windows, and the
+browser's WASM renderer). The MPL-2.0 text is in `MPL-2.0.txt`. Source: https://crates.io/crates/cssparser,
+https://crates.io/crates/cssparser-macros and https://crates.io/crates/dtoa-short; the versions are listed in
+`Merman-Crates.txt`.
+
+## Eclipse Layout Kernel (EPL-2.0), in the browser client only
+
+The browser client renders Mermaid with Merman's WASM package `@mermanjs/web-render` 0.11.0, which contains
+Merman's Rust translation of the Eclipse Layout Kernel (`merman-elk-layered`, EPL-2.0, selected from
+EPL-2.0 OR GPL-3.0-or-later). It is unmodified. The package's notices and the EPL text ship in the browser
+bundle under `vendor/Merman-THIRD-PARTY-NOTICES.md` and `vendor/licenses/merman-web/`. Source:
+https://github.com/Latias94/merman at commit 2ce0fa4589f13c6c80c4e0be9d3292eedfbc4471
+(`crates/merman-elk-layered`). The desktop and Android libraries do not contain it.
 
 ## FreeType (FreeType License or GPL-2.0), inside the Ghostty libraries
 
