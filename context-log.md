@@ -340,5 +340,6 @@ aborted every socket at once. Each connection now drains (`RpcPeer.Drain`, at mo
 new calls are refused, streams and calls the stop canceled end with the connection, then a WebSocket close follows the
 last reply. The client keeps a completed reply when its connection ends. `reconnect` forces the stop order and
 `--transport` the read after the end; both fail without their fix. The close instead of an abort, a reader already
-waiting and an owed credit are covered only by runs under load (three busy loops: `--reconnect` and `--tailscale` 15/15).
+waiting and an owed credit are covered only by runs under load (three busy loops, final tip: `--reconnect` 10/10,
+`--tailscale` 5/5).
 The Tailscale check's `BesideAnotherListener` also waited only for Disabled. Not verified: macOS, Windows, browser, Android.
