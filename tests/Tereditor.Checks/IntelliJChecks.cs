@@ -247,9 +247,10 @@ internal static class IntelliJChecks
             var session = Path.Combine(root, "stale-session");
             Directory.CreateDirectory(session);
             IntelliJDistribution.RecordLaunch(session, running);
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(stuck, "locked"), UnixFileMode.None);
-            IntelliJDistribution.PruneSuperseded(current, platform);
-            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(stuck, "locked"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            // A folder without permissions cannot be emptied, except by root, who needs the immutable flag instead.
+            Undeletable(Path.Combine(stuck, "locked"), true);
+            try { IntelliJDistribution.PruneSuperseded(current, platform); }
+            finally { Undeletable(Path.Combine(stuck, "locked"), false); }
             Require(!Directory.Exists(oldBuild) && !File.Exists(oldBuild + ".expired"), "A superseded build and its marker were not removed.");
             Require(Directory.Exists(current) && Directory.Exists(userChosen) && Directory.Exists(otherPlatform), "Pruning touched the installed build, a user-selected directory or another platform.");
             Require(Directory.Exists(running) && File.Exists(running + ".expired"), "Pruning removed a build a running session uses.");
@@ -434,5 +435,20 @@ internal static class IntelliJChecks
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
             new(HttpStatusCode.OK) { RequestMessage = request, Content = new ByteArrayContent(await response(token)) };
+    }
+
+    private static void Undeletable(string folder, bool on)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        if (Environment.UserName != "root")
+        {
+            File.SetUnixFileMode(folder, on ? UnixFileMode.None : UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            return;
+        }
+        if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("As root, this check can only make a folder undeletable on Linux (chattr).");
+        using var chattr = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("chattr", [on ? "+i" : "-i", folder]) { UseShellExecute = false })
+            ?? throw new InvalidOperationException("chattr did not start.");
+        chattr.WaitForExit();
+        if (chattr.ExitCode != 0) throw new InvalidOperationException("As root, this check needs chattr +i (CAP_LINUX_IMMUTABLE and a file system that supports it) to make a folder undeletable.");
     }
 }
