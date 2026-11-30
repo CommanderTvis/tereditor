@@ -217,6 +217,7 @@ internal static partial class GitHubBrowserChecks
         var window = Show(Scroller(list));
         var authors = Entries(window, "GitHubChipAuthor");
         Require(authors.Count == 3 && authors[0].Header is string, "The Author menu has its Clear entry and one entry per person");
+        Require(authors[1].Header is Control && authors[2].Header is Control, "Author entries show a person, not a plain login");
         var first = (Control)authors[1].Header!;
         var bot = (Control)authors[2].Header!;
         Require(Circles(first, "ann") == 1 && Texts(first).EndsWith("ann|Ann Lee", StringComparison.Ordinal), "An author shows picture, login and name: " + Texts(first));
@@ -264,7 +265,7 @@ internal static partial class GitHubBrowserChecks
         SynchronizationContext.SetSynchronizationContext(previous);
         Require(loading.IsCompletedSuccessfully, "The Actions list loads");
         var actors = Entries(actions, "GitHubChipActor");
-        Require(Circles((Control)actors[1].Header!, "act") == 1 && Circles((Control)actors[2].Header!, "gone") == 1, "The Actor menu shows a circle for every entry");
+        Require(actors[1].Header is Control known && Circles(known, "act") == 1 && actors[2].Header is Control gone && Circles(gone, "gone") == 1, "The Actor menu shows a circle for every entry");
 
         var run = new GitHubRunTab(null, "w", "run:9") { AvatarSource = Source };
         run.Apply(view with { Title = "Run", State = "success", Actor = Person("trig") });
