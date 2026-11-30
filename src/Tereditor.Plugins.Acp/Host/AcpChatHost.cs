@@ -370,7 +370,8 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
             id => created?.SessionId is { } own && own != id ? null : [cwd]);
         var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, cancellationToken => connect is null ? LaunchAsync(entry, cwd, cancellationToken) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
-            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId), support => RememberSupport(entry.Id, support))) { AgentId = entry.Id };
+            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId), support => RememberSupport(entry.Id, support)))
+        { AgentId = entry.Id };
         sessions[(p.WorkspaceId, p.ChatId)] = session;
         if (existing is not null) await existing.DisposeAsync();
         var header = session.Begin();
