@@ -247,7 +247,7 @@ profile) and the endpoint.
 | `libGhosttyAvaloniaVt.so` | libghostty-vt at the commit pinned in `mise.toml`, behind the Skia control's C shim | `scripts/build-ghostty-android.cs` |
 | `libTereditorTailscale.so` | pinned Tailscale `tsnet` behind the app-private C ABI | `scripts/build-tailscale-android.cs` |
 | `libpdfium.so` | `bblanchon.PDFium.Android`, pinned with the desktop PDFium packages | NuGet |
-| `libTereditorMermaid.so` | Merman 0.11.0's `merman-ffi` (the desktop's C ABI 3) at `MERMAN_COMMIT`, with the release SDK's standard features, built with the Rust of `mise.android.toml` | `scripts/build-merman.cs` |
+| `libTereditorMermaid.so` | Merman 0.11.0's `merman-ffi` (the desktop's C ABI 3) at `MERMAN_COMMIT`, with the release SDK's recipe narrowed to SVG rendering (`all-diagrams,layout-cytoscape,svg`), built with the Rust of `mise.android.toml` | `scripts/build-merman.cs` |
 
 The `BuildNativeLibraries` target runs the native scripts (Tailscale, Ghostty, Merman) for `arm64-v8a` and `x86_64` before every build
 and adds their outputs as `AndroidNativeLibrary` items. Merman 0.11's own Android archive carries only a JNI library, so

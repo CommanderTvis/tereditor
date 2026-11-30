@@ -1,6 +1,6 @@
 Rust crates linked into Merman 0.11.0's merman-ffi (the release's native standard SDK: its macOS and Linux
 libraries, and the Windows and Android libraries scripts/build-merman.cs builds from the same source commit
-with the same features), which tereditor ships as libTereditorMermaid / TereditorMermaid.dll, with their
+with a subset of its features), which tereditor ships as libTereditorMermaid / TereditorMermaid.dll, with their
 declared licenses. The list is the union over every target, from the SDKs' own
 THIRD_PARTY_LICENSES/rust-cargo-dependencies.json and `cargo tree` for the source-built targets. Each crate
 retains its upstream license text in its published source on crates.io. MPL-2.0 crates are unmodified; their

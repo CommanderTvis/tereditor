@@ -72,11 +72,11 @@ The Claude Code plugin's hook scripts and test (`src/Tereditor.Plugins.ClaudeCod
 originals, and much of the shell remains near-verbatim.
 
 Mermaid diagrams are laid out by Merman 0.11.0 (https://github.com/Latias94/merman,
-MIT OR Apache-2.0), its native standard SDK on every platform: the released macOS merman-ffi static
+MIT OR Apache-2.0): the native standard SDK's released macOS merman-ffi static
 library is linked into libTereditorMermaid.dylib, the released Linux shared library ships as
 libTereditorMermaid.so, and the Windows and Android libraries are built from the same source commit
-(2ce0fa4589f13c6c80c4e0be9d3292eedfbc4471) with the same features. Its SVG is drawn with Svg.Skia (MIT) and
-Svg.Custom (MS-PL, licenses/MS-PL.txt). The library embeds the Cousine fonts (SIL OFL 1.1) and code
+(2ce0fa4589f13c6c80c4e0be9d3292eedfbc4471) with the SVG features only. Its SVG is drawn with Svg.Skia (MIT) and
+Svg.Custom (MS-PL, licenses/MS-PL.txt). The macOS and Linux libraries embed the Cousine fonts (SIL OFL 1.1); every library carries code
 ported from Mermaid, Dagre, Cytoscape and other projects; licenses/Merman/THIRD_PARTY_NOTICES.md
 records each with its license, and licenses/Merman/ holds the texts. Merman's Rust crate dependencies
 retain their licenses; licenses/Merman-Crates.txt lists each crate with its license. Three crates

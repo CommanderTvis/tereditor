@@ -8,7 +8,9 @@
 //                           Visual Studio's C++ build tools), with the C runtime linked in, so no Visual C++ runtime is needed
 //   arm64-v8a, x86_64       Android's libTereditorMermaid.so: built from MERMAN_COMMIT with the pinned Rust and NDK
 //                           (MISE_ENV=android), with 16 KB aligned segments
-// Source builds use the release's own SDK recipe (package merman-ffi, profile native-sdk, the standard flavor's features)
+// Source builds use the release's own SDK recipe (package merman-ffi, profile native-sdk) with only the features SVG
+// rendering needs: every diagram, Cytoscape layouts and SVG output. Their SVG matches the standard SDK's byte for byte
+// (checked on linux-x64) at about two thirds of its size, without PNG, JPEG, PDF, ASCII, analysis or bundled fonts.
 // and keep each result in the machine-wide cache under merman/results/<key> (scripts/lib/Native.cs).
 // Usage: scripts/mise x -- dotnet run --file scripts/build-merman.cs -- <target> <output-directory>
 #:include lib/Tasks.cs
@@ -108,9 +110,9 @@ return Guard(() =>
             FetchGit(checkout + ".partial", "https://github.com/Latias94/merman.git", commit);
             Directory.Move(checkout + ".partial", checkout);
         }
-        // The standard SDK of the release (capabilities/artifact-profiles-v2.json, sdk-native-standard).
+        // The release's sdk-native-standard recipe (capabilities/artifact-profiles-v2.json), narrowed to SVG rendering.
         Check("cargo", ["build", "--locked", "-p", "merman-ffi", "--lib", "--profile", "native-sdk", "--no-default-features",
-            "--features", "all-diagrams,analysis,ascii,bundled-fonts,fixes,jpeg,layout-cytoscape,native-fonts,pdf,png,svg",
+            "--features", "all-diagrams,layout-cytoscape,svg",
             "--target", triple], checkout, environment);
         var built = Path.Combine(work, "target", triple, "native-sdk", triple.EndsWith("-msvc", StringComparison.Ordinal) ? "merman_ffi.dll" : "libmerman_ffi.so");
         Delete(result + ".partial");
