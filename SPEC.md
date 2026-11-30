@@ -249,7 +249,7 @@ Avalonia remains the UI stack. CoreCLR remains the preferred runtime; no migrati
 to Mono is authorized by this specification update. Runtime selection can differ
 by platform without replacing the shared C# host or Avalonia UI. Mono AOT with
 interpretation is an iOS fallback candidate if the preferred CoreCLR path cannot
-meet the requirements. The current desktop prototype does not establish iOS
+meet the requirements. The current desktop alpha version does not establish iOS
 compatibility or implement an extension loader.
 
 Before committing to the iOS runtime, a Release build must run on a physical
