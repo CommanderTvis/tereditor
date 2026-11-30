@@ -435,15 +435,25 @@ internal static class BranchGraphChecks
         E2eWorkspace.Until(() => Panel(second).MessageText == "No commits on any branch yet.");
         var blank = Panel(second);
         Require(blank.Rows == 0 && blank.ProjectId == empty, "A project switch drops the previous history.");
-        // A read Git cannot even start reports a failure, and the next read recovers.
+        // A read Git cannot even start reports a failure, and the next read recovers. Root enters a folder without
+        // permissions, so there Git is taken off PATH instead.
         if (OperatingSystem.IsWindows()) return;
-        File.SetUnixFileMode(empty, UnixFileMode.None);
+        var asRoot = Environment.UserName == "root";
+        var path = Environment.GetEnvironmentVariable("PATH");
+        var noGit = Path.Combine(Path.GetDirectoryName(empty)!, "no-git");
+        Directory.CreateDirectory(noGit);
+        if (asRoot) Environment.SetEnvironmentVariable("PATH", noGit);
+        else File.SetUnixFileMode(empty, UnixFileMode.None);
         try
         {
             Remount(blank);
             E2eWorkspace.Until(() => blank.MessageText == "Could not read the history.");
         }
-        finally { File.SetUnixFileMode(empty, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+        finally
+        {
+            if (asRoot) Environment.SetEnvironmentVariable("PATH", path);
+            else File.SetUnixFileMode(empty, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
         Require(blank.MessageText == "Could not read the history.", "A failed read says so.");
         Remount(blank);
         E2eWorkspace.Until(() => blank.MessageText == "No commits on any branch yet.");
