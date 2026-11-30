@@ -251,7 +251,8 @@ could not save this change: …” inline and re-renders from host state.
 - Projects holds the shared project list with per-row removal.
 - Terminal chooses Metal (default; it may use more RAM, and the option says so) or Skia (fallback) as an app-local preference and reattaches
   attached terminal views in every window without ending their host shells. Below it, the host's replay
-  size (Off, 16 KB, 64 KB, 256 KB, 1 MB) is shared state: a click sends the change and the selection moves
+  size (Off, 16 KB, 64 KB, 256 KB, 1 MB) is a drop-down list with the selected size's description beside it, and a
+  stored size outside the list gets an item of its own. It is shared state: a pick sends the change and the selection moves
   when the broadcast arrives.
 - Appearance, on Linux only, adds "Window decorations": Automatic (recommended), Integrated header or System title bar over the host's
   shared `window-decorations`, following the broadcast. An active `TEREDITOR_WINDOW_DECORATIONS` environment override is named under the
@@ -293,8 +294,7 @@ could not save this change: …” inline and re-renders from host state.
   geometry matches the live frame as applied (derived by comparison, never stored, with its Apply disabled),
   mark the default beyond its button label (no Fallback state when the stored default is gone, no tooltip saying Reset uses it and that it is per window), offer an Add new layout card that
   captures the live frame, keep the group limits auto-saved in a collapsed Advanced disclosure, or put Apply
-  now and Reset to default behind one confirmation. Terminal replay size reads as Scrollback, a host value
-  that is not a preset selects none, and Notifications has no permission notices.
+  now and Reset to default behind one confirmation. Notifications has no permission notices.
 - A Windows shell picker.
 - Keeping the Create workspace dialog open to retry after a rejected creation; the dialog has closed by
   then and the failure is a toast.

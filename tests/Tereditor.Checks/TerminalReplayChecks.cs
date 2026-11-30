@@ -96,16 +96,22 @@ internal static partial class TerminalHostChecks
         settings.ShowSection("Terminal");
         try
         {
-            var sizes = new[] { 0, 16, 64, 256, 1024 };
-            // A changed value rebuilds the page, so the cards are looked up each time.
-            Kit.OptionCards Replay() => settings.GetLogicalDescendants().OfType<Kit.OptionCards>().Single(box => box.Name == "TerminalReplayChoices");
-            bool Active(int kb) => Replay().SelectedId == kb.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            Require(sizes.All(kb => Active(kb) == (kb == 64)), "The replay choices must show the host's default.");
-            app.Click(Replay().GetLogicalChildren().OfType<Button>().Single(card => card.Name == "TerminalReplayChoices_256"));
-            E2E.E2eWorkspace.Until(() => app.State!.Current.Settings.TerminalReplayKb == 256 && Active(256) && !Active(64));
+            string[] sizes = ["Off", "16 KB", "64 KB", "256 KB", "1 MB"];
+            // A changed value rebuilds the page, so the drop-down is looked up each time.
+            ComboBox Replay() => settings.GetLogicalDescendants().OfType<ComboBox>().Single(box => box.Name == "TerminalReplaySize");
+            string Description() => settings.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "TerminalReplayDescription").Text ?? "";
+            bool Shows(string size, string description) => Replay().SelectedItem as string == size && Description().Contains(description, StringComparison.Ordinal);
+            Require(!settings.GetLogicalDescendants().OfType<Kit.OptionCards>().Any(cards => cards.Name?.StartsWith("TerminalReplay", StringComparison.Ordinal) == true),
+                "The replay size must be a drop-down list, not cards.");
+            Require(Replay().Items.OfType<string>().SequenceEqual(sizes) && Shows("64 KB", "(default)"), "The replay drop-down must list the sizes and show the host's default with its description.");
+            Replay().SelectedItem = "256 KB";
+            E2E.E2eWorkspace.Until(() => app.State!.Current.Settings.TerminalReplayKb == 256 && Shows("256 KB", "more memory"));
             // Another client's change moves the selection here too.
             app.State!.ChangeAsync([HostStateChange.Setting("terminal-replay", "0")]).AsTask().GetAwaiter().GetResult();
-            E2E.E2eWorkspace.Until(() => Active(0) && !Active(256));
+            E2E.E2eWorkspace.Until(() => Shows("Off", "empty screen"));
+            // A size the list lacks is shown as an item of its own.
+            app.State!.ChangeAsync([HostStateChange.Setting("terminal-replay", "128")]).AsTask().GetAwaiter().GetResult();
+            E2E.E2eWorkspace.Until(() => Shows("128 KB", "custom") && Replay().Items.Count == sizes.Length + 1);
             Button Exit(string name) => settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "TerminalExit_" + name);
             bool Chosen(string name) => Exit(name).GetLogicalDescendants().OfType<Control>().Count(control => Grid.GetColumn(control) == 1) == 1;
             Require(Chosen("Close") && !Chosen("Keep"), "The exit choices must show closing the tab, Ghostty's default.");

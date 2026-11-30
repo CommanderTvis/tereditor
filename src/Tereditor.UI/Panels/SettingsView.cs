@@ -1145,22 +1145,34 @@ public sealed partial class SettingsView : UserControl
                 ShowSection(section);
             }));
         // Host state: the selection follows the host's broadcast, never the click.
-        var replay = PageControl<OptionCards>(panel, "TerminalReplayChoices");
-        var replaySizes = new[]
+        var replay = PageControl<ComboBox>(panel, "TerminalReplaySize");
+        var replayDescription = PageControl<TextBlock>(panel, "TerminalReplayDescription");
+        (int Kb, string Label, string Description)[] replaySizes =
+        [
+            (0, "Off", "A terminal you come back to starts with an empty screen. Its shell keeps running."),
+            (16, "16 KB", "About one screen of output."),
+            (HostSettings.DefaultTerminalReplayKb, "64 KB", "One screen and some scrollback (default)."),
+            (256, "256 KB", "Long scrollback. Each terminal uses more memory."),
+            (HostSettings.MaxTerminalReplayKb, "1 MB", "The most that can be kept.")
+        ];
+        // The host takes any size in its range: one outside this list gets an item of its own, so the box is never blank.
+        // A changed size rebuilds the page.
+        var stored = state.Current.Settings.TerminalReplayKb;
+        if (replaySizes.All(size => size.Kb != stored))
+            replaySizes = [.. replaySizes.Append((Kb: stored, Label: stored.ToString(CultureInfo.InvariantCulture) + " KB", Description: "A custom size.")).OrderBy(size => size.Kb)];
+        replay.ItemsSource = replaySizes.Select(size => size.Label).ToArray();
+        void ShowReplay()
         {
-            (0, "Off", "Reattaching shows an empty screen over the live shell"),
-            (16, "16 KB", "About a screenful"),
-            (HostSettings.DefaultTerminalReplayKb, "64 KB", "A screenful plus scrollback (default)"),
-            (256, "256 KB", "Long scrollback; more memory per terminal"),
-            (HostSettings.MaxTerminalReplayKb, "1 MB", "Maximum")
-        };
-        replay.SetOptions(replaySizes.Select(size => new OptionCard(size.Item1.ToString(CultureInfo.InvariantCulture), size.Item2, size.Item3)), null);
-        void ShowReplay() => replay.Show(state.Current.Settings.TerminalReplayKb.ToString(CultureInfo.InvariantCulture));
+            var index = Array.FindIndex(replaySizes, size => size.Kb == state.Current.Settings.TerminalReplayKb);
+            if (index < 0) return;
+            replay.SelectedIndex = index;
+            replayDescription.Text = replaySizes[index].Description;
+        }
         ShowReplay();
-        replay.Chosen += id =>
+        replay.SelectionChanged += (_, _) =>
         {
-            var kb = int.Parse(id, CultureInfo.InvariantCulture);
-            if (state.Current.Settings.TerminalReplayKb != kb) Share(HostStateChange.Setting("terminal-replay", kb.ToString(CultureInfo.InvariantCulture)));
+            if (replay.SelectedIndex < 0 || replaySizes[replay.SelectedIndex].Kb == state.Current.Settings.TerminalReplayKb) return;
+            Share(HostStateChange.Setting("terminal-replay", replaySizes[replay.SelectedIndex].Kb.ToString(CultureInfo.InvariantCulture)));
             // The selection follows the host, not the pick: put it back until the broadcast moves it.
             ShowReplay();
         };

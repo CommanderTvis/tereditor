@@ -353,7 +353,13 @@
         <TextBlock Text="Replayed output" Classes="settings-heading" />
         <TextBlock Text="A terminal keeps running when you leave it, but its view is rebuilt when you come back. This is how much of its recent output the host keeps so the screen is restored too. Shared by every client of this host; applies to terminals opened from now on." Classes="settings-description" TextWrapping="Wrap" />
         <Border Classes="settings-row">
-          <rendering:OptionCards x:Name="TerminalReplayChoices" AutomationProperties.Name="Replayed output" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="Output to keep" Classes="settings-label" />
+              <TextBlock x:Name="TerminalReplayDescription" Classes="settings-description" />
+            </StackPanel>
+            <ComboBox x:Name="TerminalReplaySize" Grid.Column="1" Width="120" VerticalAlignment="Center" AutomationProperties.Name="Replayed output" />
+          </Grid>
         </Border>
         <TextBlock Text="Programs" Classes="settings-heading" Margin="0,16,0,0" />
         <TextBlock Text="What programs in a terminal may ask for, as in Ghostty. A progress report (OSC 9;4) always shows as a bar on its tab. Agent terminals keep their own notifications. Shared by every client of this host." Classes="settings-description" TextWrapping="Wrap" />
