@@ -93,10 +93,17 @@
       <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.Accent}" />
       <Setter Property="Foreground" Value="{x:Static rendering:Ui.TextBrush}" />
     </Style>
-    <!-- On/off options are checkboxes: the box says whether each is on. -->
+    <!-- On/off options are checkboxes: the box says whether each is on. The control keeps the template's own height: its
+         20px box sits centered in a top-aligned 32px grid, so a shorter control pushes the box below the label and clips
+         its bottom edge. The unchecked box takes the Muted stroke, since the theme's control border barely shows on the toolbar; a checked one keeps
+         its fill and takes the accent outline the selected segments wear, since a pale fill alone fades on a light toolbar. -->
+    <Style Selector="CheckBox.review-check /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.Muted}" />
+    </Style>
+    <Style Selector="CheckBox.review-check:checked /template/ Border#NormalRectangle">
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.Accent}" />
+    </Style>
     <Style Selector="CheckBox.review-option">
-      <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Height" Value="24" />
       <Setter Property="Padding" Value="8,0,4,0" />
       <Setter Property="Margin" Value="2,0" />
       <Setter Property="FontSize" Value="12" />
@@ -148,8 +155,15 @@
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
       <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
       <Setter Property="ToolTip.Tip" Value="{Binding Tip}" />
+    </Style>
+    <!-- Keyboard focus is an accent outline on the row's own rounded shape, not the theme's square adorner. -->
+    <Style Selector="ListBox.review-outline-list ListBoxItem:focus-visible /template/ ContentPresenter">
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.Accent}" />
     </Style>
     <Style Selector="ListBox.review-outline-list ListBoxItem:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{x:Static rendering:Ui.Hover}" />
@@ -193,9 +207,9 @@
           </StackPanel>
           <StackPanel x:Name="ReviewOptionsGroup" Classes="review-group" IsVisible="False" AutomationProperties.Name="Diff options">
             <Border Classes="review-divider" />
-            <CheckBox x:Name="ReviewWhitespace" Classes="review-option" Content="Hide whitespace"
+            <CheckBox x:Name="ReviewWhitespace" Classes="review-option review-check" Content="Hide whitespace"
                       ToolTip.Tip="Hide changes that only add or remove spaces" />
-            <CheckBox x:Name="ReviewWrap" Classes="review-option" Content="Wrap lines"
+            <CheckBox x:Name="ReviewWrap" Classes="review-option review-check" Content="Wrap lines"
                       ToolTip.Tip="Wrap long diff lines at the pane edge" />
           </StackPanel>
           <StackPanel x:Name="ReviewNavigateGroup" Classes="review-group" AutomationProperties.Name="Files">

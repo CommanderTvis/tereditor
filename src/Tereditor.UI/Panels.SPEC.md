@@ -469,7 +469,9 @@ The toolbar above the files (`ChangesReviewPane.axaml`, overflow in `ChangesRevi
 whose controls share a 24 px height and one vertical center: the outline toggle, the review title (semibold, trimmed)
 with its file count and green `+N` and red `−M`, then groups split by thin rules. Stacked | One file and Split | Inline
 are segmented controls (a recessed track whose options keep one size and border; the selected one is filled with the
-accent outline). Hide whitespace and Wrap lines are checkboxes. Collapse all and Expand all (Stacked) or Previous and
+accent outline). Hide whitespace and Wrap lines are checkboxes that keep the template's own 32 px height (a shorter
+control pushes its 20 px box below the label and clips the box's bottom edge). They and a card's Viewed box take the
+Muted stroke unchecked and the accent outline checked, so each box shows at 3:1 or more against the toolbar or header. Collapse all and Expand all (Stacked) or Previous and
 Next file (One file) are icon buttons with tooltips and accessible names. Split, Inline and the two options show only
 while a shown file is drawn as source. As the row narrows, parts move to a More menu (the `⋯` button, check and radio
 items) in a fixed order: the options, then the counts (the title's tooltip then names them), then Split | Inline,
@@ -484,7 +486,7 @@ auto-scroll is off (Avalonia #23038), so scrolling the outline itself stays put.
 Clicking a row, or moving to it with the arrow keys, shows that file: Stacked mode scrolls its card to the top,
 realizing the cards on the way and correcting the offset as their real heights replace estimates, opens a file that
 started collapsed, and scrolls to the end for a file that cannot reach the top; One file mode shows it. Focus stays in
-the outline; Enter moves it to the file's header. The toggle's open state is an app profile preference
+the outline, shown as an accent outline on the row's rounded shape; Enter moves it to the file's header. The toggle's open state is an app profile preference
 (`ChangesOutline`, default on) shared by every window, like the layout. Below 720 px the column gives way: the toggle
 opens the outline as a drawer over the files, which choosing a file or Escape closes, without changing the
 remembered choice. Keyboard scrolling of the files, like the wheel, ends an outline or sidebar jump so the selection

@@ -496,7 +496,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         var open = new Button { Name = "ReviewOpenFile", Content = "Open as tab" };
         open.Classes.Add("review-action");
         open.Click += (_, _) => { if (card?.Owner is { } owner) openFile(owner.Change); };
-        var viewed = new CheckBox { Name = "ReviewViewed", Content = "Viewed", Margin = new Thickness(8, 0), FontSize = 12, MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+        var viewed = new CheckBox { Name = "ReviewViewed", Content = "Viewed", Margin = new Thickness(8, 0), FontSize = 12, MinHeight = 0, VerticalAlignment = VerticalAlignment.Center, Classes = { "review-check" } };
         viewed.IsCheckedChanged += (_, _) =>
         {
             if (updating || card?.Owner is not { } owner) return;
