@@ -98,7 +98,7 @@ internal sealed partial class AirContextPane : UserControl
         else if (result.State is "idle" or "ready" or "requiresLogin" or "requiresDownload") needsTerms = false;
         var state = this.FindControl<TextBlock>("AccountState")!;
         state.Text = needsTerms ? installation == "downloaded" ? "Review the current terms to continue." : "Review the terms and download the CLI first."
-            : result.SignedIn switch { true => "Signed in to JetBrains.", false => "Not signed in. Sign in to index and search.", _ => result.State == "requiresDownload" ? "Download the CLI first." : "Sign-in status not checked yet." };
+            : result.SignedIn switch { true => "Signed in to JetBrains.", false => result.State == "requiresLogin" && result.Detail.Contains("expired", StringComparison.Ordinal) ? "Your JetBrains sign-in has expired. Sign in again to index and search." : "Not signed in. Sign in to index and search.", _ => result.State == "requiresDownload" ? "Download the CLI first." : "Sign-in status not checked yet." };
         state.Foreground = needsTerms || result.SignedIn == false ? Ui.Warning : Ui.Muted;
         LabelSetup();
         this.FindControl<Button>("ContextLogin")!.IsVisible = result.SignedIn != true;

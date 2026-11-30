@@ -41,12 +41,12 @@ internal static partial class AirContextChecks
         public async Task<string> SearchAsync(string query, string path, int limit, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (!SignedIn) throw new ContextLoginRequiredException();
+            if (!SignedIn) throw new ContextLoginRequiredException(true);
             if (query == "wait") { SearchEntered.TrySetResult(); await Task.Delay(Timeout.Infinite, token); }
             return JsonSerializer.Serialize(new { workspace, query, path, limit, file = "src/example.cs", line = 4 });
         }
         public Task<string> StatusAsync(CancellationToken token) =>
-            GateStatus && !SignedIn ? Task.FromException<string>(new ContextLoginRequiredException()) : Task.FromResult("{\"indexed\":true}");
+            GateStatus && !SignedIn ? Task.FromException<string>(new ContextLoginRequiredException(true)) : Task.FromResult("{\"indexed\":true}");
         public Task LogoutAsync(CancellationToken token) { SignedIn = false; return Task.CompletedTask; }
         public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
     }
@@ -103,7 +103,9 @@ internal static partial class AirContextChecks
         var result = reply["results"]!;
         Require(result["workspace"]!.ToString() == workspace && result["limit"]!.GetValue<int>() == 7, "Semantic search lost workspace routing or its prewritten arguments.");
         active.SignedIn = false;
-        Require(Reply(await search.Call(new() { ["query"] = "retry while signed out" }, deadline.Token))["state"]!.ToString() == "requiresLogin", "An authentication failure was not actionable.");
+        var expiredReply = Reply(await search.Call(new() { ["query"] = "retry while signed out" }, deadline.Token));
+        Require(expiredReply["state"]!.ToString() == "requiresLogin" && expiredReply["detail"]!.ToString().Contains("expired", StringComparison.Ordinal) && expiredReply["detail"]!.ToString().Contains("Sign in again", StringComparison.Ordinal),
+            "An expired sign-in was not reported in plain words with the way to sign in again: " + expiredReply["detail"]);
         Require((await rig.Workspace(workspace, "login")).Command == "fixture-context-login", "User-only sign-in did not provide its terminal command.");
         active.SignedIn = true;
         Require(Reply(await search.Call(new() { ["query"] = "retry after sign-in" }, deadline.Token))["state"]!.ToString() == "ready", "Search did not recover after sign-in.");
@@ -249,7 +251,7 @@ internal static partial class AirContextChecks
             {
                 E2E.E2eWorkspace.Until(() => settings.GetLogicalDescendants().OfType<Button>().Any(control => control.Name == "ContextRefresh"));
                 Button(settings, "ContextRefresh");
-                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Not signed in", StringComparison.Ordinal) == true);
+                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Your JetBrains sign-in has expired", StringComparison.Ordinal) == true);
                 Require(Find<Button>(settings, "ContextLogin").IsVisible && !Find<Button>(settings, "ContextLogout").IsVisible, "A signed-out account offered no Sign in.");
                 // The workspace section follows the global state without being reopened.
                 E2E.E2eWorkspace.Until(() => Find<StackPanel>(window, "SignInNotice").IsVisible);
@@ -258,7 +260,7 @@ internal static partial class AirContextChecks
                 var terminals = app.Window.Layout.Tabs(app.Center).Count(tab => tab.Kind == "terminal");
                 Button(settings, "ContextLogin"); E2E.E2eWorkspace.Until(() => app.Window.Layout.Tabs(app.Center).Count(tab => tab.Kind == "terminal") == terminals + 1);
                 Button(settings, "ContextRefresh"); E2E.E2eWorkspace.Settle(300);
-                Require(Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Not signed in", StringComparison.Ordinal) == true && Find<StackPanel>(window, "SignInNotice").IsVisible,
+                Require(Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Your JetBrains sign-in has expired", StringComparison.Ordinal) == true && Find<StackPanel>(window, "SignInNotice").IsVisible,
                     "An unfinished sign-in changed the account state.");
                 // The terminal's login succeeds; the account section notices on its own, the workspace section follows.
                 runtime!.SignedIn = true;

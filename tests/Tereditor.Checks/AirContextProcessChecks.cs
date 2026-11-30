@@ -66,7 +66,58 @@ internal static partial class AirContextChecks
         await using var signedOut = new ContextRuntime(executable, workspace, logs.Enqueue, _ => Task.CompletedTask);
         try { await signedOut.SearchAsync("query", ".", 2, deadline.Token); throw new InvalidOperationException("Signed-out native MCP appeared ready."); }
         catch (ContextLoginRequiredException) { }
+        File.Delete(Path.Combine(workspace, "requires-login"));
+        await ExpiredSignInAsync(executable, workspace, logs, deadline.Token);
         Console.WriteLine("PASS Context native-command fixtures: pinned launch, fresh-execution authorization, warm MCP schema/roots, progress, redaction, bounded results, cancellation, reconnect and login state");
+    }
+
+    // The vendor sign-in expiring: every place the CLI can say so must end as an expired-login state, unknown output must stay bounded and
+    // redacted, and a working CLI must recover on the next call without a new runtime.
+    private static async Task ExpiredSignInAsync(string executable, string workspace, ConcurrentQueue<string> logs, CancellationToken token)
+    {
+        async Task Scenario(string name) => await File.WriteAllTextAsync(Path.Combine(workspace, "scenario"), name, token);
+        async Task<Exception?> Fail(Func<ContextRuntime, Task> action)
+        {
+            await using var runtime = new ContextRuntime(executable, workspace, logs.Enqueue, _ => Task.CompletedTask);
+            try { await action(runtime); return null; } catch (Exception error) { return error; }
+        }
+        static void Expired(Exception? error, string what) =>
+            Require(error is ContextLoginRequiredException { Expired: true } && error.Message.Contains("expired", StringComparison.Ordinal) && error.Message.Contains("Sign in again", StringComparison.Ordinal),
+                what + " did not report an expired sign-in: " + (error?.GetType().Name ?? "no error") + " " + error?.Message);
+        ContextMcpConnection.AuthGrace = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            await Scenario("expired-exit");
+            Expired(await Fail(r => r.StatusAsync(token)), "status with a 401 on stderr");
+            Expired(await Fail(r => r.IndexAsync(token)), "index with a 401 on stderr");
+            await Scenario("plain-expired");
+            Expired(await Fail(r => r.SearchAsync("q", ".", 2, token)), "a plain-text expired line on the MCP output");
+            await Scenario("exit-stderr");
+            Expired(await Fail(r => r.SearchAsync("q", ".", 2, token)), "an MCP exit after an auth refresh failure");
+            await Scenario("stderr-401-hang");
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Expired(await Fail(r => r.SearchAsync("q", ".", 2, token)), "an MCP that hangs after repeating 401 on stderr");
+            Require(clock.Elapsed < TimeSpan.FromSeconds(15), "The expired sign-in waited for the full request deadline.");
+            await Scenario("garbage");
+            var unknown = await Fail(async r => { using var short_ = CancellationTokenSource.CreateLinkedTokenSource(token); short_.CancelAfter(TimeSpan.FromSeconds(10)); await r.SearchAsync("q", ".", 2, short_.Token); });
+            Require(unknown is IOException and not ContextLoginRequiredException && unknown.Message.Contains("not return valid MCP JSON", StringComparison.Ordinal) && unknown.Message.Contains("banner", StringComparison.Ordinal)
+                && !unknown.Message.Contains("fixture-garbage-private", StringComparison.Ordinal) && unknown.Message.Length < 400, "Unknown MCP output was not shown as a bounded, redacted excerpt: " + unknown?.Message);
+            await Scenario("unknown-exit");
+            var failed = await Fail(r => r.StatusAsync(token));
+            Require(failed is IOException and not ContextLoginRequiredException && failed.Message.Contains("exited with code 3", StringComparison.Ordinal) && failed.Message.Contains("boom", StringComparison.Ordinal)
+                && !failed.Message.Contains("fixture-unknown-private", StringComparison.Ordinal) && !failed.Message.Contains('\t') && failed.Message.Length < 400, "A failing exit did not show a bounded, redacted excerpt: " + failed?.Message);
+            Require(logs.All(line => !line.Contains("fixture-unknown-private", StringComparison.Ordinal) && !line.Contains("fixture-garbage-private", StringComparison.Ordinal)), "The sign-in failure logs leaked a secret.");
+            await Scenario("json-401");
+            Expired(await Fail(r => r.SearchAsync("q", ".", 2, token)), "a JSON-RPC error with code 401");
+            // The same runtime must work after the sign-in is fixed: the failed connection is dropped and the next call starts a new one.
+            await using var recovered = new ContextRuntime(executable, workspace, logs.Enqueue, _ => Task.CompletedTask);
+            await Scenario("plain-expired");
+            try { await recovered.SearchAsync("q", ".", 2, token); throw new InvalidOperationException("An expired sign-in appeared to work."); } catch (ContextLoginRequiredException) { }
+            await Scenario("");
+            Require((await recovered.SearchAsync("after sign-in", ".", 2, token)).Contains("after sign-in", StringComparison.Ordinal) && (await recovered.StatusAsync(token)).Contains("indexed", StringComparison.Ordinal),
+                "A runtime did not work again after the sign-in was fixed.");
+        }
+        finally { ContextMcpConnection.AuthGrace = TimeSpan.FromSeconds(10); File.Delete(Path.Combine(workspace, "scenario")); }
     }
 
     internal const string FakeJbContextArgument = "--fake-jbcontext";
@@ -89,6 +140,34 @@ internal static partial class AirContextChecks
         }
         var mode = args.Length > 0 ? args[0] : null;
         File.AppendAllText("invocations.jsonl", new JsonArray(args.Select(arg => (JsonNode?)arg).ToArray()).ToJsonString() + "\n");
+        var scenario = File.Exists("scenario") ? File.ReadAllText("scenario").Trim() : "";
+        if (mode is "index" or "status" && scenario == "expired-exit")
+        {
+            Write(Console.Error, "OverlayWatchLoop - Overlay refresh failed HTTPStatusException$Unauthorized: Exception during request with code 401: Token is expired");
+            return 1;
+        }
+        if (mode is "index" or "status" && scenario == "unknown-exit")
+        {
+            Write(Console.Error, "boom Authorization: Bearer fixture-unknown-private\twith\ttabs " + new string('z', 400));
+            return 3;
+        }
+        if (mode == "mcp" && scenario == "plain-expired") { Write(Console.Out, "Error: Token is expired (401)"); return 1; }
+        if (mode == "mcp" && scenario == "json-401")
+        {
+            while (Console.In.ReadLine() is { } first)
+            {
+                var id = JsonNode.Parse(first)!["id"];
+                if (id is not null) { Send(new JsonObject { ["id"] = id.DeepClone(), ["error"] = new JsonObject { ["code"] = 401, ["message"] = "Request failed" } }); break; }
+            }
+            return 1;
+        }
+        if (mode == "mcp" && scenario == "garbage") { Write(Console.Out, "Starting server api_key=fixture-garbage-private banner " + new string('g', 400)); Thread.Sleep(Timeout.Infinite); }
+        if (mode == "mcp" && scenario == "exit-stderr") { Write(Console.Error, "McpAuthRetry - watch-catalog auth refresh did not produce a client"); return 1; }
+        if (mode == "mcp" && scenario == "stderr-401-hang")
+        {
+            for (var i = 0; i < 3; i++) Write(Console.Error, "McpAuthRetry - watch-catalog hit 401; invalidating auth token and refreshing MCP auth\nOverlayWatchLoop - Overlay refresh failed ... HTTPStatusException$Unauthorized: Exception during request with code 401: Token is expired");
+            Thread.Sleep(Timeout.Infinite);
+        }
         if (mode == "index")
         {
             Write(Console.Out, new JsonObject { ["progress"] = 50, ["token"] = "fixture-native-private" }.ToJsonString());

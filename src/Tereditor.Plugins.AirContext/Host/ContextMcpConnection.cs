@@ -13,8 +13,14 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
     private readonly SemaphoreSlim serial = new(1);
     private readonly CancellationTokenSource lifetime = new();
     private readonly Task errors;
+    private readonly Queue<string> recent = new();
+    private CancellationTokenSource? active;
     private int nextId;
     private bool disposed;
+    private volatile bool authFailed;
+
+    /// <summary>How long a request may keep waiting once the CLI's error output says the sign-in is no longer accepted.</summary>
+    internal static TimeSpan AuthGrace { get; set; } = TimeSpan.FromSeconds(10);
 
     internal ContextMcpConnection(ProcessStartInfo start, string workspace, Action<string>? log = null)
     {
@@ -52,6 +58,8 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
         try
         {
             ObjectDisposedException.ThrowIf(disposed, this);
+            active = deadline;
+            if (authFailed) deadline.CancelAfter(AuthGrace);
             var id = ++nextId;
             await WriteAsync(new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = arguments }, deadline.Token);
             while (true)
@@ -70,16 +78,25 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
                     continue;
                 }
                 if (message["id"]?.GetValue<int>() != id) continue;
-                if (message["error"] is not null) throw new IOException("JetBrains Context rejected the MCP request.");
-                return message["result"] as JsonObject ?? throw new IOException("JetBrains Context returned an invalid MCP result.");
+                if (message["error"] is { } rejected)
+                {
+                    var detail = rejected.ToJsonString();
+                    if (ContextOutput.RequiresLogin(detail) || rejected["code"] is JsonValue code && code.TryGetValue<int>(out var number) && number == 401) throw ContextOutput.Login(detail);
+                    throw new IOException(ContextOutput.Describe("JetBrains Context rejected the MCP request", rejected["message"]?.ToString() ?? detail));
+                }
+                var result = message["result"] as JsonObject ?? throw new IOException("JetBrains Context returned an invalid MCP result.");
+                authFailed = false;
+                return result;
             }
         }
-        catch
+        catch (Exception error)
         {
             Stop();
+            if (error is not ContextLoginRequiredException && !token.IsCancellationRequested && !disposed && error is OperationCanceledException or IOException && SignInRefused())
+                throw new ContextLoginRequiredException(true);
             throw;
         }
-        finally { serial.Release(); }
+        finally { active = null; serial.Release(); }
     }
 
     private async Task WriteAsync(JsonObject message, CancellationToken token)
@@ -96,7 +113,12 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
         var character = new char[1];
         while (true)
         {
-            if (await process.StandardOutput.ReadAsync(character, token) == 0) throw new IOException("JetBrains Context stopped unexpectedly; view this workspace's Context logs.");
+            if (await process.StandardOutput.ReadAsync(character, token) == 0)
+            {
+                // The error output may still be arriving; it holds the reason.
+                await Task.WhenAny(errors, Task.Delay(500, CancellationToken.None));
+                throw new IOException(ContextOutput.Describe("JetBrains Context stopped unexpectedly", LastErrorLine()) + ". View this workspace's Context logs.");
+            }
             if (character[0] == '\n') break;
             line.Append(character[0]);
             if (line.Length > 1_048_576) throw new IOException("JetBrains Context response exceeds the size limit.");
@@ -105,8 +127,9 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
         catch (JsonException)
         {
             var text = line.ToString();
-            if (ContextOutput.RequiresLogin(text)) throw new ContextLoginRequiredException();
-            throw new IOException("JetBrains Context did not return valid MCP JSON. View this workspace's Context logs.");
+            log?.Invoke("[Not MCP JSON] " + ContextOutput.Excerpt(text, 500));
+            if (ContextOutput.RequiresLogin(text)) throw ContextOutput.Login(text);
+            throw new IOException(ContextOutput.Describe("JetBrains Context did not return valid MCP JSON", text) + ". View this workspace's Context logs.");
         }
     }
 
@@ -121,12 +144,31 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
                 pending.Append(buffer, 0, count);
                 if (pending.Length > 32_768) { pending.Clear(); log?.Invoke("[Oversized Context log line omitted.]"); continue; }
                 var lines = pending.ToString().Split('\n');
-                foreach (var line in lines.SkipLast(1)) log?.Invoke(ContextOutput.Sanitize(line));
+                foreach (var line in lines.SkipLast(1)) Observe(line);
                 pending.Clear(); pending.Append(lines[^1]);
             }
-            if (pending.Length > 0) log?.Invoke(ContextOutput.Sanitize(pending.ToString()));
+            if (pending.Length > 0) Observe(pending.ToString());
         }
         catch (OperationCanceledException) { }
+    }
+
+    // Logs a line of the CLI's error output, keeps the last few for the error messages, and notices that the sign-in was refused.
+    private void Observe(string line)
+    {
+        var clean = ContextOutput.Sanitize(line);
+        log?.Invoke(clean);
+        lock (recent) { recent.Enqueue(clean); if (recent.Count > 20) recent.Dequeue(); }
+        if (authFailed || !ContextOutput.IsExpired(line) || !ContextOutput.RequiresLogin(line)) return;
+        authFailed = true;
+        try { active?.CancelAfter(AuthGrace); } catch (ObjectDisposedException) { }
+    }
+
+    private string LastErrorLine() { lock (recent) return recent.LastOrDefault(line => line.Trim().Length > 0) ?? ""; }
+
+    private bool SignInRefused()
+    {
+        if (authFailed) return true;
+        lock (recent) return recent.Any(ContextOutput.RequiresLogin);
     }
 
     private void Stop()

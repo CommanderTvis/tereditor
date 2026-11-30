@@ -11,7 +11,25 @@ internal static partial class ContextOutput
     private static partial Regex Secrets();
     [GeneratedRegex(@"(https?://[^\s?]+)\?[^\s]+")]
     private static partial Regex UrlQueries();
-    internal static bool RequiresLogin(string text) => text.Contains("need to log in", StringComparison.OrdinalIgnoreCase) || text.Contains("not authenticated", StringComparison.OrdinalIgnoreCase) || text.Contains("authentication required", StringComparison.OrdinalIgnoreCase) || text.Contains("sign in again", StringComparison.OrdinalIgnoreCase);
+    // The CLI has no documented message for a missing or expired sign-in, so this matches the phrases seen in its own log and in the
+    // spec: "need to log in", and the 401 retry lines ("Token is expired", "HTTPStatusException$Unauthorized", "did not produce a client").
+    [GeneratedRegex(@"(?i)need to log in|not (?:authenticated|logged in|signed in)|authentication (?:required|failed)|(?:sign|log) ?in (?:again|required)|please (?:sign|log) ?in|(?:token|session|credentials?|login|sign-?in)\s+(?:is |has |have |was )?(?:expired|invalid|revoked)|expired (?:token|session|login)|\bunauthori[sz]ed\b|auth(?:entication)? refresh did not produce|\b401\b[^\n]{0,80}(?:token|expired|auth)|(?:token|expired|auth)[^\n]{0,80}\b401\b")]
+    private static partial Regex LoginPhrases();
+    [GeneratedRegex(@"(?i)expired|\b401\b|\bunauthori[sz]ed\b|refresh did not produce|invalid token|revoked")]
+    private static partial Regex ExpiredPhrases();
+    [GeneratedRegex(@"[\p{C}\s]+")]
+    private static partial Regex Blank();
+    internal static bool RequiresLogin(string text) => LoginPhrases().IsMatch(text);
+    internal static bool IsExpired(string text) => ExpiredPhrases().IsMatch(text);
+    /// <summary>The login exception for output that <see cref="RequiresLogin"/> matched, worded as expired when the output says so.</summary>
+    internal static ContextLoginRequiredException Login(string text) => new(IsExpired(text));
+    /// <summary>One line, redacted and cut to a length that fits a status line, for output tereditor does not recognize.</summary>
+    internal static string Excerpt(string text, int limit = 200)
+    {
+        var line = Blank().Replace(Sanitize(text), " ").Trim();
+        return line.Length > limit ? line[..limit].TrimEnd() + "…" : line;
+    }
+    internal static string Describe(string what, string text) => Excerpt(text) is { Length: > 0 } excerpt ? what + ": " + excerpt : what;
     internal static string Sanitize(string text) => UrlQueries().Replace(Secrets().Replace(text, "$1[redacted]"), "$1?[redacted]");
 }
 
@@ -86,8 +104,8 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
             if (result["isError"]?.GetValue<bool>() == true)
             {
                 var reason = string.Join('\n', content);
-                if (ContextOutput.RequiresLogin(reason)) throw new ContextLoginRequiredException();
-                throw new IOException(ContextOutput.Sanitize(reason));
+                if (ContextOutput.RequiresLogin(reason)) throw ContextOutput.Login(reason);
+                throw new IOException(ContextOutput.Describe("JetBrains Context reported an error", reason));
             }
             var text = string.Join('\n', content);
             return text.Length > 30_000 ? text[..30_000] + "\n[Output truncated; narrow the query or path filter.]" : text;
@@ -132,11 +150,13 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
             await Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token));
             var output = await stdout; var error = await stderr;
             var text = output + "\n" + error;
-            if (ContextOutput.RequiresLogin(text)) throw new ContextLoginRequiredException();
+            // A successful exit is judged by what it printed; a failing one also by its error output (the CLI prints the 401 there).
+            if (ContextOutput.RequiresLogin(process.ExitCode == 0 ? output : text)) throw ContextOutput.Login(process.ExitCode == 0 ? output : text);
             if (process.ExitCode != 0)
             {
                 log(ContextOutput.Sanitize(text));
-                throw new IOException("JetBrains Context exited with code " + process.ExitCode + ". View this workspace's Context logs.");
+                var last = (error.Trim().Length > 0 ? error : output).Trim().Split('\n')[^1];
+                throw new IOException(ContextOutput.Describe("JetBrains Context exited with code " + process.ExitCode, last) + ". View this workspace's Context logs.");
             }
             return ContextOutput.Sanitize(output.Length > 30_000 ? output[..30_000] + "\n[Output truncated.]" : output);
         }
@@ -156,4 +176,9 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
     }
 }
 
-internal sealed class ContextLoginRequiredException() : IOException("JetBrains Context requires login. Sign in from Settings › Code Intelligence.");
+internal sealed class ContextLoginRequiredException(bool expired = false) : IOException(expired
+    ? "Your JetBrains sign-in has expired. Sign in again from Settings › Code Intelligence."
+    : "JetBrains Context requires login. Sign in from Settings › Code Intelligence.")
+{
+    internal bool Expired { get; } = expired;
+}

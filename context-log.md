@@ -164,3 +164,10 @@ Verified on Linux: Release build, format, focused cases looped under CPU load, t
 fixed on another branch). Open: `WebSocketRpc` aborts its sockets as its listener stops, so a remote call that stops
 that listener (turning Tailscale off) can lose its reply and hang the client; tailscale shows it under heavy load.
 lsp-settings and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
+## 2026-11-29 — Air Context says when the JetBrains sign-in expired
+
+An expired or refused sign-in (401, "Token is expired", failed auth refresh) now ends as "Your JetBrains sign-in has expired.
+Sign in again" in Settings, the pane and the tool replies, instead of "did not return valid MCP JSON"; unknown output shows a
+bounded, redacted excerpt. New fixture scenarios in the `--context` native-command case. The real CLI's stdout and exit code in
+that state were not observed (spec). Linux sandbox: the native Ghostty library could not be fetched, so it was stubbed for the
+build. Not verified: macOS, the running app.

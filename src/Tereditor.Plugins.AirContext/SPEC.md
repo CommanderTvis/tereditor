@@ -190,6 +190,21 @@ Search at a revision without its own snapshot is the vendor's choice of snapshot
 Fake executables never accept JetBrains terms, authenticate or index real source. Expensive real-provider corpora remain opt-in
 and are not added to the full gate.
 
+Expired sign-in. The CLI has no documented message or exit code for it; what is known is its own log (CLI 0.9.23.1883): "McpAuthRetry -
+watch-catalog hit 401; invalidating auth token and refreshing MCP auth", "auth refresh did not produce a client" and
+"HTTPStatusException$Unauthorized ... code 401: Token is expired", repeated, on standard error. What it prints on standard output
+or exits with while that happens was not observed. `ContextOutput.RequiresLogin` therefore matches the phrases (need to log in,
+not authenticated, token or session expired, Unauthorized, 401 near token or auth) in every place the CLI can speak: an MCP
+output line that is not JSON, a JSON-RPC error (also code 401), a tool result with `isError`, the exit of `index` and `status`
+(a failing exit is judged by standard output and error together, a successful one by standard output only), and the MCP
+error output. A request that is still waiting after the error output reported an expired token or a failed auth refresh ends
+after `ContextMcpConnection.AuthGrace` (10 seconds); an MCP that exits or sends bad JSON after such a line is also an expired
+sign-in. All of these raise `ContextLoginRequiredException` (`Expired` when the text says expired): state `requiresLogin`, detail
+"Your JetBrains sign-in has expired. Sign in again from Settings › Code Intelligence.", shown by Settings, the pane notice and the
+tool replies. A failed MCP connection is dropped, so the next search or check starts a new one and works after the user signs
+in; no restart. Output that is still unknown shows one redacted line of at most 200 characters ("did not return valid MCP JSON:
+...", "exited with code N: ..."); the longer sanitized text goes to the workspace's Context logs.
+
 Native 0.9.16.1161 help/config/MCP startup were inspected in a sandbox denying
 network and writes outside task scratch after confirming the user's existing artifact
 receipt and publisher checksum. The signed-out MCP startup requires login. No real
