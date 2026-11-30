@@ -292,4 +292,5 @@ claude-chat-ui-menus
 runtime-async
 font-fallback
 threading-races
+chat-chips
 mise-lock

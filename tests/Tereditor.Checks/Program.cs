@@ -1175,6 +1175,13 @@ internal static class Program
             Console.WriteLine("PASS Claude chat UI checks");
             return;
         }
+        if (args.SequenceEqual(["--chat-chips"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ClaudeChatUiChecks.RunChips(root);
+            return;
+        }
         if (args.SequenceEqual(["--terminal-signals"]))
         {
             TerminalHostChecks.Signals(root).GetAwaiter().GetResult();
@@ -1877,6 +1884,7 @@ internal static class Program
         Gate.Case("runtime-async", RuntimeAsyncChecks.Run);
         Gate.Case("font-fallback", FontFallbackChecks.Run);
         Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
+        Gate.Case("chat-chips", () => ClaudeChatUiChecks.RunChips(root));
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }

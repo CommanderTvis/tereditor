@@ -29,7 +29,7 @@ using Tereditor.UI.Terminal;
 namespace Tereditor.Checks;
 
 /// <summary>The Claude Code chat view against a scripted client: bounded realization, streaming, nesting, permissions, chips, menus and the mode switch.</summary>
-internal static class ClaudeChatUiChecks
+internal static partial class ClaudeChatUiChecks
 {
     private static readonly ChatAgent TestAgent = Tereditor.Plugins.ClaudeCode.UI.Chat.ClaudeChat.Agent(() => Task.FromResult(Tereditor.Plugins.ClaudeCode.UI.PermissionModeSource.Current));
 
@@ -803,12 +803,12 @@ internal static class ClaudeChatUiChecks
     private static void ChipVisibility()
     {
         var header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/project", Advisor = "opus", Chrome = true, Usage = new ChatUsage { Input = 1200, Output = 300, CostUsd = 0.5, ContextTokens = 40_000, ContextWindow = 200_000 } };
-        var preference = new MemoryPreference();
+        var choices = ChatChipChoices.InMemory();
         ChatView Make()
         {
             var chat = new FakeChat { Header = header };
             chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, header));
-            return new ChatView(new ChatEnvironment(chat, TestAgent) { ComposerPreference = preference }, Workspace, Chat);
+            return new ChatView(new ChatEnvironment(chat, TestAgent) { ChipChoices = choices }, Workspace, Chat);
         }
         static bool Has(ChatView view, string name) => view.GetVisualDescendants().OfType<Control>().Any(control => control.Name == name && control.IsVisible);
         var view = Make();
