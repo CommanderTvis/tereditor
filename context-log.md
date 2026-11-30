@@ -9,7 +9,7 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
-## History before 2026-11-26 (summary)
+## History before 2026-11-29 (summary)
 
 The full chronological log is in Git history (`git log -p -- context-log.md`). September 2026 built the Avalonia
 prototype over the transport-independent host and ported the upstream docking, layout and E2E behavior; the separate
@@ -18,91 +18,9 @@ H21), the optional IntelliJ provider, embedded Air Context, the Linux AppImage p
 the browser, the Specs and Blueprint builtins (off by default), workspace switching without the loading flash, and the
 GitHub and Processes plugins. November moved IntelliJ to JetBrains' licensed release, added Pi, Model providers, the
 shared chat view and Runtimes for tooling, started refusing external plugins, and made the desktop app and remote host
-packages NativeAOT. Facts are in the module specs; open work is in [STATUS.md](STATUS.md).
-
-## 2026-11-27 — Submenus open beside their parent
-
-A submenu sits flush beside its parent and turns left at the window's edge ([spec](src/Tereditor.UI/SPEC.md), Popups).
-Checked headless on macOS only.
-
-## 2026-11-27 — omp 19.2.1, no self-update for managed agents, omp colors
-
-The pin is omp 19.2.1. The managed omp and Pi cannot update themselves
-([omp spec](src/Tereditor.Plugins.Omp/SPEC.md), [Pi spec](src/Tereditor.Plugins.Pi/SPEC.md)). omp wears its gradient mark
-with colored agent icons. Proven from the package source and by fixture checks; not verified: a real omp or Pi run, Windows,
-the running app.
-
-## 2026-11-27 — Pi and omp share their plugin code
-
-`Tereditor.Plugins.Agent.Host` and `Agent.UI` now hold the shared download, version probe, pane and settings parts; no
-wire or plugin API change. The browser build passed with `DisableParallelAot` (the memory guard stopped a parallel
-one). Not verified: the running app, Android.
-
-## 2026-11-27 — Codex and omp share one process poll
-
-The poll lives in `Tereditor.Plugins.Agent.Host` ([spec](src/Tereditor.Plugins.Agent.Host/SPEC.md)), which Codex now
-references; no behavior change. Claude Code keeps its own poll. Checks: build, format, `--codex`, `--omp`,
-`--agent-launches`, `--conformance`. Not verified: the running app, browser and Android builds.
-
-## 2026-11-27 — Tailscale pairing with Serve on start
-
-With Serve on start on, an approved device got a bare 503. Pairing now serves beside a listener the tailnet cannot
-reach, and the client says why pairing failed ([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Not verified: a
-real phone and tailnet.
-
-## 2026-11-27 — Plugin clients no longer share keyboard focus
-
-All clients of an external plugin shared Avalonia's one keyboard device, so another client's new view or click canceled
-a held button (a CI failure) and typing could land in another client's field. Each client context now has its own, and
-a view opens without focus ([spec](src/Tereditor.Plugins.Runner/SPEC.md)). Not verified: the running app.
-
-## 2026-11-27 — The Claude debug log keeps its lines in order
-
-Three threads could list a line after a newer one, and the panel then dropped it ([spec](src/Tereditor.Plugins.ClaudeCode/SPEC.md),
-Debug mode). Checks on macOS: `--claude-chat-host`, format; CI runs it on Linux. Not verified: the running app. Open: a new
-log restarts its numbering at 1, so a panel that stayed open would likely drop its lines (read in code, not reproduced).
-
-## 2026-11-27 — Claude Code rules in the Context tab
-
-The tab reads `.claude/rules` as Claude Code does and says when each rule loads, now including folders below the
-session's as on demand rows, from a bounded search asked apart from the configuration
-([spec](src/Tereditor.Plugins.ClaudeCode/SPEC.md), Rules: sources, limits, skipped folders). Checks on macOS:
-`--claude-code`, format. Not verified: the running app, Windows, a very large project.
-
-## 2026-11-27 — Terminal file underlines stay while the line is edited
-
-Any edit gave a line new text, so its links vanished until the debounced re-resolve. A changed line now shows the names
-still whole on it from the lines it replaced ([spec](src/Tereditor.UI/Terminal/SPEC.md)). Checks: gate cases
-`terminal-links-ui`, `terminal-commit-navigation`, `terminal-commit-links`, format. Not verified: the running app.
-
-## 2026-11-27 — Two check races behind the red Linux shard
-
-Run 46068235565: the PDF case saw a render in a preview that a text-to-bytes change then replaced, and
-`E2eWorkspace.Until` reported that as a timeout; the pane now keeps a view that still fits. The wide-shell check read
-the editor before its layout pass. Kept fixtures upload as `checks-fixtures.tar.gz`. "Watching interrupted" and
-"subscription dropped" lines also fill the passing run. Checked on macOS: `--drawers`, `--pdf-preview`, seven gate
-cases and the format verify. Not verified: the full suite, Linux, the upload step on CI.
-
-## 2026-11-28 — Metal underlines stay while the line is edited
-
-Ghostty's renderer now applies the Skia rule in the frame itself: `Native/line-links.zig` holds the known lines and the
-last resolution's names, and takes a push only for lines still showing what was read
-([spec](src/Tereditor.UI/Terminal/SPEC.md)). Checks on macOS: its Zig tests (run by the build), a throwaway
-`test-lib-vt` scenario on a real Ghostty terminal that failed with the old code, build, format, gate cases
-`terminal-links-ui`, `terminal-commit-navigation`, `terminal-commit-links`. Not verified: the Metal view in a real
-window (draw, the view's push), macOS x64, CI.
-
-## 2026-11-28 — .NET 11 and Avalonia 12.2, runtime async off
-
-All heads retargeted. Runtime async is off until .NET 11.0.1: 11.0.0 has defects in it, and .NET's own libraries
-still use it ([building](docs/develop/building.md#runtime-async)); `TereditorRuntimeAsync` turns it on. The
-browser client publishes on the WebAssembly SDK and runs on one thread
-([spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)); delete `src/Tereditor.Browser/obj` after changing
-`WasmEnableThreads`. Fixed: watchers after a deleted folder, unreadable Linux fallback fonts, rows shown twice in a
-list with a selection, browser terminal text reads that grew memory behind the heap. Checked on macOS arm64 with it
-off: build, format, full suite, Android Release APK and package check, NativeAOT headless publish. On earlier tips:
-the browser check task, published bundle and app package. Not verified: Linux, Windows, an Android device, the running
-app, the container.
+packages NativeAOT. Late November moved to .NET 11 (runtime async off) and Avalonia 12.2, gave Pi and omp shared plugin
+code and Codex and omp one process poll, pinned omp 19.2.1, and fixed Tailscale pairing with Serve on start. Facts are
+in the module specs; open work is in [STATUS.md](STATUS.md).
 
 ## 2026-11-29 — Host settings show Tailscale pairing's own listener
 
@@ -150,17 +68,6 @@ Checked on Linux x64 (as root): build, format, `--case terminal-memory-guard`, `
 (each fails without the fix), browser build, every suite case once: ten cases unrelated to this fail the same on the base
 commit there. Not verified: macOS, Windows, CI, the running app.
 
-## 2026-11-30 — Check failures on a root Linux VM without IPv6
-
-Product: as root the host refuses another user's process for owned_process_report (uid test, not only kill(0)); a failed
-Tailscale pairing records its cause before the device is answered; Project home refills its cards on a specs answer that
-arrives while they are detached. Checks made to test the same behavior as root, without IPv6 and on Git 2.43, and four
-races fixed (remote PR status before plugins start, Tailscale teardown, GitHub tab first load, Code Intelligence Retry).
-Verified on Linux: Release build, format, focused cases looped under CPU load, the three shards (only codex-ui red,
-fixed on another branch). Open: `WebSocketRpc` aborts its sockets as its listener stops, so a remote call that stops
-that listener (turning Tailscale off) can lose its reply and hang the client; tailscale shows it under heavy load.
-lsp-settings and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
-
 ## 2026-11-29 — Air Context says when the JetBrains sign-in expired
 
 An expired or refused sign-in (401, "Token is expired", failed auth refresh) now ends as "Your JetBrains sign-in has expired.
@@ -174,11 +81,6 @@ build. Not verified: macOS, the running app.
 A killed check run no longer leaves `Tereditor.Checks --tree-fixture` and other fixtures running for days: a sentinel kills
 the run's survivors, fixtures end with their parent or after a hard bound, and a whole run fails on survivors
 ([spec](tests/Tereditor.Checks/SPEC.md)). Checked on Linux only; macOS (`ps` flags, `lstart`) is untested.
-
-## 2026-11-30 — Zig packages without Zig's fetch, mise.lock stays put
-- Zig's own HTTP client is reset through some proxies (cloud sessions; curl and .NET work), github.com and deps.files.ghostty.org alike. `RestoreZigDeps(zig)` now restores every package from the pinned mirror, else downloads the upstream URL and has Zig import it (loopback server). `zig-deps.lock` lists all five packages the linux-x64 and WASM builds fetch; its asset `zig-deps-2f15f73764c3` is not published yet (the fallback covers that).
-- `scripts/mise` runs locked (project scope). Cause of the Linux lock noise: Merman is macOS-only but its URL applies to every platform, and a Zig install adds `provenance`. The lock now has Merman's eight platforms; `--mise-lock` fails on an incomplete lock.
-- Checked on Linux: cold-cache linux-x64 VT build via fallback and via the local archive, cold-cache browser build, `--zig-deps`, `--mise-lock`, `--conformance`, format. Not checked: macOS view, Windows, Android, and the archive on those hosts' package sets (they fall back to upstream).
 
 ## 2026-11-29 — Agent effort levels share one drop-down
 
@@ -197,19 +99,6 @@ chat, agent and plugin modes, full suite in three shards. Eight cases failed. Se
 (VM limits: no IPv6, no foreign process, layout, IntelliJ paths, OSC title, registry, branch graph). `lsp-settings` failed
 only inside shard 1 and passes alone, so it depends on run order (not investigated). Not verified: macOS, Windows, the app.
 
-## 2026-11-29 — Commit references look like GitHub's
-
-Issue and pull request tabs group a person's commit references into GitHub-style rows with GitHub's signature verdict
-([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests). Written without a build: only
-whitespace was checked. Cover: `--github-browser`, build, format, browser and Android builds.
-
-## 2026-11-29 — GitHub tabs show avatars wherever they name a person
-
-Menus, conversations, comment boxes, Discussions, Releases, Deployments, run pages and Contributors share one circle fetched by the host
-([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests); the contributors' own downloader is
-gone. The saved-data format is 4. Changed queries answered on github.com; the code is unbuilt, only whitespace checked.
-Cover: `--github-browser`, build, format, browser and Android builds.
-
 ## 2026-11-29 — GitHub commit references and avatars look like github.com
 
 Issue and pull request tabs group a person's commit references into GitHub-style rows (Verified or Unverified pills
@@ -221,28 +110,15 @@ there and on the base commit: owned-processes, tailscale, language-editor, Branc
 terminal-hosts, registry. Unsteady: codex-ui and codex-terminals (the `/model` wait, also on the base). Failed once in
 a tip shard only, cause unknown: lsp-settings, language-exit. Not verified: macOS, Windows, CI, real `gh`, the app.
 
-## 2026-11-30 — Denied Context rows stay listed; skill files open, reveal and delete
-
-Denied skills, commands, MCP servers and tools stay listed in the Context tab, marked Denied with the entry and file
-that deny them; the menu removes exactly that entry, or opens a file the pane does not write
-([spec](src/Tereditor.Plugins.ClaudeCode/SPEC.md)). Capabilities skill links open SKILL.md; skills, commands and
-subagents can be revealed (Plugin API W13 `RevealLabel`/`RevealAsync`) and deleted. Checked on Linux x64 (cloud VM):
-Release build, format, `--claude-code`, `--plugin-crossing`, browser and Android builds, each new check failing with
-its fix reverted, full suite in three shards: nine cases fail here and identically on 8fa58963 (root user, no IPv6,
-headless terminals). Not verified: macOS, the real file manager, the running app, CI.
-
 ## 2026-11-29 — Closing a chat no longer leaves its agent behind
 
 Claude Code, Pi and ACP chats share one session lifecycle ([spec](src/Tereditor.Plugins.Chat/SPEC.md#session-lifecycle)).
 Fixed: an agent left running or connected after close during start, two agents from a double open, pushes published
 under the session lock, a prompt to an ended Pi waiting 30 s, an old interrupt settling a new turn, a plugin channel
 snapshot landing on newer pushes, and a Pi close hanging on a Pi that reads nothing. Gate cases `threading-races` and
-`chat-lifecycle`; each race case was PROVEN with its fix reverted. Checked on Linux x64 (cloud): build, format, the
-chat, Pi, ACP and plugin-ui modes, browser and Android builds, full suite (three shards). Its nine failures also fail
-before this work; four come from running as root or without IPv6, five (terminal, codex, registry, language-editor) are
-not diagnosed. Not checked: macOS, Windows, CI, the browser at run time, the running app.
-Reviewed only: ACP double open and host-level open/close ordering (no host-level forced order); a Pi write blocked
-in the kernel still ignores cancellation.
+`chat-lifecycle`; each race case failed with its fix reverted. Checked on Linux x64: build, format, the chat, Pi, ACP
+and plugin-ui modes, browser and Android builds, full suite. Not checked: macOS, Windows, the browser at run time, the
+app. Reviewed only: ACP double open and host-level open/close order; a Pi write blocked in the kernel ignores cancel.
 
 ## 2026-11-29 — Threading, workspace actions: fixed sessions and newest-read-wins
 
@@ -272,23 +148,6 @@ rpc-codec and persisted-json golden files were edited by hand; old profile and s
 load. Protocol 28 marks it, and `--state` fails if a feature version exceeds the protocol version. Checked on Linux
 x64: build, format, the layout, state and wire modes, a headless render of the default window, and `--sync` failing
 with Files moved off the first tab. Not verified: macOS, Windows, Android, the running app.
-
-## 2026-11-30 — Settings batch checked on Linux x64
-
-The batch from the Listening mark to protocol 28 was verified in a Linux x64 container: Release build, format, the brief's
-modes, and each batch check failing with its fix reverted. Number box corners were compared before and after. Fixed
-checks that depended on the machine: Git before 2.48, root's `.bashrc` and `#` prompt; the replay setting check
-now runs on Linux. Still failing here and at the base: `owned-processes`, `language-services`, `BranchGraphChecks-RunUi`
-(root ignores permissions), `tailscale` (no IPv6), `language-editor` (cause not found). Root's stock `.bashrc`, which
-titles every prompt, fails `codex-terminals`, `codex-ui` and the browser terminal colors step, where typed input was
-lost; with an empty HOME they and all of `check.mjs` pass. Not verified: macOS, Windows, Android (the SDK license step), the running app.
-
-## 2026-11-29 — Pi in the browser tab is 1.7.0
-
-The tab's Pi moved from `@mariozechner/*` 0.73.1 to `@earendil-works/*` 1.7.0 (facts in the
-[Browser spec](src/Tereditor.Browser/SPEC.md)). Checked: both versions bundled with esbuild and driven against a refusing
-fetch and pi-ai's scripted provider (tools, steering, abort, requests per provider). No .NET or browser build ran, no
-real provider was called.
 
 ## 2026-11-29 — Saved keys reach the browser tab's Pi
 
@@ -332,6 +191,46 @@ A link whose label changed now marks the removed and added words inside one link
 link removed and the new one added; angle-bracket autolinks render. Rules in the
 [UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md). Checked: `--markdown-link-diffs` (fails without the fix), the
 Markdown and documents modes, `--drawn-rendering`. Not verified: macOS rendering; a changed reference definition is not marked.
+
+## 2026-11-30 — Check failures on a root Linux VM without IPv6
+
+Product: as root the host refuses another user's process for owned_process_report (uid test, not only kill(0)); a failed
+Tailscale pairing records its cause before the device is answered; Project home refills its cards on a specs answer that
+arrives while they are detached. Checks made to test the same behavior as root, without IPv6 and on Git 2.43, and four
+races fixed (remote PR status before plugins start, Tailscale teardown, GitHub tab first load, Code Intelligence Retry).
+Verified on Linux: Release build, format, focused cases looped under CPU load, the three shards (only codex-ui red,
+fixed on another branch). Open: `WebSocketRpc` aborts its sockets as its listener stops, so a remote call that stops
+that listener (turning Tailscale off) can lose its reply and hang the client; tailscale shows it under heavy load.
+lsp-settings and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
+
+## 2026-11-30 — Zig packages without Zig's fetch, mise.lock stays put
+
+Zig's own HTTP client is reset by some proxies (cloud sessions), so `RestoreZigDeps(zig)` restores every package from
+the pinned mirror, else downloads the upstream URL and has Zig import it. `zig-deps.lock` lists the five packages of
+the linux-x64 and WASM builds; its asset `zig-deps-2f15f73764c3` is not published yet (the fallback covers that).
+`scripts/mise` runs locked; the lock now holds Merman's eight platforms, and `--mise-lock` fails on an incomplete lock.
+Checked on Linux: cold-cache VT and browser builds, `--zig-deps`, `--mise-lock`, `--conformance`, format. Not checked:
+the macOS view, Windows, Android.
+
+## 2026-11-30 — Denied Context rows stay listed; skill files open, reveal and delete
+
+Denied skills, commands, MCP servers and tools stay listed in the Context tab, marked Denied with the entry and file
+that deny them; the menu removes exactly that entry, or opens a file the pane does not write
+([spec](src/Tereditor.Plugins.ClaudeCode/SPEC.md)). Capabilities skill links open SKILL.md; skills, commands and
+subagents can be revealed (Plugin API W13 `RevealLabel`/`RevealAsync`) and deleted. Checked on Linux x64 (cloud VM):
+Release build, format, `--claude-code`, `--plugin-crossing`, browser and Android builds, each new check failing with
+its fix reverted, full suite in three shards: nine cases fail here and identically on 8fa58963 (root user, no IPv6,
+headless terminals). Not verified: macOS, the real file manager, the running app, CI.
+
+## 2026-11-30 — Settings batch checked on Linux x64
+
+The batch from the Listening mark to protocol 28 was verified in a Linux x64 container: Release build, format, the brief's
+modes, and each batch check failing with its fix reverted. Number box corners were compared before and after. Fixed
+checks that depended on the machine: Git before 2.48, root's `.bashrc` and `#` prompt; the replay setting check
+now runs on Linux. Still failing here and at the base: `owned-processes`, `language-services`, `BranchGraphChecks-RunUi`
+(root ignores permissions), `tailscale` (no IPv6), `language-editor` (cause not found). Root's stock `.bashrc`, which
+titles every prompt, fails `codex-terminals`, `codex-ui` and the browser terminal colors step, where typed input was
+lost; with an empty HOME they and all of `check.mjs` pass. Not verified: macOS, Windows, Android (the SDK license step), the running app.
 
 ## 2026-11-30 — A stopping listener drains in-flight replies
 
