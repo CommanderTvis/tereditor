@@ -23,16 +23,17 @@ rules. Tests, scripts and benchmarks are not gated: they are console programs th
 | TDT003 | one of those rules turned off or lowered | this project |
 | TDT004 | a banned entry that names nothing, which the banned API analyzer would ignore | this project |
 
-TDT002 to TDT004 cannot be suppressed. `RunAnalyzers=false` fails a gated build too.
+TDT002 to TDT004 cannot be suppressed. A build that turns the analyzers off (`RunAnalyzers`, `EnableNETAnalyzers`) fails too.
 
 Not covered: waits through other types (`SemaphoreSlim.Wait`, `WaitHandle.WaitOne`, `Thread.Join`,
-`Process.WaitForExit`), blocking inside libraries, reflection and contended locks.
+`Process.WaitForExit`), blocking inside libraries, reflection and contended locks. CA2008 does not read generated code.
+Nothing notices an allowlist entry whose member no longer breaks a rule: delete it with the site.
 
 ## async void
 
 Allowed only where nothing else fits the signature: two parameters, the first `object`, the second event data (any
 `EventArgs`) or, on a declared method, with the first named `sender`; a lambda that becomes an `EventHandler<T>`; an
-override or explicit implementation of a framework `void` member that takes one `EventArgs`.
+override or explicit implementation of a `void` member from another assembly that takes one `EventArgs`.
 
 ## The allowlist
 

@@ -38,7 +38,7 @@ internal static class ThreadingGateChecks
             Broken(probe, compilation, entries);
             Console.WriteLine("PASS threading gates: a build fails on every banned wait, an unscheduled continuation, async void outside event handlers and an allowlist without a reason");
             Lowered(probe);
-            Console.WriteLine("PASS threading gates stay on: NoWarn, an .editorconfig line, a misspelled banned entry and RunAnalyzers=false each fail the build");
+            Console.WriteLine("PASS threading gates stay on: NoWarn, an .editorconfig line, a misspelled banned entry and a build without its analyzers each fail");
         }
         finally { Directory.Delete(probe, true); }
     }
@@ -122,8 +122,11 @@ internal static class ThreadingGateChecks
         var (exit, output) = Build(probe, project);
         foreach (var message in new[] { "error TDT003: Threading gate: RS0030 is set to Suppress", "error TDT003: Threading gate: CA2008 is set to Suppress for ", "error TDT004: No symbol is named M:System.Threading.Thread.Slep(System.Int32)" })
             Require(exit != 0 && output.Contains(message, StringComparison.Ordinal), "Expected `" + message + "`:\n" + output);
-        (exit, output) = Build(probe, project, "-p:RunAnalyzers=false");
-        Require(exit != 0 && output.Contains("must run its analyzers", StringComparison.Ordinal), "A build without analyzers succeeded:\n" + output);
+        foreach (var off in new[] { "-p:RunAnalyzers=false", "-p:EnableNETAnalyzers=false" })
+        {
+            (exit, output) = Build(probe, project, off);
+            Require(exit != 0 && output.Contains("must run its analyzers", StringComparison.Ordinal), "A build with " + off + " succeeded:\n" + output);
+        }
     }
 
     private static string Project(string probe, string name, string body, string source)
@@ -144,19 +147,22 @@ internal static class ThreadingGateChecks
             "-p:RestorePackagesWithLockFile=false", "-p:RestoreLockedMode=false", "-p:NuGetAudit=false" }.Concat(extra))
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
         if (!process.WaitForExit(TimeSpan.FromMinutes(5)))
         {
             process.Kill(true);
-            throw new InvalidOperationException("The probe build did not end:\n" + output);
+            throw new InvalidOperationException("The probe build of " + project + " did not end in 5 minutes.");
         }
-        return (process.ExitCode, output + error.GetAwaiter().GetResult());
+        return (process.ExitCode, output.GetAwaiter().GetResult() + error.GetAwaiter().GetResult());
     }
 
     // Each "//! ID" line says the next line breaks that rule; every other line must build clean.
     private const string Violations = """
         using System.Diagnostics.CodeAnalysis;
+
+        //! TDT002
+        [assembly: SuppressMessage("ApiDesign", "RS0030", Scope = "member", Target = "~T:Whole", Justification = "A type named as a member.")]
 
         internal sealed class Probe : System.Collections.ObjectModel.ObservableCollection<int>
         {

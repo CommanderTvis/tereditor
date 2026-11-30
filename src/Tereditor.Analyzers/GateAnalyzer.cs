@@ -100,8 +100,8 @@ public sealed class GateAnalyzer : DiagnosticAnalyzer
         if (attribute.Parent is not AttributeListSyntax owner) return;
         if (owner.Target?.Identifier.Kind() is SyntaxKind.AssemblyKeyword or SyntaxKind.ModuleKeyword)
         {
-            if (!string.Equals(scope, "member", StringComparison.OrdinalIgnoreCase) || target is null
-                || DocumentationCommentId.GetSymbolsForDeclarationId(target.TrimStart('~'), context.Compilation).IsEmpty)
+            var named = target is null ? ImmutableArray<ISymbol>.Empty : DocumentationCommentId.GetSymbolsForDeclarationId(target.TrimStart('~'), context.Compilation);
+            if (!string.Equals(scope, "member", StringComparison.OrdinalIgnoreCase) || named.IsEmpty || named.Any(symbol => symbol is INamespaceOrTypeSymbol))
                 Report("the suppression of " + id + " must have Scope = \"member\" and a Target that names one existing member");
         }
         else if (owner.Parent is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax)

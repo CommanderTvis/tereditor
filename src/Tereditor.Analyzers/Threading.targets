@@ -18,7 +18,7 @@
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)Threading.globalconfig" />
   </ItemGroup>
   <Target Name="RequireThreadingGates" BeforeTargets="CoreCompile" Condition="'$(TereditorThreadingGates)' == 'true' and '$(DesignTimeBuild)' != 'true'">
-    <Error Condition="'$(RunAnalyzers)' == 'false' or '$(RunAnalyzersDuringBuild)' == 'false'"
+    <Error Condition="'$(RunAnalyzers)' == 'false' or '$(RunAnalyzersDuringBuild)' == 'false' or '$(EnableNETAnalyzers)' != 'true'"
            Text="$(MSBuildProjectName) must run its analyzers: they are the threading gates (src/Tereditor.Analyzers/SPEC.md)." />
   </Target>
 </Project>
