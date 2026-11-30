@@ -201,3 +201,9 @@ New mode `--chat-chips` (gate case `chat-chips`). Checked on Linux x64 in a clou
 chat, agent and plugin modes, full suite in three shards. Eight cases failed. Seven fail the same way on the base commit
 (VM limits: no IPv6, no foreign process, layout, IntelliJ paths, OSC title, registry, branch graph). `lsp-settings` failed
 only inside shard 1 and passes alone, so it depends on run order (not investigated). Not verified: macOS, Windows, the app.
+
+## 2026-11-29 — Commit references look like GitHub's
+
+Issue and pull request tabs group a person's commit references into GitHub-style rows with GitHub's signature verdict
+([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests). The saved-data format is 3. Written
+without a build: only whitespace was checked. Cover: `--github-browser`, build, format, browser and Android builds.

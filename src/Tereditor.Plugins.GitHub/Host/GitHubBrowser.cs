@@ -249,7 +249,14 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                 if (ref0.ValueKind != JsonValueKind.Object) return null;
                 var repo0 = node.TryGetProperty("commitRepository", out var cr) && cr.ValueKind == JsonValueKind.Object ? Text(cr, "nameWithOwner") : "";
                 var cross = node.TryGetProperty("isCrossRepository", out var x) && x.ValueKind == JsonValueKind.True;
-                return new("commit-ref", actor, at, Text(ref0, "messageBody").Trim(), Text(ref0, "messageHeadline")) { Url = Text(ref0, "url"), Ref = (cross && repo0.Length > 0 ? repo0 + "@" : "") + Text(ref0, "abbreviatedOid") };
+                return new("commit-ref", actor, at, Text(ref0, "messageBody").Trim(), Text(ref0, "messageHeadline"))
+                {
+                    Url = Text(ref0, "url"),
+                    Ref = (cross && repo0.Length > 0 ? repo0 + "@" : "") + Text(ref0, "abbreviatedOid"),
+                    Sha = Text(ref0, "oid"),
+                    Signature = ref0.TryGetProperty("signature", out var signature) ? SignatureState(Text(signature, "state")) : "",
+                    AvatarUrl = a.ValueKind == JsonValueKind.Object ? Text(a, "avatarUrl") : ""
+                };
             case "ConnectedEvent": return Simple("connected", Subject(node, "subject"));
             case "DisconnectedEvent": return Simple("disconnected", Subject(node, "subject"));
             case "MarkedAsDuplicateEvent": return Simple("duplicate", Subject(node, "canonical"));
@@ -279,6 +286,23 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                 return new("commit", who, Text(commit, "authoredDate"), Text(commit, "messageHeadline"), Text(commit, "oid") is { Length: >= 7 } oid ? oid[..7] : "");
             default: return null;
         }
+    }
+
+    /// <summary>What GitHub's <c>GitSignatureState</c> lets the tab say: verified, unverified, or nothing for an unsigned commit, a check GitHub could not finish and any value this version does not know.</summary>
+    internal static string SignatureState(string state) => state switch
+    {
+        "VALID" => "verified",
+        "BAD_CERT" or "BAD_EMAIL" or "EXPIRED_KEY" or "INVALID" or "MALFORMED_SIG" or "NOT_SIGNING_KEY" or "NO_USER" or "OCSP_REVOKED"
+            or "UNKNOWN_KEY" or "UNKNOWN_SIG_TYPE" or "UNVERIFIED_EMAIL" => "unverified",
+        _ => ""
+    };
+
+    /// <summary>Whether this clone holds the commit, asked when its link is clicked: it opens in the app if so and on github.com if not.</summary>
+    public async Task<GitHubCommitFound> HasCommitAsync(string directory, string sha, CancellationToken ct)
+    {
+        if (!FullSha().IsMatch(sha)) return new(false);
+        try { return new((await run("git", directory, ["cat-file", "-e", sha + "^{commit}"], TimeSpan.FromSeconds(5), GhEnvironment, ct)).ExitCode == 0); }
+        catch (Exception error) when (IsExpected(error)) { return new(false); }
     }
 
     private static string Login(JsonElement node, string property) =>
@@ -318,6 +342,9 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     private static GitHubDetail Failed(GitHubDetailParams p, string problem) =>
         new(false, "", "", p.Kind, p.Number, "", "open", false, "", "", "", "", [], [], null, [], false, null, problem);
 
+    [GeneratedRegex("^([0-9a-f]{40}|[0-9a-f]{64})$")]
+    private static partial Regex FullSha();
+
     [GeneratedRegex(@"(^|\s)-?(is|state):(open|closed|merged)(?=\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex StateQualifiers();
 
@@ -335,7 +362,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         + "... on ClosedEvent { actor { login } createdAt } ... on ReopenedEvent { actor { login } createdAt } "
         + "... on AssignedEvent { actor { login } createdAt assignee { ... on User { login } } } ... on UnassignedEvent { actor { login } createdAt assignee { ... on User { login } } } "
         + "... on RenamedTitleEvent { actor { login } createdAt previousTitle currentTitle } ... on MilestonedEvent { actor { login } createdAt milestoneTitle } "
-        + "... on ReferencedEvent { actor { login } createdAt isCrossRepository commitRepository { nameWithOwner } commit { abbreviatedOid messageHeadline messageBody url } } "
+        + "... on ReferencedEvent { actor { login avatarUrl(size: 48) } createdAt isCrossRepository commitRepository { nameWithOwner } commit { oid abbreviatedOid messageHeadline messageBody url signature { state } } } "
         + "... on DemilestonedEvent { actor { login } createdAt milestoneTitle } "
         + "... on ConnectedEvent { actor { login } createdAt subject { ... on Issue { number title } ... on PullRequest { number title } } } "
         + "... on DisconnectedEvent { actor { login } createdAt subject { ... on Issue { number title } ... on PullRequest { number title } } } "

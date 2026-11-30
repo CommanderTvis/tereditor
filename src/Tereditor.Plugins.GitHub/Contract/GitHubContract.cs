@@ -118,6 +118,12 @@ public sealed record GitHubEvent(string Kind, string Author, string At, string B
     public string Url { get; set; } = "";
     /// <summary>The short commit id, with the repository when it is another one (commit-ref only).</summary>
     public string Ref { get; set; } = "";
+    /// <summary>The full commit id (commit-ref only).</summary>
+    public string Sha { get; set; } = "";
+    /// <summary>"verified" or "unverified" by GitHub's check of the commit's signature, empty when it is unsigned or unknown (commit-ref only).</summary>
+    public string Signature { get; set; } = "";
+    /// <summary>The actor's avatar address (commit-ref only).</summary>
+    public string AvatarUrl { get; set; } = "";
 }
 
 /// <summary>Action: comment, close or reopen (the last two take an optional comment first). Kind is issues, pulls or discussions.</summary>
@@ -193,6 +199,11 @@ public sealed record GitHubInfoParams(string WorkspaceId);
 /// <summary>What the Settings tab shows: the gh account, the repository, and how much the host remembers (revisions only, never content).</summary>
 public sealed record GitHubInfo(bool SignedIn, string Account, string Repo, string Url, bool DiscussionsEnabled, int PollSeconds, int CachedRevisions, string? Problem = null);
 
+/// <summary>Asks whether the workspace's clone holds a commit, named by its full id.</summary>
+public sealed record GitHubCommitQuery(string WorkspaceId, string Sha);
+
+public sealed record GitHubCommitFound(bool Found);
+
 /// <summary>Asks for the size of the local copy of GitHub answers; Clear deletes it first.</summary>
 public sealed record GitHubCacheQuery(bool Clear);
 
@@ -233,7 +244,8 @@ public static class GitHubContract
     public static readonly PluginMethod<GitHubCacheQuery, GitHubCacheSize> Cache = new("cache");
     public static readonly PluginMethod<GitHubContributorsParams, GitHubContributors> ContributorStats = new("contributors");
     public static readonly PluginMethod<GitHubAvatarQuery, GitHubAvatarData> Avatar = new("avatar");
-    public static readonly PluginContract Contract = PluginContract.Create<GitHubSettings>(Id, 1, [SignIn, List, Detail, Info, View, Post, Log, Cache, ContributorStats, Avatar], [], GitHubJson.Default);
+    public static readonly PluginMethod<GitHubCommitQuery, GitHubCommitFound> HasCommit = new("hasCommit");
+    public static readonly PluginContract Contract = PluginContract.Create<GitHubSettings>(Id, 1, [SignIn, List, Detail, Info, View, Post, Log, Cache, ContributorStats, Avatar, HasCommit], [], GitHubJson.Default);
 
     public const string Tool = "github";
     public const string Scheme = "github";
@@ -274,6 +286,8 @@ public static class GitHubContract
 [JsonSerializable(typeof(GitHubContributors))]
 [JsonSerializable(typeof(GitHubAvatarQuery))]
 [JsonSerializable(typeof(GitHubAvatarData))]
+[JsonSerializable(typeof(GitHubCommitQuery))]
+[JsonSerializable(typeof(GitHubCommitFound))]
 public sealed partial class GitHubJson : JsonSerializerContext;
 
 /// <summary>Where a GitHub link points inside this repository; everything else is not ours to open.</summary>

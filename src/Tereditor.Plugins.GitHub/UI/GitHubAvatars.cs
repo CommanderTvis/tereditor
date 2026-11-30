@@ -53,12 +53,13 @@ internal static class GitHubAvatars
         return stack;
     }
 
-    private static Border Avatar(GitHubPerson person, Func<string, Task<byte[]?>>? fetch)
+    /// <summary>One circle: the initial, then the picture in its place, both at <paramref name="size"/>.</summary>
+    internal static Border Avatar(GitHubPerson person, Func<string, Task<byte[]?>>? fetch, double size = 24)
     {
         var initial = Ui.Text(person.Login.Length > 0 ? person.Login[..1].ToUpperInvariant() : "·", Ui.TextBrush, 12);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         var face = new Grid { Children = { initial, Ring() } };
-        var avatar = new Border { Name = "GitHubAvatar" + person.Login, Width = 24, Height = 24, CornerRadius = new CornerRadius(12), ClipToBounds = true, Background = Ui.Elevated, Child = face };
+        var avatar = new Border { Name = "GitHubAvatar" + person.Login, Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Background = Ui.Elevated, Child = face };
         ToolTip.SetTip(avatar, person.Login);
         if (GitHubAvatarUrl.Normalize(person.AvatarUrl) is not { } uri) return avatar;
         var key = uri.AbsoluteUri;

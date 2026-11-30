@@ -37,6 +37,7 @@ internal sealed class GitHubTab : Border
     private IReadOnlyList<GitHubLabel> repoLabels = [];
     private readonly GitHubLinker linker;
     private readonly List<GitHubEvent> pending = [];
+    private readonly HashSet<string> expandedCommits = [];
     private GitHubComposer? composer;
     private GitHubDetail? shown;
     private string repoSlug = "";
@@ -55,6 +56,9 @@ internal sealed class GitHubTab : Border
 
     private async Task<byte[]?> FetchAvatarAsync(string url) =>
         (await Task.Run(async () => await context.RequestAsync(GitHubContract.Avatar, new GitHubAvatarQuery(url), CancellationToken.None).AsTask())).Bytes;
+
+    /// <summary>Opens a github.com page in the system browser. Checks replace it.</summary>
+    internal Action<string> OpenWeb { get; set; } = GitHubRuns.Open;
 
     public GitHubTab(IPluginUIContext context, string workspace, string id)
     {
@@ -308,7 +312,16 @@ internal sealed class GitHubTab : Border
         }
         root.Children.Add(Card(detail.Author, detail.CreatedAt, "", detail.Body.Length == 0 ? "No description provided." : detail.Body, null, linker));
         if (detail.TimelineProblem is { } timelineProblem) root.Children.Add(Message(timelineProblem));
-        foreach (var e in detail.Timeline.Concat(pending)) root.Children.Add(Event(e));
+        GitHubEvent[] events = [.. detail.Timeline, .. pending];
+        for (var i = 0; i < events.Length;)
+        {
+            if (events[i].Kind != "commit-ref") { root.Children.Add(Event(events[i++])); continue; }
+            // Commits one person added in a row share a header, as on GitHub.
+            var end = i + 1;
+            while (end < events.Length && events[end].Kind == "commit-ref" && events[end].Author == events[i].Author) end++;
+            root.Children.Add(CommitReferences(events[i..end]));
+            i = end;
+        }
         if (detail.Truncated) root.Children.Add(Ui.Text("The conversation is longer than this tab loads. The rest is on GitHub.", Ui.Muted, 12));
         var id = detail.Number;
         if (composer is null || composerNumber != id)
@@ -344,7 +357,6 @@ internal sealed class GitHubTab : Border
         if (e.Kind == "comment") return Card(e.Author, e.At, e.Detail is "" or "NONE" ? "" : e.Detail.ToLowerInvariant(), e.Body, null, linker);
         if (e.Kind == "review")
             return Card(e.Author, e.At, e.Detail switch { "approved" => "approved these changes", "changes-requested" => "requested changes", "dismissed" => "review dismissed", _ => "reviewed" }, e.Body, e.Comments, linker);
-        if (e.Kind == "commit-ref") return CommitReference(e);
         var line = new WrapPanel { Margin = new Thickness(16, 0, 0, 0) };
         line.Children.Add(Ui.Icon(Glyph(e.Kind), Ui.Muted, 14));
         var phrase = e.Kind switch
@@ -384,50 +396,23 @@ internal sealed class GitHubTab : Border
         return line;
     }
 
-    /// <summary>"X added a commit that references this", then the commit headline in monospace (opens github.com) and a "…" button that shows the rest of the message.</summary>
-    private Control CommitReference(GitHubEvent e)
+    private Control CommitReferences(IReadOnlyList<GitHubEvent> commits) =>
+        new GitHubCommitGroup(commits, kind == Pulls ? "pull request" : "issue", GitHubAvatars.Avatar(new(commits[0].Author, commits[0].AvatarUrl), AvatarSource, 20),
+            commit => _ = OpenCommitAsync(commit), expandedCommits);
+
+    private async Task OpenCommitAsync(GitHubEvent commit)
     {
-        var line = new WrapPanel { Margin = new Thickness(16, 0, 0, 0) };
-        line.Children.Add(Ui.Icon(GitHubIcons.GitCommit, Ui.Muted, 14));
-        var phrase = Ui.Text($" {e.Author} added a commit that references this {(kind == Pulls ? "pull request" : "issue")}  {Ago(e.At)}", Ui.Muted, 13);
-        phrase.TextTrimming = TextTrimming.None; phrase.TextWrapping = TextWrapping.Wrap;
-        line.Children.Add(phrase);
-        var commit = new WrapPanel { Margin = new Thickness(36, 2, 0, 0) };
-        var url = e.Url;
-        Control headline;
-        if (url.StartsWith("https://github.com/", StringComparison.Ordinal))
+        try
         {
-            var link = GitHubRuns.Link(e.Detail, () => GitHubRuns.Open(url), Ui.TextBrush, 12);
-            link.Name = "GitHubCommitLink"; link.Tag = url; link.FontFamily = Ui.CodeFont; link.TextTrimming = TextTrimming.None; link.TextWrapping = TextWrapping.Wrap;
-            headline = link;
+            var local = false;
+            if (commit.Sha.Length > 0)
+                try { local = (await Task.Run(async () => await context.RequestAsync(GitHubContract.HasCommit, new(workspace, commit.Sha), lifetime?.Token ?? default).AsTask())).Found; }
+                // A host that cannot answer leaves the github.com page, which every commit here has.
+                catch (Exception error) when (error is not OperationCanceledException) { }
+            if (local) context.OpenCommitChanges(workspace, commit.Sha);
+            else OpenWeb(commit.Url);
         }
-        else
-        {
-            var plain = Ui.Text(e.Detail, Ui.TextBrush, 12);
-            plain.FontFamily = Ui.CodeFont; plain.TextTrimming = TextTrimming.None; plain.TextWrapping = TextWrapping.Wrap;
-            headline = plain;
-        }
-        commit.Children.Add(headline);
-        if (e.Ref.Length > 0)
-        {
-            var id = Ui.Text("  " + e.Ref, Ui.Muted, 12); id.FontFamily = Ui.CodeFont;
-            commit.Children.Add(id);
-        }
-        var stack = new StackPanel { Spacing = 2 };
-        stack.Children.Add(line);
-        stack.Children.Add(commit);
-        if (e.Body.Length > 0)
-        {
-            var body = Ui.Text(e.Body, Ui.Muted, 12);
-            body.FontFamily = Ui.CodeFont; body.TextWrapping = TextWrapping.Wrap; body.TextTrimming = TextTrimming.None;
-            body.Name = "GitHubCommitBody"; body.IsVisible = false; body.Margin = new Thickness(36, 0, 0, 0);
-            var more = Ui.Button("…", () => body.IsVisible = !body.IsVisible);
-            more.Name = "GitHubCommitMore"; more.Margin = new Thickness(8, 0, 0, 0);
-            ToolTip.SetTip(more, "Show the rest of the commit message");
-            commit.Children.Add(more);
-            stack.Children.Add(body);
-        }
-        return stack;
+        catch (OperationCanceledException) { }
     }
 
     private static string Glyph(string kind) => kind switch
@@ -437,7 +422,7 @@ internal sealed class GitHubTab : Border
         "closed" => GitHubIcons.CheckboxCircle,
         "reopened" => GitHubIcons.RecordCircle,
         "labeled" or "unlabeled" => GitHubIcons.PriceTag,
-        "referenced" or "commit-ref" or "connected" or "disconnected" or "duplicate" => GitHubIcons.Link,
+        "referenced" or "connected" or "disconnected" or "duplicate" => GitHubIcons.Link,
         _ => GitHubIcons.CheckboxBlankCircle
     };
 

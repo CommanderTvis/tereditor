@@ -32,6 +32,7 @@ public sealed class GitHubHost : PluginHostModule
             await browser.InfoAsync(await Directory(p.WorkspaceId, ct), Math.Clamp(context.Settings<GitHubSettings>().PollSeconds, 15, 600), ct));
         context.Method(GitHubContract.Cache, async (p, _, _) => new GitHubCacheSize(p.Clear ? await browser.ClearCacheAsync() : await browser.CacheSizeAsync()));
         context.Method(GitHubContract.Avatar, async (p, _, ct) => new GitHubAvatarData(await browser.AvatarAsync(p.Url, ct)));
+        context.Method(GitHubContract.HasCommit, async (p, _, ct) => await browser.HasCommitAsync(await Directory(p.WorkspaceId, ct), p.Sha, ct));
         return ValueTask.FromResult<PluginDisposer?>(null);
     }
 }
