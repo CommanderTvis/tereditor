@@ -2,14 +2,22 @@ using System.Reflection;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.ClaudeCode;
+using Tereditor.Plugins.ClaudeCode.UI;
+using Tereditor.Plugins.Codex;
+using Tereditor.Plugins.Codex.UI;
 using Tereditor.Plugins.Omp;
 using Tereditor.Plugins.Omp.UI;
 using Tereditor.Plugins.Pi;
@@ -128,6 +136,134 @@ internal static class AgentUiChecks
             Require(host.Asked.Count(method => method == install) == 1 && host.Asked.All(method => method == status || method == install), prefix + ": a click on Download asks for the download once.");
         }
         finally { window.Close(); }
+    }
+
+    // Every agent settings page with an effort, reasoning or thinking level shows it with the one shared drop-down list: the same
+    // label, box and description, the agent's own levels, a saved value the list lacks kept, keyboard choice saved once through the
+    // host and a broadcast saving nothing. With a checks root kept, the pages are captured in light and dark, closed and open.
+    internal static void EffortPickers()
+    {
+        var claude = new Fake<ClaudeCodeSettings>(new(), new object());
+        var codex = new Fake<CodexSettings>(new(), new object());
+        var pi = new Fake<PiSettings>(new(), new PiStatus(true, "pi"));
+        PiStatus? piStatus = null;
+        var pages = new (string Agent, Control Page, Func<string> Saved, Func<int> Saves, Action<string> Broadcast, string[] Levels)[]
+        {
+            ("Claude Code", new ClaudeCodeSettingsSection(claude.Context), () => claude.Settings.Effort, () => claude.Saved,
+                level => claude.Change(claude.Settings with { Effort = level }), ["", .. ClaudeValues.EffortLevels]),
+            ("Codex", new CodexSettingsView(codex.Context), () => codex.Settings.Effort, () => codex.Saved,
+                level => codex.Change(codex.Settings with { Effort = level }), ["", .. CodexConfigDocs.EnumValues("model_reasoning_effort") ?? []]),
+            ("Pi", new PiSettingsView(pi.Context, () => piStatus, read => piStatus = read), () => pi.Settings.Thinking, () => pi.Saved,
+                level => pi.Change(pi.Settings with { Thinking = level }), ["", .. PiSources.ThinkingLevels.Select(level => level.Id)])
+        };
+        Require(pages[1].Levels.Length > 1, "Codex's docs list its reasoning levels.");
+        var shown = new List<(EffortPicker Picker, Window Window)>();
+        try
+        {
+            foreach (var (agent, page, saved, saves, broadcast, levels) in pages)
+            {
+                var window = new Window { Width = 600, Height = 1600, Content = new ScrollViewer { Content = page } };
+                window.Show();
+                void Pump()
+                {
+                    for (var pass = 0; pass < 3; pass++) Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                }
+                Pump();
+                var pickers = page.GetVisualDescendants().OfType<EffortPicker>().ToList();
+                Require(pickers.Count == 1, $"{agent}: the level is one shared effort picker, found {pickers.Count}.");
+                var picker = pickers[0];
+                shown.Add((picker, window));
+                Require(!page.GetVisualDescendants().OfType<OptionCards>().Any(cards => cards.Options.Any(option => levels.Skip(1).Contains(option.Id))),
+                    $"{agent}: no cards offer the levels.");
+                Require(picker.Levels.Select(level => level.Id).SequenceEqual(levels), $"{agent}: the list keeps the agent's own levels: {string.Join(",", picker.Levels.Select(level => level.Id))}.");
+                Require(picker.Levels[0] is { Id: "", Label: "Default", Description.Length: > 0 }, $"{agent}: the agent's own default comes first and says what it does.");
+                Require(picker.SelectedId == "" && picker.Box.SelectedItem is ComboBoxItem { Tag: "" }, $"{agent}: a fresh profile shows the default.");
+                Require(picker.Box.Items.OfType<ComboBoxItem>().All(item => item.Content is string), $"{agent}: each item is one line of text.");
+                var children = picker.Children.ToList();
+                Require(children.Count == 4 && children[0] is TextBlock && ReferenceEquals(children[1], picker.Box) && children[2] is TextBlock && children[3] is TextBlock,
+                    $"{agent}: label, box, the level's description, then the page's note.");
+                var description = (TextBlock)children[2];
+                Require(description.IsVisible && description.Text == picker.Levels[0].Description, $"{agent}: the default's description shows under the box.");
+                Require(saves() == 0, $"{agent}: showing the page saves nothing.");
+
+                // Keyboard: the focused box takes Down and the host gets one save with the next level.
+                picker.Box.Focus();
+                picker.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Down });
+                Pump();
+                Require(saves() == 1 && saved() == levels[1], $"{agent}: Down picks the next level and saves it once: {saves()} saves, '{saved()}'.");
+                Require(description.IsVisible == !string.IsNullOrEmpty(picker.Levels[1].Description) && description.Text == picker.Levels[1].Description,
+                    $"{agent}: the description follows the selected level.");
+
+                // A broadcast from the host shows the level and saves nothing, also for a value this list does not have.
+                broadcast(levels[^1]);
+                Pump();
+                Require(saves() == 1 && picker.SelectedId == levels[^1] && Equals((picker.Box.SelectedItem as ComboBoxItem)?.Tag, levels[^1]), $"{agent}: a broadcast shows the level and saves nothing.");
+                broadcast("turbo");
+                Pump();
+                Require(saves() == 1 && picker.Levels[^1] is { Id: "turbo", Description: { } kept } && kept.StartsWith("Set earlier.", StringComparison.Ordinal) &&
+                    Equals((picker.Box.SelectedItem as ComboBoxItem)?.Tag, "turbo"), $"{agent}: a saved level the list lacks keeps an item of its own.");
+                broadcast("");
+                Pump();
+                Require(saves() == 1 && picker.SelectedId == "" && picker.Levels.Select(level => level.Id).SequenceEqual(levels),
+                    $"{agent}: back to the default without a save, and the extra item is gone.");
+            }
+
+            // The same look on every page: label type, box size and place, description type.
+            TextBlock Label(EffortPicker picker) => (TextBlock)picker.Children[0];
+            var first = shown[0].Picker;
+            foreach (var (picker, _) in shown)
+            {
+                var label = Label(picker);
+                var note = (TextBlock)picker.Children[3];
+                Require(label.FontSize == 13 && label.FontWeight == FontWeight.Normal && ReferenceEquals(label.Foreground, Ui.TextBrush), $"{picker.Label}: the label is body text: {label.FontSize} {label.FontWeight}.");
+                Require(note.FontSize == 12 && ReferenceEquals(note.Foreground, Ui.Muted) && note.IsVisible, $"{picker.Label}: the note is muted detail text.");
+                Require(Math.Abs(picker.Box.Bounds.Width - first.Box.Bounds.Width) < 0.5 && Math.Abs(picker.Box.Bounds.Height - first.Box.Bounds.Height) < 0.5 && picker.Box.Bounds.Width > 500,
+                    $"{picker.Label}: the box fills the page as on the others: {picker.Box.Bounds} versus {first.Box.Bounds}.");
+                Require(Math.Abs(picker.Box.Bounds.Y - first.Box.Bounds.Y) < 0.5, $"{picker.Label}: the box sits under its label as on the others.");
+            }
+
+            if (Environment.GetEnvironmentVariable("TEREDITOR_CHECKS_KEEP") == "1") Capture(shown);
+        }
+        finally
+        {
+            foreach (var (_, window) in shown) window.Close();
+        }
+        Console.WriteLine("PASS agent effort pickers: Claude Code, Codex and Pi share one drop-down for the level");
+    }
+
+    // Light and dark, the list closed and open, into the checks root's artifacts, for a person to look at.
+    private static void Capture(List<(EffortPicker Picker, Window Window)> shown)
+    {
+        var original = Ui.Theme;
+        var application = Application.Current!;
+        var variant = application.RequestedThemeVariant;
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                application.RequestedThemeVariant = theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
+                foreach (var (picker, window) in shown)
+                {
+                    window.Background = Ui.Surface;
+                    var name = picker.BoxName + "-" + theme;
+                    picker.BringIntoView();
+                    Dispatcher.UIThread.RunJobs();
+                    using (var closed = window.CaptureRenderedFrame()) closed?.Save(CheckRoot.Artifact("effort-pickers", name + ".png"), PngBitmapEncoderOptions.Default);
+                    picker.Box.IsDropDownOpen = true;
+                    Dispatcher.UIThread.RunJobs();
+                    using (var open = window.CaptureRenderedFrame()) open?.Save(CheckRoot.Artifact("effort-pickers", name + "-open.png"), PngBitmapEncoderOptions.Default);
+                    picker.Box.IsDropDownOpen = false;
+                    Dispatcher.UIThread.RunJobs();
+                }
+            }
+        }
+        finally
+        {
+            Ui.Apply(original);
+            application.RequestedThemeVariant = variant;
+        }
     }
 
     // Pi's pane reads again on its reload button, which shares the first row with the title and the badge.

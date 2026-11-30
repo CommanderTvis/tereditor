@@ -159,7 +159,7 @@ internal static partial class CiCoverageChecks
         ["--pane-retention"] = Cases("StartupChecks"),
         ["--pdf-preview"] = Cases("PdfPreviewChecks-Run"),
         ["--persisted-json"] = Cases("persisted-json"),
-        ["--pi"] = Cases("pi", "pi-pane"),
+        ["--pi"] = Cases("pi", "pi-pane", "agent-effort-pickers"),
         ["--plugin-channel"] = Cases("plugin-channel"),
         ["--plugin-crossing"] = Cases("plugin-crossing"),
         ["--plugin-isolated-ui"] = Cases("plugin-isolated-ui"),
