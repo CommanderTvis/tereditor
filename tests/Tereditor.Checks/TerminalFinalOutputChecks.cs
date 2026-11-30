@@ -36,7 +36,8 @@ internal static partial class TerminalHostChecks
             try
             {
                 // Hold the pump only once the shell is idle at its prompt, so the command runs while the pump is stopped.
-                await screen.WaitFor("$", "final output");
+                // sh's default prompt is "$ ", or "# " for root.
+                await screen.WaitFor(Environment.UserName == "root" ? "#" : "$", "final output");
                 Volatile.Write(ref armed, true);
                 await idle.Task.WaitAsync(TimeSpan.FromSeconds(10));
                 await screen.Run("echo $$ > final.pid; printf 'FINAL_%s\\n' OUTPUT; exit 7");

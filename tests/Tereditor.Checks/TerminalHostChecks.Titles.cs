@@ -53,6 +53,9 @@ internal static partial class TerminalHostChecks
         var id = mode + "-osc-title";
         await using var session = await terminals.AttachAsync(new(id, workspace, "client", 100, 30) { TabKey = terminal.TabKey });
         var screen = new Screen(session);
+        // A user's prompt may set the title on every prompt (Ubuntu's default .bashrc does in xterm terminals); this
+        // check's titles must be the last a program wrote, so the prompt is a plain one.
+        await screen.Run("PS1='$ '");
         await screen.Run("printf '\\033]2;Building\\007'; printf '\\033]0;Build logs\\007'; printf 'TITLED_%s\\n' DONE");
         await screen.WaitFor("TITLED_DONE", mode);
         await Until(async () => await Title() is { Title: "Build logs", Source: TerminalTitleSource.Program }, $"{mode}: the program's OSC title must reach the client");
