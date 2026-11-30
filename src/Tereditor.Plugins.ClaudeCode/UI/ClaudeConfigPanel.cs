@@ -876,7 +876,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         var claudePrompt = breakdown?.Categories.FirstOrDefault(category => category.Name == "System prompt")?.Tokens is { } systemTokens
             ? systemTokens - (appendedRow is not null ? appended ?? 0 : 0) : (long?)null;
         rowDenials = ClaudeDenials.From(snapshot);
-        var baseline = breakdown is null ? [] : BaselineRows(breakdown, claudePrompt, rowDenials, KnownSkills(snapshot), KnownServers(snapshot));
+        var baseline = breakdown is null ? [] : ContextRows(breakdown, claudePrompt, snapshot, reached);
         var total = new DockPanel { Name = "ClaudeContextTotal", Margin = new Thickness(8, 4) };
         var sum = memoryTokens.Values.Sum() + (appendedRow is not null ? appended ?? 0 : 0) + baseline.Sum(row => row.Tokens);
         var amount = measured is null ? Unmeasured() : Measure(sum, Ui.TextBrush, " in new session");
@@ -970,8 +970,12 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
                 .Select(part => new ClaudeContextItem(part.Name, $"Plugin ({part.Name[..part.Name.IndexOf(':')]})", 0))));
 
     /// <summary>The MCP servers the snapshot declares, and those <c>claude mcp list</c> reached.</summary>
-    internal IEnumerable<string> KnownServers(ClaudeConfigSnapshot? snapshot) =>
+    internal static IEnumerable<string> KnownServers(ClaudeConfigSnapshot? snapshot, IEnumerable<ClaudeCapability> reached) =>
         (snapshot?.Capabilities ?? []).Concat(reached).Where(item => item.Kind == ClaudeCapabilityKind.Mcp).Select(item => item.Name);
+
+    /// <summary>The table's baseline rows as the pane draws them: <c>/context</c>'s, with what the snapshot's settings deny kept listed.</summary>
+    internal static List<BaselineEntry> ContextRows(ClaudeContextBreakdown breakdown, long? claudePrompt, ClaudeConfigSnapshot? snapshot, IEnumerable<ClaudeCapability> reached) =>
+        BaselineRows(breakdown, claudePrompt, ClaudeDenials.From(snapshot), KnownSkills(snapshot), KnownServers(snapshot, reached));
 
     // Under a rule's path: its subfolder, then which files load it or why it does not load as written.
     private static TextBlock? RuleLine(ClaudeContextLayer layer)

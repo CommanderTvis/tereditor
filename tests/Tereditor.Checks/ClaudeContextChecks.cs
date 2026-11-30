@@ -695,6 +695,17 @@ internal static class ClaudeContextChecks
             ClaudeDenials.ToolRuleMatches("mcp__docs", "mcp__docs__read") && !ClaudeDenials.ToolRuleMatches("mcp__doc", "mcp__docs__read"),
             "A server rule covers the server's every tool; a tool rule covers only its tool.");
 
+        // The pane's own rows read the snapshot: its denials, its skill files and the servers it declares or reached.
+        var snapshot = new ClaudeConfigSnapshot("w", "/p", [], [], [new(ClaudeCapabilityKind.Mcp, "docs", new(ClaudeConfigScope.Project, "/p/.mcp.json"), true)], [], [], [])
+        {
+            Denials = [new(ClaudeDenialKind.SkillOverride, "beta", At(ClaudeConfigScope.Project, "skillOverrides", "beta")) { Value = "off" }, .. mcpDenials.All],
+            Skills = [new("beta-named", "beta", ClaudeConfigScope.Project, "/p/.claude/skills/beta/SKILL.md")]
+        };
+        var drawn = All(ClaudeConfigPanel.ContextRows(noMcp, 1_300, snapshot, [new(ClaudeCapabilityKind.Mcp, "reached", new(ClaudeConfigScope.User), true)])).ToList();
+        Require(drawn.Any(row => row is { Key: "skills/beta-named", Absent: true, Tip: "Project" }) && drawn.Any(row => row is { Key: "mcp-tools/docs", Absent: true }) &&
+            !drawn.Any(row => row.Key == "mcp-tools/reached"),
+            "The pane's rows keep the snapshot's denied skill (by its listed name) and server; a server that is only missing is not drawn. Got: " + string.Join(", ", drawn.Select(row => row.Key)));
+
         // Drawn: the absent row reads Denied, struck through, with the entry in its tooltip.
         var line = ClaudeConfigPanel.BaselineLine(dataviz!, 0, false, true, ClaudeConfigPanel.DeniedTip(dataviz!, overridden));
         var label = line.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "ClaudeContextDenied");
