@@ -210,7 +210,7 @@ internal static class PluginParts
     private static void Skill(Context context, List<ClaudePluginPart> parts, string folder) =>
         AddMarkdown(context, parts, ClaudePluginPartKind.Skill, folder == context.Root ? context.Plugin : Path.GetFileName(folder), Path.Combine(folder, "SKILL.md"), true);
 
-    private static IEnumerable<string> MarkdownIn(string path, bool recurse, int depth = 0)
+    internal static IEnumerable<string> MarkdownIn(string path, bool recurse, int depth = 0)
     {
         if (File.Exists(path)) { if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) yield return path; yield break; }
         foreach (var file in Children(path, false))

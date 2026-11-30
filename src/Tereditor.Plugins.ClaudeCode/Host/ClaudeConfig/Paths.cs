@@ -129,6 +129,9 @@ internal static partial class ClaudePaths
     public static IReadOnlyList<ScopedPath> AgentDirectories(string root) =>
         [new(ClaudeConfigScope.User, Path.Combine(ClaudeHome(), "agents")), new(ClaudeConfigScope.Project, Path.Combine(root, ".claude", "agents"))];
 
+    public static IReadOnlyList<ScopedPath> CommandDirectories(string root) =>
+        [new(ClaudeConfigScope.User, Path.Combine(ClaudeHome(), "commands")), new(ClaudeConfigScope.Project, Path.Combine(root, ".claude", "commands"))];
+
     [GeneratedRegex("[^a-zA-Z0-9]")]
     private static partial Regex NotAlphanumeric();
 

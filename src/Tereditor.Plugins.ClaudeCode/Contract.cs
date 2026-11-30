@@ -125,7 +125,28 @@ public sealed record ClaudeConfigSnapshot(
     IReadOnlyList<ClaudeConfigProblem> Problems,
     IReadOnlyList<ClaudeInspectedFile> Inspected,
     // Every key Claude Code documents, so a key can be added without already appearing in a file.
-    IReadOnlyList<string> KnownSettingKeys);
+    IReadOnlyList<string> KnownSettingKeys)
+{
+    /// <summary>Every settings entry that turns a tool, skill or MCP server off, in each file that holds one.</summary>
+    public IReadOnlyList<ClaudeDenial> Denials { get; init; } = [];
+    /// <summary>The user's and the project's skill and command files, which <c>/context</c> leaves out once they are off.</summary>
+    public IReadOnlyList<ClaudeSkillFile> Skills { get; init; } = [];
+}
+
+/// <summary>A <c>permissions.deny</c> rule, a <c>skillOverrides</c> value or an entry of one of the three MCP server lists.</summary>
+public enum ClaudeDenialKind { Rule, SkillOverride, DeniedMcpServer, DisabledMcpjsonServer, DisabledMcpServer }
+
+/// <summary>One entry that turns something off: the rule, skill key or server name as written, and the file that holds it.</summary>
+public sealed record ClaudeDenial(ClaudeDenialKind Kind, string Rule, ClaudeConfigOrigin Origin)
+{
+    /// <summary>For a skill override: its value, <c>off</c> or <c>user-invocable-only</c>.</summary>
+    public string? Value { get; init; }
+    /// <summary>The pane has no edit that removes this entry, so it only says where it is.</summary>
+    public bool ReadOnly { get; init; }
+}
+
+/// <summary>A skill or command file under the name <c>/context</c> lists it by; <c>Key</c> is the name <c>skillOverrides</c> uses.</summary>
+public sealed record ClaudeSkillFile(string Name, string Key, ClaudeConfigScope Scope, string Path);
 
 /// <summary>The rules in folders below <paramref name="Root"/>, and why some may be missing.</summary>
 public sealed record ClaudeNestedRules(string Root, IReadOnlyList<ClaudeContextLayer> Rules, IReadOnlyList<ClaudeConfigProblem> Problems);

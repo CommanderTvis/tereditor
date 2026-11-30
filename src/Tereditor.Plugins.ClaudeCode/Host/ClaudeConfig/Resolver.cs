@@ -90,12 +90,64 @@ internal static partial class ClaudeResolver
         return denied is not null || !fromProjectFile ? denied : SwitchedOffBy(documents, "disabledMcpjsonServers", name);
     }
 
+    // The highest file that names the skill wins, so an "on" there undoes an "off" below it.
     private static ClaudeConfigOrigin? SkillOverride(IReadOnlyList<ScopedDocument> documents, string name)
     {
         foreach (var document in documents)
-            if (document.Data["skillOverrides"] is JsonObject overrides && Json.String(overrides[name]) == "off")
-                return document.Origin with { KeyPath = ["skillOverrides", name] };
+            if (document.Data["skillOverrides"] is JsonObject overrides && overrides.ContainsKey(name))
+                return Json.String(overrides[name]) == "off" ? document.Origin with { KeyPath = ["skillOverrides", name] } : null;
         return null;
+    }
+
+    private static List<ClaudeDenial> CollectDenials(string root, IReadOnlyList<ScopedDocument> documents)
+    {
+        var denials = new List<ClaudeDenial>();
+        var overridden = new HashSet<string>(StringComparer.Ordinal);
+        // In the home folder one file is both the project's and the user's: it counts once, as the user's.
+        foreach (var document in documents.Reverse().DistinctBy(document => Path.GetFullPath(document.Origin.Path!)).Reverse())
+        {
+            ClaudeConfigOrigin At(params string[] key) => document.Origin with { KeyPath = key };
+            if (document.Data["permissions"] is JsonObject permissions)
+                denials.AddRange(Json.StringList(permissions["deny"]).Select(rule => new ClaudeDenial(ClaudeDenialKind.Rule, rule, At("permissions", "deny"))));
+            if (document.Data["skillOverrides"] is JsonObject overrides)
+                foreach (var (name, node) in overrides)
+                    if (overridden.Add(name) && Json.String(node) is "off" or "user-invocable-only")
+                        denials.Add(new(ClaudeDenialKind.SkillOverride, name, At("skillOverrides", name)) { Value = Json.String(node) });
+            // Claude Code writes {"serverName": …}; the pane's own switch writes and removes plain names.
+            foreach (var entry in document.Data["deniedMcpServers"] as JsonArray ?? [])
+                if (Json.String(entry) is { } plain) denials.Add(new(ClaudeDenialKind.DeniedMcpServer, plain, At("deniedMcpServers")));
+                else if (entry is JsonObject record && Json.String(record["serverName"]) is { } named)
+                    denials.Add(new(ClaudeDenialKind.DeniedMcpServer, named, At("deniedMcpServers")) { ReadOnly = true });
+            denials.AddRange(Json.StringList(document.Data["disabledMcpjsonServers"])
+                .Select(name => new ClaudeDenial(ClaudeDenialKind.DisabledMcpjsonServer, name, At("disabledMcpjsonServers")) { ReadOnly = true }));
+        }
+        // What /mcp turns off for this project.
+        var statePath = ClaudePaths.ClaudeStatePath();
+        if (Json.ReadObject(statePath)?["projects"] is JsonObject projects && projects[root] is JsonObject project)
+            denials.AddRange(Json.StringList(project["disabledMcpServers"]).Select(name => new ClaudeDenial(ClaudeDenialKind.DisabledMcpServer, name,
+                new(ClaudeConfigScope.Local, statePath) { KeyPath = ["projects", root, "disabledMcpServers"] }) { ReadOnly = true }));
+        return denials;
+    }
+
+    // A skill is listed by its frontmatter name and overridden by its folder; a command by its path, folders joined with ":".
+    private static List<ClaudeSkillFile> CollectSkillFiles(string root)
+    {
+        var files = new List<ClaudeSkillFile>();
+        foreach (var directory in ClaudePaths.SkillDirectories(root))
+            foreach (var folder in ListDirectories(directory.Path))
+            {
+                var file = Path.Combine(directory.Path, folder, "SKILL.md");
+                if (!File.Exists(file)) continue;
+                var name = PluginParts.Frontmatter(file).Name?.Trim();
+                files.Add(new(string.IsNullOrEmpty(name) ? folder : name, folder, directory.Scope, file));
+            }
+        foreach (var directory in ClaudePaths.CommandDirectories(root))
+            foreach (var file in PluginParts.MarkdownIn(directory.Path, true))
+            {
+                var name = Path.GetRelativePath(directory.Path, file)[..^3].Replace(Path.DirectorySeparatorChar, ':');
+                files.Add(new(name, name, directory.Scope, file));
+            }
+        return files;
     }
 
     private static ClaudeCapability WithState(ClaudeCapability capability, ClaudeConfigOrigin? disabledBy) =>
@@ -233,6 +285,7 @@ internal static partial class ClaudeResolver
         void Add(string? path) { if (path is not null && !allowed.Contains(path)) allowed.Add(path); }
         foreach (var entry in snapshot.Inspected) Add(entry.Path);
         foreach (var layer in snapshot.Context) Add(layer.Path);
+        foreach (var skill in snapshot.Skills) Add(skill.Path);
         foreach (var capability in snapshot.Capabilities)
         {
             Add(capability.Origin.Path);
@@ -298,6 +351,7 @@ internal static partial class ClaudeResolver
             [.. CollectCapabilities(root, documents), .. CollectPlugins(root, documents), .. CollectMarketplaces(documents), .. CollectHooks(documents)],
             problems,
             inspected,
-            ClaudeSettingsReference.Keys);
+            ClaudeSettingsReference.Keys)
+        { Denials = CollectDenials(root, documents), Skills = CollectSkillFiles(root) };
     }
 }
