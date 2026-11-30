@@ -144,6 +144,7 @@ program comes from the writer omp now shares ([Pi spec](src/Tereditor.Plugins.Pi
 tab's Pi offers only Chat and says why. Checked on Linux x64 with the native Ghostty library not built (Zig cannot fetch through
 this VM's proxy): Release build, format, `--pi`, `--omp`, `--claude-code`, `--agent-launches`, `--conformance`, `--spelling`.
 Not verified: macOS (a system `pi` under node may not mark its tab), Windows, the running app, a real Pi.
+
 ## 2026-11-29 — Memory limits show the real number
 
 Settings › Processes names the automatic limits in the host's numbers ("Automatic: 8 GB (a third of 24 GB)", the 4 and
@@ -164,6 +165,7 @@ Verified on Linux: Release build, format, focused cases looped under CPU load, t
 fixed on another branch). Open: `WebSocketRpc` aborts its sockets as its listener stops, so a remote call that stops
 that listener (turning Tailscale off) can lose its reply and hang the client; tailscale shows it under heavy load.
 lsp-settings and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
+
 ## 2026-11-29 — Air Context says when the JetBrains sign-in expired
 
 An expired or refused sign-in (401, "Token is expired", failed auth refresh) now ends as "Your JetBrains sign-in has expired.
@@ -171,18 +173,29 @@ Sign in again" in Settings, the pane and the tool replies, instead of "did not r
 bounded, redacted excerpt. New fixture scenarios in the `--context` native-command case. The real CLI's stdout and exit code in
 that state were not observed (spec). Linux sandbox: the native Ghostty library could not be fetched, so it was stubbed for the
 build. Not verified: macOS, the running app.
+
 ## 2026-11-29 — No leftover check processes
 
 A killed check run no longer leaves `Tereditor.Checks --tree-fixture` and other fixtures running for days: a sentinel kills
 the run's survivors, fixtures end with their parent or after a hard bound, and a whole run fails on survivors
 ([spec](tests/Tereditor.Checks/SPEC.md)). Checked on Linux only; macOS (`ps` flags, `lstart`) is untested.
+
 ## 2026-11-30 — Zig packages without Zig's fetch, mise.lock stays put
 - Zig's own HTTP client is reset through some proxies (cloud sessions; curl and .NET work), github.com and deps.files.ghostty.org alike. `RestoreZigDeps(zig)` now restores every package from the pinned mirror, else downloads the upstream URL and has Zig import it (loopback server). `zig-deps.lock` lists all five packages the linux-x64 and WASM builds fetch; its asset `zig-deps-2f15f73764c3` is not published yet (the fallback covers that).
 - `scripts/mise` runs locked (project scope). Cause of the Linux lock noise: Merman is macOS-only but its URL applies to every platform, and a Zig install adds `provenance`. The lock now has Merman's eight platforms; `--mise-lock` fails on an incomplete lock.
 - Checked on Linux: cold-cache linux-x64 VT build via fallback and via the local archive, cold-cache browser build, `--zig-deps`, `--mise-lock`, `--conformance`, format. Not checked: macOS view, Windows, Android, and the archive on those hosts' package sets (they fall back to upstream).
+
 ## 2026-11-29 — Agent effort levels share one drop-down
 
 Settings › Claude Code and Codex (Default effort) and Pi (Thinking level, formerly cards) use one `EffortPicker`
 from Agent.UI: label, full-width list, the level's description under it, then the page's note. omp and ACP have
 no level setting. Gate case `agent-effort-pickers` (also in `--pi`) checks all three pages; with
 `TEREDITOR_CHECKS_KEEP=1` it captures them in light and dark. Not verified: macOS and the running app.
+
+## 2026-11-29 — Chat chips per agent
+
+The chip gear under a chat's input lists only the chips that agent's chats can show (`ChatAgent.Chips`), and each agent
+keeps its own hidden set in its plugin's settings in host state (ACP: one per configured agent); table and rules in the
+[Chat spec](src/Tereditor.Plugins.Chat/SPEC.md). The old client-local `chat-composer` field is gone, with no migration.
+New mode `--chat-chips` (gate case `chat-chips`). Checked on Linux x64 in a cloud job: build, format, the chat, agent
+and plugin modes, browser build, full suite. Not verified: macOS, Windows, the running app.
