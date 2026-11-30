@@ -332,3 +332,11 @@ A link whose label changed now marks the removed and added words inside one link
 link removed and the new one added; angle-bracket autolinks render. Rules in the
 [UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md). Checked: `--markdown-link-diffs` (fails without the fix), the
 Markdown and documents modes, `--drawn-rendering`. Not verified: macOS rendering; a changed reference definition is not marked.
+
+## 2026-11-30 — A stopping listener drains in-flight replies
+
+A remote "turn Tailscale off" lost its reply because the plugin's teardown stopped the same listener and `WebSocketRpc`
+aborted every socket at once. Each connection now drains first (`RpcPeer.Drain`, at most two seconds): open unary calls
+finish and their replies are sent, new calls are refused, streams send nothing more. The `reconnect` check forces the bad
+order and fails without the fix. The Tailscale check's `BesideAnotherListener` also waited only for Disabled, not for
+pairing's listener to stop (1 of 10 runs under load). Not verified: macOS and Windows.
