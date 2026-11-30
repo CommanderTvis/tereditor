@@ -25,6 +25,13 @@ public sealed partial class DockSurface
     private bool slideHeld;
     private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(260);
     private readonly PageSlide pageSlide = new(SlideTime);
+    private static readonly System.Diagnostics.Stopwatch Uptime = System.Diagnostics.Stopwatch.StartNew();
+
+    /// <summary>The time a running page slide has reached: the wall clock, read once per frame.</summary>
+    internal static TimeSpan WallClock() => Uptime.Elapsed;
+
+    /// <summary>What page slides, here and in phone panes, read their time from; checks give them one that moves a frame at a time.</summary>
+    internal Func<TimeSpan> SlideClock { get; set; } = WallClock;
     private readonly Dictionary<string, Border[]> pageBodies = [];
     private readonly Dictionary<int, IInputElement> pageFocus = [];
 
@@ -140,11 +147,12 @@ public sealed partial class DockSurface
         var from = slideProgress;
         var to = complete ? 1.0 : 0;
         var time = SlideTime * Math.Max(0.4, Math.Abs(to - from));
-        var started = System.Diagnostics.Stopwatch.StartNew();
+        var clock = SlideClock;
+        var started = clock();
         void Step(TimeSpan _)
         {
             if (run != slideRun || slide is not { } pages) return;
-            var elapsed = Math.Min(1, started.Elapsed / time);
+            var elapsed = Math.Min(1, (clock() - started) / time);
             if (elapsed < 1 && TopLevel.GetTopLevel(this) is { } top)
             {
                 slideProgress = from + (to - from) * (1 - Math.Pow(1 - elapsed, 3));

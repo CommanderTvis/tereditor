@@ -18,6 +18,9 @@ public sealed partial class PhonePaneView : UserControl
 {
     private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(260);
     private readonly PageSlide pageSlide = new(SlideTime);
+
+    /// <summary>What a member slide reads its time from: the surface's slide clock.</summary>
+    internal Func<TimeSpan> Clock { get; set; } = DockSurface.WallClock;
     private readonly StackPanel chips;
     private readonly Panel hosts;
     private readonly Func<DockTab, Control> content;
@@ -182,11 +185,12 @@ public sealed partial class PhonePaneView : UserControl
         var from = progress;
         var to = complete ? 1.0 : 0;
         var time = SlideTime * Math.Max(0.4, Math.Abs(to - from));
-        var started = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Clock;
+        var started = clock();
         void Step(TimeSpan _)
         {
             if (mine != run || slide is null) return;
-            var elapsed = Math.Min(1, started.Elapsed / time);
+            var elapsed = Math.Min(1, (clock() - started) / time);
             if (elapsed < 1 && hosts.Bounds.Width > 0 && TopLevel.GetTopLevel(this) is { } top)
             {
                 progress = from + (to - from) * (1 - Math.Pow(1 - elapsed, 3));

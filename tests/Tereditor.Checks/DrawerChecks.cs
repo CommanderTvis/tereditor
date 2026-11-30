@@ -34,6 +34,16 @@ internal static class DrawerChecks
         Require(done(), message);
     }
 
+    // A slide reads its time once per animation frame. Here each read is one display frame (16 ms) after the last,
+    // however long the machine takes, so a slide always takes the same number of frames. Frames are not one per tick
+    // a check forces: after a stall the dispatcher runs the frames it missed back to back. So a check that follows a
+    // slide frame by frame does it in <paramref name="frame"/>, which runs as each frame reads the time.
+    private static void DriveSlidesByFrame(Tereditor.UI.Docking.DockSurface surface, Action? frame = null)
+    {
+        var frames = 0;
+        surface.SlideClock = () => { frame?.Invoke(); return TimeSpan.FromMilliseconds(16 * frames++); };
+    }
+
     private static T Named<T>(ILogical scope, string name) where T : Control =>
         scope.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
 
@@ -362,6 +372,8 @@ internal static class DrawerChecks
         Pump(() => window.WorkspaceMounted && window.Layout.Tools.Any(tool => tool.Id == DockState.ReviewTool), "The compact Git workspace did not mount.");
         var layout = window.Layout;
         var surface = Named<Tereditor.UI.Docking.DockSurface>(window, "WorkspaceWorkbench");
+        Action? slideFrame = null;
+        DriveSlidesByFrame(surface, () => slideFrame?.Invoke());
         var center = Named<Border>(window, "CenterRegion");
         Border Region(string region) => Named<Border>(window, "AuxiliaryRegion_" + region);
         Border Host(int page) => page < 0 ? Region("left") : page > 0 ? Region("right") : center;
@@ -417,8 +429,11 @@ internal static class DrawerChecks
             "A held page must follow the finger, the page it leaves beside it.");
         var held = samples.Count;
         using (var wait = new CancellationTokenSource(400)) Dispatcher.UIThread.MainLoop(wait.Token);
+        // From the release on, every frame of the slide is sampled as it runs, even frames run back to back.
+        slideFrame = Sample;
         window.TouchEnd(touch, new(width * 0.6, y), RawInputModifiers.None);
-        for (var frame = 0; frame < 120 && surface.PageSliding; frame++) { Sample(); Frames(1); }
+        Settle("A page let go must finish its slide.");
+        slideFrame = null;
         var settling = samples.Skip(held).Where(sample => sample.Offset < -1).ToArray();
         Require(samples.Take(held).Select(sample => sample.Offset).Zip(samples.Skip(1).Take(held - 1).Select(sample => sample.Offset)).All(pair => pair.Second > pair.First),
             "Each move of a held finger must carry the page further in.");
@@ -485,6 +500,7 @@ internal static class DrawerChecks
         Pump(() => window.WorkspaceMounted && window.Layout.Tools.Any(tool => tool.Id == DockState.ReviewTool), "The compact Git workspace did not mount.");
         var layout = window.Layout;
         var surface = Named<Tereditor.UI.Docking.DockSurface>(window, "WorkspaceWorkbench");
+        DriveSlidesByFrame(surface);
         var group = layout.State.Center.Leaves().First();
         layout.NewTerminal(group);
         var first = layout.Selected(group)!.Id;

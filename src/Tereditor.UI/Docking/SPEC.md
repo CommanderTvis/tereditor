@@ -485,7 +485,10 @@ A compact workbench (`Workbench.Compact`, set by the Android client for phones a
   it: a transform changed in place left the pages unmoved on Android, so the slide showed only its end. The
   page on its way out of an unheld slide is not hit-testable, and a held drag stops gesture recognisers under
   the finger from taking the touch. A switch that interrupts a slide
-  turns it round when it goes back, and otherwise starts from the page most on screen.
+  turns it round when it goes back, and otherwise starts from the page most on screen. Page and member slides
+  read their time from the surface's `SlideClock` once per frame (the wall clock in the app). `--drawers` gives
+  them a clock that moves one 16 ms frame per read and samples each frame as it reads the time, because after a
+  stall the dispatcher runs missed frames back to back; so the check never depends on how fast the machine is.
   Settings is the page after Tools but a window of its own, so nothing is dragged: a sweep past Tools opens it
   when the finger lifts, and a sweep back over it closes it.
 - A tab group (pane) on the current page shows one member over the whole center under a strip of chips
