@@ -240,6 +240,10 @@ headless terminals). Not verified: macOS, the real file manager, the running app
 
 Claude Code, Pi and ACP chats share one session lifecycle ([spec](src/Tereditor.Plugins.Chat/SPEC.md#session-lifecycle)).
 Fixed: an agent left running or connected after close during start, two agents from a double open, pushes published
-under the session lock, a prompt to an ended Pi waiting 30 s, an old interrupt settling a new turn, and a plugin channel
-snapshot landing on newer pushes. Cases: gate `threading-races`. Checked: whitespace only. Not built
-or run.
+under the session lock, a prompt to an ended Pi waiting 30 s, an old interrupt settling a new turn, a plugin channel
+snapshot landing on newer pushes, and a Pi close hanging on a Pi that reads nothing. Gate cases `threading-races` and
+`chat-lifecycle`; each race case was PROVEN with its fix reverted. Checked on Linux x64 (cloud): build, format, the
+chat, Pi, ACP and plugin-ui modes, browser and Android builds, full suite (three shards; its nine failures fail
+the same way before this work: root user, no IPv6). Not checked: macOS, Windows, CI, the running app.
+Reviewed only: ACP double open and host-level open/close ordering (no host-level forced order); a Pi write blocked
+in the kernel still ignores cancellation.
