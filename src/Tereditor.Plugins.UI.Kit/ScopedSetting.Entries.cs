@@ -91,7 +91,8 @@ public static partial class ScopedSetting
 
     private static StackPanel List(JsonElement value, Func<string, string>? words, bool code, IBrush brush)
     {
-        var list = new StackPanel { Spacing = 1 };
+        // Maps in a list sit apart, so their pairs do not run together.
+        var list = new StackPanel { Spacing = value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Object) ? 6 : 1 };
         foreach (var item in value.EnumerateArray())
             list.Children.Add(item.ValueKind == JsonValueKind.Object
                 ? Pairs(item.EnumerateObject().Select(member => (member.Name, member.Value)), words, code, brush)
@@ -203,9 +204,11 @@ public static partial class ScopedSetting
         return cell;
     }
 
+    // A several-line value under its title, indented, with the override mark already after the title.
     private static Control Below(Control value)
     {
         value.Margin = new Thickness(12, 1, 0, 1);
+        value.VerticalAlignment = VerticalAlignment.Top;
         return value;
     }
 
@@ -278,8 +281,9 @@ public static partial class ScopedSetting
         heading.Margin = new Thickness(0, 0, 8, 0);
         head.Children.Add(heading);
         if (!entry.ValueBelow) head.Children.Add(ValueCell(namePrefix, entry));
+        else if (entry.OverrideTip is not null) head.Children.Add(OverrideMark(entry.OverrideTip, namePrefix + "OverrideMark"));
         row.Children.Add(head);
-        if (entry.ValueBelow) row.Children.Add(Below(ValueCell(namePrefix, entry)));
+        if (entry.ValueBelow) row.Children.Add(Below(entry.Value));
         if (entry.ShowKey) row.Children.Add(KeyLine(namePrefix, entry.Key));
         // What the key does, then its type and default: muted lines that wrap, and the row's accessible description.
         if (entry.Description is { Length: > 0 } description)
@@ -363,9 +367,10 @@ public static partial class ScopedSetting
             words.Children.Add(field);
         }
         if (!entry.ValueBelow) words.Children.Add(ValueCell(namePrefix, entry));
+        else if (entry.OverrideTip is not null) words.Children.Add(OverrideMark(entry.OverrideTip, namePrefix + "OverrideMark"));
         row.Children.Add(words);
         line.Children.Add(row);
-        if (entry.ValueBelow) line.Children.Add(Below(ValueCell(namePrefix, entry)));
+        if (entry.ValueBelow) line.Children.Add(Below(entry.Value));
         if (entry.ShowKey) line.Children.Add(KeyLine(namePrefix, entry.Key));
         if (entry.Description is { Length: > 0 } description && description != groupDescription)
         {
