@@ -41,7 +41,7 @@
     <!-- The toolbar: one 36px row whose controls share a 24px height and one vertical center. -->
     <Style Selector="Border.review-toolbar">
       <Setter Property="Height" Value="36" />
-      <Setter Property="Padding" Value="6,0,8,0" />
+      <Setter Property="Padding" Value="4,0,8,0" />
       <Setter Property="BorderThickness" Value="0,0,0,1" />
       <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.BorderBrush}" />
     </Style>
@@ -61,7 +61,7 @@
     <!-- A segmented control: a recessed track whose options all keep the same size and border, so the selected one only changes fill. -->
     <Style Selector="Border.review-segments">
       <Setter Property="Height" Value="24" />
-      <Setter Property="Padding" Value="1" />
+      <Setter Property="Padding" Value="0" />
       <Setter Property="CornerRadius" Value="5" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.ControlBorder}" />
@@ -69,9 +69,9 @@
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="ToggleButton.review-segment">
-      <Setter Property="Height" Value="20" />
+      <Setter Property="Height" Value="22" />
       <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Padding" Value="10,0" />
+      <Setter Property="Padding" Value="12,0" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="BorderThickness" Value="1" />
@@ -97,7 +97,7 @@
     <Style Selector="CheckBox.review-option">
       <Setter Property="MinHeight" Value="0" />
       <Setter Property="Height" Value="24" />
-      <Setter Property="Padding" Value="6,0,4,0" />
+      <Setter Property="Padding" Value="8,0,4,0" />
       <Setter Property="Margin" Value="2,0" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="VerticalAlignment" Value="Center" />
@@ -143,7 +143,7 @@
     <Style Selector="ListBox.review-outline-list ListBoxItem" x:DataType="local:ReviewOutlineItem">
       <Setter Property="Height" Value="26" />
       <Setter Property="MinHeight" Value="0" />
-      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Padding" Value="8,0" />
       <Setter Property="Margin" Value="0" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -158,11 +158,11 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <Border x:Name="ReviewToolbarFrame" Classes="review-toolbar">
       <Grid x:Name="ReviewToolbar" ColumnDefinitions="Auto,*,Auto,Auto">
-        <ToggleButton x:Name="ReviewOutlineToggle" Classes="review-icon" Margin="0,0,6,0"
+        <ToggleButton x:Name="ReviewOutlineToggle" Classes="review-icon" Margin="0,0,8,0"
                       AutomationProperties.Name="File list" ToolTip.Tip="Show file list" />
         <Grid x:Name="ReviewHeading" Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True">
           <TextBlock x:Name="ReviewScope" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          <StackPanel x:Name="ReviewCounts" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+          <StackPanel x:Name="ReviewCounts" Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="12,0,0,0" VerticalAlignment="Center">
             <TextBlock x:Name="ReviewSummary" FontSize="12" VerticalAlignment="Center" />
             <TextBlock x:Name="ReviewAdded" FontSize="12" VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Success}" />
             <TextBlock x:Name="ReviewRemoved" FontSize="12" VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Danger}" />
@@ -224,13 +224,13 @@
                  AutomationProperties.Name="Changed files">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:ReviewOutlineItem">
-              <Grid ColumnDefinitions="16,6,*,8,Auto">
+              <Grid ColumnDefinitions="16,4,*,8,Auto">
                 <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="11" FontWeight="SemiBold"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <DockPanel Grid.Column="2" VerticalAlignment="Center" Opacity="{Binding TextOpacity}" ClipToBounds="True">
                   <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontSize="12" Foreground="{x:Static rendering:Ui.TextBrush}"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding Directory}" FontSize="11" Margin="6,0,0,0" Foreground="{x:Static rendering:Ui.Hint}"
+                  <TextBlock Text="{Binding Directory}" FontSize="11" Margin="8,0,0,0" Foreground="{x:Static rendering:Ui.Hint}"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                 </DockPanel>
                 <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
