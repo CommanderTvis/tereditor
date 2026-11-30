@@ -812,6 +812,28 @@ internal static class PiChecks
         await Managed(root);
         Config(root);
         await Packages(root);
+        await TabLink();
+    }
+
+    // A browser tab's Pi runs in the page: the chat hands it the variables launch contributions set (Model providers names the key
+    // store there), and a command setting left from elsewhere does not cost it the contributions.
+    internal static async Task TabLink()
+    {
+        Require(PiChatHost.TakesContributions(false, "pi") && PiChatHost.TakesContributions(true, "/opt/own-pi") && !PiChatHost.TakesContributions(false, "/opt/own-pi"),
+            "Off a tab, only the plain pi and the pinned Pi take launch contributions.");
+        var previous = PiLinks.InTab;
+        IReadOnlyDictionary<string, string>? received = null;
+        PiLinks.InTab = (_, _, _, _, environment, _) => { received = environment; throw new InvalidOperationException("The check's tab has no Pi."); };
+        try
+        {
+            Require(PiChatHost.TakesContributions(false, "/opt/own-pi"), "A tab's Pi takes the launch contributions whatever the command setting says.");
+            var session = new PiChatSession("ws", "tab-chat", _ => { }, _ => { }, (_, _) => { });
+            var spawn = new PiSpawn("/opt/own-pi", "/workspace/project") { Environment = new Dictionary<string, string> { ["PI_TAB_PROVIDER_KEYS"] = "/home/web_user/.tereditor/providers/keys" } };
+            session.Begin(spawn);
+            await session.StartAsync(spawn);
+            Require(received is { } seen && seen.GetValueOrDefault("PI_TAB_PROVIDER_KEYS") == "/home/web_user/.tereditor/providers/keys", "The tab's Pi receives the contributed variables.");
+        }
+        finally { PiLinks.InTab = previous; }
     }
 
     // Every text row of the Context tab starts at its row title's left edge (the trust value on the right excepted), and the

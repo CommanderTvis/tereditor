@@ -153,6 +153,13 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
     /// </summary>
     internal static string? ManagedBlock(IReadOnlyList<AgentLaunchContribution> contributions) => PiLaunch.ManagedBlock(contributions);
 
+    /// <summary>
+    /// Whether a chat's launch takes the launch contributions. Like the other agents, a custom command is never rewritten: only the plain
+    /// <c>pi</c> and the pinned Pi are. A tab's Pi runs no command, so a command setting left from elsewhere does not cost it the saved keys.
+    /// </summary>
+    internal static bool TakesContributions(bool pinned, string command) =>
+        pinned || PiLinks.InTab is not null || Path.GetFileNameWithoutExtension(command) == "pi";
+
     /// <summary>The ids of the models the open chats' Pi listed, for the Settings model suggestions.</summary>
     internal IReadOnlyList<string> ReportedModels() =>
         [.. sessions.Values.Where(session => session.Active).SelectMany(session => session.Header.Models ?? []).Select(model => model.Id).Distinct()];
@@ -171,8 +178,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         // The pinned Pi runs on Bun and never falls back to the system one.
         var all = context.AgentLaunchContributions(PiManifest.Id);
         var pinned = settings.Source == PiSources.Managed && PiLinks.InTab is null ? managed : null;
-        // Like the other agents, a custom command is never rewritten: only the plain `pi` is wrapped or blocked by a launch contribution.
-        var contributions = pinned is not null || Path.GetFileNameWithoutExtension(command) == "pi" ? all : [];
+        var contributions = TakesContributions(pinned is not null, command) ? all : [];
         var replacing = contributions.FirstOrDefault(contribution => contribution.ReplacesExecutable && contribution.Wrapper.Count > 0)?.Wrapper ?? [];
         var spawn = new PiSpawn(command, cwd)
         {
