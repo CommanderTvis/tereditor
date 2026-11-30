@@ -310,3 +310,12 @@ The pinned Pi and the browser tab's Pi are `@earendil-works/*` 1.7.0, the latest
 change (install telemetry removed) touches nothing tereditor uses; RPC, `PI_CODING_AGENT_DIR` and the update variables
 are unchanged. Checked: a real download with Bun and a start in RPC mode with no key, and with a models file as Model
 providers writes it (helper key, network refused). Not verified: macOS, Windows, the running app.
+
+## 2026-11-29 — Threading build gates
+
+Blocking waits, `Thread.Sleep`, unscheduled `ContinueWith`/`StartNew` and `async void` outside event handlers fail every
+build of `src/`, Browser included; allowed sites state a reason, and 25 member entries wait for other threading slices
+([analyzers spec](src/Tereditor.Analyzers/SPEC.md)). A project that loses an analyzer fails too. Checked on Linux:
+Release build, format, `--threading-gates` (also failing with each guard removed), the Browser build (also failing on
+code under `#if BROWSER`), the argument-free suite in three shards. Not verified: the Android build (SDK packages need a
+license accept), macOS and Windows.

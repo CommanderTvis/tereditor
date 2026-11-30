@@ -12,18 +12,21 @@ parent: group-platform
 
 Breaking one of these rules fails every build that compiles code under `src/`: the solution, Android, Browser, publishes
 and the Mono second compile. `Threading.targets` (imported by `Directory.Build.targets`) gives each such project the
-rules. Tests, scripts and benchmarks are not gated: they are console programs that block on purpose.
+rules. Tests, scripts and benchmarks are not gated: they are console programs that block on purpose. The four Android
+sources that `tests/Tereditor.Checks` links are gated only in the Android build.
 
 | Rule | Fails on | From |
 |---|---|---|
 | RS0030 | `Task.Wait`, `WaitAll`, `WaitAny`, `.Result` of `Task<T>` and `ValueTask<T>`, `GetResult` of every task awaiter, `Thread.Sleep` (`BannedSymbols.Threading.txt`) | `Microsoft.CodeAnalysis.BannedApiAnalyzers` |
 | CA2008 | `ContinueWith` and `TaskFactory.StartNew` without a `TaskScheduler` | the SDK's analyzers |
 | TDT001 | `async void` without an event handler's signature | this project |
-| TDT002 | a suppression of the three rules above without a reason, or covering too much | this project |
+| TDT002 | a suppression of the three rules above (`SuppressMessage`, `UnconditionalSuppressMessage` or a pragma) without a reason, or covering too much | this project |
 | TDT003 | one of those rules turned off or lowered | this project |
 | TDT004 | a banned entry that names nothing, which the banned API analyzer would ignore | this project |
 
-TDT002 to TDT004 cannot be suppressed. A build that turns the analyzers off (`RunAnalyzers`, `EnableNETAnalyzers`) fails too.
+TDT002 to TDT004 cannot be suppressed. A build that turns the analyzers off (`RunAnalyzers`, `RunAnalyzersDuringBuild`,
+`EnableNETAnalyzers`) fails too, and so does one that compiles without the banned API analyzer, the SDK's analyzers or
+this project (`Threading.targets`), since the severities alone would then report nothing.
 
 Not covered: waits through other types (`SemaphoreSlim.Wait`, `WaitHandle.WaitOne`, `Thread.Join`,
 `Process.WaitForExit`), blocking inside libraries, reflection and contended locks. CA2008 does not read generated code.
@@ -55,3 +58,12 @@ instead of waiting.
 `--threading-gates` (a merge gate case) holds the banned list to every blocking overload of the pinned SDK, then builds
 a throwaway project under a copy of the shared build files. It breaks every banned entry and every other rule once and
 requires exactly those errors, then turns a gate off in each of the ways above and requires the failure.
+
+Verified on 2026-11-29 (Linux): the Release solution build is green with the gates on. One of each banned form in a real
+library (`Tereditor.Host.Abstractions`) fails its build with RS0030, CA2008 and TDT001. Each of the 25 member entries
+in the four `ThreadingAllowlist.cs` files still covers a violation: emptying the files fails those builds on all 25
+members. `--threading-gates` fails when the `UnconditionalSuppressMessage` match, the analyzer presence error, a banned
+line, the banned API analyzer reference, the CA2008 severity or TDT001's method registration is removed.
+The Browser build passes with the gates, and a banned wait and an `async void` under `#if BROWSER` in
+`Tereditor.UI` fail it. The Android build was not run: the Android project evaluates with the gates on, and its own
+sources hold none of the banned forms (a text search).
