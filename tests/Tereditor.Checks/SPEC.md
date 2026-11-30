@@ -41,6 +41,9 @@ while any case is not refuted. A case marked fixed also runs in the gate (case `
 be refuted. No sleep decides a race, and a bound only turns a hang into a failure. Deadlock cases run last,
 because their threads stay stuck until the process exits.
 
+The gate case `chat-lifecycle` drives the chat session lifecycle (`src/Tereditor.Plugins.Chat/SPEC.md`, "Session lifecycle")
+directly, with orders the check forces itself; it needs no agent, process or UI.
+
 `--drawn-rendering` covers viewport-bounded Markdown preview/diff controls, offscreen
 selection and source spans, Find and anchors, plus virtualized tree navigation,
 recycled row actions, bounded icon construction, provider invalidation and automation expansion.
