@@ -276,6 +276,8 @@ internal static class PullRequestChecks
         await File.WriteAllTextAsync(Path.Combine(shim, "pr.json"), found);
         await using var server = RemoteServer.Create(work, IPAddress.Loopback, 0, "pr-test");
         await server.StartAsync();
+        // The host starts its plugins in the background; until the GitHub plugin is active no provider owns the remote.
+        await server.Services.GetRequiredService<Tereditor.Host.Core.Plugins.PluginRuntime>().Started;
         var address = server.Services.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>().Features
             .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.Single();
         using var remote = new RemoteProjectAdapter(new Uri(address), "pr-test");
