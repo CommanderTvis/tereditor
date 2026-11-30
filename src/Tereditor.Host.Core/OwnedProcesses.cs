@@ -84,8 +84,9 @@ public sealed class OwnedProcesses
         if (pid == Environment.ProcessId || refused.Contains(pid)) throw new ArgumentException($"pid {pid} is tereditor itself or a terminal's shell, which is never accepted.");
         var row = ProcessTable.Read().FirstOrDefault(known => known.Pid == pid) ?? throw new ArgumentException($"No live process has pid {pid}.");
         // kill(pid, 0) succeeds only for a process this user may signal.
-        // Root may signal every process, so ownership is checked too: a process of another user is never tereditor's to stop.
-        if (!OperatingSystem.IsWindows() && (Posix.Kill(pid, 0) != 0 || ProcessTable.Owner(pid) != Posix.EffectiveUser()))
+        // Root may signal every process, so a host running as root also checks that the process runs as root: a process
+        // of another user is never tereditor's to stop.
+        if (!OperatingSystem.IsWindows() && (Posix.Kill(pid, 0) != 0 || Posix.EffectiveUser() == 0 && ProcessTable.Owner(pid) != 0))
             throw new ArgumentException($"pid {pid} belongs to another user, so it cannot be stopped for you.");
         var started = StartOf(pid) ?? throw new ArgumentException($"No live process has pid {pid}.");
         var entry = new Entry(terminal, pid, row.Arguments, (description ?? "").Trim(), started);

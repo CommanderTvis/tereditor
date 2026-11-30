@@ -120,9 +120,9 @@ internal static partial class ProcessTable
         return false;
     }
 
-    /// <summary>The real uid that owns a live process (POSIX <c>ps</c>), or null when it cannot be read.</summary>
-    internal static int? Owner(int pid) =>
-        int.TryParse(Run("ps", "-o", "uid=", "-p", pid.ToString(CultureInfo.InvariantCulture))?.Trim(), CultureInfo.InvariantCulture, out var uid) ? uid : null;
+    /// <summary>The effective uid a live process runs as (POSIX <c>ps</c>), or null when it cannot be read.</summary>
+    internal static uint? Owner(int pid) =>
+        uint.TryParse(Run("ps", "-o", "uid=", "-p", pid.ToString(CultureInfo.InvariantCulture))?.Trim(), CultureInfo.InvariantCulture, out var uid) ? uid : null;
 
     private static string? Run(string program, params string[] arguments)
     {

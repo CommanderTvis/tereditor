@@ -222,8 +222,8 @@ including draining output while closing the pseudoconsole.
 - A record is the terminal, pid, command line, description and the process's start time. A record counts as its
   process only while a live process with that pid has that start time (1 s tolerance), so a reused pid is never
   signalled. Reporting refuses pid 1 and below, the host, any terminal's shell, a dead pid and a process the host
-  user cannot signal or does not own (its uid differs from the host's effective uid, which matters when the host
-  runs as root and may signal everything). Reporting a pid again replaces its record.
+  user cannot signal; a host running as root, which may signal everything, also refuses a process that does not
+  run as root. Reporting a pid again replaces its record.
 - Stopping, off every caller's thread: SIGTERM to the process group when the process leads one (`getpgid(pid) == pid`),
   else to the pid; after a short grace (3 s, settable for checks) SIGKILL, and it waits for the process to be gone.
   Windows runs `taskkill /T /F` (best effort). A record that no longer matches a live process is dropped silently.
