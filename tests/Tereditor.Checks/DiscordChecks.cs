@@ -192,9 +192,11 @@ internal static class DiscordChecks
                 "The next accepted presence clears the error.");
 
             discord.Mute = true;
-            var silent = runtime.PublishPresenceAsync(AtWork with { FilePath = "last.ts" });
+            // Counted before the call: the frame goes out inside it, so Discord may record it before the call returns.
             var seen = discord.Activities.Count;
-            while (discord.Activities.Count == seen) await Task.Delay(10);
+            var silent = runtime.PublishPresenceAsync(AtWork with { FilePath = "last.ts" });
+            using (var sent = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                while (discord.Activities.Count == seen) await Task.Delay(10, sent.Token);
             Require((await runtime.GetStatusAsync()).State == DiscordConnectionState.Connecting, "Before Discord answers, the status does not claim the presence is shown.");
             Require((await silent.WaitAsync(TimeSpan.FromSeconds(10))).State == DiscordConnectionState.Unavailable, "A presence Discord never answers is reported as a failure.");
         }
