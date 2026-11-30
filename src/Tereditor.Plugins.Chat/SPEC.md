@@ -61,8 +61,9 @@ The Claude Code, Pi and ACP chat sessions share one lifecycle (`ChatLifecycle`).
 - `Close` returns once what was already held is released; it does not wait for a start still under way. Disposal cancels and awaits
   every task the session started (starts, readers, flush and timeout timers, shell commands, side questions, turns and served agent
   requests) and every release. A start or connector that ignores its token delays disposal until it ends.
-- Pushes, status reports and record saves are posted under the session's lock and run outside it, in order, on a second loop. A
-  snapshot is answered after everything posted before it, so it is never followed by an older push. Nothing is pushed after disposal.
+- Pushes and status reports are posted under the session's lock and run outside it, in order, on a second loop. A snapshot is
+  answered after everything posted before it, so it is never followed by an older push. Nothing is pushed after disposal. Claude
+  Code still saves its chat record under the session's lock: a save queued behind the pushes could miss a host that is stopping.
 - A host runs `chatOpen` and `chatClose` of one chat one at a time, in arrival order (`ChatTurns`). Opening a chat that is starting or
   running changes nothing, so two quick opens start one agent. ACP replaces a connecting agent only when the chat chose another one.
 - A restart that a change asks for (effort, rewind) is dropped when the chat was closed since the change began. What an operation of an

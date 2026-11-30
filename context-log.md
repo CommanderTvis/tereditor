@@ -239,6 +239,7 @@ headless terminals). Not verified: macOS, the real file manager, the running app
 ## 2026-11-29 — Closing a chat no longer leaves its agent behind
 
 Claude Code, Pi and ACP chats share one session lifecycle ([spec](src/Tereditor.Plugins.Chat/SPEC.md#session-lifecycle)).
-Fixed: an agent left running or connected after close during start, two agents from a double open, pushes and saves
-under the session lock, and a plugin channel snapshot landing on newer pushes. Cases: gate
-`threading-races`. Checked: whitespace only. Not built or run.
+Fixed: an agent left running or connected after close during start, two agents from a double open, pushes published
+under the session lock, a prompt to an ended Pi waiting 30 s, an old interrupt settling a new turn, and a plugin channel
+snapshot landing on newer pushes. Cases: gate `threading-races`. Checked: whitespace only. Not built
+or run.

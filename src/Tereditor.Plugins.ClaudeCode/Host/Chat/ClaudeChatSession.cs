@@ -41,7 +41,7 @@ internal sealed record ChatDeps(
 /// <summary>
 /// One chat: the headless child, the folder that turns its messages into items, the control requests in flight and the
 /// pushes that tell the view what changed. Everything the child says is folded under one lock. Its <see cref="ChatLifecycle"/>
-/// holds the child and every task; pushes, status reports and record saves are posted under the lock and run outside it, in order.
+/// holds the child and every task; pushes and status reports are posted under the lock and run outside it, in order.
 /// </summary>
 internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
 {
@@ -371,7 +371,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
             {
                 awaitingNewSession = false;
                 record = record with { SessionId = named };
-                Save();
+                deps.Save(record);
                 folder.SetHeader(current => current with { SessionId = named });
             }
         }
@@ -379,7 +379,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         {
             awaitingNewSession = false;
             record = record with { SessionId = fresh };
-            Save();
+            deps.Save(record);
             folder.SetHeader(current => current with { SessionId = fresh });
             ReportStatus("session_start");
         }
@@ -387,7 +387,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         {
             var header = folder.Header;
             record = record with { SessionId = header.SessionId ?? record.SessionId, Cwd = header.Cwd ?? record.Cwd, Model = header.Model ?? record.Model, PermissionMode = header.PermissionMode ?? record.PermissionMode, ForkOf = null, ForkBefore = null };
-            Save();
+            deps.Save(record);
             folder.SetHeader(current => current with { Pending = null });
             awaitingNewSession = false;
             if (header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
@@ -463,13 +463,6 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     }
 
     private void Push(ChatPush push) => life.Post(() => deps.Push(push));
-
-    // Callers hold the gate.
-    private void Save()
-    {
-        var saved = record;
-        life.Post(() => deps.Save(saved));
-    }
 
     // At most one push per changed item per interval: the first change arms a short timer and everything that lands before
     // it fires goes out together.
@@ -805,7 +798,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { Model = model };
-            Save();
+            deps.Save(record);
             folder.SetHeader(header => header with { Model = model });
             FlushNow();
             return folder.Header;
@@ -818,7 +811,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { PermissionMode = mode };
-            Save();
+            deps.Save(record);
             folder.SetHeader(header => header with { PermissionMode = mode });
             FlushNow();
             return folder.Header;
@@ -848,7 +841,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
                 if (applied == effort)
                 {
                     record = record with { Effort = effort };
-                    Save();
+                    deps.Save(record);
                     folder.SetHeader(header => header with { Effort = effort });
                     FlushNow();
                 }
@@ -860,7 +853,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { Effort = effort };
-            Save();
+            deps.Save(record);
             folder.AddNotice(ChatNoticeLevel.Info, $"Restarting Claude Code to apply effort {effort}.", ChatNoticeKinds.Restart);
             folder.SetHeader(header => header with { Pending = "effort " + effort });
             spawn = ResumeSpawn();
@@ -1060,7 +1053,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         lock (gate)
         {
             record = record with { Title = title };
-            Save();
+            deps.Save(record);
             folder.SetHeader(header => header with { Title = title });
             ScheduleFlush();
         }

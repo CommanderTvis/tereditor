@@ -24,7 +24,7 @@ internal sealed class ChatRun
 /// <summary>
 /// The lifetime every chat session shares: its starts, the processes and connections they hold, every task it starts and the order
 /// of what it sends out. One writer, an async loop and never a thread, decides in turn which resource is kept and when it is released,
-/// so an old agent is gone before the next start runs and nothing a closed chat makes survives. Effects (pushes, saves, status
+/// so an old agent is gone before the next start runs and nothing a closed chat makes survives. Effects (pushes and status
 /// reports) leave through a second loop in the order they were posted, so a session posts them under its own lock and no outside
 /// code runs under it. <see cref="DisposeAsync"/> cancels and awaits everything.
 /// </summary>
