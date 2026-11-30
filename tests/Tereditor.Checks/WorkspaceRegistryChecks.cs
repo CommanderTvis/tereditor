@@ -195,6 +195,8 @@ internal static class WorkspaceRegistryChecks
         Git(root, "clone", "--bare", repo, origin);
         Git(repo, "remote", "add", "origin", origin);
         Git(repo, "fetch", "origin");
+        // Git 2.48 and later create origin/HEAD on that fetch; older Git (2.36 is supported) needs it set, as a clone would.
+        Git(repo, "remote", "set-head", "origin", "--auto");
         File.WriteAllText(Path.Combine(repo, "later.txt"), "later\n");
         Git(repo, "add", "-A");
         Git(repo, "commit", "-m", "later");
