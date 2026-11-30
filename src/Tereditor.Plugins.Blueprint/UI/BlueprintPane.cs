@@ -77,7 +77,8 @@ internal sealed partial class BlueprintPane : UserControl
         var preview = new MarkdownPreview(text, BlueprintContract.File, new(
             async (path, ct) => await context.ReadFileAsync(workspace, path, ct), id => store.SpecPath(workspace, id),
             (path, anchor) => _ = context.Editors.OpenAsync(workspace, path), 14,
-            settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded))
+            settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded)
+        { DocumentIsWorkspaceFile = true })
         { Margin = new Avalonia.Thickness(-24, -16), VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         preview.SelectionChanged += selection =>
         {

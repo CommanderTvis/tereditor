@@ -1481,6 +1481,14 @@ internal static class Program
             MarkdownSelectionChecks.CodeCopyLayout();
             return;
         }
+        if (args.SequenceEqual(["--markdown-copy-link"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            var project = Directory.CreateDirectory(Path.Combine(root, "copy-link")).FullName;
+            SelectionChecks.CopiesLinks(new LocalProjectAdapter(new ProjectServices(project)));
+            return;
+        }
         if (args.SequenceEqual(["--markdown"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();

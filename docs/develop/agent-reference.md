@@ -167,6 +167,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--syntax` | TextMate coverage, incremental edits, Unicode, theme changes, attachment/disposal, diff syntax styling. |
 | `--documents` | Resource renderers and file/diff body translations. |
 | `--editor`, `--markdown`, `--markdown-find`, `--markdown-images`, `--markdown-chunks` | Editor integration, source editing, Settings › Editor's indentation (.editorconfig, detection, settings), font family with fallback and line height in editors and diffs, Markdown rendering and search; image loading; chunked large Markdown blocks. |
+| `--markdown-copy-link` | Copy link on a right-clicked Markdown link: web, relative, anchor, spec and HTML links; the menu keeps Copy and contributed actions; a right click does not follow the link. Also runs in `--ui`. |
 | `--agent-marks`, `--agent-launches` | Agent decorations through workspace switches and the terminal tab menu's Copy session ID; host and UI launch behavior. |
 | `--terminal-replay` | Filtering of terminal queries in recorded screens. |
 | `--workspace-tools` | Host MCP workspace tools and UI integration, and `workspace_create` ending in an error or the existing base within its deadlines (held registry gate, silent remote). |

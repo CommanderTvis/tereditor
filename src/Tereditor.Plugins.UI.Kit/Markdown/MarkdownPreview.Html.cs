@@ -125,6 +125,7 @@ public sealed partial class MarkdownPreview
                     var button = new MarkdownLink(label) { Content = label, MinHeight = 0, MinWidth = 0, Padding = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
                     ToolTip.SetTip(button, url);
                     button.Click += (_, _) => Follow(url);
+                    button.CopyTarget = () => CopiedLink(url);
                     Inlines().Add(new InlineUIContainer(button));
                     paragraph!.ClearValue(TextBlock.LineHeightProperty);
                 }

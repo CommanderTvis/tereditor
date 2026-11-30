@@ -54,6 +54,7 @@ internal static class SelectionChecks
         SelectsLinks(host);
         NamesSourceLines(host);
         ExtendsSelections(host);
+        CopiesLinks(host);
     }
 
     private static void AcrossBlocks(IProjectServices host)
@@ -199,5 +200,79 @@ internal static class SelectionChecks
         E2E.E2eWorkspace.Require(preview.ContextMenu is null, "Once nothing is contributed, the menu that carried earlier actions is gone.");
         window.Close();
         Console.WriteLine("PASS a Markdown selection names its source lines and its context menu carries contributed actions");
+    }
+
+    // A right click on a link offers Copy link above Copy and any contributed actions: a web address copies as written, a
+    // relative link as the workspace file it opens with its anchor, an anchor alone with this document's path, a spec link as
+    // the spec's path. The right click neither follows the link nor drops a selection; a left click still follows it.
+    internal static void CopiesLinks(IProjectServices host)
+    {
+        var followed = new List<string>();
+        const string text = "---\nid: copy-links\ntype: task-spec\n---\n" +
+            "Read [the web](https://example.com/a?b=1#top), [the spec](../SPEC.md#intro), [jump](#later), and [[other-spec|other]].\n\n<p>An HTML <a href=\"sub/page.md\">html</a> link.</p>\n\n" +
+            "Plain words here.\n\n## Later\n";
+        using var preview = new MarkdownPreview(MarkdownPreview.Parse(text), "docs/guide.md",
+            MarkdownContexts.For(host, new Preferences(), (path, anchor) => followed.Add(path + "#" + anchor), id => id == "other-spec" ? "specs/other.md" : null),
+            frontmatter: Frontmatter.Parse(text));
+        var window = new Window { Width = 900, Height = 400, Content = preview };
+        window.Show(); Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+        var links = preview.GetLogicalDescendants().OfType<Button>().Where(button => button.Content is TextBlock).ToArray();
+        Button Link(string label) => links.SingleOrDefault(button => button.Content is TextBlock { Text: var shown } && shown == label) ??
+            throw new InvalidOperationException($"No link '{label}' among [{string.Join(", ", links.Select(button => (button.Content as TextBlock)?.Text))}].");
+        Point Center(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        string? Clipboard() => window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult();
+        ContextMenu RightClick(Point at)
+        {
+            window.MouseDown(at, MouseButton.Right); window.MouseUp(at, MouseButton.Right);
+            Dispatcher.UIThread.RunJobs();
+            E2E.E2eWorkspace.Require(preview.ContextMenu is { IsOpen: true }, "A right click on a link opens the preview's menu.");
+            return preview.ContextMenu!;
+        }
+        string Copied(string label)
+        {
+            window.Clipboard!.SetTextAsync("before").GetAwaiter().GetResult();
+            var menu = RightClick(Center(Link(label)));
+            var items = menu.Items.OfType<MenuItem>().ToArray();
+            E2E.E2eWorkspace.Require(items.Length >= 2 && Equals(items[0].Header, "Copy link") && items[0].IsEnabled && Equals(items[1].Header, "Copy"),
+                $"A link's menu starts with Copy link, then Copy, got [{string.Join(", ", items.Select(item => item.Header))}].");
+            items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            menu.Close(); Dispatcher.UIThread.RunJobs();
+            return Clipboard() ?? "";
+        }
+        foreach (var (label, expected) in new[]
+        {
+            ("the web", "https://example.com/a?b=1#top"), ("the spec", "SPEC.md#intro"), ("jump", "docs/guide.md#later"),
+            ("other", "specs/other.md"), ("html", "docs/sub/page.md")
+        })
+        {
+            var copied = Copied(label);
+            E2E.E2eWorkspace.Require(copied == expected, $"Copy link on '{label}' copies '{expected}', got '{copied}'.");
+        }
+        E2E.E2eWorkspace.Require(followed.Count == 0, $"A right click on a link does not follow it, followed [{string.Join(", ", followed)}].");
+
+        // Copy link joins the contributed actions and keeps the selection's Copy.
+        var plain = preview.GetLogicalDescendants().OfType<SelectableTextBlock>().Single(block => (block.Inlines?.Text ?? block.Text ?? "").StartsWith("Plain", StringComparison.Ordinal));
+        plain.SelectAll(); Dispatcher.UIThread.RunJobs();
+        var offered = new MenuItem { Header = "Contributed" };
+        preview.ContextActions = () => [offered];
+        var withActions = RightClick(Center(Link("the spec")));
+        var headers = withActions.Items.OfType<MenuItem>().Select(item => item.Header as string).ToArray();
+        E2E.E2eWorkspace.Require(headers.SequenceEqual(["Copy link", "Copy", "Contributed"]) &&
+            withActions.Items.OfType<MenuItem>().ElementAt(1).IsEnabled && preview.SelectedText == "Plain words here.",
+            $"With contributed actions a link's menu holds Copy link, Copy for the kept selection and the actions, got [{string.Join(", ", headers)}].");
+        withActions.Close(); Dispatcher.UIThread.RunJobs();
+        preview.ContextActions = null;
+
+        // Off a link, a preview without contributed actions still leaves the text its own menu.
+        window.MouseDown(Center(plain), MouseButton.Right); window.MouseUp(Center(plain), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+        E2E.E2eWorkspace.Require(preview.ContextMenu is null, "A right click on plain text opens no preview menu without contributed actions.");
+
+        window.MouseDown(Center(Link("the spec")), MouseButton.Left); window.MouseUp(Center(Link("the spec")), MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        E2E.E2eWorkspace.Require(followed.SequenceEqual(["SPEC.md#intro"]), $"A left click still follows the link, followed [{string.Join(", ", followed)}].");
+        window.Close();
+        Console.WriteLine("PASS a right click on a Markdown link copies the address the app would open");
     }
 }

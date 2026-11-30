@@ -139,22 +139,35 @@ public sealed partial class MarkdownPreview
         }
     }
 
-    /// <summary>Extra context-menu items, asked for as the menu opens; with none the text keeps its own menu.</summary>
+    /// <summary>
+    /// Extra context-menu items, asked for as the menu opens; with none the text keeps its own menu. A right click on a link
+    /// always opens the preview's menu, with "Copy link" above Copy and these items.
+    /// </summary>
     public Func<IReadOnlyList<Control>>? ContextActions { get; set; }
 
     private void OfferContextActions(object? sender, ContextRequestedEventArgs e)
     {
+        // A keyboard request comes from the focused link; a pointer's comes from the paragraph, which captured the press, so the
+        // link is found under the pointer.
+        var link = LinkIn(e.Source as Visual) ?? (e.TryGetPosition(this, out var at)
+            ? this.GetInputElementsAt(at).OfType<Visual>().Select(LinkIn).FirstOrDefault(found => found is not null) : null);
+        var copied = link?.CopyTarget?.Invoke();
+        var actions = ContextActions?.Invoke() ?? [];
         // A menu left attached from an earlier open would otherwise answer this click with actions that are gone.
-        if (ContextActions?.Invoke() is not { Count: > 0 } actions) { ContextMenu = null; return; }
+        if (copied is null && actions.Count == 0) { ContextMenu = null; return; }
         var text = SelectedText;
         var menu = ContextMenu ??= new ContextMenu { Name = "MarkdownPreviewActions" };
         menu.Items.Clear();
+        if (copied is not null) menu.Items.Add(Ui.Menu("Copy link", () => _ = CopyAsync(copied)));
         menu.Items.Add(Ui.Menu("Copy", () => _ = CopyAsync(text), text.Length > 0));
-        menu.Items.Add(new Separator());
+        if (actions.Count > 0) menu.Items.Add(new Separator());
         foreach (var action in actions) menu.Items.Add(action);
         menu.Open(this);
         e.Handled = true;
     }
+
+    private MarkdownLink? LinkIn(Visual? visual) =>
+        visual?.GetSelfAndVisualAncestors().TakeWhile(ancestor => ancestor != this).OfType<MarkdownLink>().FirstOrDefault();
 
     private void WireSelection()
     {

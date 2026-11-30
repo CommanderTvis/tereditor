@@ -731,6 +731,9 @@ It also runs with `--drawn-rendering` and the default gate.
 `--markdown-code` isolates fenced-code Copy geometry at wide/narrow widths and with
 long first lines, horizontal scrolling and exact clipboard content. It also runs with
 `--drawn-rendering` and the default gate.
+`--markdown-copy-link` right-clicks each kind of Markdown link with real pointer input, runs Copy link and reads
+the clipboard; it also checks that the menu keeps Copy and contributed actions and that a right click does not follow
+the link. It also runs in `--ui` (`SelectionChecks`).
 `--rendering-bench markdown-selection` measures 120 pointer updates with a source-line observer
 and headless Skia frame capture. `TEREDITOR_BENCH_MARKDOWN` selects a source file; otherwise it
 uses a large generated document. It reports input/frame median and p95 plus allocated bytes,

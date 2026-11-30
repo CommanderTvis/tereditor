@@ -130,6 +130,7 @@ internal static partial class CiCoverageChecks
         ["--markdown"] = Cases("MarkdownLinksE2E", "MarkdownAlertsE2E", "MarkdownDocumentE2E", "markdown-html-tables"),
         ["--markdown-chunks"] = Cases("drawn-rendering"),
         ["--markdown-code"] = Cases("drawn-rendering"),
+        ["--markdown-copy-link"] = Cases("SelectionChecks"),
         ["--markdown-find"] = Cases("MarkdownDocumentE2E"),
         ["--markdown-images"] = Cases("markdown-images"),
         ["--markdown-link-layout"] = Cases("drawn-rendering"),

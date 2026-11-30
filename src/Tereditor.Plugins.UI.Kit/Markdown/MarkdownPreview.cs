@@ -424,6 +424,7 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
                     var button = LinkButton(Plain(link), weight, style);
                     ToolTip.SetTip(button, url);
                     button.Click += (_, _) => Follow(url);
+                    button.CopyTarget = () => CopiedLink(url);
                     target.Add(new InlineUIContainer(MarkLink(button, strike)));
                     break;
                 case TaskList task:
@@ -490,6 +491,19 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
             return;
         }
         if (ResolveLink(path, url) is { } target) context.Navigate(target, url.Split('#', 2) is [_, var anchor] ? anchor : null);
+    }
+
+    /// <summary>
+    /// What "Copy link" copies: a web or other absolute address as written; for a relative link the worktree-relative file
+    /// the preview opens, with its anchor; for an anchor alone, this document's path and the anchor when the context says
+    /// the path is a workspace file, else the anchor as written.
+    /// </summary>
+    internal string CopiedLink(string url)
+    {
+        if (url.StartsWith('#')) return context.DocumentIsWorkspaceFile && path.Length > 0 ? path + url : url;
+        if (!url.StartsWith('/') && Uri.TryCreate(url, UriKind.Absolute, out _)) return url;
+        if (ResolveLink(path, url) is not { } target) return url;
+        return url.Split('#', 2) is [_, var anchor] ? target + "#" + anchor : target;
     }
 
     /// <summary>

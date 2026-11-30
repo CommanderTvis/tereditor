@@ -62,6 +62,7 @@ public sealed partial class MarkdownPreview
         {
             if (context.ResolveSpecLink(id) is { } target) context.Navigate(target, null);
         };
+        button.CopyTarget = () => context.ResolveSpecLink(id);
         specLinks.Add((button, id));
         return button;
     }

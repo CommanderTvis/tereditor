@@ -8,6 +8,9 @@ public sealed class MarkdownLink(TextBlock label) : Button
 {
     protected override Type StyleKeyOverride => typeof(Button);
 
+    /// <summary>What "Copy link" puts on the clipboard, asked for as the menu opens; null offers no item.</summary>
+    internal Func<string?>? CopyTarget { get; set; }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         var size = base.MeasureOverride(availableSize);

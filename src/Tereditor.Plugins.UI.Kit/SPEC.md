@@ -273,6 +273,13 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   selected text, which the app feeds into the plugin editor-event stream. Each rendered block remembers the source
   lines it came from, so `SelectedLines` names a selection in the file; `ContextActions` supplies extra items for the
   preview's context menu, shown beside Copy, and with none the text keeps its own menu.
+- A right click (or the platform's context gesture) on a link opens the preview's menu with "Copy link" above Copy and
+  any `ContextActions`; elsewhere the menu is as above. A web or other absolute address copies as written. A relative link
+  copies the worktree-relative file the preview opens, with its anchor (`../SPEC.md#intro` in `docs/guide.md` copies
+  `SPEC.md#intro`). A spec link copies the spec's path. An anchor alone copies the document's path and the anchor when
+  `MarkdownContext.DocumentIsWorkspaceFile` is set (file previews, diffs, Blueprint), else the anchor as written (GitHub
+  bodies, Visualize cards, chat requests, EPUB). The paragraph captures the press, so the link is found under the
+  pointer. `--markdown-copy-link` (also in `--ui`) checks it.
 - Inline links, including spec links, inherit rendered diff insertion/deletion colors and backgrounds;
   deleted links and links inside Markdown strikethrough carry the strike decoration.
   Paragraphs reserve the full height of wrapped link labels, including inline HTML links, so long

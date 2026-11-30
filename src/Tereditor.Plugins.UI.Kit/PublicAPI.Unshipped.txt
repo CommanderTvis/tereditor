@@ -407,6 +407,8 @@ static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.SelectedLines(Av
 static Tereditor.Plugins.UI.Kit.Visualization.VisualizationCard.SelectedText(Avalonia.Controls.Control! card) -> string!
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.SourceWrapWidth.get -> double
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.SourceWrapWidth.init -> void
+Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.DocumentIsWorkspaceFile.get -> bool
+Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.DocumentIsWorkspaceFile.init -> void
 Tereditor.Plugins.UI.Kit.CommandKeys
 static Tereditor.Plugins.UI.Kit.CommandKeys.Matches(Avalonia.Input.KeyEventArgs! e, char letter) -> bool
 static Tereditor.Plugins.UI.Kit.CommandKeys.IsClose(Avalonia.Input.KeyEventArgs! e) -> bool

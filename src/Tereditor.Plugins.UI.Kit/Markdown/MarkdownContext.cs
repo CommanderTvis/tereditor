@@ -24,6 +24,12 @@ public sealed record MarkdownContext(
     /// </summary>
     public Func<string, bool>? OpenLink { get; init; }
 
+    /// <summary>
+    /// Whether the document's path names a workspace file, so "Copy link" on an anchor link copies that path with the anchor.
+    /// Hosts that pass a placeholder path (a GitHub body, a chat request) leave it false and copy the anchor as written.
+    /// </summary>
+    public bool DocumentIsWorkspaceFile { get; init; }
+
     /// <summary>The source editor's wrapping width in logical pixels.</summary>
     public double SourceWrapWidth { get; init; } = LineWidths.File(LineWidths.FileDefault, true);
 }

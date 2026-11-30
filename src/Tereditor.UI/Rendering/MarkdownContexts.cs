@@ -16,7 +16,8 @@ public static class MarkdownContexts
         id => resolveSpecLink?.Invoke(id),
         navigate, preferences.FontSize, preferences.MarkdownLineWidth, preferences.MarkdownLineWidthBounded)
     {
-        SourceWrapWidth = LineWidths.File(preferences.FileLineWidth, preferences.FileLineWidthBounded)
+        SourceWrapWidth = LineWidths.File(preferences.FileLineWidth, preferences.FileLineWidthBounded),
+        DocumentIsWorkspaceFile = true
     };
 
     /// <summary>
