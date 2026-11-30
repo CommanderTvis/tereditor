@@ -220,7 +220,8 @@
         <Grid x:Name="ReviewBody" />
       </DockPanel>
       <Border x:Name="ReviewOutline" Classes="review-outline" Width="260" IsVisible="False" ZIndex="1">
-        <ListBox x:Name="ReviewOutlineList" Classes="review-outline-list" SelectionMode="Single"
+        <!-- The pane scrolls the selected row into view itself; the list's own auto-scroll pulls it back while you scroll (Avalonia #23038). -->
+        <ListBox x:Name="ReviewOutlineList" Classes="review-outline-list" SelectionMode="Single" AutoScrollToSelectedItem="False"
                  AutomationProperties.Name="Changed files">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:ReviewOutlineItem">

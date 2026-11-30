@@ -478,7 +478,9 @@ whether the pane grows or shrinks.
 
 The outline lists every changed file with a status letter (M, A, D, R, U), its name, its folder, `+N −M` and a
 viewed check, in a virtualized list. It sits in a 260 px column left of the files in Stacked and One file modes.
-The row of the file in view is selected and kept in view as you scroll (selection only follows; it never navigates).
+The row of the file in view is selected and kept in view as you scroll (selection only follows; it never navigates),
+and keyboard focus already in the list moves with it, so the arrow keys continue from the file in view. The list's own
+auto-scroll is off (Avalonia #23038), so scrolling the outline itself stays put.
 Clicking a row, or moving to it with the arrow keys, shows that file: Stacked mode scrolls its card to the top,
 realizing the cards on the way and correcting the offset as their real heights replace estimates, opens a file that
 started collapsed, and scrolls to the end for a file that cannot reach the top; One file mode shows it. Focus stays in

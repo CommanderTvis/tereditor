@@ -221,6 +221,9 @@ internal sealed partial class ChangesReviewPane
         {
             if (!ReferenceEquals(outlineList.SelectedItem, item)) outlineList.SelectedItem = item;
             if (item is not null) outlineList.ScrollIntoView(item);
+            // The list's arrow keys move from the focused row, so focus already in the list follows the mark.
+            if (item is not null && outlineList.IsKeyboardFocusWithin && outlineList.ContainerFromItem(item) is { IsFocused: false } container)
+                container.Focus(NavigationMethod.Directional);
         }
         finally { syncingOutline = false; }
     }
@@ -231,6 +234,8 @@ internal sealed partial class ChangesReviewPane
 
     private Overflow overflow;
     internal string OverflowLevel => overflow.ToString();
+    /// <summary>Whether a toolbar overflow decision is queued and not yet applied.</summary>
+    internal bool OverflowPending => overflowQueued;
 
     private static double Natural(Panel group)
     {

@@ -221,7 +221,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
                 QueueVisible();
             }
             UpdateProgress();
-            if (reveal is { } path) Reveal(path);
+            if (reveal is { } path) Reveal(path, revealFocus);
         }
         catch (OperationCanceledException) { }
         catch (HostException error) when (error.Code == HostErrorCode.UnknownCommit)
