@@ -44,7 +44,7 @@ public sealed partial class SettingsView
         unsupported.Text = "This host predates keymaps, so the built-in IntelliJ keymap applies and cannot be changed here. Update the host to edit shortcuts.";
         var bar = PageControl<WrapPanel>(panel, "KeymapPresetBar");
         var custom = ActiveKeymapName != Keymaps.BuiltinName;
-        var picker = new ComboBox { Name = "KeymapPreset", MinWidth = 200, IsEnabled = supported };
+        var picker = new ComboBox { Name = "KeymapPreset", MinWidth = 200, IsEnabled = supported, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(picker, "Keymap preset");
         var names = new List<string> { Keymaps.BuiltinName };
         names.AddRange(state.Current.KeymapPresets.Select(preset => preset.Name));
@@ -55,12 +55,17 @@ public sealed partial class SettingsView
             if (picker.SelectedItem is string chosen && chosen != ActiveKeymapName) Share(HostStateChange.SelectKeymap(chosen == Keymaps.BuiltinName ? "" : chosen));
         };
         bar.Children.Add(picker);
+        // The four actions move below the picker together, and split two and two where they cannot share a line.
+        var actions = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        bar.Children.Add(actions);
+        var pair = new StackPanel();
         Button Action(string label, string name, bool enabled, Action click)
         {
             var button = Ui.Button(label, click);
-            button.Name = name; button.IsEnabled = enabled && supported; button.Margin = new Thickness(8, 0, 0, 0);
+            button.Name = name; button.IsEnabled = enabled && supported;
             AutomationProperties.SetName(button, label.TrimEnd('…') + " keymap preset");
-            bar.Children.Add(button);
+            if (pair.Children.Count is 0 or 2) actions.Children.Add(pair = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 });
+            pair.Children.Add(button);
             return button;
         }
         Action("New preset…", "KeymapNew", true, () => _ = NewKeymapAsync(ActiveKeymapName, prompt: true));

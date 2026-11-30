@@ -333,7 +333,7 @@
         <TextBlock Text="The shortcuts of this app's own commands. The preset you pick applies to every window of this app at once; terminals keep the keys they need." Classes="settings-description" />
         <TextBlock x:Name="KeymapUnsupported" Classes="settings-description" IsVisible="False" />
         <Border Classes="settings-row">
-          <WrapPanel x:Name="KeymapPresetBar" Orientation="Horizontal" />
+          <WrapPanel x:Name="KeymapPresetBar" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" />
         </Border>
         <TextBlock x:Name="KeymapBuiltinNote" Text="IntelliJ is built in and read-only. Editing a shortcut offers to make a custom copy first." Classes="settings-description" />
         <TextBox x:Name="KeymapSearch" PlaceholderText="Search actions" MaxWidth="384" HorizontalAlignment="Left" />

@@ -414,6 +414,38 @@ internal static class KeymapChecks
                 Require(settings.DesiredSize.Width <= width + 1, $"The Keymap page overflows at {width} wide.");
             }
 
+            // The preset row at every width: lines start at the left edge with equal gaps, and no button wraps alone.
+            var bar = Find<WrapPanel>("KeymapPresetBar");
+            var row = new Control[] { Find<ComboBox>("KeymapPreset"), Find<Button>("KeymapNew"), Find<Button>("KeymapRename"), Find<Button>("KeymapDuplicate"), Find<Button>("KeymapDelete") };
+            var shapes = new HashSet<int>();
+            for (var width = 220.0; width <= 760; width += 10)
+            {
+                bar.Width = width;
+                Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+                var lines = new List<List<(Control Item, Rect Box)>>();
+                foreach (var placed in row.Select(item => (Item: item, Box: new Rect(item.TranslatePoint(default, bar)!.Value, item.Bounds.Size))).OrderBy(entry => entry.Box.Y).ThenBy(entry => entry.Box.X))
+                {
+                    if (lines.Count == 0 || placed.Box.Y >= lines[^1].Max(other => other.Box.Bottom) - 0.5) lines.Add([]);
+                    lines[^1].Add(placed);
+                }
+                shapes.Add(lines.Count);
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    var line = lines[i].OrderBy(placed => placed.Box.X).ToList();
+                    Require(Math.Abs(line[0].Box.X) <= 0.5, $"At {width} wide a preset row line starts {line[0].Box.X:0.#}px in, at {line[0].Item.Name}.");
+                    Require(line.Zip(line.Skip(1)).All(next => Math.Abs(next.Second.Box.X - next.First.Box.Right - 8) <= 0.5), $"At {width} wide the preset row's gaps differ from 8px.");
+                    Require(line[^1].Box.Right <= width + 0.5, $"At {width} wide {line[^1].Item.Name} leaves the preset row.");
+                    Require(line.Count(placed => placed.Item is Button) is 0 or 2 or 4, $"At {width} wide a preset row line holds {string.Join(", ", line.Select(placed => placed.Item.Name))}.");
+                    if (i > 0)
+                    {
+                        var gap = line.Min(placed => placed.Box.Y) - lines[i - 1].Max(placed => placed.Box.Bottom);
+                        Require(gap >= 7.5, $"At {width} wide the preset row's lines are {gap:0.#}px apart.");
+                    }
+                }
+            }
+            Require(shapes.Contains(1) && shapes.Count > 1, "The widths checked must cover the preset row on one line and wrapped.");
+            bar.Width = double.NaN;
+
             // A custom preset made from IntelliJ becomes active.
             var mine = KeymapBindings.IntelliJ(ActiveKeymap.Platform); mine.BasedOn = "IntelliJ";
             _ = state.ChangeAsync([HostStateChange.SaveKeymap("Mine", mine.ToJson()), HostStateChange.SelectKeymap("Mine")]);
