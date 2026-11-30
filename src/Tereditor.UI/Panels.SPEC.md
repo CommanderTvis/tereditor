@@ -465,6 +465,29 @@ shared by its windows. Scope snapshots and diff reads run in the background and 
 workspace, target and generation results. Switching tabs retains loaded bodies; file changes while hidden invalidate the review for its next attachment. Errors offer Retry, while a missing historical commit drops
 the list and offers Review all changes without repointing that tab.
 
+The toolbar above the files (`ChangesReviewPane.axaml`, overflow in `ChangesReviewOutline.cs`) is one 36 px row
+whose controls share a 24 px height and one vertical center: the outline toggle, the review title (semibold, trimmed)
+with its file count and green `+N` and red `−M`, then groups split by thin rules. Stacked | One file and Split | Inline
+are segmented controls (a recessed track whose options keep one size and border; the selected one is filled with the
+accent outline). Hide whitespace and Wrap lines are checkboxes. Collapse all and Expand all (Stacked) or Previous and
+Next file (One file) are icon buttons with tooltips and accessible names. Split, Inline and the two options show only
+while a shown file is drawn as source. As the row narrows, parts move to a More menu (the `⋯` button, check and radio
+items) in a fixed order: the options, then the counts (the title's tooltip then names them), then Split | Inline,
+then Stacked | One file. The choice reads only the row's width and each part's natural width, so it is the same
+whether the pane grows or shrinks.
+
+The outline lists every changed file with a status letter (M, A, D, R, U), its name, its folder, `+N −M` and a
+viewed check, in a virtualized list. It sits in a 260 px column left of the files in Stacked and One file modes.
+The row of the file in view is selected and kept in view as you scroll (selection only follows; it never navigates).
+Clicking a row, or moving to it with the arrow keys, shows that file: Stacked mode scrolls its card to the top,
+realizing the cards on the way and correcting the offset as their real heights replace estimates, opens a file that
+started collapsed, and scrolls to the end for a file that cannot reach the top; One file mode shows it. Focus stays in
+the outline; Enter moves it to the file's header. The toggle's open state is an app profile preference
+(`ChangesOutline`, default on) shared by every window, like the layout. Below 720 px the column gives way: the toggle
+opens the outline as a drawer over the files, which choosing a file or Escape closes, without changing the
+remembered choice. Keyboard scrolling of the files, like the wheel, ends an outline or sidebar jump so the selection
+follows the view again.
+
 Sections reuse the resource registry and existing host-confirmed Revert/Undo path. The review toolbar
 applies Split/Inline and whitespace settings across sections. Source editors grow with their display
 lines in Stacked mode without wrapping; horizontal gestures scroll code while vertical wheel and touch

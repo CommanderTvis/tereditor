@@ -310,3 +310,12 @@ spacing, fixed). Not checked: the slow lane, Android and Browser builds, macOS.
 The tab menu's "Show on its own" is now "Ungroup" (`DockGroups.cs`, the check and `Docking/SPEC.md`). Checked: `scripts/mise run build`,
 `scripts/mise run format`, `--vertical-tabs` (exit 0; its "two tabs shown together" case uses the new label). Not checked: the full
 suite, macOS, Android, Browser, CI.
+
+## 2026-11-30 — Changes review: tidy toolbar and a file outline
+
+The review's toolbar is one aligned row (segmented Stacked | One file and Split | Inline, checkbox options, icon
+actions, separated title and counts) that moves parts to a More menu as it narrows; an outline column lists the changed
+files, follows scrolling and jumps in the virtualized review, and becomes a drawer below 720 px
+([spec](src/Tereditor.UI/Panels.SPEC.md#changes-review)). Checked on Linux headless: `--review-toolbar` (also gate
+case `ChangesReviewToolbarChecks`, with renders looked at in both themes), `--review-presentation`, `--review-retention`,
+`--diff-virtualization`, `--persisted-json`. Not checked: macOS, the running app, VoiceOver.
