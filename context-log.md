@@ -280,6 +280,7 @@ the add-project button (`--unified-chrome`). Real macOS behavior, including the 
 A rebuilt dock group now keeps its panel and body and redraws only its strip, and a tab icon change takes that path
 instead of redrawing the whole dock; a full redraw gives focus back ([spec](src/Tereditor.UI/Docking/SPEC.md)).
 omp 19.2.1 titles its tab "π <spinner> <session>" every 250 ms; the host passes on at most one title a second, and a
-spinner in the middle of a title is not stripped (only a leading one is). Gate case `terminal-focus` types into a real
+spinner in the middle of a title is not stripped (only a leading one is). Before the in-place retitle of 2026-11-30,
+each of those titles rebuilt the group and dropped focus; the check fails that way with retitling turned off. Gate case `terminal-focus` types into a real
 PTY tab through spinner titles, same-named tabs, a file tab's folder line, tab icons and pane refreshes. Linux headless
 only: macOS, the Metal terminal and a real omp turn are unverified.

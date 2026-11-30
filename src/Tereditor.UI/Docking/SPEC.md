@@ -65,11 +65,12 @@ A change of terminal titles alone rebuilds nothing: the tabs take the new title,
 place, so the terminal stays mounted and a click in progress or a flyout open in it survives (`--dock-input`). Any
 other title change, or one that changes how same-named tabs are told apart, rebuilds the group's strip. A rebuilt
 group keeps its panel and body: only the strip around them is drawn again, so what the body shows (a terminal) stays
-mounted and keeps keyboard focus. A change of tab icons (a plugin's tab decoration) takes the same path for every
-group (`RefreshChrome`) instead of redrawing the surface. Only a change of the frame itself (groups, splits, sides,
-tools, tab mode) redraws the whole surface; that detaches every body, and focus then goes back to the control that
-held it. Typing into a terminal while its agent works keeps going through spinner titles, a terminal that takes
-another tab's name, tab icons, pane refreshes and the Agent pane following the session (gate case `terminal-focus`).
+mounted and keeps keyboard focus; a folded group and the fixed Projects group are still drawn anew. A change of tab
+icons (a plugin's tab decoration) takes the same path for every group (`RefreshChrome`) instead of redrawing the
+surface. Only a change of the frame itself (groups, splits, sides, tools, tab mode) redraws the whole surface; that
+detaches every body, and focus then goes back to the control that held it. Typing into a terminal while its agent
+works keeps going through spinner titles, a terminal that takes another tab's name, tab icons, pane refreshes and
+the Agent pane following the session (gate case `terminal-focus`).
 
 Every transition runs on a copy and installs only if the result validates, so a failed or illegal command
 changes nothing. A frame command (split, new/remove group, tool move) rewrites every retained
