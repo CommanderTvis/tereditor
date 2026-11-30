@@ -148,7 +148,11 @@ description of a byte or Git LFS diff) is one `LatestRequest` per document: a ne
 and only the newest one applies, after its last await, so content never falls back. A diff applies its text
 and its sides' metadata together. A file tab marked deleted is read again with every batch, which also looks
 for a rename. Switching workspaces cancels the pending reads. A read that keeps being superseded, as a large
-remote file rewritten without a pause could be, applies once the writes pause.
+remote file rewritten without a pause could be, applies once the writes pause. The canceled host reads are safe
+to cancel: `ReadFileAsync` only reads bytes, and `GetDiffAsync` and `GetDiffSidesAsync` run read-only Git, end
+as canceled and leave no Git child (`--threading-races diff-reads-are-safe-to-cancel`). `--threading-races
+stale-watcher-reload` and `stale-diff-refresh` hold an older read's answer until a newer one has applied and
+then wait for the held request to end (`LatestRequest.Ended`, checks only), not for quiet time.
 
 ## Workspace sessions
 
@@ -156,15 +160,21 @@ A window keeps one project session per workspace (`WorkspaceSessions`). A switch
 session that no workspace owns yet, and the window moves to it in the same synchronous step that changes the
 shown workspace. A session is never pointed at another folder afterwards, so a call made on it late reaches
 the checkout it was prepared for. The window reads its current session on the UI thread only, which the
-property verifies: work that goes to the pool takes the session first. Sessions live until the window closes, because editors, panels and toasts
-keep theirs. A removed workspace's session is not reused.
+property verifies: work that goes to the pool takes the session first. Sessions live until the window closes,
+because editors, panels and toasts keep theirs. A removed workspace's session is not reused: a new checkout at
+the same path gets a new one, and a view still asking for the removed workspace gets its old session, which
+names the gone folder, never the shown checkout.
 
 An action that waits for the user captures its target when it starts: the workspace, its session and a
 token canceled when the workspace is removed. File dialogs and menus, Changes row menus, branch deletion and
 its Undo, push confirmation, revert and its Undo, drops, the search dialog and the pull request calls use
 it. A dialog still open when its workspace is removed closes, changes nothing and says "<name> was removed.
-Its open dialog was closed." The host also refuses path actions, reverts and undo in a workspace whose
-folder is gone. A window composed without a session factory (some checks) keeps a single session.
+Its open dialog was closed." The close goes through `DialogWindow.Close`, so it covers dialogs in the
+window's overlay and owned dialog windows alike. A Git or branch action from a menu left open in a removed
+workspace does nothing. The host also refuses path actions, reverts and undo in a workspace whose folder is
+gone. A window composed without a session factory (some checks) keeps a single session. The merge gate runs
+these as `--threading-races` cases: `trash-`, `rename-` and `create-after-workspace-removed` (each fails if
+the dialog stays open), `stage-after-workspace-removed`, `dialog-after-switch` and `stage-after-switch`.
 
 ## Windows
 
