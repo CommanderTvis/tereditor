@@ -1913,6 +1913,7 @@ internal static class Program
         Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
+        Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
