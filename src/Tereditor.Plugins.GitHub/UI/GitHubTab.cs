@@ -87,6 +87,7 @@ internal sealed class GitHubTab : Border
     private void OpenForm()
     {
         composing = true; generation++;
+        freshness.Apply(null);
         GitHubNewIssue.SetOpen(workspace, true);
         ShowForm();
     }
@@ -106,8 +107,15 @@ internal sealed class GitHubTab : Border
     }
 
     /// <summary>GitHub made the issue: the form is done, the new issue opens, and the list shows it at once (search can lag) until a refresh returns it.</summary>
-    internal void IssueCreated(GitHubItem item)
+    internal void IssueCreated(GitHubCreateIssueResult result)
     {
+        if (result.Item is not { } item)
+        {
+            // GitHub made the issue but its answer could not be read: back to a live list, with the reason shown.
+            context?.Notify(PluginNotificationKind.Info, "Issue created", result.Problem ?? "Open the Issues list to find it.");
+            form = null; LeaveForm();
+            return;
+        }
         if (!this.IsAttachedToVisualTree()) context?.Notify(PluginNotificationKind.Info, "Issue #" + item.Number + " created", item.Title);
         created = item; createdAt = DateTimeOffset.UtcNow;
         form = null; composing = false;
@@ -129,7 +137,7 @@ internal sealed class GitHubTab : Border
     {
         if (GitHubLinks.Parse(url, repoSlug) is not { } target) return false;
         var parts = target.Id.Split(':', 2);
-        if (!standalone && parts.Length == 2 && (parts[0] == "issue" && kind == Issues || parts[0] == "pull" && kind == Pulls))
+        if (!standalone && !composing && parts.Length == 2 && (parts[0] == "issue" && kind == Issues || parts[0] == "pull" && kind == Pulls))
         {
             number = int.Parse(parts[1]); revision = null; pending.Clear(); Refresh();
         }

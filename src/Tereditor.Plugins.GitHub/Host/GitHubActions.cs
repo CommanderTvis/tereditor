@@ -69,13 +69,21 @@ public sealed partial class GitHubBrowser
             if (repo.NewIssueBlocked is { } blocked) return new(false, blocked);
             var result = await run("gh", directory, ["api", "-X", "POST", $"repos/{repo.Slug}/issues", "-f", "title=" + title, "-f", "body=" + p.Body.TrimEnd()], CreateTimeout, GhEnvironment, ct);
             if (result.ExitCode != 0) return new(false, WriteProblem(result.Error, "repo"));
-            using var json = JsonDocument.Parse(result.Output);
-            var root = json.RootElement;
-            var item = new GitHubItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", [], 0,
-                Text(root, "created_at"), Text(root, "updated_at"), null, Text(root, "html_url"), "none", "none")
-            { AuthorPerson = Person(root, "user") };
+            // gh answered with success: the issue exists, whatever is made of the answer below.
             await ForgetIssueListsAsync(directory);
-            return new(true, null, item);
+            try
+            {
+                using var json = JsonDocument.Parse(result.Output);
+                var root = json.RootElement;
+                var item = new GitHubItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", [], 0,
+                    Text(root, "created_at"), Text(root, "updated_at"), null, Text(root, "html_url"), "none", "none")
+                { AuthorPerson = Person(root, "user") };
+                return new(true, null, item);
+            }
+            catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                return new(true, "The issue was created, but GitHub's answer could not be read. Open the Issues list to find it.");
+            }
         }
         catch (TimeoutException) { return new(false, "GitHub did not answer in time. The issue may have been created. Check the Issues list before you try again."); }
         catch (Exception error) when (IsExpected(error)) { return new(false, WriteProblem(error is IOException ? error.Message : Describe(error), "repo")); }

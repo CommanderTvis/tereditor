@@ -169,7 +169,7 @@ internal static partial class GitHubBrowserChecks
     }
 
     /// <summary>Creating an issue through the host, with the fake gh: the exact gh call, refusals before any call, GitHub's reason, an unknown outcome and the New issue gate on the list.</summary>
-    private static async Task CreateIssueHost(GitHubBrowser browser, List<string> calls, Action<bool> fails, Action<bool> slow)
+    private static async Task CreateIssueHost(GitHubBrowser browser, List<string> calls, Action<bool> fails, Action<bool> slow, Action<bool> garbled)
     {
         int Posts() => calls.Count(call => call.StartsWith("api -X POST repos/o/r/issues ", StringComparison.Ordinal));
         var made = await browser.CreateIssueAsync("/w", new("w", "  Fix it  ", "Steps\n"), default);
@@ -197,6 +197,10 @@ internal static partial class GitHubBrowserChecks
         var late = await browser.CreateIssueAsync("/w", new("w", "Fix it", "Body"), default);
         Require(!late.Ok && late.Problem!.Contains("may have been created", StringComparison.Ordinal), "A timeout says the issue may exist");
         slow(false);
+        garbled(true);
+        var unreadable = await browser.CreateIssueAsync("/w", new("w", "Fix it", "Body"), default);
+        Require(unreadable is { Ok: true, Item: null } && unreadable.Problem!.Contains("was created", StringComparison.Ordinal), "A successful gh call with an unreadable answer still says the issue was made");
+        garbled(false);
     }
 
     /// <summary>A selectable title paints exactly the pixels of the plain text it replaced, in both themes (no style that names TextBlock skips it).</summary>
@@ -381,6 +385,7 @@ internal static partial class GitHubBrowserChecks
         var posting = false;
         var createFails = false;
         var createSlow = false;
+        var createGarbled = false;
         var jobDone = false;
         var browser = new GitHubBrowser((tool, directory, args, timeout, environment, ct) =>
         {
@@ -413,6 +418,7 @@ internal static partial class GitHubBrowserChecks
             if (args[0] == "api" && args.Contains("repos/o/r/issues") && args.Contains("POST"))
             {
                 if (createSlow) throw new TimeoutException();
+                if (createGarbled) return ValueTask.FromResult(Ok("not json"));
                 return ValueTask.FromResult(createFails ? new RepoHostToolResult(1, "{\"message\":\"Validation Failed\"}", "gh: Validation Failed (HTTP 422)\nTitle is too long") : Ok(CreatedIssue));
             }
             if (args[0] == "api" && args.Contains("repos/o/r/issues/7/comments"))
@@ -515,7 +521,7 @@ internal static partial class GitHubBrowserChecks
         posting = false;
         var reply = await browser.PostAsync("/w", new("w", "discussions", 3, "comment", "Hi"), default);
         Require(reply.Ok && reply.Event is { Id: "901" }, "A discussion comment goes through the GraphQL mutation");
-        await CreateIssueHost(browser, calls, v => createFails = v, v => createSlow = v);
+        await CreateIssueHost(browser, calls, v => createFails = v, v => createSlow = v, v => createGarbled = v);
         var timeline = new GitHubEvent[] { new("comment", "me", "t", "Thanks", "") { Id = "555" } };
         Require(GitHubPending.Remaining([ok.Event!], timeline).Count == 0 && GitHubPending.Remaining([ok.Event!], []).Count == 1, "A posted comment is shown until the poll returns it, then once");
         GitHubDrafts.Set("w|pulls|7", "half a thought");

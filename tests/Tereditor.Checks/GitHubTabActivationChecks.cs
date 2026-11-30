@@ -17,6 +17,7 @@ public class GitHubFakeContext : DispatchProxy
     public GitHubDetail? Detail { get; set; }
     public int Requests;
     public int Creates;
+    public int Lists;
 
     protected override object? Invoke(MethodInfo? method, object?[]? args)
     {
@@ -28,6 +29,7 @@ public class GitHubFakeContext : DispatchProxy
             var answer = query.Revision == Detail!.Revision ? Detail with { Unchanged = true } : Detail;
             return Activator.CreateInstance(method.ReturnType, answer);
         }
+        if (method.Name == "RequestAsync" && args is [_, GitHubListParams, ..]) Interlocked.Increment(ref Lists);
         if (method.Name == "RequestAsync" && args is [_, GitHubCreateIssueParams create, ..])
         {
             Interlocked.Increment(ref Creates);

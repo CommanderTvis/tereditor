@@ -79,7 +79,8 @@ internal static partial class GitHubBrowserChecks
         CancellationToken seen = default;
         GitHubItem? made = null;
         var left = 0;
-        var form = new GitHubNewIssue("w-send", null, (name, body, ct) => { calls.Add((name, body)); seen = ct; gate = new(TaskCreationOptions.RunContinuationsAsynchronously); ct.Register(() => gate.TrySetCanceled(ct)); return gate.Task; }, item => made = item, () => left++);
+        var answers = 0;
+        var form = new GitHubNewIssue("w-send", null, (name, body, ct) => { calls.Add((name, body)); seen = ct; gate = new(TaskCreationOptions.RunContinuationsAsynchronously); ct.Register(() => gate.TrySetCanceled(ct)); return gate.Task; }, result => { made = result.Item; answers++; }, () => left++);
         var title = (TextBox)Named(form, "GitHubIssueTitle")!;
         var body = (TextBox)Named(form, "GitHubIssueBody")!;
         var submit = (Button)Named(form, "GitHubIssueCreate")!;
@@ -88,13 +89,17 @@ internal static partial class GitHubBrowserChecks
         Click(form, "GitHubIssueCreate"); Click(form, "GitHubIssueCreate");
         Require(calls.Count == 1 && calls[0] == ("Crash on save", "Steps"), "Two clicks on Create send one request with the trimmed title: " + calls.Count);
         Require(!submit.IsEnabled && progress.IsVisible && !title.IsEnabled && GitHubNewIssue.Sending("w-send"), "While sending, Create is off, the draft is locked and progress shows");
-        Require(GitHubNewIssue.Sending("w-send") && new GitHubNewIssue("w-send", null, (_, _, _) => throw new InvalidOperationException("second send"), _ => { }, () => { }) is { } twin && Named(twin, "GitHubIssueProgress") is ProgressBar { IsVisible: true }, "A form made while a send runs shows it as busy");
+        var twinAnswers = 0;
+        var twin = new GitHubNewIssue("w-send", null, (_, _, _) => throw new InvalidOperationException("second send"), _ => twinAnswers++, () => { });
+        Click(twin, "GitHubIssueCreate");
+        Require(Named(twin, "GitHubIssueProgress") is ProgressBar { IsVisible: true } && !((Button)Named(twin, "GitHubIssueCreate")!).IsEnabled && calls.Count == 1, "A form made while a send runs shows it as busy and cannot send a second one");
         // A failure keeps the draft and shows GitHub's reason; Create works again.
         gate!.SetResult(new(false, "gh: Validation Failed (HTTP 422)"));
         Settle(() => submit.IsEnabled, "the failed send");
         var status = form.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Text == "gh: Validation Failed (HTTP 422)");
         Require(title.Text == "  Crash on save " && body.Text == "Steps" && made is null && !progress.IsVisible && ReferenceEquals(status.Foreground, Ui.Danger), "A failure keeps the draft and shows GitHub's reason");
         Require(GitHubDrafts.Get("w-send|new-issue|title").Length > 0, "The failed send keeps the saved draft");
+        Require(twin.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "gh: Validation Failed (HTTP 422)") && ((Button)Named(twin, "GitHubIssueCreate")!).IsEnabled, "The second form hears the same answer");
         // Cancel while sending cancels the request, says the issue may exist, and keeps the draft.
         Click(form, "GitHubIssueCreate");
         Require(calls.Count == 2, "Create after a failure sends again");
@@ -104,8 +109,11 @@ internal static partial class GitHubBrowserChecks
         Require(form.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text?.Contains("may already exist", StringComparison.Ordinal) == true) && title.Text!.Length > 0, "A canceled send says the issue may exist and keeps the draft");
         // Success clears the draft and hands over the new issue once.
         Click(form, "GitHubIssueCreate");
+        var lateAnswers = 0;
+        _ = new GitHubNewIssue("w-send", null, (_, _, _) => throw new InvalidOperationException("third send"), _ => lateAnswers++, () => { });
         gate!.SetResult(new(true, null, NewItem));
         Settle(() => made is not null, "the created issue");
+        Require(answers == 1 && lateAnswers == 1 && twinAnswers == 0, "Every form that was showing a send hears its success once");
         Require(made!.Number == 12 && (title.Text ?? "") == "" && GitHubDrafts.Get("w-send|new-issue|title") == "" && GitHubDrafts.Get("w-send|new-issue|body") == "" && !GitHubNewIssue.IsOpen("w-send") && !GitHubNewIssue.Sending("w-send"), "Success clears the draft and the form's open flag");
         // Cancel when idle leaves the form.
         Click(form, "GitHubIssueCancel");
@@ -119,7 +127,7 @@ internal static partial class GitHubBrowserChecks
         var fake = (GitHubFakeContext)(object)context;
         fake.Detail = new(false, "rev1", "o/r", GitHubTab.Issues, 12, "Fix it", "open", false, "me", "2026-11-05T10:00:00Z", "https://github.com/o/r/issues/12", "Body", [], [], null, [], false, null);
         var tab = new GitHubTab(context, "w-open", GitHubTab.Issues);
-        tab.IssueCreated(NewItem);
+        tab.IssueCreated(new(true, null, NewItem));
         Settle(() => Named(tab, "GitHubConversation") is not null, "the new issue to open");
         Require(Volatile.Read(ref fake.Requests) == 1, "Making an issue opens it with one request");
         var stale = new GitHubList(false, "r1", "o/r", [new(3, "Old", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-01T10:00:00Z", null, "https://github.com/o/r/issues/3", "none", "none")], 1, 0, false);
@@ -127,6 +135,15 @@ internal static partial class GitHubBrowserChecks
         Require(merged.Items.Select(i => i.Number).SequenceEqual([12, 3]) && merged.Open == 2, "A list that search has not caught up with shows the new issue first");
         var caught = tab.WithCreated(stale with { Items = [NewItem, .. stale.Items] });
         Require(caught.Items.Count == 2 && tab.WithCreated(stale).Items.Count == 1, "Once the list has the issue it is not added again or later");
+
+        // GitHub made the issue but the answer could not be read: no item, back to a live list; nothing says it failed.
+        GitHubNewIssue.SetOpen("w-garbled", true);
+        var garbled = new GitHubTab(context, "w-garbled", GitHubTab.Issues);
+        GitHubNewIssue.SetOpen("w-garbled", false);
+        var lists = Volatile.Read(ref fake.Lists);
+        garbled.IssueCreated(new(true, "The issue was created, but GitHub's answer could not be read."));
+        Settle(() => Volatile.Read(ref fake.Lists) > lists, "the live list after an unreadable answer");
+        Require(Volatile.Read(ref fake.Requests) == 1, "An issue made with an unreadable answer goes back to a live list, not to a conversation");
 
         // An open form is not replaced by the refresh that runs when the tab is shown.
         GitHubNewIssue.SetOpen("w-poll", true);
