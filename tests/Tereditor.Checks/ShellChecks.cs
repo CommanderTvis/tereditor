@@ -476,9 +476,12 @@ internal static class ShellChecks
         window.WindowState = WindowState.Normal; Dispatcher.UIThread.RunJobs();
         Require(app.Find<LayoutTransformControl>("HeaderZoom").Margin.Left == inset, "Leaving full screen restores the inset.");
 
-        Require(!MacWindowChrome.WantsToolbar(new Version(15, 6)) && MacWindowChrome.WantsToolbar(new Version(26, 0)) &&
-            MacWindowChrome.WantsToolbar(new Version(26, 7, 1)) && !MacWindowChrome.WantsToolbar(new Version(27, 0)),
+        Require(!MacWindowChrome.WantsToolbar(new Version(15, 6), WindowState.Normal) && MacWindowChrome.WantsToolbar(new Version(26, 0), WindowState.Normal) &&
+            MacWindowChrome.WantsToolbar(new Version(26, 7, 1), WindowState.Normal) && !MacWindowChrome.WantsToolbar(new Version(27, 0), WindowState.Normal),
             "Only macOS 26 gets the toolbar that selects the larger system corner radius; 27 and earlier trust the system.");
+        Require(MacWindowChrome.WantsToolbar(new Version(26, 1), WindowState.Maximized) && MacWindowChrome.WantsToolbar(new Version(26, 1), WindowState.Minimized) &&
+            !MacWindowChrome.WantsToolbar(new Version(26, 1), WindowState.FullScreen) && !MacWindowChrome.WantsToolbar(new Version(27, 0), WindowState.FullScreen),
+            "Full screen drops the macOS 26 toolbar, which AppKit would draw as an empty bar over the content; other states keep it.");
         Require(WorkbenchWindow.TitleBarActionFor(null) == TitleBarAction.Zoom && WorkbenchWindow.TitleBarActionFor("Maximize") == TitleBarAction.Zoom &&
             WorkbenchWindow.TitleBarActionFor("Fill") == TitleBarAction.Zoom && WorkbenchWindow.TitleBarActionFor("Minimize") == TitleBarAction.Minimize &&
             WorkbenchWindow.TitleBarActionFor("None") == TitleBarAction.None, "The double-click preference maps to zoom, minimize or nothing.");

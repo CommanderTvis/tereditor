@@ -267,3 +267,10 @@ Proven by holding resizes back in the runner: the old check fails as in the gate
 ## 2026-11-30 — GitHub: labels and assignees on a new issue
 
 The New issue form offers labels and assignees (chips show the choice; the draft keeps it) only to accounts with push access, because GitHub drops them silently otherwise; anything not applied is named on the new issue. Checked: `--github-browser` (calls, permission gate, dropped choices, draft rules, light and dark pictures). Not checked: a real gh and github.com, and repositories with more than 100 labels or assignable people.
+
+## 2026-11-30 — No empty bar in macOS full screen
+
+On macOS 26 the empty compact toolbar that selects the larger corner showed as a white strip over the content in
+full screen. `MacWindowChrome` now detaches it on entering full screen and attaches it again on leaving
+(`WantsToolbar(os, state)`, checked in `--shell`). The unified rail's first row stays in full screen because it holds
+the add-project button (`--unified-chrome`). Real macOS behavior, including the exit animation, is unverified.

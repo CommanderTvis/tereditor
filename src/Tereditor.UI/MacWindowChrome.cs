@@ -8,6 +8,8 @@ namespace Tereditor.UI;
 /// macOS 26 (Tahoe) rounds a window by its style: a titled window with a toolbar gets the large radius system windows
 /// show, a bare titled window the small one. The extended client area leaves ours bare, so the window gets an empty
 /// compact unified toolbar and the native window keeps owning the corner clipping; no app-drawn radius is involved.
+/// Full screen has no corners, and AppKit draws a window's toolbar there as an opaque strip over the content, so the
+/// window drops the toolbar while it is in full screen and gets it back when it leaves.
 /// </summary>
 public static class MacWindowChrome
 {
@@ -16,15 +18,42 @@ public static class MacWindowChrome
     private const int SeparatorNone = 1;
 
     /// <summary>Whether the OS version rounds toolbar windows more than bare ones (macOS 26 only).</summary>
-    public static bool WantsToolbar(Version os) => os.Major == 26;
+    public static bool RoundsByToolbar(Version os) => os.Major == 26;
 
-    /// <summary>Gives <paramref name="window"/> an empty compact toolbar on macOS 26 only; other systems, 27 and later included, are left alone.</summary>
+    /// <summary>
+    /// Whether a window in <paramref name="state"/> should hold the toolbar: on macOS 26 only, and never in full screen,
+    /// where there are no corners to round and the toolbar would be an empty bar over the content.
+    /// </summary>
+    public static bool WantsToolbar(Version os, WindowState state) => RoundsByToolbar(os) && state != WindowState.FullScreen;
+
+    /// <summary>
+    /// On macOS 26 only, gives the opened <paramref name="window"/> an empty compact toolbar and keeps it in step with the
+    /// window state: it goes while the window is in full screen (a window restored straight into full screen never gets
+    /// it) and comes back on leaving. Other systems, 27 and later included, are left alone.
+    /// </summary>
     public static void Apply(Window window)
     {
-        if (!OperatingSystem.IsMacOS() || !WantsToolbar(Environment.OSVersion.Version)) return;
+        if (!OperatingSystem.IsMacOS() || !RoundsByToolbar(Environment.OSVersion.Version)) return;
+        Sync(window);
+        window.PropertyChanged += (_, e) => { if (e.Property == Window.WindowStateProperty) Sync(window); };
+    }
+
+    private static void Sync(Window window)
+    {
         if (window.TryGetPlatformHandle() is not { Handle: not 0 } handle) return;
-        try { AttachToolbar(handle.Handle); }
+        try
+        {
+            if (WantsToolbar(Environment.OSVersion.Version, window.WindowState)) AttachToolbar(handle.Handle);
+            else DetachToolbar(handle.Handle);
+        }
         catch (Exception error) when (error is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException) { }
+    }
+
+    private static void DetachToolbar(nint nsWindow)
+    {
+        var pool = PoolPush();
+        try { if (Send(nsWindow, Selector("toolbar")) != 0) Send(nsWindow, Selector("setToolbar:"), 0); }
+        finally { PoolPop(pool); }
     }
 
     private static void AttachToolbar(nint nsWindow)
@@ -39,6 +68,8 @@ public static class MacWindowChrome
             SendInt(nsWindow, Selector("setToolbarStyle:"), UnifiedCompact);
             SendInt(nsWindow, Selector("setTitlebarSeparatorStyle:"), SeparatorNone);
             Send(nsWindow, Selector("setToolbar:"), toolbar);
+            // The window retains the toolbar; dropping the alloc's own reference lets a detach free it.
+            Send(toolbar, Selector("release"));
         }
         finally { PoolPop(pool); }
     }

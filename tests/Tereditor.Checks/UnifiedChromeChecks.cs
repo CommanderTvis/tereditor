@@ -422,6 +422,12 @@ internal static class UnifiedChromeChecks
             if (atLeft)
             {
                 Require(gear is null && Math.Abs(header.Bounds.Width - (X(add) + add.Bounds.Width)) <= 1, "With the window's controls at the left the add button ends the row and there is no gear.");
+                // Full screen hides the traffic lights, but the row still holds the add button, so it stays.
+                var lights = app.Find<Grid>("RailLightsRow");
+                app.Window.WindowState = WindowState.FullScreen; Dispatcher.UIThread.RunJobs(); app.Window.UpdateLayout();
+                Require(lights.IsVisible && lights.IsLogicalAncestorOf(add) && add.IsEffectivelyVisible && add.Bounds.Height > 0,
+                    "In full screen the rail's first row keeps the add button.");
+                app.Window.WindowState = WindowState.Normal; Dispatcher.UIThread.RunJobs();
                 return;
             }
             Require(gear is not null && ReferenceEquals(gear.Parent, add.Parent), "The add button and the gear sit together.");
