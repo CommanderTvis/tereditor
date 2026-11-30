@@ -233,7 +233,8 @@ load). air-gateway-ui's earlier failure was already fixed on the tree; a forced 
 the old wait. The title check's plain prompt is gone: the checks' own HOME already avoids a titling `.bashrc`.
 Checked on Linux x64 as root: Release build, format, browser build and `browser check`, `--air-gateway`, `--terminals`,
 `--sync`, `--workspaces`, full suite in three shards (298 passed). `--switch-latency` misses its 100 ms budget here (p90
-about 200 ms) as on the base commit. Not verified: macOS, Windows, Android, packaging, upstream Git fixtures, the app.
+about 200 ms) as on the base commit. `scripts/mise run android` (Debug) builds. Not verified: macOS, Windows, the
+Android package and a device, packaging, upstream Git fixtures, the app.
 
 ## 2026-11-30 — A stopping listener drains in-flight replies
 
