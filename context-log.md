@@ -298,7 +298,15 @@ real provider was called.
 
 ## 2026-11-29 — Saved keys reach the browser tab's Pi
 
-No key entered in Model providers had reached the tab's Pi since e6d2eb1c. It now reads the key store and the chosen
-source, named by Model providers' launch contribution. Checked: `tabpi-keys.mjs` against main and the 1.7.0 update
-before the fix (fails) and with it (passes). Not verified: the .NET build, `--providers`, `--pi`, format, the browser
-bundle and a real browser.
+No key saved in Model providers had reached the Playground's Pi since e6d2eb1c (it read only a user-made `auth.json`).
+The launch now names the key store to the in-page agent, per chat and whatever the Pi command setting
+([Browser spec](src/Tereditor.Browser/SPEC.md#pi-in-the-tab)). Checked: `tabpi-keys.mjs` fails on main and on the 1.7.0
+update and passes now; `tabpi-browser.mjs` (real page, refused network), `--pi`, `--providers`. A remote host is
+unchanged: Pi runs there and the browser gets no key. Not verified: a real provider, Safari and Firefox.
+
+## 2026-11-29 — Desktop and host Pi is 1.7.0
+
+The pinned Pi is `@earendil-works/pi-coding-agent` 1.7.0 (integrity checked against the npm registry). Its breaking
+change (install telemetry removed) touches nothing tereditor uses; RPC, `PI_CODING_AGENT_DIR` and the update variables
+are unchanged. Checked: a real download with Bun and a start in RPC mode with no key, and with a models file as Model
+providers writes it (helper key, network refused). Not verified: macOS, Windows, the running app.
