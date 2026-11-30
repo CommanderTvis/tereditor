@@ -60,7 +60,9 @@ The Claude Code, Pi and ACP chat sessions share one lifecycle (`ChatLifecycle`).
   first) before the next start runs, so a restart never has two agents.
 - `Close` returns once what was already held is released; it does not wait for a start still under way. Disposal cancels and awaits
   every task the session started (starts, readers, flush and timeout timers, shell commands, side questions, turns and served agent
-  requests) and every release. A start or connector that ignores its token delays disposal until it ends.
+  requests) and every release. A start or connector that ignores its token delays disposal until it ends. A release itself is
+  bounded: Pi gets one second to hear that its open dialogs were canceled before it is closed, so a Pi that reads nothing cannot
+  hold up its own close.
 - Pushes and status reports are posted under the session's lock and run outside it, in order, on a second loop. A snapshot is
   answered after everything posted before it, so it is never followed by an older push. Nothing is pushed after disposal. Claude
   Code still saves its chat record under the session's lock: a save queued behind the pushes could miss a host that is stopping.
@@ -69,7 +71,9 @@ The Claude Code, Pi and ACP chat sessions share one lifecycle (`ChatLifecycle`).
 - A restart that a change asks for (effort, rewind) is dropped when the chat was closed since the change began. What an operation of an
   earlier child concludes later (an interrupt) does not touch the new child's turn.
 
-`--threading-races` forces these orders; the fixed cases run in the gate as `threading-races`.
+`--threading-races` forces these orders through the sessions and hosts; the fixed cases run in the gate as `threading-races`. The gate
+case `chat-lifecycle` drives `ChatLifecycle` and `ChatTurns` directly: release before the next start, a late resource released at once,
+no restart after a close, outbox order, and disposal that waits for a canceled task and for a start still under way.
 
 ## Semantics
 

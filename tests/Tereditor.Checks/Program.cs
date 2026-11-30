@@ -1885,6 +1885,7 @@ internal static class Program
         Gate.Case("font-fallback", FontFallbackChecks.Run);
         Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
         Gate.Case("chat-chips", () => ClaudeChatUiChecks.RunChips(root));
+        Gate.Case("chat-lifecycle", ChatLifecycleChecks.Run);
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }

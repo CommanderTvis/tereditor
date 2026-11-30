@@ -51,6 +51,9 @@ internal sealed class ChatLifecycle : IAsyncDisposable
     /// <summary>Canceled when the session is disposed.</summary>
     public CancellationToken Lifetime => lifetime.Token;
 
+    /// <summary>For checks: called with how many tasks disposal waits for, each time it starts waiting for some.</summary>
+    internal Action<int>? Awaiting { get; set; }
+
     /// <summary>How often the chat was ended. An operation that may restart the agent reads it first and passes it to <see cref="Restart"/>.</summary>
     public int Closings
     {
@@ -201,6 +204,7 @@ internal sealed class ChatLifecycle : IAsyncDisposable
             Task[] running;
             lock (state) running = [.. tasks.Where(task => !task.IsCompleted)];
             if (running.Length == 0) break;
+            Awaiting?.Invoke(running.Length);
             // Whoever started a task observes its failure; here only its end matters.
             await Task.WhenAll(running).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }

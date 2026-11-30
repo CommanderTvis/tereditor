@@ -293,4 +293,5 @@ runtime-async
 font-fallback
 threading-races
 chat-chips
+chat-lifecycle
 mise-lock
