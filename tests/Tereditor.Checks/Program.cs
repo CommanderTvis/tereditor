@@ -1266,6 +1266,11 @@ internal static class Program
             RuntimeAsyncChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--threading-gates"]))
+        {
+            ThreadingGateChecks.Run(CheckRoot.Root);
+            return;
+        }
         if (args.SequenceEqual(["--font-fallback"]))
         {
             FontFallbackChecks.Run();
@@ -1886,6 +1891,7 @@ internal static class Program
         Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
         Gate.Case("chat-chips", () => ClaudeChatUiChecks.RunChips(root));
         Gate.Case("chat-lifecycle", ChatLifecycleChecks.Run);
+        Gate.Case("threading-gates", () => ThreadingGateChecks.Run(root));
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }

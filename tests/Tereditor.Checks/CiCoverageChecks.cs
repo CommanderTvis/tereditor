@@ -88,6 +88,7 @@ internal static partial class CiCoverageChecks
         ["--font-fallback"] = Cases("font-fallback"),
         ["--gc-settings"] = Cases("gc-settings"),
         ["--runtime-async"] = Cases("runtime-async"),
+        ["--threading-gates"] = Cases("threading-gates"),
         ["--spelling"] = Cases("spelling"),
         ["--ghostty-skia"] = Cases("GhosttySkiaChecks"),
         ["--git-host"] = Cases("git-host", "ChangesScopeE2E"),

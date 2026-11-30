@@ -294,4 +294,5 @@ font-fallback
 threading-races
 chat-chips
 chat-lifecycle
+threading-gates
 mise-lock
