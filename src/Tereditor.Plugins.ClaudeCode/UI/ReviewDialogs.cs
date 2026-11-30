@@ -70,7 +70,7 @@ internal static class ReviewDialogs
         void RenderScopes()
         {
             scopes.Children.Clear();
-            foreach (var candidate in ClaudeValues.EditScopes(pending.Edit))
+            foreach (var candidate in pending.Scope is { } pinned ? [pinned] : ClaudeValues.EditScopes(pending.Edit))
             {
                 var content = new StackPanel { Spacing = 2 };
                 var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -193,6 +193,7 @@ internal static class ReviewDialogs
         actions.Children.Add(Ui.Button("Cancel", () => window.Close()));
         actions.Children.Add(apply);
         RenderScopes();
+        if (pending.Scope is { } only) _ = Choose(only);
         await window.ShowDialog(owner);
         return applied;
     }

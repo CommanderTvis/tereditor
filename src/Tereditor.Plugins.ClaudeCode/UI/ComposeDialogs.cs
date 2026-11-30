@@ -8,7 +8,11 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.ClaudeCode.UI;
 
 /// <summary>An edit composed by a dialog, with the title its review dialog wears.</summary>
-internal sealed record PendingEdit(ClaudeEdit Edit, string Title, string? Note = null);
+internal sealed record PendingEdit(ClaudeEdit Edit, string Title, string? Note = null)
+{
+    /// <summary>The one scope the edit may go to, chosen already: removing a denial changes the file that holds it.</summary>
+    public ClaudeWritableScope? Scope { get; init; }
+}
 
 /// <summary>
 /// The dialogs that describe a capability before anything is asked about where it goes: an MCP server, a skill, a hook

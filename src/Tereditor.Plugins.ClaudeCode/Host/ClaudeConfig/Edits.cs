@@ -177,9 +177,12 @@ internal static partial class ClaudeEdits
                 SetDotted(document, setting.Key, setting.Value);
                 break;
             case McpEdit mcp:
-                // Only this name goes: other names and Claude Code's object entries stay.
-                var denied = (document[DeniedKey] as JsonArray ?? []).Where(entry => Json.String(entry) != mcp.Server).Select(Json.Clone).ToList();
-                if (!mcp.Allowed) denied.Add(mcp.Server);
+                // Claude Code reads only {"serverName": …} entries. Allowing a server removes this name in either form and
+                // leaves every other entry as it was.
+                var denied = (document[DeniedKey] as JsonArray ?? [])
+                    .Where(entry => Json.String(entry) != mcp.Server && !(entry is JsonObject record && Json.String(record["serverName"]) == mcp.Server))
+                    .Select(Json.Clone).ToList();
+                if (!mcp.Allowed) denied.Add(new JsonObject { ["serverName"] = mcp.Server });
                 if (denied.Count > 0) document[DeniedKey] = new JsonArray([.. denied]);
                 else document.Remove(DeniedKey);
                 break;

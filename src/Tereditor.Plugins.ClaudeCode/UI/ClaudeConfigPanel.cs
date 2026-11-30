@@ -478,12 +478,12 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     }
 
     // A row the user turned off: said in words at the right, where the size would be, at the same 11px as the dash it replaces.
-    private static Control Denied()
+    private static Control Denied(string? tip = null)
     {
         var text = Ui.Text("Denied", Ui.Danger, 11);
         text.Name = "ClaudeContextDenied";
         text.VerticalAlignment = VerticalAlignment.Center;
-        ToolTip.SetTip(text, "Turned off in the Claude Code settings");
+        ToolTip.SetTip(text, tip ?? "Turned off in the Claude Code settings");
         return text;
     }
 
@@ -504,8 +504,14 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         "ListMcpResourcesTool", "LSP", "Monitor", "NotebookEdit", "Read", "ReadMcpResourceTool", "Skill", "TodoWrite", "WebFetch", "WebSearch", "Workflow", "Write"
     ];
 
-    /// <summary>One context-menu entry of a Context row: its label and the edit the review dialog then asks a scope for.</summary>
-    internal sealed record RowAction(string Label, PendingEdit Edit);
+    /// <summary>
+    /// One context-menu entry of a Context row: its label and the edit the review dialog then reviews. An entry of a denied
+    /// row (Off) either removes one denial in the file that holds it or, with no edit, opens that file at the entry (Where).
+    /// </summary>
+    internal sealed record RowAction(string Label, PendingEdit? Edit, bool Off = false)
+    {
+        public ClaudeConfigOrigin? Where { get; init; }
+    }
 
     // Claude Code writes a server's name into tool names with every "." and space as "_".
     internal static string ServerToolPrefix(string server) => "mcp__" + server.Replace('.', '_').Replace(' ', '_');
@@ -513,39 +519,47 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     private const string RestartNote = "Sessions you start afterwards use this. A session that is already running may keep what it loaded.";
 
     /// <summary>
-    /// What a Context row can turn off, from the documented switches only: a skill through <c>skillOverrides</c> (a plugin's
-    /// skill through a <c>Skill(name)</c> deny rule, since overrides skip plugin skills), an MCP server or tool and a built-in
-    /// tool through <c>permissions.deny</c>. Rows that cannot be turned off, like the system prompt, get none. A row that is
-    /// already off offers the way back.
+    /// What a Context row can turn off, from the documented switches only: a skill through <c>skillOverrides</c> under its
+    /// folder's name (a plugin's skill through a <c>Skill(name)</c> deny rule, since overrides skip plugin skills), an MCP
+    /// server or tool and a built-in tool through <c>permissions.deny</c>. Rows that cannot be turned off, like the system
+    /// prompt, get none. A denied row offers one entry per denial: removing exactly that entry from the file that holds it,
+    /// or, for a file the pane does not write (managed settings, <c>~/.claude.json</c>) or a list it has no edit for, opening it there.
     /// </summary>
-    internal static List<RowAction> RowActions(BaselineEntry entry, IReadOnlySet<string> denied, IReadOnlySet<string> skillsOff)
+    internal static List<RowAction> RowActions(BaselineEntry entry, ClaudeDenials denials)
     {
-        RowAction Toggle(string noun, string rule, string name, string detail)
-        {
-            var off = denied.Contains(rule);
-            return off ? new($"Turn {noun} back on", new(new DenyToolEdit(rule, false), $"Turn \"{name}\" back on", detail))
-                : new($"Turn off this {noun}", new(new DenyToolEdit(rule, true), $"Turn off \"{name}\"", detail));
-        }
+        List<RowAction> Back(string noun, string name, IReadOnlyList<ClaudeDenial> found) =>
+        [
+            .. found.Select(denial => ClaudeDenials.Removal(denial) is { } removal
+                ? new RowAction(found.Count == 1 && IsExact(denial, name) ? $"Turn {noun} back on" : $"Turn back on: remove {ClaudeDenials.Describe(denial)}",
+                    new(removal, $"Turn \"{name}\" back on", RestartNote) { Scope = ClaudeDenials.WritableScope(denial) }, Off: true)
+                : new RowAction($"Denied by {ClaudeDenials.Describe(denial)}: open it", null, Off: true) { Where = denial.Origin })
+        ];
+        RowAction Off(string noun, ClaudeEdit edit, string name) => new($"Turn off this {noun}", new(edit, $"Turn off \"{name}\"", RestartNote));
         if (entry.Key.StartsWith("skills/", StringComparison.Ordinal))
         {
             var name = entry.Key["skills/".Length..];
+            var plugin = entry.Tip?.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) == true;
+            if (denials.Skill(name, plugin) is { Count: > 0 } found) return Back("skill", name, found);
             // A plugin's skill file is read-only, but the skill can still be denied by rule.
-            if (entry.Tip?.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) == true) return [Toggle("skill", $"Skill({name})", name, RestartNote)];
-            return skillsOff.Contains(name)
-                ? [new("Turn skill back on", new(new SkillEdit(name, true), $"Turn \"{name}\" back on", RestartNote))]
-                : [new("Turn off this skill", new(new SkillEdit(name, false), $"Turn off \"{name}\"", RestartNote))];
+            return [plugin ? Off("skill", new DenyToolEdit($"Skill({name})", true), name) : Off("skill", new SkillEdit(denials.OverrideKey(name), false), name)];
         }
         if (entry.Key.StartsWith("mcp-tools/", StringComparison.Ordinal))
         {
             var rest = entry.Key["mcp-tools/".Length..];
             var slash = rest.IndexOf('/');
-            return slash < 0 ? [Toggle("MCP server", ServerToolPrefix(rest) + "__*", rest, RestartNote)]
-                : entry.Tip is { } tool ? [Toggle("MCP tool", tool, tool, RestartNote)] : [];
+            if (slash < 0)
+                return denials.Server(rest) is { Count: > 0 } found ? Back("MCP server", rest, found) : [Off("MCP server", new DenyToolEdit(ServerToolPrefix(rest) + "__*", true), rest)];
+            if (entry.Tip is not { } tool) return [];
+            return denials.Tool(tool, rest[..slash]) is { Count: > 0 } denied ? Back("MCP tool", tool, denied) : [Off("MCP tool", new DenyToolEdit(tool, true), tool)];
         }
         if (entry.Key.StartsWith("system-tools/", StringComparison.Ordinal))
-            return [Toggle("tool", entry.Label, entry.Label, RestartNote)];
+            return denials.Tool(entry.Label) is { Count: > 0 } found ? Back("tool", entry.Label, found) : [Off("tool", new DenyToolEdit(entry.Label, true), entry.Label)];
         return [];
     }
+
+    // The entry the row's own "Turn off" writes, so its way back reads the same.
+    private static bool IsExact(ClaudeDenial denial, string name) => denial.Kind != ClaudeDenialKind.Rule || denial.Rule == name || denial.Rule == $"Skill({name})" ||
+        denial.Rule == ServerToolPrefix(name) + "__*";
 
     /// <summary>
     /// The SKILL.md each skill name of the Context table opens, read from the snapshot's capabilities: a plugin's skills from
@@ -564,11 +578,12 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         return files;
     }
 
-    private IReadOnlySet<string> rowDenied = new HashSet<string>(), rowSkillsOff = new HashSet<string>();
+    private ClaudeDenials rowDenials = ClaudeDenials.None;
     private Dictionary<string, string> rowSkillFiles = [];
 
     // Suffix follows the count, as " if loaded" on a server whose tools /context counts whether loaded or deferred.
-    internal sealed record BaselineEntry(string Key, string Label, string Icon, long Tokens, IReadOnlyList<BaselineEntry> Children, string? Tip = null, string Suffix = "");
+    // Absent: /context did not list it (it is denied), so its 0 tokens are not a measurement.
+    internal sealed record BaselineEntry(string Key, string Label, string Icon, long Tokens, IReadOnlyList<BaselineEntry> Children, string? Tip = null, string Suffix = "", bool Absent = false);
 
     // Rows the user opened, by key, so a re-render keeps them open.
     private readonly HashSet<string> expandedRows = [];
@@ -578,20 +593,30 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
 
     // /context's categories that a fresh session pays for, besides the memory files listed above: deferred tools load
     // only when searched for, free space and the autocompact reserve are not content, and the one message is /context itself.
-    internal static List<BaselineEntry> BaselineRows(ClaudeContextBreakdown breakdown, long? claudePrompt)
+    internal static List<BaselineEntry> BaselineRows(ClaudeContextBreakdown breakdown, long? claudePrompt, ClaudeDenials? denials = null,
+        IEnumerable<ClaudeContextItem>? knownSkills = null, IEnumerable<string>? knownServers = null)
     {
         var rows = new List<BaselineEntry>();
+        // What settings deny and /context therefore left out stays listed, as denied, in the group it belongs to.
+        var absent = AbsentDenied(breakdown, denials ?? ClaudeDenials.None, knownSkills ?? [], knownServers ?? []);
+        var absentNames = absent.Skills.Concat(absent.Tools).Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<ClaudeContextItem> mcpTools = [.. breakdown.McpTools, .. absent.Tools];
+        var skills = breakdown.Skills.Concat(absent.Skills);
         // The "MCP tools" category counts the tools loaded at start; /context's tool table lists every tool, deferred
         // ones included, so a server's subtotal is what all its tools would cost and can exceed the category.
         var deferredMcp = breakdown.Categories.FirstOrDefault(category => category.Name == "MCP tools (deferred)")?.Tokens ?? 0;
+        static string ToolLabel(string tool, string server) =>
+            tool.StartsWith("mcp__" + server + "__", StringComparison.Ordinal) ? tool[(server.Length + 7)..]
+            : tool.StartsWith(ServerToolPrefix(server) + "__", StringComparison.Ordinal) ? tool[(ServerToolPrefix(server).Length + 2)..] : tool;
+        var servers = mcpTools.GroupBy(tool => tool.Source).Select(group => (Name: group.Key, Tools: group.ToList()))
+            .Concat(absent.Servers.Where(server => mcpTools.All(tool => tool.Source != server)).Select(server => (Name: server, Tools: new List<ClaudeContextItem>())));
         BaselineEntry McpRow(long loaded) => new("mcp-tools", "MCP tools", "server", loaded,
-            [.. breakdown.McpTools.GroupBy(tool => tool.Source).OrderByDescending(group => group.Sum(tool => tool.Tokens)).Select(server =>
-                new BaselineEntry("mcp-tools/" + server.Key, server.Key, "server", server.Sum(tool => tool.Tokens),
-                    [.. server.OrderByDescending(tool => tool.Tokens).Select(tool => new BaselineEntry("mcp-tools/" + server.Key + "/" + tool.Name,
-                        tool.Name.StartsWith("mcp__" + server.Key + "__", StringComparison.Ordinal) ? tool.Name[(server.Key.Length + 7)..] : tool.Name,
-                        "code", tool.Tokens, [], tool.Name))],
+            [.. servers.OrderBy(server => absent.Servers.Contains(server.Name)).ThenByDescending(server => server.Tools.Sum(tool => tool.Tokens)).Select(server =>
+                new BaselineEntry("mcp-tools/" + server.Name, server.Name, "server", server.Tools.Sum(tool => tool.Tokens),
+                    [.. server.Tools.OrderBy(tool => absentNames.Contains(tool.Name)).ThenByDescending(tool => tool.Tokens).Select(tool => new BaselineEntry("mcp-tools/" + server.Name + "/" + tool.Name,
+                        ToolLabel(tool.Name, server.Name), "code", tool.Tokens, [], tool.Name, Absent: absentNames.Contains(tool.Name)))],
                     deferredMcp > 0 ? "What all of this server's tools cost if loaded. Deferred tools load only when Claude searches for them." : null,
-                    deferredMcp > 0 ? " if loaded" : ""))],
+                    deferredMcp > 0 ? " if loaded" : "", absent.Servers.Contains(server.Name)))],
             deferredMcp > 0 ? $"Tools loaded at start. Deferred tools take {ClaudeContextUsageView.Tokens(deferredMcp)} tokens more: they load only when Claude searches for them." : null);
         // With every MCP tool deferred /context prints no "MCP tools" category; the row still lists the servers, at 0 loaded.
         var anyLoaded = breakdown.Categories.Any(category => category.Name == "MCP tools");
@@ -614,36 +639,86 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
                     "/context reports one total for these. Turning a tool off removes its definition from Claude's context."),
                 "MCP tools" => McpRow(category.Tokens),
                 "MCP server instructions" => new("mcp-instructions", "MCP server instructions", "book", category.Tokens, []),
-                "Skills" => new("skills", "Skills", "sparkling", category.Tokens, SkillRows(breakdown.Skills)),
+                "Skills" => new("skills", "Skills", "sparkling", category.Tokens, SkillRows(skills, absentNames)),
                 _ => new(name, name, "box", category.Tokens, [])
             });
         }
+        // Every MCP tool or every skill denied: /context prints no category at all, and the group still lists them, at 0.
+        if ((absent.Tools.Count > 0 || absent.Servers.Count > 0) && !rows.Any(row => row.Key == "mcp-tools"))
+        {
+            var at = rows.FindIndex(row => row.Key == "system-tools");
+            rows.Insert(at < 0 ? rows.Count : at + 1, McpRow(0));
+        }
+        if (absent.Skills.Count > 0 && !rows.Any(row => row.Key == "skills"))
+            rows.Add(new("skills", "Skills", "sparkling", 0, SkillRows(skills, absentNames)));
         return rows;
     }
 
     // A plugin's skills are named "plugin:skill": they sit together under one row for the plugin, the rest (user and project skills) stay loose.
     // The order is by size, a plugin by what all its skills take.
-    private static BaselineEntry[] SkillRows(IEnumerable<ClaudeContextItem> skills)
+    // A denied skill /context left out follows the ones that load, in its own group.
+    private static BaselineEntry[] SkillRows(IEnumerable<ClaudeContextItem> skills, IReadOnlySet<string> absent)
     {
         var entries = new List<BaselineEntry>();
         foreach (var plugin in skills.GroupBy(skill => skill.Name.Contains(':') ? skill.Name[..skill.Name.IndexOf(':')] : ""))
         {
             if (plugin.Key.Length == 0)
-                entries.AddRange(plugin.Select(skill => new BaselineEntry("skills/" + skill.Name, skill.Name, "sparkling", skill.Tokens, [], skill.Source)));
+                entries.AddRange(plugin.Select(skill => new BaselineEntry("skills/" + skill.Name, skill.Name, "sparkling", skill.Tokens, [], skill.Source, Absent: absent.Contains(skill.Name))));
             else
                 entries.Add(new("skills-plugin/" + plugin.Key, plugin.Key, "puzzle", plugin.Sum(skill => skill.Tokens),
-                    [.. plugin.OrderByDescending(skill => skill.Tokens).Select(skill => new BaselineEntry("skills/" + skill.Name, skill.Name[(plugin.Key.Length + 1)..], "sparkling", skill.Tokens, [], skill.Source))],
-                    "Skills from the plugin " + plugin.Key));
+                    [.. plugin.OrderBy(skill => absent.Contains(skill.Name)).ThenByDescending(skill => skill.Tokens).Select(skill =>
+                        new BaselineEntry("skills/" + skill.Name, skill.Name[(plugin.Key.Length + 1)..], "sparkling", skill.Tokens, [], skill.Source, Absent: absent.Contains(skill.Name)))],
+                    "Skills from the plugin " + plugin.Key, Absent: plugin.All(skill => absent.Contains(skill.Name))));
         }
-        return [.. entries.OrderByDescending(entry => entry.Tokens)];
+        return [.. entries.OrderBy(entry => entry.Absent).ThenByDescending(entry => entry.Tokens)];
+    }
+
+    /// <summary>The denied skills, MCP tools and servers <c>/context</c> did not list, each at 0 tokens.</summary>
+    internal sealed record AbsentItems(IReadOnlyList<ClaudeContextItem> Skills, IReadOnlyList<ClaudeContextItem> Tools, IReadOnlySet<string> Servers);
+
+    /// <summary>
+    /// The denied items <c>/context</c> left out. Candidates: what an earlier run listed, the skill files and servers the
+    /// snapshot knows, and what a denial names outright (a bundled skill no file describes). Only denied ones are kept: an
+    /// item that is missing for another reason is not this table's to show.
+    /// </summary>
+    internal static AbsentItems AbsentDenied(ClaudeContextBreakdown breakdown, ClaudeDenials denials, IEnumerable<ClaudeContextItem> knownSkills, IEnumerable<string> knownServers)
+    {
+        static bool IsPlugin(string source) => source.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase);
+        var listedSkills = breakdown.Skills.Select(skill => skill.Name).ToHashSet(StringComparer.Ordinal);
+        var named = denials.NamedSkills().Select(name => new ClaudeContextItem(name, name.Contains(':') ? $"Plugin ({name[..name.IndexOf(':')]})" : "Built-in", 0));
+        var skills = breakdown.EarlierSkills.Concat(knownSkills).Concat(named).DistinctBy(skill => skill.Name)
+            .Where(skill => !listedSkills.Contains(skill.Name) && denials.Skill(skill.Name, IsPlugin(skill.Source)).Count > 0)
+            .Select(skill => skill with { Tokens = 0 }).ToList();
+        var listedServers = breakdown.McpTools.Select(tool => tool.Source).ToHashSet(StringComparer.Ordinal);
+        var candidates = breakdown.EarlierMcpTools.Select(tool => tool.Source).Concat(knownServers).Distinct(StringComparer.Ordinal).ToList();
+        // A rule names a server by its tool prefix ("." and space as "_"); a server known by its real name stands for it.
+        bool Known(string name) => candidates.Concat(listedServers).Any(known => known == name || ServerToolPrefix(known) == "mcp__" + name);
+        candidates.AddRange(denials.NamedServers().Where(name => !Known(name)).Distinct(StringComparer.Ordinal));
+        var everyServer = listedServers.Concat(candidates).Distinct(StringComparer.Ordinal).ToList();
+        // A tool rule's server is the known one whose prefix it starts with, else the name before its second "__".
+        string ServerOf(string tool) => everyServer.FirstOrDefault(server => tool.StartsWith(ServerToolPrefix(server) + "__", StringComparison.Ordinal)) ?? tool[5..tool.IndexOf("__", 5, StringComparison.Ordinal)];
+        var ruled = denials.NamedTools().Select(tool => new ClaudeContextItem(tool, ServerOf(tool), 0));
+        var listedTools = breakdown.McpTools.Select(tool => tool.Name).ToHashSet(StringComparer.Ordinal);
+        var tools = breakdown.EarlierMcpTools.Concat(ruled).DistinctBy(tool => tool.Name)
+            .Where(tool => !listedTools.Contains(tool.Name) && denials.Tool(tool.Name, tool.Source).Count > 0)
+            .Select(tool => tool with { Tokens = 0 }).ToList();
+        // An absent server stays when it is denied, or when a tool of it is: with its only tool denied it drops out too.
+        var servers = candidates.Concat(tools.Select(tool => tool.Source)).Where(server => !listedServers.Contains(server) &&
+            (denials.Server(server).Count > 0 || tools.Any(tool => tool.Source == server))).ToHashSet(StringComparer.Ordinal);
+        return new(skills, tools, servers);
     }
 
     /// <summary>Adds the row's context menu. Every row kind (tool, skill, MCP server, plugin) shows nothing on hover: its actions are in the right-click menu only.</summary>
-    internal static void AttachRowActions(DockPanel line, IReadOnlyList<RowAction> actions, Action<PendingEdit> edit)
+    internal static void AttachRowActions(DockPanel line, IReadOnlyList<RowAction> actions, Action<PendingEdit> edit, Action<ClaudeConfigOrigin>? open = null)
     {
         if (actions.Count == 0) return;
         var menu = new ContextMenu { Name = "ClaudeContextRowMenu" };
-        foreach (var action in actions) menu.Items.Add(Ui.Menu(action.Label, () => edit(action.Edit)));
+        foreach (var action in actions)
+            menu.Items.Add(Ui.Menu(action.Label, () =>
+            {
+                if (action.Edit is { } pending) edit(pending);
+                else if (action.Where is { } where) open?.Invoke(where);
+            }));
         line.ContextMenu = menu;
         var title = line.Children[^1];
         line.Children.Remove(title);
@@ -682,10 +757,10 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     private void AddBaselineRow(Panel list, BaselineEntry entry, int depth)
     {
         var open = expandedRows.Contains(entry.Key);
-        var actions = RowActions(entry, rowDenied, rowSkillsOff);
-        var line = BaselineLine(entry, depth, open, denied: IsOff(actions));
+        var actions = RowActions(entry, rowDenials);
+        var line = BaselineLine(entry, depth, open, denied: IsOff(actions), DeniedTip(entry, rowDenials));
         list.Children.Add(line);
-        AttachRowActions(line, actions, Edit);
+        AttachRowActions(line, actions, Edit, where => OpenSource(where.Path!, where.KeyPath));
         var skillHasFile = entry.Key.StartsWith("skills/", StringComparison.Ordinal) && rowSkillFiles.ContainsKey(entry.Key["skills/".Length..]);
         AttachToolLink(line, entry, IsOff(actions), url => TopLevel.GetTopLevel(line)?.Launcher.LaunchUriAsync(new Uri(url)), skillHasFile);
         if (entry.Key.StartsWith("skills/", StringComparison.Ordinal) && entry.Children.Count == 0 && rowSkillFiles.TryGetValue(entry.Key["skills/".Length..], out var skillFile))
@@ -709,12 +784,25 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     // or the count: the chevron docks right inside a left-aligned panel, so it follows a short name and holds its
     // place at the end of the name's room when the name is long.
     /// <summary>Whether the row's one action is the way back, so the row is turned off.</summary>
-    internal static bool IsOff(IReadOnlyList<RowAction> actions) => actions.Count > 0 && actions[0].Edit.Edit is DenyToolEdit { Denied: false } or SkillEdit { Enabled: true };
+    internal static bool IsOff(IReadOnlyList<RowAction> actions) => actions.Any(action => action.Off);
 
-    internal static DockPanel BaselineLine(BaselineEntry entry, int depth, bool open, bool denied = false)
+    /// <summary>The tooltip of a denied row's "Denied": every entry that denies it, and whether /context still counts it.</summary>
+    internal static string? DeniedTip(BaselineEntry entry, ClaudeDenials denials)
+    {
+        var found = entry.Key.StartsWith("skills/", StringComparison.Ordinal)
+            ? denials.Skill(entry.Key["skills/".Length..], entry.Tip?.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) == true)
+            : entry.Key.StartsWith("mcp-tools/", StringComparison.Ordinal) && entry.Key["mcp-tools/".Length..] is var rest
+                ? rest.IndexOf('/') is var slash and >= 0 ? entry.Tip is { } tool ? denials.Tool(tool, rest[..slash]) : [] : denials.Server(rest)
+            : entry.Key.StartsWith("system-tools/", StringComparison.Ordinal) ? denials.Tool(entry.Label) : [];
+        if (found.Count == 0) return null;
+        var lines = string.Join("\n", found.Select(denial => "Denied by " + ClaudeDenials.Describe(denial)));
+        return lines + (entry.Absent ? "\nClaude Code leaves it out of /context, so it takes no tokens." : "") + "\nRight-click to turn it back on.";
+    }
+
+    internal static DockPanel BaselineLine(BaselineEntry entry, int depth, bool open, bool denied = false, string? deniedTip = null)
     {
         var line = new DockPanel { Name = "ClaudeContextBaseline", Tag = entry.Key, Margin = new Thickness(8 + depth * 16, 4, 8, 4), Background = Brushes.Transparent };
-        line.Children.Add(SizeColumn(denied ? Denied() : entry.Tokens < 0 ? NotReported() : Measure(entry.Tokens, Ui.Muted, entry.Suffix)));
+        line.Children.Add(SizeColumn(denied ? Denied(deniedTip) : entry.Tokens < 0 ? NotReported() : Measure(entry.Tokens, Ui.Muted, entry.Suffix)));
         var glyph = Ui.Icon(entry.Icon, denied ? Ui.Muted : Ui.Hint, 14);
         glyph.Margin = new Thickness(0, 0, 8, 0);
         glyph.VerticalAlignment = VerticalAlignment.Center;
@@ -787,7 +875,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         var breakdown = contextUsage?.Breakdown;
         var claudePrompt = breakdown?.Categories.FirstOrDefault(category => category.Name == "System prompt")?.Tokens is { } systemTokens
             ? systemTokens - (appendedRow is not null ? appended ?? 0 : 0) : (long?)null;
-        var baseline = breakdown is null ? [] : BaselineRows(breakdown, claudePrompt);
+        rowDenials = ClaudeDenials.From(snapshot);
+        var baseline = breakdown is null ? [] : BaselineRows(breakdown, claudePrompt, rowDenials, KnownSkills(snapshot), KnownServers(snapshot));
         var total = new DockPanel { Name = "ClaudeContextTotal", Margin = new Thickness(8, 4) };
         var sum = memoryTokens.Values.Sum() + (appendedRow is not null ? appended ?? 0 : 0) + baseline.Sum(row => row.Tokens);
         var amount = measured is null ? Unmeasured() : Measure(sum, Ui.TextBrush, " in new session");
@@ -868,13 +957,21 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
             list.Children.Add(instructions);
         }
         // What else a fresh session starts with, as /context counts it: Claude's own prompt and tools, MCP and skills.
-        rowDenied = snapshot?.Settings.FirstOrDefault(setting => setting.Key == "permissions.deny") is { Value.ValueKind: JsonValueKind.Array } deny
-            ? deny.Value.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).ToHashSet() : new HashSet<string>();
-        rowSkillsOff = snapshot?.Capabilities.Where(item => item.Kind == ClaudeCapabilityKind.Skill && !item.Enabled).Select(item => item.Name).ToHashSet() ?? new HashSet<string>();
         rowSkillFiles = SkillFiles(snapshot?.Capabilities ?? []);
         foreach (var entry in baseline) AddBaselineRow(list, entry, depth: 0);
         return list;
     }
+
+    /// <summary>The skills the snapshot knows from files: user and project skills and commands, and every plugin's skills and commands.</summary>
+    internal static IEnumerable<ClaudeContextItem> KnownSkills(ClaudeConfigSnapshot? snapshot) =>
+        snapshot is null ? [] : snapshot.Skills.Select(file => new ClaudeContextItem(file.Name, file.Scope.Name() is var scope && scope.Length > 0 ? char.ToUpperInvariant(scope[0]) + scope[1..] : "", 0))
+            .Concat(snapshot.Capabilities.Where(item => item.Kind == ClaudeCapabilityKind.Plugin).SelectMany(plugin => (plugin.Parts ?? [])
+                .Where(part => part.Kind is ClaudePluginPartKind.Skill or ClaudePluginPartKind.Command && part.Name.Contains(':'))
+                .Select(part => new ClaudeContextItem(part.Name, $"Plugin ({part.Name[..part.Name.IndexOf(':')]})", 0))));
+
+    /// <summary>The MCP servers the snapshot declares, and those <c>claude mcp list</c> reached.</summary>
+    internal IEnumerable<string> KnownServers(ClaudeConfigSnapshot? snapshot) =>
+        (snapshot?.Capabilities ?? []).Concat(reached).Where(item => item.Kind == ClaudeCapabilityKind.Mcp).Select(item => item.Name);
 
     // Under a rule's path: its subfolder, then which files load it or why it does not load as written.
     private static TextBlock? RuleLine(ClaudeContextLayer layer)

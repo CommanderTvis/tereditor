@@ -362,6 +362,13 @@ public sealed record ClaudeContextBreakdown(string Model, long Used, long Window
     /// them, since <c>/context</c> does not list them; null when the run appends none or the bare run failed.
     /// </summary>
     public long? AppendedPromptTokens { get; init; }
+    /// <summary>
+    /// Skills an earlier run for the same directory and flags listed and this one does not, with the tokens they took then.
+    /// A denied skill drops out of <c>/context</c>; this is how the pane still knows a bundled one. Kept in host memory only.
+    /// </summary>
+    public IReadOnlyList<ClaudeContextItem> EarlierSkills { get; init; } = [];
+    /// <summary>MCP tools an earlier run listed and this one does not, the same way.</summary>
+    public IReadOnlyList<ClaudeContextItem> EarlierMcpTools { get; init; } = [];
 }
 
 /// <summary>The host's cached baseline for a tab's directory and launch flags, whether a run is under way, and why the last one failed.</summary>
@@ -555,7 +562,7 @@ public static class ClaudeCodeContract
         [Status, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json);
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>)])]
 [JsonSerializable(typeof(ClaudeCodeSettings))]
 [JsonSerializable(typeof(AccountParams))]
 [JsonSerializable(typeof(ClaudeAccount))]

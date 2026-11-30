@@ -2294,6 +2294,66 @@ internal static class ClaudeCodeChecks
     }
 
     /// <summary>
+    /// Every entry that denies a skill, tool or MCP server reaches the pane with the file that holds it, and the pane's way
+    /// back removes exactly that entry: a rule, a skill override under the skill's folder name, a deniedMcpServers object.
+    /// A plain string in deniedMcpServers is ignored by Claude Code, so it denies nothing.
+    /// </summary>
+    private static async Task DeniedEntries(Func<PluginMethod<WorkspaceParams, ClaudeConfigSnapshot>, WorkspaceParams, Task<ClaudeConfigSnapshot>> call,
+        Func<ClaudeWritableScope, ClaudeEdit, Task<ClaudeEditPlan>> apply, Func<string, JsonElement> read, string project)
+    {
+        var local = Path.Combine(project, ".claude", "settings.local.json");
+        var shared = Path.Combine(project, ".claude", "settings.json");
+        var user = Path.Combine(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR")!, "settings.json");
+        var skill = Path.Combine(project, ".claude", "skills", "beta");
+        Directory.CreateDirectory(skill);
+        File.WriteAllText(Path.Combine(skill, "SKILL.md"), "---\nname: beta-named\ndescription: Beta\n---\nbody\n");
+        Directory.CreateDirectory(Path.Combine(project, ".claude", "commands", "grp"));
+        File.WriteAllText(Path.Combine(project, ".claude", "commands", "grp", "gamma.md"), "---\ndescription: Gamma\n---\nbody\n");
+        var keptLocal = File.Exists(local) ? File.ReadAllText(local) : null;
+        var keptShared = File.Exists(shared) ? File.ReadAllText(shared) : null;
+        var keptUser = File.Exists(user) ? File.ReadAllText(user) : null;
+        try
+        {
+            File.WriteAllText(local, """{"permissions":{"deny":["Skill(*)","WebSearch"]},"deniedMcpServers":[{"serverName":"notes"},"inert",{"serverName":"other"}]}""");
+            File.WriteAllText(shared, """{"skillOverrides":{"beta":"off","grp:gamma":"on"}}""");
+            File.WriteAllText(user, """{"permissions":{"deny":["Skill(dataviz)"]},"skillOverrides":{"grp:gamma":"off"}}""");
+            var config = await call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project));
+            var denials = config.Denials;
+            Require(denials.Any(denial => denial is { Kind: ClaudeDenialKind.Rule, Rule: "Skill(*)", ReadOnly: false, Origin.Scope: ClaudeConfigScope.Local } && denial.Origin.Path == local) &&
+                denials.Any(denial => denial is { Kind: ClaudeDenialKind.Rule, Rule: "Skill(dataviz)", Origin.Scope: ClaudeConfigScope.User }) &&
+                denials.Any(denial => denial is { Kind: ClaudeDenialKind.SkillOverride, Rule: "beta", Value: "off", Origin.Scope: ClaudeConfigScope.Project }) &&
+                // The project's "on" is above the user's "off", so the command stays on.
+                !denials.Any(denial => denial is { Kind: ClaudeDenialKind.SkillOverride, Rule: "grp:gamma" }) &&
+                denials.Where(denial => denial.Kind == ClaudeDenialKind.DeniedMcpServer).Select(denial => denial.Rule).SequenceEqual(["notes", "other"]),
+                "The snapshot lists every denying entry with its file; an \"on\" above an \"off\" wins, and a plain deniedMcpServers string denies nothing. Got: " +
+                string.Join(", ", denials.Select(denial => $"{denial.Kind}:{denial.Rule}@{denial.Origin.Scope}")));
+            Require(config.Skills.Any(file => file is { Name: "beta-named", Key: "beta", Scope: ClaudeConfigScope.Project }) &&
+                config.Skills.Any(file => file is { Name: "grp:gamma", Key: "grp:gamma", Scope: ClaudeConfigScope.Project }) &&
+                config.Capabilities.Single(item => item is { Kind: ClaudeCapabilityKind.Mcp, Name: "notes" }) is { Enabled: false, DisabledBy.Scope: ClaudeConfigScope.Local },
+                "Skill files carry the name /context lists and the folder skillOverrides uses; commands are listed by path.");
+            await apply(ClaudeWritableScope.Local, new DenyToolEdit("Skill(*)", false));
+            await apply(ClaudeWritableScope.Local, new McpEdit("notes", true));
+            await apply(ClaudeWritableScope.Project, new SkillEdit("beta", true));
+            var after = read(local);
+            Require(after.GetProperty("permissions").GetProperty("deny").EnumerateArray().Select(rule => rule.GetString()).SequenceEqual(["WebSearch"]) &&
+                after.GetProperty("deniedMcpServers").GetRawText().Replace(" ", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal) == """["inert",{"serverName":"other"}]""" &&
+                !read(shared).GetProperty("skillOverrides").TryGetProperty("beta", out _) && read(shared).GetProperty("skillOverrides").TryGetProperty("grp:gamma", out _),
+                "Turning back on removes exactly the one entry and leaves every other rule, server and override in place. Got: " + after.GetRawText());
+            config = await call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project));
+            Require(config.Denials.Any(denial => denial.Rule == "Skill(dataviz)") && !config.Denials.Any(denial => denial.Rule is "Skill(*)" or "beta" or "notes"),
+                "After the local and project entries go, the user's own deny rule still denies its skill.");
+            Console.WriteLine("PASS claude-code: denied skills, tools and servers reach the pane with their files, and the way back removes only that entry");
+        }
+        finally
+        {
+            foreach (var (path, kept) in new[] { (local, keptLocal), (shared, keptShared), (user, keptUser) })
+                if (kept is null) File.Delete(path); else File.WriteAllText(path, kept);
+            Directory.Delete(skill, true);
+            Directory.Delete(Path.Combine(project, ".claude", "commands"), true);
+        }
+    }
+
+    /// <summary>
     /// The host halves of the fork's <c>claude-config.spec.ts</c> mutation cases, driven through the same plan/apply
     /// methods the pane's composers call: an import drawn under its importer, an MCP server added then denied, a skill,
     /// hook and plugin each written to their scope, Claude's CLI-only servers, and a local override of a user setting.
@@ -2352,9 +2412,11 @@ internal static class ClaudeCodeChecks
             "Switching the server off previews a local deny list.");
         config = await Call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project));
         Require(config.Capabilities.Single(item => item is { Kind: ClaudeCapabilityKind.Mcp, Name: "notes" }) is { Enabled: false, DisabledBy.Scope: ClaudeConfigScope.Local } &&
-            Read(Path.Combine(project, ".claude", "settings.local.json")).GetProperty("deniedMcpServers").EnumerateArray().Select(item => item.GetString()).SequenceEqual(["notes"]),
-            "The local deny list switches the row off and names its scope.");
+            Read(Path.Combine(project, ".claude", "settings.local.json")).GetProperty("deniedMcpServers").EnumerateArray()
+                .Select(item => item.ValueKind == JsonValueKind.Object ? item.GetProperty("serverName").GetString() : null).SequenceEqual(["notes"]),
+            "The local deny list switches the row off and names its scope, as the {\"serverName\": …} entry Claude Code reads.");
         Console.WriteLine("PASS fork plugins/claude-code/claude-config.spec.ts (host): an MCP server is added to the project's own file, then switched off locally");
+        await DeniedEntries(Call, Apply, Read, project);
 
         Require(Diff(await Apply(ClaudeWritableScope.Project, new SkillCreateEdit("Reviewing A Migration", "Use when a change moves data between schema versions.")))
             .Contains("reviewing-a-migration", StringComparison.Ordinal) &&

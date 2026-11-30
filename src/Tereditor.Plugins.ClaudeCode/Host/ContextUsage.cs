@@ -185,6 +185,20 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
         public string? BareFingerprint;
         public Task? Running;
         public Timer? Pending;
+        // Every skill and MCP tool a run of this entry listed, by name, as last listed.
+        public readonly Dictionary<string, ClaudeContextItem> SeenSkills = new(StringComparer.Ordinal), SeenMcpTools = new(StringComparer.Ordinal);
+    }
+
+    // What earlier runs listed that this one does not: a denied skill or tool drops out of /context, and the pane keeps it listed as denied.
+    private static ClaudeContextBreakdown WithEarlier(Entry entry, ClaudeContextBreakdown breakdown)
+    {
+        static IReadOnlyList<ClaudeContextItem> Remember(Dictionary<string, ClaudeContextItem> seen, IReadOnlyList<ClaudeContextItem> now)
+        {
+            foreach (var item in now) seen[item.Name] = item;
+            var listed = now.Select(item => item.Name).ToHashSet(StringComparer.Ordinal);
+            return [.. seen.Values.Where(item => !listed.Contains(item.Name))];
+        }
+        return breakdown with { EarlierSkills = Remember(entry.SeenSkills, breakdown.Skills), EarlierMcpTools = Remember(entry.SeenMcpTools, breakdown.McpTools) };
     }
 
     private readonly Lock gate = new();
@@ -275,7 +289,7 @@ internal sealed class ContextUsageRunner(Func<ContextRunSpec, TimeSpan, Cancella
                 entry.Error = error;
                 if (breakdown is not null)
                 {
-                    entry.Breakdown = breakdown;
+                    entry.Breakdown = WithEarlier(entry, breakdown);
                     entry.MeasuredAt = DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture);
                 }
             }

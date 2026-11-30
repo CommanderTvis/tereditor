@@ -73,6 +73,15 @@ internal static class ClaudeContextChecks
 
     public static ClaudeContextBreakdown Fixture() => ContextReport.Parse(Report)!;
 
+    // Deny rules or skill overrides as one settings file of the scope holds them.
+    private static ClaudeConfigOrigin At(ClaudeConfigScope scope, params string[] keyPath) => new(scope, $"/settings/{scope}.json") { KeyPath = keyPath };
+
+    private static ClaudeDenials Rules(ClaudeConfigScope scope, params string[] rules) =>
+        new([.. rules.Select(rule => new ClaudeDenial(ClaudeDenialKind.Rule, rule, At(scope, "permissions", "deny")) { ReadOnly = scope == ClaudeConfigScope.Managed })], []);
+
+    private static ClaudeDenials Overrides(ClaudeConfigScope scope, params string[] keys) =>
+        new([.. keys.Select(key => new ClaudeDenial(ClaudeDenialKind.SkillOverride, key, At(scope, "skillOverrides", key)) { Value = "off" })], []);
+
     public static async Task Host(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -213,6 +222,26 @@ internal static class ClaudeContextChecks
         await runner.IdleAsync();
         Require(File.ReadAllLines(log).Length == before + 3, "Editing the appended file re-runs only the run with it; the bare run stays cached.");
 
+        // A denied skill or tool drops out of /context. The entry remembers what its earlier runs listed, so the pane can still
+        // show a bundled skill or a server's tool as denied; what this run lists is never "earlier".
+        File.WriteAllText(answer, JsonSerializer.Serialize(new
+        {
+            type = "result",
+            total_cost_usd = 0,
+            result = Report.Replace("\n| dataviz | Built-in | ~480 |", "", StringComparison.Ordinal).Replace("| mcp__docs__update | docs | 1.4k |\n", "", StringComparison.Ordinal)
+        }));
+        runner.Get(Spec(), refresh: true);
+        await runner.IdleAsync();
+        var shrunk = runner.Get(Spec(), refresh: false).Breakdown!;
+        Require(shrunk.Skills.All(skill => skill.Name != "dataviz") && shrunk.EarlierSkills.SequenceEqual([new ClaudeContextItem("dataviz", "Built-in", 480)]) &&
+            shrunk.EarlierMcpTools.SequenceEqual([new ClaudeContextItem("mcp__docs__update", "docs", 1_400)]),
+            "A skill and a tool an earlier run listed are kept as earlier items once /context leaves them out. Got: " +
+            string.Join(", ", shrunk.EarlierSkills.Concat(shrunk.EarlierMcpTools).Select(item => item.Name)));
+        File.WriteAllText(answer, json);
+        runner.Get(Spec(), refresh: true);
+        await runner.IdleAsync();
+        Require(runner.Get(Spec(), refresh: false).Breakdown is { EarlierSkills.Count: 0, EarlierMcpTools.Count: 0 }, "Listed again, nothing is earlier.");
+
         var slow = Spec("10") with { Flags = ["--model", "slow"] };
         runner.Get(slow, refresh: false);
         await runner.IdleAsync();
@@ -270,26 +299,26 @@ internal static class ClaudeContextChecks
             "The baseline rows are the categories a fresh session pays for, the system prompt without the appended file. Got: " +
             string.Join(", ", rows.Select(row => row.Key + "=" + row.Tokens)));
         // Context-menu actions: only documented switches, none for the system prompt, and the way back for what is off.
-        var none = new HashSet<string>();
+        var none = ClaudeDenials.None;
         var skills = rows.Single(row => row.Key == "skills").Children;
-        var dataviz = ClaudeConfigPanel.RowActions(skills.Single(row => row.Label == "dataviz"), none, none).Single();
-        var reviewing = ClaudeConfigPanel.RowActions(skills.SelectMany(row => row.Children.Prepend(row)).Single(row => row.Key == "skills/example:review"), none, none);
-        var docs = ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "mcp-tools").Children[0], none, none).Single();
-        var docsTool = ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "mcp-tools").Children[0].Children[0], none, none).Single();
+        var dataviz = ClaudeConfigPanel.RowActions(skills.Single(row => row.Label == "dataviz"), none).Single();
+        var reviewing = ClaudeConfigPanel.RowActions(skills.SelectMany(row => row.Children.Prepend(row)).Single(row => row.Key == "skills/example:review"), none);
+        var docs = ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "mcp-tools").Children[0], none).Single();
+        var docsTool = ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "mcp-tools").Children[0].Children[0], none).Single();
         var builtIn = rows.Single(row => row.Key == "system-tools").Children;
-        Require(ClaudeConfigPanel.RowActions(rows[0], none, none).Count == 0 && ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "skills"), none, none).Count == 0 &&
+        Require(ClaudeConfigPanel.RowActions(rows[0], none).Count == 0 && ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "skills"), none).Count == 0 &&
             builtIn.Count > 0 && builtIn.All(tool => tool.Tokens < 0) && !builtIn.Any(tool => tool.Label is "EndConversation" or "ToolSearch"),
             "The system prompt and the group rows have no actions; built-in tools list one row each, with no size /context does not give.");
-        Require(dataviz.Edit.Edit is SkillEdit { Name: "dataviz", Enabled: false } && dataviz.Label == "Turn off this skill" &&
-            reviewing.Single().Edit.Edit is DenyToolEdit { Rule: "Skill(example:review)", Denied: true } &&
-            docs.Edit.Edit is DenyToolEdit { Rule: "mcp__docs__*", Denied: true } && docs.Label == "Turn off this MCP server" &&
-            docsTool.Edit.Edit is DenyToolEdit { Rule: "mcp__docs__update", Denied: true } &&
-            ClaudeConfigPanel.RowActions(builtIn.Single(tool => tool.Label == "WebSearch"), none, none).Single().Edit.Edit is DenyToolEdit { Rule: "WebSearch", Denied: true },
+        Require(dataviz.Edit?.Edit is SkillEdit { Name: "dataviz", Enabled: false } && dataviz.Label == "Turn off this skill" &&
+            reviewing.Single().Edit?.Edit is DenyToolEdit { Rule: "Skill(example:review)", Denied: true } &&
+            docs.Edit?.Edit is DenyToolEdit { Rule: "mcp__docs__*", Denied: true } && docs.Label == "Turn off this MCP server" &&
+            docsTool.Edit?.Edit is DenyToolEdit { Rule: "mcp__docs__update", Denied: true } &&
+            ClaudeConfigPanel.RowActions(builtIn.Single(tool => tool.Label == "WebSearch"), none).Single().Edit?.Edit is DenyToolEdit { Rule: "WebSearch", Denied: true },
             "A skill goes through skillOverrides, a plugin skill through a Skill() deny rule and no file edit, an MCP server or tool and a built-in tool through permissions.deny.");
-        var off = new HashSet<string> { "mcp__docs__*", "WebSearch" };
-        Require(ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "mcp-tools").Children[0], off, none).Single().Edit.Edit is DenyToolEdit { Denied: false } &&
-            ClaudeConfigPanel.RowActions(builtIn.Single(tool => tool.Label == "WebSearch"), off, none).Single().Edit.Edit is DenyToolEdit { Denied: false } &&
-            ClaudeConfigPanel.RowActions(skills.Single(row => row.Label == "dataviz"), none, new HashSet<string> { "dataviz" }).Single().Edit.Edit is SkillEdit { Enabled: true } &&
+        var off = Rules(ClaudeConfigScope.Project, "mcp__docs__*", "WebSearch");
+        Require(ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "mcp-tools").Children[0], off).Single().Edit?.Edit is DenyToolEdit { Denied: false } &&
+            ClaudeConfigPanel.RowActions(builtIn.Single(tool => tool.Label == "WebSearch"), off).Single().Edit?.Edit is DenyToolEdit { Denied: false } &&
+            ClaudeConfigPanel.RowActions(skills.Single(row => row.Label == "dataviz"), Overrides(ClaudeConfigScope.Project, "dataviz")).Single().Edit?.Edit is SkillEdit { Enabled: true } &&
             ClaudeConfigPanel.ServerToolPrefix("my.server x") == "mcp__my_server_x",
             "What is already off offers to turn it back on.");
         // A skill's file: a user or project skill's folder, a plugin's skill from its declared file; none for a built-in one.
@@ -324,6 +353,7 @@ internal static class ClaudeContextChecks
         BaselineLineLayout();
         RowHoverShowsNothing();
         DeniedRow();
+        DeniedItemsStayListed();
         ToolDocsLinks();
         CapabilityTree();
         PluginPartsTree();
@@ -399,14 +429,14 @@ internal static class ClaudeContextChecks
     {
         static IEnumerable<ClaudeConfigPanel.BaselineEntry> Flatten(IEnumerable<ClaudeConfigPanel.BaselineEntry> entries) =>
             entries.SelectMany(entry => new[] { entry }.Concat(Flatten(entry.Children)));
-        var none = new HashSet<string>();
+        var none = ClaudeDenials.None;
         var entries = Flatten(ClaudeConfigPanel.BaselineRows(Fixture(), claudePrompt: 1_300)).ToList();
         var edited = new List<PendingEdit>();
         var stack = new StackPanel();
         var rows = entries.Select(entry =>
         {
             var line = ClaudeConfigPanel.BaselineLine(entry, depth: 0, open: false);
-            var actions = ClaudeConfigPanel.RowActions(entry, none, none);
+            var actions = ClaudeConfigPanel.RowActions(entry, none);
             ClaudeConfigPanel.AttachRowActions(line, actions, edited.Add);
             stack.Children.Add(line);
             return (entry, line, actions);
@@ -525,18 +555,18 @@ internal static class ClaudeContextChecks
     {
         var tool = ClaudeConfigPanel.BaselineRows(Fixture(), claudePrompt: 1_300).Single(row => row.Key == "system-tools").Children.Single(row => row.Label == "WebSearch");
         var skill = ClaudeConfigPanel.BaselineRows(Fixture(), claudePrompt: 1_300).Single(row => row.Key == "skills").Children.Single(row => row.Label == "dataviz");
-        var none = new HashSet<string>();
+        var none = ClaudeDenials.None;
         var stack = new StackPanel();
-        Control Build(ClaudeConfigPanel.BaselineEntry entry, HashSet<string> denied, HashSet<string> skillsOff)
+        Control Build(ClaudeConfigPanel.BaselineEntry entry, ClaudeDenials denials)
         {
-            var actions = ClaudeConfigPanel.RowActions(entry, denied, skillsOff);
+            var actions = ClaudeConfigPanel.RowActions(entry, denials);
             var line = ClaudeConfigPanel.BaselineLine(entry, 0, false, ClaudeConfigPanel.IsOff(actions));
             stack.Children.Add(line);
             return line;
         }
-        var allowed = Build(tool, none, none);
-        var off = Build(tool, ["WebSearch"], none);
-        var skillOff = Build(skill, none, ["dataviz"]);
+        var allowed = Build(tool, none);
+        var off = Build(tool, Rules(ClaudeConfigScope.User, "WebSearch"));
+        var skillOff = Build(skill, Overrides(ClaudeConfigScope.User, "dataviz"));
         var host = new Window { Width = 400, Height = 200, Content = stack };
         host.Show();
         try
@@ -554,13 +584,122 @@ internal static class ClaudeContextChecks
             }
             Require(off.Bounds.Height == allowed.Bounds.Height, $"A denied row keeps its height ({off.Bounds.Height} against {allowed.Bounds.Height}).");
             var offLine = (DockPanel)off;
-            ClaudeConfigPanel.AttachRowActions(offLine, ClaudeConfigPanel.RowActions(tool, new HashSet<string> { "WebSearch" }, none), _ => { });
+            ClaudeConfigPanel.AttachRowActions(offLine, ClaudeConfigPanel.RowActions(tool, Rules(ClaudeConfigScope.User, "WebSearch")), _ => { });
             E2eWorkspace.Settle();
             Require(offLine.ContextMenu!.Items.OfType<MenuItem>().Select(item => (string?)item.Header).SequenceEqual(["Turn tool back on"]) &&
                 offLine.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "ClaudeContextDenied").Text == "Denied" && off.Bounds.Height == allowed.Bounds.Height,
                 "A denied tool row offers Turn tool back on in its menu, keeps its Denied label and its height.");
         }
         finally { host.Close(); }
+    }
+
+    // The user's report: a skill denied from the Context tab disappeared from it, because /context leaves denied items out.
+    // A denied skill, command, MCP server or tool stays listed in its group, marked Denied, and its menu removes exactly the
+    // entry that denies it from the file that holds it, or, for a file the pane does not write, says where it is.
+    private static void DeniedItemsStayListed()
+    {
+        static IEnumerable<ClaudeConfigPanel.BaselineEntry> All(IEnumerable<ClaudeConfigPanel.BaselineEntry> entries) =>
+            entries.SelectMany(entry => new[] { entry }.Concat(All(entry.Children)));
+        static ClaudeContextBreakdown Without(params string[] lines)
+        {
+            var report = Report;
+            foreach (var line in lines) report = report.Replace(line, "", StringComparison.Ordinal);
+            return ContextReport.Parse(report)!;
+        }
+        static ClaudeDenials Join(params ClaudeDenials[] parts) => new([.. parts.SelectMany(part => part.All)], [.. parts.SelectMany(part => part.SkillFiles)]);
+
+        // A bundled skill turned off through skillOverrides: /context no longer lists it, the override names it.
+        var overridden = Overrides(ClaudeConfigScope.Local, "dataviz");
+        var noDataviz = Without("\n| dataviz | Built-in | ~480 |");
+        var rows = ClaudeConfigPanel.BaselineRows(noDataviz, 1_300, overridden);
+        var dataviz = All(rows).SingleOrDefault(row => row.Key == "skills/dataviz");
+        Require(dataviz is { Absent: true, Tokens: 0 } && rows.Single(row => row.Key == "skills").Children[^1] == dataviz &&
+            rows.Single(row => row.Key == "skills").Tokens == 6_200,
+            "A skill denied by skillOverrides stays listed in Skills, after the ones that load, and adds no tokens.");
+        var back = ClaudeConfigPanel.RowActions(dataviz!, overridden).Single();
+        Require(back is { Label: "Turn skill back on", Off: true, Edit.Edit: SkillEdit { Name: "dataviz", Enabled: true }, Edit.Scope: ClaudeWritableScope.Local },
+            "Its menu turns it back on by removing the override, in the file that holds it.");
+        Require(ClaudeConfigPanel.DeniedTip(dataviz!, overridden)?.Contains("skillOverrides \"dataviz\": \"off\" in local settings", StringComparison.Ordinal) == true,
+            "Its Denied label names the entry and the file.");
+
+        // A skill whose SKILL.md names it otherwise is overridden by its folder; the row's own switch writes that key.
+        var beta = new ClaudeDenials([], [new("beta-named", "beta", ClaudeConfigScope.Project, "/p/.claude/skills/beta/SKILL.md")]);
+        var betaRow = new ClaudeConfigPanel.BaselineEntry("skills/beta-named", "beta-named", "sparkling", 20, [], "Project");
+        Require(ClaudeConfigPanel.RowActions(betaRow, beta).Single().Edit?.Edit is SkillEdit { Name: "beta", Enabled: false } &&
+            ClaudeConfigPanel.RowActions(betaRow, Join(beta, Overrides(ClaudeConfigScope.Project, "beta"))).Single() is { Off: true, Edit.Edit: SkillEdit { Name: "beta" } },
+            "skillOverrides uses the skill's folder name, which differs from the name /context lists.");
+
+        // Every skill denied in managed settings: /context prints no Skills category at all. The group comes back at 0 with
+        // the skills the files name, the bundled ones an earlier run listed and the plugin's, each pointing at the managed file.
+        var managed = Rules(ClaudeConfigScope.Managed, "Skill(*)");
+        var none = Without("| Skills | 6.2k | 0.6% |", "| example:review | Plugin (example) | ~150 |\n", "| tidy | Built-in | < 20 |\n", "\n| dataviz | Built-in | ~480 |")
+            with
+        { EarlierSkills = [new("dataviz", "Built-in", 480)] };
+        Require(none.Skills.Count == 0 && none.Categories.All(category => category.Name != "Skills"), "The fixture lists no skills.");
+        var known = new[] { new ClaudeContextItem("beta-named", "Project", 0), new ClaudeContextItem("example:review", "Plugin (example)", 0) };
+        rows = ClaudeConfigPanel.BaselineRows(none, 1_300, managed, known);
+        var skills = rows.SingleOrDefault(row => row.Key == "skills");
+        Require(skills is { Tokens: 0 } && All(skills.Children).Where(row => row.Children.Count == 0).Select(row => row.Key).Order().SequenceEqual(["skills/beta-named", "skills/dataviz", "skills/example:review"]) &&
+            All(skills.Children).All(row => row.Absent) && rows.Sum(row => row.Tokens) == 1_300 + 4_300 + 671 + 717,
+            "With every skill denied the Skills group still lists them, at 0. Got: " + string.Join(", ", All(rows).Select(row => row.Key)));
+        var where = ClaudeConfigPanel.RowActions(All(skills!.Children).Single(row => row.Key == "skills/example:review"), managed).Single();
+        Require(where is { Edit: null, Off: true, Where.Scope: ClaudeConfigScope.Managed } && where.Label.Contains("managed settings", StringComparison.Ordinal),
+            "A denial in managed settings, which the pane does not write, offers to open it there instead of a switch.");
+
+        // Rule forms: plugin-qualified, a plugin wildcard, "name *", and the bare tool. Overrides skip a plugin's skills.
+        var review = All(ClaudeConfigPanel.BaselineRows(Fixture(), 1_300)).Single(row => row.Key == "skills/example:review");
+        var tidy = All(ClaudeConfigPanel.BaselineRows(Fixture(), 1_300)).Single(row => row.Key == "skills/tidy");
+        Require(ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(review, Rules(ClaudeConfigScope.User, "Skill(example:review)"))) &&
+            ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(review, Rules(ClaudeConfigScope.User, "Skill(example:*)"))) &&
+            ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(review, Rules(ClaudeConfigScope.User, "Skill"))) &&
+            !ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(review, Overrides(ClaudeConfigScope.User, "example:review"))) &&
+            !ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(review, Rules(ClaudeConfigScope.User, "Skill(other:*)", "Bash(rm *)"))) &&
+            ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(tidy, Rules(ClaudeConfigScope.User, "Skill(tidy *)"))) &&
+            ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(tidy, Rules(ClaudeConfigScope.User, "Skill(t*)"))),
+            "Skill(name), Skill(plugin:name), Skill(plugin:*), Skill(name *), patterns and bare Skill deny; an override does not reach a plugin skill.");
+
+        // Denied at two levels: one entry each, each pinned to its own file; with the local one gone the user's still denies.
+        var twice = Join(Rules(ClaudeConfigScope.User, "Skill(dataviz)"), overridden);
+        var two = ClaudeConfigPanel.RowActions(dataviz!, twice);
+        Require(two.Count == 2 && two.All(action => action.Off) && two.Select(action => action.Edit?.Scope).SequenceEqual([ClaudeWritableScope.User, ClaudeWritableScope.Local]) &&
+            two[0].Edit?.Edit is DenyToolEdit { Rule: "Skill(dataviz)", Denied: false },
+            "A skill denied in two files offers to remove each entry from its own file.");
+        var userOnly = Rules(ClaudeConfigScope.User, "Skill(dataviz)");
+        Require(All(ClaudeConfigPanel.BaselineRows(noDataviz, 1_300, userOnly)).Single(row => row.Key == "skills/dataviz") is { Absent: true } &&
+            ClaudeConfigPanel.IsOff(ClaudeConfigPanel.RowActions(dataviz!, userOnly)),
+            "With the local entry removed the user's rule still denies the skill, and it stays listed.");
+
+        // MCP: a server denied by a bare rule, a tool denied by name and a server denied through deniedMcpServers, none of
+        // them in /context any more. Servers and tools come back from an earlier run, the rules and the server lists.
+        var noMcp = Without("| MCP tools | 671 | 0.1% |\n", "| MCP tools (deferred) | 1.4k | 0.1% |\n", "| mcp__docs__create | docs | 256 |\n", "| mcp__docs__read | docs | 324 |\n",
+            "| mcp__docs__update | docs | 1.4k |\n", "| mcp__notes__find | notes | 91 |\n") with
+        { EarlierMcpTools = [new("mcp__docs__read", "docs", 324)] };
+        var mcpDenials = Join(Rules(ClaudeConfigScope.Project, "mcp__docs", "mcp__notes__find"),
+            new([new(ClaudeDenialKind.DeniedMcpServer, "my.server", At(ClaudeConfigScope.User, "deniedMcpServers"))], []));
+        rows = ClaudeConfigPanel.BaselineRows(noMcp, 1_300, mcpDenials);
+        var mcp = rows.SingleOrDefault(row => row.Key == "mcp-tools");
+        Require(noMcp.McpTools.Count == 0 && mcp is { Tokens: 0 } && rows.FindIndex(row => row.Key == "mcp-tools") == rows.FindIndex(row => row.Key == "system-tools") + 1 &&
+            mcp.Children.Select(server => server.Label).Order().SequenceEqual(["docs", "my.server", "notes"]) && mcp.Children.All(server => server.Absent) &&
+            mcp.Children.Single(server => server.Label == "docs").Children.Select(tool => tool.Label).SequenceEqual(["read"]) &&
+            mcp.Children.Single(server => server.Label == "notes").Children.Select(tool => tool.Label).SequenceEqual(["find"]),
+            "Denied servers and tools stay listed under MCP tools, at 0, with the tools known for them. Got: " + string.Join(", ", All(rows).Select(row => row.Key)));
+        var docsBack = ClaudeConfigPanel.RowActions(mcp!.Children.Single(server => server.Label == "docs"), mcpDenials).Single();
+        var myBack = ClaudeConfigPanel.RowActions(mcp.Children.Single(server => server.Label == "my.server"), mcpDenials).Single();
+        var findBack = ClaudeConfigPanel.RowActions(mcp.Children.Single(server => server.Label == "notes").Children[0], mcpDenials).Single();
+        Require(docsBack.Edit is { Edit: DenyToolEdit { Rule: "mcp__docs", Denied: false }, Scope: ClaudeWritableScope.Project } &&
+            myBack.Edit is { Edit: McpEdit { Server: "my.server", Allowed: true }, Scope: ClaudeWritableScope.User } &&
+            findBack is { Label: "Turn MCP tool back on", Edit: { Edit: DenyToolEdit { Rule: "mcp__notes__find", Denied: false }, Scope: ClaudeWritableScope.Project } },
+            "Each MCP row's way back removes the one rule or server entry that denies it.");
+        Require(ClaudeDenials.ServerRuleMatches("mcp__*", "docs") && ClaudeDenials.ServerRuleMatches("mcp__my_server__*", "my.server") &&
+            !ClaudeDenials.ServerRuleMatches("mcp__docs__read", "docs") && !ClaudeDenials.ServerRuleMatches("mcp__doc", "docs") &&
+            ClaudeDenials.ToolRuleMatches("mcp__docs", "mcp__docs__read") && !ClaudeDenials.ToolRuleMatches("mcp__doc", "mcp__docs__read"),
+            "A server rule covers the server's every tool; a tool rule covers only its tool.");
+
+        // Drawn: the absent row reads Denied, struck through, with the entry in its tooltip.
+        var line = ClaudeConfigPanel.BaselineLine(dataviz!, 0, false, true, ClaudeConfigPanel.DeniedTip(dataviz!, overridden));
+        var label = line.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "ClaudeContextDenied");
+        Require(label.Text == "Denied" && (ToolTip.GetTip(label) as string)?.Contains("/context", StringComparison.Ordinal) == true,
+            "A denied row /context left out says Denied, and its tooltip says why it takes no tokens.");
     }
 
     private static void BaselineLineLayout()

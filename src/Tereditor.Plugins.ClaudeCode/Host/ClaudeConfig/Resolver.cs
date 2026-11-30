@@ -83,9 +83,18 @@ internal static partial class ClaudeResolver
         return null;
     }
 
+    /// <summary>
+    /// The names <c>deniedMcpServers</c> turns off. Claude Code reads only its <c>{"serverName": …}</c> entries; a plain string
+    /// there is ignored (checked against claude 2.1.332), so it switches nothing off.
+    /// </summary>
+    internal static IEnumerable<string> DeniedServerNames(JsonNode? list) =>
+        (list as JsonArray ?? []).OfType<JsonObject>().Select(entry => Json.String(entry["serverName"])).OfType<string>();
+
     private static ClaudeConfigOrigin? McpDenial(IReadOnlyList<ScopedDocument> documents, string name, bool fromProjectFile)
     {
-        var denied = SwitchedOffBy(documents, "deniedMcpServers", name);
+        ClaudeConfigOrigin? denied = null;
+        foreach (var document in documents)
+            if (DeniedServerNames(document.Data["deniedMcpServers"]).Contains(name)) { denied = document.Origin with { KeyPath = ["deniedMcpServers"] }; break; }
         // .mcp.json servers answer to a second switch that no other server does.
         return denied is not null || !fromProjectFile ? denied : SwitchedOffBy(documents, "disabledMcpjsonServers", name);
     }
@@ -107,17 +116,17 @@ internal static partial class ClaudeResolver
         foreach (var document in documents.Reverse().DistinctBy(document => Path.GetFullPath(document.Origin.Path!)).Reverse())
         {
             ClaudeConfigOrigin At(params string[] key) => document.Origin with { KeyPath = key };
+            // The pane writes only the user, project and local settings files; managed settings are the administrator's.
+            var readOnly = document.Origin.Scope is not (ClaudeConfigScope.User or ClaudeConfigScope.Project or ClaudeConfigScope.Local);
             if (document.Data["permissions"] is JsonObject permissions)
-                denials.AddRange(Json.StringList(permissions["deny"]).Select(rule => new ClaudeDenial(ClaudeDenialKind.Rule, rule, At("permissions", "deny"))));
+                denials.AddRange(Json.StringList(permissions["deny"]).Select(rule => new ClaudeDenial(ClaudeDenialKind.Rule, rule, At("permissions", "deny")) { ReadOnly = readOnly }));
             if (document.Data["skillOverrides"] is JsonObject overrides)
                 foreach (var (name, node) in overrides)
                     if (overridden.Add(name) && Json.String(node) is "off" or "user-invocable-only")
-                        denials.Add(new(ClaudeDenialKind.SkillOverride, name, At("skillOverrides", name)) { Value = Json.String(node) });
-            // Claude Code writes {"serverName": …}; the pane's own switch writes and removes plain names.
-            foreach (var entry in document.Data["deniedMcpServers"] as JsonArray ?? [])
-                if (Json.String(entry) is { } plain) denials.Add(new(ClaudeDenialKind.DeniedMcpServer, plain, At("deniedMcpServers")));
-                else if (entry is JsonObject record && Json.String(record["serverName"]) is { } named)
-                    denials.Add(new(ClaudeDenialKind.DeniedMcpServer, named, At("deniedMcpServers")) { ReadOnly = true });
+                        denials.Add(new(ClaudeDenialKind.SkillOverride, name, At("skillOverrides", name)) { Value = Json.String(node), ReadOnly = readOnly });
+            denials.AddRange(DeniedServerNames(document.Data["deniedMcpServers"])
+                .Select(name => new ClaudeDenial(ClaudeDenialKind.DeniedMcpServer, name, At("deniedMcpServers")) { ReadOnly = readOnly }));
+            // No edit of the pane removes one of these, so the row says where it is.
             denials.AddRange(Json.StringList(document.Data["disabledMcpjsonServers"])
                 .Select(name => new ClaudeDenial(ClaudeDenialKind.DisabledMcpjsonServer, name, At("disabledMcpjsonServers")) { ReadOnly = true }));
         }
@@ -125,7 +134,8 @@ internal static partial class ClaudeResolver
         var statePath = ClaudePaths.ClaudeStatePath();
         if (Json.ReadObject(statePath)?["projects"] is JsonObject projects && projects[root] is JsonObject project)
             denials.AddRange(Json.StringList(project["disabledMcpServers"]).Select(name => new ClaudeDenial(ClaudeDenialKind.DisabledMcpServer, name,
-                new(ClaudeConfigScope.Local, statePath) { KeyPath = ["projects", root, "disabledMcpServers"] }) { ReadOnly = true }));
+                new(ClaudeConfigScope.Local, statePath) { KeyPath = ["projects", root, "disabledMcpServers"] })
+            { ReadOnly = true }));
         return denials;
     }
 
