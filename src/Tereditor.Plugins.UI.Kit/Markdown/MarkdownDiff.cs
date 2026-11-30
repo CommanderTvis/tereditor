@@ -447,8 +447,8 @@ public static partial class MarkdownDiff
     [GeneratedRegex(@"^(?:\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,9}[.)]\s+|#{1,6}\s+|>\s?))*\s*")]
     private static partial Regex BlockPrefix();
 
-    // A link or image, a reference link (full or shortcut), an autolink, a bare web address, then whitespace, words and single symbols.
-    [GeneratedRegex(@"!?\[(?:[^\[\]]|\[[^\[\]]*\](?:\([^()\s]*\))?)*\]\([^()]*(?:\([^()]*\)[^()]*)*\)|!?\[[^\[\]]*\]\[[^\[\]]*\]|!?\[[^\[\]]+\](?![\[(])|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*>|https?://[^\s<>]*[^\s<>.,:;!?""')\]]|\s+|\w+|[^\w\s]")]
+    // Atomic groups keep nested brackets from backtracking. A spec's [[id]], a link or image, a reference link (full or shortcut), an autolink, a bare web address, then whitespace, words and single symbols.
+    [GeneratedRegex(@"\[\[[^\[\]\n]+\]\]|!?\[(?>[^\[\]]+|\[[^\[\]]*\](?:\([^()\s]*\))?)*\]\([^()]*(?:\([^()]*\)[^()]*)*\)|!?\[[^\[\]]*\]\[[^\[\]]*\]|!?\[[^\[\]]+\](?![\[(])|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*>|https?://[^\s<>]*[^\s<>.,:;!?""')\]]|\s+|\w+|[^\w\s]")]
     private static partial Regex Token();
 
     [GeneratedRegex(@"^(?<bang>!?)\[(?<label>.*)\]\((?<target>.*)\)$", RegexOptions.Singleline)]
@@ -457,7 +457,8 @@ public static partial class MarkdownDiff
     [GeneratedRegex(@"^https?://\S+$")]
     private static partial Regex BareAddress();
 
-    [GeneratedRegex(@"^\s{0,3}\[[^\[\]]+\]:\s*\S")]
+    // A definition is a label, one destination and an optional title, nothing else; a footnote is prose.
+    [GeneratedRegex(@"^\s{0,3}\[(?!\^)[^\[\]]+\]:[ \t]*(?:<[^<>\n]*>|[^\s<]\S*)(?:[ \t]+(?:""[^""]*""|'[^']*'|\([^()]*\)))?[ \t]*$")]
     private static partial Regex Definition();
 
     [GeneratedRegex(@"^(?<bang>!?)\[(?<label>[^\[\]]*)\]\[(?<ref>[^\[\]]*)\]$")]

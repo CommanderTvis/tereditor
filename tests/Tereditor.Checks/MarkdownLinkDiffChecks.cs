@@ -59,6 +59,22 @@ internal static class MarkdownLinkDiffChecks
             link.Descendants<HtmlInline>().Select(html => html.Tag).SequenceEqual(["<del>", "</del>", "<ins>", "</ins>"]),
             "A linked image whose picture changed stays one link around the removed and the added picture: " + picture);
         Require(MarkdownDiff.Merge("A [b](c.md) d\n", "A [b](c.md) d\n") == "A [b](c.md) d\n", "An unchanged link keeps its source exactly.");
+        // Prose and footnotes that look like definitions are marked; only a real definition stands unmarked.
+        Require(MarkdownDiff.Merge("[Note]: several old words\n", "[Note]: several new words\n").Contains("<del>old</del><ins>new</ins>", StringComparison.Ordinal),
+            "Prose shaped like a definition is still marked.");
+        Require(MarkdownDiff.Merge("[^1]: old note\n", "[^1]: new note\n").Contains("<del>old</del>", StringComparison.Ordinal), "A footnote is still marked.");
+        Require(MarkdownDiff.Merge("[g]: https://a.example \"Old\"\n", "[g]: https://b.example \"New\"\n") == "[g]: https://b.example \"New\"\n",
+            "A link reference definition stands unmarked.");
+        // A spec's [[id]] link: a changed target keeps link syntax intact.
+        var spec = MarkdownDiff.Merge("See [[alpha]] now.\n", "See [[beta]] now.\n");
+        Require(MarkdownPreview.Parse("---\nid: s\ntype: task-spec\n---\n" + spec).Descendants<LinkInline>().Count() == 2,
+            "A changed spec link shows the old and the new link: " + spec);
+        // Nested brackets cannot make the merge slow.
+        var many = string.Concat(Enumerable.Repeat("[x](y) ", 40));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        MarkdownDiff.Merge("[ " + many + "old\n", "[ " + many + "new\n");
+        MarkdownDiff.Merge("[" + string.Concat(Enumerable.Repeat("[x](y)", 40)) + " old\n", "[" + string.Concat(Enumerable.Repeat("[x](y)", 40)) + " new\n");
+        Require(watch.ElapsedMilliseconds < 2000, $"A line with many links and an unclosed bracket merges quickly, took {watch.ElapsedMilliseconds} ms.");
         Console.WriteLine("PASS Markdown link diffs: labels marked inside links, changed addresses, whole links, emphasis, images, references, autolinks");
     }
 
@@ -82,6 +98,11 @@ internal static class MarkdownLinkDiffChecks
                     window.Show(); Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
                     try
                     {
+                        if (Environment.GetEnvironmentVariable("TEREDITOR_LINK_DIFF_CAPTURE") is { Length: > 0 } folder && !focused)
+                        {
+                            using var frame = window.CaptureRenderedFrame();
+                            frame?.Save(Path.Combine(folder, $"{Name(after)}-{theme.Id}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        }
                         var buttons = preview.GetLogicalDescendants().OfType<Button>().Where(button => button.Content is TextBlock).ToArray();
                         var links = buttons.Select(Read).ToArray();
                         try { check(links); }
@@ -99,11 +120,6 @@ internal static class MarkdownLinkDiffChecks
                         {
                             relative.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                             Require(followed.Count == 1, "A link with diff marks still opens its target.");
-                        }
-                        if (Environment.GetEnvironmentVariable("TEREDITOR_LINK_DIFF_CAPTURE") is { Length: > 0 } folder && !focused)
-                        {
-                            using var frame = window.CaptureRenderedFrame();
-                            frame?.Save(Path.Combine(folder, $"{Name(after)}-{theme.Id}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
                         }
                     }
                     finally { window.Close(); }

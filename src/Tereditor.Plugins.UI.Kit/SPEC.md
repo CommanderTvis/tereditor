@@ -306,7 +306,9 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   links added or removed whole are marked whole. A linked image whose picture changed stays one link around the removed
   and the added picture; a changed alt text alone is not marked, as it is not drawn. A bare address in a changed region is
   written as an autolink, which the preview draws as a link (angle-bracket autolinks now render). Link reference
-  definitions draw nothing and are never marked, so a changed definition is not visible in the diff. This applies to the
+  definitions (a label, one destination and an optional title) draw nothing and are never marked, so a changed
+  definition is not visible in the diff; footnotes and prose shaped like one are marked as usual. A changed spec link
+  `[[id]]` shows the old and the new link. This applies to the
   full and the focused rendered diff. `--markdown-link-diffs` checks each case under every theme.
 - `LineWidths.File(width, bounded)` and `Markdown(width, bounded, fontSize)` take the values a preference holds.
 - The kit's XAML uses `FindControl` rather than the Avalonia name generator, whose generated members would join
