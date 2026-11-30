@@ -161,5 +161,6 @@ Tailscale pairing records its cause before the device is answered; Project home 
 arrives while they are detached. Checks made to test the same behavior as root, without IPv6 and on Git 2.43, and four
 races fixed (remote PR status before plugins start, Tailscale teardown, GitHub tab first load, Code Intelligence Retry).
 Verified on Linux: Release build, format, focused cases looped under CPU load, the three shards (only codex-ui red,
-fixed on another branch). Open: tailscale's remote disable can overrun its 20 s budget under heavy load; lsp-settings
-and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
+fixed on another branch). Open: `WebSocketRpc` aborts its sockets as its listener stops, so a remote call that stops
+that listener (turning Tailscale off) can lose its reply and hang the client; tailscale shows it under heavy load.
+lsp-settings and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
