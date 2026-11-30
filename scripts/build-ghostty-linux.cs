@@ -46,7 +46,7 @@ return Guard(() =>
         var source = GhosttySource(work, "vt-source", vtCommit);
         Delete(result + ".partial");
         Directory.CreateDirectory(result + ".partial");
-        RestoreZigDeps();
+        RestoreZigDeps(zig);
         var prefix = Path.Combine(work, rid + "-vt-out");
         Check(zig, ["build", "--cache-dir", Path.Combine(work, "vt-cache"), "--prefix", prefix, "-Demit-lib-vt", "-Doptimize=ReleaseFast", "-Dtarget=" + target], source);
         // The version script exports the bridge alone, so Ghostty's own symbols stay private to the library.

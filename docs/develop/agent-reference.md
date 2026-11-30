@@ -194,7 +194,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--runtime-async` | Every built assembly follows the runtime async switch (`Directory.Build.targets`, off): off, no method carries the runtime's flag; on, no `Task` or `ValueTask` method runs on a state machine. Also the last gate cases with `--font-fallback`. |
 | `--font-fallback` | Linux only (skips elsewhere): a system font that cannot be read (a Type 1 font, in a child process with its own fontconfig) is no match by name or as a fallback (AvaloniaUI/Avalonia#22972, fixed in the pinned build). |
 | `--spelling` | Markdown, `.axaml` and C# string literals use American English (for example the British spelling of color fails); wire values are allow-listed in `SpellingChecks.cs`. |
-| `--zig-deps` | `scripts/zig-deps.lock` matches the Ghostty pins in `mise.toml` and every native build path restores the mirror. |
+| `--zig-deps` | `scripts/zig-deps.lock` matches the Ghostty pins in `mise.toml` and every native build path restores the Zig packages (mirror archive, upstream fallback). |
 | `--run-file` | No tracked file runs a `.cs` script with `dotnet run` but without `--file`. |
 | `--mise-lock` | `mise.lock`, `mise.android.lock` and `mise.browser.lock` are complete: `mise lock` on a copy, without network, changes nothing. |
 | `--lock-script` | `Tasks.AcquireLock` (`scripts/lib/Tasks.cs`, the native build recipes' directory lock) takes over a lock whose owner is gone, waits for a live holder and releases when disposed. |

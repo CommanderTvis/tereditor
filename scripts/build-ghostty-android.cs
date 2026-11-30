@@ -47,7 +47,7 @@ return Guard(() =>
         var source = GhosttySource(work, "vt-source", vtCommit);
         Delete(result + ".partial");
         Directory.CreateDirectory(result + ".partial");
-        RestoreZigDeps();
+        RestoreZigDeps(zig);
         var prefix = Path.Combine(work, $"android-{abi}-vt-out");
         // Ghostty's build takes bionic's headers and startup objects from the NDK and aligns segments to 16 KB pages.
         Check(zig, ["build", "--cache-dir", Path.Combine(work, "vt-cache"), "--prefix", prefix, "-Demit-lib-vt", "-Doptimize=ReleaseFast", $"-Dtarget={triple}.{api}"], source,

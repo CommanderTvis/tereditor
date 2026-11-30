@@ -49,7 +49,7 @@ for the benchmark only, Node. They read source trees and write only to the machi
 ## Invariants
 
 Pins and checksums. Versions and archive checksums are in the lockfiles; mise verifies them on install and
-CI runs with `MISE_LOCKED=1`, which fails on anything unlocked. Sources pinned by Git commit (Ghostty) are
+`scripts/mise` and CI run with `MISE_LOCKED=1` (this checkout's lock only), which fails on anything unlocked and never rewrites a lock; the `--mise-lock` check fails when a lock is incomplete (`MISE_LOCKED=0 scripts/mise lock` completes it). Sources pinned by Git commit (Ghostty) are
 verified against the commit hash; an unexpected revision fails. The Windows ARM64 and x64 Zig archives are
 `http:zig-windows` entries because mise's Zig has no Windows ARM64 build. The .NET SDK is not checksummed
 by the lock (mise installs it with Microsoft's installer); `global.json` pins its version.
@@ -62,7 +62,7 @@ directory like the other tools. Store paths are versioned
 by version only: a re-published archive with the same version string and a different checksum is rejected
 by the lock rather than getting a new directory. `scripts/mise` clears `DOTNET_ROOT` so a foreign SDK is never mistaken for the pin.
 
-Caches. Zig's global package cache is shared in the store (it is content-addressed and locks per entry);
+Caches. Zig's global package cache is shared in the store (it is content-addressed and locks per entry); `RestoreZigDeps` fills it before a native build from the mirror archive pinned in `zig-deps.lock`, else from each package's upstream URL, because Zig's own HTTP client fails through some proxies;
 per-build caches, patched source trees and objects stay in the checkout because they embed absolute paths.
 
 Windows x64 and ARM64 use `scripts/mise.cmd run package:windows -- -RuntimeIdentifier <rid>` for

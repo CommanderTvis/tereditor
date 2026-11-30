@@ -69,7 +69,7 @@ return Guard(() =>
         if (GitHead(source) != commit) throw new TaskFailure("Unexpected Ghostty source revision.");
         Delete(result + ".partial");
         Directory.CreateDirectory(result + ".partial");
-        RestoreZigDeps();
+        RestoreZigDeps(zig);
         Check(zig, ["build", "--cache-dir", Path.Combine(cache, "zig-cache"), "--prefix", Path.Combine(cache, "ghostty"), "-Demit-lib-vt",
             "-Dtarget=wasm32-freestanding", "-Dcpu=mvp+simd128+mutable_globals+sign_ext+nontrapping_fptoint+bulk_memory", "-Doptimize=ReleaseFast", "-Dstrip=true"], source);
         var staged = Path.Combine(result + ".partial", "GhosttyVt.o");

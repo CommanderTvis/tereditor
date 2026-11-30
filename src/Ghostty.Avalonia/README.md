@@ -46,10 +46,11 @@ application's output and publish directory. Ghostty's own shell-integration scri
 as derived from kitty) are not shipped: `ExternalIo.patch` starts Ghostty's children with `shell-integration = none`,
 and tereditor's host injects its own scripts.
 
-Every native build (macOS, Linux, Windows, Android, WASM) first restores the Zig packages hosted outside
-github.com into Zig's global cache with `RestoreZigDeps` in `scripts/lib/Native.cs` from a mirror archive
-pinned by SHA-256 in `scripts/zig-deps.lock`, so CI does not depend on codeberg.org.
-It restores only absent packages and falls back to the upstream URLs; see `scripts/README.md`.
+Every native build (macOS, Linux, Windows, Android, WASM) first restores the Zig packages it fetches (from github.com,
+deps.files.ghostty.org and Codeberg) into Zig's global cache with `RestoreZigDeps` in `scripts/lib/Native.cs`, from a mirror
+archive pinned by SHA-256 in `scripts/zig-deps.lock`. Zig's own HTTP client fails through some proxies, and the mirror also
+keeps CI independent of those hosts. It restores only absent packages; a package the mirror lacks is downloaded from its
+upstream URL and checked by Zig. See `scripts/README.md`.
 The native view and the VT library are built from the one Ghostty commit
 `0fa3d577a5614150ff8e2c152de5fb9d5c6d2dec` (`vt-1.0.0`, the first libghostty-vt release) with the one Zig of `mise.toml`. See `licenses/Ghostty-MIT.txt`.
 

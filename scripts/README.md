@@ -210,13 +210,21 @@ NU1904) are warnings in builds, so a new advisory cannot break an unrelated buil
 job runs `scripts/mise run audit`, which restores with them as errors. To resolve one, bump the package and run
 `restore:update`.
 
-`RestoreZigDeps` (`lib/Native.cs`) restores the Zig packages that Ghostty fetches from hosts other than
-github.com and deps.files.ghostty.org (the three Codeberg ones: zg, zig-wayland, translate-c) into Zig's global cache before every native Ghostty build, from a mirror archive
-pinned by SHA-256 in `zig-deps.lock`. The archive is a release asset of this repository (tag `zig-deps-<hash of the package list>`).
-Only absent packages are restored, so a warm cache needs no network; a missing or corrupt mirror falls back to the upstream URLs
-and fails with the package and URL named if one is unreachable. After changing a Ghostty pin run `scripts/mise run zig-deps:mirror`
-on macOS (measures the packages from a real build into `.bench/zig-deps`), then publish the asset it prints a command for
-and commit the lock. the `--zig-deps` check mode fails when the lock is stale.
+`RestoreZigDeps(zig)` (`lib/Native.cs`) restores every Zig package a native build fetches (GitHub, Ghostty's
+deps.files.ghostty.org and Codeberg) into Zig's global cache before every native Ghostty build. Zig's own HTTP client gets
+connection resets through some proxies (cloud sessions) that curl and .NET pass through, so Zig must not fetch them itself.
+The restore has two sources, in this order. 1. A mirror archive pinned by SHA-256 in `zig-deps.lock`: a release asset of this
+repository (tag `zig-deps-<hash of the package list>`), one `p/<hash>.tar.gz` per package. 2. For each package still absent
+(no archive published yet, a corrupt archive, a package added since), the upstream URL in the lock: .NET downloads it and
+Zig imports it through a throwaway project that points at a loopback server, so Zig itself checks the package hash and writes
+its cache entry. Packages fetched as Git repositories (`git+https`) are left to Zig. Only absent packages are restored, so a
+warm cache needs no network. If a package cannot be had, the build fails with the package and URL named. A lock that names an
+asset that is not published yet therefore still works, at the price of downloading from upstream.
+After changing a Ghostty pin run `scripts/mise run zig-deps:mirror` on macOS (builds the view and the VT library) or Linux
+(the VT library) with a network Zig can use; it measures the packages from a real build into `.bench/zig-deps` and rewrites the
+lock. Publish the asset it prints a command for, then commit the lock. The `--zig-deps` check mode fails when the lock is stale.
+The archive holds the packages of the host that measured it; a package of another platform's build that it lacks is
+downloaded from upstream.
 
 `browser-assets.cs` (the browser project's `StageBrowserAssets` target, rerun when `pnpm-lock.yaml`, the PDFium pin or a license changes) stages the browser renderer assets, fonts and licenses into
 `src/Tereditor.Browser/wwwroot/vendor`.

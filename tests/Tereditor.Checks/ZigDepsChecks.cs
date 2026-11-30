@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Fails when scripts/zig-deps.lock (the pinned mirror of the Zig packages hosted on neither github.com nor deps.files.ghostty.org) no longer matches the
+/// Fails when scripts/zig-deps.lock (the pinned mirror of the Zig packages the native builds fetch) no longer matches the
 /// Ghostty revisions pinned in mise.toml, is malformed, or a native build path stopped restoring it.
 /// </summary>
 internal static class ZigDepsChecks
@@ -31,8 +31,10 @@ internal static class ZigDepsChecks
         foreach (var package in packages)
         {
             Require(package.Length == 3, $"Malformed package line for {package[1]}.");
-            Require(!package[2].Contains("github.com") && !package[2].Contains("deps.files.ghostty.org"), $"{package[1]} is fetched upstream by design and needs no mirror.");
+            Require(package[2].StartsWith("https://", StringComparison.Ordinal) || package[2].StartsWith("git+https://", StringComparison.Ordinal), $"{package[1]} needs an https upstream URL for the fallback.");
         }
+        Require(packages.Select(p => p[1]).Distinct().Count() == packages.Count, "A package is listed twice.");
+        Require(packages.Count > 0, "The mirror lists no packages.");
         var ident = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', packages.Select(p => p[1])))))[..12];
         Require(One("tag") == "zig-deps-" + ident, "The mirror tag does not match the package list; regenerate with scripts/mise run zig-deps:mirror.");
         foreach (var (file, marker) in new[]

@@ -77,7 +77,7 @@ return Guard(() =>
         AppendFiles(Path.Combine(source, "src", "Surface.zig"), InNative("context-link.zig", "prompt-surface.zig", "reclaim-surface.zig"));
         AppendFiles(Path.Combine(source, "src", "apprt", "embedded.zig"), InNative("keyboard-mode.zig", "file-links.zig", "prompts.zig", "reclaim.zig"));
         var zig = ZigExe(zigVersion);
-        RestoreZigDeps();
+        RestoreZigDeps(zig);
         Check(zig, ["test", "--cache-dir", Path.Combine(work, "view-cache"), Path.Combine(native, "line-links.zig")]);
         Check(zig, ["build", "--cache-dir", Path.Combine(work, "view-cache"), "-Doptimize=ReleaseFast", "-Drenderer=metal", "-Dapp-runtime=none",
             "-Demit-macos-app=false", "-Demit-docs=false", "-Demit-themes=false", "-Di18n=false", "-Dxcframework-target=native"], source);
@@ -104,7 +104,7 @@ return Guard(() =>
         Directory.CreateDirectory(vtResult + ".partial");
         var source = GhosttySource(work, "vt-source", vtCommit);
         var zig = ZigExe(zigVersion);
-        RestoreZigDeps();
+        RestoreZigDeps(zig);
         Check(zig, ["build", "--cache-dir", Path.Combine(work, "vt-cache"), "--prefix", Path.Combine(work, "vt-out"), "-Demit-lib-vt", "-Doptimize=ReleaseFast"], source);
         Check("clang", ["-dynamiclib", "-fobjc-arc", "-mmacosx-version-min=13.0", "-O2", "-Wall", "-Wextra", "-Werror", "-DGHOSTTY_STATIC",
             "-I", Path.Combine(work, "vt-out", "include"), Path.Combine(native, "GhosttyVt.c"), Path.Combine(native, "GhosttyClipboard.m"),

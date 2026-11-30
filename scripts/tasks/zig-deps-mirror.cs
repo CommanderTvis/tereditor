@@ -1,15 +1,16 @@
 #!/usr/bin/env dotnet
 // Rebuilds scripts/zig-deps.lock and the mirror archive for the pinned Ghostty revisions (run it after changing a Ghostty
-// pin in mise.toml): scripts/mise run zig-deps:mirror. It builds the Ghostty libraries on this macOS host into a fresh Zig
-// cache, so the package list is measured, then archives every package fetched from a host other than github.com and deps.files.ghostty.org (Codeberg today). Publishing is a
-// separate, explicit step (printed at the end); this task uploads nothing.
+// pin in mise.toml): scripts/mise run zig-deps:mirror. It builds the Ghostty libraries of this host into a fresh Zig
+// cache, so the package list is measured (macOS: the view and libghostty-vt, which fetch the most; Linux: libghostty-vt for linux-x64),
+// then archives every package in that cache, whatever its host. Publishing is a
+// separate, explicit step (printed at the end); this task uploads nothing. Zig must be able to fetch from the network here.
 #:include ../lib/Tasks.cs
 using System.Runtime.InteropServices;
 using static Tasks;
 
 return Guard(() =>
 {
-    if (!OperatingSystem.IsMacOS()) throw new TaskFailure("Run on macOS: only it builds both Ghostty libraries.");
+    if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsLinux()) throw new TaskFailure("Run on macOS (builds both Ghostty libraries) or Linux (libghostty-vt).");
     var work = At(".bench", "zig-deps");
     DeleteAll(work);
     Directory.CreateDirectory(Path.Combine(work, "gc"));
@@ -17,7 +18,8 @@ return Guard(() =>
     // build-ghostty-macos.cs builds the view and libghostty-vt into one fresh cache; every other target (Linux, Windows, WASM)
     // fetches a subset of the VT packages.
     var architecture = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
-    Check(Dotnet, ["run", "--file", At("scripts", "build-ghostty-macos.cs"), "--", $"osx-{architecture}", Path.Combine(work, "native")], env: new Dictionary<string, string>
+    var recipe = OperatingSystem.IsMacOS() ? "build-ghostty-macos.cs" : "build-ghostty-linux.cs";
+    Check(Dotnet, ["run", "--file", At("scripts", recipe), "--", $"{(OperatingSystem.IsMacOS() ? "osx" : "linux")}-{architecture}", Path.Combine(work, "native")], env: new Dictionary<string, string>
     {
         ["TEREDITOR_CACHE_DIR"] = Path.Combine(work, "cache"),
         ["ZIG_GLOBAL_CACHE_DIR"] = Path.Combine(work, "gc"),

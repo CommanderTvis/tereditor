@@ -56,7 +56,7 @@ return Guard(() =>
         var staging = result + ".partial";
         Delete(staging);
         Directory.CreateDirectory(staging);
-        RestoreZigDeps();
+        RestoreZigDeps(zig);
         InvokeZig(zig, rid, build, ["build", "--cache-dir", Path.Combine(build, "zig-cache"), "--prefix", prefix, "-Demit-lib-vt", "-Doptimize=ReleaseFast", $"-Dtarget={target}", $"-Dcpu={cpu}"], source);
         InvokeZig(zig, rid, build, ["cc", "-target", target, $"-mcpu={cpu}", "-shared", "-O2", "-Wall", "-Wextra", "-Werror", "-DGHOSTTY_STATIC",
             "-I", Path.Combine(prefix, "include"), Path.Combine(native, "GhosttyVt.c"), Path.Combine(native, "GhosttyClipboardStub.c"),

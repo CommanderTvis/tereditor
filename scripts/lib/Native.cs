@@ -201,14 +201,15 @@ static class Native
     }
 
     /// <summary>
-    /// Restores the Zig packages hosted on Codeberg (neither GitHub nor Ghostty's deps.files.ghostty.org CDN, which are fetched upstream by design)
-    /// into Zig's global cache before a native build, so CI does not depend on codeberg.org at build time. scripts/zig-deps.lock pins a
-    /// mirror archive (a release asset of this repository, built by scripts/mise run zig-deps:mirror) by SHA-256 and lists each
-    /// package with its upstream URL. Zig fetches nothing for a package whose p/ entry exists, whatever its URL says. Only absent
-    /// packages are restored, so a warm cache needs no network. A missing or corrupt mirror falls back to the upstream URLs Zig
-    /// uses; if one of those is unreachable too, this fails naming the package and URL.
+    /// Restores every Zig package a native build fetches (scripts/zig-deps.lock lists them with their upstream URLs) into Zig's global cache
+    /// before the build, because Zig's own HTTP client is reset by some proxies (cloud sessions) that curl and .NET pass through. scripts/zig-deps.lock
+    /// pins a mirror archive (a release asset of this repository, built by scripts/mise run zig-deps:mirror) by SHA-256. Zig fetches nothing for a
+    /// package whose p/ entry exists, whatever its URL says, and only absent packages are restored, so a warm cache needs no network.
+    /// A package the mirror cannot supply (no archive published yet, a corrupt archive, a package added since) is downloaded from its upstream URL
+    /// by this process and handed to Zig through a loopback server, so Zig still checks the package hash and writes its own cache entry.
+    /// Packages fetched as Git repositories are left to Zig. If one cannot be had either way, this fails naming the package and URL.
     /// </summary>
-    public static void RestoreZigDeps()
+    public static void RestoreZigDeps(string zig)
     {
         if (Env("ZIG_DEPS_NO_RESTORE") is not null) return;
         var lines = File.ReadAllLines(At("scripts", "zig-deps.lock"))
@@ -216,10 +217,11 @@ static class Native
         var cache = ZigCacheDir();
         var packages = Path.Combine(cache, "p");
         Directory.CreateDirectory(packages);
-        var missing = lines.Where(fields => fields[0] == "pkg" && fields.Length > 2)
-            .Select(fields => (Package: fields[1], Url: fields[2]))
+        var all = lines.Where(fields => fields[0] == "pkg" && fields.Length > 2).Select(fields => (Package: fields[1], Url: fields[2])).ToList();
+        List<(string Package, string Url)> Missing() => all
             .Where(package => !File.Exists(Path.Combine(packages, package.Package + ".tar.gz")) && !Directory.Exists(Path.Combine(packages, package.Package + ".tar.gz")))
             .ToList();
+        var missing = Missing();
         if (missing.Count == 0) return;
 
         string Field(string key) => lines.FirstOrDefault(fields => fields[0] == key && fields.Length > 1)?[1] ?? "";
@@ -258,19 +260,124 @@ static class Native
             }
             finally { Delete(temporary); }
             Console.WriteLine($"Restored Zig packages from {asset} into {packages}.");
-            return;
+            missing = Missing();
+            if (missing.Count == 0) return;
+            Console.WriteLine($"::warning title=Zig dependency mirror incomplete::{missing.Count} package(s) are not in {asset}; they come from their upstream URLs. Run scripts/mise run zig-deps:mirror and publish the result.");
         }
+        else
+            Console.WriteLine($"::warning title=Zig dependency mirror unavailable::{asset} (release {tag} of {repo}) could not be downloaded or failed its SHA-256 check; the packages come from their upstream URLs.");
 
-        Console.WriteLine($"::warning title=Zig dependency mirror unavailable::{asset} (release {tag} of {repo}) could not be downloaded or failed its SHA-256 check; Zig will fetch the packages from their upstream URLs.");
+        var web = missing.Where(package => package.Url.StartsWith("http", StringComparison.Ordinal)).ToList();
+        if (web.Count > 0) ImportZigPackages(zig, cache, web);
         var failed = false;
-        foreach (var (package, url) in missing)
+        foreach (var (package, url) in Missing())
         {
-            var probe = url.StartsWith("git+", StringComparison.Ordinal) ? url[4..].Split('#')[0] + "/info/refs?service=git-upload-pack" : url;
-            if (Reachable(probe)) continue;
-            Console.Error.WriteLine($"::error title=Zig dependency unreachable::Package {package} is not mirrored and its upstream {url} is unreachable. Publish the mirror (scripts/mise run zig-deps:mirror) or retry when the host is back.");
+            if (!url.StartsWith("http", StringComparison.Ordinal))
+            {
+                var probe = url.StartsWith("git+", StringComparison.Ordinal) ? url[4..].Split('#')[0] + "/info/refs?service=git-upload-pack" : url;
+                if (Reachable(probe)) continue; // Zig fetches this one itself.
+            }
+            Console.Error.WriteLine($"::error title=Zig dependency unavailable::Package {package} is not mirrored and its upstream {url} could not be fetched. Publish the mirror (scripts/mise run zig-deps:mirror) or retry when the host is back.");
             failed = true;
         }
         if (failed) throw new TaskFailure("");
+    }
+
+    /// <summary>
+    /// Downloads packages from their upstream URLs with .NET's HTTP client and lets Zig import them: a throwaway project lists them as lazy
+    /// dependencies at a loopback server that serves the downloaded files, and `zig build --fetch=all` verifies each hash and writes the cache entry.
+    /// </summary>
+    static void ImportZigPackages(string zig, string cache, List<(string Package, string Url)> web)
+    {
+        var work = Path.Combine(cache, $"zig-deps-import.{Environment.ProcessId}");
+        Directory.CreateDirectory(work);
+        var served = Path.Combine(work, "served");
+        Directory.CreateDirectory(served);
+        try
+        {
+            var names = new List<(string Package, string File, string Url)>();
+            foreach (var (package, url) in web)
+            {
+                var file = $"{names.Count}-{Path.GetFileName(new Uri(url).AbsolutePath)}";
+                try { Download(url, Path.Combine(served, file), 4); names.Add((package, file, url)); }
+                catch (TaskFailure exception) { Console.Error.WriteLine($"Cannot download {url} for {package}: {exception.Message}"); }
+            }
+            if (names.Count == 0) return;
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            using var stop = new CancellationTokenSource();
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            _ = Task.Run(async () =>
+            {
+                while (!stop.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var client = await listener.AcceptTcpClientAsync(stop.Token);
+                        _ = Task.Run(() => ServeFile(client, served));
+                    }
+                    catch (Exception) { return; }
+                }
+            });
+            try
+            {
+                // One package per Zig run, in lock order, and a second pass for those that failed: a package's own dependencies that are
+                // not in the cache yet are fetched by Zig itself (the very thing that fails), so a dependency must be imported before its dependents.
+                var imported = 0;
+                for (var pass = 0; pass < 2 && imported < names.Count; pass++)
+                    foreach (var (package, file, _) in names)
+                    {
+                        if (File.Exists(Path.Combine(cache, "p", package + ".tar.gz"))) continue;
+                        var project = Path.Combine(work, "project");
+                        Delete(project);
+                        Directory.CreateDirectory(project);
+                        File.WriteAllText(Path.Combine(project, "build.zig.zon"),
+                            ".{ .name = .zigdeps, .version = \"0.0.0\", .fingerprint = 0xcdf6953b5a593cba, .minimum_zig_version = \"0.17.0\", .paths = .{ \"build.zig\", \"build.zig.zon\" },\n"
+                            + $" .dependencies = .{{ .p = .{{ .url = \"http://127.0.0.1:{port}/{file}\", .hash = \"{package}\", .lazy = true }} }} }}\n");
+                        File.WriteAllText(Path.Combine(project, "build.zig"), "pub fn build(b: *@import(\"std\").Build) void { _ = b; }\n");
+                        try
+                        {
+                            Check(zig, ["build", "--fetch=all"], project, new Dictionary<string, string>
+                            {
+                                ["ZIG_GLOBAL_CACHE_DIR"] = cache,
+                                ["ZIG_LOCAL_CACHE_DIR"] = Path.Combine(work, "local-cache"),
+                                ["NO_PROXY"] = "127.0.0.1", ["no_proxy"] = "127.0.0.1",
+                            });
+                            imported++;
+                        }
+                        catch (TaskFailure exception) when (pass == 0) { Console.WriteLine($"Zig could not import {package} yet ({exception.Message}); it is tried again after the others."); }
+                    }
+                Console.WriteLine($"Imported {imported} of {names.Count} Zig package(s) from their upstream URLs into {Path.Combine(cache, "p")}.");
+            }
+            catch (TaskFailure exception) { Console.Error.WriteLine(exception.Message); }
+            finally { stop.Cancel(); listener.Stop(); }
+        }
+        finally { Delete(work); }
+    }
+
+    static void ServeFile(System.Net.Sockets.TcpClient client, string directory)
+    {
+        using (client)
+        {
+            try
+            {
+                var stream = client.GetStream();
+                var request = new StringBuilder();
+                var buffer = new byte[1];
+                while (!request.ToString().EndsWith("\r\n\r\n", StringComparison.Ordinal) && request.Length < 16384 && stream.Read(buffer, 0, 1) == 1) request.Append((char)buffer[0]);
+                var parts = request.ToString().Split(' ');
+                var path = parts.Length > 1 ? Path.Combine(directory, Path.GetFileName(Uri.UnescapeDataString(parts[1]))) : "";
+                if (!File.Exists(path))
+                {
+                    stream.Write(Encoding.ASCII.GetBytes("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"));
+                    return;
+                }
+                var bytes = File.ReadAllBytes(path);
+                stream.Write(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n"));
+                stream.Write(bytes);
+            }
+            catch (Exception) { }
+        }
     }
 
     static bool Reachable(string url)
