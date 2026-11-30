@@ -199,7 +199,7 @@ lsp-settings and blueprint-ui's resume message did not reproduce. macOS and Wind
 
 Zig's own HTTP client is reset by some proxies (cloud sessions), so `RestoreZigDeps(zig)` restores every package from
 the pinned mirror, else downloads the upstream URL and has Zig import it. `zig-deps.lock` lists the five packages of
-the linux-x64 and WASM builds; its asset `zig-deps-2f15f73764c3` is not published yet (the fallback covers that).
+the linux-x64 and WASM builds; its asset `zig-deps-2f15f73764c3` is now published (not re-tested here).
 `scripts/mise` runs locked; the lock now holds Merman's eight platforms, and `--mise-lock` fails on an incomplete lock.
 Checked on Linux: cold-cache VT and browser builds, `--zig-deps`, `--mise-lock`, `--conformance`, format. Not checked:
 the macOS view, Windows, Android.
@@ -228,11 +228,12 @@ lost; with an empty HOME they and all of `check.mjs` pass. Not verified: macOS, 
 
 The tree assembled from fourteen jobs builds again: a stale Claude Code host allowlist entry was dropped (24 entries
 remain, each still needed). Check fixes: the workspace listing hook reaches every session of a window
-(ExternalWorkspaceE2E), and the Discord presence check counts frames before it sends one (it could wait for ever under
+(ExternalWorkspaceE2E), and the Discord presence check counts frames before it sends one (it could wait forever under
 load). air-gateway-ui's earlier failure was already fixed on the tree; a forced late push reproduces CI's message with
 the old wait. The title check's plain prompt is gone: the checks' own HOME already avoids a titling `.bashrc`.
-Checked on Linux x64 as root: Release build, format, browser build, `--air-gateway`, `--terminals`, `--sync`,
-`--workspaces`, full suite in three shards (298 passed). Not verified: macOS, Windows, Android, packaging, the app.
+Checked on Linux x64 as root: Release build, format, browser build and `browser check`, `--air-gateway`, `--terminals`,
+`--sync`, `--workspaces`, full suite in three shards (298 passed). `--switch-latency` misses its 100 ms budget here (p90
+about 200 ms) as on the base commit. Not verified: macOS, Windows, Android, packaging, upstream Git fixtures, the app.
 
 ## 2026-11-30 — A stopping listener drains in-flight replies
 
