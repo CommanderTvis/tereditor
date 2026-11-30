@@ -1,16 +1,19 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 
+using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.GitHub.UI;
 
 /// <summary>
-/// Overlapping round avatars of the people an item is assigned to: up to three, then a +N count. Each shows the login's initial until its
+/// The one avatar of every GitHub screen: a round circle for a person or bot, alone, in a menu entry, or overlapping for an item's
+/// assignees (up to three, then a +N count). Each shows the login's initial until its
 /// image arrives and keeps it when the image fails; the image replaces the initial in the same circle, so nothing moves. The host fetches and
 /// saves the bytes (the UI never reaches the network); the UI decodes each address once, off the UI thread, and keeps up to
 /// <see cref="Kept"/> decoded images, so scrolling, refreshing and every row of one person never ask again. A failed address is not asked
@@ -39,6 +42,23 @@ internal static class GitHubAvatars
         lock (Decoded) { Decoded.Clear(); Order.Clear(); Flights.Clear(); Failed.Clear(); }
     }
 
+    /// <summary>Where a tab's avatar bytes come from: the host, which fetches and saves them; null without a host, so circles keep initials.</summary>
+    internal static Func<string, Task<byte[]?>>? Source(IPluginUIContext? context) => context is null ? null
+        : async url => (await context.RequestAsync(GitHubContract.Avatar, new GitHubAvatarQuery(url), CancellationToken.None)).Bytes;
+
+    /// <summary>Makes a menu entry show a person as GitHub's filter menus do: the picture, the login and the display name when known.</summary>
+    internal static void Show(MenuItem item, GitHubPerson person, Func<string, Task<byte[]?>>? fetch)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(Avatar(person, fetch, 20));
+        var login = Ui.Text(person.Login, Ui.TextBrush, 13);
+        login.FontWeight = FontWeight.SemiBold;
+        row.Children.Add(login);
+        if (person.Name.Length > 0) row.Children.Add(Ui.Text(person.Name, Ui.Muted, 12));
+        item.Header = row;
+        AutomationProperties.SetName(item, person.Name.Length > 0 ? person.Login + ", " + person.Name : person.Login);
+    }
+
     internal static Control Stack(IReadOnlyList<GitHubPerson> people, Func<string, Task<byte[]?>>? fetch)
     {
         var stack = new StackPanel { Name = "GitHubAssignees", Orientation = Orientation.Horizontal, Spacing = -4, VerticalAlignment = VerticalAlignment.Center };
@@ -58,7 +78,7 @@ internal static class GitHubAvatars
     {
         var initial = Ui.Text(person.Login.Length > 0 ? person.Login[..1].ToUpperInvariant() : "·", Ui.TextBrush, 12);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
-        var face = new Grid { Children = { initial, Ring() } };
+        var face = new Grid { Children = { initial, Ring(size) } };
         var avatar = new Border { Name = "GitHubAvatar" + person.Login, Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Background = Ui.Elevated, Child = face };
         ToolTip.SetTip(avatar, person.Login);
         if (GitHubAvatarUrl.Normalize(person.AvatarUrl) is not { } uri) return avatar;
@@ -78,7 +98,7 @@ internal static class GitHubAvatars
     }
 
     /// <summary>The 1 px border, drawn over the picture so the circle's edge is one clean line and not the picture's rim.</summary>
-    internal static Border Ring() => new() { Name = "GitHubAvatarRing", CornerRadius = new CornerRadius(12), BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), IsHitTestVisible = false };
+    private static Border Ring(double size) => new() { Name = "GitHubAvatarRing", CornerRadius = new CornerRadius(size / 2), BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), IsHitTestVisible = false };
 
     /// <summary>What a circle shows under its ring: the initial, then the picture.</summary>
     internal static Control? Face(Border avatar) => (avatar.Child as Grid)?.Children[0];

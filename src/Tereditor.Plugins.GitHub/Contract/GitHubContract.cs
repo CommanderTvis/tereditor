@@ -26,13 +26,20 @@ public sealed record GitHubLabel(string Name, string Color);
 
 /// <summary>One row of an issue or pull request list. State is open, closed or merged; Checks is passing, failing, pending or none.</summary>
 /// <summary>A person with the address of their avatar image (http or https; may be empty).</summary>
-public sealed record GitHubPerson(string Login, string AvatarUrl);
+public sealed record GitHubPerson(string Login, string AvatarUrl)
+{
+    /// <summary>The display name, empty when the account has none or the answer does not carry it.</summary>
+    public string Name { get; init; } = "";
+}
 
 public sealed record GitHubItem(int Number, string Title, string State, bool Draft, string Author, IReadOnlyList<GitHubLabel> Labels, int Comments,
     string CreatedAt, string UpdatedAt, string? ClosedAt, string Url, string Checks, string Review)
 {
     /// <summary>Who the item is assigned to.</summary>
     public IReadOnlyList<GitHubPerson> Assignees { get; set; } = [];
+
+    /// <summary>The author with their picture and name; null when the account is gone.</summary>
+    public GitHubPerson? AuthorPerson { get; set; }
 }
 
 /// <summary>Kind is issues or pulls. Query is GitHub's search syntax without the repository and kind qualifiers. Revision is what the caller holds; the host answers Unchanged when it still matches.</summary>
@@ -48,18 +55,28 @@ public sealed record GitHubList(bool Unchanged, string Revision, string Repo, IR
 }
 
 /// <summary>One filter chip a view offers; Value is what is chosen now ("" for none).</summary>
-public sealed record GitHubFilter(string Key, string Label, IReadOnlyList<string> Options, string Value = "");
+public sealed record GitHubFilter(string Key, string Label, IReadOnlyList<string> Options, string Value = "")
+{
+    /// <summary>The options that are people, matched to them by login (the Actor filter).</summary>
+    public IReadOnlyList<GitHubPerson> People { get; set; } = [];
+}
 
 public sealed record GitHubFilterValue(string Key, string Value);
 
 /// <summary>One row of a generic view. State: open, closed, merged, success, failure, cancelled, skipped, running, queued, answered, none.</summary>
-public sealed record GitHubRow(string Id, string Title, string State, string Meta, IReadOnlyList<GitHubLabel> Chips, string Right, string Url, string At = "", int Indent = 0);
+public sealed record GitHubRow(string Id, string Title, string State, string Meta, IReadOnlyList<GitHubLabel> Chips, string Right, string Url, string At = "", int Indent = 0)
+{
+    /// <summary>Who the row is by (a discussion's author, who deployed).</summary>
+    public GitHubPerson? Person { get; set; }
+}
 
 /// <summary>A Markdown card: a release, a discussion post or a reply.</summary>
 public sealed record GitHubCard(string Title, string Author, string At, string Note, string Body, string Badge = "", string Url = "")
 {
     /// <summary>The comment's numeric id, when it is one; lets a comment posted from here be told apart from the one a refresh brings back.</summary>
     public string Id { get; set; } = "";
+    /// <summary>The author's avatar address.</summary>
+    public string AvatarUrl { get; set; } = "";
 }
 
 /// <summary>Kind: runs, discussions, releases, contributors, deployments or packages. Id is empty for the list, else the run id or discussion number.</summary>
@@ -93,6 +110,9 @@ public sealed record GitHubView(bool Unchanged, string Revision, string Title, s
 
     /// <summary>All runs that match, as GitHub counts them.</summary>
     public int Total { get; init; }
+
+    /// <summary>Who triggered the run (one run's page only).</summary>
+    public GitHubPerson? Actor { get; set; }
 }
 
 public sealed record GitHubContributorsParams(string WorkspaceId, string? Revision = null);
@@ -122,7 +142,7 @@ public sealed record GitHubEvent(string Kind, string Author, string At, string B
     public string Sha { get; set; } = "";
     /// <summary>"verified" or "unverified" by GitHub's check of the commit's signature, empty when it is unsigned or unknown (commit-ref only).</summary>
     public string Signature { get; set; } = "";
-    /// <summary>The actor's avatar address (commit-ref only).</summary>
+    /// <summary>The avatar address of the actor or author.</summary>
     public string AvatarUrl { get; set; } = "";
 }
 
@@ -187,6 +207,9 @@ public sealed record GitHubDetail(bool Unchanged, string Revision, string Repo, 
 {
     /// <summary>Set when the header and body loaded but the timeline did not.</summary>
     public string? TimelineProblem { get; init; }
+    /// <summary>The author's avatar address.</summary>
+    public string AuthorAvatarUrl { get; set; } = "";
+
     /// <summary>The assignees with their avatars (the same people as Assignees).</summary>
     public IReadOnlyList<GitHubPerson> People { get; set; } = [];
 
@@ -216,10 +239,11 @@ public sealed record GitHubAvatarQuery(string Url);
 /// <summary>The image bytes (a small PNG, JPEG, GIF or WebP), or null when the address is not allowed or the image could not be fetched.</summary>
 public sealed record GitHubAvatarData(byte[]? Bytes);
 
-/// <summary>The one form an avatar address is fetched, cached and looked up in: public https on githubusercontent.com, the 48 pixel size, no volatile query parts.</summary>
+/// <summary>The one form an avatar address is fetched, cached and looked up in: public https on githubusercontent.com, the 80 pixel size, no volatile query parts.</summary>
 public static class GitHubAvatarUrl
 {
-    public const int Size = 48;
+    // Twice the largest circle drawn (40, a contributor's card).
+    public const int Size = 80;
 
     public static Uri? Normalize(string? url)
     {

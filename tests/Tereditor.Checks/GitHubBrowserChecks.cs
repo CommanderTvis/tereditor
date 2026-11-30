@@ -20,7 +20,7 @@ internal static partial class GitHubBrowserChecks
 
     private const string Item = """
         {"__typename":"PullRequest","number":7,"title":"Add b","state":"MERGED","url":"https://github.com/o/r/pull/7","createdAt":"2026-11-01T10:00:00Z","updatedAt":"2026-11-02T10:00:00Z","closedAt":"2026-11-02T10:00:00Z",
-         "author":{"login":"ann"},"labels":{"nodes":[{"name":"bug","color":"d73a4a"}]},"comments":{"totalCount":3},"isDraft":false,"reviewDecision":"APPROVED",
+         "author":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48","name":"Ann Lee"},"labels":{"nodes":[{"name":"bug","color":"d73a4a"}]},"comments":{"totalCount":3},"isDraft":false,"reviewDecision":"APPROVED",
          "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"SUCCESS"}}}]}}
         """;
 
@@ -30,14 +30,14 @@ internal static partial class GitHubBrowserChecks
 
     private const string DetailTemplate = """
         {"data":{"repository":{"issueOrPullRequest":{"__typename":"PullRequest","number":7,"title":"Add b","state":"OPEN","url":"https://github.com/o/r/pull/7","createdAt":"2026-11-01T10:00:00Z",
-         "author":{"login":"ann"},"labels":{"nodes":[]},"comments":{"totalCount":1},"body":"Body text","assignees":{"nodes":[{"login":"bob"}]},"milestone":null,
+         "author":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"labels":{"nodes":[]},"comments":{"totalCount":1},"body":"Body text","assignees":{"nodes":[{"login":"bob"}]},"milestone":null,
          "baseRefName":"main","headRefName":"feature","additions":5,"deletions":2,"changedFiles":1,"mergeStateStatus":"BLOCKED","isDraft":true,"reviewDecision":"REVIEW_REQUIRED",
          "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE","contexts":{"nodes":[{"__typename":"CheckRun","name":"build","conclusion":"FAILURE","status":"COMPLETED"},{"__typename":"StatusContext","context":"ci","state":"SUCCESS"}]}}}}]},
          "timelineItems":{"pageInfo":{"hasNextPage":@MORE@,"endCursor":"c1"},"nodes":[
-         {"__typename":"PullRequestCommit","commit":{"oid":"abcdef123456","messageHeadline":"Add b","authoredDate":"2026-11-01T10:01:00Z","author":{"name":"Ann","user":{"login":"ann"}}}},
-         {"__typename":"IssueComment","author":{"login":"bob"},"createdAt":"2026-11-01T11:00:00Z","body":"@COMMENT@","authorAssociation":"MEMBER"},
-         {"__typename":"PullRequestReview","author":{"login":"bob"},"createdAt":"2026-11-01T12:00:00Z","state":"CHANGES_REQUESTED","body":"Fix","comments":{"nodes":[{"path":"b.txt","body":"Rename"}]}},
-         {"__typename":"LabeledEvent","actor":{"login":"ann"},"createdAt":"2026-11-01T13:00:00Z","label":{"name":"bug","color":"d73a4a"}},
+         {"__typename":"PullRequestCommit","commit":{"oid":"abcdef123456","messageHeadline":"Add b","authoredDate":"2026-11-01T10:01:00Z","author":{"name":"Ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48","user":{"login":"ann"}}}},
+         {"__typename":"IssueComment","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"createdAt":"2026-11-01T11:00:00Z","body":"@COMMENT@","authorAssociation":"MEMBER"},
+         {"__typename":"PullRequestReview","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"createdAt":"2026-11-01T12:00:00Z","state":"CHANGES_REQUESTED","body":"Fix","comments":{"nodes":[{"path":"b.txt","body":"Rename"}]}},
+         {"__typename":"LabeledEvent","actor":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"createdAt":"2026-11-01T13:00:00Z","label":{"name":"bug","color":"d73a4a"}},
          {"__typename":"ReferencedEvent","actor":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"createdAt":"2026-11-01T13:30:00Z","isCrossRepository":true,"commitRepository":{"nameWithOwner":"o/other"},"commit":{"oid":"5d1e2f3aa0000000000000000000000000000000","signature":{"state":"VALID"},"abbreviatedOid":"5d1e2f3","messageHeadline":"Fix the thing","messageBody":"Longer text\n\nmore","url":"https://github.com/o/other/commit/5d1e2f3aa"}},
          {"__typename":"ConnectedEvent","actor":{"login":"ann"},"createdAt":"2026-11-01T13:31:00Z","subject":{"number":9,"title":"Linked"}},
          {"__typename":"MarkedAsDuplicateEvent","actor":{"login":"ann"},"createdAt":"2026-11-01T13:32:00Z","canonical":{"number":3,"title":"Original"}},
@@ -107,6 +107,7 @@ internal static partial class GitHubBrowserChecks
         Console.WriteLine("PASS GitHub pane, rows, conversation and views render with every icon resolved");
         LinkHoverAndAvatars();
         AvatarCircles();
+        AvatarPlaces();
         PlaceholdersAreCentred();
         ComposerPadding();
         ReactivatedTabKeepsItsView();
@@ -280,19 +281,19 @@ internal static partial class GitHubBrowserChecks
             if (args[0] == "api" && args[1].StartsWith("repos/o/r/actions/runs/9/jobs", StringComparison.Ordinal))
                 return ValueTask.FromResult(Ok("""{"jobs":[{"id":1,"name":"build","status":"completed","conclusion":"failure","started_at":"2026-11-01T10:00:00Z","completed_at":"2026-11-01T10:02:05Z","html_url":"https://github.com/o/r/actions/runs/9/job/1","steps":[{"number":1,"name":"Checkout","status":"completed","conclusion":"success","started_at":"2026-11-01T10:00:00Z","completed_at":"2026-11-01T10:00:03Z"}]}]}"""));
             if (args[0] == "api" && args[1].StartsWith("repos/o/r/actions/runs/9", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"id":9,"name":"CI","display_title":"Fix it","run_number":4,"event":"push","status":"in_progress","head_branch":"main","head_sha":"abcdef1234","actor":{"login":"ann"},"created_at":"2026-11-01T10:00:00Z","html_url":"https://github.com/o/r/actions/runs/9"}"""));
+                return ValueTask.FromResult(Ok("""{"id":9,"name":"CI","display_title":"Fix it","run_number":4,"event":"push","status":"in_progress","head_branch":"main","head_sha":"abcdef1234","actor":{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"created_at":"2026-11-01T10:00:00Z","html_url":"https://github.com/o/r/actions/runs/9"}"""));
             if (args[0] == "api" && args[1].StartsWith("repos/o/r/actions/runs?", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"total_count":2500,"workflow_runs":[{"id":9,"name":"CI","display_title":"Fix it","run_number":4,"event":"push","status":"completed","conclusion":"failure","head_branch":"main","head_sha":"abcdef1234","actor":{"login":"ann"},"workflow_id":5,"path":".github/workflows/ci.yml","run_started_at":"2026-11-01T10:00:00Z","created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:01:04Z","html_url":"https://github.com/o/r/actions/runs/9"}]}"""));
+                return ValueTask.FromResult(Ok("""{"total_count":2500,"workflow_runs":[{"id":9,"name":"CI","display_title":"Fix it","run_number":4,"event":"push","status":"completed","conclusion":"failure","head_branch":"main","head_sha":"abcdef1234","actor":{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"workflow_id":5,"path":".github/workflows/ci.yml","run_started_at":"2026-11-01T10:00:00Z","created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:01:04Z","html_url":"https://github.com/o/r/actions/runs/9"}]}"""));
             if (args[0] == "api" && args[1].StartsWith("repos/o/r/actions/workflows/5/runs?", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"total_count":3,"workflow_runs":[{"id":8,"name":"CI","display_title":"Other","run_number":3,"event":"schedule","status":"completed","conclusion":"success","head_branch":"main","head_sha":"abcdef1234","actor":{"login":"ann"},"workflow_id":5,"path":".github/workflows/ci.yml","run_started_at":"2026-11-01T10:00:00Z","created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:30Z","html_url":"https://github.com/o/r/actions/runs/8"}]}"""));
+                return ValueTask.FromResult(Ok("""{"total_count":3,"workflow_runs":[{"id":8,"name":"CI","display_title":"Other","run_number":3,"event":"schedule","status":"completed","conclusion":"success","head_branch":"main","head_sha":"abcdef1234","actor":{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"workflow_id":5,"path":".github/workflows/ci.yml","run_started_at":"2026-11-01T10:00:00Z","created_at":"2026-11-01T10:00:00Z","updated_at":"2026-11-01T10:00:30Z","html_url":"https://github.com/o/r/actions/runs/8"}]}"""));
             if (args[0] == "api" && args[1].StartsWith("repos/o/r/actions/workflows?", StringComparison.Ordinal))
                 return ValueTask.FromResult(Ok("""{"total_count":2,"workflows":[{"id":6,"name":"Nightly","path":".github/workflows/nightly.yml","state":"disabled_manually"},{"id":5,"name":"CI","path":".github/workflows/ci.yml","state":"active"}]}"""));
             if (args[0] == "api" && args[1].StartsWith("repos/o/r/releases", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""[{"tag_name":"v2","name":"Two","draft":false,"prerelease":false,"published_at":"2026-11-01T10:00:00Z","author":{"login":"ann"},"body":"## Notes","html_url":"https://github.com/o/r/releases/tag/v2","assets":[{"name":"a.zip","size":2097152}]}]"""));
+                return ValueTask.FromResult(Ok("""[{"tag_name":"v2","name":"Two","draft":false,"prerelease":false,"published_at":"2026-11-01T10:00:00Z","author":{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"body":"## Notes","html_url":"https://github.com/o/r/releases/tag/v2","assets":[{"name":"a.zip","size":2097152}]}]"""));
             if (args[0] == "api" && args[1].StartsWith("orgs/o/packages", StringComparison.Ordinal))
                 return ValueTask.FromResult(new RepoHostToolResult(1, "", "gh: You need at least read:packages scope to list packages. (HTTP 403)"));
             if (args[0] == "api" && args.Contains("repos/o/r/issues/7/comments"))
-                return ValueTask.FromResult(posting ? new RepoHostToolResult(1, "", "gh: Resource not accessible by personal access token (HTTP 403)") : Ok("""{"id":555,"user":{"login":"me"},"created_at":"2026-11-02T10:00:00Z","body":"Thanks"}"""));
+                return ValueTask.FromResult(posting ? new RepoHostToolResult(1, "", "gh: Resource not accessible by personal access token (HTTP 403)") : Ok("""{"id":555,"user":{"login":"me","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"created_at":"2026-11-02T10:00:00Z","body":"Thanks"}"""));
             if (args[0] == "api" && args.Contains("repos/o/r/issues/7") && args.Contains("PATCH")) return ValueTask.FromResult(Ok("""{"state":"closed"}"""));
             if (text.Contains("mutation(", StringComparison.Ordinal)) return ValueTask.FromResult(Ok("""{"data":{"addDiscussionComment":{"comment":{"databaseId":901,"createdAt":"2026-11-02T10:00:00Z","body":"Hi","author":{"login":"me"}}}}}"""));
             if (text.Contains("discussion(number: $number) { id }", StringComparison.Ordinal)) return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussion":{"id":"D_1"}}}}"""));
@@ -301,11 +302,11 @@ internal static partial class GitHubBrowserChecks
             if (text.Contains("discussionCategories", StringComparison.Ordinal))
                 return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussionCategories":{"nodes":[{"id":"C1","name":"Q&A","emoji":":pray:"}]}}}}"""));
             if (text.Contains("discussions(first", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussions":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"number":3,"title":"How?","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob"},"category":{"name":"Q&A","emoji":":pray:"},"comments":{"totalCount":2},"answer":{"id":"A"},"closed":false,"upvoteCount":1}]}}}}"""));
+                return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussions":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"number":3,"title":"How?","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"category":{"name":"Q&A","emoji":":pray:"},"comments":{"totalCount":2},"answer":{"id":"A"},"closed":false,"upvoteCount":1}]}}}}"""));
             if (text.Contains("discussion(number", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussion":{"number":3,"title":"How?","body":"Q","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob"},"category":{"name":"Q&A","emoji":":pray:"},"closed":false,"answer":{"id":"A"},"comments":{"nodes":[{"id":"A","author":{"login":"ann"},"createdAt":"2026-11-01T11:00:00Z","body":"Like this","replies":{"nodes":[{"author":{"login":"bob"},"createdAt":"2026-11-01T12:00:00Z","body":"Thanks"}]}}]}}}}}"""));
+                return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussion":{"number":3,"title":"How?","body":"Q","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"category":{"name":"Q&A","emoji":":pray:"},"closed":false,"answer":{"id":"A"},"comments":{"nodes":[{"id":"A","author":{"login":"ann"},"createdAt":"2026-11-01T11:00:00Z","body":"Like this","replies":{"nodes":[{"author":{"login":"bob"},"createdAt":"2026-11-01T12:00:00Z","body":"Thanks"}]}}]}}}}}"""));
             if (text.Contains("deployments(first", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"data":{"repository":{"deployments":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"D1","environment":"production","ref":{"name":"main"},"commit":{"abbreviatedOid":"abc1234"},"creator":{"login":"ann"},"createdAt":"2026-11-01T10:00:00Z","latestStatus":{"state":"SUCCESS"}}]}}}}"""));
+                return ValueTask.FromResult(Ok("""{"data":{"repository":{"deployments":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"D1","environment":"production","ref":{"name":"main"},"commit":{"abbreviatedOid":"abc1234"},"creator":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"createdAt":"2026-11-01T10:00:00Z","latestStatus":{"state":"SUCCESS"}}]}}}}"""));
             return ValueTask.FromResult(new RepoHostToolResult(1, "", "unexpected"));
         });
 
@@ -328,6 +329,9 @@ internal static partial class GitHubBrowserChecks
         Require(detail.Timeline[2] is { Detail: "changes-requested", Comments: [{ Path: "b.txt" }] }, "A review keeps its inline comments");
         Require(detail.Timeline[4] is { Kind: "commit-ref", Author: "ann", Detail: "Fix the thing", Body: "Longer text\n\nmore", Ref: "o/other@5d1e2f3", Url: "https://github.com/o/other/commit/5d1e2f3aa" }, "A commit reference keeps headline, body, id with its repository and address");
         Require(detail.Timeline[4] is { Sha: "5d1e2f3aa0000000000000000000000000000000", Signature: "verified", AvatarUrl: "https://avatars.githubusercontent.com/u/1?s=48" }, "A commit reference keeps the full id, GitHub's signature verdict and the actor's avatar");
+        const string face = "https://avatars.githubusercontent.com/u/1?s=48";
+        Require(row.AuthorPerson == new GitHubPerson("ann", face) { Name = "Ann Lee" }, "A list row carries its author's picture and name");
+        Require(detail.AuthorAvatarUrl == face && detail.Timeline.Take(4).All(e => e.AvatarUrl == face), "The description, commits, comments, reviews and events carry their person's picture");
         Require(detail.Timeline[5] is { Detail: "#9 Linked" } && detail.Timeline[6] is { Detail: "#3 Original" } && detail.Timeline[7] is { Detail: "too heated" } && detail.Timeline[8] is { Detail: "o/old" }, "Link, duplicate, lock and transfer events carry their detail");
         Require(!detail.Truncated, "Two pages are not truncated");
         var revision = detail.Revision;
@@ -364,17 +368,20 @@ internal static partial class GitHubBrowserChecks
         Require(run.State == "running" && run.Rows.Select(r => (r.Title, r.Indent)).SequenceEqual([("build", 0), ("Checkout", 1)]) && run.Rows[0].Right == "2m 5s" && run.Rows[1].Id == "1/1" && run.Rows[1].At == "2026-11-01T10:00:00Z", "A run lists its jobs with their steps, keyed by job and step number");
         var discussions = await browser.ViewAsync("/w", new("w", "discussions", "", [new("category", "Q&A")]), default);
         Require(discussions.Rows[0] is { State: "answered" } && discussions.Filters[0].Options.SequenceEqual(["Q&A"]) && calls.Any(call => call.Contains("category=C1", StringComparison.Ordinal)), "Discussions filter by category id");
+        Require(runs.Filters[4].People.SequenceEqual([new GitHubPerson("ann", face)]) && run.Actor == new GitHubPerson("ann", face), "The Actor filter and a run's page know the actor's picture");
+        Require(discussions.Rows[0].Person == new GitHubPerson("bob", face), "A discussion row carries its author's picture");
         var discussion = await browser.ViewAsync("/w", new("w", "discussions", "3", []), default);
         Require(discussion.Cards.Select(card => (card.Author, card.Badge, card.Note)).SequenceEqual([("bob", "", ""), ("ann", "Answer", ""), ("bob", "", "replied")]), "A discussion shows the question, the answer and replies");
         var releases = await browser.ViewAsync("/w", new("w", "releases", "", []), default);
         Require(releases.Cards[0] is { Badge: "Latest", Title: "Two" } && releases.Cards[0].Body.Contains("a.zip (2.0 MB)", StringComparison.Ordinal), "A release is a card with its notes and assets");
         var deployments = await browser.ViewAsync("/w", new("w", "deployments", "", []), default);
         Require(deployments.Rows[0] is { Title: "production", State: "success" }, "A deployment shows its environment and latest status");
+        Require(discussion.Cards[0].AvatarUrl == face && releases.Cards[0].AvatarUrl == face && deployments.Rows[0].Person == new GitHubPerson("ann", face), "Discussion posts, releases and deployments carry their person's picture");
         var packages = await browser.ViewAsync("/w", new("w", "packages", "", []), default);
         Require(packages.Problem is not null && packages.Problem.Contains("read:packages", StringComparison.Ordinal), "A missing packages scope is reported, not guessed");
 
         var ok = await browser.PostAsync("/w", new("w", "pulls", 7, "comment", " Thanks "), default);
-        Require(ok.Ok && ok.Event is { Id: "555", Author: "me", Body: "Thanks" } && calls.Last().Contains("body=Thanks", StringComparison.Ordinal), "A comment posts through gh api and comes back with its id");
+        Require(ok.Ok && ok.Event is { Id: "555", Author: "me", Body: "Thanks", AvatarUrl: face } && calls.Last().Contains("body=Thanks", StringComparison.Ordinal), "A comment posts through gh api and comes back with its id");
         Require(!(await browser.PostAsync("/w", new("w", "pulls", 7, "comment", "   "), default)).Ok, "An empty comment is refused before any call");
         var closed = await browser.PostAsync("/w", new("w", "issues", 7, "close", "Done"), default);
         Require(closed is { Ok: true, State: "closed" } && calls.Any(call => call.Contains("-X PATCH repos/o/r/issues/7 -f state=closed", StringComparison.Ordinal)), "Close posts the comment first, then sets the state");

@@ -205,5 +205,12 @@ only inside shard 1 and passes alone, so it depends on run order (not investigat
 ## 2026-11-29 — Commit references look like GitHub's
 
 Issue and pull request tabs group a person's commit references into GitHub-style rows with GitHub's signature verdict
-([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests). The saved-data format is 3. Written
-without a build: only whitespace was checked. Cover: `--github-browser`, build, format, browser and Android builds.
+([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests). Written without a build: only
+whitespace was checked. Cover: `--github-browser`, build, format, browser and Android builds.
+
+## 2026-11-29 — GitHub tabs show avatars wherever they name a person
+
+Menus, conversations, Discussions, Releases, Deployments, run pages and Contributors share one circle fetched by the host
+([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests); the contributors' own downloader is
+gone. The saved-data format is 4. Changed queries answered on github.com; the code is unbuilt, only whitespace checked.
+Cover: `--github-browser`, build, format, browser and Android builds.

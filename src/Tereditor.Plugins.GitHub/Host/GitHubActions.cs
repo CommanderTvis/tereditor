@@ -26,9 +26,9 @@ public sealed partial class GitHubBrowser
             {
                 using var found = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { discussion(number: $number) { id } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("number", p.Number));
                 var id = Text(found.RootElement.GetProperty("data").GetProperty("repository").GetProperty("discussion"), "id");
-                using var made = await GraphQlAsync(directory, "mutation($id: ID!, $body: String!) { addDiscussionComment(input: {discussionId: $id, body: $body}) { comment { databaseId createdAt body author { login } } } }", ct, ("id", id), ("body", body));
+                using var made = await GraphQlAsync(directory, "mutation($id: ID!, $body: String!) { addDiscussionComment(input: {discussionId: $id, body: $body}) { comment { databaseId createdAt body author { login avatarUrl(size: 48) } } } }", ct, ("id", id), ("body", body));
                 var comment = made.RootElement.GetProperty("data").GetProperty("addDiscussionComment").GetProperty("comment");
-                return new(true, null, new("comment", Author(comment), Text(comment, "createdAt"), Text(comment, "body"), "") { Id = comment.GetProperty("databaseId").GetInt64().ToString(CultureInfo.InvariantCulture) });
+                return new(true, null, new("comment", Author(comment), Text(comment, "createdAt"), Text(comment, "body"), "") { Id = comment.GetProperty("databaseId").GetInt64().ToString(CultureInfo.InvariantCulture), AvatarUrl = AvatarOf(comment, "author") });
             }
             var number = p.Number.ToString(CultureInfo.InvariantCulture);
             if (body.Length > 0)
@@ -37,7 +37,7 @@ public sealed partial class GitHubBrowser
                 if (result.ExitCode != 0) return new(false, WriteProblem(result.Error, "repo"));
                 using var json = JsonDocument.Parse(result.Output);
                 var root = json.RootElement;
-                posted = new("comment", root.TryGetProperty("user", out var user) ? Text(user, "login") : "", Text(root, "created_at"), Text(root, "body"), "") { Id = root.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture) };
+                posted = new("comment", root.TryGetProperty("user", out var user) ? Text(user, "login") : "", Text(root, "created_at"), Text(root, "body"), "") { Id = root.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), AvatarUrl = AvatarOf(root, "user") };
             }
             if (p.Action is "close" or "reopen")
             {

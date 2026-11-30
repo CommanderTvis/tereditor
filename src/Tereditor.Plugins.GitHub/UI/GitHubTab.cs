@@ -33,7 +33,7 @@ internal sealed class GitHubTab : Border
     private ScrollViewer scroll => page.Scroll;
     private readonly DispatcherTimer poll = new();
     private readonly TextBox queryBox = new() { Name = "GitHubQuery", PlaceholderText = "Search all issues", MinWidth = 280, Text = "is:open" };
-    private IReadOnlyList<string> authors = [];
+    private IReadOnlyList<GitHubPerson> authors = [];
     private IReadOnlyList<GitHubLabel> repoLabels = [];
     private readonly GitHubLinker linker;
     private readonly List<GitHubEvent> pending = [];
@@ -52,10 +52,7 @@ internal sealed class GitHubTab : Border
     internal static bool Handles(string id) => id is Issues or Pulls or Settings || id.StartsWith("issue:", StringComparison.Ordinal) || id.StartsWith("pull:", StringComparison.Ordinal);
 
     /// <summary>Where avatar bytes come from: the host (it fetches and saves them). Checks replace it.</summary>
-    internal Func<string, Task<byte[]?>> AvatarSource { get; set; }
-
-    private async Task<byte[]?> FetchAvatarAsync(string url) =>
-        (await Task.Run(async () => await context.RequestAsync(GitHubContract.Avatar, new GitHubAvatarQuery(url), CancellationToken.None).AsTask())).Bytes;
+    internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
 
     /// <summary>Opens a github.com page in the system browser. Checks replace it.</summary>
     internal Action<string> OpenWeb { get; set; } = GitHubRuns.Open;
@@ -63,7 +60,7 @@ internal sealed class GitHubTab : Border
     public GitHubTab(IPluginUIContext context, string workspace, string id)
     {
         this.context = context;
-        AvatarSource = FetchAvatarAsync;
+        AvatarSource = GitHubAvatars.Source(context);
         this.workspace = workspace;
         Name = "GitHubTab";
         var parts = id.Split(':', 2);
@@ -154,10 +151,10 @@ internal sealed class GitHubTab : Border
         bar.Children.Add(queryBox);
         bar.Children.Add(Ui.Button("Search", () => { limit = 25; revision = null; Refresh(); }, GitHubIcons.Search));
         header.Children.Add(bar);
-        authors = [.. list.Items.Select(item => item.Author).Distinct().Order()];
+        authors = [.. list.Items.Select(item => item.AuthorPerson ?? new(item.Author, "")).DistinctBy(person => person.Login).OrderBy(person => person.Login, StringComparer.CurrentCulture)];
         repoLabels = list.RepoLabels;
         var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        chips.Children.Add(Chip("Author", "author", [.. authors.Select(a => (a, a))]));
+        chips.Children.Add(Chip("Author", "author", [.. authors.Select(a => (a.Login, a.Login))], authors));
         chips.Children.Add(Chip("Label", "label", [.. repoLabels.Select(l => (l.Name, l.Name.Contains(' ') ? "\"" + l.Name + "\"" : l.Name))]));
         chips.Children.Add(Chip("Sort", "sort", [("Newest", "created-desc"), ("Oldest", "created-asc"), ("Most commented", "comments-desc"), ("Least commented", "comments-asc"), ("Recently updated", "updated-desc"), ("Least recently updated", "updated-asc")]));
         header.Children.Add(chips);
@@ -180,7 +177,7 @@ internal sealed class GitHubTab : Border
         Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
     }
 
-    private Control Chip(string label, string qualifier, IReadOnlyList<(string Label, string Value)> options)
+    private Control Chip(string label, string qualifier, IReadOnlyList<(string Label, string Value)> options, IReadOnlyList<GitHubPerson>? people = null)
     {
         var current = System.Text.RegularExpressions.Regex.Match(queryBox.Text ?? "", "(^|\\s)" + qualifier + ":(\"[^\"]*\"|\\S+)");
         var chipText = Ui.Text(label + (current.Success ? ": " + current.Groups[2].Value.Trim('"') : "") + " ▾", Ui.TextBrush, 13);
@@ -188,7 +185,12 @@ internal sealed class GitHubTab : Border
         HoverLink.Apply(chipText, button);
         var flyout = new MenuFlyout();
         flyout.Items.Add(Ui.Menu("Clear " + label.ToLowerInvariant(), () => SetQualifier(qualifier, null)));
-        foreach (var option in options) flyout.Items.Add(Ui.Menu(option.Label, () => SetQualifier(qualifier, option.Value)));
+        foreach (var option in options)
+        {
+            var item = Ui.Menu(option.Label, () => SetQualifier(qualifier, option.Value));
+            if (people?.FirstOrDefault(p => p.Login == option.Value) is { } person) GitHubAvatars.Show(item, person, AvatarSource);
+            flyout.Items.Add(item);
+        }
         button.Flyout = flyout;
         return button;
     }
@@ -310,7 +312,7 @@ internal sealed class GitHubTab : Border
             if (detail.Milestone is not null) side.Children.Add(Ui.Text("  Milestone " + detail.Milestone, Ui.Muted, 12));
             root.Children.Add(side);
         }
-        root.Children.Add(Card(detail.Author, detail.CreatedAt, "", detail.Body.Length == 0 ? "No description provided." : detail.Body, null, linker));
+        root.Children.Add(Card(detail.Author, detail.CreatedAt, "", detail.Body.Length == 0 ? "No description provided." : detail.Body, null, linker, Face(detail.Author, detail.AuthorAvatarUrl)));
         if (detail.TimelineProblem is { } timelineProblem) root.Children.Add(Message(timelineProblem));
         GitHubEvent[] events = [.. detail.Timeline, .. pending];
         for (var i = 0; i < events.Length;)
@@ -354,11 +356,14 @@ internal sealed class GitHubTab : Border
 
     private Control Event(GitHubEvent e)
     {
-        if (e.Kind == "comment") return Card(e.Author, e.At, e.Detail is "" or "NONE" ? "" : e.Detail.ToLowerInvariant(), e.Body, null, linker);
+        if (e.Kind == "comment") return Card(e.Author, e.At, e.Detail is "" or "NONE" ? "" : e.Detail.ToLowerInvariant(), e.Body, null, linker, Face(e.Author, e.AvatarUrl));
         if (e.Kind == "review")
-            return Card(e.Author, e.At, e.Detail switch { "approved" => "approved these changes", "changes-requested" => "requested changes", "dismissed" => "review dismissed", _ => "reviewed" }, e.Body, e.Comments, linker);
+            return Card(e.Author, e.At, e.Detail switch { "approved" => "approved these changes", "changes-requested" => "requested changes", "dismissed" => "review dismissed", _ => "reviewed" }, e.Body, e.Comments, linker, Face(e.Author, e.AvatarUrl));
         var line = new WrapPanel { Margin = new Thickness(16, 0, 0, 0) };
         line.Children.Add(Ui.Icon(Glyph(e.Kind), Ui.Muted, 14));
+        var avatar = Face(e.Author, e.AvatarUrl)();
+        avatar.Margin = new Thickness(8, 0, 0, 0);
+        line.Children.Add(avatar);
         var phrase = e.Kind switch
         {
             "commit" => $"{e.Author} committed {e.Detail} {e.Body}",
@@ -397,8 +402,11 @@ internal sealed class GitHubTab : Border
     }
 
     private Control CommitReferences(IReadOnlyList<GitHubEvent> commits) =>
-        new GitHubCommitGroup(commits, kind == Pulls ? "pull request" : "issue", GitHubAvatars.Avatar(new(commits[0].Author, commits[0].AvatarUrl), AvatarSource, 20),
+        new GitHubCommitGroup(commits, kind == Pulls ? "pull request" : "issue", Face(commits[0].Author, commits[0].AvatarUrl)(),
             commit => _ = OpenCommitAsync(commit), expandedCommits);
+
+    /// <summary>Makes a person's avatar, one control for each place it is shown.</summary>
+    private Func<Control> Face(string login, string url) => () => GitHubAvatars.Avatar(new(login, url), AvatarSource, 20);
 
     private async Task OpenCommitAsync(GitHubEvent commit)
     {
@@ -426,9 +434,10 @@ internal sealed class GitHubTab : Border
         _ => GitHubIcons.CheckboxBlankCircle
     };
 
-    internal static Control Card(string author, string at, string note, string body, IReadOnlyList<GitHubReviewComment>? inline, GitHubLinker? linker = null)
+    internal static Control Card(string author, string at, string note, string body, IReadOnlyList<GitHubReviewComment>? inline, GitHubLinker? linker, Func<Control> avatar)
     {
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(12, 8) };
+        header.Children.Add(avatar());
         var name = Ui.Text(author, Ui.TextBrush, 13); name.FontWeight = FontWeight.SemiBold;
         header.Children.Add(name);
         header.Children.Add(Ui.Text((note.Length > 0 ? note + " " : "commented ") + Ago(at), Ui.Muted, 13));
@@ -437,7 +446,9 @@ internal sealed class GitHubTab : Border
         if (inline is not null)
             foreach (var comment in inline)
             {
-                content.Children.Add(Ui.Text(comment.Path, Ui.Muted, 12));
+                // The review's author wrote each of its inline comments.
+                var by = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { avatar(), Ui.Text(author, Ui.TextBrush, 12), Ui.Text(comment.Path, Ui.Muted, 12) } };
+                content.Children.Add(by);
                 content.Children.Add(Body(comment.Body, linker));
             }
         var frame = new StackPanel();

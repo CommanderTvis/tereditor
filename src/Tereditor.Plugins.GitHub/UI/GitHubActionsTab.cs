@@ -67,6 +67,7 @@ internal sealed class GitHubActionsTab : Border
     {
         this.context = context;
         this.workspace = workspace;
+        AvatarSource = GitHubAvatars.Source(context);
         this.now = now ?? (() => DateTimeOffset.UtcNow);
         this.zone = zone ?? TimeZoneInfo.Local;
         this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<GitHubView>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.View, request, token).AsTask());
@@ -117,6 +118,9 @@ internal sealed class GitHubActionsTab : Border
         AttachedToVisualTree += (_, _) => { lifetime = new(); StartPolling(); revision = null; _ = ReloadAsync(); };
         DetachedFromVisualTree += (_, _) => { poll.Stop(); lifetime?.Cancel(); generation++; };
     }
+
+    /// <summary>Where avatar bytes come from: the host. Checks replace it.</summary>
+    internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
 
     internal ObservableCollection<object> Items => items;
 
@@ -333,7 +337,13 @@ internal sealed class GitHubActionsTab : Border
         };
         var flyout = new MenuFlyout();
         flyout.Items.Add(Ui.Menu("Clear " + filter.Label.ToLowerInvariant(), () => Choose(filter.Key, "")));
-        foreach (var option in filter.Options) flyout.Items.Add(Ui.Menu(option, () => Choose(filter.Key, option)));
+        foreach (var option in filter.Options)
+        {
+            var item = Ui.Menu(option, () => Choose(filter.Key, option));
+            // A chosen actor that no run on the page names still gets a circle, so the entries stay in line.
+            if (filter.Key == "actor") GitHubAvatars.Show(item, filter.People.FirstOrDefault(p => p.Login == option) ?? new(option, ""), AvatarSource);
+            flyout.Items.Add(item);
+        }
         button.Flyout = flyout;
         return button;
     }

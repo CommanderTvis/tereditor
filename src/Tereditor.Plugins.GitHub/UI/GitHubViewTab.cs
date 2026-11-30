@@ -37,8 +37,12 @@ internal sealed class GitHubViewTab : Border
     private CancellationTokenSource? lifetime;
     private readonly GitHubFreshness freshness;
 
+    /// <summary>Where avatar bytes come from: the host. Checks replace it.</summary>
+    internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
+
     public GitHubViewTab(IPluginUIContext context, string workspace, string id)
     {
+        AvatarSource = GitHubAvatars.Source(context);
         this.context = context;
         this.workspace = workspace;
         Name = "GitHubViewTab";
@@ -115,7 +119,7 @@ internal sealed class GitHubViewTab : Border
 
     private void Posted(GitHubEvent? posted, string? state)
     {
-        if (posted is not null) pendingCards.Add(new("", posted.Author, posted.At, "", posted.Body) { Id = posted.Id });
+        if (posted is not null) pendingCards.Add(new("", posted.Author, posted.At, "", posted.Body) { Id = posted.Id, AvatarUrl = posted.AvatarUrl });
         if (shown is not null) Render(shown);
         revision = null;
         Refresh();
@@ -212,7 +216,19 @@ internal sealed class GitHubViewTab : Border
         foreach (var chip in row.Chips) titleRow.Children.Add(GitHubTab.LabelChip(chip.Color.Length == 0 ? chip with { Color = "ddf4ff" } : chip));
         text.Children.Add(titleRow);
         if (row.Meta.Length > 0 || row.At.Length > 0)
-            text.Children.Add(Ui.Text(row.Meta + (row.At.Length > 0 ? (row.Meta.Length > 0 ? " · " : "") + GitHubTab.Ago(row.At) : ""), Ui.Muted, 12));
+        {
+            var meta = Ui.Text(row.Meta + (row.At.Length > 0 ? (row.Meta.Length > 0 ? " · " : "") + GitHubTab.Ago(row.At) : ""), Ui.Muted, 12);
+            if (row.Person is not { } person) text.Children.Add(meta);
+            else
+            {
+                var by = new Grid { ColumnDefinitions = new("Auto,*") };
+                var avatar = GitHubAvatars.Avatar(person, AvatarSource, 20);
+                avatar.Margin = new Thickness(0, 0, 6, 0);
+                by.Children.Add(avatar);
+                Grid.SetColumn(meta, 1); by.Children.Add(meta);
+                text.Children.Add(by);
+            }
+        }
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         if (row.Right.Length > 0) { var right = Ui.Text(row.Right, Ui.Muted, 12); Grid.SetColumn(right, 2); grid.Children.Add(right); }
         var border = new Border { Name = "GitHubRow" + row.Id, Child = grid, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1) };
@@ -241,7 +257,8 @@ internal sealed class GitHubViewTab : Border
     {
         var header = card.Title.Length > 0 ? card.Title : "";
         var body = card.Body.Length == 0 ? "No description provided." : card.Body;
-        var shell = GitHubTab.Card(card.Author, card.At, (card.Note + (card.Badge.Length > 0 ? " · " + card.Badge : "")).Trim(), body, null, linker);
+        var shell = GitHubTab.Card(card.Author, card.At, (card.Note + (card.Badge.Length > 0 ? " · " + card.Badge : "")).Trim(), body, null, linker,
+            () => GitHubAvatars.Avatar(new(card.Author, card.AvatarUrl), AvatarSource, 20));
         if (header.Length == 0) return shell;
         var panel = new StackPanel { Spacing = 6 };
         var heading = Ui.Text(header + (card.Badge.Length > 0 ? "  [" + card.Badge + "]" : ""), Ui.TextBrush, 18);

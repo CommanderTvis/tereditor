@@ -119,6 +119,7 @@ internal sealed class GitHubContributorsTab : Border
     public GitHubContributorsTab(IPluginUIContext? context, string workspace, Func<string?, CancellationToken, Task<GitHubContributors>>? fetch = null)
     {
         this.context = context; this.workspace = workspace; this.fetch = fetch;
+        AvatarSource = GitHubAvatars.Source(context);
         Name = "GitHubContributorsTab";
         Child = Message("Loading…");
         poll.Tick += (_, _) => { if (!waiting) Refresh(); };
@@ -132,6 +133,9 @@ internal sealed class GitHubContributorsTab : Border
     }
 
     internal ContributorsModel Model => model;
+
+    /// <summary>Where avatar bytes come from: the host. Checks replace it.</summary>
+    internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
 
     private void Refresh()
     {
@@ -323,10 +327,10 @@ internal sealed class GitHubContributorsTab : Border
     private Control CardRow(CardsItem row)
     {
         var grid = new Grid { ColumnDefinitions = new("*,*"), ColumnSpacing = 16, Margin = new Thickness(0, 0, 0, 16) };
-        grid.Children.Add(new GitHubContributorCard(model, row.Left, PeriodOptions(), OpenProfile));
+        grid.Children.Add(new GitHubContributorCard(model, row.Left, PeriodOptions(), OpenProfile, AvatarSource));
         if (row.Right is not null)
         {
-            var right = new GitHubContributorCard(model, row.Right, PeriodOptions(), OpenProfile);
+            var right = new GitHubContributorCard(model, row.Right, PeriodOptions(), OpenProfile, AvatarSource);
             Grid.SetColumn(right, 1); grid.Children.Add(right);
         }
         return grid;
@@ -339,14 +343,17 @@ internal sealed class GitHubContributorCard : Border
     private readonly ContributorsModel model;
     private readonly GitHubBarChart chart = new() { Height = 96, AxisTitle = "" };
 
-    public GitHubContributorCard(ContributorsModel model, RankedContributor entry, IEnumerable<(string Label, Action Choose)> periods, Action<string> open)
+    public GitHubContributorCard(ContributorsModel model, RankedContributor entry, IEnumerable<(string Label, Action Choose)> periods, Action<string> open,
+        Func<string, Task<byte[]?>>? avatars)
     {
         this.model = model;
         Name = "GitHubContributorCard";
         BorderBrush = Ui.BorderBrush; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(8); Padding = new Thickness(16);
         var stack = new StackPanel { Spacing = 12 };
         var top = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 12 };
-        top.Children.Add(new GitHubAvatar(entry.Author.AvatarUrl, 40) { VerticalAlignment = VerticalAlignment.Top });
+        var avatar = GitHubAvatars.Avatar(new(entry.Author.Login, entry.Author.AvatarUrl), avatars, 40);
+        avatar.VerticalAlignment = VerticalAlignment.Top;
+        top.Children.Add(avatar);
         var text = new StackPanel { Spacing = 4 };
         var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var login = Typography.Apply(Ui.Text(entry.Author.Login, Ui.Accent), Typography.TitleCard);

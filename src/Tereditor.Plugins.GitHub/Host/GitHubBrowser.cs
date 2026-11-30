@@ -100,7 +100,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                     Text(head, "createdAt"), Text(head, "url"), Text(head, "body"), Labels(head), Names(head, "assignees", "login"),
                     head.TryGetProperty("milestone", out var milestone) && milestone.ValueKind == JsonValueKind.Object ? Text(milestone, "title") : null,
                     [.. nodes.Select(Event).OfType<GitHubEvent>()], truncated, pull ? Pull(head) : null)
-                { TimelineProblem = timelineProblem, People = People(head) };
+                { TimelineProblem = timelineProblem, People = People(head), AuthorAvatarUrl = AvatarOf(head, "author") };
                 var revision = Revise($"detail|{repo.Slug}|{p.Number}", JsonSerializer.Serialize(detail, GitHubJson.Default.GitHubDetail));
                 return p.Revision == revision ? detail with { Unchanged = true, Revision = revision, Body = "", Timeline = [] } : detail with { Revision = revision };
             }
@@ -179,8 +179,16 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
             node.TryGetProperty("comments", out var comments) ? comments.GetProperty("totalCount").GetInt32() : 0,
             Text(node, "createdAt"), Text(node, "updatedAt"), node.TryGetProperty("closedAt", out var closed) && closed.ValueKind == JsonValueKind.String ? closed.GetString() : null,
             Text(node, "url"), pull ? RollupState(node) : "none", pull ? ReviewState(node) : "none")
-        { Assignees = People(node) };
+        { Assignees = People(node), AuthorPerson = Person(node, "author") };
     }
+
+    /// <summary>The person a node names, from GraphQL or REST; null when it names none.</summary>
+    private static GitHubPerson? Person(JsonElement node, string property) =>
+        node.ValueKind == JsonValueKind.Object && node.TryGetProperty(property, out var who) && who.ValueKind == JsonValueKind.Object && Text(who, "login") is { Length: > 0 } login
+            ? new(login, Text(who, "avatarUrl") is { Length: > 0 } avatar ? avatar : Text(who, "avatar_url")) { Name = Text(who, "name") }
+            : null;
+
+    private static string AvatarOf(JsonElement node, string property) => Person(node, property)?.AvatarUrl ?? "";
 
     private static IReadOnlyList<GitHubPerson> People(JsonElement node) =>
         node.TryGetProperty("assignees", out var items) ? [.. items.GetProperty("nodes").EnumerateArray().Select(i => new GitHubPerson(Text(i, "login"), Text(i, "avatarUrl")))] : [];
@@ -228,10 +236,11 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     {
         var at = Text(node, "createdAt");
         var actor = node.TryGetProperty("actor", out var a) && a.ValueKind == JsonValueKind.Object ? Text(a, "login") : "";
-        GitHubEvent Simple(string kind, string detail = "", string color = "") => new(kind, actor, at, "", detail, color);
+        var avatar = AvatarOf(node, "actor");
+        GitHubEvent Simple(string kind, string detail = "", string color = "") => new(kind, actor, at, "", detail, color) { AvatarUrl = avatar };
         switch (Text(node, "__typename"))
         {
-            case "IssueComment": return new("comment", Author(node), at, Text(node, "body"), Text(node, "authorAssociation")) { Id = node.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "" };
+            case "IssueComment": return new("comment", Author(node), at, Text(node, "body"), Text(node, "authorAssociation")) { Id = node.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", AvatarUrl = AvatarOf(node, "author") };
             case "LabeledEvent": return Simple("labeled", Text(node.GetProperty("label"), "name"), Text(node.GetProperty("label"), "color"));
             case "UnlabeledEvent": return Simple("unlabeled", Text(node.GetProperty("label"), "name"), Text(node.GetProperty("label"), "color"));
             case "ClosedEvent": return Simple("closed");
@@ -255,7 +264,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                     Ref = (cross && repo0.Length > 0 ? repo0 + "@" : "") + Text(ref0, "abbreviatedOid"),
                     Sha = Text(ref0, "oid"),
                     Signature = ref0.TryGetProperty("signature", out var signature) ? SignatureState(Text(signature, "state")) : "",
-                    AvatarUrl = a.ValueKind == JsonValueKind.Object ? Text(a, "avatarUrl") : ""
+                    AvatarUrl = avatar
                 };
             case "ConnectedEvent": return Simple("connected", Subject(node, "subject"));
             case "DisconnectedEvent": return Simple("disconnected", Subject(node, "subject"));
@@ -279,11 +288,13 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                     "CHANGES_REQUESTED" => "changes-requested",
                     "DISMISSED" => "dismissed",
                     _ => "commented"
-                }, "", comments);
+                }, "", comments)
+                { AvatarUrl = AvatarOf(node, "author") };
             case "PullRequestCommit":
                 var commit = node.GetProperty("commit");
                 var who = commit.GetProperty("author").TryGetProperty("user", out var user) && user.ValueKind == JsonValueKind.Object ? Text(user, "login") : Text(commit.GetProperty("author"), "name");
-                return new("commit", who, Text(commit, "authoredDate"), Text(commit, "messageHeadline"), Text(commit, "oid") is { Length: >= 7 } oid ? oid[..7] : "");
+                return new("commit", who, Text(commit, "authoredDate"), Text(commit, "messageHeadline"), Text(commit, "oid") is { Length: >= 7 } oid ? oid[..7] : "")
+                { AvatarUrl = Text(commit.GetProperty("author"), "avatarUrl") };
             default: return null;
         }
     }
@@ -348,7 +359,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     [GeneratedRegex(@"(^|\s)-?(is|state):(open|closed|merged)(?=\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex StateQualifiers();
 
-    private const string Common = "number title state url createdAt updatedAt closedAt author { login } labels(first: 10) { nodes { name color } } assignees(first: 10) { nodes { login avatarUrl(size: 48) } } comments { totalCount }";
+    private const string Common = "number title state url createdAt updatedAt closedAt author { login avatarUrl(size: 48) ... on User { name } } labels(first: 10) { nodes { name color } } assignees(first: 10) { nodes { login avatarUrl(size: 48) } } comments { totalCount }";
     private const string PullList = "isDraft reviewDecision commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }";
 
     private const string ListQuery = "query($q: String!, $open: String!, $closed: String!, $first: Int!, $owner: String!, $name: String!) { "
@@ -357,27 +368,27 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         + "open: search(query: $open, type: ISSUE) { issueCount } closed: search(query: $closed, type: ISSUE) { issueCount } }";
 
     /// <summary>Events both timelines have. Every spread here must be a member of both IssueTimelineItems and PullRequestTimelineItems (checked against GitHubTimelineSchema).</summary>
-    internal const string SharedEvents = "... on IssueComment { databaseId author { login } createdAt body authorAssociation } "
-        + "... on LabeledEvent { actor { login } createdAt label { name color } } ... on UnlabeledEvent { actor { login } createdAt label { name color } } "
-        + "... on ClosedEvent { actor { login } createdAt } ... on ReopenedEvent { actor { login } createdAt } "
-        + "... on AssignedEvent { actor { login } createdAt assignee { ... on User { login } } } ... on UnassignedEvent { actor { login } createdAt assignee { ... on User { login } } } "
-        + "... on RenamedTitleEvent { actor { login } createdAt previousTitle currentTitle } ... on MilestonedEvent { actor { login } createdAt milestoneTitle } "
+    internal const string SharedEvents = "... on IssueComment { databaseId author { login avatarUrl(size: 48) } createdAt body authorAssociation } "
+        + "... on LabeledEvent { actor { login avatarUrl(size: 48) } createdAt label { name color } } ... on UnlabeledEvent { actor { login avatarUrl(size: 48) } createdAt label { name color } } "
+        + "... on ClosedEvent { actor { login avatarUrl(size: 48) } createdAt } ... on ReopenedEvent { actor { login avatarUrl(size: 48) } createdAt } "
+        + "... on AssignedEvent { actor { login avatarUrl(size: 48) } createdAt assignee { ... on User { login } } } ... on UnassignedEvent { actor { login avatarUrl(size: 48) } createdAt assignee { ... on User { login } } } "
+        + "... on RenamedTitleEvent { actor { login avatarUrl(size: 48) } createdAt previousTitle currentTitle } ... on MilestonedEvent { actor { login avatarUrl(size: 48) } createdAt milestoneTitle } "
         + "... on ReferencedEvent { actor { login avatarUrl(size: 48) } createdAt isCrossRepository commitRepository { nameWithOwner } commit { oid abbreviatedOid messageHeadline messageBody url signature { state } } } "
-        + "... on DemilestonedEvent { actor { login } createdAt milestoneTitle } "
-        + "... on ConnectedEvent { actor { login } createdAt subject { ... on Issue { number title } ... on PullRequest { number title } } } "
-        + "... on DisconnectedEvent { actor { login } createdAt subject { ... on Issue { number title } ... on PullRequest { number title } } } "
-        + "... on MarkedAsDuplicateEvent { actor { login } createdAt canonical { ... on Issue { number title } ... on PullRequest { number title } } } "
-        + "... on LockedEvent { actor { login } createdAt lockReason } ... on UnlockedEvent { actor { login } createdAt } "
-        + "... on PinnedEvent { actor { login } createdAt } ... on UnpinnedEvent { actor { login } createdAt } "
-        + "... on TransferredEvent { actor { login } createdAt fromRepository { nameWithOwner } } "
-        + "... on CrossReferencedEvent { actor { login } createdAt source { ... on Issue { number title } ... on PullRequest { number title } } } ";
+        + "... on DemilestonedEvent { actor { login avatarUrl(size: 48) } createdAt milestoneTitle } "
+        + "... on ConnectedEvent { actor { login avatarUrl(size: 48) } createdAt subject { ... on Issue { number title } ... on PullRequest { number title } } } "
+        + "... on DisconnectedEvent { actor { login avatarUrl(size: 48) } createdAt subject { ... on Issue { number title } ... on PullRequest { number title } } } "
+        + "... on MarkedAsDuplicateEvent { actor { login avatarUrl(size: 48) } createdAt canonical { ... on Issue { number title } ... on PullRequest { number title } } } "
+        + "... on LockedEvent { actor { login avatarUrl(size: 48) } createdAt lockReason } ... on UnlockedEvent { actor { login avatarUrl(size: 48) } createdAt } "
+        + "... on PinnedEvent { actor { login avatarUrl(size: 48) } createdAt } ... on UnpinnedEvent { actor { login avatarUrl(size: 48) } createdAt } "
+        + "... on TransferredEvent { actor { login avatarUrl(size: 48) } createdAt fromRepository { nameWithOwner } } "
+        + "... on CrossReferencedEvent { actor { login avatarUrl(size: 48) } createdAt source { ... on Issue { number title } ... on PullRequest { number title } } } ";
 
     /// <summary>Events only a pull request timeline has (PullRequestTimelineItems, not IssueTimelineItems).</summary>
-    internal const string PullEvents = "... on ReviewRequestedEvent { actor { login } createdAt requestedReviewer { ... on User { login } } } "
-        + "... on MergedEvent { actor { login } createdAt mergeRefName } ... on ReadyForReviewEvent { actor { login } createdAt } ... on ConvertToDraftEvent { actor { login } createdAt } "
-        + "... on HeadRefForcePushedEvent { actor { login } createdAt } ... on HeadRefDeletedEvent { actor { login } createdAt headRefName } "
-        + "... on PullRequestReview { author { login } createdAt state body comments(first: 50) { nodes { path body } } } "
-        + "... on PullRequestCommit { commit { oid messageHeadline authoredDate author { name user { login } } } } ";
+    internal const string PullEvents = "... on ReviewRequestedEvent { actor { login avatarUrl(size: 48) } createdAt requestedReviewer { ... on User { login } } } "
+        + "... on MergedEvent { actor { login avatarUrl(size: 48) } createdAt mergeRefName } ... on ReadyForReviewEvent { actor { login avatarUrl(size: 48) } createdAt } ... on ConvertToDraftEvent { actor { login avatarUrl(size: 48) } createdAt } "
+        + "... on HeadRefForcePushedEvent { actor { login avatarUrl(size: 48) } createdAt } ... on HeadRefDeletedEvent { actor { login avatarUrl(size: 48) } createdAt headRefName } "
+        + "... on PullRequestReview { author { login avatarUrl(size: 48) } createdAt state body comments(first: 50) { nodes { path body } } } "
+        + "... on PullRequestCommit { commit { oid messageHeadline authoredDate author { name avatarUrl(size: 48) user { login } } } } ";
 
     internal const string IssueEvents = SharedEvents;
 

@@ -29,6 +29,7 @@ internal sealed class GitHubRunTab : Border
     private readonly TextBlock title = Ui.Text("", Ui.TextBrush, 20);
     private readonly TextBlock subtitle = Ui.Text("", Ui.Muted, 13);
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 14);
+    private readonly ContentControl actor = new() { Name = "GitHubRunActor", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
     private readonly StackPanel jobsPanel = new() { Name = "GitHubJobs" };
     private readonly StackPanel stepsPanel = new() { Name = "GitHubSteps" };
     private readonly TextBlock jobTitle = Ui.Text("", Ui.TextBrush, 16);
@@ -40,11 +41,15 @@ internal sealed class GitHubRunTab : Border
     private CancellationTokenSource? lifetime;
     private readonly GitHubFreshness freshness;
 
+    /// <summary>Where avatar bytes come from: the host. Checks replace it.</summary>
+    internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
+
     public GitHubRunTab(IPluginUIContext? context, string workspace, string id, Func<GitHubViewParams, CancellationToken, Task<GitHubView>>? loadView = null,
         Func<string, CancellationToken, Task<GitHubLog>>? loadLog = null, Func<DateTimeOffset>? now = null)
     {
         this.context = context;
         this.workspace = workspace;
+        AvatarSource = GitHubAvatars.Source(context);
         runId = id.Contains(':') ? id[(id.IndexOf(':') + 1)..] : id;
         this.now = now ?? (() => DateTimeOffset.UtcNow);
         this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<GitHubView>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.View, request, token).AsTask());
@@ -52,7 +57,9 @@ internal sealed class GitHubRunTab : Border
         Name = "GitHubRunTab";
         title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap;
         subtitle.TextWrapping = TextWrapping.Wrap; subtitle.TextTrimming = TextTrimming.None;
-        var top = new StackPanel { Spacing = 4, Margin = new Thickness(24, 16, 24, 12), Children = { title, subtitle, status } };
+        var triggered = new Grid { ColumnDefinitions = new("Auto,*"), Children = { actor, subtitle } };
+        Grid.SetColumn(subtitle, 1);
+        var top = new StackPanel { Spacing = 4, Margin = new Thickness(24, 16, 24, 12), Children = { title, triggered, status } };
         var left = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0), Child = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(8), Children = { jobsPanel } } } };
         var bar = new Grid { ColumnDefinitions = new("*,Auto,Auto"), Margin = new Thickness(16, 8) };
         bar.Children.Add(jobTitle);
@@ -128,6 +135,8 @@ internal sealed class GitHubRunTab : Border
         freshness.Url = GitHubWebLink.RepoUrl(view) is { Length: > 0 } repoUrl ? repoUrl + "/actions/runs/" + runId : "";
         title.Text = view.Title;
         subtitle.Text = view.Subtitle;
+        actor.Content = view.Actor is { } who ? GitHubAvatars.Avatar(who, AvatarSource, 20) : null;
+        actor.IsVisible = view.Actor is not null;
         status.Text = GitHubRuns.StateText(view.State);
         status.Foreground = GitHubRuns.Tone(view.State);
         var jobs = Jobs();

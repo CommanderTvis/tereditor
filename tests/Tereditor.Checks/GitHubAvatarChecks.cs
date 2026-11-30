@@ -36,7 +36,7 @@ internal static partial class GitHubBrowserChecks
         var first = await Within(store.GetAsync(AvatarUrl, default), "The first avatar arrives");
         var again = await Within(store.GetAsync("https://avatars.githubusercontent.com/u/1?v=5&s=460", default), "The same avatar again arrives");
         Require(first is { Length: 200 } && again is { Length: 200 } && Requests() == 1, "A second ask for the same avatar, with other query parts, makes no request: " + Requests());
-        Require(requested[0].Query == "?s=48" && requested[0].Host == "avatars.githubusercontent.com", "The request is the 48 pixel variant without volatile query parts: " + requested[0]);
+        Require(requested[0].Query == "?s=80" && requested[0].Host == "avatars.githubusercontent.com", "The request is the 80 pixel variant without volatile query parts: " + requested[0]);
         Require(Directory.GetFiles(dir, "*.img").Length == 1, "The image is saved on disk");
         var restarted = new GitHubAvatarStore(dir, () => true, Fetch);
         Require(await Within(restarted.GetAsync(AvatarUrl, default), "The saved avatar arrives") is { Length: 200 } && Requests() == 1, "A new host instance reads the avatar from disk without a request");
@@ -192,7 +192,80 @@ internal static partial class GitHubBrowserChecks
         }
         Require(GitHubAvatars.Face((Border)Named(window, "GitHubAvataruser0")!) is Image picture && RenderOptions.GetBitmapInterpolationMode(picture) == BitmapInterpolationMode.HighQuality, "The picture scales at high quality");
         window.Close();
-        Require(RenderOptions.GetBitmapInterpolationMode(new GitHubAvatar("", 40)) == BitmapInterpolationMode.HighQuality, "The contributor avatar scales at high quality");
+        var large = GitHubAvatars.Avatar(new("user2", ""), null, 40);
+        Require(large.Width == 40 && large.CornerRadius.TopLeft == 20 && large.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "GitHubAvatarRing").CornerRadius == large.CornerRadius, "A larger circle has a round ring too");
         Console.WriteLine("PASS GitHub avatars clip to a circle with one 1 px border ring over the picture");
+    }
+
+    /// <summary>Every place that names a person shows their circle: menus, conversation entries, rows, cards and a run's page.</summary>
+    private static void AvatarPlaces()
+    {
+        GitHubAvatars.Reset();
+        const string at = "2026-11-01T10:00:00Z";
+        var asked = new HashSet<string>();
+        Task<byte[]?> Source(string url) { lock (asked) asked.Add(url); return Task.FromResult<byte[]?>(null); }
+        static string Face(string login) => "https://avatars.githubusercontent.com/in/" + login;
+        static GitHubPerson Person(string login, string name = "") => new(login, Face(login)) { Name = name };
+        static int Circles(Control root, string login) => root.GetLogicalDescendants().OfType<Border>().Count(b => b.Name == "GitHubAvatar" + login);
+        static string Texts(Control root) => string.Join('|', root.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
+        static List<MenuItem> Entries(Control root, string chip) => [.. ((MenuFlyout)root.GetLogicalDescendants().OfType<Button>().First(b => b.Name == chip).Flyout!).Items.Cast<MenuItem>()];
+
+        var list = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = Source };
+        GitHubItem Item(int number, GitHubPerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
+        list.RenderList(new(false, "r", "o/r", [Item(1, Person("ann", "Ann Lee")), Item(2, Person("dependabot")), Item(3, Person("ann", "Ann Lee"))], 3, 0, false));
+        var window = Show(Scroller(list));
+        var authors = Entries(window, "GitHubChipAuthor");
+        Require(authors.Count == 3 && authors[0].Header is string, "The Author menu has its Clear entry and one entry per person");
+        var first = (Control)authors[1].Header!;
+        var bot = (Control)authors[2].Header!;
+        Require(Circles(first, "ann") == 1 && Texts(first).EndsWith("ann|Ann Lee", StringComparison.Ordinal), "An author shows picture, login and name: " + Texts(first));
+        Require(Circles(bot, "dependabot") == 1 && Texts(bot).EndsWith("dependabot", StringComparison.Ordinal), "A bot without a name shows picture and login: " + Texts(bot));
+        window.Close();
+
+        var tab = new GitHubTab(null!, "w", GitHubTab.Pulls) { AvatarSource = Source };
+        GitHubEvent Event(string kind, string who) => new(kind, who, at, "Text", "abc", "d73a4a") { AvatarUrl = Face(who) };
+        var review = new GitHubEvent("review", "rev", at, "Fix", "approved", "", [new("b.txt", "Rename")]) { AvatarUrl = Face("rev") };
+        tab.RenderDetail(new(false, "r", "o/r", GitHubTab.Pulls, 7, "Add b", "open", false, "ann", at, "https://github.com/o/r/pull/7", "Body", [], [], null,
+            [Event("comment", "com"), review, Event("commit", "dev"), Event("labeled", "lab"), Event("closed", "ghost")], false, null) { AuthorAvatarUrl = Face("ann") });
+        window = Show(Scroller(tab));
+        foreach (var (login, count) in new[] { ("ann", 1), ("com", 1), ("rev", 2), ("dev", 1), ("lab", 1), ("ghost", 1) })
+            Require(Circles(window, login) == count, $"The conversation shows {login} {count} time(s): {Circles(window, login)}");
+        Require(window.GetLogicalDescendants().OfType<Border>().Where(b => b.Name?.StartsWith("GitHubAvatar", StringComparison.Ordinal) == true && b.Name != "GitHubAvatarRing").All(b => b.Bounds is { Width: 20, Height: 20 }),
+            "Every circle holds its place before its picture arrives");
+        window.Close();
+
+        var discussions = new GitHubViewTab(null!, "w", "discussions") { AvatarSource = Source };
+        discussions.Render(new(false, "r", "Discussions", "", "none", [new("3", "How?", "open", "#3 opened by dis", [], "", "https://github.com/o/r/discussions/3", at) { Person = Person("dis") }],
+            [new("Notes", "rel", at, "released this", "Body") { AvatarUrl = Face("rel") }], [], false));
+        window = Show(Scroller(discussions));
+        Require(Circles(window, "dis") == 1 && Circles(window, "rel") == 1, "A row and a card show their person");
+        window.Close();
+
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+        var view = new GitHubView(false, "r", "All workflows", "Showing runs from all workflows", "none", [], [], [new("actor", "Actor", ["act", "gone"], "gone") { People = [Person("act")] }], false) { Total = 0 };
+        var actions = new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(view)) { AvatarSource = Source };
+        var loading = actions.ReloadAsync();
+        for (var i = 0; i < 500 && !loading.IsCompleted; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+        SynchronizationContext.SetSynchronizationContext(previous);
+        Require(loading.IsCompletedSuccessfully, "The Actions list loads");
+        var actors = Entries(actions, "GitHubChipActor");
+        Require(Circles((Control)actors[1].Header!, "act") == 1 && Circles((Control)actors[2].Header!, "gone") == 1, "The Actor menu shows a circle for every entry");
+
+        var run = new GitHubRunTab(null, "w", "run:9") { AvatarSource = Source };
+        run.Apply(view with { Title = "Run", State = "success", Actor = Person("trig") });
+        Require(Circles(run, "trig") == 1, "A run's page shows who triggered it");
+
+        var contributors = new GitHubContributorsTab(null, "w", (_, _) => Task.FromResult(new GitHubContributors(true, "", "", false, [], []))) { AvatarSource = Source };
+        contributors.Show(new(false, "r", "main", false, [1_700_000_000L], [new("con", Face("con"), "https://github.com/con", [1], [1], [1])]));
+        window = Show(contributors, 1100, 900);
+        var card = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "GitHubAvatarcon");
+        Require(card.Bounds is { Width: 40, Height: 40 }, "A contributor's card uses the same circle, larger");
+        window.Close();
+
+        foreach (var login in new[] { "ann", "com", "dis", "act", "trig", "con" })
+            Require(SpinWait.SpinUntil(() => { lock (asked) return asked.Contains(Face(login)); }, TimeSpan.FromSeconds(10)), "The picture of " + login + " is asked of the host");
+        GitHubAvatars.Reset();
+        Console.WriteLine("PASS GitHub avatars show everywhere a person is named, through one circle and the host");
     }
 }

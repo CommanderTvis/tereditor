@@ -130,6 +130,9 @@ public sealed partial class GitHubBrowser
             new("status", "Status", Statuses, filters.GetValueOrDefault("status", "")),
             new("branch", "Branch", Distinct(runs.Select(r => Text(r, "head_branch")), filters.GetValueOrDefault("branch", "")), filters.GetValueOrDefault("branch", "")),
             new("actor", "Actor", Distinct(runs.Select(r => r.TryGetProperty("actor", out var a) ? Text(a, "login") : ""), filters.GetValueOrDefault("actor", "")), filters.GetValueOrDefault("actor", ""))
+            {
+                People = [.. runs.Select(r => Person(r, "actor")).OfType<GitHubPerson>().DistinctBy(p => p.Login)]
+            }
         ];
         return new(false, "", workflow?.Name ?? "All workflows", workflow is null ? "Showing runs from all workflows" : "Showing runs from " + workflow.Name, "none", [], [], chips, page * limit < total, total.ToString("N0", CultureInfo.InvariantCulture) + " workflow runs")
         {
@@ -158,7 +161,8 @@ public sealed partial class GitHubBrowser
         var state = RunState(r);
         var branch = Text(r, "head_branch");
         return new(false, "", Text(r, "display_title") + " #" + r.GetProperty("run_number").GetInt32(), $"{Text(r, "name")} · {Describe(Text(r, "event"), actor, r).Trim()}" + (branch.Length > 0 ? " on " + branch : "") + " · triggered " + Text(r, "created_at"),
-            state, rows, [], [], false, Text(r, "html_url"));
+            state, rows, [], [], false, Text(r, "html_url"))
+        { Actor = Person(r, "actor") };
     }
 
     private async Task<GitHubView> DiscussionsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, CancellationToken ct)
@@ -170,12 +174,13 @@ public sealed partial class GitHubBrowser
         var categoryId = found.FirstOrDefault(c => c.Name == wanted).Id;
         var variables = new List<(string, object)> { ("owner", repo.Owner), ("name", repo.Name), ("first", limit) };
         if (!string.IsNullOrEmpty(categoryId)) variables.Add(("category", categoryId));
-        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $first: Int!, $category: ID) { repository(owner: $owner, name: $name) { discussions(first: $first, categoryId: $category, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount pageInfo { hasNextPage } nodes { number title url createdAt author { login } category { name emoji } comments { totalCount } answer { id } closed upvoteCount } } } }", ct, [.. variables]);
+        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $first: Int!, $category: ID) { repository(owner: $owner, name: $name) { discussions(first: $first, categoryId: $category, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount pageInfo { hasNextPage } nodes { number title url createdAt author { login avatarUrl(size: 48) } category { name emoji } comments { totalCount } answer { id } closed upvoteCount } } } }", ct, [.. variables]);
         var list = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("discussions");
         var rows = list.GetProperty("nodes").EnumerateArray().Select(n => new GitHubRow(n.GetProperty("number").GetInt32().ToString(CultureInfo.InvariantCulture), Text(n, "title"),
             n.TryGetProperty("answer", out var answer) && answer.ValueKind == JsonValueKind.Object ? "answered" : Bool(n, "closed") ? "closed" : "open",
             $"#{n.GetProperty("number").GetInt32()} opened by {Author(n)} in {Text(n.GetProperty("category"), "emoji")} {Text(n.GetProperty("category"), "name")}".Replace("  ", " "),
-            [], n.GetProperty("comments").GetProperty("totalCount").GetInt32() + " comments · " + n.GetProperty("upvoteCount").GetInt32() + " upvotes", Text(n, "url"), Text(n, "createdAt"))).ToList();
+            [], n.GetProperty("comments").GetProperty("totalCount").GetInt32() + " comments · " + n.GetProperty("upvoteCount").GetInt32() + " upvotes", Text(n, "url"), Text(n, "createdAt"))
+        { Person = Person(n, "author") }).ToList();
         GitHubFilter[] chips = [new("category", "Category", [.. found.Select(c => c.Name)], wanted)];
         return new(false, "", "Discussions", "", "none", rows, [], chips, list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean(), list.GetProperty("totalCount").GetInt32() + " discussions");
     }
@@ -183,16 +188,16 @@ public sealed partial class GitHubBrowser
     private async Task<GitHubView> DiscussionAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
     {
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number)) return Problem("Not a discussion number: " + id);
-        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { discussion(number: $number) { number title body url createdAt author { login } category { name emoji } closed answer { id } "
-            + "comments(first: 50) { nodes { id databaseId author { login } createdAt body replies(first: 30) { nodes { author { login } createdAt body } } } } } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("number", number));
+        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { discussion(number: $number) { number title body url createdAt author { login avatarUrl(size: 48) } category { name emoji } closed answer { id } "
+            + "comments(first: 50) { nodes { id databaseId author { login avatarUrl(size: 48) } createdAt body replies(first: 30) { nodes { author { login avatarUrl(size: 48) } createdAt body } } } } } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("number", number));
         var d = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("discussion");
         if (d.ValueKind != JsonValueKind.Object) return Problem("That discussion does not exist.");
         var answerId = d.TryGetProperty("answer", out var answer) && answer.ValueKind == JsonValueKind.Object ? Text(answer, "id") : "";
-        var cards = new List<GitHubCard> { new("", Author(d), Text(d, "createdAt"), "", Text(d, "body")) };
+        var cards = new List<GitHubCard> { new("", Author(d), Text(d, "createdAt"), "", Text(d, "body")) { AvatarUrl = AvatarOf(d, "author") } };
         foreach (var comment in d.GetProperty("comments").GetProperty("nodes").EnumerateArray())
         {
-            cards.Add(new("", Author(comment), Text(comment, "createdAt"), "", Text(comment, "body"), Text(comment, "id") == answerId ? "Answer" : "") { Id = comment.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "" });
-            foreach (var reply in comment.GetProperty("replies").GetProperty("nodes").EnumerateArray()) cards.Add(new("", Author(reply), Text(reply, "createdAt"), "replied", Text(reply, "body")));
+            cards.Add(new("", Author(comment), Text(comment, "createdAt"), "", Text(comment, "body"), Text(comment, "id") == answerId ? "Answer" : "") { Id = comment.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", AvatarUrl = AvatarOf(comment, "author") });
+            foreach (var reply in comment.GetProperty("replies").GetProperty("nodes").EnumerateArray()) cards.Add(new("", Author(reply), Text(reply, "createdAt"), "replied", Text(reply, "body")) { AvatarUrl = AvatarOf(reply, "author") });
         }
         return new(false, "", Text(d, "title") + " #" + number, $"{Author(d)} started this discussion in {Text(d.GetProperty("category"), "emoji")} {Text(d.GetProperty("category"), "name")}", answerId.Length > 0 ? "answered" : Bool(d, "closed") ? "closed" : "open", [], cards, [], false, Text(d, "url"));
     }
@@ -212,7 +217,7 @@ public sealed partial class GitHubBrowser
             var tag = Text(r, "tag_name");
             var name = Text(r, "name") is { Length: > 0 } n ? n : tag;
             var badge = Bool(r, "draft") ? "Draft" : Bool(r, "prerelease") ? "Pre-release" : r.Equals(items.FirstOrDefault(i => !Bool(i, "draft") && !Bool(i, "prerelease"))) ? "Latest" : "";
-            return new GitHubCard(name, r.TryGetProperty("author", out var a) ? Text(a, "login") : "", Text(r, "published_at") is { Length: > 0 } p ? p : Text(r, "created_at"), "released this · " + tag, body.ToString(), badge, Text(r, "html_url"));
+            return new GitHubCard(name, r.TryGetProperty("author", out var a) ? Text(a, "login") : "", Text(r, "published_at") is { Length: > 0 } p ? p : Text(r, "created_at"), "released this · " + tag, body.ToString(), badge, Text(r, "html_url")) { AvatarUrl = AvatarOf(r, "author") };
         }).ToList();
         return new(false, "", "Releases", "", "none", [], cards, [], items.Count >= limit, items.Count + " releases");
     }
@@ -221,7 +226,7 @@ public sealed partial class GitHubBrowser
 
     private async Task<GitHubView> DeploymentsAsync(string directory, RepoFacts repo, int limit, CancellationToken ct)
     {
-        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $first: Int!) { repository(owner: $owner, name: $name) { deployments(first: $first, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount pageInfo { hasNextPage } nodes { id environment ref { name } commit { abbreviatedOid } creator { login } createdAt latestStatus { state } } } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("first", limit));
+        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $first: Int!) { repository(owner: $owner, name: $name) { deployments(first: $first, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount pageInfo { hasNextPage } nodes { id environment ref { name } commit { abbreviatedOid } creator { login avatarUrl(size: 48) } createdAt latestStatus { state } } } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("first", limit));
         var list = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("deployments");
         var rows = list.GetProperty("nodes").EnumerateArray().Select(n =>
         {
@@ -229,7 +234,8 @@ public sealed partial class GitHubBrowser
             var state = status switch { "SUCCESS" or "ACTIVE" => "success", "FAILURE" or "ERROR" => "failure", "INACTIVE" => "skipped", "IN_PROGRESS" => "running", "QUEUED" or "PENDING" or "WAITING" => "queued", _ => "none" };
             var branch = n.TryGetProperty("ref", out var rf) && rf.ValueKind == JsonValueKind.Object ? Text(rf, "name") : "";
             var sha = n.TryGetProperty("commit", out var cm) && cm.ValueKind == JsonValueKind.Object ? Text(cm, "abbreviatedOid") : "";
-            return new GitHubRow(Text(n, "id"), Text(n, "environment"), state, $"{(n.TryGetProperty("creator", out var cr) ? Text(cr, "login") : "")} deployed {sha}", branch.Length > 0 ? [new(branch, "")] : [], status.Length > 0 ? status.ToLowerInvariant().Replace('_', ' ') : "no status", "", Text(n, "createdAt"));
+            return new GitHubRow(Text(n, "id"), Text(n, "environment"), state, $"{(n.TryGetProperty("creator", out var cr) ? Text(cr, "login") : "")} deployed {sha}", branch.Length > 0 ? [new(branch, "")] : [], status.Length > 0 ? status.ToLowerInvariant().Replace('_', ' ') : "no status", "", Text(n, "createdAt"))
+            { Person = Person(n, "creator") };
         }).ToList();
         return new(false, "", "Deployments", "", "none", rows, [], [], list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean(), list.GetProperty("totalCount").GetInt32() + " deployments");
     }
