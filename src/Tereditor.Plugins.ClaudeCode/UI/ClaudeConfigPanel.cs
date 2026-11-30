@@ -22,7 +22,7 @@ namespace Tereditor.Plugins.ClaudeCode.UI;
 /// provenance of each part, and the account. It describes one terminal session, the first shown tab running Claude, else
 /// what a new session at the workspace root would load. Every change is composed, scoped, reviewed as a diff, then written.
 /// </summary>
-internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
+internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, IClaudeSettingsHost
 {
     private enum Surface { Context, Settings, Capabilities, Account }
 
@@ -399,7 +399,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
             : surface switch
             {
                 Surface.Context => ContextSurface(WithNestedRules(snapshot.Context, below?.Rules ?? [])),
-                Surface.Settings => SettingsSurface(snapshot),
+                Surface.Settings => ClaudeSettingsSurface.Create(this, snapshot),
                 Surface.Account => Account(),
                 _ => new ClaudeCapabilitiesSurface(this, [.. snapshot.Capabilities, .. reached]).View
             };
@@ -1043,44 +1043,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         return view;
     }
 
-    private Control SettingsSurface(ClaudeConfigSnapshot current)
-    {
-        var view = new DockPanel();
-        var rows = new StackPanel();
-        void Fill()
-        {
-            rows.Children.Clear();
-            var shown = current.Settings.Where(entry => entry.Key.Contains(settingsQuery, StringComparison.OrdinalIgnoreCase)).ToArray();
-            foreach (var entry in shown) rows.Children.Add(SettingRow(entry, current.KnownSettingKeys));
-            // After the set keys, the documented ones no file sets: listed while filtering, or on request.
-            var unset = ClaudeSettingsReference.Unset(current.Settings.Select(entry => entry.Key), settingsQuery);
-            if (shown.Length == 0 && unset.Count == 0) rows.Children.Add(Padded(Ui.Note("No keys match.", Ui.Muted, 13)));
-            if (unset.Count == 0) return;
-            if (settingsQuery.Length == 0 && !showDocumented)
-            {
-                var more = Ui.Button($"Show {unset.Count} documented settings that are not set", () => { showDocumented = true; Fill(); });
-                more.Name = "ClaudeSettingShowDocumented";
-                more.Margin = new Thickness(8);
-                rows.Children.Add(more);
-                return;
-            }
-            var heading = Ui.Text("NOT SET · DOCUMENTED BY CLAUDE CODE", Ui.Hint, 10);
-            heading.Name = "ClaudeUnsetHeading";
-            heading.Margin = new Thickness(8, 12, 8, 4);
-            rows.Children.Add(heading);
-            foreach (var entry in unset) rows.Children.Add(UnsetRow(entry, current.KnownSettingKeys));
-        }
-        var toolbar = ScopedSetting.SettingsToolbar("Claude", settingsQuery, query => { settingsQuery = query; Fill(); },
-            () => Compose("", null, current.KnownSettingKeys));
-        SetDock(toolbar, Dock.Top);
-        view.Children.Add(toolbar);
-        view.Children.Add(rows);
-        Fill();
-        return view;
-    }
-
 #pragma warning disable TDT001 // A button opens the setting dialog; nothing awaits it, so a failure reaches the UI error guard.
-    private async void Compose(string key, JsonElement? value, IReadOnlyList<string> knownKeys)
+    async void IClaudeSettingsHost.Compose(string key, JsonElement? value, IReadOnlyList<string> knownKeys)
 #pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is not { } owner) return;
@@ -1095,122 +1059,11 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         Edit(new(new SettingEdit(result.Key, result.Value), key.Length == 0 || value is null ? $"Add \"{result.Key}\"" : $"Change \"{result.Key}\""));
     }
 
-    /// <summary>
-    /// A documented key no file sets: its name (linked to its reference entry), type, one-line summary and default,
-    /// and Set, which composes a value with the editor its type implies and reviews it like any other change. Keys
-    /// only managed settings or <c>~/.claude.json</c> read say so instead of offering Set.
-    /// </summary>
-    private Control UnsetRow(ClaudeDocumentedSetting entry, IReadOnlyList<string> knownKeys)
-    {
-        var row = new StackPanel { Name = "ClaudeUnsetSetting", Tag = entry.Key, Spacing = 2, Margin = new Thickness(8, 4) };
-        var head = new DockPanel();
-        var scopes = ClaudeSettingsReference.WritableScopes(entry);
-        Control action;
-        if (scopes.Count > 0 && ClaudeSettingSuggestions.ShapeFor(entry.Key) is not null)
-            action = ScopedSetting.RowAction("ClaudeSettingSet", "Set", () => Compose(entry.Key, null, knownKeys));
-        else
-        {
-            var note = Ui.Text(entry.Scope == "Global config" ? "IN ~/.claude.json" : scopes.Count == 0 ? "MANAGED ONLY" : "EDIT AS A FILE", Ui.Hint, 10);
-            note.Name = "ClaudeSettingUnsettable";
-            ToolTip.SetTip(note, entry.Scope == "Global config" ? "Claude Code reads this key from ~/.claude.json, not from a settings file"
-                : scopes.Count == 0 ? "Only managed settings, which your organization deploys, read this key"
-                : "Only text, numbers, on/off and lists of text are editable here");
-            note.VerticalAlignment = VerticalAlignment.Center;
-            action = note;
-        }
-        SetDock(action, Dock.Right);
-        head.Children.Add(action);
-        var key = new WrapPanel { Orientation = Orientation.Horizontal };
-        var docs = $"{ClaudeSettingsReference.DocsUrl}#{entry.Anchor}";
-        var keyText = ClaudeParts.Code(entry.Key, Ui.TextBrush);
-        var link = new Button
-        {
-            Name = "ClaudeSettingDocs",
-            Tag = docs,
-            Content = keyText,
-            Padding = new Thickness(0),
-            MinHeight = 0,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Cursor = new Cursor(StandardCursorType.Hand)
-        };
-        link.Classes.Add("quiet");
-        link.Classes.Add("doc-link");
-        keyText.ClearValue(TextBlock.ForegroundProperty);
-        ToolTip.SetTip(link, "What this key does, in Claude Code's reference");
-        link.Click += (_, _) => TopLevel.GetTopLevel(link)?.Launcher.LaunchUriAsync(new Uri(docs));
-        key.Children.Add(link);
-        var type = Ui.Text("  " + (entry.Values is { } values && entry.Type.EndsWith("one of", StringComparison.Ordinal) ? $"{entry.Type} {string.Join(", ", values)}" : entry.Type), Ui.Hint, 11);
-        type.Name = "ClaudeUnsetType";
-        type.TextTrimming = TextTrimming.CharacterEllipsis;
-        ToolTip.SetTip(type, entry.Type);
-        key.Children.Add(type);
-        head.Children.Add(key);
-        row.Children.Add(head);
-        var summary = ClaudeParts.Wrapped(entry.Summary, Ui.Muted);
-        summary.Name = "ClaudeUnsetSummary";
-        row.Children.Add(summary);
-        if (entry.Default is { } fallback)
-        {
-            var preset = ClaudeParts.Wrapped("Default: " + fallback, Ui.Hint, 11);
-            preset.Name = "ClaudeUnsetDefault";
-            row.Children.Add(preset);
-        }
-        return new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
-    }
-
-    private Control SettingRow(ClaudeSettingValue entry, IReadOnlyList<string> knownKeys)
-    {
-        var text = Json(entry.Value);
-        var editable = SettingValueDialog.ShapeOf(entry.Value) is not null;
-        var valueText = ClaudeParts.Code(text, Ui.Accent);
-        valueText.TextWrapping = TextWrapping.Wrap;
-        valueText.TextTrimming = TextTrimming.CharacterEllipsis;
-        valueText.MaxLines = 4;
-        Control value;
-        if (editable)
-        {
-            valueText.TextDecorations = TextDecorations.Underline;
-            valueText.Name = "ClaudeSettingValueLink";
-            var change = new Button
-            {
-                Name = "ClaudeSettingChange",
-                Content = valueText,
-                Padding = new Thickness(0),
-                MinHeight = 0,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Cursor = new Cursor(StandardCursorType.Hand)
-            };
-            change.Classes.Add("quiet");
-            change.Classes.Add("value-link");
-            ToolTip.SetTip(change, "Edit");
-            change.Click += (_, _) => Compose(entry.Key, entry.Value, knownKeys);
-            value = change;
-        }
-        else
-        {
-            ToolTip.SetTip(valueText, text);
-            value = valueText;
-        }
-        var actions = new List<Control>();
-        if (!editable)
-        {
-            var note = Ui.Text("EDIT AS A FILE", Ui.Hint, 10);
-            note.Name = "ClaudeSettingUneditable";
-            ToolTip.SetTip(note, "Only text, numbers, on/off and lists of text are editable here");
-            actions.Add(note);
-        }
-        actions.Add(ScopedSetting.RowAction("ClaudeSettingRemove", "Remove", () => Edit(new(new SettingEdit(entry.Key), $"Remove \"{entry.Key}\"")), danger: true));
-        var reference = ClaudeSettingsReference.NoteFor(entry.Key);
-        return ScopedSetting.SettingRow("Claude", entry.Key, value, new(entry.Origin.Scope.Name(), entry.Origin.Path),
-            [.. entry.Shadowed.Select(shadow => new ScopedSettingShadow(shadow.Origin.Scope.Name(), shadow.Origin.Path, Json(shadow.Value)))],
-            path => OpenSource(path, entry.Origin.KeyPath), actions, entry.DocsUrl, "What this key does, in Claude Code's reference",
-            reference?.Summary, reference?.Hint, ClaudeLaunchOverrides.For(entry.Key) is null ? null : ClaudeLaunchOverrides.Tooltip, reference?.Default);
-    }
-
-    private static string Json(JsonElement value) => JsonSerializer.Serialize(value, ClaudeUIJson.Relaxed.JsonElement);
+    // What the settings surface asks of the pane.
+    string IClaudeSettingsHost.Query { get => settingsQuery; set => settingsQuery = value; }
+    bool IClaudeSettingsHost.ShowDocumented { get => showDocumented; set => showDocumented = value; }
+    void IClaudeSettingsHost.Open(string path, IReadOnlyList<string>? keyPath) => OpenSource(path, keyPath);
+    void IClaudeSettingsHost.Review(PendingEdit pending) => Edit(pending);
 
     // What the capabilities surface asks of the pane: open a source, review an edit, run one of Claude's commands.
     void IClaudeCapabilityHost.Open(string path, IReadOnlyList<string>? keyPath) => OpenSource(path, keyPath);
