@@ -316,7 +316,8 @@ every decision reads the current value, and a change triggers an enforcement pas
   physical memory (or the container limit) clamped to 3–24 GiB — 7.2 GiB on 24 GiB, 4.8 GiB on 16 GiB,
   9.6 GiB on 32 GiB: room for about 8–12 Roslyn servers at the measured ~0.5–0.8 GiB settled footprint,
   far below the 40 GiB seen, while the floor still fits one large server and the ceiling stops a big
-  machine handing everything to servers. Memory is sampled every 15 s on a timer thread: macOS physical
+  machine handing everything to servers. Settings shows the budget in force with the host's own wording of how its memory gave it
+  (`automaticBudgetText`: "30% of 24,576 MiB", or "the minimum, since 30% of 8,192 MiB is only 2,457 MiB"), never the bare rule. Memory is sampled every 15 s on a timer thread: macOS physical
   footprint (`proc_pid_rusage`, what Activity Monitor shows; resident size undercounts compressed
   memory), resident set elsewhere. Child processes (Roslyn's build host) are not counted.
 - Count cap per server kind, the secondary guard: `csharp` 4, `intellij`, `kotlin` and `scala` (JVM) 2,

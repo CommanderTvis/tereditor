@@ -38,7 +38,11 @@ Settings text stays short and plain; the internals live here and in the Terminal
 
 The plugin owns the terminals' memory guard (the Terminals spec, "Memory guard", describes what it does). Settings › Processes has a "Stop programs that use too much memory" switch (`MemoryGuard`,
 on by default), the per-terminal and total limit (`PerTerminalMb`, `TotalMb`: automatic or a fixed size; the limits hide while the switch is off), the protected processes (`Protect`, additive to the default build tools the guard spares unless they run away; the settings page lists those, read-only) and
-`GraceSeconds` (10, set in the file only). Activation hands the host the limits as a function (`IProcessHost.ManageMemoryGuard`), which the host reads at every sample, so a change applies at once;
+`GraceSeconds` (10, set in the file only). The automatic choices show the host's real numbers: the page asks the `memoryLimits` method (wire version 2),
+which answers from `IProcessHost.MemoryGuardAutomatic`, the host's own memory and the wording of the code that enforces the limits (Terminals spec,
+"Memory guard"), so a remote or browser client never shows its own memory. Until the answer arrives, and from a host without terminals, a host that does
+not know its memory or an older host, the choice reads a plain "Automatic". Fixed sizes larger than the host's memory are marked "(more than this host's
+24 GB)" but stay selectable. Labels change in place without saving a choice. Activation hands the host the limits as a function (`IProcessHost.ManageMemoryGuard`), which the host reads at every sample, so a change applies at once;
 disposal withdraws it. Core still runs the sampler, the escalation and the notices, because they need the process table, signals and terminal sessions that only Core reaches, and
 `HostState.GuardNotices` must stay a protocol type; moving them is open until the plugin API offers a process tree with memory, signals and terminal names. Off, or with the plugin
 disabled, the guard samples nothing, stops nothing and shows no banner; `TerminalMemory` and `MemoryGuardEvents` answer nothing, so the pane has no memory line and no Memory guard group.
@@ -47,7 +51,7 @@ The old host setting `terminal-memory` moved into these settings at protocol 24 
 ### The processes_status tool
 
 An agent whose build or server died with exit code 143 (SIGTERM) or 137 (SIGKILL) calls `processes_status` (no arguments, same MCP surface as the other tools, not offered in a browser tab) to learn whether the guard did it. The answer is compact JSON built by the host
-(`IProcessHost.MemoryGuardReport`, Terminals spec "Memory guard"): `guard` (on or off, physical memory, the effective per-terminal and total limits, grace seconds, protected programs, what the terminals use together), `workspace` (the caller's),
+(`IProcessHost.MemoryGuardReport`, Terminals spec "Memory guard"): `guard` (on or off, physical memory, the effective per-terminal and total limits, for an automatic one also how the memory gave it (`perTerminalAutomatic`, `totalAutomatic`), grace seconds, protected programs, what the terminals use together), `workspace` (the caller's),
 `terminals` (each live terminal of this host: name, workspace, `here` for the caller's workspace, memory used against its limit, guard state, largest program), `events` (kind, UTC time, terminal, workspace, text; oldest first, at most 50) and `eventLog` (the file the events come from).
 The events are read from `~/.tereditor/logs/memory-guard.log`, which the host appends to at every guard step, so they survive a restart and a closed terminal; with the guard off the terminals are empty but earlier events still show.
 It lists only terminals tereditor started, names no process but each terminal's largest program, and carries no command line and no environment. It never signals a process.
