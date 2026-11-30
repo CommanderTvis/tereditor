@@ -163,7 +163,7 @@ internal static class PiTerminalChecks
     private static async Task Browser(string root)
     {
         var previous = PiLinks.InTab;
-        PiLinks.InTab = (_, _, _, _, _) => throw new InvalidOperationException("not started in this check");
+        PiLinks.InTab = (_, _, _, _, _, _) => throw new InvalidOperationException("not started in this check");
         try
         {
             var managed = new PiManaged(Path.Combine(root, "browser"), (_, _) => throw new InvalidOperationException("no download"), (_, _) => throw new InvalidOperationException("no lookup"));

@@ -133,9 +133,24 @@ pi-agent-core's) with tereditor's own file, bash and Git tools over the tab's fi
 Schema. Models are picked and streamed through pi-ai's `/compat` entry point, which takes a provider, a model id and a
 key; upstream calls it temporary, so a later update may have to move to its `Models` collection. No attribution headers
 are sent. A gateway (a local proxy address given as the key) and JetBrains AI get no `anthropic-beta` header, so their
-Claude models are asked for no feature that needs one. Keys are read from `/home/tab/.pi/agent/auth.json`
-(`{"<provider>": {"type": "api_key", "key": "…"}}`); Model providers does not write that file. Pi's packages ship no
-license file, so `licenses/Pi-MIT.txt` carries it.
+Claude models are asked for no feature that needs one. Pi's packages ship no license file, so `licenses/Pi-MIT.txt`
+carries it.
+
+Keys. The tab's host, Model providers and Pi all run in this page, and a key saved in Settings stays on the tab's disk
+(`~/.tereditor/providers/keys/<id>`, under `/home`, so it is kept in the browser's storage). Model providers' launch
+contribution names that directory and Pi's models file (`PI_TAB_PROVIDER_KEYS`, `PI_TAB_PROVIDER_MODELS`, paths only);
+`PiLinks.InTab` receives them and Pi reads the files again on every use. No copy is made, a changed or removed key
+counts at once in an open chat, and a key is sent only to its own provider. With no model source every provider with a
+key is offered; saving a key is enough. A conversation does not move to another provider by itself: when its key is
+removed it sends nothing until the user picks a model. A chosen source leaves only its provider. A source pi-ai does not know by id
+(a custom provider) is not usable in the tab yet: the chat says so and sends nothing. With Model providers off, a new
+chat gets no saved key. An `auth.json` the user puts in `/home/tab/.pi/agent`
+(`{"<provider>": {"type": "api_key", "key": "…"}}`) counts too, under the saved keys; tereditor never writes it. Pi's
+tools and the tab's shell work on the same disk, so the model can read it. A browser connected to a remote host runs Pi
+on that host and receives no key.
+
+`tests/Tereditor.Browser.Checks/tabpi-keys.mjs` (part of `browser check`) bundles the agent and drives it with fake keys
+and a fetch that records each request and refuses the network.
 
 ## Tailscale
 

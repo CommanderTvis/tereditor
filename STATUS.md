@@ -11,8 +11,8 @@ Work that is still open. The linked specs hold the details.
 - Mermaid diagrams show as source text on Windows and Linux. [Rendering spec](src/Tereditor.UI/Rendering/SPEC.md#mermaid)
 - The browser client runs on one thread until dotnet/runtime#137903 is fixed.
   [Browser spec](src/Tereditor.Browser/SPEC.md#build-and-startup-on-net-11)
-- Model providers keys seem not to reach the browser tab's Pi: nothing writes the key file it reads. Seen in code only,
-  and older than the 1.7.0 update. [Browser spec](src/Tereditor.Browser/SPEC.md#pi-in-the-tab)
+- The browser tab's Pi cannot use a custom provider, has no Google key row and has no place to enter a JetBrains AI
+  token, though the Playground guide names Google and JetBrains AI. [Browser spec](src/Tereditor.Browser/SPEC.md#pi-in-the-tab)
 - Runtime async is off, because .NET 11.0.0 has defects in it: a possible heap corruption, memory leaks and a lost
   local. Turn it back on after .NET 11.0.1, once that release's notes show the fixes.
   [Building](docs/develop/building.md#runtime-async)

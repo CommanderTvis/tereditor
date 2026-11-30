@@ -39,6 +39,7 @@ internal static class ProvidersChecks
         Links();
         Model(root);
         Launch(root);
+        TabLaunch(root);
     }
 
     // Every bundled provider links to its site; every address is plain https, with no query, fragment or tracking part, and no credentials.
@@ -305,6 +306,33 @@ internal static class ProvidersChecks
 
         // The contract is wire version 5, lists the model provider methods only (no per-agent key-file methods) and pushes the models channel.
         Require(ProvidersContract.WireVersion == 5 && ProvidersContract.Contract.Channels.Any(channel => channel.Name == "models") && new[] { "list", "setKey", "removeKey" }.All(name => ProvidersContract.Contract.Methods.All(method => method.Name != name)) && new[] { "models", "saveModelKey", "removeModelKey", "addCustomProvider", "removeCustomProvider", "setCustomApiUrl", "setModelSource", "refreshSignIn", "contribute", "withdraw" }.All(name => ProvidersContract.Contract.Methods.Any(method => method.Name == name)), "The contract lists the model provider methods.");
+    }
+
+    // A browser tab's Pi runs in the page and cannot run the key helper: its launch names the key store and the models file.
+    private static void TabLaunch(string root)
+    {
+        const string Sentinel = "sk-sentinel-4c19a2f7b0";
+        var state = Path.Combine(root, "providers-tab");
+        Directory.CreateDirectory(state);
+        var keys = new ProviderKeyStore(state);
+        var files = new AgentModelFiles(keys, state, Path.Combine(root, "providers-tab-omp-home"));
+        List<ProviderDefinition> custom = [];
+        List<ModelSourceChoice> sources = [];
+        var service = new ModelProvidersService(keys, new ModelProviderState(() => custom, next => custom = [.. next], () => sources, next => sources = [.. next]), files, inTab: true);
+        var plain = service.Launch("pi")!;
+        Require(plain.Environment.Count == 2 && plain.Environment[ProviderCatalog.PiTabKeys] == keys.KeysDirectory && plain.Environment[ProviderCatalog.PiTabModels] == files.PathOf("pi")
+            && plain.Arguments.Count == 0 && plain.Wrapper.Count == 0 && plain.Provider is null, "With no source a tab's Pi is told where the keys are, and nothing else.");
+        Require(service.Launch("omp") is null && service.Launch("codex") is null && service.Launch("claude-code") is null, "Only Pi runs in a tab.");
+
+        service.SaveKey(new("openrouter", Sentinel));
+        var stored = Path.Combine(plain.Environment[ProviderCatalog.PiTabKeys], "openrouter");
+        Require(File.ReadAllText(stored) == Sentinel && !File.Exists(files.PathOf("pi")), "A saved key is where the tab's Pi looks, and in no other file of Pi's.");
+        service.SetSource(new("pi", "openrouter"));
+        var chosen = service.Launch("pi")!;
+        Require(chosen.Environment.Count == 3 && chosen.Environment["PI_CODING_AGENT_DIR"] == files.PiAgentDirectory && File.Exists(chosen.Environment[ProviderCatalog.PiTabModels])
+            && chosen.Provider == "OpenRouter" && !Flat(chosen).Contains("sentinel", StringComparison.Ordinal), "A source adds Pi's directory and no key.");
+        service.RemoveKey(new("openrouter"));
+        Require(!File.Exists(stored) && !File.Exists(files.PathOf("pi")) && service.Launch("pi")!.Environment.Count == 2, "A removed key leaves the tab's disk and takes the source with it.");
     }
 
     // The launch seams: a chosen source writes the agent's models file with a helper command and no key, and the launch gets only the place to read it.

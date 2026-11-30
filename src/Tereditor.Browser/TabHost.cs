@@ -28,14 +28,14 @@ internal sealed class TabHost
 
     public TabHost(ProfileStore profile)
     {
-        // Pi's credentials live on the tab's disk; Settings › Plugins › Model providers and the in-tab agent read the same file.
+        // Pi's own files live on the tab's disk.
         Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", TabPiLink.AgentDirectory);
         Directory.CreateDirectory(TabPiLink.AgentDirectory);
         PiLinks.InTabVersion = TabPiLink.VersionAsync;
         LanguageLinks.InTab = (server, _, cancellationToken) => TabLanguageServer.StartAsync(server, cancellationToken);
         ProcessLinks.TabUsage = TabLanguageServer.UsageOf;
         ProcessLinks.TabRefresh = TabLanguageServer.RefreshUsageAsync;
-        PiLinks.InTab = (cwd, _, model, thinking, cancellationToken) => TabPiLink.StartAsync(cwd, model, thinking, cancellationToken);
+        PiLinks.InTab = (cwd, _, model, thinking, environment, cancellationToken) => TabPiLink.StartAsync(cwd, model, thinking, environment, cancellationToken);
         local = profile.OpenState();
         // Writes reach the disk through the page's thread, which also reads the state: never while its lock is held.
         local.WriteInBackground = true;

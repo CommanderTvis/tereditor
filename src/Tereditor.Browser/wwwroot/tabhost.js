@@ -64,7 +64,7 @@ export async function piVersion() {
 }
 
 /** Starts Pi in this tab for a workspace; returns the conversation's id. */
-export async function piOpen(cwd, authPath, model, thinking) {
+export async function piOpen(cwd, authPath, providerKeys, providerModels, model, thinking) {
   await load();
   pi ??= (await import('./vendor/tabpi.js')).createPi({
     FS, authPath,
@@ -72,7 +72,7 @@ export async function piOpen(cwd, authPath, model, thinking) {
     ...isoGit()
   });
   const id = crypto.randomUUID();
-  sessions.set(id, pi({ cwd, model: model || undefined, thinking: thinking || undefined }));
+  sessions.set(id, pi({ cwd, providerKeys: providerKeys || undefined, providerModels: providerModels || undefined, model: model || undefined, thinking: thinking || undefined }));
   return id;
 }
 

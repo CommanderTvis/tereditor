@@ -94,10 +94,15 @@ The Air Gateway plugin depends on this one, has no settings page of its own (its
   and its own sign-in is not read. tereditor never creates or changes `auth.json`. Pi's own files stay as they are.
 - omp: `<omp home>/.omp/profiles/tereditor/agent/models.yml` (`TEREDITOR_OMP_HOME` moves the home, as for the omp plugin). omp starts with
   `--profile tereditor`, with or without MCP. omp's own credential database is never written.
+- A browser tab's Pi runs in the page and cannot run the helper. On that host only, Pi's contribution also names the key
+  store (`PI_TAB_PROVIDER_KEYS`) and the models file (`PI_TAB_PROVIDER_MODELS`), source or not, and the in-page agent
+  reads a key from the store as the helper would (Browser spec, Pi in the tab). This is the one exception to "none: tereditor
+  does not step in": the tab's Pi has no sign-in or key setup of its own. The variables are paths; every other host's
+  contribution is unchanged.
 - Both are delivered as an agent launch contribution (Plugin API `AgentLaunch`): Pi gets only the `PI_CODING_AGENT_DIR` variable, omp only
   the `--profile tereditor` argument, which the omp plugin reads as a signal and writes once itself, so a custom command keeps the profile. The UI half contributes
   the same omp profile from the sources its pages last showed, because the launcher builds its line there. The contributor reads an in-memory snapshot. With this plugin off, or no source chosen, no contribution
-  exists and each launch is byte-identical to what the agent builds itself.
+  exists and each launch is byte-identical to what the agent builds itself (the browser tab's Pi above excepted).
 
 ## Checks
 
@@ -105,7 +110,7 @@ The Air Gateway plugin depends on this one, has no settings page of its own (its
 sign-in policy, the key store (0600 and 0700, atomic, a sentinel key found only in its own file), the helper's output and refusals, custom providers
 (validation, add, remove), contributions, the recorded model source and the wire contract (version 4, the models channel, no per-agent key-file methods). The Claude Code seam: the generated settings file (helper command, endpoint, no key, 0600, the command printing the key when a shell runs it), the contribution being only `--settings` with the derived path and never a key, the user's own variable and arguments surviving in the terminal line, and their own `--settings` blocking it, keyless and blocked sources, providers without an Anthropic API refused, and clearing, removal and startup. `--providers-ui` also reads the four agent pages and requires Model source before every other setting. The
 launch seams: the models files of Pi and omp with a helper command and no key (the command run by a shell prints the key), Pi's directory holding
-no `auth.json`, the contributions carrying no key, the omp line unchanged without a source and with one profile flag with it, custom and keyless
+no `auth.json`, the contributions carrying no key, a browser tab's Pi being told where the keys are, the omp line unchanged without a source and with one profile flag with it, custom and keyless
 providers, and startup, clearing and removal. `--cloud-platforms` (gate case `cloud-platforms`) covers the platform plugins and the Claude Code seam (see their specs). `--providers-ui` (gate case `providers-ui`) mounts the page and the slot headless: the three
 groups (shown only once a component fills one), a contributed component, adding a key and a custom provider without showing the key, the slot's choice filtered by each
 agent's declaration and recorded, and the slot with this plugin off being only the hint. `--pi` checks that a contributed variable reaches the Pi

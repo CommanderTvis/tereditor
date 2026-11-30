@@ -23,7 +23,8 @@ public sealed class ProvidersHost : PluginHostModule
             () => context.ReadState<List<ProviderDefinition>>("customProviders", []),
             custom => context.WriteState("customProviders", custom.ToList()),
             () => context.ReadState<List<ModelSourceChoice>>("modelSources", []),
-            sources => context.WriteState("modelSources", sources.ToList())), new AgentModelFiles(keys, root), cancel => CodexLoginStatus.ReadAsync("codex", cancel));
+            sources => context.WriteState("modelSources", sources.ToList())), new AgentModelFiles(keys, root), cancel => CodexLoginStatus.ReadAsync("codex", cancel),
+            inTab: OperatingSystem.IsBrowser());
         // Every change is pushed, and the Codex launch contribution reads the latest report from memory: a launch never touches a file.
         ModelProvidersReport? latest = null;
         ModelProvidersReport Publish(ModelProvidersReport report)

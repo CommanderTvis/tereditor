@@ -295,3 +295,10 @@ The tab's Pi moved from `@mariozechner/*` 0.73.1 to `@earendil-works/*` 1.7.0 (f
 [Browser spec](src/Tereditor.Browser/SPEC.md)). Checked: both versions bundled with esbuild and driven against a refusing
 fetch and pi-ai's scripted provider (tools, steering, abort, requests per provider). No .NET or browser build ran, no
 real provider was called.
+
+## 2026-11-29 — Saved keys reach the browser tab's Pi
+
+No key entered in Model providers had reached the tab's Pi since e6d2eb1c. It now reads the key store and the chosen
+source, named by Model providers' launch contribution. Checked: `tabpi-keys.mjs` against main and the 1.7.0 update
+before the fix (fails) and with it (passes). Not verified: the .NET build, `--providers`, `--pi`, format, the browser
+bundle and a real browser.

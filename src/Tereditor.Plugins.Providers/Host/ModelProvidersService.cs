@@ -10,7 +10,7 @@ internal sealed record ModelProviderState(Func<IReadOnlyList<ProviderDefinition>
 /// The merged list of model providers (bundled, contributed by plugins that depend on Model providers, and the user's own),
 /// their keys in the <see cref="ProviderKeyStore"/>, and the model source chosen for each agent. A report never carries a key.
 /// </summary>
-internal sealed class ModelProvidersService(ProviderKeyStore keys, ModelProviderState state, AgentModelFiles? files = null, Func<CancellationToken, Task<ProviderSignIn>>? readSignIn = null)
+internal sealed class ModelProvidersService(ProviderKeyStore keys, ModelProviderState state, AgentModelFiles? files = null, Func<CancellationToken, Task<ProviderSignIn>>? readSignIn = null, bool inTab = false)
 {
     // The status of OpenAI's own sign-in as last read; null until a read. A snapshot swapped whole, never a token.
     private ProviderSignIn? openAiSignIn;
@@ -266,9 +266,21 @@ internal sealed class ModelProvidersService(ProviderKeyStore keys, ModelProvider
     /// <summary>
     /// What an agent's launch takes from its chosen provider, or null when it has none or its file is not in place: Pi runs in the agent
     /// directory that holds the models file, omp in its <c>tereditor</c> profile. Neither carries a key; the file asks the helper for it.
+    /// A browser tab's Pi cannot run the helper, so there its launch also names the key store and the models file, source or not.
     /// </summary>
-    public AgentLaunchContribution? Launch(string agentId) =>
-        LaunchFor(agentId) is { } contribution ? contribution with { Provider = ProviderLaunch.SourceName(Report(), agentId) } : null;
+    public AgentLaunchContribution? Launch(string agentId)
+    {
+        var source = LaunchFor(agentId) is { } contribution ? contribution with { Provider = ProviderLaunch.SourceName(Report(), agentId) } : null;
+        if (!inTab || files is null || agentId != AgentModelFiles.Pi) return source;
+        return (source ?? new()) with
+        {
+            Environment = new Dictionary<string, string>(source?.Environment ?? new Dictionary<string, string>())
+            {
+                [ProviderCatalog.PiTabKeys] = keys.KeysDirectory,
+                [ProviderCatalog.PiTabModels] = files.PathOf(agentId)
+            }
+        };
+    }
 
     private AgentLaunchContribution? LaunchFor(string agentId)
     {

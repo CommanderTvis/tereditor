@@ -295,7 +295,7 @@ internal static partial class ThreadingRaces
         var arrive = new TaskCompletionSource<IPiLink>(TaskCreationOptions.RunContinuationsAsynchronously);
         var link = new RacePiLink();
         var previous = PiLinks.InTab;
-        PiLinks.InTab = (_, _, _, _, _) => { requested.TrySetResult(); return arrive.Task; };
+        PiLinks.InTab = (_, _, _, _, _, _) => { requested.TrySetResult(); return arrive.Task; };
         try
         {
             var session = new PiChatSession(directory, "race", _ => { }, _ => { }, (_, _) => { });
@@ -327,7 +327,7 @@ internal static partial class ThreadingRaces
         var agent = Environment.GetEnvironmentVariable("PI_CODING_AGENT_DIR");
         Environment.SetEnvironmentVariable("PI_CODING_AGENT_DIR", Path.Combine(directory, "agent"));
         // The first Pi arrives when the case says; any further one would be there at once.
-        PiLinks.InTab = (_, _, _, _, _) =>
+        PiLinks.InTab = (_, _, _, _, _, _) =>
         {
             var initial = requested.Task.IsCompleted is false;
             var link = initial ? first : new RacePiLink();
@@ -401,7 +401,7 @@ internal static partial class ThreadingRaces
         var link = new StuckPiLink();
         var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var previous = PiLinks.InTab;
-        PiLinks.InTab = (_, _, _, _, _) => Task.FromResult<IPiLink>(link);
+        PiLinks.InTab = (_, _, _, _, _, _) => Task.FromResult<IPiLink>(link);
         PiChatSession? session = null;
         try
         {
@@ -433,7 +433,7 @@ internal static partial class ThreadingRaces
     {
         var link = new RacePiLink();
         var previous = PiLinks.InTab;
-        PiLinks.InTab = (_, _, _, _, _) => Task.FromResult<IPiLink>(link);
+        PiLinks.InTab = (_, _, _, _, _, _) => Task.FromResult<IPiLink>(link);
         try
         {
             await using var session = new PiChatSession(directory, "race", _ => { }, _ => { }, (_, _) => { });

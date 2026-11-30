@@ -15,6 +15,7 @@ export const faux = { assistant: fauxAssistantMessage, text: fauxText, toolCall:
 
 const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const PREFERRED = { anthropic: 'claude-sonnet-4-5', openai: 'gpt-5', google: 'gemini-2.5-pro', [JETBRAINS]: 'claude-opus' };
+const PROVIDER_ID = /^[a-z0-9_-][a-z0-9._-]*$/;
 const GIT_COMMANDS = ['status', 'diff', 'log', 'add', 'rm', 'restore', 'commit', 'branch', 'show', 'ls-files', 'rev-parse'];
 
 const text = value => ({ content: [{ type: 'text', text: value }], details: {} });
@@ -82,8 +83,28 @@ export function adaptiveFor(model, params, level) {
 /** Builds the agent factory over the tab's file system (Emscripten FS) and its git command line. */
 export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
   allowGatewayRequests();
+  // Where Model providers keeps what the user entered, as the launch names it: the key store (one file per provider id) and
+  // Pi's models file, there while a model source is chosen. Neither is set while that plugin is off.
+  let places = {};
+  const read = path => decoder.decode(FS.readFile(path));
+  // The provider of the chosen model source, or null when none is chosen.
+  function source() {
+    try { return Object.keys(JSON.parse(read(places.providerModels)).providers)[0] ?? null; } catch { return null; }
+  }
+  // Pi's own auth.json under the saved keys. Nothing is copied or kept: every use reads the files again, so a changed or
+  // removed key counts at once. A chosen source leaves only its provider, so no other key is ever used.
   function keys() {
-    try { return JSON.parse(decoder.decode(FS.readFile(authPath))); } catch { return {}; }
+    let known = {};
+    try { known = JSON.parse(read(authPath)); } catch { /* the user made none */ }
+    let ids = [];
+    try { ids = FS.readdir(places.providerKeys); } catch { /* nothing saved */ }
+    for (const id of ids) {
+      // A key being replaced is first written beside the old one, as <id>.<process>.tmp.
+      if (!PROVIDER_ID.test(id) || id.endsWith('.tmp')) continue;
+      try { known[id] = { type: 'api_key', key: read(`${places.providerKeys}/${id}`).trim() }; } catch { /* removed meanwhile */ }
+    }
+    const only = source();
+    return only === null ? known : { [only]: known[only] };
   }
   const rawKey = provider => keys()[provider]?.key;
   const gatewayOf = provider => GATEWAY.test(rawKey(provider) ?? '') ? rawKey(provider) : null;
@@ -129,7 +150,7 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
     if (override) return override;
     if (wanted) {
       const [provider, ...rest] = wanted.split('/');
-      try { const model = modelsOf(provider).find(model => model.id === rest.join('/')); if (model) return routed(model); } catch { /* unknown */ }
+      if (available().includes(provider)) try { const model = modelsOf(provider).find(model => model.id === rest.join('/')); if (model) return routed(model); } catch { /* unknown */ }
     }
     const [provider] = available();
     if (!provider) return null;
@@ -220,7 +241,8 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
   }
 
   /** One conversation: write commands with `send`, read events and responses with `next`. */
-  return function open({ cwd, model: wanted, thinking }) {
+  return function open({ cwd, model: wanted, thinking, providerKeys, providerModels }) {
+    places = { providerKeys, providerModels };
     const queue = [];
     const waiters = [];
     let closed = false;
@@ -257,13 +279,22 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
     agent.subscribe(event => emit(event));
     const sessionId = crypto.randomUUID();
 
-    // A key added in Settings after this chat opened still counts, and a model the key's provider no longer lists is
-    // replaced: the choice is made again while there is none or it went stale.
-    async function choose() {
+    // Asks the providers that have a key now what they list, and forgets what a removed or replaced key listed.
+    async function refresh() {
+      for (const [provider, entry] of live) if (rawKey(provider) !== entry.key) live.delete(provider);
       for (const provider of available()) await loadLive(provider);
-      const listed = selected && live.get(selected.provider)?.models;
+    }
+
+    // A key added in Settings after this chat opened still counts. The choice is made again while there is none, when the
+    // provider no longer lists the model, and when another model source is chosen. A conversation never moves to another
+    // provider by itself: with its provider's key gone it has no model until the user picks one.
+    async function choose() {
+      await refresh();
+      const usable = !!selected && (!!override || available().includes(selected.provider));
+      if (selected && !usable && source() === null && agent.state.messages.length) return null;
+      const listed = usable && live.get(selected.provider)?.models;
       const stale = !!listed && !listed.some(model => model.id === selected.id);
-      if (!selected || stale) {
+      if (!usable || stale) {
         selected = pickModel(stale ? undefined : wanted);
         if (selected) agent.state.model = selected;
       }
@@ -283,7 +314,7 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
           case 'get_state':
             return respond(id, type, { model: describe(await choose()), thinkingLevel: chosen, isStreaming: agent.state.isStreaming, sessionId, sessionFile: '', sessionName: '' });
           case 'get_available_models':
-            for (const provider of available()) await loadLive(provider);
+            await refresh();
             return respond(id, type, { models: available().flatMap(provider => modelsOf(provider).map(describe)) });
           case 'get_commands':
             return respond(id, type, { commands: [] });
@@ -306,7 +337,13 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
             agent.abort();
             return respond(id, type, {});
           case 'prompt': {
-            if (!await choose()) throw new Error('No model is available. Add an API key in Settings › Plugins › Model providers.');
+            if (!await choose()) {
+              const only = source();
+              if (only !== null && only !== JETBRAINS && !getProviders().includes(only)) throw new Error('Pi in the browser cannot use this model source yet. Choose another one in Settings › Plugins › Pi.');
+              throw new Error(selected && available().length
+                ? 'The key for this model was removed. Choose another model, or add the key again in Settings › Plugins › Model providers.'
+                : 'No model is available. Add an API key in Settings › Plugins › Model providers.');
+            }
             if (agent.state.isStreaming) {
               agent.steer({ role: 'user', content: [{ type: 'text', text: command.message }], timestamp: Date.now() });
               return respond(id, type, {});

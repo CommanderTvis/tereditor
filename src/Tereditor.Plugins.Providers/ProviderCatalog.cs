@@ -25,6 +25,15 @@ public static class ProviderCatalog
     /// <summary>The omp profile tereditor owns; omp's launch line asks for it with <c>--profile</c>.</summary>
     public static AgentLaunchContribution OmpLaunch { get; } = new() { Arguments = ["--profile", "tereditor"] };
 
+    /// <summary>
+    /// Set for Pi on a browser tab's host only: the key store's directory. That Pi runs inside the page, which cannot run the
+    /// <c>provider-key</c> helper, so it reads a key where it is stored. A path, never a key.
+    /// </summary>
+    public const string PiTabKeys = "PI_TAB_PROVIDER_KEYS";
+
+    /// <summary>Set beside <see cref="PiTabKeys"/>: Pi's models file, which is there while a model source is chosen for Pi.</summary>
+    public const string PiTabModels = "PI_TAB_PROVIDER_MODELS";
+
     /// <summary>A provider id is lower case letters, digits, dots, dashes and underscores.</summary>
     public static bool IsProviderId(string id) =>
         id.Length is > 0 and <= 64 && id.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '-' or '_' or '.');

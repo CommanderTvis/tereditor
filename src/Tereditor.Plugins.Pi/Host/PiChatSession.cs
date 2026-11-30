@@ -201,7 +201,7 @@ internal sealed partial class PiChatSession : IAsyncDisposable
                 if (prepare is not null) spawn = await prepare(spawn, mine.Token);
                 mine.Token.ThrowIfCancellationRequested();
                 var link = PiLinks.InTab is { } inTab
-                    ? await inTab(spawn.Cwd, spawn.Session, spawn.Model, spawn.Thinking, mine.Token)
+                    ? await inTab(spawn.Cwd, spawn.Session, spawn.Model, spawn.Thinking, spawn.Environment, mine.Token)
                     : await ProcessPiLink.StartAsync(spawn, text =>
                     {
                         lock (errors)

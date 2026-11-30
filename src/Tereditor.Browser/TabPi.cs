@@ -1,17 +1,18 @@
 using System.Runtime.InteropServices.JavaScript;
 
 using Tereditor.Plugins.Pi.Host;
+using Tereditor.Plugins.Providers;
 
 namespace Tereditor.UI.Browser;
 
 /// <summary>Pi running inside this tab (<c>tabpi</c> in <c>tabhost.js</c>), reached as the lines it would have written to a pipe.</summary>
 internal sealed partial class TabPiLink : IPiLink
 {
-    /// <summary>Where the tab keeps Pi's credentials, shared with Settings › Plugins › Model providers.</summary>
+    /// <summary>Pi's own directory on the tab's disk. An <c>auth.json</c> a user puts there counts; tereditor never writes it.</summary>
     public const string AgentDirectory = "/home/tab/.pi/agent";
 
     [JSImport("piOpen", "tabhost")]
-    private static partial Task<string> Open(string cwd, string authPath, string? model, string? thinking);
+    private static partial Task<string> Open(string cwd, string authPath, string? providerKeys, string? providerModels, string? model, string? thinking);
     [JSImport("piVersion", "tabhost")]
     private static partial Task<string?> Version();
     [JSImport("piSend", "tabhost")]
@@ -26,9 +27,12 @@ internal sealed partial class TabPiLink : IPiLink
 
     private TabPiLink(string id) => this.id = id;
 
-    public static async Task<IPiLink> StartAsync(string cwd, string? model, string? thinking, CancellationToken cancellationToken)
+    public static async Task<IPiLink> StartAsync(string cwd, string? model, string? thinking, IReadOnlyDictionary<string, string> environment, CancellationToken cancellationToken)
     {
-        var id = await TabGit.OnPage(() => Open(cwd, AgentDirectory + "/auth.json", model, thinking)).WaitAsync(cancellationToken);
+        // Set by Model providers' launch contribution; neither is there while that plugin is off.
+        var keys = environment.GetValueOrDefault(ProviderCatalog.PiTabKeys);
+        var models = environment.GetValueOrDefault(ProviderCatalog.PiTabModels);
+        var id = await TabGit.OnPage(() => Open(cwd, AgentDirectory + "/auth.json", keys, models, model, thinking)).WaitAsync(cancellationToken);
         return new TabPiLink(id);
     }
 

@@ -18,10 +18,10 @@ public interface IPiLink : IDisposable
 public static class PiLinks
 {
     /// <summary>
-    /// Starts Pi inside the host's own page (working directory, session to continue, model, thinking level), or null
-    /// to run the installed <c>pi</c> program. A browser tab's host sets this.
+    /// Starts Pi inside the host's own page (working directory, session to continue, model, thinking level, the variables
+    /// launch contributions set), or null to run the installed <c>pi</c> program. A browser tab's host sets this.
     /// </summary>
-    public static Func<string, string?, string?, string?, CancellationToken, Task<IPiLink>>? InTab { get; set; }
+    public static Func<string, string?, string?, string?, IReadOnlyDictionary<string, string>, CancellationToken, Task<IPiLink>>? InTab { get; set; }
 
     /// <summary>The version of the Pi that <see cref="InTab"/> runs, for the plugin's pane.</summary>
     public static Func<Task<string?>>? InTabVersion { get; set; }
