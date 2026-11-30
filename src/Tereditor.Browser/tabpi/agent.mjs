@@ -83,81 +83,87 @@ export function adaptiveFor(model, params, level) {
 /** Builds the agent factory over the tab's file system (Emscripten FS) and its git command line. */
 export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
   allowGatewayRequests();
-  // Where Model providers keeps what the user entered, as the launch names it: the key store (one file per provider id) and
-  // Pi's models file, there while a model source is chosen. Neither is set while that plugin is off.
-  let places = {};
   const read = path => decoder.decode(FS.readFile(path));
-  // The provider of the chosen model source, or null when none is chosen.
-  function source() {
-    try { return Object.keys(JSON.parse(read(places.providerModels)).providers)[0] ?? null; } catch { return null; }
-  }
-  // Pi's own auth.json under the saved keys. Nothing is copied or kept: every use reads the files again, so a changed or
-  // removed key counts at once. A chosen source leaves only its provider, so no other key is ever used.
-  function keys() {
-    let known = {};
-    try { known = JSON.parse(read(authPath)); } catch { /* the user made none */ }
-    let ids = [];
-    try { ids = FS.readdir(places.providerKeys); } catch { /* nothing saved */ }
-    for (const id of ids) {
-      // A key being replaced is first written beside the old one, as <id>.<process>.tmp.
-      if (!PROVIDER_ID.test(id) || id.endsWith('.tmp')) continue;
-      try { known[id] = { type: 'api_key', key: read(`${places.providerKeys}/${id}`).trim() }; } catch { /* removed meanwhile */ }
-    }
-    const only = source();
-    return only === null ? known : { [only]: known[only] };
-  }
-  const rawKey = provider => keys()[provider]?.key;
-  const gatewayOf = provider => GATEWAY.test(rawKey(provider) ?? '') ? rawKey(provider) : null;
-  // A gateway answers for the provider itself, so the model is pointed at it and given a placeholder key.
-  const keyOf = provider => gatewayOf(provider) ? 'wire-proxy' : rawKey(provider);
-  const routed = model => model && gatewayOf(model.provider) ? plainAnthropic({ ...model, baseUrl: gatewayOf(model.provider) }) : model;
-
-  function available() {
-    const known = keys();
-    const ids = getProviders().filter(provider => known[provider]?.type === 'api_key' && known[provider].key);
-    // JetBrains AI answers with Claude's models; its token lasts an hour, so an expired one is no provider.
-    return jwtLive(known[JETBRAINS]?.key) ? [...ids, JETBRAINS] : ids;
-  }
-
-  // The bundled catalog trails the providers: Anthropic's own list says which models a key can use today. A model it
-  // names that the catalog lacks is described by the newest catalog model of the same family.
+  // The bundled catalog trails the providers: Anthropic's own list says which models a key can use today. Shared by every
+  // chat, and kept with the key it was asked with.
   const live = new Map();
-  async function loadLive(provider) {
-    const key = rawKey(provider);
-    if (provider !== 'anthropic' || !key || gatewayOf(provider)) return;
-    if (live.get(provider)?.key === key) return;
-    let models = null;
-    try {
-      const response = await fetch('https://api.anthropic.com/v1/models?limit=100', {
-        headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }
-      });
-      if (response.ok) {
-        const catalog = getModels(provider);
-        const family = id => ['opus', 'sonnet', 'haiku'].find(name => id.includes(name));
-        models = (await response.json()).data.map(entry => ({
-          ...(catalog.find(model => model.id === entry.id)
-            ?? { ...(catalog.filter(model => model.id.includes(entry.line ?? family(entry.id) ?? '\0')).at(-1) ?? catalog.at(-1)), id: entry.id, name: entry.display_name ?? entry.id }),
-          efforts: effortsOf(entry.capabilities),
-          adaptive: entry.capabilities?.thinking?.types ? entry.capabilities.thinking.types.adaptive?.supported === true : undefined
-        }));
-      }
-    } catch { /* offline or blocked: the catalog stands */ }
-    live.set(provider, { key, models });
-  }
-  const modelsOf = provider => provider === JETBRAINS ? jetbrainsModels(getModels('anthropic')) : live.get(provider)?.models ?? getModels(provider);
 
-  function pickModel(wanted) {
-    if (override) return override;
-    if (wanted) {
-      const [provider, ...rest] = wanted.split('/');
-      if (available().includes(provider)) try { const model = modelsOf(provider).find(model => model.id === rest.join('/')); if (model) return routed(model); } catch { /* unknown */ }
+  // What one chat may use. `places` is where Model providers keeps what the user entered, as that chat's launch names it:
+  // the key store (one file per provider id) and Pi's models file, there while a model source is chosen. Neither is set
+  // while that plugin is off. Each chat keeps its own, so a chat opened with the plugin off gives no other chat its view.
+  function access(places) {
+    // The provider of the chosen model source, or null when none is chosen.
+    function source() {
+      try { return Object.keys(JSON.parse(read(places.providerModels)).providers)[0] ?? null; } catch { return null; }
     }
-    const [provider] = available();
-    if (!provider) return null;
-    const models = modelsOf(provider);
-    // A live list is newest first.
-    if (live.get(provider)?.models) return routed(models.find(model => model.id.includes('sonnet')) ?? models[0] ?? null);
-    return routed(models.find(model => model.id === PREFERRED[provider]) ?? models.find(model => model.id.startsWith(PREFERRED[provider] ?? '\0')) ?? models[0] ?? null);
+    // Pi's own auth.json under the saved keys. Nothing is copied or kept: every use reads the files again, so a changed or
+    // removed key counts at once. A chosen source leaves only its provider, so no other key is ever used.
+    function keys() {
+      let known = {};
+      try { known = JSON.parse(read(authPath)); } catch { /* the user made none */ }
+      let ids = [];
+      try { ids = FS.readdir(places.providerKeys); } catch { /* nothing saved */ }
+      for (const id of ids) {
+        // A key being replaced is first written beside the old one, as <id>.<process>.tmp.
+        if (!PROVIDER_ID.test(id) || id.endsWith('.tmp')) continue;
+        try { known[id] = { type: 'api_key', key: read(`${places.providerKeys}/${id}`).trim() }; } catch { /* removed meanwhile */ }
+      }
+      const only = source();
+      return only === null ? known : { [only]: known[only] };
+    }
+    const rawKey = provider => keys()[provider]?.key;
+    const gatewayOf = provider => GATEWAY.test(rawKey(provider) ?? '') ? rawKey(provider) : null;
+    // A gateway answers for the provider itself, so the model is pointed at it and given a placeholder key.
+    const keyOf = provider => gatewayOf(provider) ? 'wire-proxy' : rawKey(provider);
+    const routed = model => model && gatewayOf(model.provider) ? plainAnthropic({ ...model, baseUrl: gatewayOf(model.provider) }) : model;
+
+    function available() {
+      const known = keys();
+      const ids = getProviders().filter(provider => known[provider]?.type === 'api_key' && known[provider].key);
+      // JetBrains AI answers with Claude's models; its token lasts an hour, so an expired one is no provider.
+      return jwtLive(known[JETBRAINS]?.key) ? [...ids, JETBRAINS] : ids;
+    }
+
+    // A model Anthropic's list names that the catalog lacks is described by the newest catalog model of the same family.
+    async function loadLive(provider) {
+      const key = rawKey(provider);
+      if (provider !== 'anthropic' || !key || gatewayOf(provider)) return;
+      if (live.get(provider)?.key === key) return;
+      let models = null;
+      try {
+        const response = await fetch('https://api.anthropic.com/v1/models?limit=100', {
+          headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }
+        });
+        if (response.ok) {
+          const catalog = getModels(provider);
+          const family = id => ['opus', 'sonnet', 'haiku'].find(name => id.includes(name));
+          models = (await response.json()).data.map(entry => ({
+            ...(catalog.find(model => model.id === entry.id)
+              ?? { ...(catalog.filter(model => model.id.includes(entry.line ?? family(entry.id) ?? '\0')).at(-1) ?? catalog.at(-1)), id: entry.id, name: entry.display_name ?? entry.id }),
+            efforts: effortsOf(entry.capabilities),
+            adaptive: entry.capabilities?.thinking?.types ? entry.capabilities.thinking.types.adaptive?.supported === true : undefined
+          }));
+        }
+      } catch { /* offline or blocked: the catalog stands */ }
+      live.set(provider, { key, models });
+    }
+    const modelsOf = provider => provider === JETBRAINS ? jetbrainsModels(getModels('anthropic')) : live.get(provider)?.models ?? getModels(provider);
+
+    function pickModel(wanted) {
+      if (override) return override;
+      if (wanted) {
+        const [provider, ...rest] = wanted.split('/');
+        if (available().includes(provider)) try { const model = modelsOf(provider).find(model => model.id === rest.join('/')); if (model) return routed(model); } catch { /* unknown */ }
+      }
+      const [provider] = available();
+      if (!provider) return null;
+      const models = modelsOf(provider);
+      // A live list is newest first.
+      if (live.get(provider)?.models) return routed(models.find(model => model.id.includes('sonnet')) ?? models[0] ?? null);
+      return routed(models.find(model => model.id === PREFERRED[provider]) ?? models.find(model => model.id.startsWith(PREFERRED[provider] ?? '\0')) ?? models[0] ?? null);
+    }
+
+    return { source, rawKey, keyOf, routed, available, loadLive, modelsOf, pickModel };
   }
 
   function tools(cwd) {
@@ -242,7 +248,7 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
 
   /** One conversation: write commands with `send`, read events and responses with `next`. */
   return function open({ cwd, model: wanted, thinking, providerKeys, providerModels }) {
-    places = { providerKeys, providerModels };
+    const { source, rawKey, keyOf, routed, available, loadLive, modelsOf, pickModel } = access({ providerKeys, providerModels });
     const queue = [];
     const waiters = [];
     let closed = false;
@@ -292,14 +298,14 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
       await refresh();
       const usable = !!selected && (!!override || available().includes(selected.provider));
       if (selected && !usable && source() === null && agent.state.messages.length) return null;
-      const listed = usable && live.get(selected.provider)?.models;
+      const listed = usable ? live.get(selected.provider)?.models : undefined;
       const stale = !!listed && !listed.some(model => model.id === selected.id);
       if (!usable || stale) {
         selected = pickModel(stale ? undefined : wanted);
         if (selected) agent.state.model = selected;
       }
       // The live entry carries what the provider says the model can do, which a catalog copy lacks.
-      const entry = selected && listed?.find(model => model.id === selected.id);
+      const entry = selected && live.get(selected.provider)?.models?.find(model => model.id === selected.id);
       if (entry && selected.efforts === undefined) { selected = routed(entry); agent.state.model = selected; }
       fit(selected);
       return selected;

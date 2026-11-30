@@ -57,15 +57,16 @@ function disk() {
   };
 }
 
-/** A tab with its own disk and one open chat, as TabPiLink opens it. */
-function tab({ chat = {}, seed = () => {}, plugin = true } = {}) {
-  const FS = disk();
+/** A tab with its own disk and one open chat, as TabPiLink opens it; `factory` opens another chat in a tab that has one. */
+function tab({ chat = {}, seed = () => {}, plugin = true, factory } = {}) {
+  const FS = factory?.FS ?? disk();
   const save = (provider, key) => FS.files.set(`${KEYS}/${provider}`, key);
   const remove = provider => FS.files.delete(`${KEYS}/${provider}`);
   const choose = provider => provider ? FS.files.set(MODELS, JSON.stringify({ providers: { [provider]: { apiKey: '!helper' } } })) : FS.files.delete(MODELS);
   seed({ FS, save, choose });
-  const session = createPi({ FS, authPath: AUTH, gitRun: async () => ({ exit: 0, out: new Uint8Array(), err: '' }) })(
-    { cwd: '/workspace/project', ...(plugin ? { providerKeys: KEYS, providerModels: MODELS } : {}), ...chat });
+  // tabhost.js makes one factory per page and opens every chat from it.
+  const pi = factory?.pi ?? createPi({ FS, authPath: AUTH, gitRun: async () => ({ exit: 0, out: new Uint8Array(), err: '' }) });
+  const session = pi({ cwd: '/workspace/project', ...(plugin ? { providerKeys: KEYS, providerModels: MODELS } : {}), ...chat });
   const lines = [];
   let ids = 0;
   const next = async () => {
@@ -88,7 +89,7 @@ function tab({ chat = {}, seed = () => {}, plugin = true } = {}) {
     if (response.success) while ((await next()).type !== 'agent_end');
     return { sent: requests.slice(from), error: response.error };
   }
-  return { FS, save, remove, choose, ask, providers, prompt, lines, session };
+  return { FS, pi, save, remove, choose, ask, providers, prompt, lines, session };
 }
 
 /** The turn asked this provider with this key, and the key went nowhere else. */
@@ -164,6 +165,13 @@ const checks = {
     const t = open({ seed: ({ save, choose }) => { save('anthropic', A); save('custom-gateway', O); choose('custom-gateway'); } });
     assert.deepEqual(await t.providers(), []);
     refused(await t.prompt(), 'Pi in the browser cannot use this model source yet. Choose another one in Settings › Plugins › Pi.');
+  },
+  async 'a chat opened with the plugin off changes nothing for a chat that has it'() {
+    const first = open({ seed: ({ save }) => save('anthropic', A) });
+    const second = open({ plugin: false, factory: first });
+    refused(await second.prompt());
+    assert.deepEqual(await first.providers(), ['anthropic']);
+    sentTo(await first.prompt(), 'anthropic', A);
   },
   async 'a half-written key and a plugin that is off give nothing'() {
     refused(await open({ seed: ({ FS }) => FS.files.set(`${KEYS}/anthropic.42.tmp`, A) }).prompt());
