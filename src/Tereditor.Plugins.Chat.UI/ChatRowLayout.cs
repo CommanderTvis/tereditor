@@ -30,6 +30,13 @@ internal sealed class ChatRowLayout : IDisposable
     internal const double CardRadius = 8;
     /// <summary>The gap between a row's content and its selection frame, the same on all four sides.</summary>
     internal const double SelectionPad = 3;
+    /// <summary>The side gap between a reply's text and its selection frame: wider than <see cref="SelectionPad"/>, so the frame does not touch the text; the frame stays inside the row's side room.</summary>
+    internal const double TextSelectionPadX = 6;
+    /// <summary>
+    /// Where text starts in every kind of row, a prompt's text and a reply's alike: a prompt's bubble sits at <see cref="Pad"/> and pads its text by <see cref="BubblePad"/>,
+    /// so every other row insets its column by <see cref="BubblePad"/> on both sides instead (the right side keeps the scrollbar gutter balanced).
+    /// </summary>
+    internal const double TextStart = Pad + BubblePad;
     /// <summary>The narrowest a row's text column gets, so a narrow view cuts the row off instead of wrapping it letter by letter.</summary>
     internal const double MinTextWidth = 120;
     private const int PreviewLines = 12;
@@ -52,6 +59,7 @@ internal sealed class ChatRowLayout : IDisposable
     private readonly List<(Rect Bounds, string Code)> copies = [];
     private readonly double left;
     private readonly double inner;
+    private readonly double rightPad;
     private double y;
     // An assistant reply is a stack of blocks: each is measured once for its height and realized only while it is near the viewport.
     private readonly List<BlockPlan> plans = [];
@@ -76,8 +84,9 @@ internal sealed class ChatRowLayout : IDisposable
     /// <summary>What the row shows, bubble and action strip included, without the row's own vertical room or a reply's trailing block gap.</summary>
     internal Rect Content => content;
 
-    /// <summary>The selection frame: the content inflated by <see cref="SelectionPad"/> on every side; empty for a row that draws nothing.</summary>
-    internal Rect SelectionFrame => content.Width <= 0 || content.Height <= 0 ? default : content.Inflate(SelectionPad);
+    /// <summary>The selection frame: the content inflated by <see cref="SelectionPad"/> on every side (a bubble) or by <see cref="TextSelectionPadX"/> at the sides and <see cref="SelectionPad"/> above and below (text); empty for a row that draws nothing.</summary>
+    internal Rect SelectionFrame => content.Width <= 0 || content.Height <= 0 ? default : bubble ? content.Inflate(SelectionPad) : content.Inflate(new Thickness(TextSelectionPadX, SelectionPad));
+    private bool bubble;
     private double blocksBottom;
 
     /// <summary>The y where a reply's text ends and its action strip begins; zero for rows that have none.</summary>
@@ -244,16 +253,22 @@ internal sealed class ChatRowLayout : IDisposable
     // Whether a file reference names a file that exists: unknown or missing ones stay plain text. Null accepts every reference.
     private readonly Func<string, bool>? known;
 
-    private ChatRowLayout(double left, double width, Func<string, bool>? known)
+    private ChatRowLayout(double left, double width, Func<string, bool>? known, double rightPad = Pad)
     {
         this.known = known;
         this.left = left;
-        inner = Math.Max(MinTextWidth, width - left - Pad);
+        this.rightPad = rightPad;
+        inner = Math.Max(MinTextWidth, width - left - rightPad);
     }
+
+    /// <summary>A human prompt draws its own bubble at the row's edge; every other row is a text column inset to line up with the bubble's text.</summary>
+    private static bool IsBubble(ChatItem item) => item is ChatUserItem { Origin: null or { Kind: "human" } };
 
     public static ChatRowLayout Build(ChatRow row, double width, bool expandable, Func<string, bool>? known = null)
     {
-        var layout = new ChatRowLayout(Pad + row.Depth * Indent, width, known);
+        var layout = IsBubble(row.Item)
+            ? new ChatRowLayout(Pad + row.Depth * Indent, width, known)
+            : new ChatRowLayout(TextStart + row.Depth * Indent, width, known, Pad + BubblePad);
         // An empty row draws nothing and takes no room.
         if (IsEmpty(row.Item))
         {
@@ -261,6 +276,7 @@ internal sealed class ChatRowLayout : IDisposable
             Interlocked.Increment(ref built);
             return layout;
         }
+        layout.bubble = IsBubble(row.Item);
         layout.y = 4;
         switch (row.Item)
         {
@@ -587,7 +603,7 @@ internal sealed class ChatRowLayout : IDisposable
 
     private ChatRowLayout Fragment(Markdown.Piece piece, bool caret)
     {
-        var fragment = new ChatRowLayout(left + inset, left + inner - inset + Pad, known);
+        var fragment = new ChatRowLayout(left + inset, left + inner - inset + rightPad, known, rightPad);
         fragment.Piece(piece, caret);
         Interlocked.Increment(ref live);
         Interlocked.Add(ref liveTexts, fragment.texts.Count);

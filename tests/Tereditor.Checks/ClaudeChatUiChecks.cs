@@ -312,6 +312,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(UserBubbleDrawsText), UserBubbleDrawsText);
         T(nameof(SelectedThoughtRow), SelectedThoughtRow);
         T(nameof(SelectionFrameInsets), SelectionFrameInsets);
+        T(nameof(TextStartsAlign), TextStartsAlign);
     }
 
     internal static void RunComposer()
@@ -1845,20 +1846,20 @@ internal static partial class ClaudeChatUiChecks
 
             window.MouseDown(At("tool", 30, 10), MouseButton.Left); window.MouseUp(At("tool", 30, 10), MouseButton.Left); Frame(window);
             window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
-            var toolRing = PixelAt(window, At("tool", ChatRowLayout.Pad - ChatRowLayout.SelectionPad, 12));
+            var toolRing = PixelAt(window, At("tool", ChatRowLayout.TextStart - ChatRowLayout.TextSelectionPadX, 12));
             Require(toolRing != plain.Body, "A selected tool row wears the accent ring.");
-            var toolCorner = PixelAt(window, At("tool", ChatRowLayout.Pad - ChatRowLayout.SelectionPad + 1, 2)) == PixelAt(window, At("tool", 30, 12));
+            var toolCorner = PixelAt(window, At("tool", ChatRowLayout.TextStart - ChatRowLayout.TextSelectionPadX + 1, 2)) == PixelAt(window, At("tool", 2, 12));
 
             foreach (var expanded in new[] { true, false })
             {
                 window.MouseDown(At("t1", 30, 10), MouseButton.Left); window.MouseUp(At("t1", 30, 10), MouseButton.Left); Frame(window);
                 // The pointer stays on the header: its hover wash must not stack on the ring.
                 window.MouseMove(At("t1", 40, 11)); Frame(window);
-                var ring = PixelAt(window, At("t1", ChatRowLayout.Pad - ChatRowLayout.SelectionPad, 12));
+                var ring = PixelAt(window, At("t1", ChatRowLayout.TextStart - ChatRowLayout.TextSelectionPadX, 12));
                 var body = PixelAt(window, At("t1", far, 10));
                 Require(ring == toolRing, $"A selected Thought row ({(expanded ? "opened" : "folded")}) draws the same ring as a selected tool row: {ring:X8} against {toolRing:X8}.");
                 Require(body == plain.Body, $"A selected Thought row ({(expanded ? "opened" : "folded")}) has no fill besides the ring: {body:X8} against {plain.Body:X8}.");
-                Require(PixelAt(window, At("t1", ChatRowLayout.Pad - ChatRowLayout.SelectionPad + 1, 2)) == PixelAt(window, At("t1", 30, 12)) == toolCorner, "The ring's rounded corner matches the tool row's.");
+                Require(PixelAt(window, At("t1", ChatRowLayout.TextStart - ChatRowLayout.TextSelectionPadX + 1, 2)) == PixelAt(window, At("t1", 2, 12)) == toolCorner, "The ring's rounded corner matches the tool row's.");
                 Require(Height("t1") > 0, "The Thought row is still laid out.");
             }
         }
@@ -1875,16 +1876,88 @@ internal static partial class ClaudeChatUiChecks
         using var reply = ChatRowLayout.Build(new ChatRow(new ChatAssistantItem("a", 2, text), 0, 1, false, null), width, true);
         var pad = ChatRowLayout.SelectionPad;
         var column = width - ChatRowLayout.Pad;
-        void Equal(string what, params double[] gaps) =>
-            Require(gaps.All(gap => Math.Abs(gap - pad) <= 1) && gaps.Max() - gaps.Min() <= 1, $"The selection frame around {what} has equal gaps on all four sides (left, top, right, bottom: {string.Join(", ", gaps.Select(gap => gap.ToString("0.#")))}).");
+        void Equal(string what, params double[] gaps) => Gaps(what, pad, pad, gaps);
+        void Gaps(string what, double side, double vertical, double[] gaps) =>
+            Require(Math.Abs(gaps[0] - side) <= 1 && Math.Abs(gaps[2] - side) <= 1 && Math.Abs(gaps[1] - vertical) <= 1 && Math.Abs(gaps[3] - vertical) <= 1, $"The selection frame around {what} has its gaps on all four sides (left, top, right, bottom: {string.Join(", ", gaps.Select(gap => gap.ToString("0.#")))}).");
         var frame = prompt.SelectionFrame;
         var rewind = prompt.OwnHits.Single(hit => hit.Kind == ChatHitKind.Rewind).Bounds.Deflate(3);
-        // A row has 4px above its content and the content column starts at Pad; the bubble fills that column.
+        // A row has 4px above its content and the bubble fills the column that starts at Pad; a reply's column starts at TextStart, where the bubble's text does.
         Equal("a user message", ChatRowLayout.Pad - frame.Left, 4 - frame.Top, frame.Right - column, frame.Bottom - rewind.Bottom);
         frame = reply.SelectionFrame;
-        Equal("an assistant message", ChatRowLayout.Pad - frame.Left, 4 - frame.Top, frame.Right - column, frame.Bottom - (reply.BlocksBottom - ChatRowLayout.Gap));
+        Gaps("an assistant message", ChatRowLayout.TextSelectionPadX, pad, [ChatRowLayout.TextStart - frame.Left, 4 - frame.Top, frame.Right - (width - ChatRowLayout.TextStart), frame.Bottom - (reply.BlocksBottom - ChatRowLayout.Gap)]);
         Require(prompt.SelectionFrame.Bottom <= prompt.Height && prompt.SelectionFrame.Top >= 0 && reply.SelectionFrame.Bottom <= reply.Height, "The selection frame stays inside its row.");
         Console.WriteLine("PASS chat: the selection frame has equal gaps around a prompt and a reply");
+    }
+
+    // Text starts at the same x in every kind of row: a prompt's text sits inside its bubble, so replies, lists, code, thoughts, tools, errors and the rest start where it does,
+    // and their right edge mirrors it, so the scrollbar side stays balanced. Down to a phone's width, light and dark; the images go to the check artifacts.
+    private static void TextStartsAlign()
+    {
+        string[] widths = ["900", "420", "300", "200"];
+        var rows = new (string Name, ChatItem Item)[]
+        {
+            ("reply", new ChatAssistantItem("a", 2, "Meow! 🐱 A reply with a long line that wraps around at narrow widths so the column edge shows.")),
+            ("streaming", new ChatAssistantItem("s", 3, "Still typing a reply that is not done") { Streaming = true }),
+            ("list", new ChatAssistantItem("l", 4, "- first item\n- second item\n  - nested item\n1. numbered")),
+            ("code", new ChatAssistantItem("c", 5, "Run it:\n\n```bash\necho hello\n```\n\n> quoted text\n\n# Heading")),
+            ("thinking", new ChatThinkingItem("t", 6, "pondering the question at length") { DurationMs = 4600 }),
+            ("tool", new ChatToolItem("tool", 7, "Bash", JsonSerializer.SerializeToElement(new { command = "echo hello world" }), ChatToolState.Done) { Summary = "echo hello world", Output = "hello world" }),
+            ("error", new ChatNoticeItem("n", 8, ChatNoticeLevel.Error, "Something went wrong while sending.")),
+            ("channel", new ChatUserItem("m", 9, "A message from a plugin") { Origin = new ChatOrigin("channel") }),
+        };
+        // The rows rendered first, so the images exist even when a measurement below fails.
+        var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) };
+        chat.Snapshot.Add(Item(new ChatUserItem("u", 1, "meow-meow") { Uuid = "uuid-1" }));
+        for (var index = 0; index < rows.Length; index++) chat.Snapshot.Add(Item(rows[index].Item with { Seq = 10 + index }));
+        var app = Application.Current!;
+        var previous = app.RequestedThemeVariant;
+        var theme = Ui.Theme;
+        try
+        {
+            foreach (var name in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(name));
+                app.RequestedThemeVariant = name == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+                var window = new Window { Width = 520, Height = 900, Content = view, Background = Ui.Surface };
+                window.Show();
+                try
+                {
+                    Frame(window); Frame(window);
+                    var origin = view.List.TranslatePoint(new Point(0, 0), window)!.Value;
+                    window.MouseDown(new Point(origin.X + 200, origin.Y + view.List.RowTop("a") + 10), MouseButton.Left); window.MouseUp(new Point(origin.X + 200, origin.Y + view.List.RowTop("a") + 10), MouseButton.Left); Frame(window);
+                    window.MouseMove(new Point(origin.X + 2, origin.Y - 4)); Frame(window);
+                    using var shot = window.CaptureRenderedFrame()!;
+                    shot.Save(CheckRoot.Artifact("chat-align", name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                }
+                finally { window.Close(); }
+            }
+        }
+        finally { Ui.Apply(theme); app.RequestedThemeVariant = previous; }
+        foreach (var width in widths.Select(double.Parse))
+        {
+            using var prompt = ChatRowLayout.Build(new ChatRow(new ChatUserItem("u", 1, "meow-meow") { Uuid = "uuid-1" }, 0, 1, false, null), width, true);
+            prompt.Realize(0, prompt.Height);
+            var promptText = prompt.TextBounds().Min(box => box.Left);
+            Require(Math.Abs(promptText - ChatRowLayout.TextStart) < 0.5, $"At {width}px a prompt's text starts at TextStart ({promptText:0.#}).");
+            Require(Math.Abs(prompt.Content.Left - ChatRowLayout.Pad) < 0.5 && Math.Abs(prompt.Content.Right - (width - ChatRowLayout.Pad)) < 0.5, $"At {width}px the prompt's bubble keeps its place ({prompt.Content}).");
+            foreach (var (name, item) in rows)
+            {
+                using var layout = ChatRowLayout.Build(new ChatRow(item, 0, 1, false, null), width, true);
+                layout.Realize(0, layout.Height);
+                var content = layout.Content;
+                Require(Math.Abs(content.Left - promptText) < 0.5, $"At {width}px a {name} row's content starts at the prompt's text x ({content.Left:0.#} against {promptText:0.#}).");
+                if (width >= 300) Require(Math.Abs(content.Right - (width - promptText)) < 0.5, $"At {width}px a {name} row's right edge mirrors the left ({content.Right:0.#} for width {width}).");
+                var left = layout.TextBounds().Select(box => box.Left).DefaultIfEmpty(promptText).Min();
+                Require(left >= promptText - 0.5, $"At {width}px no text of a {name} row starts left of the prompt's text ({left:0.#}).");
+                if (name is "reply" or "streaming" or "list" or "code")
+                    Require(Math.Abs(left - promptText) < 0.5, $"At {width}px a {name} row's text starts at the prompt's text x ({left:0.#} against {promptText:0.#}).");
+                var frame = layout.SelectionFrame;
+                Require(frame.Left >= ChatRowLayout.Pad && promptText - frame.Left >= ChatRowLayout.SelectionPad - 0.5, $"At {width}px the {name} row's selection frame stays right of the bubble's edge ({frame.Left:0.#}).");
+            }
+        }
+
+        Console.WriteLine("PASS chat: text starts at the same x in prompts and in every kind of reply row, from 900px down to 200px");
     }
 
     // Down to a phone's width the chat keeps its text, composer and Send usable: the placeholder stays on one line, Send and the chips stay inside the view, and prompt text wraps between words.

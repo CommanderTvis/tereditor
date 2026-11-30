@@ -14,7 +14,7 @@ internal static class ChatRowEstimates
     {
         // A row that draws nothing takes no room, so replacing it never moves the rows around it.
         if (ChatRowLayout.IsEmpty(row.Item)) return 0;
-        var columns = Math.Max(20, (width - 2 * ChatRowLayout.Pad - row.Depth * ChatRowLayout.Indent) / 7.5);
+        var columns = Math.Max(20, (width - 2 * (row.Item is ChatUserItem ? ChatRowLayout.Pad : ChatRowLayout.TextStart) - row.Depth * ChatRowLayout.Indent) / 7.5);
         double height = row.Item switch
         {
             ChatUserItem user => ChatRowLayout.IsEmpty(user) ? 0 : UserHeight(user, columns, row.Expanded),

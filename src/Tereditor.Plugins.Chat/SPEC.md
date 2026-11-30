@@ -265,7 +265,9 @@ workspace, never by the view.
 
 A chat document asks the dock for 360px beside another document (`ChatView.MinDocumentWidth`, the dock's minimum widths). Below that (phone, narrow window) the composer keeps its placeholder on one line cut with an ellipsis, Send stays inside the view, the footer chips wrap or give way by density level, and rows keep a text column of at least `ChatRowLayout.MinTextWidth` (120px) so text wraps between words.
 
-A row's hover-only controls (a prompt's Rewind and Fork, a code block's Copy) show while the pointer is over the row or the row is selected, by one rule in the list. A selected, focused row wears an accent frame around its content: for a prompt the bubble plus its Rewind and Fork strip, for a reply its text. The frame sits `SelectionPad` (3px) outside that content on all four sides and uses the card radius of the prompt bubble.
+A row's hover-only controls (a prompt's Rewind and Fork, a code block's Copy) show while the pointer is over the row or the row is selected, by one rule in the list. A selected, focused row wears an accent frame around its content: for a prompt the bubble plus its Rewind and Fork strip, for a reply its text. The frame uses the card radius of the prompt bubble. Around a prompt it sits `SelectionPad` (3px) outside the bubble on all four sides; around a reply or any other row it sits `TextSelectionPadX` (6px) outside at the sides and `SelectionPad` above and below, so it never touches the text.
+
+Text starts at the same x in every kind of row. A prompt's bubble sits `Pad` (12px) from the edge and pads its text by `BubblePad` (12px); every other row (reply text, lists, code blocks, thoughts, tools, errors, attachments, notices, streaming) insets its column to `TextStart` (`Pad` + `BubblePad`, 24px) and mirrors that on the right, so the scrollbar side stays balanced. A check measures this from 900px down to 200px (`TextStartsAlign`).
 
 Search history is a row of the composer's "+" menu, not a button in the prompt box; it opens the same prompt and conversation search. It has no keyboard shortcut.
 
