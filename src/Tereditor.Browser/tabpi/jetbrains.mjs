@@ -26,9 +26,19 @@ function newer(a, b) {
   return 0;
 }
 
+// Grazie and a local gateway get no `anthropic-beta` header, so a model reached through them is asked for nothing that needs one.
+const NO_BETAS = {
+  supportsMidConvoEffort: false, supportsMidConvoSystemMessages: false, supportsMidConvoToolChanges: false,
+  supportsMessageThreads: false, allowedFallbackModels: []
+};
+
+export function plainAnthropic(model) {
+  return model.api === 'anthropic-messages' ? { ...model, compat: { ...model.compat, ...NO_BETAS } } : model;
+}
+
 /** The Claude models of the catalog, addressed to JetBrains AI, newest first (the picker leads with the first of each family). */
 export function jetbrainsModels(claudeModels) {
-  return [...claudeModels].sort(newer).map(model => ({ ...model, provider: JETBRAINS, baseUrl: GRAZIE_ANTHROPIC }));
+  return [...claudeModels].sort(newer).map(model => plainAnthropic({ ...model, provider: JETBRAINS, baseUrl: GRAZIE_ANTHROPIC }));
 }
 
 function withoutUnsupportedFields(body) {
@@ -56,6 +66,7 @@ export function grazieFetch(native) {
     if (contentType) headers.set('content-type', contentType);
     if (jwt) headers.set(JWT_HEADER, jwt);
     const body = withoutUnsupportedFields(init?.body);
-    return native(input, { ...init, headers, ...(body == null ? {} : { body }) });
+    // The SDK's beta client asks for `?beta=true`; Grazie gets the plain Messages address.
+    return native(url.replace('?beta=true', ''), { ...init, headers, ...(body == null ? {} : { body }) });
   };
 }

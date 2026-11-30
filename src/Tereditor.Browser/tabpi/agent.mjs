@@ -1,9 +1,11 @@
 // Pi inside the tab: pi-agent-core's agent loop behind the same line-delimited JSON commands and events as
 // `pi --mode rpc`, working in the tab's own file system and Git. Bundled into vendor/tabpi.js by browser-assets.cs.
-import { Agent } from '@mariozechner/pi-agent-core';
+import { Agent } from '@earendil-works/pi-agent-core';
 import { bashTool } from './shell.mjs';
-import { JETBRAINS, grazieFetch, jetbrainsModels, jwtLive } from './jetbrains.mjs';
-import { Type, fauxAssistantMessage, fauxText, fauxToolCall, getModels, getProviders, registerFauxProvider } from '@mariozechner/pi-ai';
+import { JETBRAINS, grazieFetch, jetbrainsModels, jwtLive, plainAnthropic } from './jetbrains.mjs';
+import { fauxAssistantMessage, fauxText, fauxToolCall } from '@earendil-works/pi-ai';
+// pi-ai's entry point for callers that pick a model by provider and id and stream it with a key of their own.
+import { getModels, getProviders, registerFauxProvider, streamSimple } from '@earendil-works/pi-ai/compat';
 
 /** pi-ai's scripted provider, for checks that drive the agent without a key. */
 export { createTerminals } from './shell.mjs';
@@ -12,10 +14,13 @@ export const version = typeof PI_VERSION === 'string' ? PI_VERSION : 'dev';
 export const faux = { assistant: fauxAssistantMessage, text: fauxText, toolCall: fauxToolCall, register: registerFauxProvider };
 
 const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-const PREFERRED = { anthropic: 'claude-sonnet-4-5', openai: 'gpt-5', google: 'gemini-2.5-pro' };
+const PREFERRED = { anthropic: 'claude-sonnet-4-5', openai: 'gpt-5', google: 'gemini-2.5-pro', [JETBRAINS]: 'claude-opus' };
 const GIT_COMMANDS = ['status', 'diff', 'log', 'add', 'rm', 'restore', 'commit', 'branch', 'show', 'ls-files', 'rev-parse'];
 
 const text = value => ({ content: [{ type: 'text', text: value }], details: {} });
+// The tools' arguments as JSON Schema: the first set is required, the second is not.
+const STRING = { type: 'string' };
+const object = (required, optional = {}) => ({ type: 'object', properties: { ...required, ...optional }, required: Object.keys(required) });
 const decoder = new TextDecoder();
 
 // A provider "key" that is an http(s) URL is a gateway: JetBrains Central's local proxy (`central add pi`) takes requests with
@@ -84,7 +89,7 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
   const gatewayOf = provider => GATEWAY.test(rawKey(provider) ?? '') ? rawKey(provider) : null;
   // A gateway answers for the provider itself, so the model is pointed at it and given a placeholder key.
   const keyOf = provider => gatewayOf(provider) ? 'wire-proxy' : rawKey(provider);
-  const routed = model => model && gatewayOf(model.provider) ? { ...model, baseUrl: gatewayOf(model.provider) } : model;
+  const routed = model => model && gatewayOf(model.provider) ? plainAnthropic({ ...model, baseUrl: gatewayOf(model.provider) }) : model;
 
   function available() {
     const known = keys();
@@ -164,12 +169,12 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
     return [
       {
         name: 'read_file', label: 'Read file', description: 'Read a UTF-8 text file; paths are relative to the workspace root.',
-        parameters: Type.Object({ path: Type.String() }),
+        parameters: object({ path: STRING }),
         execute: async (_id, { path }) => text(read(path))
       },
       {
         name: 'write_file', label: 'Write file', description: 'Create or overwrite a UTF-8 text file, creating parent directories.',
-        parameters: Type.Object({ path: Type.String(), content: Type.String() }),
+        parameters: object({ path: STRING, content: STRING }),
         execute: async (_id, { path, content }) => {
           const full = inside(path);
           mkdirs(full.slice(0, full.lastIndexOf('/')));
@@ -179,7 +184,7 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
       },
       {
         name: 'edit_file', label: 'Edit file', description: 'Replace one exact occurrence of old_text with new_text in a file.',
-        parameters: Type.Object({ path: Type.String(), old_text: Type.String(), new_text: Type.String() }),
+        parameters: object({ path: STRING, old_text: STRING, new_text: STRING }),
         execute: async (_id, { path, old_text, new_text }) => {
           const current = read(path);
           const first = current.indexOf(old_text);
@@ -191,18 +196,18 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
       },
       {
         name: 'list_dir', label: 'List directory', description: 'List a directory as an indented tree (depth defaults to 2); "." is the workspace root.',
-        parameters: Type.Object({ path: Type.String(), depth: Type.Optional(Type.Number()) }),
+        parameters: object({ path: STRING }, { depth: { type: 'number' } }),
         execute: async (_id, { path, depth }) => text(list(path, depth ?? 2).join('\n') || '(empty)')
       },
       {
         name: 'delete_file', label: 'Delete file', description: 'Delete a file.',
-        parameters: Type.Object({ path: Type.String() }),
+        parameters: object({ path: STRING }),
         execute: async (_id, { path }) => { FS.unlink(inside(path)); return text(`deleted ${path}`); }
       },
-      bashTool({ FS, gitRun, ...git }, cwd, Type),
+      bashTool({ FS, gitRun, ...git }, cwd),
       {
         name: 'git', label: 'Git', description: `Run git in the workspace. Supported: ${GIT_COMMANDS.join(', ')}. Pass the arguments after "git", e.g. ["commit","-m","message"].`,
-        parameters: Type.Object({ args: Type.Array(Type.String()) }),
+        parameters: object({ args: { type: 'array', items: STRING } }),
         execute: async (_id, { args }) => {
           if (!GIT_COMMANDS.includes(args[0])) throw new Error(`git ${args[0]} is not available here; use one of: ${GIT_COMMANDS.join(', ')}`);
           const result = await gitRun(cwd, args, null);
@@ -227,23 +232,25 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
 
     // pi-agent-core fills in a placeholder model when given none, so whether a real one is chosen is tracked here.
     let selected = pickModel(wanted);
-    // The level the chat shows; pi-agent-core has no "max", so it carries "xhigh" in its place and the request says "max".
+    // The level the chat shows.
     let chosen = LEVELS.includes(thinking) ? thinking : 'off';
-    const toAgentLevel = level => level === 'max' ? 'xhigh' : level;
     // A model takes only some levels: the shown one moves to the closest it takes when the model changes.
     const fit = model => {
       const takes = model?.efforts;
       if (!takes || takes.includes(chosen)) return;
       chosen = chosen === 'off' || !takes.some(level => level !== 'off') ? (takes.includes('off') ? 'off' : takes[0] ?? 'off') : effortFor(chosen, takes);
-      agent.state.thinkingLevel = toAgentLevel(chosen);
+      agent.state.thinkingLevel = chosen;
     };
     const agent = new Agent({
       initialState: {
         systemPrompt: `You are Pi, a coding agent running inside a browser tab. Work in the workspace at the root of the tab's own file system with the tools provided; paths are relative to that root. The bash tool is a simulated shell (coreutils, rg, jq, git), not a real machine. Use the git tool for version control.`,
         model: selected ?? undefined,
-        thinkingLevel: toAgentLevel(chosen),
+        thinkingLevel: chosen,
         tools: tools(cwd)
       },
+      streamFn: streamSimple,
+      // No headers that name the app to a provider: a browser may send only what the provider's CORS policy allows.
+      identity: { attribution: null },
       getApiKey: provider => keyOf(provider),
       onPayload: (params, model) => adaptiveFor(model, params, chosen)
     });
@@ -285,7 +292,7 @@ export function createPi({ FS, gitRun, authPath, model: override, ...git }) {
           case 'set_thinking_level':
             if (!LEVELS.includes(command.level)) throw new Error('unknown thinking level');
             chosen = command.level;
-            agent.state.thinkingLevel = toAgentLevel(chosen);
+            agent.state.thinkingLevel = chosen;
             return respond(id, type, {});
           case 'set_model': {
             const model = modelsOf(command.provider).find(model => model.id === command.modelId);

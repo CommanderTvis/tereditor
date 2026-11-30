@@ -29,7 +29,7 @@ foreach (var directory in Directory.GetDirectories(Path.Combine(root, "src")))
     if (File.Exists(notice)) Copy(notice, Path.Combine(vendor, "licenses", $"{name}-NOTICE.md"));
 }
 string Modules(string path) => Path.Combine(project, "node_modules", path);
-if (!File.Exists(Modules("@mermanjs/web/pkg/merman_wasm.js")) || !File.Exists(Modules("restty/dist/internal/runtime.js")))
+if (!File.Exists(Modules("@mermanjs/web/pkg/merman_wasm.js")) || !File.Exists(Modules("restty/dist/internal/runtime.js")) || !File.Exists(Modules("@earendil-works/pi-agent-core/package.json")))
     Run(project, null, OperatingSystem.IsWindows() ? "pnpm.exe" : "pnpm", "install", "--frozen-lockfile", "--ignore-scripts", "--dir", project);
 foreach (var name in new[] { "merman_wasm.js", "merman_wasm_bg.wasm" })
     Copy(Modules("@mermanjs/web/pkg/" + name), Path.Combine(vendor, name));
@@ -42,10 +42,10 @@ var esbuild = Modules(".bin/" + (OperatingSystem.IsWindows() ? "esbuild.cmd" : "
 Run(project, "import { Buffer } from 'buffer';\nglobalThis.Buffer ??= Buffer;\n", esbuild, "--bundle", "--format=esm", "--minify", $"--outfile={Path.Combine(vendor, "buffer.js")}", "--log-level=warning");
 Copy(Modules("buffer/LICENSE"), Path.Combine(vendor, "Buffer-LICENSE"));
 // The tab host's Pi agent: pi-agent-core and pi-ai bundled with the tab's file and Git tools (pi-ai carries every provider
-// SDK; the tab only speaks HTTP to them, so the Mistral SDK is stubbed) and just-bash, its shell (gzip is stubbed: no node:zlib).
-var piVersion = JsonDocument.Parse(File.ReadAllBytes(Modules("@mariozechner/pi-agent-core/package.json"))).RootElement.GetProperty("version").GetString()!;
+// SDK) and just-bash, its shell (gzip is stubbed: no node:zlib). Pi's license is in licenses/: its packages ship none.
+var piVersion = JsonDocument.Parse(File.ReadAllBytes(Modules("@earendil-works/pi-agent-core/package.json"))).RootElement.GetProperty("version").GetString()!;
 Run(project, null, esbuild, "tabpi/agent.mjs", "--bundle", "--format=esm", "--platform=browser", "--minify",
-    "--alias:@mistralai/mistralai=./tabpi/mistral-stub.mjs", "--alias:node:zlib=./tabpi/zlib-stub.mjs", "--define:process.env.NODE_ENV=\"production\"",
+    "--alias:node:zlib=./tabpi/zlib-stub.mjs", "--define:process.env.NODE_ENV=\"production\"",
     $"--define:PI_VERSION={JsonSerializer.Serialize(JsonSerializer.Serialize(piVersion))}", $"--outfile={Path.Combine(vendor, "tabpi.js")}", "--log-level=warning");
 // The version alone, so asking for it (Pi's status, on every start) does not fetch the agent bundle above.
 File.WriteAllText(Path.Combine(vendor, "tabpi-version.js"), $"export const version = {JsonSerializer.Serialize(piVersion)};\n", utf8);
@@ -54,7 +54,6 @@ CopyIfPresent(Modules("just-bash/LICENSE"), Path.Combine(vendor, "JustBash-LICEN
 Run(project, null, esbuild, "tabpi/csslsp.mjs", "--bundle", "--format=iife", "--platform=browser", "--minify", $"--outfile={Path.Combine(vendor, "csslsp.js")}", "--log-level=warning");
 foreach (var (name, license) in new[] { ("VscodeCssLanguageservice", "vscode-css-languageservice"), ("VscodeLanguageserver", "vscode-languageserver"), ("VscodeLanguageserverTextdocument", "vscode-languageserver-textdocument") })
     CopyIfPresent(Modules(license + "/LICENSE.md"), Path.Combine(vendor, $"{name}-LICENSE"));
-CopyIfPresent(Modules("@mariozechner/pi-agent-core/LICENSE"), Path.Combine(vendor, "PiAgentCore-LICENSE"));
 Copy(Modules("isomorphic-git/http/web/index.js"), Path.Combine(vendor, "isomorphic-git-http.js"));
 Copy(Modules("isomorphic-git/LICENSE.md"), Path.Combine(vendor, "IsomorphicGit-LICENSE"));
 CopyDirectory(Modules("diff/libesm"), Path.Combine(vendor, "diff"));

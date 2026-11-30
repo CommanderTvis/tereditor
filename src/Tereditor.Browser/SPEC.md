@@ -126,6 +126,17 @@ tab really does.
 
 The rail header keeps a small inset from the page's top edge where there is no window title row to clear.
 
+## Pi in the tab
+
+`tabpi` runs @earendil-works/pi-agent-core and pi-ai (both pinned in `package.json`; the version Pi shows is
+pi-agent-core's) with tereditor's own file, bash and Git tools over the tab's file system. The tools declare plain JSON
+Schema. Models are picked and streamed through pi-ai's `/compat` entry point, which takes a provider, a model id and a
+key; upstream calls it temporary, so a later update may have to move to its `Models` collection. No attribution headers
+are sent. A gateway (a local proxy address given as the key) and JetBrains AI get no `anthropic-beta` header, so their
+Claude models are asked for no feature that needs one. Keys are read from `/home/tab/.pi/agent/auth.json`
+(`{"<provider>": {"type": "api_key", "key": "…"}}`); Model providers does not write that file. Pi's packages ship no
+license file, so `licenses/Pi-MIT.txt` carries it.
+
 ## Tailscale
 
 The connect screen offers "Connect over Tailscale" beside the address form. The tab then joins the tailnet as
@@ -215,7 +226,7 @@ only, so `dotnet.native.wasm` is the largest single transfer.
 Rejected after inspection: trimming (the preserved-assembly policy above is what keeps JSON reflection, plugin loading
 and XAML working, and a trimmed set cannot be proven without a browser run), `InvariantGlobalization` (saves one
 0.8 MB ICU shard but changes culture and normalization behavior) and lazy-loading plugin assemblies (all plugins
-total 4.3 MB gzip and are referenced statically). Pi's JavaScript (`vendor/tabpi.js`, 0.58 MB gzip) is a dynamic
+total 4.3 MB gzip and are referenced statically). Pi's JavaScript (`vendor/tabpi.js`, 0.75 MB gzip) is a dynamic
 import fetched when Pi first starts. Its status request, which the Pi plugin sends at every start, used to import it
 for the version number; it now reads the one-line `vendor/tabpi-version.js`. The Tailscale node is fetched only on
 download. The standalone

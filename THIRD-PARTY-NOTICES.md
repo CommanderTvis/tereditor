@@ -105,6 +105,8 @@ Markdown parsing uses Markdig (BSD-2-Clause). The license texts of the shipped N
 Avalonia (Avalonia-MIT.txt), SkiaSharp and HarfBuzzSharp (SkiaSharp-MIT.txt, HarfBuzzSharp-MIT.txt), Svg.Skia,
 Markdig (Markdig-BSD-2-Clause.txt), Avalonia.Angle on Windows
 (Avalonia.Angle-BSD-3-Clause.txt) and the rest in Other-MIT-Packages.txt.
+The Browser client bundles Pi's agent loop and provider library (@earendil-works/pi-agent-core, pi-ai, pi-schema and
+pi-telemetry 1.7.0, https://github.com/earendil-works/pi, MIT, Copyright (c) 2026 Earendil Inc.). See licenses/Pi-MIT.txt.
 The spec dialect plugin parses YAML with YamlDotNet 18.1.0 (MIT);
 see licenses/YamlDotNet.txt.
 The EPUB Reader plugin reads EPUB packages with VersOne.Epub 3.3.6 (Unlicense, https://github.com/vers-one/EpubReader),

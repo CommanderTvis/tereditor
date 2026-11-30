@@ -288,3 +288,10 @@ now runs on Linux. Still failing here and at the base: `owned-processes`, `langu
 (root ignores permissions), `tailscale` (no IPv6), `language-editor` (cause not found). Root's stock `.bashrc`, which
 titles every prompt, fails `codex-terminals`, `codex-ui` and the browser terminal colors step, where typed input was
 lost; with an empty HOME they and all of `check.mjs` pass. Not verified: macOS, Windows, Android (the SDK license step), the running app.
+
+## 2026-11-29 — Pi in the browser tab is 1.7.0
+
+The tab's Pi moved from `@mariozechner/*` 0.73.1 to `@earendil-works/*` 1.7.0 (facts in the
+[Browser spec](src/Tereditor.Browser/SPEC.md)). Checked: both versions bundled with esbuild and driven against a refusing
+fetch and pi-ai's scripted provider (tools, steering, abort, requests per provider). No .NET or browser build ran, no
+real provider was called.

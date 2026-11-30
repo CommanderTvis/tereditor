@@ -267,12 +267,12 @@ export function createShell(host, root) {
 const clip = value => value.length <= MAX_OUTPUT_CHARS ? value : `${value.slice(0, MAX_OUTPUT_CHARS)}\n[output truncated: ${value.length} characters]`;
 
 /** Pi's `bash` tool: one command at a time through the workspace's shell. */
-export function bashTool(host, root, Type) {
+export function bashTool(host, root) {
   const shell = createShell(host, root);
   return {
     name: 'bash', label: 'Bash',
     description: 'Run a bash command in the workspace (a simulated shell in the browser: coreutils, grep/rg, sed, awk, find, jq, pipes and redirections, and git). It has no other programs, no network tools and no node.',
-    parameters: Type.Object({ command: Type.String({ description: 'The bash command to run' }) }),
+    parameters: { type: 'object', properties: { command: { type: 'string', description: 'The bash command to run' } }, required: ['command'] },
     execute: async (_id, { command }) => {
       const result = await shell.exec(command, { cwd: root });
       const output = clip([result.stdout, result.stderr].filter(Boolean).join('\n').trimEnd());
