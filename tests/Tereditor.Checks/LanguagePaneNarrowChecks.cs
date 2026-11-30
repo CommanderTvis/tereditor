@@ -533,7 +533,8 @@ internal static class LanguagePaneNarrowChecks
                     {
                         var longest = text.Text!.Split(' ', StringSplitOptions.RemoveEmptyEntries).Max(word => Measure(text, word));
                         // A wrapped text's bounds shrink to its widest line, so the width it was given is the one it was measured in.
-                        var given = Math.Max(text.Bounds.Width, Avalonia.Layout.LayoutInformation.GetPreviousMeasureConstraint(text)?.Width ?? 0);
+                        var constraint = Avalonia.Layout.LayoutInformation.GetPreviousMeasureConstraint(text)?.Width ?? 0;
+                        var given = Math.Max(text.Bounds.Width, double.IsFinite(constraint) ? constraint : 0);
                         Require(given + 1 >= Math.Min(longest, row.Bounds.Width * 0.6),
                             $"At {width}px '{text.Text}' was laid out {given:0}px wide, narrower than its longest word ({longest:0}px).");
                     }
