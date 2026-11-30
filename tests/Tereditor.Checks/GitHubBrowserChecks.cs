@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -141,9 +142,23 @@ internal static partial class GitHubBrowserChecks
             Require(title is { FontSize: 24, FontWeight: FontWeight.SemiBold, TextWrapping: TextWrapping.Wrap } && title.Text == "Bump the thing #71", "The " + kind + " title keeps its size, weight and text");
             title.SelectAll();
             Require(title.SelectedText == "Bump the thing #71" && title.CanCopy, "The " + kind + " title can be selected and copied");
-            Require(title.ContextFlyout is not null || title.ContextMenu is not null, "The " + kind + " title has a right-click menu with Copy");
+            // The right-click menu: opened the way a right click opens it, it holds a Copy item that is on while text is selected.
+            title.SelectAll();
+            var flyout = (MenuFlyout)title.ContextFlyout!;
+            flyout.ShowAt(title); Frame(window);
+            var copy = flyout.Items.OfType<MenuItem>().FirstOrDefault(item => item.Header as string == "Copy");
+            Require(copy is not null && copy.IsEnabled && copy.Command?.CanExecute(null) != false, $"The {kind} title's right-click menu has Copy, on while text is selected");
+            flyout.Hide(); Frame(window);
+            // Ctrl+C copies the selection through the window's clipboard.
+            title.Focus(); title.SelectAll(); Frame(window);
+            window.KeyPress(Avalonia.Input.Key.C, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.C, "c"); Frame(window);
+            var clip = window.Clipboard!.TryGetTextAsync();
+            Settle(() => clip.IsCompleted, "the clipboard");
+            var copied = clip.Result;
+            Require(copied == "Bump the thing #71", $"Ctrl+C copies the {kind} title, got '{copied}'");
             window.Close();
         }
+        SelectableTitleLooksTheSame();
         var discussion = new GitHubViewTab(null!, "w", "discussion:4");
         discussion.Render(new(false, "r", "How do I?", "Sub", "open", [], [new("Question", "bob", "2026-11-01T10:00:00Z", "asked", "Body")], [], false, "https://github.com/o/r/"));
         Title(discussion, "GitHubViewTitle");
@@ -182,6 +197,38 @@ internal static partial class GitHubBrowserChecks
         var late = await browser.CreateIssueAsync("/w", new("w", "Fix it", "Body"), default);
         Require(!late.Ok && late.Problem!.Contains("may have been created", StringComparison.Ordinal), "A timeout says the issue may exist");
         slow(false);
+    }
+
+    /// <summary>A selectable title paints exactly the pixels of the plain text it replaced, in both themes (no style that names TextBlock skips it).</summary>
+    private static void SelectableTitleLooksTheSame()
+    {
+        static byte[] Paint(Func<TextBlock> make, string theme)
+        {
+            var text = make();
+            text.TextWrapping = TextWrapping.Wrap; text.FontWeight = FontWeight.SemiBold;
+            var window = Show(new Border { Width = 300, Padding = new Thickness(8), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Child = text }, 320, 160);
+            window.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+            window.Background = Ui.Terminal;
+            Frame(window);
+            using var frame = window.CaptureRenderedFrame();
+            using var memory = new MemoryStream();
+            frame!.Save(memory, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            window.Close();
+            return memory.ToArray();
+        }
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "dark", "light" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                const string words = "Bump the thing that is long enough to wrap onto a second line #71";
+                var plain = Paint(() => Ui.Text(words, Ui.TextBrush, 24), theme);
+                var selectable = Paint(() => Ui.SelectableText(words, Ui.TextBrush, 24), theme);
+                Require(plain.AsSpan().SequenceEqual(selectable), $"A selectable title paints the same pixels as plain text in the {theme} theme");
+            }
+        }
+        finally { Ui.Apply(original); }
     }
 
     private static Window Show(Control content, double width = 800, double height = 600)
