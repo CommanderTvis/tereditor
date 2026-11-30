@@ -318,6 +318,7 @@ build of `src/`, Browser included; allowed sites state a reason, and 25 member e
 ([analyzers spec](src/Tereditor.Analyzers/SPEC.md)). A project that loses an analyzer fails too. Checked on Linux:
 Release build, format, `--threading-gates` (also failing with each guard removed), the Browser build (also failing on
 code under `#if BROWSER`). The argument-free suite (three shards, run as root without IPv6) failed 9 cases: 7 fail the
-same on the commit before the gates. `codex-ui` failed three times and then passed six times on the same commit, and
-`language-exit` failed once and passed alone; neither cause is known. Not verified: the Android build (SDK packages need a license accept),
+same on the commit before the gates. Two intermittent failures had real causes, now fixed with checks that fail without
+the fix: a terminal title change rebuilt its pane and closed menus open in it (`codex-ui`, `--dock-input`), and a
+language server's exit showed before it was saved and announced (`--case language-exit`). Not verified: the Android build (SDK packages need a license accept),
 macOS and Windows.
