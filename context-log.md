@@ -302,4 +302,5 @@ lists one item per line, no quotes or brackets); in Claude Code and Codex each k
 and file once and a compact line per key (kit `ScopedSetting.SettingGroup`, `SettingEntry`, `SettingWords`). The exact
 key stays the tag, tooltip, copy and filter target. Checked: `scripts/mise run build`, `scripts/mise run format`,
 `--setting-words` (new, gate case `setting-words`, pictures at 240/330/760 px in both themes), `--claude-code`,
-`--codex`, `--pi`, `--conformance`. Not checked: Android and Browser builds, macOS, the full suite.
+`--codex`, `--pi`, `--conformance`, and the merge lane in six shards (292 cases; `design` caught off-scale
+spacing, fixed). Not checked: the slow lane, Android and Browser builds, macOS.
