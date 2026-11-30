@@ -196,9 +196,9 @@ could not save this change: …” inline and re-renders from host state.
   available while the shared listener runs. While [Tailscale pairing](../../Tereditor.Plugins.Tailscale/SPEC.md)
   has its own listener, the status says what it is and its address, and the button reads Stop listening and stops
   every listener; starting the shared one is offered again after that. Closing Settings retains serving; app exit
-  stops it. Address, port and token stay in memory. Serve on start is a shared host setting (default off) that starts serving at launch with
-  the default loopback address and port; a failed automatic start shows in the status line as “Not listening.
-  The host could not start when the app started: …”. A remote client explains that serving must
+  stops it. Address, port and token stay in memory. Serve on start is a shared host setting (default off) that starts
+  serving at launch with the default loopback address and port; a failed automatic start shows in the status line
+  as “Not listening. The host could not start when the app started: …”. A remote client explains that serving must
   be started at the embedded host instead of offering these controls.
 
 - Appearance explains that mode and pair are shared by every window and client while each device reads its

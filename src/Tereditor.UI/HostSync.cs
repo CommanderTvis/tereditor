@@ -63,8 +63,13 @@ public sealed partial class WorkbenchWindow
             {
                 if (lifetime.IsCancellationRequested) return;
                 var mark = this.FindControl<StackPanel>("HostListeningMark")!;
-                mark.IsVisible = listener.Endpoint is not null;
-                ToolTip.SetTip(mark, listener.Endpoint is { } endpoint ? "Host listening at " + endpoint : null);
+                var tip = string.Join('\n', new[]
+                {
+                    listener.Endpoint is { } shared ? "Host listening at " + shared : null,
+                    listener.TailnetEndpoint is { } pairing ? "Tailscale pairing has its own listener at " + pairing : null
+                }.OfType<string>());
+                mark.IsVisible = tip.Length > 0;
+                ToolTip.SetTip(mark, tip.Length > 0 ? tip : null);
             }
             void ListenerChanged() => Dispatcher.UIThread.Post(RefreshListener);
             listener.Changed += ListenerChanged;

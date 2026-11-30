@@ -103,8 +103,18 @@ internal static class HostServingE2E
         Require(app.Workbench.Listener.Endpoint is null && status.Text!.Contains("Tailscale pairing has its own listener at " + address, StringComparison.Ordinal) &&
             !status.Text.Contains("Not listening", StringComparison.Ordinal) && !Field<Button>(settings, "HostCopyToken").IsEnabled,
             "The page must show pairing's own listener and where it listens, without offering the shared listener's token.");
+        // The header mark follows every listener, in each window, and its tooltip says where each one listens.
+        bool Marked(params string[] lines) => new[] { app.Window, peer.Window }.All(window =>
+            window.FindControl<StackPanel>("HostListeningMark")! is var mark && mark.IsVisible == lines.Length > 0 &&
+            ToolTip.GetTip(mark) as string == (lines.Length > 0 ? string.Join('\n', lines) : null));
+        var own = "Tailscale pairing has its own listener at " + address;
+        Until(() => Marked(own));
+        var launched = app.Workbench.Listener.StartOnLaunchAsync(0);
+        Until(() => launched.IsCompleted && app.Workbench.Listener.Endpoint is not null);
+        Until(() => Marked("Host listening at " + app.Workbench.Listener.Endpoint, own));
         app.Click(start);
         Until(() => start.IsEnabled && Equals(start.Content, "Start listening"));
+        Until(() => Marked());
         Require(app.Workbench.Listener.TailnetEndpoint is null && status.Text == "Not listening", "Stop listening must stop pairing's own listener.");
         using (var freed = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, new Uri(address).Port)) freed.Start();
         app.Click(start);
@@ -112,6 +122,6 @@ internal static class HostServingE2E
         settings.Close();
         Require(app.Workbench.Listener.Endpoint is not null, "Closing Settings must not stop an active listener.");
         other.Close();
-        Console.WriteLine("PASS Host Settings: separate connect/share cards, geometry, unavailable and remote states, validation, runtime start/stop across windows, remote state updates, retained local session and controls, serving outlives Settings");
+        Console.WriteLine("PASS Host Settings: separate connect/share cards, geometry, unavailable and remote states, validation, runtime start/stop across windows, remote state updates, pairing's own listener on the page and the header mark, retained local session and controls, serving outlives Settings");
     }
 }

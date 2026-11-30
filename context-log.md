@@ -113,9 +113,10 @@ app, the container.
 ## 2026-11-29 — Host settings show Tailscale pairing's own listener
 
 Settings › Host names pairing's own listener and its address, and Stop listening stops it with the shared one
-([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Pairing sets up no Tailscale forwarding. Checked on macOS: build,
-`--tailscale`, `--serving`, format. Not verified: the running app, a real phone and tailnet. Whether the second
-listener should exist is still open.
+([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Pairing sets up no Tailscale forwarding. The header's Listening
+mark shows for it too. Checked on macOS: build, `--tailscale`, `--serving`, format, all before the mark change,
+which is not built yet. Not verified: the running app, a real phone and tailnet. Whether the second listener should
+exist is still open.
 
 ## 2026-11-29 — Avalonia nightly from the nightly feed
 

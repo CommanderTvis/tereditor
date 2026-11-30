@@ -220,8 +220,10 @@ reconnect (the file tree, a refresh, the startup restore) raise none. A successf
 (the host refusing this client's token) and for failures that are not about the connection. Healthy local status remains inert and remote Change host remains available.
 The header carries no app logo on any platform and shows the location bar, the connection state and
 Settings. The connection state and the listener's mark form the captioned Host block (see Location bar). While the
-embedded host also accepts socket connections, every window shows a "Listening" mark there with its endpoint in a
-tooltip. The mark follows listener start/stop immediately and is hidden when serving is off.
+embedded host also accepts socket connections, on the shared listener or on
+[Tailscale pairing](../Tereditor.Plugins.Tailscale/SPEC.md)'s own one, every window shows a "Listening" mark there.
+Its tooltip says where each running listener is. The mark follows listener start/stop immediately and is hidden when
+neither listens.
 The local workbench supplies the listener’s browser-consent callback. A loopback browser can
 request access without copying the master token; Allow/Deny shows the actual origin in an
 app-owned dialog and focuses Deny. Settings › Host lists and revokes approved origins. Grants
