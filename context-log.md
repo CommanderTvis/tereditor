@@ -23,15 +23,6 @@ code and Codex and omp one process poll, pinned omp 19.2.1, and fixed Tailscale 
 in the module specs; open work is in [STATUS.md](STATUS.md).
 packages NativeAOT. Facts are in the module specs; open work is in [STATUS.md](STATUS.md).
 
-## 2026-11-29 — Avalonia nightly from the nightly feed
-
-Avalonia is 12.3.999-cibuild0101624-alpha (main, aab251fd99), with AvaloniaUI/Avalonia#22973 and #22968; its ids alone
-restore from Avalonia's nightly feed ([feeds and risk](scripts/README.md#nuget-packages)). The unreadable-font
-workaround is gone; the list auto-scroll one stays (#23038 still reproduces on this build). Checked on macOS arm64:
-build, format, audit, full suite (three shards), browser check, Android Release APK and package check. The new font
-check's source ran only in a small net10.0 harness on Linux arm64 (fails on 12.2.0, passes here); its gate case first
-runs on CI's Linux shards. Not verified: CI, Windows, desktop NativeAOT on this build, an Android device, the running app.
-
 ## 2026-11-29 — Threading, host side: five proven hangs and races
 
 State changes compute with no lock held and only file work runs under the commit lock
@@ -284,3 +275,13 @@ spinner in the middle of a title is not stripped (only a leading one is). Before
 each of those titles rebuilt the group and dropped focus; the check fails that way with retitling turned off. Gate case `terminal-focus` types into a real
 PTY tab through spinner titles, same-named tabs, a file tab's folder line, tab icons and pane refreshes. Linux headless
 only: macOS, the Metal terminal and a real omp turn are unverified.
+
+## 2026-11-30 — Avalonia build of #23047, list auto-scroll workaround gone
+
+Avalonia is 12.3.999-cibuild0101745-alpha (AvaloniaUI/Avalonia#23047 merged into main at ad3875d4a6, commit 35c0fd4d85), from
+that pull request's feed, so it has #23038's fix and still #22973 and #22968. Avalonia's gist repro fails on the old pin
+(cibuild0101624) and passes on this one without its workaround. `DrawnTree.Rebuild` and `ChatDebugPanel.Trim` no longer
+switch `AutoScrollToSelectedItem` off; `--drawn-trees` fails without that on the old pin and passes here, and also requires
+the selected row to end in view. Main's nightly feed has the merge from cibuild0101752 on (commit 332fa6959d); moving
+there is the follow-up, since a pull request feed may vanish ([feeds and risk](scripts/README.md#nuget-packages)).
+Not verified: macOS, Metal, Windows, Android, CI.
