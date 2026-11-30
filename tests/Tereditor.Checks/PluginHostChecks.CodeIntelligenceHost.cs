@@ -73,8 +73,15 @@ internal static partial class PluginHostChecks
             var facts = summary.RootElement;
             Require(running.Servers.Count == hostRunning.Servers.Count && running.BudgetBytes == facts.GetProperty("budgetBytes").GetInt64() && running.PhysicalBytes == facts.GetProperty("physicalBytes").GetInt64() &&
                 running.AutomaticBudget == facts.GetProperty("automaticBudget").GetBoolean() && running.Pressure == facts.GetProperty("pressure").GetBoolean() &&
+                running.AutomaticBudgetText is { Length: > 0 } && running.AutomaticBudgetText == facts.GetProperty("automaticBudgetText").GetString() &&
                 running.DefaultCaps.Count == facts.GetProperty("defaultCaps").EnumerateObject().Count() && facts.GetProperty("defaultCaps").EnumerateObject().All(cap => running.DefaultCaps[cap.Name] == cap.Value.GetInt32()),
-                "The running state carries the host's budget, memory, pressure and default caps.");
+                "The running state carries the host's budget, how its memory gave it, memory, pressure and default caps.");
+            // Settings shows the host's own wording beside the number, not the rule.
+            var shown = Tereditor.Plugins.CodeIntelligence.UI.LanguageLimitsView.Summary(running with { AutomaticBudget = true, Pressure = false });
+            Require(shown.EndsWith($" (automatic: {running.AutomaticBudgetText})", StringComparison.Ordinal) && !shown.Contains("3–24", StringComparison.Ordinal),
+                "The budget summary names how the host's memory gave the budget: " + shown);
+            Require(Tereditor.Plugins.CodeIntelligence.UI.LanguageLimitsView.Summary(running with { AutomaticBudget = true, Pressure = false, AutomaticBudgetText = null }).EndsWith(" (automatic)", StringComparison.Ordinal),
+                "An older host without the wording gets a plain 'automatic', never a guess.");
         }
 
         // Terms: the mapper keeps every field.

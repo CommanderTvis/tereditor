@@ -427,6 +427,20 @@ internal static class ProcessesChecks
         bool HasPrompt() => runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.Section).Any(text => text.Contains("owned_process_report", StringComparison.Ordinal));
 
         Require(ProcessesPlugin.Manifest.EnabledByDefault, "The Processes plugin must be on by default.");
+        Require(ProcessesPlugin.Manifest.WireVersion == ProcessesContract.Contract.WireVersion && ProcessesContract.Contract.Methods.Any(method => method.Name == ProcessesContract.Limits.Name),
+            "The UI half and the host half agree on the contract that carries the automatic limits.");
+
+        // Settings asks the host for its automatic limits: the host's memory and its wording, through the plugin's own method and wire types.
+        service.PhysicalBytes = () => 20L << 30;
+        var answer = await runtime.CallAsync(new(ProcessesPlugin.Id, ProcessesContract.Limits.Name, new MemoryLimitsParams(), "check"));
+        Require(answer is MemoryLimitsResult { Automatic: { PhysicalBytes: 20L << 30, PerTerminalBytes: var perTerminalBytes, PerTerminal: "6.7 GB (a third of 20 GB)", Total: "12 GB (60% of 20 GB)" } }
+            && perTerminalBytes == (20L << 30) / 3, "The host answers with its own memory and the limits it enforces: " + answer);
+        var wire = new System.Text.Json.JsonSerializerOptions { TypeInfoResolver = System.Text.Json.Serialization.Metadata.JsonTypeInfoResolver.Combine([.. ProcessesContract.Contract.Json]) };
+        Require(System.Text.Json.JsonSerializer.Deserialize<MemoryLimitsResult>(System.Text.Json.JsonSerializer.Serialize((MemoryLimitsResult)answer!, wire), wire) is { Automatic.PerTerminal: "6.7 GB (a third of 20 GB)" },
+            "The answer crosses the wire to a remote or browser client unchanged.");
+        service.PhysicalBytes = () => 0;
+        Require(await runtime.CallAsync(new(ProcessesPlugin.Id, ProcessesContract.Limits.Name, new MemoryLimitsParams(), "check")) is MemoryLimitsResult { Automatic: null },
+            "A host that does not know its memory gives no numbers rather than a guess.");
         Require(service.GuardOn && new ProcessHostSeam(state).MemoryGuardEvents().Count == 0, "Enabled (the default), the plugin gives the memory guard its limits, on.");
         Require(service.Owned.Enabled && HasTools() && HasPrompt(), "Enabled (the default), the plugin owns the report and release tools, the prompt section and the registry switch.");
         using var survivor = Process.Start(new ProcessStartInfo("sleep", "600") { UseShellExecute = false }) ?? throw new InvalidOperationException("sleep did not start.");

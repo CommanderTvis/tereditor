@@ -50,6 +50,7 @@ internal static class TerminalMemoryGuardChecks
     internal static async Task Run(string root)
     {
         LimitCalculation();
+        AutomaticWording();
         Parsing();
         Membership();
         Transitions();
@@ -58,6 +59,41 @@ internal static class TerminalMemoryGuardChecks
         StatusReport(Path.Combine(root, "terminal-memory-status"));
         await RealProcess();
         await RealTerminal();
+    }
+
+    // Settings and the status tool name the automatic limits in this machine's real numbers, from the code that enforces them; a bound that applies
+    // is said in words. Unknown memory (0) has no wording rather than a guess.
+    private static void AutomaticWording()
+    {
+        (double Gigabytes, string PerTerminal, string Total)[] sizes =
+        [
+            (2, "4 GB, the minimum (a third of 2 GB is only 0.7 GB)", "1.2 GB (60% of 2 GB)"),
+            (8, "4 GB, the minimum (a third of 8 GB is only 2.7 GB)", "4.8 GB (60% of 8 GB)"),
+            (12, "4 GB (a third of 12 GB)", "7.2 GB (60% of 12 GB)"),
+            (15.5, "5.2 GB (a third of 15.5 GB)", "9.3 GB (60% of 15.5 GB)"),
+            (24, "8 GB (a third of 24 GB)", "14 GB (60% of 24 GB)"),
+            (96, "32 GB (a third of 96 GB)", "58 GB (60% of 96 GB)"),
+            (128, "32 GB, the maximum (a third of 128 GB would be 43 GB)", "77 GB (60% of 128 GB)")
+        ];
+        foreach (var (gigabytes, perTerminal, total) in sizes)
+        {
+            var physical = (long)(gigabytes * Gb);
+            var said = TerminalMemoryLimits.DescribeAutomaticPerTerminal(physical);
+            Require(said == perTerminal, $"On {gigabytes} GiB the automatic per-terminal limit reads '{perTerminal}', got '{said}'.");
+            Require(said!.StartsWith(TerminalMemoryGuard.Size(TerminalMemoryLimits.Default.PerTerminalBytes(physical)) + " ", StringComparison.Ordinal) ||
+                said.StartsWith(TerminalMemoryGuard.Size(TerminalMemoryLimits.Default.PerTerminalBytes(physical)) + ",", StringComparison.Ordinal), "The wording leads with the limit the guard enforces: " + said);
+            var saidTotal = TerminalMemoryLimits.DescribeAutomaticTotal(physical);
+            Require(saidTotal == total && saidTotal.StartsWith(TerminalMemoryGuard.Size(TerminalMemoryLimits.Default.TotalBytes(physical)) + " ", StringComparison.Ordinal),
+                $"On {gigabytes} GiB the automatic total limit reads '{total}', got '{saidTotal}'.");
+        }
+        Require(TerminalMemoryLimits.DescribeAutomaticPerTerminal(0) is null && TerminalMemoryLimits.DescribeAutomaticTotal(0) is null, "Unknown memory has no wording, never a guess.");
+
+        // The code-intelligence budget says how the host's memory gave it, in the MiB its own setting uses.
+        Require(Tereditor.Host.Core.Language.LanguageServerLimits.DescribeAutomaticBudget(24 * Gb) == "30% of 24,576\u00A0MiB", "On 24 GiB the budget is 30% of it.");
+        Require(Tereditor.Host.Core.Language.LanguageServerLimits.DescribeAutomaticBudget(8 * Gb) == "the minimum, since 30% of 8,192\u00A0MiB is only 2,457\u00A0MiB", "On 8 GiB the 3 GiB minimum applies and says so.");
+        Require(Tereditor.Host.Core.Language.LanguageServerLimits.DescribeAutomaticBudget(128 * Gb) == "the maximum, since 30% of 131,072\u00A0MiB would be 39,321\u00A0MiB", "On 128 GiB the 24 GiB maximum applies and says so.");
+        Require(Tereditor.Host.Core.Language.LanguageServerLimits.DescribeAutomaticBudget(0) is null, "Unknown memory gives no budget wording.");
+        Console.WriteLine("PASS terminal memory wording: the automatic limits name the real number on 2 to 128 GiB, and both bounds are said in words");
     }
 
     private static void LimitCalculation()
@@ -437,6 +473,13 @@ internal static class TerminalMemoryGuardChecks
             var settings = root.GetProperty("guard");
             Require(settings.GetProperty("on").GetBoolean() && settings.GetProperty("physical").GetString() == "24 GB" && settings.GetProperty("perTerminalLimit").GetString() == "4 GB"
                 && settings.GetProperty("totalLimit").GetString() == "977 GB" && settings.GetProperty("graceSeconds").GetInt32() == 10 && settings.GetProperty("protect").GetArrayLength() == 0, "The guard's switch and limits: " + settings);
+            Require(!settings.TryGetProperty("perTerminalAutomatic", out _) && !settings.TryGetProperty("totalAutomatic", out _), "Fixed limits carry no automatic wording: " + settings);
+            using (var automatic = System.Text.Json.JsonDocument.Parse(TerminalMemoryReport.Build(true, TerminalMemoryLimits.Default, 24 * Gb, terminals, persisted, null)))
+            {
+                var guardFacts = automatic.RootElement.GetProperty("guard");
+                Require(guardFacts.GetProperty("perTerminalLimit").GetString() == "8 GB" && guardFacts.GetProperty("perTerminalAutomatic").GetString() == "8 GB (a third of 24 GB)"
+                    && guardFacts.GetProperty("totalAutomatic").GetString() == "14 GB (60% of 24 GB)", "Automatic limits tell an agent how this machine's memory gave them: " + guardFacts);
+            }
             var listed = root.GetProperty("terminals").EnumerateArray().ToArray();
             Require(listed.Length == 2 && listed[0].GetProperty("name").GetString() == "Terminal in app" && listed[0].GetProperty("here").GetBoolean() && !listed[1].GetProperty("here").GetBoolean()
                 && listed[0].GetProperty("used").GetString() == "5 GB" && listed[0].GetProperty("limit").GetString() == "4 GB" && listed[0].GetProperty("state").GetString() == "Terminating" && listed[0].GetProperty("largest").GetString() == "mongod"
