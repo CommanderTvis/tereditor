@@ -19,7 +19,8 @@ invitation is excluded by the tereditor product contract; a Codex chat component
   contexts. Sparse reports preserve known choices for that session; a different session id starts
   fresh. Revival restores its recorded model and effort, replacing older launch overrides.
 - Settings supplies optional model and effort defaults for new tereditor launches. Empty choices
-  use Codex's defaults. Model uses `--model`; effort uses the per-launch
+  use Codex's defaults. Default effort is the shared agent level drop-down (Agent.UI `EffortPicker`):
+  Default and the `model_reasoning_effort` values Codex's config docs list. Model uses `--model`; effort uses the per-launch
   `-c model_reasoning_effort="…"` override. Generic launcher selections, model presets and custom
   arguments take precedence without editing Codex's saved configuration or a running session.
   Unset defaults persist as empty strings so merged settings updates clear earlier overrides.

@@ -31,6 +31,12 @@ the module owns no session, account or terminal state.
   `OptionCards`, Terminal ("Run the agent in a terminal tab.") then Chat with the plugin's own description, card ids `Terminal` and `Chat`.
   It raises the user's pick and saves nothing; `Show` never raises. Where the host has no terminal for the agent (`NoTerminal` with a reason),
   it offers only Chat and shows the reason in the plugin's note line; a saved terminal choice shows as Chat and stays saved.
+- `EffortPicker` is the effort, reasoning or thinking level row of every agent settings page (Claude Code, Codex, Pi): a
+  13 px label, a full-width drop-down with one line per level (the agent's Default first, then its own levels), the
+  selected level's plain description under the box (hidden when it has none), then the page's note. Its own styles fix
+  that typography whatever the page sets. A saved value the agent does not list gets an item marked "Set earlier" until
+  the saved value changes. `Show` and `SetLevels` never raise `Chosen`; a user's pick of another level, by pointer or
+  keyboard, raises it once and the page saves through the host. omp and ACP agents have no level setting.
 - `AgentSettingsPage` with `AgentSourceSection` is the settings page of an agent that runs from a system
   command or a pinned download: the source as two option cards, the download's line, error,
   progress with Cancel, Download or Update and Remove download, the command box, saving settings and text boxes, and asking the host
@@ -94,4 +100,7 @@ The public surface is recorded in `PublicAPI.Unshipped.txt` and checked by
 Moving the components preserves control names, callbacks, formatting, theme brushes
 and compiled layouts. Release compilation checks both consumers and the public
 surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--pi` checks the shared parts through Pi's pane and settings
-page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's.
+page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's. The gate case `agent-effort-pickers` (also in `--pi`) builds the Claude Code,
+Codex and Pi settings pages over fake hosts and checks that each level is one `EffortPicker` with the agent's own levels, the same
+label, box size and order, a keyboard pick saved once and broadcasts saving nothing; with `TEREDITOR_CHECKS_KEEP=1` it also
+captures the pages in light and dark, closed and open, under the checks root's `artifacts/effort-pickers`.

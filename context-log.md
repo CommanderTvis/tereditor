@@ -180,3 +180,9 @@ the run's survivors, fixtures end with their parent or after a hard bound, and a
 - Zig's own HTTP client is reset through some proxies (cloud sessions; curl and .NET work), github.com and deps.files.ghostty.org alike. `RestoreZigDeps(zig)` now restores every package from the pinned mirror, else downloads the upstream URL and has Zig import it (loopback server). `zig-deps.lock` lists all five packages the linux-x64 and WASM builds fetch; its asset `zig-deps-2f15f73764c3` is not published yet (the fallback covers that).
 - `scripts/mise` runs locked (project scope). Cause of the Linux lock noise: Merman is macOS-only but its URL applies to every platform, and a Zig install adds `provenance`. The lock now has Merman's eight platforms; `--mise-lock` fails on an incomplete lock.
 - Checked on Linux: cold-cache linux-x64 VT build via fallback and via the local archive, cold-cache browser build, `--zig-deps`, `--mise-lock`, `--conformance`, format. Not checked: macOS view, Windows, Android, and the archive on those hosts' package sets (they fall back to upstream).
+## 2026-11-29 — Agent effort levels share one drop-down
+
+Settings › Claude Code and Codex (Default effort) and Pi (Thinking level, formerly cards) use one `EffortPicker`
+from Agent.UI: label, full-width list, the level's description under it, then the page's note. omp and ACP have
+no level setting. Gate case `agent-effort-pickers` (also in `--pi`) checks all three pages; with
+`TEREDITOR_CHECKS_KEEP=1` it captures them in light and dark. Not verified: macOS and the running app.
