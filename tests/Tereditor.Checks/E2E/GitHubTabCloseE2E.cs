@@ -80,6 +80,9 @@ internal static class GitHubTabCloseE2E
                 if (id == "issues")
                 {
                     var tab = Controls(app).OfType<Border>().Single(control => control.Name == "GitHubTab");
+                    // The tab's own first load (a message here: the fixture is no Git repository) must land before the lists
+                    // below, or it replaces them.
+                    Until(() => tab.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "GitHubMessage" or "GitHubRows"));
                     var item = new GitHubItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none")
                     { Assignees = [new("ann", avatarUrl)] };
                     var list = new GitHubList(false, "r", "o/r", [item], 1, 0, false);
@@ -109,6 +112,7 @@ internal static class GitHubTabCloseE2E
         Until(() => Controls(app).Any(control => control.Name == "GitHubTab"));
         Settle(400);
         var reopened = Controls(app).OfType<Border>().Single(control => control.Name == "GitHubTab");
+        Until(() => reopened.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "GitHubMessage" or "GitHubRows"));
         ((GitHubTab)reopened).RenderList(new(false, "r", "o/r", [new GitHubItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none") { Assignees = [new("ann", avatarUrl)] }], 1, 0, false));
         Until(() => reopened.GetLogicalDescendants().OfType<Image>().Any(image => ReferenceEquals(image.Source, avatar)));
         Settle(400);
