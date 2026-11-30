@@ -36,6 +36,12 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
     public Task WriteAsync(string account, string repo, string group, string key, string payload, string revision) =>
         Task.Run(() => Write(account, repo, group, key, payload, revision));
 
+    /// <summary>Deletes the saved answers of one kind for one account and repository (a write made them out of date).</summary>
+    public Task ForgetAsync(string account, string repo, string group) => Task.Run(() =>
+    {
+        lock (gate) TryDelete(Path.Combine(directory, Name(account, repo, group)));
+    });
+
     /// <summary>Bytes the cache files take on disk.</summary>
     public Task<long> SizeAsync() => Task.Run(Size);
 

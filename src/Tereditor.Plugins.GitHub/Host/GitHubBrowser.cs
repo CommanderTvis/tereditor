@@ -23,7 +23,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     private readonly ConcurrentDictionary<string, string> revisions = new();
     private readonly ConcurrentDictionary<string, (RepoFacts Facts, long At)> repos = new();
 
-    internal sealed record RepoFacts(string Owner, string Name, string Url, bool Discussions)
+    internal sealed record RepoFacts(string Owner, string Name, string Url, bool Discussions, string? NewIssueBlocked = null)
     {
         public string Slug => Owner + "/" + Name;
     }
@@ -54,7 +54,8 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
             var result = new GitHubList(false, "", repo.Slug, items, data.GetProperty("open").GetProperty("issueCount").GetInt32(),
                 data.GetProperty("closed").GetProperty("issueCount").GetInt32(), list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean())
             {
-                RepoLabels = data.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Object ? Labels(labels) : []
+                RepoLabels = data.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Object ? Labels(labels) : [],
+                NewIssueBlocked = kind == "issue" ? repo.NewIssueBlocked : null
             };
             var revision = Revise(key, JsonSerializer.Serialize(result, GitHubJson.Default.GitHubList));
             return p.Revision == revision ? result with { Unchanged = true, Revision = revision, Items = [] } : result with { Revision = revision };
@@ -134,14 +135,20 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     private async Task<RepoFacts> RepoAsync(string directory, CancellationToken ct)
     {
         if (repos.TryGetValue(directory, out var cached) && Environment.TickCount64 - cached.At < RepoTtl.TotalMilliseconds) return cached.Facts;
-        var result = await run("gh", directory, ["repo", "view", "--json", "owner,name,url,hasDiscussionsEnabled"], Query, GhEnvironment, ct);
+        var result = await run("gh", directory, ["repo", "view", "--json", "owner,name,url,hasDiscussionsEnabled,hasIssuesEnabled,isArchived"], Query, GhEnvironment, ct);
         if (result.ExitCode != 0) throw new IOException(Trim(result.Error, "This folder has no GitHub repository, or gh is not signed in."));
         using var json = JsonDocument.Parse(result.Output);
         var root = json.RootElement;
-        var facts = new RepoFacts(Text(root.GetProperty("owner"), "login"), Text(root, "name"), Text(root, "url"), Bool(root, "hasDiscussionsEnabled"));
+        var facts = new RepoFacts(Text(root.GetProperty("owner"), "login"), Text(root, "name"), Text(root, "url"), Bool(root, "hasDiscussionsEnabled"), NewIssueBlocked(root));
         repos[directory] = (facts, Environment.TickCount64);
         return facts;
     }
+
+    /// <summary>Why a new issue cannot be made here, from what <c>gh repo view</c> says; null when it can or when gh does not say. Only an explicit "off" blocks.</summary>
+    private static string? NewIssueBlocked(JsonElement root) =>
+        Bool(root, "isArchived") ? "This repository is archived. It is read-only, so it cannot take new issues."
+        : root.TryGetProperty("hasIssuesEnabled", out var issues) && issues.ValueKind == JsonValueKind.False ? "Issues are turned off for this repository. Turn them on in the repository settings on GitHub."
+        : null;
 
     private async Task<JsonDocument> GraphQlAsync(string directory, string query, CancellationToken ct, params (string Name, object Value)[] variables)
     {

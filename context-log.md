@@ -343,3 +343,7 @@ last reply. The client keeps a completed reply when its connection ends. `reconn
 waiting and an owed credit are covered only by runs under load (three busy loops, final tip: `--reconnect` 10/10,
 `--tailscale` 5/5).
 The Tailscale check's `BesideAnotherListener` also waited only for Disabled. Not verified: macOS, Windows, browser, Android.
+
+## 2026-11-30 — GitHub: new issues from the Issues tab
+
+The GitHub plugin could not create issues at all (only comments, state changes and pull requests). The Issues list now has New issue, a title and description form with Write and Preview (shared with the comment box), and a host method `createIssue` through `gh api`. Detail titles of issues, pull requests, discussions and runs are selectable. Checked: `--github-browser` (host calls, cache drop, gate, form, double click, Cancel, light and dark pictures). Not checked: a real gh and github.com, macOS and Android builds.

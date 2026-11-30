@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
@@ -48,6 +49,10 @@ internal sealed class GitHubTab : Border
     private int generation;
     private CancellationTokenSource? lifetime;
     private readonly GitHubFreshness freshness;
+    private GitHubNewIssue? form;
+    private bool composing;
+    private GitHubItem? created;
+    private DateTimeOffset createdAt;
 
     internal static bool Handles(string id) => id is Issues or Pulls or Settings || id.StartsWith("issue:", StringComparison.Ordinal) || id.StartsWith("pull:", StringComparison.Ordinal);
 
@@ -74,7 +79,50 @@ internal sealed class GitHubTab : Border
         poll.Tick += (_, _) => Refresh();
         AttachedToVisualTree += (_, _) => { lifetime = new(); Interval(); poll.Start(); Refresh(); };
         DetachedFromVisualTree += (_, _) => { poll.Stop(); lifetime?.Cancel(); generation++; };
-        page.Show(null, Ui.Status("Loading…"));
+        composing = kind == Issues && !standalone && GitHubNewIssue.IsOpen(workspace);
+        if (composing) ShowForm(); else page.Show(null, Ui.Status("Loading…"));
+    }
+
+    /// <summary>Opens the new issue form in this tab. A list or conversation load that is still running is dropped, so it cannot replace the form.</summary>
+    private void OpenForm()
+    {
+        composing = true; generation++;
+        GitHubNewIssue.SetOpen(workspace, true);
+        ShowForm();
+    }
+
+    private void ShowForm()
+    {
+        form ??= new GitHubNewIssue(workspace, linker, (title, body, ct) => Task.Run(async () => await context.RequestAsync(GitHubContract.CreateIssue, new GitHubCreateIssueParams(workspace, title, body), ct).AsTask(), ct), IssueCreated, LeaveForm);
+        (form.Parent as Panel)?.Children.Remove(form);
+        if (form.Parent is ContentControl holder) holder.Content = null;
+        page.Show(null, form);
+        freshness.Url = repoSlug.Length > 0 ? $"https://github.com/{repoSlug}/issues/new" : "";
+    }
+
+    private void LeaveForm()
+    {
+        composing = false; number = null; revision = null; Refresh();
+    }
+
+    /// <summary>GitHub made the issue: the form is done, the new issue opens, and the list shows it at once (search can lag) until a refresh returns it.</summary>
+    internal void IssueCreated(GitHubItem item)
+    {
+        if (!this.IsAttachedToVisualTree()) context?.Notify(PluginNotificationKind.Info, "Issue #" + item.Number + " created", item.Title);
+        created = item; createdAt = DateTimeOffset.UtcNow;
+        form = null; composing = false;
+        number = item.Number; revision = null;
+        Refresh();
+    }
+
+    /// <summary>Adds the issue made from here to a list that does not hold it yet: GitHub's search can lag a moment behind a new issue. Dropped when the list has it or after two minutes.</summary>
+    internal GitHubList WithCreated(GitHubList list)
+    {
+        if (created is not { } item) return list;
+        if (list.Items.Any(i => i.Number == item.Number) || DateTimeOffset.UtcNow - createdAt > TimeSpan.FromMinutes(2)) { created = null; return list; }
+        var query = (queryBox.Text ?? "").Trim();
+        if (kind != Issues || query is not ("" or "is:open") || list.Items.Count >= limit) return list;
+        return list with { Items = [item, .. list.Items], Open = list.Open + 1 };
     }
 
     private bool HandleLink(string url)
@@ -99,6 +147,7 @@ internal sealed class GitHubTab : Border
 
     private void Refresh()
     {
+        if (composing) return;
         Interval();
         var mine = ++generation;
         var token = lifetime?.Token ?? CancellationToken.None;
@@ -130,6 +179,7 @@ internal sealed class GitHubTab : Border
         freshness.Apply(list.Cached);
         if (list.Problem is not null) { Show(Message(list.Problem)); return; }
         if (list.Unchanged) return;
+        list = WithCreated(list);
         repoSlug = list.Repo;
         revision = list.Revision;
         RenderList(list);
@@ -145,12 +195,27 @@ internal sealed class GitHubTab : Border
         title.FontWeight = FontWeight.SemiBold;
         title.Margin = new Thickness(0, 0, 0, 12);
         header.Children.Add(title);
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(0, 0, 0, 12) };
+        var bar = new Grid { ColumnDefinitions = new("Auto,Auto,*,Auto"), Margin = new Thickness(0, 0, 0, 12) };
         // The box outlives every rebuild, so it leaves the page it was on before it joins the new one.
         (queryBox.Parent as Panel)?.Children.Remove(queryBox);
         bar.Children.Add(queryBox);
-        bar.Children.Add(Ui.Button("Search", () => { limit = 25; revision = null; Refresh(); }, GitHubIcons.Search));
+        var search = Ui.Button("Search", () => { limit = 25; revision = null; Refresh(); }, GitHubIcons.Search);
+        search.Margin = new Thickness(12, 0, 0, 0);
+        Grid.SetColumn(search, 1); bar.Children.Add(search);
+        if (kind == Issues && list.NewIssueBlocked is null)
+        {
+            // Where github.com puts it: at the right end of the search row. It shows only where creating can work.
+            var add = Ui.Button("New issue", OpenForm); add.Name = "GitHubNewIssue";
+            add.Background = Open; add.Foreground = Brushes.White; add.BorderBrush = Open;
+            Grid.SetColumn(add, 3); bar.Children.Add(add);
+        }
         header.Children.Add(bar);
+        if (kind == Issues && list.NewIssueBlocked is { } why)
+        {
+            var note = Ui.Text("You cannot create an issue here. " + why, Ui.Muted, 13);
+            note.Name = "GitHubNewIssueWhy"; note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.None; note.Margin = new Thickness(0, 0, 0, 12);
+            header.Children.Add(note);
+        }
         authors = [.. list.Items.Select(item => item.AuthorPerson ?? new(item.Author, "")).DistinctBy(person => person.Login).OrderBy(person => person.Login, StringComparer.CurrentCulture)];
         repoLabels = list.RepoLabels;
         var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };

@@ -51,6 +51,48 @@ public sealed partial class GitHubBrowser
         catch (Exception error) when (IsExpected(error)) { return new(false, WriteProblem(error is IOException ? error.Message : Describe(error), discussion ? "write:discussion" : "repo"), posted); }
     }
 
+    private static readonly TimeSpan CreateTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Makes one issue (<c>gh api -X POST repos/{repo}/issues</c>, title and body as raw fields). Only a click on Create in the UI reaches this.
+    /// On success the saved issue lists and any list request already in flight are dropped, so the next list read is live. A timeout is an
+    /// unknown outcome: the answer says so, because the issue may exist.
+    /// </summary>
+    public async Task<GitHubCreateIssueResult> CreateIssueAsync(string directory, GitHubCreateIssueParams p, CancellationToken ct)
+    {
+        try
+        {
+            if (Offline) return new(false, "GitHub is switched off for this session.");
+            var title = p.Title.Trim();
+            if (title.Length == 0) return new(false, "Write a title first.");
+            var repo = await RepoAsync(directory, ct);
+            if (repo.NewIssueBlocked is { } blocked) return new(false, blocked);
+            var result = await run("gh", directory, ["api", "-X", "POST", $"repos/{repo.Slug}/issues", "-f", "title=" + title, "-f", "body=" + p.Body.TrimEnd()], CreateTimeout, GhEnvironment, ct);
+            if (result.ExitCode != 0) return new(false, WriteProblem(result.Error, "repo"));
+            using var json = JsonDocument.Parse(result.Output);
+            var root = json.RootElement;
+            var item = new GitHubItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", [], 0,
+                Text(root, "created_at"), Text(root, "updated_at"), null, Text(root, "html_url"), "none", "none")
+            { AuthorPerson = Person(root, "user") };
+            await ForgetIssueListsAsync(directory);
+            return new(true, null, item);
+        }
+        catch (TimeoutException) { return new(false, "GitHub did not answer in time. The issue may have been created. Check the Issues list before you try again."); }
+        catch (Exception error) when (IsExpected(error)) { return new(false, WriteProblem(error is IOException ? error.Message : Describe(error), "repo")); }
+    }
+
+    /// <summary>Drops the saved copies of this repository's issue lists and the list requests still running, so the next read goes to GitHub.</summary>
+    private async Task ForgetIssueListsAsync(string directory)
+    {
+        foreach (var key in flights.Keys.Where(k => k.Contains("|list:issues|", StringComparison.Ordinal))) flights.TryRemove(key, out _);
+        if (cache is null) return;
+        try
+        {
+            if (await ScopeAsync(directory, CancellationToken.None) is { } scope) await cache.ForgetAsync(scope.Login, scope.Slug, "list:issues");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+    }
+
     private static string WriteProblem(string error, string scope)
     {
         var text = error.Trim().Length == 0 ? "gh could not post." : error.Trim().Split('\n')[0];

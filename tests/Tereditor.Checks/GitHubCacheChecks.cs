@@ -16,6 +16,7 @@ internal static partial class GitHubBrowserChecks
         public int Lists;
         public int Details;
         public int Started;
+        public int Creates;
 
         public ValueTask<RepoHostToolResult> Run(string tool, string directory, IReadOnlyList<string> args, TimeSpan timeout, IReadOnlyDictionary<string, string?>? environment, CancellationToken ct) =>
             RunAsync(tool, args);
@@ -28,6 +29,7 @@ internal static partial class GitHubBrowserChecks
             if (Failing) return new(1, "", "HTTP 401: bad credentials");
             if (args[0] == "api" && args[1] == "user") return new(0, Login + "\n", "");
             if (args[0] == "repo") return new(0, Repo, "");
+            if (args[0] == "api" && args.Contains("POST") && args.Contains("repos/o/r/issues")) { Creates++; return new(0, CreatedIssue, ""); }
             if (text.Contains("list: search", StringComparison.Ordinal))
             {
                 Lists++;
@@ -152,6 +154,16 @@ internal static partial class GitHubBrowserChecks
         for (var i = 0; i < 6; i++) { now = now.AddMinutes(1); await capped.WriteAsync("ann", "o/r", "g" + i, "k", big, "r"); }
         Require(await capped.SizeAsync() <= 6000 + 400, "The total size stays under the cap: " + await capped.SizeAsync());
         Require(await capped.ReadAsync("ann", "o/r", "g0", "k") is null && await capped.ReadAsync("ann", "o/r", "g5", "k") is not null, "The oldest entries are evicted first");
+
+        // A new issue makes the saved issue lists out of date: the next list read is live, not the saved copy (and not a list call that was already running).
+        var created = new Gh();
+        var createBrowser = Browser(created, new GitHubCache(Cache("create"), () => true));
+        var beforeCreate = await createBrowser.ListAsync(project, ListOf(), default);
+        Require(beforeCreate.Items.Count == 1 && created.Lists == 1, "The list is read and saved before the issue is made");
+        created.Extra = ExtraItem;
+        Require((await createBrowser.CreateIssueAsync(project, new("w", "Fix it", ""), default)).Ok && created.Creates == 1, "The issue is made");
+        var afterCreate = await Within(createBrowser.ListAsync(project, ListOf(), default), "The list after a new issue is live");
+        Require(afterCreate.Cached is null && afterCreate.Items.Count == 2 && created.Lists == 2, "After a new issue the list is read from GitHub, not the saved copy: " + afterCreate.Cached + " " + afterCreate.Items.Count);
 
         // Owner-only permissions on Unix.
         if (!OperatingSystem.IsWindows())

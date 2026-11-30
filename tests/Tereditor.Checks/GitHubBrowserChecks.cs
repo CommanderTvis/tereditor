@@ -18,6 +18,10 @@ internal static partial class GitHubBrowserChecks
 {
     private const string Repo = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":true}""";
 
+    private const string RepoIssuesOff = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":false,"hasIssuesEnabled":false,"isArchived":false}""";
+    private const string RepoArchived = """{"owner":{"login":"o"},"name":"r","url":"https://github.com/o/r","hasDiscussionsEnabled":false,"hasIssuesEnabled":true,"isArchived":true}""";
+    private const string CreatedIssue = """{"number":12,"title":"Fix it","state":"open","html_url":"https://github.com/o/r/issues/12","created_at":"2026-11-05T10:00:00Z","updated_at":"2026-11-05T10:00:00Z","user":{"login":"me","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"}}""";
+
     private const string Item = """
         {"__typename":"PullRequest","number":7,"title":"Add b","state":"MERGED","url":"https://github.com/o/r/pull/7","createdAt":"2026-11-01T10:00:00Z","updatedAt":"2026-11-02T10:00:00Z","closedAt":"2026-11-02T10:00:00Z",
          "author":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48","name":"Ann Lee"},"labels":{"nodes":[{"name":"bug","color":"d73a4a"}]},"comments":{"totalCount":3},"isDraft":false,"reviewDecision":"APPROVED",
@@ -113,6 +117,7 @@ internal static partial class GitHubBrowserChecks
         ReactivatedTabKeepsItsView();
         OpenInBrowserLinks();
         SelectableTitles();
+        NewIssueUi();
         GitHubActionsChecks.Run();
     }
 
@@ -146,6 +151,37 @@ internal static partial class GitHubBrowserChecks
         Title(new GitHubRunTab(null, "w", "run:9"), "GitHubRunTitle");
         Title(new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(new GitHubView(false, "r", "T", "S", "none", [], [], [], false))), "GitHubActionsTitle");
         Console.WriteLine("PASS every GitHub detail header's title can be selected and copied");
+    }
+
+    /// <summary>Creating an issue through the host, with the fake gh: the exact gh call, refusals before any call, GitHub's reason, an unknown outcome and the New issue gate on the list.</summary>
+    private static async Task CreateIssueHost(GitHubBrowser browser, List<string> calls, Action<bool> fails, Action<bool> slow)
+    {
+        int Posts() => calls.Count(call => call.StartsWith("api -X POST repos/o/r/issues ", StringComparison.Ordinal));
+        var made = await browser.CreateIssueAsync("/w", new("w", "  Fix it  ", "Steps\n"), default);
+        Require(made is { Ok: true, Item: { Number: 12, Title: "Fix it", State: "open", Author: "me", Url: "https://github.com/o/r/issues/12" } } && made.Item.AuthorPerson?.Login == "me", "An issue is made through gh api and comes back as a list row");
+        Require(calls.Last() == "api -X POST repos/o/r/issues -f title=Fix it -f body=Steps", "The call sends the trimmed title and the description as raw fields, never magic ones: " + calls.Last());
+        var before = Posts();
+        var noTitle = await browser.CreateIssueAsync("/w", new("w", "   ", "Body"), default);
+        Require(!noTitle.Ok && noTitle.Problem == "Write a title first." && Posts() == before, "An empty title is refused before any call");
+        var only = await browser.CreateIssueAsync("/w", new("w", "Only a title", ""), default);
+        Require(only.Ok && calls.Last().EndsWith("-f body=", StringComparison.Ordinal), "A description may be empty");
+        before = Posts();
+        var off = await browser.ListAsync("/off", new("w", "issues", "is:open"), default);
+        Require(off.NewIssueBlocked is { } offWhy && offWhy.Contains("turned off", StringComparison.Ordinal), "A repository with issues off says so on the issue list: " + off.NewIssueBlocked);
+        var archived = await browser.ListAsync("/archived", new("w", "issues", "is:open"), default);
+        Require(archived.NewIssueBlocked is { } archivedWhy && archivedWhy.Contains("archived", StringComparison.Ordinal), "An archived repository says so on the issue list: " + archived.NewIssueBlocked);
+        Require((await browser.ListAsync("/off", new("w", "pulls", "is:open"), default)).NewIssueBlocked is null, "The pull request list has no new issue note");
+        Require((await browser.ListAsync("/w", new("w", "issues", "is:open"), default)).NewIssueBlocked is null, "A repository that can take issues, or a gh that does not say, shows the button");
+        var refused = await browser.CreateIssueAsync("/off", new("w", "Fix it", ""), default);
+        Require(!refused.Ok && refused.Problem!.Contains("turned off", StringComparison.Ordinal) && Posts() == before, "Creating where issues are off is refused before any call");
+        fails(true);
+        var rejected = await browser.CreateIssueAsync("/w", new("w", "Fix it", "Body"), default);
+        Require(!rejected.Ok && rejected.Item is null && rejected.Problem == "gh: Validation Failed (HTTP 422)", "GitHub's reason comes back: " + rejected.Problem);
+        fails(false);
+        slow(true);
+        var late = await browser.CreateIssueAsync("/w", new("w", "Fix it", "Body"), default);
+        Require(!late.Ok && late.Problem!.Contains("may have been created", StringComparison.Ordinal), "A timeout says the issue may exist");
+        slow(false);
     }
 
     private static Window Show(Control content, double width = 800, double height = 600)
@@ -296,13 +332,15 @@ internal static partial class GitHubBrowserChecks
         var detailCalls = 0;
         var timelineFails = false;
         var posting = false;
+        var createFails = false;
+        var createSlow = false;
         var jobDone = false;
         var browser = new GitHubBrowser((tool, directory, args, timeout, environment, ct) =>
         {
             calls.Add(string.Join(' ', args));
             var text = string.Join('\n', args);
             if (failing) return ValueTask.FromResult(new RepoHostToolResult(1, "", "HTTP 401: bad credentials"));
-            if (args[0] == "repo") return ValueTask.FromResult(new RepoHostToolResult(0, Repo, ""));
+            if (args[0] == "repo") return ValueTask.FromResult(new RepoHostToolResult(0, directory == "/off" ? RepoIssuesOff : directory == "/archived" ? RepoArchived : Repo, ""));
             if (text.Contains("list: search", StringComparison.Ordinal)) return ValueTask.FromResult(new RepoHostToolResult(0, ListJson(), ""));
             if (text.Contains("issueOrPullRequest", StringComparison.Ordinal))
             {
@@ -325,6 +363,11 @@ internal static partial class GitHubBrowserChecks
                 return ValueTask.FromResult(Ok("""[{"tag_name":"v2","name":"Two","draft":false,"prerelease":false,"published_at":"2026-11-01T10:00:00Z","author":{"login":"ann","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"body":"## Notes","html_url":"https://github.com/o/r/releases/tag/v2","assets":[{"name":"a.zip","size":2097152}]}]"""));
             if (args[0] == "api" && args[1].StartsWith("orgs/o/packages", StringComparison.Ordinal))
                 return ValueTask.FromResult(new RepoHostToolResult(1, "", "gh: You need at least read:packages scope to list packages. (HTTP 403)"));
+            if (args[0] == "api" && args.Contains("repos/o/r/issues") && args.Contains("POST"))
+            {
+                if (createSlow) throw new TimeoutException();
+                return ValueTask.FromResult(createFails ? new RepoHostToolResult(1, "{\"message\":\"Validation Failed\"}", "gh: Validation Failed (HTTP 422)\nTitle is too long") : Ok(CreatedIssue));
+            }
             if (args[0] == "api" && args.Contains("repos/o/r/issues/7/comments"))
                 return ValueTask.FromResult(posting ? new RepoHostToolResult(1, "", "gh: Resource not accessible by personal access token (HTTP 403)") : Ok("""{"id":555,"user":{"login":"me","avatar_url":"https://avatars.githubusercontent.com/u/1?s=48"},"created_at":"2026-11-02T10:00:00Z","body":"Thanks"}"""));
             if (args[0] == "api" && args.Contains("repos/o/r/issues/7") && args.Contains("PATCH")) return ValueTask.FromResult(Ok("""{"state":"closed"}"""));
@@ -425,6 +468,7 @@ internal static partial class GitHubBrowserChecks
         posting = false;
         var reply = await browser.PostAsync("/w", new("w", "discussions", 3, "comment", "Hi"), default);
         Require(reply.Ok && reply.Event is { Id: "901" }, "A discussion comment goes through the GraphQL mutation");
+        await CreateIssueHost(browser, calls, v => createFails = v, v => createSlow = v);
         var timeline = new GitHubEvent[] { new("comment", "me", "t", "Thanks", "") { Id = "555" } };
         Require(GitHubPending.Remaining([ok.Event!], timeline).Count == 0 && GitHubPending.Remaining([ok.Event!], []).Count == 1, "A posted comment is shown until the poll returns it, then once");
         GitHubDrafts.Set("w|pulls|7", "half a thought");
