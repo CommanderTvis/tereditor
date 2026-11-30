@@ -9,7 +9,8 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.GitHub.UI;
 
 /// <summary>
-/// The comment box at the end of a conversation, in GitHub's layout: Write and Preview tabs, Comment, and Close or Reopen. Nothing is
+/// The comment box at the end of a conversation, in GitHub's layout: the signed-in account's picture by "Add a comment", Write and
+/// Preview tabs, Comment, and Close or Reopen. Nothing is
 /// sent except by a click (or Ctrl/Cmd+Enter) on a button here. The draft lives in <see cref="GitHubDrafts"/>, so a refresh that
 /// rebuilds the view keeps what was typed.
 /// </summary>
@@ -27,6 +28,8 @@ internal sealed class GitHubComposer : Border
     private readonly Button write, view, comment;
     private readonly Button? state;
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 12);
+    private readonly StackPanel heading = new() { Name = "GitHubViewer", Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
+    private GitHubPerson? viewer;
     private bool posting;
     private string current = "open";
 
@@ -44,7 +47,7 @@ internal sealed class GitHubComposer : Border
         if (canChangeState) { state = Ui.Button("Close", () => _ = SubmitAsync(current == "open" ? "close" : "reopen")); state.Name = "GitHubState"; buttons.Children.Add(state); }
         buttons.Children.Add(comment);
         var body = new StackPanel { Name = "GitHubComposerBody", Spacing = 8 };
-        body.Children.Add(tabs); body.Children.Add(box); body.Children.Add(preview); body.Children.Add(status); body.Children.Add(buttons);
+        body.Children.Add(heading); body.Children.Add(tabs); body.Children.Add(box); body.Children.Add(preview); body.Children.Add(status); body.Children.Add(buttons);
         Child = body;
         Padding = new Thickness(Inset); Margin = new Thickness(0, 8, 0, 0);
         BorderBrush = Ui.BorderBrush; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(6); ClipToBounds = true;
@@ -64,6 +67,20 @@ internal sealed class GitHubComposer : Border
     {
         current = value;
         Update();
+    }
+
+    /// <summary>Shows who will comment; without a signed-in account the box has no heading at all.</summary>
+    public void SetViewer(GitHubPerson? person, Func<string, Task<byte[]?>>? avatars)
+    {
+        if (person == viewer) return;
+        viewer = person;
+        heading.Children.Clear();
+        heading.IsVisible = person is not null;
+        if (person is null) return;
+        heading.Children.Add(GitHubAvatars.Avatar(person, avatars, 24));
+        var title = Ui.Text("Add a comment", Ui.TextBrush, 14);
+        title.FontWeight = FontWeight.SemiBold;
+        heading.Children.Add(title);
     }
 
     private void Show(bool previewing)

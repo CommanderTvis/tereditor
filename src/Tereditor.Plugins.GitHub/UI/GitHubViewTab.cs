@@ -93,7 +93,7 @@ internal sealed class GitHubViewTab : Border
         if (mine != generation || token.IsCancellationRequested) return;
         freshness.Apply(view.Cached);
         if (view.Problem is not null) { page.Show(null, Message(view.Problem)); return; }
-        if (view.Unchanged) return;
+        if (view.Unchanged) { composer?.SetViewer(GitHubTab.Viewer(shown?.Viewer, view.Cached), AvatarSource); return; }
         revision = view.Revision;
         shown = view;
         repoSlug = RepoFrom(view);
@@ -169,6 +169,7 @@ internal sealed class GitHubViewTab : Border
                 composerKey = number;
             }
             composer.Detach();
+            composer.SetViewer(GitHubTab.Viewer(view.Viewer, view.Cached), AvatarSource);
             root.Children.Add(composer);
         }
         if (view.HasMore)

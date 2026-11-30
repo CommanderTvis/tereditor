@@ -113,6 +113,9 @@ public sealed record GitHubView(bool Unchanged, string Revision, string Title, s
 
     /// <summary>Who triggered the run (one run's page only).</summary>
     public GitHubPerson? Actor { get; set; }
+
+    /// <summary>The signed-in account, shown by the comment box (one discussion's page only).</summary>
+    public GitHubPerson? Viewer { get; set; }
 }
 
 public sealed record GitHubContributorsParams(string WorkspaceId, string? Revision = null);
@@ -209,6 +212,9 @@ public sealed record GitHubDetail(bool Unchanged, string Revision, string Repo, 
     public string? TimelineProblem { get; init; }
     /// <summary>The author's avatar address.</summary>
     public string AuthorAvatarUrl { get; set; } = "";
+
+    /// <summary>The signed-in account, shown by the comment box.</summary>
+    public GitHubPerson? Viewer { get; set; }
 
     /// <summary>The assignees with their avatars (the same people as Assignees).</summary>
     public IReadOnlyList<GitHubPerson> People { get; set; } = [];

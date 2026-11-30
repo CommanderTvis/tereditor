@@ -269,7 +269,7 @@ internal sealed class GitHubTab : Border
         if (detail is null) return;
         freshness.Apply(detail.Cached);
         if (detail.Problem is not null) { Show(Message(detail.Problem, back: !standalone)); return; }
-        if (detail.Unchanged) return;
+        if (detail.Unchanged) { composer?.SetViewer(Viewer(shown?.Viewer, detail.Cached), AvatarSource); return; }
         revision = detail.Revision;
         repoSlug = detail.Repo;
         shown = detail;
@@ -335,12 +335,16 @@ internal sealed class GitHubTab : Border
         }
         composer.Detach();
         composer.SetState(detail.State);
+        composer.SetViewer(Viewer(detail.Viewer, detail.Cached), AvatarSource);
         root.Children.Add(composer);
         Show(root);
         Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
     }
 
     private int composerNumber;
+
+    /// <summary>The account the comment box shows: none while gh cannot answer, since it may be signed out.</summary>
+    internal static GitHubPerson? Viewer(GitHubPerson? viewer, GitHubCacheNote? cached) => cached?.Reason is null ? viewer : null;
 
     private void Posted(GitHubEvent? posted, string? state)
     {

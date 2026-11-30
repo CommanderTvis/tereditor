@@ -29,7 +29,7 @@ internal static partial class GitHubBrowserChecks
     private static string DetailJson(bool more, string comment) => DetailTemplate.Replace("@MORE@", more ? "true" : "false").Replace("@COMMENT@", comment);
 
     private const string DetailTemplate = """
-        {"data":{"repository":{"issueOrPullRequest":{"__typename":"PullRequest","number":7,"title":"Add b","state":"OPEN","url":"https://github.com/o/r/pull/7","createdAt":"2026-11-01T10:00:00Z",
+        {"data":{"viewer":{"login":"me","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"repository":{"issueOrPullRequest":{"__typename":"PullRequest","number":7,"title":"Add b","state":"OPEN","url":"https://github.com/o/r/pull/7","createdAt":"2026-11-01T10:00:00Z",
          "author":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"labels":{"nodes":[]},"comments":{"totalCount":1},"body":"Body text","assignees":{"nodes":[{"login":"bob"}]},"milestone":null,
          "baseRefName":"main","headRefName":"feature","additions":5,"deletions":2,"changedFiles":1,"mergeStateStatus":"BLOCKED","isDraft":true,"reviewDecision":"REVIEW_REQUIRED",
          "commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE","contexts":{"nodes":[{"__typename":"CheckRun","name":"build","conclusion":"FAILURE","status":"COMPLETED"},{"__typename":"StatusContext","context":"ci","state":"SUCCESS"}]}}}}]},
@@ -304,7 +304,7 @@ internal static partial class GitHubBrowserChecks
             if (text.Contains("discussions(first", StringComparison.Ordinal))
                 return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussions":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"number":3,"title":"How?","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"category":{"name":"Q&A","emoji":":pray:"},"comments":{"totalCount":2},"answer":{"id":"A"},"closed":false,"upvoteCount":1}]}}}}"""));
             if (text.Contains("discussion(number", StringComparison.Ordinal))
-                return ValueTask.FromResult(Ok("""{"data":{"repository":{"discussion":{"number":3,"title":"How?","body":"Q","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"category":{"name":"Q&A","emoji":":pray:"},"closed":false,"answer":{"id":"A"},"comments":{"nodes":[{"id":"A","author":{"login":"ann"},"createdAt":"2026-11-01T11:00:00Z","body":"Like this","replies":{"nodes":[{"author":{"login":"bob"},"createdAt":"2026-11-01T12:00:00Z","body":"Thanks"}]}}]}}}}}"""));
+                return ValueTask.FromResult(Ok("""{"data":{"viewer":{"login":"me","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"repository":{"discussion":{"number":3,"title":"How?","body":"Q","url":"u","createdAt":"2026-11-01T10:00:00Z","author":{"login":"bob","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"category":{"name":"Q&A","emoji":":pray:"},"closed":false,"answer":{"id":"A"},"comments":{"nodes":[{"id":"A","author":{"login":"ann"},"createdAt":"2026-11-01T11:00:00Z","body":"Like this","replies":{"nodes":[{"author":{"login":"bob"},"createdAt":"2026-11-01T12:00:00Z","body":"Thanks"}]}}]}}}}}"""));
             if (text.Contains("deployments(first", StringComparison.Ordinal))
                 return ValueTask.FromResult(Ok("""{"data":{"repository":{"deployments":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{"id":"D1","environment":"production","ref":{"name":"main"},"commit":{"abbreviatedOid":"abc1234"},"creator":{"login":"ann","avatarUrl":"https://avatars.githubusercontent.com/u/1?s=48"},"createdAt":"2026-11-01T10:00:00Z","latestStatus":{"state":"SUCCESS"}}]}}}}"""));
             return ValueTask.FromResult(new RepoHostToolResult(1, "", "unexpected"));
@@ -376,6 +376,7 @@ internal static partial class GitHubBrowserChecks
         Require(releases.Cards[0] is { Badge: "Latest", Title: "Two" } && releases.Cards[0].Body.Contains("a.zip (2.0 MB)", StringComparison.Ordinal), "A release is a card with its notes and assets");
         var deployments = await browser.ViewAsync("/w", new("w", "deployments", "", []), default);
         Require(deployments.Rows[0] is { Title: "production", State: "success" }, "A deployment shows its environment and latest status");
+        Require(detail.Viewer == new GitHubPerson("me", face) && discussion.Viewer == new GitHubPerson("me", face), "A conversation and a discussion know who is signed in, for the comment box");
         Require(discussion.Cards[0].AvatarUrl == face && releases.Cards[0].AvatarUrl == face && deployments.Rows[0].Person == new GitHubPerson("ann", face), "Discussion posts, releases and deployments carry their person's picture");
         var packages = await browser.ViewAsync("/w", new("w", "packages", "", []), default);
         Require(packages.Problem is not null && packages.Problem.Contains("read:packages", StringComparison.Ordinal), "A missing packages scope is reported, not guessed");

@@ -234,6 +234,18 @@ internal static partial class GitHubBrowserChecks
             "Every circle holds its place before its picture arrives");
         window.Close();
 
+        var composer = new GitHubComposer("viewer-check", false, (_, _) => Task.FromResult(new GitHubPostResult(true, null)), (_, _) => { }, null);
+        window = Show(composer);
+        var heading = (StackPanel)Named(composer, "GitHubViewer")!;
+        Require(!heading.IsVisible && heading.Children.Count == 0, "With nobody signed in the comment box shows no picture");
+        composer.SetViewer(Person("me"), Source);
+        Frame(window);
+        Require(heading.IsVisible && Circles(composer, "me") == 1 && Named(composer, "GitHubAvatarme")!.Bounds is { Width: 24, Height: 24 }, "The comment box shows the signed-in account's picture");
+        Require(Math.Abs(heading.TranslatePoint(new Point(0, 0), composer)!.Value.X - Named(composer, "GitHubWriteTab")!.TranslatePoint(new Point(0, 0), composer)!.Value.X) < 0.5, "The picture shares the box's inset");
+        composer.SetViewer(GitHubTab.Viewer(Person("me"), new(false, at, "HTTP 401: bad credentials")), Source);
+        Require(!heading.IsVisible && Circles(composer, "me") == 0, "When gh cannot answer the picture goes");
+        window.Close();
+
         var discussions = new GitHubViewTab(null!, "w", "discussions") { AvatarSource = Source };
         discussions.Render(new(false, "r", "Discussions", "", "none", [new("3", "How?", "open", "#3 opened by dis", [], "", "https://github.com/o/r/discussions/3", at) { Person = Person("dis") }],
             [new("Notes", "rel", at, "released this", "Body") { AvatarUrl = Face("rel") }], [], false));
@@ -263,7 +275,7 @@ internal static partial class GitHubBrowserChecks
         Require(card.Bounds is { Width: 40, Height: 40 }, "A contributor's card uses the same circle, larger");
         window.Close();
 
-        foreach (var login in new[] { "ann", "com", "dis", "act", "trig", "con" })
+        foreach (var login in new[] { "ann", "com", "dis", "me", "act", "trig", "con" })
             Require(SpinWait.SpinUntil(() => { lock (asked) return asked.Contains(Face(login)); }, TimeSpan.FromSeconds(10)), "The picture of " + login + " is asked of the host");
         GitHubAvatars.Reset();
         Console.WriteLine("PASS GitHub avatars show everywhere a person is named, through one circle and the host");

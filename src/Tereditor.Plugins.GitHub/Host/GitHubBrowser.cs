@@ -100,7 +100,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                     Text(head, "createdAt"), Text(head, "url"), Text(head, "body"), Labels(head), Names(head, "assignees", "login"),
                     head.TryGetProperty("milestone", out var milestone) && milestone.ValueKind == JsonValueKind.Object ? Text(milestone, "title") : null,
                     [.. nodes.Select(Event).OfType<GitHubEvent>()], truncated, pull ? Pull(head) : null)
-                { TimelineProblem = timelineProblem, People = People(head), AuthorAvatarUrl = AvatarOf(head, "author") };
+                { TimelineProblem = timelineProblem, People = People(head), AuthorAvatarUrl = AvatarOf(head, "author"), Viewer = Person(first.RootElement.GetProperty("data"), "viewer") };
                 var revision = Revise($"detail|{repo.Slug}|{p.Number}", JsonSerializer.Serialize(detail, GitHubJson.Default.GitHubDetail));
                 return p.Revision == revision ? detail with { Unchanged = true, Revision = revision, Body = "", Timeline = [] } : detail with { Revision = revision };
             }
@@ -400,7 +400,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     internal const string PullTimelineQuery = "query($owner: String!, $name: String!, $number: Int!, $after: String) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { __typename "
         + "... on PullRequest { " + TimelineHead + SharedEvents + PullEvents + "} } } } } }";
 
-    private const string HeadQuery = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { __typename "
+    private const string HeadQuery = "query($owner: String!, $name: String!, $number: Int!) { viewer { login avatarUrl(size: 48) } repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { __typename "
         + "... on Issue { " + Common + " body milestone { title } } "
         + "... on PullRequest { " + Common + " " + PullList + " body milestone { title } baseRefName headRefName additions deletions changedFiles mergeStateStatus "
         + "commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 50) { nodes { __typename ... on CheckRun { name conclusion status } ... on StatusContext { context state } } } } } } } } } } }";

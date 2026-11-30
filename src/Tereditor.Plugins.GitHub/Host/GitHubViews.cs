@@ -188,7 +188,7 @@ public sealed partial class GitHubBrowser
     private async Task<GitHubView> DiscussionAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
     {
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number)) return Problem("Not a discussion number: " + id);
-        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { discussion(number: $number) { number title body url createdAt author { login avatarUrl(size: 48) } category { name emoji } closed answer { id } "
+        using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { viewer { login avatarUrl(size: 48) } repository(owner: $owner, name: $name) { discussion(number: $number) { number title body url createdAt author { login avatarUrl(size: 48) } category { name emoji } closed answer { id } "
             + "comments(first: 50) { nodes { id databaseId author { login avatarUrl(size: 48) } createdAt body replies(first: 30) { nodes { author { login avatarUrl(size: 48) } createdAt body } } } } } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("number", number));
         var d = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("discussion");
         if (d.ValueKind != JsonValueKind.Object) return Problem("That discussion does not exist.");
@@ -199,7 +199,8 @@ public sealed partial class GitHubBrowser
             cards.Add(new("", Author(comment), Text(comment, "createdAt"), "", Text(comment, "body"), Text(comment, "id") == answerId ? "Answer" : "") { Id = comment.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", AvatarUrl = AvatarOf(comment, "author") });
             foreach (var reply in comment.GetProperty("replies").GetProperty("nodes").EnumerateArray()) cards.Add(new("", Author(reply), Text(reply, "createdAt"), "replied", Text(reply, "body")) { AvatarUrl = AvatarOf(reply, "author") });
         }
-        return new(false, "", Text(d, "title") + " #" + number, $"{Author(d)} started this discussion in {Text(d.GetProperty("category"), "emoji")} {Text(d.GetProperty("category"), "name")}", answerId.Length > 0 ? "answered" : Bool(d, "closed") ? "closed" : "open", [], cards, [], false, Text(d, "url"));
+        return new(false, "", Text(d, "title") + " #" + number, $"{Author(d)} started this discussion in {Text(d.GetProperty("category"), "emoji")} {Text(d.GetProperty("category"), "name")}", answerId.Length > 0 ? "answered" : Bool(d, "closed") ? "closed" : "open", [], cards, [], false, Text(d, "url"))
+        { Viewer = Person(json.RootElement.GetProperty("data"), "viewer") };
     }
 
     private async Task<GitHubView> ReleasesAsync(string directory, RepoFacts repo, int limit, CancellationToken ct)
