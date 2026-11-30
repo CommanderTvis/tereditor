@@ -278,6 +278,17 @@ internal static class StateChecks
         var localShake = await local.GetHandshakeAsync();
         var remoteShake = await remote.GetHandshakeAsync();
         Require(localShake == remoteShake && localShake.ProtocolVersion == HostProtocol.Current, "Local and remote handshakes must match.");
+        // Every feature version is one this host speaks, so a client never waits for a feature the host announces it lacks.
+        var ahead = typeof(HostProtocol).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(field => field.IsLiteral && field.FieldType == typeof(int) && (int)field.GetRawConstantValue()! > HostProtocol.Current).Select(field => field.Name).ToArray();
+        Require(ahead.Length == 0, "The protocol version is below these features: " + string.Join(", ", ahead));
+        // Layout presets left the shared state (protocol 28): an older client's preset changes are refused.
+        foreach (var retired in new[] { "preset-save", "preset-rename", "preset-delete" })
+        {
+            try { await local.ChangeAsync([new HostStateChange(retired, "Wide", "{}")]); }
+            catch (ArgumentException) { continue; }
+            throw new InvalidOperationException($"The host accepted the retired {retired} change.");
+        }
         var hosted = (HostStateStore)server.Services.GetRequiredService<IHostStateService>();
         var asking = hosted.RequestEmigrationAsync(new("emigrate-check", new(project, "terminal:agent"), other, "Asked for a new workspace"), CancellationToken.None);
         Require((await remote.GetStateAsync()).PendingEmigrations.SingleOrDefault() == new TerminalEmigrationRequest("emigrate-check", new(project, "terminal:agent"), other, "Asked for a new workspace"),
