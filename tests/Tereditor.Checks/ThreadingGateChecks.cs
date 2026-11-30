@@ -38,7 +38,7 @@ internal static class ThreadingGateChecks
             Broken(probe, compilation, entries);
             Console.WriteLine("PASS threading gates: a build fails on every banned wait, an unscheduled continuation, async void outside event handlers and an allowlist without a reason");
             Lowered(probe);
-            Console.WriteLine("PASS threading gates stay on: NoWarn, an .editorconfig line, a misspelled banned entry and a build without its analyzers each fail");
+            Console.WriteLine("PASS threading gates stay on: NoWarn, an .editorconfig line, a stronger global config, a misspelled banned entry, a build without its analyzers and a dropped analyzer reference each fail");
         }
         finally { Directory.Delete(probe, true); }
     }
@@ -113,19 +113,28 @@ internal static class ThreadingGateChecks
     {
         var project = Project(probe, "Lowered", """
             <PropertyGroup><NoWarn>$(NoWarn);RS0030</NoWarn></PropertyGroup>
+            <ItemGroup><EditorConfigFiles Include="lower.globalconfig" /></ItemGroup>
             <ItemGroup><AdditionalFiles Include="typo/BannedSymbols.Threading.txt" /></ItemGroup>
+            <Target Name="DropBannedApi" BeforeTargets="RequireThreadingGates" Condition="'$(DropBannedApi)' == 'true'">
+              <ItemGroup><Analyzer Remove="@(Analyzer)" Condition="'%(Filename)' == 'Microsoft.CodeAnalysis.BannedApiAnalyzers'" /></ItemGroup>
+            </Target>
             """, "internal static class Empty;");
         var directory = Path.GetDirectoryName(project)!;
         File.WriteAllText(Path.Combine(directory, ".editorconfig"), "[*.cs]\ndotnet_diagnostic.CA2008.severity = none\n");
+        File.WriteAllText(Path.Combine(directory, "lower.globalconfig"), "is_global = true\nglobal_level = 100\ndotnet_diagnostic.TDT001.severity = warning\n");
         Directory.CreateDirectory(Path.Combine(directory, "typo"));
         File.WriteAllText(Path.Combine(directory, "typo", "BannedSymbols.Threading.txt"), "M:System.Threading.Thread.Slep(System.Int32)\n");
         var (exit, output) = Build(probe, project);
-        foreach (var message in new[] { "error TDT003: Threading gate: RS0030 is set to Suppress", "error TDT003: Threading gate: CA2008 is set to Suppress for ", "error TDT004: No symbol is named M:System.Threading.Thread.Slep(System.Int32)" })
+        foreach (var message in new[] { "error TDT003: Threading gate: RS0030 is set to Suppress", "error TDT003: Threading gate: TDT001 is not an error in Threading.globalconfig", "error TDT003: Threading gate: CA2008 is set to Suppress for ", "error TDT004: No symbol is named M:System.Threading.Thread.Slep(System.Int32)" })
             Require(exit != 0 && output.Contains(message, StringComparison.Ordinal), "Expected `" + message + "`:\n" + output);
-        foreach (var off in new[] { "-p:RunAnalyzers=false", "-p:EnableNETAnalyzers=false" })
+        foreach (var (off, message) in new[]
+        {
+            ("-p:RunAnalyzers=false", "must run its analyzers"), ("-p:RunAnalyzersDuringBuild=false", "must run its analyzers"),
+            ("-p:EnableNETAnalyzers=false", "must run its analyzers"), ("-p:DropBannedApi=true", "compiles without Microsoft.CodeAnalysis.BannedApiAnalyzers,"),
+        })
         {
             (exit, output) = Build(probe, project, off);
-            Require(exit != 0 && output.Contains("must run its analyzers", StringComparison.Ordinal), "A build with " + off + " succeeded:\n" + output);
+            Require(exit != 0 && output.Contains(message, StringComparison.Ordinal), "A build with " + off + " did not fail with `" + message + "`:\n" + output);
         }
     }
 

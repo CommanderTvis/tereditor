@@ -20,5 +20,11 @@
   <Target Name="RequireThreadingGates" BeforeTargets="CoreCompile" Condition="'$(TereditorThreadingGates)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <Error Condition="'$(RunAnalyzers)' == 'false' or '$(RunAnalyzersDuringBuild)' == 'false' or '$(EnableNETAnalyzers)' != 'true'"
            Text="$(MSBuildProjectName) must run its analyzers: they are the threading gates (src/Tereditor.Analyzers/SPEC.md)." />
+    <!-- A dropped reference would otherwise leave the severities in place and nothing to report. -->
+    <ItemGroup>
+      <_TereditorMissingGate Include="Microsoft.CodeAnalysis.BannedApiAnalyzers;Microsoft.CodeAnalysis.NetAnalyzers;Tereditor.Analyzers" Exclude="@(Analyzer->'%(Filename)')" />
+    </ItemGroup>
+    <Error Condition="'@(_TereditorMissingGate)' != ''"
+           Text="$(MSBuildProjectName) compiles without @(_TereditorMissingGate, ', '), which carries a threading gate (src/Tereditor.Analyzers/SPEC.md)." />
   </Target>
 </Project>
