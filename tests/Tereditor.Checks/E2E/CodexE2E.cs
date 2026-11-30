@@ -898,6 +898,9 @@ internal static class CodexE2E
 
         terminal.Run($"stty raw -echo; {Self()} --fake-codex-input; stty sane");
         E2eWorkspace.Until(() => ScreenOf(terminal).Contains("codex command input ready", StringComparison.Ordinal));
+        // The PostToolUse above left Codex working, which disables the chip; the fixture reports its own session (idle)
+        // only after it prints, so a click must wait for that report.
+        E2eWorkspace.Until(() => Chip().IsEnabled);
         var chip = Chip();
         Require(chip.ContextMenu is null, "the chip has no menu: Codex's own picker does the choosing");
         codex.App.Click(chip);
