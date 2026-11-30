@@ -33,7 +33,10 @@ internal static partial class TerminalHostChecks
         Directory.CreateDirectory(startup);
         var previous = Environment.GetEnvironmentVariable("ZDOTDIR");
         var logname = Environment.GetEnvironmentVariable("LOGNAME");
+        var home = Environment.GetEnvironmentVariable("HOME");
         Environment.SetEnvironmentVariable("ZDOTDIR", startup);
+        // bash reads its startup files from HOME: a .bashrc that titles every prompt would replace the titles checked here.
+        Environment.SetEnvironmentVariable("HOME", startup);
         // Without LOGNAME a login shell would ask getlogin(), which can read a stale utmpx record.
         Environment.SetEnvironmentVariable("LOGNAME", null);
         try
@@ -45,6 +48,7 @@ internal static partial class TerminalHostChecks
         {
             Environment.SetEnvironmentVariable("ZDOTDIR", previous);
             Environment.SetEnvironmentVariable("LOGNAME", logname);
+            Environment.SetEnvironmentVariable("HOME", home);
         }
     }
 
