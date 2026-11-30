@@ -23,20 +23,23 @@ internal sealed record TerminalMemoryLimits(bool Enabled, int PerTerminalMb, int
 
     /// <summary>
     /// The automatic per-terminal limit as Settings shows it: "8 GB (a third of 24 GB)", and when a bound applies, "4 GB, the minimum (a third of
-    /// 8 GB is only 2.7 GB)" or "32 GB, the maximum (a third of 128 GB would be 42.7 GB)". Null while physical memory is unknown (0), never a guess.
+    /// 8 GB is only 2.7 GB)" or "32 GB, the maximum (a third of 128 GB would be 43 GB)". Null while physical memory is unknown (0), never a guess.
     /// </summary>
     internal static string? DescribeAutomaticPerTerminal(long physical)
     {
         if (physical <= 0) return null;
-        var (limit, third, machine) = (TerminalMemoryGuard.Size(AutomaticPerTerminal(physical)), physical / 3, TerminalMemoryGuard.Size(physical));
+        var (limit, third, machine) = (TerminalMemoryGuard.Size(AutomaticPerTerminal(physical)), physical / 3, Machine(physical));
         return third < AutomaticPerTerminalMin ? $"{limit}, the minimum (a third of {machine} is only {TerminalMemoryGuard.Size(third)})"
             : third > AutomaticPerTerminalMax ? $"{limit}, the maximum (a third of {machine} would be {TerminalMemoryGuard.Size(third)})"
             : $"{limit} (a third of {machine})";
     }
 
-    /// <summary>The automatic total limit as Settings shows it: "14.4 GB (60% of 24 GB)"; null while physical memory is unknown.</summary>
+    /// <summary>The automatic total limit as Settings shows it: "14 GB (60% of 24 GB)"; null while physical memory is unknown.</summary>
     internal static string? DescribeAutomaticTotal(long physical) =>
-        physical <= 0 ? null : $"{TerminalMemoryGuard.Size(AutomaticTotal(physical))} (60% of {TerminalMemoryGuard.Size(physical)})";
+        physical <= 0 ? null : $"{TerminalMemoryGuard.Size(AutomaticTotal(physical))} (60% of {Machine(physical)})";
+
+    // The machine's memory keeps its decimal at any size ("15.5 GB", not "16 GB"), so the share named beside it adds up.
+    private static string Machine(long physical) => (physical / (double)(1L << 30)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";
 
     /// <summary>
     /// Build tools by executable name. The per-terminal limit and system pressure only warn about them (see Terminals SPEC "Memory guard") until

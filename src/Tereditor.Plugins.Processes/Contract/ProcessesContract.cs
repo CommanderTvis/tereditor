@@ -41,7 +41,7 @@ public sealed record MemoryLimitsParams;
 /// </summary>
 /// <param name="PhysicalBytes">The host's physical memory.</param>
 /// <param name="PerTerminal">The automatic per-terminal limit in words: "8 GB (a third of 24 GB)", or with a bound "4 GB, the minimum (…)".</param>
-/// <param name="Total">The automatic total limit in words: "14.4 GB (60% of 24 GB)".</param>
+/// <param name="Total">The automatic total limit in words: "14 GB (60% of 24 GB)".</param>
 public sealed record AutomaticMemoryLimits(long PhysicalBytes, long PerTerminalBytes, string PerTerminal, long TotalBytes, string Total);
 
 /// <summary>The answer of <see cref="ProcessesContract.Limits"/>; <see cref="Automatic"/> is null while the host does not know its memory or has no terminals.</summary>

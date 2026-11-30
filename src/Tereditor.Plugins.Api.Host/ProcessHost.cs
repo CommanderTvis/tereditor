@@ -79,7 +79,7 @@ public interface IProcessHost
 
     /// <summary>
     /// The memory guard's automatic limits on this host, from the code that enforces them: physical memory, the per-terminal and total limit in bytes,
-    /// and each as Settings words it ("8 GB (a third of 24 GB)", "14.4 GB (60% of 24 GB)"). Null where the host has no terminals or does not know its memory.
+    /// and each as Settings words it ("8 GB (a third of 24 GB)", "14 GB (60% of 24 GB)"). Null where the host has no terminals or does not know its memory.
     /// </summary>
     /// <returns>The limits, or null.</returns>
     (long PhysicalBytes, long PerTerminalBytes, string PerTerminal, long TotalBytes, string Total)? MemoryGuardAutomatic() => null;

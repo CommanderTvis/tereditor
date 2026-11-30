@@ -129,6 +129,6 @@ internal sealed partial class ProcessesSettingsView : StackPanel
         [automatic is null ? "Automatic" : "Automatic: " + automatic,
             .. gigabytes.Select(gb => physical > 0 && (long)gb << 30 > physical ? $"{gb} GB (more than this host's {Gb(physical)})" : gb + " GB")];
 
-    // As the guard writes sizes: GiB, one decimal under 10.
-    private static string Gb(long bytes) => (bytes / (double)(1L << 30)).ToString(bytes >= 10L << 30 ? "0" : "0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";
+    // As the automatic labels name the host's memory: GiB with one decimal ("15.5 GB").
+    private static string Gb(long bytes) => (bytes / (double)(1L << 30)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";
 }
