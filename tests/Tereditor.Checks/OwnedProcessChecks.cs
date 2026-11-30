@@ -142,18 +142,39 @@ internal static class OwnedProcessChecks
         Require(!living.HasExited && File.Exists(Path.Combine(directory, "owned-processes-1002.json")), "The sweep must leave a running host's records alone.");
     }
 
-    // A live process another user owns (root's, from the process table), which this user may not signal.
+    // A live process another user owns: root's, from the process table, which this user may not signal. Root may
+    // signal every process, so there it starts one as nobody, which only ownership can refuse.
     private static int ForeignPid()
     {
+        if (Environment.UserName == "root")
+        {
+            var foreign = Process.Start(new ProcessStartInfo("sleep", "600") { UseShellExecute = false, UserName = "nobody" }) ?? throw new InvalidOperationException("sleep did not start as nobody.");
+            Spawned.Add(foreign);
+            // The child drops to nobody between fork and exec; until then it is still root's.
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (Uid(foreign.Id) != "65534")
+            {
+                if (DateTime.UtcNow > deadline) throw new InvalidOperationException("sleep never ran as nobody.");
+                Thread.Sleep(20);
+            }
+            return foreign.Id;
+        }
         var table = Process.Start(new ProcessStartInfo("ps", "-A -o pid=,uid=") { RedirectStandardOutput = true, UseShellExecute = false })!;
         var output = table.StandardOutput.ReadToEnd();
         table.WaitForExit();
-        var mine = Environment.UserName;
         foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
             var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length == 2 && int.TryParse(parts[0], out var pid) && pid > 1 && parts[1] == "0" && mine != "root") return pid;
+            if (parts.Length == 2 && int.TryParse(parts[0], out var pid) && pid > 1 && parts[1] == "0") return pid;
         }
         throw new InvalidOperationException("No process of another user to refuse.");
+    }
+
+    private static string Uid(int pid)
+    {
+        using var ps = Process.Start(new ProcessStartInfo("ps", $"-o uid= -p {pid}") { RedirectStandardOutput = true, UseShellExecute = false })!;
+        var output = ps.StandardOutput.ReadToEnd();
+        ps.WaitForExit();
+        return output.Trim();
     }
 }
