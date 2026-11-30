@@ -83,6 +83,8 @@ internal sealed class RemoteSurface : Decorator
     internal int Moves { get; private set; }
     internal int MovedFrameBytes { get; private set; }
     internal int MovedFrameTiles { get; private set; }
+    /// <summary>The size and scale last sent to the plugin's process, for the checks.</summary>
+    internal (Size Size, double Scale) Sent => (sent, sentScale);
     /// <summary>Keyframes applied, for the checks.</summary>
     internal int Keyframes { get; private set; }
     /// <summary>The scale of the last frame applied, for the checks.</summary>

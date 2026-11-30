@@ -890,7 +890,9 @@ internal static class PluginSurfaceChecks
 
     /// <summary>
     /// Waits until the pixels the app decoded equal a fresh render in the plugin's process (and differ from
-    /// <paramref name="changedFrom"/> when given): lossless tiles leave no difference.
+    /// <paramref name="changedFrom"/> when given): lossless tiles leave no difference. A surface's render must also be
+    /// at the size the app last sent: a resize is a one-way message, and a capture call can reach the plugin's process
+    /// before it, so both sides can still agree on the frame from before the resize.
     /// </summary>
     internal static Shown Settle(RemoteSurface surface, string what, byte[]? changedFrom = null, Func<RemoteSurface, UiSessionRelay.RelaySurface?>? relay = null, int popup = 0)
     {
@@ -910,13 +912,21 @@ internal static class PluginSurfaceChecks
             var reference = capture.GetAwaiter().GetResult();
             var (width, height, pixels) = popup == 0 ? surface.Snapshot() : surface.Snapshot(popup);
             var expected = Convert.FromBase64String(reference.Pixels);
-            if (width == reference.Width && height == reference.Height && pixels.AsSpan().SequenceEqual(expected) && (changedFrom is null || !pixels.AsSpan().SequenceEqual(changedFrom)))
+            if (width == reference.Width && height == reference.Height && AtSent(surface, popup, reference.Width, reference.Height) && pixels.AsSpan().SequenceEqual(expected) && (changedFrom is null || !pixels.AsSpan().SequenceEqual(changedFrom)))
                 return new(width, height, pixels, reference.Bounds, reference.Texts ?? []);
-            last = $"app {width}x{height}, plugin {reference.Width}x{reference.Height}, differing bytes {(pixels.Length == expected.Length ? pixels.Where((value, index) => value != expected[index]).Count() : -1)}";
+            last = $"app {width}x{height}, plugin {reference.Width}x{reference.Height}, sent {surface.Sent.Size} at {surface.Sent.Scale}, differing bytes {(pixels.Length == expected.Length ? pixels.Where((value, index) => value != expected[index]).Count() : -1)}";
             var wait = Stopwatch.StartNew();
             E2eWorkspace.Until(() => wait.ElapsedMilliseconds > 50);
         }
         throw new InvalidOperationException($"The app's pixels for {what} never matched the plugin's render: {last}.");
+    }
+
+    // The plugin's window is at least one pixel each way and rounds to device pixels its own way, so allow one pixel either side.
+    private static bool AtSent(RemoteSurface surface, int popup, int width, int height)
+    {
+        if (popup != 0) return true;
+        var (size, scale) = surface.Sent;
+        return Math.Abs(width - Math.Max(1, size.Width) * scale) <= 1 && Math.Abs(height - Math.Max(1, size.Height) * scale) <= 1;
     }
 
     /// <summary>The app's own rendered frame shows the surface's (or a popup's) opaque pixels where it sits.</summary>

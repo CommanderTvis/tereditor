@@ -63,7 +63,8 @@ nothing it starts holds it.
   headless platform did, so what one event changed is drawn before the next.
   Client messages run through one queue in arrival order, because applying input runs the dispatcher's pending
   jobs. With `TEREDITOR_RUNNER_DIAGNOSTICS=1`, which only the checks set, `surface.capture` answers a fresh render
-  and named controls' bounds.
+  and named controls' bounds. That call does not wait for the one-way queue: a capture right after a resize can
+  render the old size, so the checks accept a capture only at the size the client last sent.
 
 The probe modes load no plugin:
 
