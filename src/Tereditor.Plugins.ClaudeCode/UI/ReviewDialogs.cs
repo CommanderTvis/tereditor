@@ -354,6 +354,82 @@ internal static class ReviewDialogs
         }
     }
 
+    /// <summary>What a delete removes, in words: the folder and its files, the one file, or only a link.</summary>
+    internal static string DeleteWording(ClaudeEntryKind kind, EntryDeleteInfo plan) =>
+        plan.Link ? $"This deletes the link {plan.Path}. What it points to, {plan.LinkTarget}, stays."
+        : kind == ClaudeEntryKind.Skill ? $"This deletes the folder {plan.Path} and the {(plan.Files == 1 ? "1 file" : $"{plan.Files} files")} in it. It cannot be undone."
+        : $"This deletes the file {plan.Path}. It cannot be undone.";
+
+    /// <summary>Asks before a skill folder, command file or subagent file is deleted, naming exactly what goes; completes true when it was.</summary>
+    public static async Task<bool> DeleteEntryAsync(IPluginUIContext context, Window owner, string workspaceId, string? tabKey, ClaudeEntryKind kind, string path, string name)
+    {
+        var noun = kind switch { ClaudeEntryKind.Skill => "skill", ClaudeEntryKind.Command => "command", _ => "subagent" };
+        var window = DialogWindow.Create($"Delete the {noun} {name}?", 608);
+        window.Tag = "ClaudeEntryDeleteDialog";
+        var explanation = window.FindControl<TextBlock>("DialogExplanation")!;
+        explanation.Text = "Checking what this removes…";
+        explanation.IsVisible = true;
+        var panel = window.FindControl<StackPanel>("DialogFields")!;
+        var error = ClaudeParts.Wrapped("", Ui.Danger);
+        error.Name = "ClaudeEntryDeleteError";
+        error.IsVisible = false;
+        panel.Children.Add(error);
+        var actions = window.FindControl<StackPanel>("DialogActions")!;
+        var cancel = Ui.Button("Cancel", () => window.Close());
+        var go = ClaudeParts.Primary(Ui.Button("Delete", () => { }));
+        go.Name = "ClaudeEntryDeleteRun";
+        go.IsEnabled = false;
+        var done = false;
+        var request = new EntryDeleteParams(workspaceId, kind, path) { TabKey = tabKey };
+        go.Click += async (_, _) =>
+        {
+            go.IsEnabled = cancel.IsEnabled = false;
+            error.IsVisible = false;
+            try
+            {
+                await context.RequestAsync(ClaudeCodeContract.EntryDelete, request).AsTask();
+                done = true;
+                window.Close();
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                error.Text = ClaudeParts.ErrorText(failure);
+                error.IsVisible = true;
+                cancel.IsEnabled = true;
+            }
+        };
+        actions.Children.Add(cancel);
+        actions.Children.Add(go);
+        _ = Plan();
+        await window.ShowDialog(owner);
+        return done;
+
+        async Task Plan()
+        {
+            try
+            {
+                var plan = await context.RequestAsync(ClaudeCodeContract.EntryDeletePlan, request);
+                if (plan.Problem is { } problem)
+                {
+                    explanation.Text = $"The {noun} {name} cannot be deleted here.";
+                    error.Text = problem;
+                    error.IsVisible = true;
+                }
+                else
+                {
+                    explanation.Text = DeleteWording(kind, plan);
+                    go.IsEnabled = true;
+                }
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException)
+            {
+                explanation.Text = $"The {noun} {name} cannot be deleted here.";
+                error.Text = ClaudeParts.ErrorText(failure);
+                error.IsVisible = true;
+            }
+        }
+    }
+
     public static Task<bool> UninstallAsync(IPluginUIContext context, Window owner, string workspaceId, string? tabKey, PluginUninstallTarget target) =>
         CommandAsync(owner, "ClaudeUninstall", $"Uninstall {target.Name}",
             $"Claude Code removes the plugin from your {target.Scope.Name()} settings, its install record and the files it downloaded. Reinstalling it means adding it from its marketplace again.",

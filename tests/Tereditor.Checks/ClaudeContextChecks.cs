@@ -354,6 +354,7 @@ internal static class ClaudeContextChecks
         RowHoverShowsNothing();
         DeniedRow();
         DeniedItemsStayListed();
+        EntryFiles();
         ToolDocsLinks();
         CapabilityTree();
         PluginPartsTree();
@@ -758,6 +759,75 @@ internal static class ClaudeContextChecks
         public void Add(string kind) => Calls.Add("add " + kind);
         public bool IsCollapsed(string key) => Collapsed.Contains(key);
         public void SetCollapsed(string key, bool collapsed) { if (collapsed) Collapsed.Add(key); else Collapsed.Remove(key); }
+        public string? RevealLabel { get; set; }
+        public void Reveal(string path) => Calls.Add("reveal " + path);
+        public void Delete(ClaudeEntryKind kind, string path, string name) => Calls.Add($"delete {kind} {path} {name}");
+        public Dictionary<string, IReadOnlyList<string>> FolderFiles { get; } = [];
+        public IReadOnlyList<string> SkillFolderFiles(string folder) => FolderFiles.GetValueOrDefault(folder) ?? [];
+    }
+
+    // The user's report: a skill's link in Capabilities said "Could not find file", because it opened the skill's folder as a
+    // file. The link opens SKILL.md, the menu opens its other files, shows the folder in the file manager where there is one
+    // and deletes it after asking; a subagent file the same. Context rows of the user's and the project's skills and commands
+    // offer the same, and a plugin's or a bundled skill says where it comes from.
+    private static void EntryFiles()
+    {
+        var folder = "/home/u/.claude/skills/ponytail";
+        var skill = new ClaudeCapability(ClaudeCapabilityKind.Skill, "ponytail", new(ClaudeConfigScope.User, folder), false)
+        { DisabledBy = new(ClaudeConfigScope.User, "/home/u/.claude/settings.json") { KeyPath = ["skillOverrides", "ponytail"] } };
+        var agent = new ClaudeCapability(ClaudeCapabilityKind.Agent, "helper", new(ClaudeConfigScope.Project, "/work/project/.claude/agents/helper.md"), true);
+        var host = new FakeCapabilityHost { RevealLabel = "Reveal in Finder" };
+        host.FolderFiles[folder] = ["scripts/run.sh"];
+        var surface = new ClaudeCapabilitiesSurface(host, [skill, agent]);
+        var row = surface.View.GetLogicalDescendants().OfType<StackPanel>().Single(panel => panel.Name == "ClaudeCapability" && ReferenceEquals(panel.Tag, skill));
+        // The row's last source button is the skill's own; the one before it is the settings file that turns it off.
+        var link = row.GetLogicalDescendants().OfType<Button>().Last(button => button.Name == "ClaudeOpenSource");
+        link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Require(host.Calls.SequenceEqual(["open " + Path.Combine(folder, "SKILL.md")]),
+            "A turned-off skill's link opens its SKILL.md, not its folder as a file. Got: " + string.Join(", ", host.Calls));
+        host.Calls.Clear();
+        var actions = surface.Actions(skill);
+        Require(actions.Select(action => action.Name).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillOpen", "ClaudeSkillOpenFile", "ClaudeSkillMove_project", "ClaudeEntryReveal", "ClaudeEntryDelete"]) &&
+            actions.Single(action => action.Name == "ClaudeEntryReveal").Label == "Reveal in Finder" && actions.Single(action => action.Name == "ClaudeEntryDelete").Label == "Delete skill…",
+            "A skill's menu opens SKILL.md and its other files, moves it, shows it in the file manager and deletes it. Got: " + string.Join(", ", actions.Select(action => action.Name)));
+        foreach (var action in actions.Where(action => action.Name is not ("ClaudeSkillMove_project" or "ClaudeCapabilityToggle"))) action.Run();
+        Require(host.Calls.SequenceEqual(["open " + Path.Combine(folder, "SKILL.md"), "open " + Path.Combine(folder, "scripts/run.sh"), "reveal " + folder, $"delete Skill {folder} ponytail"]),
+            "Each entry acts on the skill's own folder and files. Got: " + string.Join(", ", host.Calls));
+        host.Calls.Clear();
+        host.RevealLabel = null;
+        var agentActions = surface.Actions(agent);
+        Require(agentActions.Select(action => action.Name).SequenceEqual(["ClaudeEntryDelete"]) && surface.Actions(skill).All(action => action.Name != "ClaudeEntryReveal"),
+            "With no file manager to show it in (a remote host, the browser), the reveal entry is left out.");
+        agentActions[0].Run();
+        Require(host.Calls.SequenceEqual(["delete Agent /work/project/.claude/agents/helper.md helper"]), "A subagent file is deleted the same way.");
+
+        // Context rows: the user's skill (listed under its SKILL.md name), a project command, a plugin's skill and a bundled one.
+        List<ClaudeSkillFile> files =
+        [
+            new("pony", "ponytail", ClaudeConfigScope.User, Path.Combine(folder, "SKILL.md")),
+            new("grp:gamma", "grp:gamma", ClaudeConfigScope.Project, "/work/project/.claude/commands/grp/gamma.md")
+        ];
+        var calls = new List<string>();
+        List<ClaudeConfigPanel.RowAction> Entry(string key, string? tip) => ClaudeConfigPanel.EntryActions(new(key, key, "sparkling", 0, [], tip), files, "Show in file manager",
+            path => calls.Add("open " + path), path => calls.Add("reveal " + path), (kind, path, name) => calls.Add($"delete {kind} {path} {name}"));
+        var own = Entry("skills/pony", "User");
+        var command = Entry("skills/grp:gamma", "Project");
+        foreach (var action in own.Concat(command)) action.Run!();
+        Require(own.Select(action => action.Label).SequenceEqual(["Open SKILL.md", "Show in file manager", "Delete skill…"]) &&
+            command.Select(action => action.Label).SequenceEqual(["Open command file", "Show in file manager", "Delete command…"]) &&
+            calls.SequenceEqual(["open " + Path.Combine(folder, "SKILL.md"), "reveal " + folder, $"delete Skill {folder} pony",
+                "open /work/project/.claude/commands/grp/gamma.md", "reveal /work/project/.claude/commands/grp/gamma.md", "delete Command /work/project/.claude/commands/grp/gamma.md grp:gamma"]),
+            "A skill row acts on its folder, a command row on its file. Got: " + string.Join(", ", calls));
+        var plugin = Entry("skills/example:review", "Plugin (example)").Single();
+        var bundled = Entry("skills/dataviz", "Built-in").Single();
+        var synced = Entry("skills/docs", "claude.ai sync").Single();
+        Require(plugin is { Edit: null, Where: null, Run: null } && plugin.Label.StartsWith("From the plugin example", StringComparison.Ordinal) &&
+            bundled.Label.StartsWith("Built into Claude Code", StringComparison.Ordinal) && synced.Label.StartsWith("From claude.ai sync", StringComparison.Ordinal),
+            "A skill the pane may not delete says where it comes from instead.");
+        var line = ClaudeConfigPanel.BaselineLine(new("skills/example:review", "review", "sparkling", 20, []), 0, false);
+        ClaudeConfigPanel.AttachRowActions(line, [plugin], _ => { });
+        Require(line.ContextMenu!.Items.OfType<MenuItem>().Single() is { IsEnabled: false }, "That line is shown, not offered.");
+        Console.WriteLine("PASS Claude Code entry files: skill links open SKILL.md, and skills, commands and subagents open, reveal and delete");
     }
 
     // Marketplaces are parent rows and the plugins installed from them hang below by the Instructions section's connectors;
@@ -845,18 +915,20 @@ internal static class ClaudeContextChecks
         // A skill moves between the two folders it can live in: only the other one is offered, and "project" only with a project open.
         var userSkill = capabilities[6];
         var projectSkill = new ClaudeCapability(ClaudeCapabilityKind.Skill, "synced", new(ClaudeConfigScope.Project, "/work/project/.claude/skills/synced"), true);
-        Require(Names(userSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillMove_project"]) && Names(projectSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillMove_user"]) &&
-            surface.Actions(userSkill)[1].Label == "Move to project…" && surface.Actions(projectSkill)[1].Label == "Move to user…",
-            "A user skill offers Move to project, a project skill Move to user, after Turn off.");
+        Require(Names(userSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillOpen", "ClaudeSkillMove_project", "ClaudeEntryDelete"]) &&
+            Names(projectSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillOpen", "ClaudeSkillMove_user", "ClaudeEntryDelete"]) &&
+            surface.Actions(userSkill)[2].Label == "Move to project…" && surface.Actions(projectSkill)[2].Label == "Move to user…",
+            "A user skill offers Move to project, a project skill Move to user, after Turn off and Open SKILL.md.");
         host.ProjectRoot = null;
-        Require(Names(userSkill).SequenceEqual(["ClaudeCapabilityToggle"]) && Names(projectSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillMove_user"]),
+        Require(Names(userSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillOpen", "ClaudeEntryDelete"]) &&
+            Names(projectSkill).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeSkillOpen", "ClaudeSkillMove_user", "ClaudeEntryDelete"]),
             "With no project open, Move to project is not offered.");
         host.ProjectRoot = "/work/project";
         var managed = new ClaudeCapability(ClaudeCapabilityKind.Skill, "org-skill", new(ClaudeConfigScope.Managed), true);
         Require(Names(managed).SequenceEqual(["ClaudeCapabilityToggle"]), "A skill no folder holds (managed) cannot be moved.");
         host.Calls.Clear();
-        surface.Actions(userSkill)[1].Run();
-        surface.Actions(projectSkill)[1].Run();
+        surface.Actions(userSkill)[2].Run();
+        surface.Actions(projectSkill)[2].Run();
         Require(host.Calls.SequenceEqual(["moveskill ponytail project", "moveskill synced user"]), "The move entries reach the pane with the target scope.");
 
         (ClaudeMcpStatus Status, string Word, IBrush Brush)[] states =

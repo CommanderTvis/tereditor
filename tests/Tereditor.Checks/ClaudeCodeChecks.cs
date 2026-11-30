@@ -2294,6 +2294,85 @@ internal static class ClaudeCodeChecks
     }
 
     /// <summary>
+    /// Deleting a skill folder, command file or subagent file through the host: only the user's and the project's own
+    /// entries, a link removed as a link, and nothing outside the skill touched, whatever its links point to. A skill folder's
+    /// other files reach the pane and open through it.
+    /// </summary>
+    private static async Task EntryDeletes(PluginRuntime runtime, string project, string directory)
+    {
+        async Task<T> Call<P, T>(PluginMethod<P, T> method, P parameters) =>
+            PluginJson.Convert<T>(await runtime.CallAsync(new("claude-code", method.Name, parameters, "claude-client")));
+        Task<EntryDeleteInfo> Plan(ClaudeEntryKind kind, string path) => Call(ClaudeCodeContract.EntryDeletePlan, new EntryDeleteParams(project, kind, path));
+        Task<EntryDeleteInfo> Delete(ClaudeEntryKind kind, string path) => Call(ClaudeCodeContract.EntryDelete, new EntryDeleteParams(project, kind, path));
+        var skills = Path.Combine(project, ".claude", "skills");
+        var userSkills = Path.Combine(Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR")!, "skills");
+        var outside = Directory.CreateDirectory(Path.Combine(directory, "outside-skill")).FullName;
+        File.WriteAllText(Path.Combine(outside, "keep.txt"), "keep\n");
+        var skill = Directory.CreateDirectory(Path.Combine(skills, "ponytail")).FullName;
+        File.WriteAllText(Path.Combine(skill, "SKILL.md"), "---\nname: ponytail\ndescription: P\n---\nbody\n");
+        Directory.CreateDirectory(Path.Combine(skill, "scripts"));
+        File.WriteAllText(Path.Combine(skill, "scripts", "run.sh"), "echo\n");
+        File.CreateSymbolicLink(Path.Combine(skill, "shared"), outside);
+        File.CreateSymbolicLink(Path.Combine(skill, "scripts", "keep.txt"), Path.Combine(outside, "keep.txt"));
+        var linked = Path.Combine(userSkills, "linked");
+        Directory.CreateDirectory(userSkills);
+        Directory.CreateSymbolicLink(linked, outside);
+        var agents = Directory.CreateDirectory(Path.Combine(project, ".claude", "agents")).FullName;
+        File.WriteAllText(Path.Combine(agents, "helper.md"), "---\nname: helper\n---\nhelp\n");
+        var commands = Directory.CreateDirectory(Path.Combine(project, ".claude", "commands", "grp")).FullName;
+        File.WriteAllText(Path.Combine(commands, "gamma.md"), "gamma\n");
+        try
+        {
+            var config = await Call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project));
+            var listed = config.Skills.Single(file => file.Key == "ponytail");
+            Require(listed.Files.SequenceEqual([Path.Combine("scripts", "run.sh")]),
+                "A skill folder's other files reach the pane, its links left out. Got: " + string.Join(", ", listed.Files));
+            Require((await Call(ClaudeCodeContract.ReadFile, new ReadFileParams(project, Path.Combine(skill, "scripts", "run.sh")))).Content == "echo\n",
+                "A skill's other file opens through the pane.");
+
+            var plan = await Plan(ClaudeEntryKind.Skill, skill);
+            Require(plan is { Problem: null, Link: false, Files: 4 } && plan.Path == skill && ReviewDialogs.DeleteWording(ClaudeEntryKind.Skill, plan).Contains("and the 4 files in it", StringComparison.Ordinal),
+                "Deleting a skill names its folder and counts its files and links, without following a link. Got: " + plan);
+            foreach (var (kind, path, why) in new[]
+            {
+                (ClaudeEntryKind.Skill, Path.Combine(directory, "plugins", "cache", "x", "skills", "review"), "a plugin's skill"),
+                (ClaudeEntryKind.Skill, Path.Combine(skill, "scripts"), "a folder inside a skill"),
+                (ClaudeEntryKind.Skill, Path.Combine(skills, "..", "settings.json"), "a path that leaves the skills folder"),
+                (ClaudeEntryKind.Agent, Path.Combine(project, ".claude", "settings.json"), "a settings file as a subagent"),
+                (ClaudeEntryKind.Command, "relative/gamma.md", "a relative path")
+            })
+                Require((await Plan(kind, path)).Problem is { Length: > 0 }, $"The host refuses {why}.");
+            await Delete(ClaudeEntryKind.Skill, skill);
+            Require(!Directory.Exists(skill) && File.ReadAllText(Path.Combine(outside, "keep.txt")) == "keep\n",
+                "The skill folder is gone and what its links pointed to is untouched.");
+
+            var link = await Plan(ClaudeEntryKind.Skill, linked);
+            Require(link is { Problem: null, Link: true } && ReviewDialogs.DeleteWording(ClaudeEntryKind.Skill, link).Contains("stays", StringComparison.Ordinal),
+                "A skill that is a link is deleted as a link, and the dialog says what it points to stays.");
+            await Delete(ClaudeEntryKind.Skill, linked);
+            Require(new DirectoryInfo(linked).LinkTarget is null && !Directory.Exists(linked) && File.Exists(Path.Combine(outside, "keep.txt")),
+                "Only the link goes.");
+
+            await Delete(ClaudeEntryKind.Agent, Path.Combine(agents, "helper.md"));
+            await Delete(ClaudeEntryKind.Command, Path.Combine(commands, "gamma.md"));
+            Require(!File.Exists(Path.Combine(agents, "helper.md")) && !File.Exists(Path.Combine(commands, "gamma.md")) && Directory.Exists(commands),
+                "A subagent file and a command file are deleted, and nothing else.");
+            config = await Call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project));
+            Require(config.Skills.All(file => file.Key is not ("ponytail" or "grp:gamma")) && config.Capabilities.All(item => item.Name != "helper"),
+                "The snapshot no longer lists what was deleted.");
+            Console.WriteLine("PASS claude-code: skills, commands and subagents are deleted through the host, links as links, nothing outside touched");
+        }
+        finally
+        {
+            if (Directory.Exists(skill)) Directory.Delete(skill, true);
+            if (new DirectoryInfo(linked).LinkTarget is not null) Directory.Delete(linked);
+            Directory.Delete(outside, true);
+            Directory.Delete(agents, true);
+            Directory.Delete(Path.Combine(project, ".claude", "commands"), true);
+        }
+    }
+
+    /// <summary>
     /// Every entry that denies a skill, tool or MCP server reaches the pane with the file that holds it, and the pane's way
     /// back removes exactly that entry: a rule, a skill override under the skill's folder name, a deniedMcpServers object.
     /// A plain string in deniedMcpServers is ignored by Claude Code, so it denies nothing.
@@ -2417,6 +2496,7 @@ internal static class ClaudeCodeChecks
             "The local deny list switches the row off and names its scope, as the {\"serverName\": …} entry Claude Code reads.");
         Console.WriteLine("PASS fork plugins/claude-code/claude-config.spec.ts (host): an MCP server is added to the project's own file, then switched off locally");
         await DeniedEntries(Call, Apply, Read, project);
+        await EntryDeletes(runtime, project, directory);
 
         Require(Diff(await Apply(ClaudeWritableScope.Project, new SkillCreateEdit("Reviewing A Migration", "Use when a change moves data between schema versions.")))
             .Contains("reviewing-a-migration", StringComparison.Ordinal) &&

@@ -149,7 +149,7 @@ internal static partial class ClaudeResolver
                 var file = Path.Combine(directory.Path, folder, "SKILL.md");
                 if (!File.Exists(file)) continue;
                 var name = PluginParts.Frontmatter(file).Name?.Trim();
-                files.Add(new(string.IsNullOrEmpty(name) ? folder : name, folder, directory.Scope, file));
+                files.Add(new(string.IsNullOrEmpty(name) ? folder : name, folder, directory.Scope, file) { Files = OtherFiles(Path.Combine(directory.Path, folder)) });
             }
         foreach (var directory in ClaudePaths.CommandDirectories(root))
             foreach (var file in PluginParts.MarkdownIn(directory.Path, true))
@@ -158,6 +158,28 @@ internal static partial class ClaudeResolver
                 files.Add(new(name, name, directory.Scope, file));
             }
         return files;
+    }
+
+    // A skill folder's files besides SKILL.md, for the pane to open: links are left out (never followed), and so is
+    // anything past 200 files or 4 folders down.
+    private static IReadOnlyList<string> OtherFiles(string folder)
+    {
+        var found = new List<string>();
+        void Walk(string directory, int depth)
+        {
+            IEnumerable<FileSystemInfo> children;
+            try { children = [.. new DirectoryInfo(directory).EnumerateFileSystemInfos().OrderBy(child => child.Name, StringComparer.Ordinal)]; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return; }
+            foreach (var child in children)
+            {
+                if (found.Count >= 200) return;
+                if (child.LinkTarget is not null) continue;
+                if (child is DirectoryInfo) { if (depth < 4) Walk(child.FullName, depth + 1); }
+                else if (!(depth == 0 && child.Name == "SKILL.md")) found.Add(Path.GetRelativePath(folder, child.FullName));
+            }
+        }
+        Walk(folder, 0);
+        return found;
     }
 
     private static ClaudeCapability WithState(ClaudeCapability capability, ClaudeConfigOrigin? disabledBy) =>
@@ -295,7 +317,11 @@ internal static partial class ClaudeResolver
         void Add(string? path) { if (path is not null && !allowed.Contains(path)) allowed.Add(path); }
         foreach (var entry in snapshot.Inspected) Add(entry.Path);
         foreach (var layer in snapshot.Context) Add(layer.Path);
-        foreach (var skill in snapshot.Skills) Add(skill.Path);
+        foreach (var skill in snapshot.Skills)
+        {
+            Add(skill.Path);
+            foreach (var file in skill.Files) Add(Path.Combine(Path.GetDirectoryName(skill.Path)!, file));
+        }
         foreach (var capability in snapshot.Capabilities)
         {
             Add(capability.Origin.Path);

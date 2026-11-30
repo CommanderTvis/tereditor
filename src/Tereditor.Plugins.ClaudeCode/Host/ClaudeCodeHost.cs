@@ -162,6 +162,20 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             contextUsage?.Changed([moved.From, moved.To]);
             return Changed(p.WorkspaceId, null, moved);
         });
+        context.Method(ClaudeCodeContract.EntryDeletePlan, async (p, _, ct) =>
+        {
+            var scope = await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct);
+            return await Task.Run(() => ClaudeEntryDelete.Plan(scope.Root, p.Kind, p.Path), ct);
+        });
+        context.Method(ClaudeCodeContract.EntryDelete, async (p, _, ct) =>
+        {
+            var scope = await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct);
+            var deleted = await Task.Run(() => ClaudeEntryDelete.Run(scope.Root, p.Kind, p.Path), ct);
+            contextUsage?.Changed([deleted.Path]);
+            // A user entry reaches every workspace; a project one only this project's.
+            var user = !deleted.Path.StartsWith(Path.TrimEndingDirectorySeparator(scope.Root) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+            return Changed(p.WorkspaceId, user ? ClaudeWritableScope.User : ClaudeWritableScope.Project, deleted);
+        });
         context.Method(ClaudeCodeContract.MarketplacePlan, (p, _, _) => Done(new CommandPlan(ClaudeCommands.Marketplace(Command(), p.Action))));
         context.Method(ClaudeCodeContract.MarketplaceRun, async (p, _, ct) =>
             Changed(p.WorkspaceId, null, await ClaudeCommands.RunMarketplaceAsync(Command(), p.Action, (await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct)).Root)));

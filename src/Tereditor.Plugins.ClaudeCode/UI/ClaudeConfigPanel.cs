@@ -511,6 +511,33 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     internal sealed record RowAction(string Label, PendingEdit? Edit, bool Off = false)
     {
         public ClaudeConfigOrigin? Where { get; init; }
+        /// <summary>Anything else the entry does: open, reveal or delete the row's file. An entry with no edit, place or run only informs.</summary>
+        public Action? Run { get; init; }
+    }
+
+    /// <summary>
+    /// The file entries of a skill or command row: open its file, show it in the file manager and delete it, for the user's
+    /// and the project's own. A plugin's, a bundled or an only-reported skill says where it comes from instead.
+    /// </summary>
+    internal static List<RowAction> EntryActions(BaselineEntry entry, IReadOnlyList<ClaudeSkillFile> files, string? revealLabel,
+        Action<string> open, Action<string> reveal, Action<ClaudeEntryKind, string, string> delete)
+    {
+        if (!entry.Key.StartsWith("skills/", StringComparison.Ordinal) || entry.Children.Count > 0) return [];
+        var name = entry.Key["skills/".Length..];
+        if (files.FirstOrDefault(file => file.Name == name && file.Scope is ClaudeConfigScope.User or ClaudeConfigScope.Project) is { } own)
+        {
+            var folder = System.IO.Path.GetDirectoryName(own.Path)!;
+            var skill = System.IO.Path.GetFileName(own.Path) == "SKILL.md" && System.IO.Path.GetFileName(folder) == own.Key;
+            var target = skill ? folder : own.Path;
+            List<RowAction> actions = [new(skill ? "Open SKILL.md" : "Open command file", null) { Run = () => open(own.Path) }];
+            if (revealLabel is not null) actions.Add(new(revealLabel, null) { Run = () => reveal(target) });
+            actions.Add(new(skill ? "Delete skill…" : "Delete command…", null) { Run = () => delete(skill ? ClaudeEntryKind.Skill : ClaudeEntryKind.Command, target, name) });
+            return actions;
+        }
+        var source = entry.Tip ?? "";
+        var from = source.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) && name.Contains(':') ? $"From the plugin {name[..name.IndexOf(':')]}"
+            : source is "Built-in" or "" ? "Built into Claude Code" : $"From {source}, as Claude Code reports it";
+        return [new(from + ": it cannot be deleted here", null)];
     }
 
     // Claude Code writes a server's name into tool names with every "." and space as "_".
@@ -566,9 +593,11 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     /// the files its manifest declares (named <c>plugin:skill</c>), user and project skills from their folder. A skill with
     /// no file on disk, such as one compiled into Claude Code, is absent.
     /// </summary>
-    internal static Dictionary<string, string> SkillFiles(IReadOnlyList<ClaudeCapability> capabilities)
+    internal static Dictionary<string, string> SkillFiles(IReadOnlyList<ClaudeCapability> capabilities, IReadOnlyList<ClaudeSkillFile>? skillFiles = null)
     {
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        // By the name /context lists: a skill whose SKILL.md names it otherwise, and a command by its path.
+        foreach (var file in skillFiles ?? []) files.TryAdd(file.Name, file.Path);
         foreach (var item in capabilities)
         {
             if (item.Kind == ClaudeCapabilityKind.Skill && item.Origin.Path is { } folder) files.TryAdd(item.Name, System.IO.Path.Combine(folder, "SKILL.md"));
@@ -714,11 +743,16 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         if (actions.Count == 0) return;
         var menu = new ContextMenu { Name = "ClaudeContextRowMenu" };
         foreach (var action in actions)
-            menu.Items.Add(Ui.Menu(action.Label, () =>
+        {
+            var item = Ui.Menu(action.Label, () =>
             {
                 if (action.Edit is { } pending) edit(pending);
                 else if (action.Where is { } where) open?.Invoke(where);
-            }));
+                else action.Run?.Invoke();
+            });
+            item.IsEnabled = action.Edit is not null || action.Where is not null || action.Run is not null;
+            menu.Items.Add(item);
+        }
         line.ContextMenu = menu;
         var title = line.Children[^1];
         line.Children.Remove(title);
@@ -759,6 +793,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         var open = expandedRows.Contains(entry.Key);
         var actions = RowActions(entry, rowDenials);
         var line = BaselineLine(entry, depth, open, denied: IsOff(actions), DeniedTip(entry, rowDenials));
+        actions = [.. actions, .. EntryActions(entry, snapshot?.Skills ?? [], context.RevealLabel(), file => OpenSource(file, null), Reveal, DeleteEntry)];
         list.Children.Add(line);
         AttachRowActions(line, actions, Edit, where => OpenSource(where.Path!, where.KeyPath));
         var skillHasFile = entry.Key.StartsWith("skills/", StringComparison.Ordinal) && rowSkillFiles.ContainsKey(entry.Key["skills/".Length..]);
@@ -957,7 +992,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
             list.Children.Add(instructions);
         }
         // What else a fresh session starts with, as /context counts it: Claude's own prompt and tools, MCP and skills.
-        rowSkillFiles = SkillFiles(snapshot?.Capabilities ?? []);
+        rowSkillFiles = SkillFiles(snapshot?.Capabilities ?? [], snapshot?.Skills);
         foreach (var entry in baseline) AddBaselineRow(list, entry, depth: 0);
         return list;
     }
@@ -1189,6 +1224,26 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     }
 
     string? IClaudeCapabilityHost.ProjectRoot => snapshot?.Root;
+
+    string? IClaudeCapabilityHost.RevealLabel => context.RevealLabel();
+
+    void IClaudeCapabilityHost.Reveal(string path) => Reveal(path);
+
+    void IClaudeCapabilityHost.Delete(ClaudeEntryKind kind, string path, string name) => DeleteEntry(kind, path, name);
+
+    IReadOnlyList<string> IClaudeCapabilityHost.SkillFolderFiles(string folder) =>
+        snapshot?.Skills.FirstOrDefault(file => System.IO.Path.GetDirectoryName(file.Path) == folder)?.Files ?? [];
+
+    private async void Reveal(string path)
+    {
+        try { await context.RevealAsync(path); }
+        catch (Exception failure) { context.Notify(PluginNotificationKind.Error, "Couldn't show it in the file manager", ClaudeParts.ErrorText(failure)); }
+    }
+
+    private async void DeleteEntry(ClaudeEntryKind kind, string path, string name)
+    {
+        if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.DeleteEntryAsync(context, owner, workspaceId, session?.TabKey, kind, path, name);
+    }
 
     async void IClaudeCapabilityHost.MoveSkill(SkillMoveTarget target)
     {

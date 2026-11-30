@@ -146,7 +146,11 @@ public sealed record ClaudeDenial(ClaudeDenialKind Kind, string Rule, ClaudeConf
 }
 
 /// <summary>A skill or command file under the name <c>/context</c> lists it by; <c>Key</c> is the name <c>skillOverrides</c> uses.</summary>
-public sealed record ClaudeSkillFile(string Name, string Key, ClaudeConfigScope Scope, string Path);
+public sealed record ClaudeSkillFile(string Name, string Key, ClaudeConfigScope Scope, string Path)
+{
+    /// <summary>A skill folder's other files, relative to it, links left out and at most 200; none for a command.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+}
 
 /// <summary>The rules in folders below <paramref name="Root"/>, and why some may be missing.</summary>
 public sealed record ClaudeNestedRules(string Root, IReadOnlyList<ClaudeContextLayer> Rules, IReadOnlyList<ClaudeConfigProblem> Problems);
@@ -463,6 +467,24 @@ public sealed record SkillMoveParams(string WorkspaceId, string Name, ClaudeWrit
 /// <summary>The full paths a skill move reads and writes on the host, and why it cannot happen (null when it can).</summary>
 public sealed record SkillMoveInfo(string From, string To, string? Problem);
 
+/// <summary>What the pane can delete: a skill folder, a command file or a subagent file of the user or the project.</summary>
+public enum ClaudeEntryKind { Skill, Command, Agent }
+
+/// <summary>Deletes one skill folder, command file or subagent file; <c>Path</c> is the folder or the file.</summary>
+public sealed record EntryDeleteParams(string WorkspaceId, ClaudeEntryKind Kind, string Path)
+{
+    public string? TabKey { get; init; }
+}
+
+/// <summary>
+/// What a delete removes: the path, whether it is a link (then only the link goes, never what it points to), how many
+/// files go with it, and why it cannot happen (null when it can).
+/// </summary>
+public sealed record EntryDeleteInfo(string Path, bool Link, int Files, string? Problem)
+{
+    public string? LinkTarget { get; init; }
+}
+
 public sealed record MarketplacePlanParams(string WorkspaceId, ClaudeMarketplaceAction Action);
 
 public sealed record MarketplaceRunParams(string WorkspaceId, ClaudeMarketplaceAction Action)
@@ -527,6 +549,8 @@ public static class ClaudeCodeContract
     public static readonly PluginMethod<PluginMoveParams, CommandOutput> PluginMove = new("pluginMove");
     public static readonly PluginMethod<SkillMoveParams, SkillMoveInfo> SkillMovePlan = new("skillMovePlan");
     public static readonly PluginMethod<SkillMoveParams, SkillMoveInfo> SkillMove = new("skillMove");
+    public static readonly PluginMethod<EntryDeleteParams, EntryDeleteInfo> EntryDeletePlan = new("entryDeletePlan");
+    public static readonly PluginMethod<EntryDeleteParams, EntryDeleteInfo> EntryDelete = new("entryDelete");
     public static readonly PluginMethod<MarketplacePlanParams, CommandPlan> MarketplacePlan = new("marketplacePlan");
     public static readonly PluginMethod<MarketplaceRunParams, CommandOutput> MarketplaceRun = new("marketplaceRun");
     /// <summary>The servers Claude itself reaches (claude.ai connectors, plugin servers) that no file declares.</summary>
@@ -557,12 +581,12 @@ public static class ClaudeCodeContract
 
     public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 3,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
-            SkillMovePlan, SkillMove, MarketplacePlan, MarketplaceRun, McpList, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SelectionChanged, DocumentClosed,
+            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SelectionChanged, DocumentClosed,
             AtMention, ActionReply, StatusSnapshot, ContextUsageGet],
         [Status, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json);
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeEntryKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>)])]
 [JsonSerializable(typeof(ClaudeCodeSettings))]
 [JsonSerializable(typeof(AccountParams))]
 [JsonSerializable(typeof(ClaudeAccount))]
@@ -591,6 +615,8 @@ public static class ClaudeCodeContract
 [JsonSerializable(typeof(PluginMoveParams))]
 [JsonSerializable(typeof(SkillMoveParams))]
 [JsonSerializable(typeof(SkillMoveInfo))]
+[JsonSerializable(typeof(EntryDeleteParams))]
+[JsonSerializable(typeof(EntryDeleteInfo))]
 [JsonSerializable(typeof(PluginMovePlanParams))]
 [JsonSerializable(typeof(CommandsPlan))]
 [JsonSerializable(typeof(PluginUninstallParams))]

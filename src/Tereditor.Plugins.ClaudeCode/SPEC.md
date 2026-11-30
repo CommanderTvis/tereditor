@@ -460,6 +460,26 @@ row per kind ("Skills · 12") with the parts below, each with its name, descript
 that declares it, through the same viewer as other capability files. A disabled plugin's parts are drawn greyed.
 Plugin files are readable through the pane but never written from it.
 
+A skill row's source link opens its `SKILL.md` (the skill itself is a folder; opening the folder as a file failed with
+"Could not find file"). Its menu, after "Turn off", has "Open SKILL.md" and "Open <file>" for the folder's first ten
+other files (`ClaudeSkillFile.Files`: relative paths, links left out, at most 200 and four folders down; the host lets
+the pane open them), the move entries below, the file manager entry and "Delete skill…". A subagent row of the user or
+the project has the file manager entry and "Delete subagent…". The file manager entry is named as the platform names it
+("Reveal in Finder", "Show in Explorer", "Show in file manager") and is left out when the host's files are not on this
+computer: a remote host, the browser, Android (Plugin API W13, `RevealLabel` and `RevealAsync`). In the Context table a
+skill or command row of the user or the project offers "Open SKILL.md" or "Open command file", the file manager entry
+and "Delete skill…" or "Delete command…" in its right-click menu, and a left click on a command's name opens its file; a
+plugin's, a bundled or a reported-only skill shows one greyed line saying where it comes from ("From the plugin x",
+"Built into Claude Code", "From claude.ai sync, as Claude Code reports it"). All of this works the same on rows that are
+off or denied. Delete asks first, naming what goes (`entryDeletePlan`): "This deletes the folder … and the N files in
+it", "This deletes the file …", or for a link "This deletes the link …. What it points to, …, stays." On "Delete" the
+host (`entryDelete`) plans again and deletes, then publishes `configChanged`. The host accepts only a folder directly in
+`~/.claude/skills` or `<project>/.claude/skills`, a `.md` directly in an agents folder, or a `.md` under a commands
+folder with no link between it and the folder; anything else (a plugin's, managed, relative, `..`) is refused with
+where it comes from. A link is removed as a link; inside a skill folder each link is removed, never followed, so
+nothing outside the skill is touched. `ClaudeContextChecks.EntryFiles` and `ClaudeCodeChecks.EntryDeletes` cover this
+with fixture folders.
+
 A skill row's menu offers "Move to project…" on a user skill (only when a project is open) and "Move to user…" on a
 project skill, after "Turn off". Skills here are folders in `~/.claude/skills` or `<project>/.claude/skills`; skills
 from plugins or managed settings are not listed as folders and cannot be moved. The pane asks the host (`skillMovePlan`)

@@ -20,6 +20,13 @@ internal interface IClaudeCapabilityHost
     void Uninstall(PluginUninstallTarget target);
     void Move(PluginMoveTarget target);
     void MoveSkill(SkillMoveTarget target);
+    /// <summary>The file manager's menu label, or null when the host's files are not on this computer.</summary>
+    string? RevealLabel { get; }
+    void Reveal(string path);
+    /// <summary>Asks, naming what goes, then deletes a skill folder, command file or subagent file.</summary>
+    void Delete(ClaudeEntryKind kind, string path, string name);
+    /// <summary>A skill folder's other files, relative to it, from the snapshot.</summary>
+    IReadOnlyList<string> SkillFolderFiles(string folder);
     void Marketplace(ClaudeMarketplaceAction action);
     void Add(string kind);
     bool IsCollapsed(string key);
@@ -291,8 +298,11 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
             actions.Add(new("ClaudeCapabilityUninstall", "Uninstall…", () => pane.Uninstall(new(item.Name, from))));
         }
         // A skill is a folder in the user's or the project's skills directory; plugin and managed skills are not listed here.
-        if (item.Kind == ClaudeCapabilityKind.Skill && item.Origin.Path is not null)
+        if (item.Kind == ClaudeCapabilityKind.Skill && item.Origin.Path is { } folder)
         {
+            actions.Add(new("ClaudeSkillOpen", "Open SKILL.md", () => pane.Open(System.IO.Path.Combine(folder, "SKILL.md"), null)));
+            foreach (var file in pane.SkillFolderFiles(folder).Take(MaxFileActions))
+                actions.Add(new("ClaudeSkillOpenFile", "Open " + file, () => pane.Open(System.IO.Path.Combine(folder, file), null)));
             if (item.Origin.Scope == ClaudeConfigScope.User && pane.ProjectRoot is { Length: > 0 })
                 actions.Add(new("ClaudeSkillMove_project", "Move to project…", () => pane.MoveSkill(new(item.Name, ClaudeWritableScope.User, ClaudeWritableScope.Project)),
                     "Keep it in the project's .claude/skills folder. Only this project uses it."));
@@ -300,8 +310,23 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
                 actions.Add(new("ClaudeSkillMove_user", "Move to user…", () => pane.MoveSkill(new(item.Name, ClaudeWritableScope.Project, ClaudeWritableScope.User)),
                     "Keep it in ~/.claude/skills. All your projects use it."));
         }
+        // A skill folder or a subagent file of the user or the project: shown in the file manager, or deleted after asking.
+        if (item.Kind is ClaudeCapabilityKind.Skill or ClaudeCapabilityKind.Agent && item.Origin.Path is { } entry &&
+            item.Origin.Scope is ClaudeConfigScope.User or ClaudeConfigScope.Project)
+        {
+            if (pane.RevealLabel is { } reveal) actions.Add(new("ClaudeEntryReveal", reveal, () => pane.Reveal(entry)));
+            var (kind, noun) = item.Kind == ClaudeCapabilityKind.Skill ? (ClaudeEntryKind.Skill, "skill") : (ClaudeEntryKind.Agent, "subagent");
+            actions.Add(new("ClaudeEntryDelete", $"Delete {noun}…", () => pane.Delete(kind, entry, item.Name)));
+        }
         return actions;
     }
+
+    // A skill folder with many files lists the first few; the file manager shows the rest.
+    private const int MaxFileActions = 10;
+
+    /// <summary>The file a row's source link opens: a skill's SKILL.md, since the skill itself is a folder, else the capability's own file.</summary>
+    internal static string? SourceFile(ClaudeCapability item) =>
+        item.Kind == ClaudeCapabilityKind.Skill && item.Origin.Path is { } folder ? System.IO.Path.Combine(folder, "SKILL.md") : item.Origin.Path;
 
     private Control Row(ClaudeCapability item, ClaudeFold? group = null, bool underMarketplace = false)
     {
@@ -359,7 +384,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         row.Children.Add(head);
         if (item.DisabledBy?.Path is { } disabledPath && disabledPath != item.Origin.Path)
             row.Children.Add(ClaudeParts.SourceButton(disabledPath, item.DisabledBy.KeyPath, pane.Open));
-        if (item.Origin.Path is { } path)
+        if (SourceFile(item) is { } path)
         {
             var source = new WrapPanel { Orientation = Orientation.Horizontal };
             var open = ClaudeParts.SourceButton(path, item.Origin.KeyPath, pane.Open);
