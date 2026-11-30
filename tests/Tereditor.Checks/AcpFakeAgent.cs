@@ -16,6 +16,20 @@ namespace Tereditor.Checks;
 /// <summary>What <c>session/new</c> offers: the modes, only config options (with grouped models, a thought level and a switch), only models, nothing, or exactly what GitHub Copilot CLI 1.0.112 sent (URL-valued modes, a permissions select, no models).</summary>
 internal enum AcpOffer { Modes, ConfigOptions, Models, Nothing, Copilot }
 
+/// <summary>
+/// The account behind fixture agents that need a sign-in: one per check, shared by every start of the agent, as a user's stored login is.
+/// <see cref="Stored"/> is what a new process can read. <see cref="Usable"/> holds back an early <c>authenticate</c> (see
+/// <see cref="AcpFakeAgent.AuthenticateEarly"/>) until the check releases it.
+/// </summary>
+internal sealed class AcpFakeAccount
+{
+    public volatile bool Stored;
+    public int Authenticates;
+    /// <summary>Starts of the agent, each with its own sign-in state.</summary>
+    public int Starts;
+    public TaskCompletionSource Usable { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
 internal sealed class AcpFakeAgent : IAsyncDisposable
 {
     private readonly Pipe toAgent = new(), fromAgent = new();
@@ -33,8 +47,30 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
 
     /// <summary>session/new answers "authentication required" (-32000), as an agent that is not signed in does.</summary>
     public bool AuthRequired { get; init; }
-    /// <summary>With <see cref="AuthRequired"/>: refuses with the code and words of Junie's answer instead (not -32000).</summary>
+    /// <summary>With <see cref="AuthRequired"/>: refuses with the words Junie uses but another code than -32000.</summary>
     public bool AuthRequiredOtherCode { get; init; }
+    /// <summary>
+    /// The account this agent signs in to. With one, the agent refuses with Junie 4171.7's code and words (-32000, "Authentication is required before
+    /// this operation can be performed.") until it is signed in: at <c>session/new</c>, or with <see cref="RefuseAtPrompt"/> at <c>session/prompt</c>,
+    /// where Junie's own gate is. <c>authenticate</c> signs this connection in and stores the login, unless <see cref="PerConnection"/>.
+    /// </summary>
+    public AcpFakeAccount? Account { get; init; }
+    public bool RefuseAtPrompt { get; init; }
+    /// <summary>The login lives in the connection only; nothing is stored for the next start.</summary>
+    public bool PerConnection { get; init; }
+    /// <summary>The process reads the stored login only when it starts, so a login made elsewhere reaches it only after a restart.</summary>
+    public bool ReadsAtStart { get; init; }
+    /// <summary><c>authenticate</c> answers at once; the login becomes usable (and stored) only when <see cref="AcpFakeAccount.Usable"/> completes.</summary>
+    public bool AuthenticateEarly { get; init; }
+    /// <summary><c>authenticate</c> fails with an error whose text holds a sign-in address and a token, which must never reach the chat or the log.</summary>
+    public bool AuthenticateFails { get; init; }
+    public const string SignInAddress = "https://sign-in.example/authorize?code=SENTINEL-CODE-7f3a";
+    private bool storedAtStart, ownSignIn;
+
+    private bool SignedIn => Account is not { } account || ownSignIn || (ReadsAtStart ? storedAtStart : account.Stored);
+
+    private static AcpException Refusal() => new(AcpException.AuthRequired, "Authentication is required before this operation can be performed.");
+
     /// <summary>Advertises <c>agentCapabilities.auth.status</c> and answers auth/status with two accounts.</summary>
     public bool AuthStatus { get; init; }
     /// <summary>Offers a sign-in of <c>type: "terminal"</c> (arguments and a variable) and one of <c>type: "agent"</c>.</summary>
@@ -199,6 +235,11 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     """);
             case "initialize":
                 ClientCapabilities = parameters?["clientCapabilities"] as JsonObject;
+                if (Account is { } starting)
+                {
+                    storedAtStart = starting.Stored;
+                    Interlocked.Increment(ref starting.Starts);
+                }
                 return new JsonObject
                 {
                     ["protocolVersion"] = ProtocolVersion,
@@ -212,10 +253,23 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                 };
             case "authenticate":
                 lock (Last) Last[method] = parameters;
+                if (Account is { } account)
+                {
+                    Interlocked.Increment(ref account.Authenticates);
+                    if (AuthenticateFails) throw new AcpException(AcpException.Internal, "Open " + SignInAddress + " to finish; token SENTINEL-TOKEN-7f3a was rejected");
+                    void Done()
+                    {
+                        ownSignIn = true;
+                        if (!PerConnection) account.Stored = true;
+                    }
+                    if (AuthenticateEarly) _ = account.Usable.Task.ContinueWith(_ => Done(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+                    else Done();
+                }
                 return new JsonObject();
             case "auth/status": return new JsonObject { ["accounts"] = new JsonArray(new JsonObject { ["label"] = "octocat" }, "second-account") };
             case "session/new" when AuthRequired && AuthRequiredOtherCode: throw new AcpException(AcpException.Internal, "Authentication is required before this operation can be performed.");
             case "session/new" when AuthRequired: throw new AcpException(AcpException.AuthRequired, "Authentication required");
+            case "session/new" when !RefuseAtPrompt && !SignedIn: throw Refusal();
             case "session/new":
                 lock (Last) Last[method] = parameters;
                 return NewSession("sess-" + Interlocked.Increment(ref sessions));
@@ -242,6 +296,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     foreach (var option in configOptions.OfType<JsonObject>().Where(option => option["id"]!.GetValue<string>() == id)) option["currentValue"] = parameters["value"]!.DeepClone();
                     return new JsonObject { ["configOptions"] = configOptions.DeepClone() };
                 }
+            case "session/prompt" when !SignedIn: throw Refusal();
             case "session/prompt":
                 lock (Last) Last[method] = parameters;
                 return await PromptAsync(parameters!, ct);

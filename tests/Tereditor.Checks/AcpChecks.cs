@@ -1272,16 +1272,22 @@ internal static class AcpChecks
         var expectedCommand = windows ? "/bin/fake-agent acp login --web" : "FAKE_LOGIN_MODE='it'\\''s web' /bin/fake-agent acp login --web";
         Require(failing.Header.Status == ChatStatus.Failed && typed.Methods.Contains("auth/status"), "A not signed-in agent fails the start, and auth/status is asked because the agent advertised it.");
         var notice = Items(failing).OfType<ChatNoticeItem>().Single(item => item.Category == ChatNoticeKinds.Failure);
-        Require(notice.Action is { Label: "Run in terminal" } action && (windows || action.Command == expectedCommand), "The failure card carries the exact terminal command as its button.");
+        var terminalButton = notice.Requests.Select(request => AcpChatSignIn.Decode(request.Request)).Single(sign => sign?.Kind == AcpChatSignIn.TerminalKind)!;
+        Require(notice.Requests.Any(request => request.Label == "Run in terminal") && terminalButton is { WorkspaceId: "ws", ChatId: "chat-auth", AgentId: "custom-typed" } && (windows || terminalButton.Value == expectedCommand) && notice.Text.Contains("Run in terminal opens a terminal tab with: ", StringComparison.Ordinal),
+            "The failure card carries the exact terminal command as its button, and says it.");
         Require(notice.Text.Contains("Signs in with:", StringComparison.Ordinal) && notice.Text.Contains("- A sign-in the agent will ask for: Sign in in a terminal", StringComparison.Ordinal) && notice.Text.Contains("- The agent says it uses: octocat", StringComparison.Ordinal) && notice.Text.Contains("- The agent says it uses: second-account", StringComparison.Ordinal) && notice.Text.Contains("- A sign-in the agent will ask for: Let the agent do it", StringComparison.Ordinal) && notice.Text.Contains("Why:", StringComparison.Ordinal), "The failure card lists where the sign-in comes from, with the agent's own methods and accounts.");
         info = await detector.ResolveAsync(noticeEntry, seen, false, ct);
         Require(info.Methods.Count == 2 && info.Methods[1].CommandLine is null && info.Terminal!.Id == "term", "Only the terminal-type method has a command line.");
-        secrets.Add(notice.Text + "\n" + notice.Action?.Command + "\n" + string.Join('\n', captured));
+        secrets.Add(notice.Text + "\n" + terminalButton.Value + "\n" + string.Join('\n', captured));
         Require(typed.ClientCapabilities?["auth"]?["terminal"]?.GetValue<bool>() == true, "initialize says the client can run a terminal sign-in (clientCapabilities.auth.terminal).");
 
         // A sign-in the agent does itself gets its own button, on the card and in the settings; a terminal one does not (the protocol forbids sending it to authenticate).
         Require(info.Methods.Single(method => method.Id == "agent-login").Authenticate && !info.Methods.Single(method => method.Id == "term").Authenticate && info.Authenticable.Single().Id == "agent-login", "Only the agent-type method is offered as a Sign in button.");
-        Require(notice.Requests.Single() is { Label: "Sign in with Let the agent do it" } request && AcpAuthenticateParams.Decode(request.Request) == new AcpAuthenticateParams("custom-typed", "agent-login") && notice.Text.Contains("Choose a sign-in below", StringComparison.Ordinal), "The failure card has a Sign in with button for the agent's own method, naming the agent and the method id.");
+        Require(notice.Requests.Select(request => request.Label).SequenceEqual(["Sign in with Let the agent do it", "Run in terminal", "Try again"])
+            && AcpChatSignIn.Decode(notice.Requests[0].Request) == new AcpChatSignIn(AcpChatSignIn.AuthenticateKind, "ws", "chat-auth", "custom-typed", "agent-login")
+            && AcpChatSignIn.Decode(notice.Requests[2].Request) == new AcpChatSignIn(AcpChatSignIn.RetryKind, "ws", "chat-auth", "custom-typed", "")
+            && notice.Text.Contains("Choose a sign-in below", StringComparison.Ordinal), "The failure card has a Sign in with button for the agent's own method (naming the chat and the method id), the terminal and Try again.");
+        Require(AcpChatSignIn.Decode("acp-sign-in\nauthenticate\nws\nchat\nagent\n") is null && AcpChatSignIn.Decode("agent\nmethod") is null, "A card button without its method, or in another form, is not understood.");
         Require(AcpAuthenticateParams.Decode("nonsense") is null && AcpAuthenticateParams.Decode("a\nb\nc") is null, "A request that is not an agent and a method is not understood.");
 
         // authenticate sends exactly the method id of an offered agent-type method; a terminal method, an unknown id and an agent that fails are refused or reported.
@@ -1297,7 +1303,7 @@ internal static class AcpChecks
             Require(refusal is not null && !other.Methods.Contains("authenticate"), "A terminal method or an id the agent did not offer is never sent to authenticate: " + refused);
         }
 
-        // Junie answers session/new with its own code and words; the card still offers the sign-in.
+        // An agent that refuses with another code but the words Junie uses still gets the card.
         var junie = new AcpFakeAgent { TerminalType = true, AuthRequired = true, AuthRequiredOtherCode = true };
         var junieEntry = new AcpAgentEntry("junie", "Junie", "/bin/junie");
         AcpAnswer? junieSeen = null;
@@ -1305,7 +1311,7 @@ internal static class AcpChecks
             got => junieSeen = got, () => new AcpSignIn(clean(null), home).ResolveAsync(junieEntry, junieSeen, false, ct));
         junieSession.Begin();
         await junieSession.StartAsync(null);
-        Require(Items(junieSession).OfType<ChatNoticeItem>().Single(item => item.Category == ChatNoticeKinds.Failure).Requests.Count == 1 && junieSession.Header.Status == ChatStatus.Failed, "An agent that refuses with other words than -32000 still gets the sign-in buttons.");
+        Require(Items(junieSession).OfType<ChatNoticeItem>().Single(item => item.Category == ChatNoticeKinds.Failure).Requests.Count(request => request.Label.StartsWith("Sign in with", StringComparison.Ordinal)) == 1 && junieSession.Header.Status == ChatStatus.Failed, "An agent that refuses with other words than -32000 still gets the sign-in buttons.");
 
         // An agent that does not advertise auth/status is never asked it.
         Require(!fake.Methods.Contains("auth/status"), "Copilot's initialize does not advertise auth/status, so it is not asked.");
@@ -1571,5 +1577,7 @@ internal static class AcpChecks
         await Verification(Path.Combine(root, "verify"));
         phase = "SignIn";
         await SignIn(Path.Combine(root, "signin"));
+        phase = "ReadyAfterSignIn";
+        await AcpSignInChecks.Run(root);
     }
 }

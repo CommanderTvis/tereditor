@@ -1638,6 +1638,9 @@ internal static class Program
         {
             AcpChecks.SettingsText();
             AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult();
+            // The chat view after a sign-in runs on the headless dispatcher the ACP UI cases set up, never inside the async run above.
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            AcpSignInChecks.RunUi(Path.Combine(root, "acp"));
             Console.WriteLine("PASS ACP checks");
             return;
         }
@@ -1820,6 +1823,7 @@ internal static class Program
         Gate.Case("number-box-centering", NumberBoxCenteringChecks.RunUi);
         Gate.Case("section-headers", () => SectionHeaderAlignmentChecks.RunUi(root));
         Gate.Case("air-gateway-ui", () => AirGatewayChecks.RunUi(root));
+        Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
         Gate.Case("openai", () => OpenAiChecks.Run(Path.Combine(root, "openai-run")));
         Gate.Case("providers-ui", () => ProvidersUiChecks.Run(Path.Combine(root, "providers-ui-run")));
         Gate.Case("runtimes-ui", () => RuntimesUiChecks.Run(Path.Combine(root, "runtimes-ui-run")));
