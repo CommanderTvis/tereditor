@@ -782,3 +782,86 @@ Tereditor.Plugins.UI.Kit.TerminalChipLink.TerminalChipLink(string! Label, System
 static Tereditor.Plugins.UI.Kit.TerminalChipLink.operator !=(Tereditor.Plugins.UI.Kit.TerminalChipLink? left, Tereditor.Plugins.UI.Kit.TerminalChipLink? right) -> bool
 static Tereditor.Plugins.UI.Kit.TerminalChipLink.operator ==(Tereditor.Plugins.UI.Kit.TerminalChipLink? left, Tereditor.Plugins.UI.Kit.TerminalChipLink? right) -> bool
 static readonly Tereditor.Plugins.UI.Kit.TerminalChips.LinkProperty -> Avalonia.AttachedProperty<Tereditor.Plugins.UI.Kit.TerminalChipLink?>!
+Tereditor.Plugins.UI.Kit.SettingEntry
+Tereditor.Plugins.UI.Kit.SettingEntry.<Clone>$() -> Tereditor.Plugins.UI.Kit.SettingEntry!
+Tereditor.Plugins.UI.Kit.SettingEntry.Actions.get -> System.Collections.Generic.IReadOnlyList<Avalonia.Controls.Control!>!
+Tereditor.Plugins.UI.Kit.SettingEntry.Actions.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.CodeTitle.get -> bool
+Tereditor.Plugins.UI.Kit.SettingEntry.CodeTitle.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Deconstruct(out string! Key, out Avalonia.Controls.Control! Value, out Tereditor.Plugins.UI.Kit.ScopedSettingSource! Source) -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Description.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.Description.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Detail.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.Detail.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.DocsTitle.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.DocsTitle.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.DocsUrl.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.DocsUrl.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Equals(Tereditor.Plugins.UI.Kit.SettingEntry? other) -> bool
+Tereditor.Plugins.UI.Kit.SettingEntry.Fallback.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.Fallback.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Hint.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.Hint.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Key.get -> string!
+Tereditor.Plugins.UI.Kit.SettingEntry.Key.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.OnOpen.get -> System.Action<string!>?
+Tereditor.Plugins.UI.Kit.SettingEntry.OnOpen.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.OverrideTip.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.OverrideTip.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.RawValue.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.RawValue.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.SettingEntry(string! Key, Avalonia.Controls.Control! Value, Tereditor.Plugins.UI.Kit.ScopedSettingSource! Source) -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Shadowed.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.ScopedSettingShadow!>!
+Tereditor.Plugins.UI.Kit.SettingEntry.Shadowed.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.ShowKey.get -> bool
+Tereditor.Plugins.UI.Kit.SettingEntry.ShowKey.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Source.get -> Tereditor.Plugins.UI.Kit.ScopedSettingSource!
+Tereditor.Plugins.UI.Kit.SettingEntry.Source.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Title.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.Title.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Value.get -> Avalonia.Controls.Control!
+Tereditor.Plugins.UI.Kit.SettingEntry.Value.init -> void
+Tereditor.Plugins.UI.Kit.SettingEntry.Words.get -> string?
+Tereditor.Plugins.UI.Kit.SettingEntry.Words.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.<Clone>$() -> Tereditor.Plugins.UI.Kit.SettingGroupInfo!
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Deconstruct(out string! Key, out string! Title) -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Description.get -> string?
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Description.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.DocsTitle.get -> string?
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.DocsTitle.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.DocsUrl.get -> string?
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.DocsUrl.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Equals(Tereditor.Plugins.UI.Kit.SettingGroupInfo? other) -> bool
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Key.get -> string!
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Key.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.OnOpen.get -> System.Action<string!>?
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.OnOpen.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.SettingGroupInfo(string! Key, string! Title) -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.ShowKey.get -> bool
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.ShowKey.init -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Title.get -> string!
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Title.init -> void
+Tereditor.Plugins.UI.Kit.SettingWords
+override Tereditor.Plugins.UI.Kit.SettingEntry.Equals(object? obj) -> bool
+override Tereditor.Plugins.UI.Kit.SettingEntry.GetHashCode() -> int
+override Tereditor.Plugins.UI.Kit.SettingEntry.ToString() -> string!
+override Tereditor.Plugins.UI.Kit.SettingGroupInfo.Equals(object? obj) -> bool
+override Tereditor.Plugins.UI.Kit.SettingGroupInfo.GetHashCode() -> int
+override Tereditor.Plugins.UI.Kit.SettingGroupInfo.ToString() -> string!
+static Tereditor.Plugins.UI.Kit.ScopedSetting.Pairs(System.Collections.Generic.IEnumerable<(string! Name, System.Text.Json.JsonElement Value)>! pairs, System.Func<string!, string!>? words = null, bool code = false, Avalonia.Media.IBrush? color = null) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.UI.Kit.ScopedSetting.SettingGroup(string! namePrefix, Tereditor.Plugins.UI.Kit.SettingGroupInfo! group, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.SettingEntry!>! lines, System.Action<string!>? onCopy = null) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.UI.Kit.ScopedSetting.SettingRow(string! namePrefix, Tereditor.Plugins.UI.Kit.SettingEntry! entry, System.Action<string!>? onCopy) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.UI.Kit.ScopedSetting.ValueView(System.Text.Json.JsonElement value, System.Func<string!, string!>? words = null, bool code = false, Avalonia.Media.IBrush? color = null, string! name = "SettingValue") -> Avalonia.Controls.Control!
+static Tereditor.Plugins.UI.Kit.SettingEntry.operator !=(Tereditor.Plugins.UI.Kit.SettingEntry? left, Tereditor.Plugins.UI.Kit.SettingEntry? right) -> bool
+static Tereditor.Plugins.UI.Kit.SettingEntry.operator ==(Tereditor.Plugins.UI.Kit.SettingEntry? left, Tereditor.Plugins.UI.Kit.SettingEntry? right) -> bool
+static Tereditor.Plugins.UI.Kit.SettingGroupInfo.operator !=(Tereditor.Plugins.UI.Kit.SettingGroupInfo? left, Tereditor.Plugins.UI.Kit.SettingGroupInfo? right) -> bool
+static Tereditor.Plugins.UI.Kit.SettingGroupInfo.operator ==(Tereditor.Plugins.UI.Kit.SettingGroupInfo? left, Tereditor.Plugins.UI.Kit.SettingGroupInfo? right) -> bool
+static Tereditor.Plugins.UI.Kit.SettingWords.Choice(string! value) -> string!
+static Tereditor.Plugins.UI.Kit.SettingWords.Matches(string! query, params System.Collections.Generic.IEnumerable<string?>! texts) -> bool
+static Tereditor.Plugins.UI.Kit.SettingWords.Number(System.Text.Json.JsonElement value) -> string!
+static Tereditor.Plugins.UI.Kit.SettingWords.Plain(System.Text.Json.JsonElement value, System.Func<string!, string!>? words = null) -> string!
+static Tereditor.Plugins.UI.Kit.SettingWords.Title(string! identifier) -> string!
+static Tereditor.Plugins.UI.Kit.SettingWords.Words(string! identifier) -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.get -> bool
+Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.init -> void

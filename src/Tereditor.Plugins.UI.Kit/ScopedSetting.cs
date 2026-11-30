@@ -14,8 +14,8 @@ public sealed record ScopedSettingSource(string Scope, string? Path);
 public sealed record ScopedSettingShadow(string Scope, string? Path, string ValueText);
 
 /// <summary>
-/// The rows a configuration pane is built from: a scope chip, a source path that opens its file, row actions, a
-/// <c>key = value</c> setting row with the values it shadows, and the filter-and-add bar above them.
+/// The rows a configuration pane is built from: a scope chip, a source path that opens its file, row actions, a setting
+/// row that reads as a title and its value in words, a block for a family of keys, and the filter-and-add bar above them.
 /// </summary>
 public static partial class ScopedSetting
 {
@@ -136,104 +136,24 @@ public static partial class ScopedSetting
     }
 
     /// <summary>
-    /// One setting: <c>key = value</c> on one line when it fits, the value below the key otherwise; then its source path
-    /// and scope with the row's actions, then every value it shadows. A documented key links to its reference entry and may carry a one-line description with its type and default.
+    /// One setting from loose parts: the same row as <see cref="SettingRow(string, SettingEntry, Action{string}?)"/> with the
+    /// exact key as its title. Prefer the entry form, which takes a plain title, the value's words and the copy menu.
     /// </summary>
     public static Control SettingRow(string namePrefix, string settingKey, Control value, ScopedSettingSource source,
         IReadOnlyList<ScopedSettingShadow> shadowed, Action<string> onOpen, IEnumerable<Control>? actions = null,
-        string? docsUrl = null, string? docsTitle = null, string? description = null, string? hint = null, string? overrideTip = null, string? fallback = null)
-    {
-        var row = new StackPanel { Name = namePrefix + "Setting", Tag = settingKey, Spacing = 2, Margin = new Thickness(8, 4) };
-        var head = new WrapPanel { Orientation = Orientation.Horizontal };
-        var key = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        var keyText = Ui.Text(settingKey, Ui.TextBrush, 12);
-        keyText.FontFamily = Ui.CodeFont;
-        keyText.TextWrapping = TextWrapping.Wrap;
-        keyText.TextTrimming = TextTrimming.None;
-        if (docsUrl is not null)
+        string? docsUrl = null, string? docsTitle = null, string? description = null, string? hint = null, string? overrideTip = null, string? fallback = null) =>
+        SettingRow(namePrefix, new SettingEntry(settingKey, value, source)
         {
-            var link = new Button
-            {
-                Name = namePrefix + "SettingDocs",
-                Tag = docsUrl,
-                Content = keyText,
-                Padding = new Thickness(0),
-                MinHeight = 0,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Cursor = new Cursor(StandardCursorType.Hand)
-            };
-            link.Classes.Add("quiet");
-            link.Classes.Add("doc-link");
-            keyText.ClearValue(TextBlock.ForegroundProperty);
-            if (docsTitle is not null) ToolTip.SetTip(link, docsTitle);
-            link.Click += (_, _) => TopLevel.GetTopLevel(link)?.Launcher.LaunchUriAsync(new Uri(docsUrl));
-            key.Children.Add(link);
-        }
-        else key.Children.Add(keyText);
-        var equals = Ui.Text("=", Ui.Muted, 12);
-        equals.FontFamily = Ui.CodeFont;
-        key.Children.Add(equals);
-        key.Margin = new Thickness(0, 0, 4, 0);
-        head.Children.Add(key);
-        head.Children.Add(value);
-        if (overrideTip is not null) head.Children.Add(OverrideMark(overrideTip, namePrefix + "OverrideMark"));
-        row.Children.Add(head);
-        // What the key does, then its type and default: muted lines that wrap, and the row's accessible description.
-        if (description is { Length: > 0 })
-        {
-            var summary = Ui.Text(description, Ui.Muted, 12);
-            summary.Name = namePrefix + "SettingSummary";
-            summary.TextWrapping = TextWrapping.Wrap;
-            summary.TextTrimming = TextTrimming.None;
-            row.Children.Add(summary);
-            AutomationProperties.SetHelpText(row, string.Join(". ", new[] { description, hint, fallback is { Length: > 0 } ? "Default: " + fallback : null }.Where(part => part is { Length: > 0 })));
-            if (hint is { Length: > 0 })
-            {
-                var detail = Ui.Text(hint, Ui.Hint, 11);
-                detail.Name = namePrefix + "SettingHint";
-                detail.TextWrapping = TextWrapping.Wrap;
-                detail.TextTrimming = TextTrimming.None;
-                row.Children.Add(detail);
-            }
-            if (fallback is { Length: > 0 })
-            {
-                var preset = Ui.Text("Default: " + fallback, Ui.Hint, 11);
-                preset.Name = namePrefix + "SettingDefault";
-                preset.TextWrapping = TextWrapping.Wrap;
-                preset.TextTrimming = TextTrimming.None;
-                row.Children.Add(preset);
-            }
-        }
-
-        // The actions and the scope chip keep the right edge; the path takes what is left and trims with an ellipsis.
-        var meta = new DockPanel { LastChildFill = source.Path is not null };
-        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        foreach (var action in actions ?? []) end.Children.Add(action);
-        DockPanel.SetDock(end, Dock.Right);
-        meta.Children.Add(end);
-        var chip = ScopeChip(source.Scope, namePrefix + "ScopeChip");
-        chip.Margin = new Thickness(4, 0, 4, 0);
-        DockPanel.SetDock(chip, Dock.Right);
-        meta.Children.Add(chip);
-        if (source.Path is { } path) meta.Children.Add(SourcePath(path, onOpen, namePrefix + "OpenSource"));
-        row.Children.Add(meta);
-
-        foreach (var shadow in shadowed)
-        {
-            var line = new DockPanel { Name = namePrefix + "SettingShadowed", Margin = new Thickness(8, 2, 0, 0) };
-            var shadowChip = ScopeChip(shadow.Scope, namePrefix + "ScopeChip");
-            DockPanel.SetDock(shadowChip, Dock.Right);
-            line.Children.Add(shadowChip);
-            var text = Ui.Text(shadow.ValueText, Ui.Hint, 12);
-            text.FontFamily = Ui.CodeFont;
-            text.TextDecorations = TextDecorations.Strikethrough;
-            ToolTip.SetTip(text, shadow.Path ?? shadow.ValueText);
-            line.Children.Add(text);
-            row.Children.Add(line);
-        }
-        return new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = row };
-    }
+            Shadowed = shadowed,
+            Actions = [.. actions ?? []],
+            DocsUrl = docsUrl,
+            DocsTitle = docsTitle,
+            Description = description,
+            Hint = hint,
+            OverrideTip = overrideTip,
+            Fallback = fallback,
+            OnOpen = onOpen
+        }, null);
 
     /// <summary>The filter-and-add bar above a settings list; <paramref name="onAdd"/> null leaves the add button out.</summary>
     public static Control SettingsToolbar(string namePrefix, string query, Action<string> onQuery, Action? onAdd)
@@ -247,8 +167,8 @@ public static partial class ScopedSetting
             DockPanel.SetDock(add, Dock.Right);
             bar.Children.Add(add);
         }
-        var filter = new TextBox { Name = namePrefix + "SettingFilter", Text = query, PlaceholderText = "Filter keys…" };
-        AutomationProperties.SetName(filter, "Filter settings keys");
+        var filter = new TextBox { Name = namePrefix + "SettingFilter", Text = query, PlaceholderText = "Filter settings…" };
+        AutomationProperties.SetName(filter, "Filter settings by name, key or value");
         filter.TextChanged += (_, _) => onQuery(filter.Text ?? "");
         bar.Children.Add(filter);
         return new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = bar };

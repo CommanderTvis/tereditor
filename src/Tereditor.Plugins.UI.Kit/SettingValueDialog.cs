@@ -244,7 +244,7 @@ public static class SettingValueDialog
             }
             foreach (var value in new[] { true, false })
             {
-                var segment = Ui.Segment(prefix + "ValueSwitch_" + (value ? "true" : "false"), value ? "true" : "false");
+                var segment = Ui.Segment(prefix + "ValueSwitch_" + (value ? "true" : "false"), value ? "On" : "Off");
                 segment.IsChecked = on == value;
                 segment.Click += (_, _) => Select(value);
                 segments.Add(segment);
