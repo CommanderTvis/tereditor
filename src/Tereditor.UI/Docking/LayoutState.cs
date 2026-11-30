@@ -395,7 +395,7 @@ public sealed class DockState
     {
         var center = new DockGroup();
         var left = new DockGroup { Region = "left", Tools = [Tool("projects")] };
-        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(SpecsTool), Tool(ReviewTool)] };
+        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(SpecsTool), Tool(ReviewTool), Tool("agent")] };
         return new() { Center = new() { GroupId = center.Id }, Groups = [center, left, right] };
     }
 }

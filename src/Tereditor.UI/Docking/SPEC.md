@@ -256,10 +256,13 @@ rebuilding it.
 ## Default layout
 
 A new window, and a window whose saved layout is not valid, starts with the one default layout (`DockState.Default`):
-left 18% with Projects, one center group, and right 28% with one pane holding Files, Specs and Review, Files selected.
+left 18% with Projects, one center group, and right 28% with one pane holding Files, Specs, Review and Agent, Files selected (Agent is last, so it takes no focus).
 Other tools are placed nowhere and wait in the right rail's trailing cluster; a plugin tool shows only while its plugin
 is on. A phone's first window starts with both sides hidden. There is no other layout to pick and no command that
 restores this one: the user moves, folds, closes and reopens panels.
+
+Agent is a core tool, so its tab is always placed. With no agent plugin on, the pane has no agent chips and shows its four
+tabs; the chips appear when an agent plugin is turned on. Saved layouts keep what they have; nothing migrates them.
 
 A pane still on a seeded plugin tool that has nothing to show for a workspace (Specs with an empty spec graph) moves to
 its next tool, once per workspace, without taking focus. The tool stays docked, and anything the user selects afterwards

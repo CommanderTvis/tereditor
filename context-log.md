@@ -134,7 +134,7 @@ real CLI, which was never run. Details in the [Air Context spec](src/Tereditor.P
 ## 2026-11-29 — One layout, no presets, no reset
 
 Layout presets (built-in and custom, their host state and wire field) and Reset frame (Settings and View menu) are
-gone. A new window starts with one right pane holding Files, Specs and Review
+gone. A new window starts with one right pane holding Files, Specs, Review and Agent
 ([spec](src/Tereditor.UI/Docking/SPEC.md#default-layout)); docking checks start from `DockFrames.TwoRightPanes`. The
 rpc-codec and persisted-json golden files were edited by hand; old profile and state inputs still carry presets and
 load. Protocol 28 marks it, and `--state` fails if a feature version exceeds the protocol version. Checked on Linux

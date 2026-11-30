@@ -352,7 +352,7 @@ views own canonical document membership, order, preview slots and selection.
 Switching workspaces retains geometry. Removing/merging groups remaps every
 retained workspace; closing the final tab preserves empty groups.
 
-Default layout: left 18% with Projects, right 28% with one pane of Files, Specs and Review, Files shown; Changes lives in Files as its Changed mode.
+Default layout: left 18% with Projects, right 28% with one pane of Files, Specs, Review and Agent, Files shown; Changes lives in Files as its Changed mode.
 The main column holds one center group and never splits: tabs combine there only as tab groups (panes).
 A saved layout with a split center merges into its first group, keeping every tab and tab group.
 Auxiliary groups default to six per side, configurable 1–32.
