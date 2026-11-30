@@ -605,7 +605,9 @@ public sealed partial class WorkbenchWindow
         var openIn = AddWorkspaceActions(menu, worktree);
         if (worktree.Kind == WorkspaceKinds.Managed) PrefetchRemoveSizeOnHover(row, worktree.Path);
         // The Open in submenu lists the host's editors; the menu opens once they are read.
-        MenuFill.FillBeforeOpening(menu, row, async token => editors ?? await host.ListEditorsAsync(token), found =>
+        // The menu reads on the pool, where the window's session cannot be asked for.
+        var session = host;
+        MenuFill.FillBeforeOpening(menu, row, async token => editors ?? await session.ListEditorsAsync(token), found =>
         {
             editors = found;
             FillEditors(openIn, worktree.Path);

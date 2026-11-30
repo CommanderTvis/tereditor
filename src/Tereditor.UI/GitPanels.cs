@@ -149,11 +149,11 @@ public sealed partial class WorkbenchWindow
     // each degrades on its own. The menu opens once both are in, so its native popup is measured with them.
     private void LoadScopeMenu(Button scope, ContextMenu scopeMenu, MenuItem uncommitted, Action<IReadOnlyList<GitCommit>?> showCommits)
     {
-        var request = projectRequest;
+        // The menu reads on the pool, where the window's session cannot be asked for: it keeps the panel's.
+        var request = projectRequest; var session = host;
         MenuFill.FillBeforeOpening(scopeMenu, scope, async token =>
         {
             var target = comparison;
-            var session = host;
             var commits = Task.Run(async () => await session.ListCommitsAsync(target, token), token);
             var probe = Task.Run(async () => await session.GetGitAsync("", token, "uncommitted"), token);
             IReadOnlyList<GitCommit>? listed = null; Exception? listError = null; GitSnapshot? status = null;
@@ -224,7 +224,8 @@ public sealed partial class WorkbenchWindow
         }
         Fill(gitBranches);
         var request = projectRequest;
-        MenuFill.FillBeforeOpening(branches.ContextMenu!, branches, async token => await host.ListBranchesAsync(false, token), catalog =>
+        var branchSession = host;
+        MenuFill.FillBeforeOpening(branches.ContextMenu!, branches, async token => await branchSession.ListBranchesAsync(false, token), catalog =>
         {
             if (request == projectRequest) Fill(catalog);
         }, error => Console.Error.WriteLine(error), lifetime.Token);
