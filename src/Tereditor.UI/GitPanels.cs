@@ -457,6 +457,8 @@ public sealed partial class WorkbenchWindow
     /// </summary>
     private async Task<bool> GitActionAsync(ActionTarget at, GitAction action, string? failure = null)
     {
+        // A menu opened in a workspace that was removed since acts nowhere: its session names a folder that is gone.
+        if (at.Removed.IsCancellationRequested) return false;
         if (at.Workspace == workspaceRoot) gitRefresh?.Cancel();
         try
         {

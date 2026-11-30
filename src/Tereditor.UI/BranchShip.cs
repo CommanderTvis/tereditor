@@ -268,7 +268,7 @@ public sealed partial class WorkbenchWindow
 
     private async Task<BranchActionResult?> BranchActionAsync(ActionTarget at, BranchAction action, string? failure = null)
     {
-        if (shipBusy) return null;
+        if (shipBusy || at.Removed.IsCancellationRequested) return null;
         var key = branchStatusKey;
         shipBusy = true; UpdateShipSegments();
         try
