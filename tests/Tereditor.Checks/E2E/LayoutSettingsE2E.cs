@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 
 using Tereditor.UI.Docking;
@@ -37,10 +38,21 @@ internal static class LayoutSettingsE2E
     private static void DefaultWindow(string root)
     {
         using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-default"), openFiles: false, defaultLayout: true);
-        var right = app.Window.Layout.State.Groups.Single(group => group.Region == "right");
+        var layout = app.Window.Layout.State;
+        var right = layout.Groups.Single(group => group.Region == "right");
         Require(right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool]) &&
             app.Window.Layout.Selected(right.Id)?.Id == "files", "A new window shows one right pane, on Files.");
+        Require(layout.Groups.Single(group => group.Region == "left").Tools.Select(tab => tab.Id).SequenceEqual(["projects"]) &&
+            layout.Groups.Select(group => group.Region).Order().SequenceEqual(["center", "left", "right"]) && layout.LeftVisible && layout.RightVisible,
+            "A new window shows Projects on the left, the center and one right pane, with no bottom area.");
         NoCenterSeparator(app);
+        // TEREDITOR_WINDOW_SHOTS names a folder to save the new window's render in, to look at the default layout.
+        if (Environment.GetEnvironmentVariable("TEREDITOR_WINDOW_SHOTS") is { Length: > 0 } shots)
+        {
+            Directory.CreateDirectory(shots);
+            using var frame = app.Window.CaptureRenderedFrame()!;
+            frame.Save(Path.Combine(shots, "default-window.png"), PngBitmapEncoderOptions.Default);
+        }
         var settings = Open(app);
         Require(!settings.GetLogicalDescendants().OfType<Button>().Any(button => new[] { "Reset frame", "Set default", "Apply now…", "Save current" }.Any(label => Label(button, label))),
             "Layout settings offer no layout to choose, save or reset.");
