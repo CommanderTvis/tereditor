@@ -358,7 +358,8 @@ internal static partial class ThreadingRaces
             // A second view of the chat, or a restored tab, opens it again before the first Pi is there.
             await Call(ChatContract.Open, open);
             arrive.SetResult(first);
-            await first.Written.Task.WaitAsync(Bound);
+            // The first Pi is taken up, or released at once when the second open replaced its start.
+            Require(Reached(() => first.Written.Task.IsCompleted || first.Released), "The first Pi was taken up or released.");
             // Close disposes the chat, which returns once every start it made has ended.
             await Call(ChatContract.Close, new ChatKey(directory, "race-chat"));
             var left = links.Count(link => !link.Released);
