@@ -4,6 +4,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -547,8 +548,8 @@ internal sealed partial class ChatView
     private void ShowPie(ChatUsage usage)
     {
         var remaining = ContextRemaining(usage);
-        // A user who hid the chip still sees it when under half the context is left: that needs an action.
-        pie.IsVisible = (remaining is not null || statsText.Length > 0) && (ChipShown("context") || remaining is < 50);
+        // A user who hid the chip still sees it when under half the context is left: that needs an action. An agent that cannot show it never does.
+        pie.IsVisible = (remaining is not null || statsText.Length > 0) && env.Agent.Chips.Contains(ChatChips.Context) && (ChipShown(ChatChips.Context) || remaining is < 50);
         if (remaining is not { } left) { ToolTip.SetTip(pie, "Session usage"); return; }
         var percent = (int)Math.Round(left);
         ToolTip.SetTip(pie, left < 50 ? $"{percent}% of context remaining until auto-compact.\nClick for usage, or to compact now." : $"{percent}% of context remaining. Click for usage.");
@@ -1236,7 +1237,7 @@ internal sealed partial class ChatView
     private const int RecentLimit = 30;
     private ComposerPreferences? composerPreferences;
 
-    internal sealed record ComposerPreferences(bool EnterSends, IReadOnlyList<string> Recents, string? Destination = null, IReadOnlyList<string>? HiddenChips = null)
+    internal sealed record ComposerPreferences(bool EnterSends, IReadOnlyList<string> Recents, string? Destination = null)
     {
         public static ComposerPreferences Parse(string? json)
         {
@@ -1262,40 +1263,79 @@ internal sealed partial class ChatView
     /// <summary>The chips the user can hide, in the order the popup lists them, with the icon each wears there.</summary>
     internal static readonly (string Key, string Label, string Icon)[] ConfigurableChips =
     [
-        ("environment", "Environment", "stack"), ("advisor", "Advisor", "sparkling"), ("cwd", "Working directory", "folder"), ("ide", "IDE context", "code"),
-        ("chrome", "Chrome", "chrome"), ("attach", "Attach file", "attachment"), ("mode", "Permission mode", "shield"), ("context", "Context usage", "barChartBox"), ("usage", "Token spending", "coins")
+        (ChatChips.Environment, "Environment", "stack"), (ChatChips.Advisor, "Advisor", "sparkling"), (ChatChips.Cwd, "Working directory", "folder"), (ChatChips.Ide, "IDE context", "code"),
+        (ChatChips.Chrome, "Chrome", "chrome"), (ChatChips.Attach, "Attach file", "attachment"), (ChatChips.Mode, "Permission mode", "shield"), (ChatChips.Context, "Context usage", "barChartBox"), (ChatChips.Usage, "Token spending", "coins")
     ];
 
-    /// <summary>What a fresh profile hides: the working directory, the token spending and the advisor.</summary>
-    internal static readonly string[] DefaultHiddenChips = ["cwd", "usage", "advisor"];
+    /// <summary>The chips this chat's agent can show, in the popup's order.</summary>
+    internal IEnumerable<(string Key, string Label, string Icon)> OfferedChips => ConfigurableChips.Where(chip => env.Agent.Chips.Contains(chip.Key));
 
-    internal bool ChipShown(string key) => !(Composer.HiddenChips ?? DefaultHiddenChips).Contains(key);
+    /// <summary>The chips the user hid in this agent's chats: the host's value, which already holds a save still on its way.</summary>
+    private IReadOnlyList<string> HiddenChips => env.ChipChoices.Hidden(workspaceId, chatId) ?? ChatChips.DefaultHidden;
+
+    /// <summary>Whether a chip shows: the agent can show it and the user did not hide it.</summary>
+    internal bool ChipShown(string key) => env.Agent.Chips.Contains(key) && !HiddenChips.Contains(key);
 
     internal void SetChipShown(string key, bool shown)
     {
-        var hidden = (Composer.HiddenChips ?? DefaultHiddenChips).Where(other => other != key).ToList();
+        if (!env.Agent.Chips.Contains(key) || ChipShown(key) == shown) return;
+        var hidden = HiddenChips.Where(other => other != key).ToList();
         if (!shown) hidden.Add(key);
-        SaveComposer(Composer with { HiddenChips = hidden });
+        _ = SaveChipChoice(hidden);
+        // The store reads the write at once; the broadcast that follows refreshes every other chat of the agent the same way.
+        ApplyChipChoice();
+    }
+
+    private async Task SaveChipChoice(IReadOnlyList<string> hidden)
+    {
+        try { await env.ChipChoices.SaveAsync(workspaceId, chatId, hidden); }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            env.Notify(PluginNotificationKind.Error, "Couldn't save the chip choice", ChatErrors.Text(error));
+            ApplyChipChoice();
+        }
+    }
+
+    private IDisposable? chipWatch;
+    private bool syncingChipToggles;
+
+    // Another chat or client changed the choice, or the host answered: the chips and an open popup follow it.
+    private void WatchChipChoice() => chipWatch ??= env.ChipChoices.Watch(workspaceId, chatId, () => Dispatcher.UIThread.Post(ApplyChipChoice));
+
+    private void UnwatchChipChoice()
+    {
+        chipWatch?.Dispose();
+        chipWatch = null;
+    }
+
+    // The chips rebuild only when the choice (or something else they show) changed: the signature holds the hidden set.
+    private void ApplyChipChoice()
+    {
+        if (ChipSettingsFlyout?.Content is Control popup)
+        {
+            syncingChipToggles = true;
+            try { foreach (var box in popup.GetLogicalDescendants().OfType<CheckBox>()) if (box.Name?.StartsWith("ChatChipToggle_", StringComparison.Ordinal) == true) box.IsChecked = ChipShown(box.Name["ChatChipToggle_".Length..]); }
+            finally { syncingChipToggles = false; }
+        }
         if (transcript.Header is { } header)
         {
-            chipSignature = "";
             RebuildChips(header);
             ShowStats(header.Usage);
             ShowPie(header.Usage);
         }
     }
 
-    /// <summary>The gear chip's popup: one check per configurable chip. It stays open while the user toggles; each change applies at once.</summary>
+    /// <summary>The gear chip's popup: one check per chip this agent can show. It stays open while the user toggles; each change applies at once.</summary>
     internal Control BuildChipSettings()
     {
         var list = new StackPanel { Spacing = 2 };
-        foreach (var (key, label, icon) in ConfigurableChips)
+        foreach (var (key, label, icon) in OfferedChips)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             row.Children.Add(Ui.Icon(icon, Ui.Muted, 14));
             row.Children.Add(Ui.Text(label, Ui.TextBrush, 13));
             var box = new CheckBox { Name = "ChatChipToggle_" + key, Content = row, IsChecked = ChipShown(key) };
-            box.IsCheckedChanged += (_, _) => SetChipShown(key, box.IsChecked == true);
+            box.IsCheckedChanged += (_, _) => { if (!syncingChipToggles) SetChipShown(key, box.IsChecked == true); };
             list.Children.Add(box);
         }
         return ChatPopup.Container("ChatChipSettings", "Chips under the input", list);

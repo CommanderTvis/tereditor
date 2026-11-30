@@ -9,6 +9,8 @@ public sealed record AcpSettings
 {
     /// <summary>The agent a new chat starts, by entry id; blank asks the user.</summary>
     public string DefaultAgent { get; set; } = "";
+    /// <summary>The chips under the input that each agent's chats hide, by agent entry id (the chat view's chip keys); an agent missing here hides the view's defaults.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ChatHiddenChips { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 }
 
 /// <summary>An agent the user can chat with: how to start it. Registry installs fill <see cref="Version"/> and <see cref="Source"/>; custom agents leave them blank.</summary>

@@ -392,6 +392,8 @@ public sealed record ClaudeCodeSettings
     public bool DebugMode { get; init; }
     /// <summary>How a tereditor launch is presented: the CLI's terminal UI, or the chat view driven over stream-json.</summary>
     public ClaudeCodeMode Mode { get; init; }
+    /// <summary>The chips under the input that Claude chats hide (the chat view's chip keys); null before the user chose, which hides the view's defaults.</summary>
+    public IReadOnlyList<string>? ChatHiddenChips { get; init; }
 }
 
 public sealed record WorkspaceParams(string WorkspaceId)

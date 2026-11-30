@@ -68,7 +68,7 @@ public sealed class PiUI : PluginUIModule
         PiStatus? status = null;
         var client = new PluginChatClient(context);
         // Pi edits files itself and proposes nothing to diff, so there is no file to read for a proposal.
-        var selections = ChatDocuments.Register(context, client, PiChat.Agent, (_, _) => Task.FromResult(""));
+        var selections = ChatDocuments.Register(context, client, PiChat.For(context), (_, _) => Task.FromResult(""));
         var activity = new ChatActivityTracker(context);
         // A chat tab shows its activity; a terminal that runs Pi wears Pi's mark, as other agents' terminals wear theirs.
         context.TabDecoration(tab => activity.Decorate(tab, PiContract.DocumentScheme)

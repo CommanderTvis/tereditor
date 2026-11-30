@@ -227,8 +227,9 @@ internal sealed partial class AcpSettingsView : Grid
         enabled.IsCheckedChanged += (_, _) => Edit(item => item with { Enabled = enabled.IsChecked == true });
         panel.Children.Add(enabled);
         var isDefault = new CheckBox { Name = "AcpIsDefault", Content = "Start this agent when the New ACP chat button is clicked", IsChecked = defaultId == entry.Id };
+        // Only the default agent is written, so the chip choices and another client's newer values stay.
         isDefault.IsCheckedChanged += (_, _) =>
-            _ = RunAsync(async () => { await context.UpdateSettingsAsync(new AcpSettings { DefaultAgent = isDefault.IsChecked == true ? entry.Id : "" }); return 0; }, _ => { }, "Couldn't save the default agent");
+            _ = RunAsync(async () => { await context.UpdateSettingsAsync(Tereditor.Plugins.Chat.UI.ChatChipChoices.Member(context.Settings<AcpSettings>() with { DefaultAgent = isDefault.IsChecked == true ? entry.Id : "" }, nameof(AcpSettings.DefaultAgent))); return 0; }, _ => { }, "Couldn't save the default agent");
         panel.Children.Add(isDefault);
         if (DefaultModePicker(entry, mode => Edit(item => item with { DefaultMode = mode })) is { } modePicker) panel.Children.Add(modePicker);
         var support = Text(AcpEntryText.SupportLine(entry.TereditorSupport), detail: true);

@@ -26,6 +26,14 @@ internal sealed record ChatAgent(string Name, string Short, string Scheme, strin
     public Func<bool> DebugModeOn { get; init; } = () => false;
     /// <summary>Calls back (on the UI thread) when the Debug mode setting changes; dispose to stop.</summary>
     public Func<Action, IDisposable> WatchDebugMode { get; init; } = _ => EmptyWatch.Instance;
+    /// <summary>
+    /// The chips under the input that this agent's chats can show (<see cref="ChatChips"/>), and so the ones the gear lets the user hide. A chip
+    /// that is missing here never shows. Declare a chip the agent can show even when it is only sometimes there (the mode picker of an agent that
+    /// lists modes); leave out one it can never show or use (Claude's <c>--chrome</c> launch fact in another agent's chat).
+    /// </summary>
+    public IReadOnlyList<string> Chips { get; init; } = ChatChips.All;
+    /// <summary>Where the user's choice of hidden chips lives for this agent's chats; null keeps it in memory, for a view outside a workbench.</summary>
+    public ChatChipChoices? ChipChoices { get; init; }
     /// <summary>The label of a mode in a menu or on a chip.</summary>
     public string ModeLabel(ChatMode mode) => mode.Dangerous ? mode.Label + " (dangerous)" : mode.Label;
 }

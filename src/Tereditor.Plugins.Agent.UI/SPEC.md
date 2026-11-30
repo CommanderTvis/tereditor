@@ -55,7 +55,7 @@ the module owns no session, account or terminal state.
   edge and one row gap. A chip is filled with the terminal background nudged 10% towards the text color and its label is in the normal text
   color; the chat's chip strip is exactly the terminal's default background, so the chips float on it in every theme.
   `TerminalFacts.ChipKinds` names the chip kinds agent terminals share under one id each, whichever agent shows them, so the
-  terminal strip's gear menu hides a kind in every agent's row; the chat keeps its own chip choice under the input.
+  terminal strip's gear menu hides a kind in every agent's row; the chats keep their own chip choice under the input, one per agent (Chat spec).
 - `InstructionSectionsView` is tereditor's instructions as one context-table entry: a row with the PROJECT
   scope chip, a muted count (`8 sections · 1 off · Choose…`) and a size and source line the provider fills
   (`SetEntry`). The row is a button (hand cursor, hover fill, keyboard-activatable) which opens an in-window overlay dialog (the settings editor's `DialogWindow`: fixed title and Close, a body that

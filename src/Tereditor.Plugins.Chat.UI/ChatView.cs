@@ -42,8 +42,10 @@ internal sealed record ChatEnvironment(IChatClient Client, ChatAgent Agent)
     public Func<Action, IDisposable> WatchSelection { get; init; } = _ => EmptyWatch.Instance;
     /// <summary>The model picker's favourites, recents and hidden models: client-local, never in a project.</summary>
     public Tereditor.Plugins.Api.UI.IPluginPreference ModelPreference { get; init; } = new MemoryPreference();
-    /// <summary>The composer's own choices (Enter sends, recent prompts), client-local like the model preferences.</summary>
+    /// <summary>The composer's own choices (Enter sends, recent prompts, the send destination), client-local like the model preferences.</summary>
     public Tereditor.Plugins.Api.UI.IPluginPreference ComposerPreference { get; init; } = new MemoryPreference();
+    /// <summary>Which chips under the input the user hid in this agent's chats: host state, one choice per agent.</summary>
+    public ChatChipChoices ChipChoices { get; init; } = ChatChipChoices.InMemory();
     /// <summary>Each chat's own zoom, by chat id, client-local.</summary>
     public Tereditor.Plugins.Api.UI.IPluginPreference ZoomPreference { get; init; } = new MemoryPreference();
     public Action<string> SetTitle { get; init; } = _ => { };
@@ -265,6 +267,9 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         if (draftSync && DraftText != baseText) ScheduleDraft();
         WatchEditorSelection();
         WatchDebug();
+        // A choice made while the tab was hidden shows once it is back.
+        WatchChipChoice();
+        ApplyChipChoice();
         if (!started)
         {
             started = true;
@@ -281,6 +286,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         PauseWorking();
         UnwatchEditorSelection();
         UnwatchDebug();
+        UnwatchChipChoice();
     }
 
     private async Task LoadModes()
@@ -562,7 +568,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
 
     private void RebuildChips(ChatHeader header)
     {
-        var signature = string.Join("|", densityLevel, string.Join(",", Composer.HiddenChips ?? DefaultHiddenChips), header.Pending, header.Status, header.Model, header.Effort, header.PermissionMode, string.Join(",", header.PermissionModes.Select(mode => mode.Key)), header.Cwd, pendingModel, pendingEffort, pendingMode, ide, header.Advisor, header.Chrome, DebugChipState(header),
+        var signature = string.Join("|", densityLevel, string.Join(",", HiddenChips), header.Pending, header.Status, header.Model, header.Effort, header.PermissionMode, string.Join(",", header.PermissionModes.Select(mode => mode.Key)), header.Cwd, pendingModel, pendingEffort, pendingMode, ide, header.Advisor, header.Chrome, DebugChipState(header),
             string.Join(",", header.Models.Select(model => model.Id)), string.Join(",", header.Options.Select(option => option.Id + "=" + option.Current + pendingOptions.GetValueOrDefault(option.Id))), string.Join(",", header.McpServers.Select(server => server.Name + server.Status)), string.Join(",", header.Statuses.Select(status => status.Key + "=" + status.Text)));
         if (signature == chipSignature) return;
         chipSignature = signature;

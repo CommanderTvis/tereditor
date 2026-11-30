@@ -33,7 +33,8 @@ internal static class ClaudeChat
     public static ChatAgent Agent(IPluginUIContext context) => Agent(() => PermissionModeSource.RefreshAsync(context)) with
     {
         DebugModeOn = () => context.Settings<ClaudeCodeSettings>().DebugMode,
-        WatchDebugMode = changed => context.OnSettings<ClaudeCodeSettings>(_ => changed())
+        WatchDebugMode = changed => context.OnSettings<ClaudeCodeSettings>(_ => changed()),
+        ChipChoices = ChatChipChoices.InSettings<ClaudeCodeSettings>(context, nameof(ClaudeCodeSettings.ChatHiddenChips), settings => settings.ChatHiddenChips, (settings, hidden) => settings with { ChatHiddenChips = hidden })
     };
 
     public static ChatAgent Agent(Func<Task<PermissionModesResult>> permissionModes) => new("Claude Code", "Claude", DocumentScheme, "asset:claude.svg")
@@ -42,6 +43,8 @@ internal static class ClaudeChat
         HelpUrl = "https://code.claude.com/docs",
         UnavailableHint = ", or switch to Terminal mode in Settings.",
         EffortLevels = ClaudeValues.EffortLevels,
+        // Every chip: the advisor and Chrome facts come from Claude's own launch flags (--advisor, --chrome).
+        Chips = ChatChips.All,
         DescribeMode = id => Mode(ClaudePermissionModes.Describe(id)),
         Modes = async () => [.. (await permissionModes()).Modes.Select(id => Mode(ClaudePermissionModes.Describe(id)))]
     };

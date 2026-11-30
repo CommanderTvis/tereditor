@@ -80,6 +80,8 @@ public sealed record PiSettings
     public bool Codemode { get; set; } = true;
     /// <summary>How a start presents Pi: <see cref="PiPresentations.Chat"/> (default; old settings without it get it) or <see cref="PiPresentations.Terminal"/>.</summary>
     public string Presentation { get; set; } = PiPresentations.Chat;
+    /// <summary>The chips under the input that Pi chats hide (the chat view's chip keys); null before the user chose, which hides the view's defaults.</summary>
+    public IReadOnlyList<string>? ChatHiddenChips { get; init; }
 }
 
 public static class PiThinking

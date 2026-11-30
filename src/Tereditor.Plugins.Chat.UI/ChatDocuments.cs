@@ -91,6 +91,7 @@ internal static class ChatDocuments
         },
         ModelPreference = context.Preference("chat-models"),
         ComposerPreference = context.Preference("chat-composer"),
+        ChipChoices = agent.ChipChoices ?? ChatChipChoices.InMemory(),
         ZoomPreference = context.Preference("chat-zoom"),
         WorkspaceChips = () => context.WorkspaceChips(workspaceId),
         ActiveSelection = () => selection.Document(workspaceId) ?? selection.For(context.Editors.Active, workspaceId),

@@ -37,7 +37,8 @@ Facts below come from Pi's RPC documentation (`docs/rpc.md`, `docs/providers.md`
   `setWidget` a text block above or below the composer, both by key and cleared when the text or lines are omitted; `setTitle` sets the chat's
   title; `set_editor_text` sets the composer draft (the host keeps one draft per chat). A method the docs do not list is logged and gets no reply.
 - Permissions: Pi has no permission modes of its own. The one mode ("Runs tools freely") is information, not a choice, so the chat shows no
-  permission picker for it. An approval extension (Pi's examples `permission-gate.ts`, `protected-paths.ts`) gates tool calls through the dialogs
+  permission picker for it, and the chip gear does not offer one. Pi's chats offer the environment, working directory, IDE context, attach
+  file, context usage and token spending chips (no advisor or Chrome: those are Claude launch flags); the choice is `PiSettings.ChatHiddenChips`. An approval extension (Pi's examples `permission-gate.ts`, `protected-paths.ts`) gates tool calls through the dialogs
   above; tereditor bundles none.
 - Not offered: questions beyond extension dialogs, rewind, fork, queue editing and background tasks (their methods answer an error).
 - Sessions: Pi stores sessions under `~/.pi/agent/sessions/--<path with / as ->--/` (or `PI_CODING_AGENT_DIR`). The sessions list shows that

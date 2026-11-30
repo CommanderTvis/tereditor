@@ -32,7 +32,15 @@ public sealed class ClaudeCodeUI : PluginUIModule
             catch (Exception error) when (error is not OperationCanceledException) { }
         }
         Probe();
-        var probeOnSettings = context.OnSettings<ClaudeCodeSettings>(_ => Probe());
+        // A change of the chat chips alone says nothing about the install: no new probe.
+        var probed = context.Settings<ClaudeCodeSettings>() with { ChatHiddenChips = null };
+        var probeOnSettings = context.OnSettings<ClaudeCodeSettings>(settings =>
+        {
+            var next = settings with { ChatHiddenChips = null };
+            if (next == probed) return;
+            probed = next;
+            Probe();
+        });
         var status = context.Subscribe(ClaudeCodeContract.Status, push =>
         {
             store.Apply(push);
