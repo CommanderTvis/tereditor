@@ -214,3 +214,14 @@ Menus, conversations, comment boxes, Discussions, Releases, Deployments, run pag
 ([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests); the contributors' own downloader is
 gone. The saved-data format is 4. Changed queries answered on github.com; the code is unbuilt, only whitespace checked.
 Cover: `--github-browser`, build, format, browser and Android builds.
+
+## 2026-11-29 — GitHub commit references and avatars look like github.com
+
+Issue and pull request tabs group a person's commit references into GitHub-style rows (Verified or Unverified pills
+from `signature.state`, horizontal "…" message button, short ids), and every place that names a person shows the one
+host-fetched avatar ([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests). Saved-data
+format 4. Checked on Linux x64: Release build, format, browser and Android builds, `--github-browser` with its renders
+compared to github.com screenshots, 22 temporary reverts each failing a check, full suite in three shards. Failing
+there and on the base commit: owned-processes, tailscale, language-editor, BranchGraphChecks-RunUi, language-services,
+terminal-hosts, registry, codex-ui. Failed once in a shard, passed alone: lsp-settings, language-exit, codex-terminals.
+Not verified: macOS, Windows, CI, real `gh` answers, the running app.
