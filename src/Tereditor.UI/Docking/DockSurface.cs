@@ -194,6 +194,29 @@ public sealed partial class DockSurface : Grid
     {
         if (draft is not null || shell.GetLogicalDescendants().OfType<ResizeHandle>().Any(handle => handle.IsActive))
         { rebuildPending = true; return; }
+        // Everything is drawn anew, which detaches what the bodies show; focus goes back where it was (a terminal's cached view).
+        var top = TopLevel.GetTopLevel(this);
+        var focused = top?.FocusManager?.GetFocusedElement() as Control;
+        if (focused is not null && TopLevel.GetTopLevel(focused) != top) focused = null;
+        RebuildAll();
+        if (focused is not null && top?.FocusManager?.GetFocusedElement() != focused) RestoreFocus(top, focused);
+    }
+
+    private void RestoreFocus(TopLevel? top, Control focused)
+    {
+        if (TopLevel.GetTopLevel(focused) == top && focused.IsEffectivelyVisible && focused.Focus()) return;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (top?.FocusManager?.GetFocusedElement() is Control now && now != top && TopLevel.GetTopLevel(now) == top) return;
+            var target = TopLevel.GetTopLevel(focused) == top ? focused : focused.Name is { } name
+                ? this.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name && Equals(control.Tag, focused.Tag)) : null;
+            target?.Focus();
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void RebuildAll()
+    {
+        FullRebuilds++;
         rebuildPending = false;
         renderedTools = Session.Tools;
         refreshPending = false;
@@ -273,15 +296,27 @@ public sealed partial class DockSurface : Grid
         NestedStripsChanged?.Invoke(nestedStrips);
     }
 
-    private bool Retarget()
+    /// <summary>
+    /// Draws every tab strip again for a change outside the layout, such as a plugin's tab icon, keeping each group's
+    /// body mounted; only a change the groups cannot take in place redraws the whole surface.
+    /// </summary>
+    public void RefreshChrome()
+    {
+        if (!Retarget(chrome: true)) Rebuild();
+    }
+
+    private bool Retarget(bool chrome = false)
     {
         if (draft is not null || shell.GetLogicalDescendants().OfType<ResizeHandle>().Any(handle => handle.IsActive)) return false;
         if (!renderedTools.SequenceEqual(Session.Tools) || CenterTabs?.Invoke() != renderedMode || Structure() != renderedStructure) return false;
         foreach (var (id, built) in builtGroups.ToArray())
-            if (GroupSignature(id) is var signature && signature == built.Signature) selectionUpdates[id]();
-            else if (!Retitle(id, built, signature)) RebuildGroup(Session.Group(id), built);
+        {
+            var signature = GroupSignature(id);
+            if (!chrome && signature == built.Signature) selectionUpdates[id]();
+            else if (chrome || !Retitle(id, built, signature)) RebuildGroup(Session.Group(id), built);
+        }
         if (Drawers) { RefreshSections(); SwitchPage(); }
-        RebuildRails();
+        RebuildRails(force: chrome);
         NestedStripsChanged?.Invoke(nestedStrips);
         return true;
     }
@@ -321,26 +356,36 @@ public sealed partial class DockSurface : Grid
         return true;
     }
 
-    private Control BuildTrackedGroup(DockGroup group)
+    private Control BuildTrackedGroup(DockGroup group, (Grid Panel, DockPanel Body)? kept = null)
     {
         activeTabUpdates.Remove(group.Id);
         int hosts = contentHosts.Count, placed = sites.Count, modified = modifiedUpdates.Count, actions = centerActionUpdates.Count;
         tabRetitles.Remove(group.Id);
-        var control = BuildGroup(group);
+        var control = BuildGroup(group, kept);
         builtGroups[group.Id] = new(control, GroupSignature(group.Id), [.. contentHosts.Skip(hosts)], [.. sites.Skip(placed)],
             [.. modifiedUpdates.Skip(modified)], [.. centerActionUpdates.Skip(actions)], GroupSignature(group.Id, terminalTitles: false), tabRetitles.GetValueOrDefault(group.Id));
         return control;
     }
 
+    /// <summary>How often the surface redrew everything, and how often one group; checks read them.</summary>
+    internal int FullRebuilds { get; private set; }
+    internal int GroupRebuilds { get; private set; }
+
+    // A group whose tabs changed gets a new strip around the body it already has: the panel and the body stay in the
+    // tree, so a terminal shown in it is never detached and keeps keyboard focus (an agent's turn changes tabs often).
     private void RebuildGroup(DockGroup group, BuiltGroup built)
     {
-        foreach (var host in built.Hosts) { host.Child = null; contentHosts.Remove(host); }
+        GroupRebuilds++;
+        (Grid, DockPanel)? kept = !group.Folded && !(Session.FixedLeft && group.Region == "left") &&
+            built.Control is Grid shown && built.Hosts is [DockPanel body] && body.Parent == shown ? (shown, body) : null;
+        foreach (var host in built.Hosts) { if (kept?.Item2 != host) host.Child = null; contentHosts.Remove(host); }
         foreach (var site in built.Sites) sites.Remove(site);
         foreach (var update in built.Modified) modifiedUpdates.Remove(update);
         foreach (var update in built.CenterActions) centerActionUpdates.Remove(update);
         var old = built.Control;
         var parent = old.Parent;
-        var control = BuildTrackedGroup(group);
+        var control = BuildTrackedGroup(group, kept);
+        if (ReferenceEquals(control, old)) return;
         control.ClipToBounds = old.ClipToBounds;
         Grid.SetRow(control, Grid.GetRow(old)); Grid.SetColumn(control, Grid.GetColumn(old));
         Grid.SetRowSpan(control, Grid.GetRowSpan(old)); Grid.SetColumnSpan(control, Grid.GetColumnSpan(old));
@@ -479,18 +524,7 @@ public sealed partial class DockSurface : Grid
         if (railsPending) Dispatcher.UIThread.Post(() => { if (railsPending) RebuildRails(force: true); });
         if (rebuildPending) Dispatcher.UIThread.Post(() =>
         {
-            if (!rebuildPending) return;
-            var top = TopLevel.GetTopLevel(this);
-            var focused = top?.FocusManager?.GetFocusedElement() as Control;
-            if (focused is not null && TopLevel.GetTopLevel(focused) != top) focused = null;
-            Rebuild();
-            if (focused is null) return;
-            Dispatcher.UIThread.Post(() =>
-            {
-                var target = TopLevel.GetTopLevel(focused) == top ? focused : focused.Name is { } name
-                    ? this.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name && Equals(control.Tag, focused.Tag)) : null;
-                target?.Focus();
-            }, DispatcherPriority.Loaded);
+            if (rebuildPending) Rebuild();
         });
         else if (refreshPending) Dispatcher.UIThread.Post(() => { if (refreshPending) RefreshContents(); });
     }

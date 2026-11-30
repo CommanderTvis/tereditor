@@ -284,7 +284,8 @@ public sealed partial class WorkbenchWindow
         var signature = DecorationSignature(); if (signature != decorationSignature)
         {
             decorationSignature = signature;
-            surface.Rebuild();
+            // Icons live in the tab strips only: the bodies, a terminal among them, stay mounted and focused.
+            surface.RefreshChrome();
         }
         PlaceWorkspaceTabs();
     }

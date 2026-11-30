@@ -47,16 +47,27 @@ public sealed partial class DockSurface
         return panel;
     }
 
-    private Control BuildGroup(DockGroup group)
+    /// <param name="kept">The group's panel and body as drawn before: the panel gets new chrome around the same body, so what the body
+    /// shows (a terminal) stays mounted and keeps keyboard focus.</param>
+    private Control BuildGroup(DockGroup group, (Grid Panel, DockPanel Body)? kept = null)
     {
         if (Session.FixedLeft && group.Region == "left") return BuildFixedLeft(group);
-        var panel = new Grid
+        var name = group.Region == "center" ? "CenterPanel" : "DockGroup";
+        var rows = new RowDefinitions(group.Folded ? "27,*" : $"{LayoutRoles.PaneHeaderStrip},*");
+        Grid panel;
+        // A kept panel is the same group's, so it keeps its name (a styled control cannot take another).
+        if (kept is var (keptPanel, keptBody) && keptPanel.Name == name)
         {
-            Name = group.Region == "center" ? "CenterPanel" : "DockGroup",
-            RowDefinitions = new RowDefinitions(group.Folded ? "27,*" : $"{LayoutRoles.PaneHeaderStrip},*")
-        };
-        panel.AddHandler(PointerPressedEvent, (_, _) => Session.Focus(group.Id), RoutingStrategies.Bubble, handledEventsToo: true);
-        panel.GotFocus += (_, _) => Session.Focus(group.Id);
+            panel = keptPanel;
+            panel.RowDefinitions = rows;
+            foreach (var child in panel.Children.Where(child => child != keptBody).ToArray()) panel.Children.Remove(child);
+        }
+        else
+        {
+            panel = new Grid { Name = name, RowDefinitions = rows };
+            panel.AddHandler(PointerPressedEvent, (_, _) => Session.Focus(group.Id), RoutingStrategies.Bubble, handledEventsToo: true);
+            panel.GotFocus += (_, _) => Session.Focus(group.Id);
+        }
         var selected = Session.Selected(group.Id);
         var updates = new List<Action>();
         var style = group.Region == "center" ? StripStyle.Nested : StripStyle.Horizontal;
@@ -67,12 +78,21 @@ public sealed partial class DockSurface
         if (!group.Folded) sites.Add((header, group.Id, true));
         if (!group.Folded)
         {
-            var body = new DockPanel
+            var body = panel == kept?.Panel ? kept.Value.Body : new DockPanel { Name = "DockBody_" + group.Id };
+            body.Background = group.Region == "center" ? Ui.Surface : Ui.Sidebar;
+            // What the group shows now; content already in the body stays where it is, so a terminal is never detached for a redraw.
+            Control Content(DockTab? active, DockGroup current)
             {
-                Name = "DockBody_" + group.Id,
-                Background = group.Region == "center" ? Ui.Surface : Ui.Sidebar
-            };
-            body.Mount(() => selected is null ? Empty(group) : BodyFor(group, selected));
+                if (active is null) return Empty(current);
+                if (Session.PaneFor(group.Id, active.Id) is null)
+                {
+                    var content = renderContent(active);
+                    return ReferenceEquals(body.Child, content) ? content : Adopt(content);
+                }
+                return TryRefreshPane(body, current, active) ? body.Child! : BodyFor(current, active);
+            }
+            if (panel != kept?.Panel) body.Mount(() => selected is null ? Empty(group) : BodyFor(group, selected));
+            else body.Mount(() => Content(selected, group), keep: true);
             void LabelBody()
             {
                 var label = headerFrame.GetLogicalDescendants().OfType<DockTabButton>().FirstOrDefault(button => button.IsSelected);
@@ -80,25 +100,17 @@ public sealed partial class DockSurface
                 else AutomationProperties.SetLabeledBy(body, label);
             }
             LabelBody();
-            if (selected is null) body.ContextMenu = GroupMenu(group);
+            body.ContextMenu = selected is null ? GroupMenu(group) : null;
             contentHosts.Add(body);
             updates.Add(() =>
             {
                 var active = Session.Selected(group.Id);
                 var current = Session.Group(group.Id);
-                body.Mount(() =>
-                {
-                    if (active is null) return Empty(current);
-                    if (Session.PaneFor(group.Id, active.Id) is null)
-                    {
-                        var content = renderContent(active);
-                        return ReferenceEquals(body.Child, content) ? content : Adopt(content);
-                    }
-                    return TryRefreshPane(body, current, active) ? body.Child! : BodyFor(current, active);
-                }, keep: true);
+                body.Mount(() => Content(active, current), keep: true);
                 LabelBody();
             });
-            PlaceBody(panel, body, style);
+            if (body.Parent == panel) Grid.SetRow(body, style == StripStyle.Horizontal ? 1 : 0);
+            else PlaceBody(panel, body, style);
             sites.Add((body, group.Id, false));
         }
         else sites.Add((panel, group.Id, false));
