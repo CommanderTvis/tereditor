@@ -94,7 +94,7 @@ public static partial class ScopedSetting
     private static StackPanel List(JsonElement value, Func<string, string>? words, bool code, IBrush brush)
     {
         // Maps in a list sit apart, so their pairs do not run together.
-        var list = new StackPanel { Spacing = value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Object) ? 6 : 1 };
+        var list = new StackPanel { Spacing = value.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.Object) ? 8 : 2 };
         foreach (var item in value.EnumerateArray())
             list.Children.Add(item.ValueKind == JsonValueKind.Object
                 ? Pairs(item.EnumerateObject().Select(member => (member.Name, member.Value)), words, code, brush)
@@ -106,11 +106,11 @@ public static partial class ScopedSetting
     public static Control Pairs(IEnumerable<(string Name, JsonElement Value)> pairs, Func<string, string>? words = null, bool code = false, IBrush? color = null)
     {
         var brush = color ?? Ui.TextBrush;
-        var panel = new StackPanel { Spacing = 1 };
+        var panel = new StackPanel { Spacing = 2 };
         foreach (var (name, value) in pairs)
         {
             var label = Ui.Text(name, Ui.Muted, 12);
-            label.Margin = new Thickness(0, 0, 6, 0);
+            label.Margin = new Thickness(0, 0, 8, 0);
             label.VerticalAlignment = VerticalAlignment.Top;
             if (value.ValueKind is JsonValueKind.Object or JsonValueKind.Array && (value.ValueKind == JsonValueKind.Object ? value.EnumerateObject().Any() : value.GetArrayLength() > 0))
             {
@@ -212,7 +212,7 @@ public static partial class ScopedSetting
     // A several-line value under its title, indented, with the override mark already after the title.
     private static Control Below(Control value)
     {
-        value.Margin = new Thickness(12, 1, 0, 1);
+        value.Margin = new Thickness(12, 2, 0, 2);
         value.VerticalAlignment = VerticalAlignment.Top;
         return value;
     }
@@ -280,7 +280,7 @@ public static partial class ScopedSetting
     /// </summary>
     public static Control SettingRow(string namePrefix, SettingEntry entry, Action<string>? onCopy)
     {
-        var row = new StackPanel { Name = namePrefix + "Setting", Tag = entry.Key, Spacing = 2, Margin = new Thickness(8, 6) };
+        var row = new StackPanel { Name = namePrefix + "Setting", Tag = entry.Key, Spacing = 2, Margin = new Thickness(8, 4) };
         var head = new WrapPanel { Orientation = Orientation.Horizontal };
         var heading = Heading(namePrefix, entry, 13, false);
         heading.Margin = new Thickness(0, 0, 8, 0);
@@ -314,7 +314,7 @@ public static partial class ScopedSetting
     /// </summary>
     public static Control SettingGroup(string namePrefix, SettingGroupInfo group, IReadOnlyList<SettingEntry> lines, Action<string>? onCopy = null)
     {
-        var block = new StackPanel { Name = namePrefix + "SettingGroup", Tag = group.Key, Spacing = 2, Margin = new Thickness(8, 6) };
+        var block = new StackPanel { Name = namePrefix + "SettingGroup", Tag = group.Key, Spacing = 2, Margin = new Thickness(8, 4) };
         var heading = Heading(namePrefix + "Group", new SettingEntry(group.Key, new Panel(), new("", null))
         {
             Title = group.Title,
@@ -347,7 +347,7 @@ public static partial class ScopedSetting
 
     private static Control Line(string namePrefix, SettingEntry entry, string? groupDescription, bool ownSource, Action<string>? onCopy)
     {
-        var line = new StackPanel { Name = namePrefix + "Setting", Tag = entry.Key, Spacing = 1, Margin = new Thickness(0, 3), Background = Brushes.Transparent };
+        var line = new StackPanel { Name = namePrefix + "Setting", Tag = entry.Key, Spacing = 2, Margin = new Thickness(0, 2), Background = Brushes.Transparent };
         var row = new DockPanel();
         var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 0, 0, 0) };
         if (ownSource)
@@ -367,7 +367,7 @@ public static partial class ScopedSetting
         {
             var field = Ui.Text(detail, Ui.Muted, 12);
             field.Name = namePrefix + "SettingField";
-            field.Margin = new Thickness(0, 0, 6, 0);
+            field.Margin = new Thickness(0, 0, 8, 0);
             field.VerticalAlignment = VerticalAlignment.Top;
             words.Children.Add(field);
         }
