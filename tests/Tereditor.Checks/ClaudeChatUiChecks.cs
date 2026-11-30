@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -345,6 +346,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(ToolCardsText), ToolCardsText);
         T(nameof(Selection), Selection);
         T(nameof(TextCursors), TextCursors);
+        T(nameof(CopiesLinks), CopiesLinks);
         T(nameof(CodeCopyButton), CodeCopyButton);
         T(nameof(SelectionGeometry), SelectionGeometry);
         T(nameof(MarkdownBounded), MarkdownBounded);
@@ -2785,6 +2787,51 @@ internal static partial class ClaudeChatUiChecks
         finally { window.Close(); }
     }
 
+    // A right click on a link in a reply offers Copy link above Copy and puts the address on the clipboard; elsewhere the menu is Copy alone.
+    private static void CopiesLinks()
+    {
+        var chat = new FakeChat();
+        chat.Snapshot.Add(Item(new ChatAssistantItem("a1", 1, "Read [the web](https://example.com/a?b=1#top) first.")));
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+        var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Frame(window); Frame(window);
+            var list = view.List;
+            var origin = list.TranslatePoint(new Point(0, 0), window)!.Value;
+            var height = list.VisibleRows().First(row => row.Row.Id == "a1").Height;
+            Point? link = null;
+            for (double y = 4; y < height && link is null; y += 3)
+                for (double x = 8; x < 500 && link is null; x += 4)
+                {
+                    var at = new Point(origin.X + x, origin.Y + list.RowTop("a1") + y);
+                    window.MouseMove(at);
+                    if (list.HoveredHit is { Kind: ChatHitKind.Link }) link = at;
+                }
+            Require(link is not null, "The reply draws its link.");
+            window.Clipboard!.SetTextAsync("before").GetAwaiter().GetResult();
+            window.MouseDown(link!.Value, MouseButton.Right); window.MouseUp(link.Value, MouseButton.Right);
+            Frame(window);
+            var menu = list.OpenedMenu;
+            var items = menu?.Items.OfType<MenuItem>().ToArray() ?? [];
+            Require(items.Select(item => item.Header as string).SequenceEqual(["Copy link", "Copy"]),
+                $"A right click on a link offers Copy link and Copy, got [{string.Join(", ", items.Select(item => item.Header))}].");
+            items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Frame(window);
+            menu!.Close(); Frame(window);
+            var copied = window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult();
+            Require(copied == "https://example.com/a?b=1#top", $"Copy link copies the address as written, got '{copied}'.");
+            var below = new Point(origin.X + 600, origin.Y + list.RowTop("a1") + height / 2);
+            window.MouseDown(below, MouseButton.Right); window.MouseUp(below, MouseButton.Right);
+            Frame(window);
+            Require(list.OpenedMenu?.Items.OfType<MenuItem>().Select(item => item.Header as string).SequenceEqual(["Copy"]) == true,
+                "Away from a link the menu is Copy alone.");
+            list.OpenedMenu!.Close();
+        }
+        finally { window.Close(); }
+    }
+
     // Text selection in the drawn list: drags, words, lines, copy text, streaming, and a whole 20,000-row transcript without realizing rows.
     private static void Selection()
     {
@@ -4420,6 +4467,9 @@ internal static partial class ClaudeChatUiChecks
             opened.Clear();
             Await(view.OpenFileLink("presentation/notes.md:4")); Await(view.OpenFileLink("only-in-project.md")); Await(view.OpenFileLink("file:///work/project/src/B.cs:3"));
             Require(opened.SequenceEqual([("presentation/notes.md", 4), ("only-in-project.md", 0), ("src/B.cs", 3)]), "Links open the file where it was found, at its line.");
+            Require(view.CopiedLink("file:presentation/notes.md:4") == "/work/project/presentation/notes.md:4" && view.CopiedLink("file:only-in-project.md") == "only-in-project.md" &&
+                view.CopiedLink("file:nowhere/x.md") == "nowhere/x.md" && view.CopiedLink("https://x.y/a") == "https://x.y/a",
+                "Copy link copies the file a link opens: workspace-relative, absolute in the chat's directory, with its line; a reference not looked up and a web link as written.");
             chat.RootFiles = new() { ["/work/project"] = [], [Workspace] = [] };
             Await(view.OpenFileLink("presentation/notes.md:4"));
             Require(opened.Count == 3 && fileNotes.SequenceEqual(["File not found in this workspace: presentation/notes.md"]) && !view.KnownFile("presentation/notes.md:4"), "A file that vanished says so on click and stops being a link.");

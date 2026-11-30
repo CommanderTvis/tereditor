@@ -20,12 +20,6 @@ GitHub and Processes plugins. November moved IntelliJ to JetBrains' licensed rel
 shared chat view and Runtimes for tooling, started refusing external plugins, and made the desktop app and remote host
 packages NativeAOT. Facts are in the module specs; open work is in [STATUS.md](STATUS.md).
 
-## 2026-11-26 — Pi pane and Air Context 0.9.22
-
-The Pi pane follows its chats, Air Context pins CLI 0.9.22.1774 and downloads it only on a click, and a gate case that
-leaves a window open now fails. Not verified: the running app; the limits of the new binary are in the
-[Air Context spec](src/Tereditor.Plugins.AirContext/SPEC.md).
-
 ## 2026-11-27 — Submenus open beside their parent
 
 A submenu sits flush beside its parent and turns left at the window's edge ([spec](src/Tereditor.UI/SPEC.md), Popups).
@@ -322,3 +316,10 @@ same on the commit before the gates. Two intermittent failures had real causes, 
 the fix: a terminal title change rebuilt its pane and closed menus open in it (`codex-ui`, `--dock-input`), and a
 language server's exit showed before it was saved and announced (`--case language-exit`). Not verified: the Android build (SDK packages need a license accept),
 macOS and Windows.
+
+## 2026-11-29 — Copy link on Markdown links
+
+A right click on a link in the Markdown preview and in chat replies offers "Copy link" (rules in the
+[UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md) and [Chat spec](src/Tereditor.Plugins.Chat/SPEC.md)).
+Checked on Linux: Release build, format, `--markdown-copy-link` (fails without the change), `--claude-chat-ui`, the
+browser build and the full suite in shards. Not verified: macOS, Android's long press, the browser at run time.

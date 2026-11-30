@@ -17,6 +17,9 @@ namespace Tereditor.Plugins.Chat.UI;
 internal interface IChatRowActions
 {
     void Activate(ChatRow row, ChatHitKind kind, string? arg = null);
+
+    /// <summary>What "Copy link" copies for a link hit's argument.</summary>
+    string CopiedLink(string arg) => arg.StartsWith("file:", StringComparison.Ordinal) ? arg[5..] : arg;
 }
 
 /// <summary>
@@ -820,19 +823,31 @@ internal sealed class ChatList : ScrollViewer
         _ => null
     };
 
-    // Right-click copies the selection when there is one, else the message under the pointer.
+    // Right-click copies the selection when there is one, else the message under the pointer; over a link it also offers Copy link.
     private void OpenMenu(Point point)
     {
         var index = RowAt(point.Y);
-        var message = HasSelection || index < 0 || point.Y > tops[^1] ? null : CopyText(rows[index].Item);
-        if (!HasSelection && message is null) return;
-        var copy = new MenuItem { Header = "Copy" };
-        copy.Click += async (_, _) =>
-        {
-            if (message is null) { await CopySelectionAsync(); return; }
-            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, message);
-        };
-        new ContextMenu { ItemsSource = new[] { copy } }.Open(surface);
+        var inside = index >= 0 && point.Y <= tops[^1];
+        var message = HasSelection || !inside ? null : CopyText(rows[index].Item);
+        var link = inside && LayoutOf(rows[index], (rows[index].Id, rows[index].Revision, (int)Math.Round(width)))
+            .HitAt(new Point(point.X, point.Y - tops[index])) is { Kind: ChatHitKind.Link, Arg: { } arg } ? actions.CopiedLink(arg) : null;
+        if (!HasSelection && message is null && link is null) return;
+        var items = new List<MenuItem>();
+        if (link is not null) items.Add(Ui.Menu("Copy link", () => _ = CopyTextAsync(link)));
+        if (HasSelection || message is not null)
+            items.Add(Ui.Menu("Copy", () => _ = message is null ? CopySelectionAsync() : CopyTextAsync(message)));
+        var menu = new ContextMenu { ItemsSource = items };
+        menu.Closed += (_, _) => { if (ReferenceEquals(OpenedMenu, menu)) OpenedMenu = null; };
+        OpenedMenu = menu;
+        menu.Open(surface);
+    }
+
+    /// <summary>The right-click menu while it shows; the checks read it here, as it is not attached to a control.</summary>
+    internal ContextMenu? OpenedMenu { get; private set; }
+
+    private async Task CopyTextAsync(string text)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, text);
     }
 
     private void Moved(PointerEventArgs e)

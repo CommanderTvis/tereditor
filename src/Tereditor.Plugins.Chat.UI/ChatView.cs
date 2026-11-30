@@ -845,7 +845,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
 
     // A file reference in a reply is a link only once a file is found for it: first in the chat's own directory (a worktree the chat runs in),
     // then in the workspace. Answers are kept per reference; a miss is asked again after a while, since the agent may write the file later.
-    private readonly Dictionary<string, (string? Root, long At)> fileAnswers = [];
+    private readonly Dictionary<string, (string? Root, string? Path, long At)> fileAnswers = [];
     private readonly HashSet<string> fileChecks = [];
 
     // Called while rows are laid out, so it reads memory only: an unanswered reference stays plain text and is looked up in the background.
@@ -862,7 +862,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         try { found = await Task.Run(() => FindFile(text)); }
         catch (Exception error) when (error is not OperationCanceledException) { }
         fileChecks.Remove(text);
-        fileAnswers[text] = (found?.Root, Environment.TickCount64);
+        fileAnswers[text] = (found?.Root, found?.Path, Environment.TickCount64);
         if (found is not null) list.RefreshLinks();
     }
 
@@ -905,13 +905,26 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         catch (Exception error) when (error is not OperationCanceledException) { }
         if (found is not { } located || Markdown.FileTarget(target) is not { } file)
         {
-            fileAnswers[target] = (null, Environment.TickCount64);
+            fileAnswers[target] = (null, null, Environment.TickCount64);
             list.RefreshLinks();
             env.Notify(PluginNotificationKind.Info, "File not found in this workspace", Markdown.FileTarget(target)?.Path ?? target);
             return;
         }
         if (located.Root != workspaceId && env.OpenFileIn is { } openIn) await openIn(located.Root, located.Path, file.Line);
         else await env.OpenFileAt(located.Path, file.Line);
+    }
+
+    /// <summary>
+    /// What "Copy link" copies: a web link as written; a file reference as the file the view opens (workspace-relative, or absolute
+    /// when it lies in the chat's own directory), with <c>:line</c> when it names one. Reads memory only: a reference not yet looked up copies as written.
+    /// </summary>
+    public string CopiedLink(string arg)
+    {
+        if (!arg.StartsWith("file:", StringComparison.Ordinal)) return arg;
+        var target = arg[5..];
+        if (fileAnswers.GetValueOrDefault(target) is not { Root: { } root, Path: { } path } || Markdown.FileTarget(target) is not { } file) return target;
+        var opened = root == workspaceId ? path : root.TrimEnd('/') + "/" + path;
+        return file.Line > 0 ? opened + ":" + file.Line : opened;
     }
 
     private static string DiffPath(ChatItem item) => item switch
