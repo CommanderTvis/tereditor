@@ -475,7 +475,8 @@ internal static class TailscaleChecks
         shared = listener.Endpoint!;
         ready = await Pair();
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", false)], timeout.Token);
-        while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled) await Task.Delay(20, timeout.Token);
+        // The plugin reads Disabled at once; its disposer stops pairing's listener after that.
+        while ((await runtime.ListAsync(timeout.Token)).Single().Status != PluginStatus.Disabled || listener.TailnetEndpoint is not null) await Task.Delay(20, timeout.Token);
         Stopped(ready.Address!, "Disabling the plugin stops pairing's listener.");
         Require(listener.Endpoint == shared, "Disabling the plugin leaves the user's listener serving.");
 
