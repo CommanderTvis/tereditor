@@ -108,7 +108,15 @@ flowchart TB
 
 Workspace switches follow the same ordering. Independent panel results fill progressively and
 must still belong to the current workspace before they appear. Deferred reads preserve dock chrome
-and do not hold the project-switch gate. Blocking work runs off the UI thread.
+and never delay a switch. Blocking work runs off the UI thread.
+
+A switch is one "newest request wins" operation (`LatestRequest`): starting one cancels the one before it,
+which stops its wait for a frame and its `OpenProjectAsync`, and no switch waits for another. The load changes
+nothing the window shows; the mount applies in one synchronous step, only while the switch is still the
+newest. `OpenProjectAsync` is safe to cancel: it waits for its session and runs read-only Git, and assigns
+the session's folder at the end without an await between (`--threading-races open-is-safe-to-cancel`).
+Opening the Welcome or releasing the shown project cancels a pending switch too. `LatestRequest` holds no
+lock and starts no thread, so it works in the single-threaded browser.
 
 A switch away from a mounted workspace awaits exactly one host call before it mounts: opening the target,
 which a local checkout answers from its `.git` files without starting Git. The outgoing view stays in

@@ -52,7 +52,7 @@ public sealed partial class WorkbenchWindow
             roots.Add(workspaceRoot);
             if (WorkspaceMounted)
             {
-                projectRequest++; WorkspaceMounted = false;
+                projectRequest++; switching.Cancel(); WorkspaceMounted = false;
                 gitRefresh?.Cancel(); StopWatching();
             }
         }

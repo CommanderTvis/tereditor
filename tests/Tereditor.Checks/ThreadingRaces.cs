@@ -41,6 +41,7 @@ internal static partial class ThreadingRaces
         [
             Host("open-project-behind-creation", OpenProjectBehindCreation) with { Fixed = true },
             Host("mutation-after-folder-removed", MutationAfterFolderRemoved) with { Fixed = true },
+            Host("open-is-safe-to-cancel", OpenIsSafeToCancel) with { Fixed = true },
             Host("hook-under-terminal-lock", HookUnderTerminalLock) with { Fixed = true },
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
@@ -56,7 +57,8 @@ internal static partial class ThreadingRaces
         ];
         RaceCase[] screens =
         [
-            new("superseded-switch-holds-gate", SupersededSwitch),
+            new("superseded-switch-holds-gate", SupersededSwitch) { Fixed = true },
+            new("superseded-switch-stops-host-work", SupersededSwitchStops) { Fixed = true },
             new("switch-during-workspace-creation", SwitchDuringCreation) { Fixed = true },
             new("trash-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeDelete")) { Fixed = true },
             new("rename-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeRename")) { Fixed = true },
@@ -170,6 +172,63 @@ internal static partial class ThreadingRaces
         if (Directory.Exists(removed)) throw new Proven("creating a file through a session whose workspace was removed brought the removed folder back.");
         Require(refused, "The host refuses the action.");
         return "the host refused to write into a removed workspace";
+    }
+
+    // A superseded switch cancels its OpenProjectAsync: canceled while it waits for the session or inside Git, it changes
+    // nothing, leaves no Git child and the session opens the next folder.
+    private static async Task<string> OpenIsSafeToCancel(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        var blocked = Path.Combine(directory, "blocked");
+        IsolatedGit.Repository(project);
+        IsolatedGit.Repository(blocked);
+        // Not a checkout root, so opening it asks Git.
+        var inside = Path.Combine(blocked, "inside");
+        Directory.CreateDirectory(inside);
+        File.WriteAllText(Path.Combine(project, "here.txt"), "here");
+        var session = new ProjectServices(project, new HostStateStore(Path.Combine(directory, "state")));
+        static async Task<bool> Canceled(Task call)
+        {
+            try { return !await Finishes(call); }
+            catch (OperationCanceledException) { return true; }
+        }
+
+        var mutations = (SemaphoreSlim)Field(session, "mutations");
+        await mutations.WaitAsync();
+        using (var cancel = new CancellationTokenSource())
+        {
+            var waiting = session.OpenProjectAsync(blocked, cancel.Token).AsTask();
+            Require(!waiting.IsCompleted, "The open waits for the session's gate.");
+            await cancel.CancelAsync();
+            var canceled = await Canceled(waiting);
+            mutations.Release();
+            if (!canceled) throw new Proven("an open canceled while it waited for its session did not end as canceled.");
+        }
+
+        var config = Path.Combine(blocked, ".git", "config");
+        File.Delete(config);
+        using (var fifo = Process.Start("mkfifo", [config])) Require(fifo.WaitForExit((int)Bound.TotalMilliseconds) && fifo.ExitCode == 0, "mkfifo failed.");
+        using (var cancel = new CancellationTokenSource())
+        {
+            var running = session.OpenProjectAsync(inside, cancel.Token).AsTask();
+            // Opening the write end returns once Git has opened the read end; it then waits for configuration that never comes.
+            var opening = Task.Run(() => new FileStream(config, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0));
+            Require(await Finishes(opening), "Git reads the repository's configuration.");
+            await using var pipe = await opening;
+            Require(!running.IsCompleted, "The open is inside Git.");
+            await cancel.CancelAsync();
+            if (!await Canceled(running)) throw new Proven("an open canceled inside Git did not end as canceled.");
+            // A pipe nobody reads any more breaks: no Git child is left behind.
+            if (!Reached(() =>
+            {
+                try { pipe.Write("\n"u8); return false; }
+                catch (IOException) { return true; }
+            })) throw new Proven("a canceled open left its Git process reading.");
+        }
+        Require(mutations.CurrentCount == 1, "The session's gate is free again.");
+        Require((await session.ReadFileAsync("here.txt")).Text == "here", "A canceled open leaves the session on its folder.");
+        await session.OpenProjectAsync(directory);
+        return "canceled at the gate and inside Git: same folder, free gate, no Git child";
     }
 
     // A plugin's terminal hook must not run under PtyTerminalService.gate, which every other terminal call needs.

@@ -37,7 +37,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     // Each window is one terminal client: a session is held by one of them, and taken over only when asked.
     private readonly string terminalClient = Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource lifetime = new();
-    private readonly SemaphoreSlim projectGate = new(1, 1);
+    // The window's switch: a newer one cancels it, so an abandoned target neither delays the next nor replaces it.
+    private readonly LatestRequest switching = new();
     private readonly Dictionary<string, Control> toolContent = [];
     private readonly Dictionary<string, Control> documentContent = [];
     private readonly Dictionary<string, FileDocument> documents = [];
@@ -259,11 +260,12 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         AutomationProperties.SetName(overlay, hint == QuitHint.Armed ? $"Hold {key} to quit" : message);
     }
 
-    private async Task RenderSwitchAsync()
+    // The caller's token is a switch's, which ends with the window too; without one the window's lifetime bounds the wait.
+    private async Task RenderSwitchAsync(CancellationToken abandoned = default)
     {
         var rendered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RequestAnimationFrame(_ => Dispatcher.UIThread.Post(() => rendered.TrySetResult(), DispatcherPriority.Background));
-        try { await rendered.Task.WaitAsync(lifetime.Token); }
+        try { await rendered.Task.WaitAsync(abandoned.CanBeCanceled ? abandoned : lifetime.Token); }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }
 
@@ -472,38 +474,83 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         if (previous is null) ShowSwitchPlaceholder(target);
         else _ = ShowSwitchPlaceholderLaterAsync(request, target);
         timeline?.Mark("requested");
-        try { await projectGate.WaitAsync(lifetime.Token); }
-        catch (OperationCanceledException) { return; }
         // The target opens on a session of its own: the shown workspace's session is never pointed elsewhere.
         IProjectServices? prepared = null;
         try
         {
-            if (request != projectRequest) return;
-            timeline?.Mark("gate");
-            // One presented frame before routing, as before the deferred placeholder: late events of the switch being left land
-            // while nothing is mounted. The outgoing view stays on screen through it.
-            if (previous is not null)
+            // The load changes nothing the window shows, so a newer switch cancels it, waiting for a frame or inside the host,
+            // and never waits for it.
+            var mounted = await switching.RunAsync(async abandoned =>
             {
-                await RenderSwitchAsync();
-                if (request != projectRequest || lifetime.IsCancellationRequested) return;
-                timeline?.Mark("frame");
-            }
-            prepared = sessions.Prepare();
-            var workspace = await prepared.OpenProjectAsync(path, lifetime.Token);
-            timeline?.Mark("host-open");
-            if (request != projectRequest) return;
-            // A workspace removed while this open was in flight is not entered again.
-            if (!home && workspace.RootPath != workspace.ProjectRoot && removedWorkspaces.Contains(workspace.RootPath)) home = true;
-            if (home && workspace.RootPath != workspace.ProjectRoot)
+                // One presented frame before routing, as before the deferred placeholder: late events of the switch being left land
+                // while nothing is mounted. The outgoing view stays on screen through it.
+                if (previous is not null)
+                {
+                    await RenderSwitchAsync(abandoned);
+                    abandoned.ThrowIfCancellationRequested();
+                    timeline?.Mark("frame");
+                }
+                prepared = sessions.Prepare();
+                var workspace = await prepared.OpenProjectAsync(path, abandoned);
+                timeline?.Mark("host-open");
+                // A workspace removed while this open was in flight is not entered again.
+                if (!home && workspace.RootPath != workspace.ProjectRoot && removedWorkspaces.Contains(workspace.RootPath)) home = true;
+                return home && workspace.RootPath != workspace.ProjectRoot
+                    ? await prepared.OpenProjectAsync(workspace.ProjectRoot, abandoned) : workspace;
+            }, Mount, lifetime.Token);
+            if (!mounted) return;
+            await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                workspace = await prepared.OpenProjectAsync(workspace.ProjectRoot, lifetime.Token);
-                if (request != projectRequest) return;
+                UpdateLayout();
+                timeline?.Mark("layout");
+                timeline?.Flush(workspaceRoot);
+                if (startupMilestones?.Matches(request) == true)
+                {
+                    startupMilestones.Emit("workspace-layout");
+                    _ = RecordFirstContentAsync(request);
+                }
+                Console.WriteLine($"TEREDITOR_WORKSPACE_LAYOUT {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
+                Console.WriteLine($"TEREDITOR_TREE logical={this.GetLogicalDescendants().Distinct().Count()}");
+            }, DispatcherPriority.Loaded);
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            if (request == projectRequest && !placeholderShown) ShowSwitchPlaceholder(target);
+            (failed ?? Report)(error);
+        }
+        finally
+        {
+            if (request == projectRequest)
+            {
+                switchingWorkspace = false; SyncStatusBusy();
+                // A switch that failed or was refused after making the panes inert must not leave the Code Intelligence pane unclickable and unscrollable.
+                if (toolContent.GetValueOrDefault("lsp") is { IsHitTestVisible: false } inert) inert.IsHitTestVisible = true;
             }
+            if (prepared is not null) sessions.Discard(prepared);
+        }
+        if (request == projectRequest && WorkspaceMounted)
+        {
+            await RenderSwitchAsync();
+            if (request != projectRequest || lifetime.IsCancellationRequested) return;
+            _ = LoadWorkspaceFilesAsync(request);
+            _ = RefreshGitAsync(request);
+            StartWatching(request);
+            if (syncedProject != projectRoot)
+            {
+                syncedProject = projectRoot;
+                _ = SyncWorkspacesAsync(projectRoot);
+            }
+        }
+
+        // The switch's one synchronous step: everything the window shows moves to the workspace the host opened.
+        void Mount(WorkspaceInfo workspace)
+        {
             // A workspace of another project opens that project, whichever row or tab asked for it.
             project |= workspace.ProjectRoot != projectRoot;
             // Workspaces of one project share its worktrees, so the rail and its list survive the switch.
             var sameProject = previous is not null && workspace.ProjectRoot == projectRoot;
-            sessions.Enter(workspace.RootPath, prepared);
+            sessions.Enter(workspace.RootPath, prepared!);
             prepared = null;
             workspaceRoot = workspace.RootPath;
             if (project && projectRoot != workspace.ProjectRoot) selectionHistory.Clear();
@@ -582,49 +629,6 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             ReportProfileError();
             LocationChanged?.Invoke();
             timeline?.Mark("mounted");
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                UpdateLayout();
-                timeline?.Mark("layout");
-                timeline?.Flush(workspaceRoot);
-                if (startupMilestones?.Matches(request) == true)
-                {
-                    startupMilestones.Emit("workspace-layout");
-                    _ = RecordFirstContentAsync(request);
-                }
-                Console.WriteLine($"TEREDITOR_WORKSPACE_LAYOUT {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
-                Console.WriteLine($"TEREDITOR_TREE logical={this.GetLogicalDescendants().Distinct().Count()}");
-            }, DispatcherPriority.Loaded);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        catch (Exception error) when (error is not OperationCanceledException)
-        {
-            if (request == projectRequest && !placeholderShown) ShowSwitchPlaceholder(target);
-            (failed ?? Report)(error);
-        }
-        finally
-        {
-            if (request == projectRequest)
-            {
-                switchingWorkspace = false; SyncStatusBusy();
-                // A switch that failed or was refused after making the panes inert must not leave the Code Intelligence pane unclickable and unscrollable.
-                if (toolContent.GetValueOrDefault("lsp") is { IsHitTestVisible: false } inert) inert.IsHitTestVisible = true;
-            }
-            if (prepared is not null) sessions.Discard(prepared);
-            projectGate.Release();
-        }
-        if (request == projectRequest && WorkspaceMounted)
-        {
-            await RenderSwitchAsync();
-            if (request != projectRequest || lifetime.IsCancellationRequested) return;
-            _ = LoadWorkspaceFilesAsync(request);
-            _ = RefreshGitAsync(request);
-            StartWatching(request);
-            if (syncedProject != projectRoot)
-            {
-                syncedProject = projectRoot;
-                _ = SyncWorkspacesAsync(projectRoot);
-            }
         }
     }
 

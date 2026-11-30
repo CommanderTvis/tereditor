@@ -81,7 +81,7 @@ public sealed partial class WorkbenchWindow
     private void ShowWelcome()
     {
         RememberGitSelection(); RememberFilesTree();
-        projectRequest++; gitRefresh?.Cancel(); StopWatching();
+        projectRequest++; switching.Cancel(); gitRefresh?.Cancel(); StopWatching();
         switchingWorkspace = false;
         WorkspaceMounted = false; atHome = false; cleanWelcome = true;
         projectRoot = ""; workspaceRoot = "";

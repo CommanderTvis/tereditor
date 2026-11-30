@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 
 using Avalonia.Controls;
@@ -117,6 +118,35 @@ internal static partial class ThreadingRaces
         Require(Shown(() => wanted.IsCompleted && left.IsCompleted && Mounted(app, workspace)), "The wanted workspace mounts once the old host call returns.");
         if (!arrived) throw new Proven($"after switching away from a slow target, the window did not show the wanted workspace for {Bound.TotalSeconds} s; it appeared when the abandoned host call returned.");
         return "the newer switch mounted while the old host call was held";
+    }
+
+    // A switch the user leaves cancels the open it asked the host for, and the newer one mounts without waiting for it.
+    private static string SupersededSwitchStops(string directory)
+    {
+        var (app, rules, project, workspace) = Screen(directory);
+        using var screen = app;
+        var asked = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // A host that answers only when its caller cancels.
+        static async Task<WorkspaceInfo> Unanswered(CancellationToken token)
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            throw new UnreachableException();
+        }
+        rules.Rule = (_, method, args) =>
+        {
+            if (method.Name != nameof(IProjectServices.OpenProjectAsync) || (string)args[0]! != project) return null;
+            var token = (CancellationToken)args[1]!;
+            asked.TrySetResult(token);
+            return new ValueTask<WorkspaceInfo>(Unanswered(token));
+        };
+        var left = app.Window.OpenProjectAsync(project);
+        Require(Shown(() => asked.Task.IsCompleted), "The first switch is waiting for its host call.");
+        var wanted = app.Window.OpenProjectAsync(workspace);
+        var arrived = Shown(() => Mounted(app, workspace));
+        if (!asked.Task.Result.IsCancellationRequested || !Shown(() => left.IsCompleted))
+            throw new Proven("the switch the user left kept its host call running after a newer switch started.");
+        Require(arrived && Shown(() => wanted.IsCompletedSuccessfully && left.IsCompletedSuccessfully), "Both switches end quietly, on the wanted workspace.");
+        return "the superseded switch canceled its host call and the newer one mounted";
     }
 
     // A workspace creation holds the registry gate across git worktree add; the rail's listing holds the window's session while it waits.
