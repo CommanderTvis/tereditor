@@ -248,3 +248,14 @@ before this work; four come from running as root or without IPv6, five (terminal
 not diagnosed. Not checked: macOS, Windows, CI, the browser at run time, the running app.
 Reviewed only: ACP double open and host-level open/close ordering (no host-level forced order); a Pi write blocked
 in the kernel still ignores cancellation.
+
+## 2026-11-29 — Threading, workspace actions: fixed sessions and newest-read-wins
+
+Each workspace has its own fixed project session ([UI spec](src/Tereditor.UI/SPEC.md), Workspace sessions): dialogs,
+menus and Git actions left open after a switch or a removal never reach another checkout, a removed workspace's dialog
+closes with a message, and a superseded switch cancels its host call. Open editors and byte or Git LFS diffs reread
+through `LatestRequest` and never fall back. Gate cases (`threading-races`) cover these, wait for events, and each new
+one failed with its fix removed. Checked on Linux x64 as root: Release build, format, browser and Android builds,
+`--sync`, `--workspace-switch` (switch latency equal to the pre-branch base on the same VM), full suite in three
+shards: 280 passed, 9 failed, 8 of them also failing at the base commit here; `GitHubTabCloseE2E` failed once and
+passed alone. Not verified: macOS, Windows, CI, compact and Android dialogs, the running app.
