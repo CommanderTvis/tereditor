@@ -72,9 +72,12 @@ internal static class LanguageLifecycleLogChecks
             Require(text.Contains("evt=pane.rpc.begin") && text.Contains("evt=pane.rpc.end") && text.Contains("evt=pane.refresh.end"), "The log has no begin and end lines for the host call:\n" + text);
             Require(text.Contains(throwing ? "error=InvalidOperationException" : "timeout=true"), "The log does not name the failure:\n" + text);
             Require(text.Contains("durationMs=") && text.Contains("tid="), "The log lines carry no duration or thread id.");
-            // Retry asks again instead of being absorbed.
+            // Retry asks again instead of being absorbed: the click itself begins a refresh. A host that fails at once can
+            // show Retry again before the click returns, so the button's visibility proves nothing.
+            static int Refreshes(string log) => Read(log).Split("evt=pane.refresh.begin").Length - 1;
+            var before = Refreshes(log);
             retry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Require(!retry.IsVisible, "Retry stays visible after it was clicked.");
+            Require(Refreshes(log) == before + 1, "Retry was absorbed instead of asking the host again.");
             E2E.E2eWorkspace.Until(() => retry.IsVisible && pane.Idle, "Retry did not run a second request that finished.");
         }
         finally { window.Close(); SynchronizationContext.SetSynchronizationContext(previous); }
