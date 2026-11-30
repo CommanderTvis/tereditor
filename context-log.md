@@ -292,5 +292,5 @@ Merman 0.11.0 everywhere through its C ABI 3 (`MermanNative`, an engine pool): r
 Android built from `MERMAN_COMMIT` (`scripts/build-merman.cs`), the browser on `@mermanjs/web-render`. Theming moved from
 the removed `host_theme` to the `editor` preset with our tokens; new Svg.Skia fixes in the [UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md).
 Checked on Linux x64: `--mermaid-render` (16 types, light and dark, PNGs looked at), `--mermaid-stroke`, `--visualize`,
-`--visualize-selection`, `--markdown-tables`, `--design`; both Android ABIs built by the recipe and their ELF inspected; the SVG-only source build matched the release SDK byte for byte on linux-x64.
-Not checked: macOS link, the Windows source build (x64 and ARM64), an APK, the browser bundle in a page.
+`--visualize-selection`, `--markdown-tables`, `--design`, the full suite, `browser` and its `mermaid.mjs` acceptance; both Android ABIs built by the recipe and their ELF inspected; the SVG-only source build matched the release SDK byte for byte on linux-x64.
+Not checked: macOS link, the Windows source build (x64 and ARM64), an APK.

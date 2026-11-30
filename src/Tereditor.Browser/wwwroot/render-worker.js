@@ -1,5 +1,6 @@
 const ready = Promise.all([import('./vendor/merman_wasm.js'), import('./pdf.js')]).then(async ([mermaid, pdf]) => {
-  await mermaid.default();
+  // Merman 0.11's module has no default location for its WebAssembly; it sits beside the module in vendor/.
+  await mermaid.default({ module_or_path: new URL('./vendor/merman_wasm_bg.wasm', self.location.href) });
   return { mermaid, pdf };
 });
 onmessage = async ({ data: { id, kind, args } }) => {
