@@ -232,6 +232,20 @@ public static partial class Ui
         TextTrimming = TextTrimming.CharacterEllipsis
     };
 
+    /// <summary>
+    /// <see cref="Text"/> that can be selected with the pointer and copied (Ctrl/Cmd+C, or Copy in the right-click menu). It looks the same
+    /// as <see cref="Text"/>; use it for text a person may want to copy, such as a title.
+    /// </summary>
+    public static SelectableTextBlock SelectableText(string text, IBrush? color = null, double? size = null) => new()
+    {
+        Text = text,
+        Foreground = color ?? Muted,
+        FontSize = size ?? FontSize,
+        FontWeight = InterfaceWeight,
+        VerticalAlignment = VerticalAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis
+    };
+
     /// <summary>A note in a pane's scrolling body (loading, empty, a hint): it sits under what is above it, wraps and is never cut off.</summary>
     public static TextBlock Note(string text, IBrush? color = null, double? size = null)
     {

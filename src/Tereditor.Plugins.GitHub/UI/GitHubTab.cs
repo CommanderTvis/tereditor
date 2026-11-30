@@ -289,8 +289,8 @@ internal sealed class GitHubTab : Border
             back.HorizontalAlignment = HorizontalAlignment.Left;
             root.Children.Add(back);
         }
-        var title = Ui.Text(detail.Title + " #" + detail.Number, Ui.TextBrush, 24);
-        title.TextWrapping = TextWrapping.Wrap; title.FontWeight = FontWeight.SemiBold;
+        var title = Ui.SelectableText(detail.Title + " #" + detail.Number, Ui.TextBrush, 24);
+        title.TextWrapping = TextWrapping.Wrap; title.FontWeight = FontWeight.SemiBold; title.Name = "GitHubDetailTitle";
         root.Children.Add(title);
         var meta = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         meta.Children.Add(Badge(detail));

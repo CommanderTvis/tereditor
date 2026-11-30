@@ -132,8 +132,8 @@ internal sealed class GitHubViewTab : Border
         top = header;
         if (itemId.Length > 0 && !standalone)
             header.Children.Add(Ui.Button(kind == "runs" ? "Actions" : "Discussions", () => { itemId = ""; revision = null; Refresh(); }, GitHubIcons.ArrowLeft));
-        var title = Ui.Text(view.Title, Ui.TextBrush, 22);
-        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap;
+        var title = Ui.SelectableText(view.Title, Ui.TextBrush, 22);
+        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "GitHubViewTitle";
         header.Children.Add(title);
         if (view.Subtitle.Length > 0)
         {
@@ -262,8 +262,8 @@ internal sealed class GitHubViewTab : Border
             () => GitHubAvatars.Avatar(new(card.Author, card.AvatarUrl), AvatarSource, 20));
         if (header.Length == 0) return shell;
         var panel = new StackPanel { Spacing = 6 };
-        var heading = Ui.Text(header + (card.Badge.Length > 0 ? "  [" + card.Badge + "]" : ""), Ui.TextBrush, 18);
-        heading.FontWeight = FontWeight.SemiBold;
+        var heading = Ui.SelectableText(header + (card.Badge.Length > 0 ? "  [" + card.Badge + "]" : ""), Ui.TextBrush, 18);
+        heading.FontWeight = FontWeight.SemiBold; heading.Name = "GitHubCardHeading";
         panel.Children.Add(heading);
         panel.Children.Add(shell);
         return panel;

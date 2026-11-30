@@ -112,7 +112,40 @@ internal static partial class GitHubBrowserChecks
         ComposerPadding();
         ReactivatedTabKeepsItsView();
         OpenInBrowserLinks();
+        SelectableTitles();
         GitHubActionsChecks.Run();
+    }
+
+    /// <summary>Every detail header's title can be selected and copied (drag, Ctrl/Cmd+C, Copy in the right-click menu) and looks as before.</summary>
+    private static void SelectableTitles()
+    {
+        static SelectableTextBlock Title(Control tab, string name)
+        {
+            var found = Named(tab, name);
+            Require(found is SelectableTextBlock, $"{name} is selectable text, got {found?.GetType().Name ?? "nothing"}");
+            return (SelectableTextBlock)found!;
+        }
+        var timeline = new List<GitHubEvent>();
+        foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
+        {
+            var tab = new GitHubTab(null!, "w", kind);
+            tab.RenderDetail(new(false, "r", "o/r", kind, 71, "Bump the thing", "open", false, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/pull/71", "Body", [], [], null, timeline, false, null));
+            var page = Scroller(tab);
+            var window = Show(page);
+            var title = Title(page, "GitHubDetailTitle");
+            Require(title is { FontSize: 24, FontWeight: FontWeight.SemiBold, TextWrapping: TextWrapping.Wrap } && title.Text == "Bump the thing #71", "The " + kind + " title keeps its size, weight and text");
+            title.SelectAll();
+            Require(title.SelectedText == "Bump the thing #71" && title.CanCopy, "The " + kind + " title can be selected and copied");
+            Require(title.ContextFlyout is not null || title.ContextMenu is not null, "The " + kind + " title has a right-click menu with Copy");
+            window.Close();
+        }
+        var discussion = new GitHubViewTab(null!, "w", "discussion:4");
+        discussion.Render(new(false, "r", "How do I?", "Sub", "open", [], [new("Question", "bob", "2026-11-01T10:00:00Z", "asked", "Body")], [], false, "https://github.com/o/r/"));
+        Title(discussion, "GitHubViewTitle");
+        Title(discussion, "GitHubCardHeading");
+        Title(new GitHubRunTab(null, "w", "run:9"), "GitHubRunTitle");
+        Title(new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(new GitHubView(false, "r", "T", "S", "none", [], [], [], false))), "GitHubActionsTitle");
+        Console.WriteLine("PASS every GitHub detail header's title can be selected and copied");
     }
 
     private static Window Show(Control content, double width = 800, double height = 600)

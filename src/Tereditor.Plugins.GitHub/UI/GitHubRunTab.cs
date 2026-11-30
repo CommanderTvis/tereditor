@@ -26,7 +26,7 @@ internal sealed class GitHubRunTab : Border
     private readonly Dictionary<string, GitHubLog> logs = [];
     private readonly HashSet<string> loading = [];
     private readonly DispatcherTimer poll = new();
-    private readonly TextBlock title = Ui.Text("", Ui.TextBrush, 20);
+    private readonly TextBlock title = Ui.SelectableText("", Ui.TextBrush, 20);
     private readonly TextBlock subtitle = Ui.Text("", Ui.Muted, 13);
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 14);
     private readonly ContentControl actor = new() { Name = "GitHubRunActor", Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
@@ -55,7 +55,7 @@ internal sealed class GitHubRunTab : Border
         this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<GitHubView>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.View, request, token).AsTask());
         this.loadLog = loadLog ?? ((job, token) => context is null ? Task.FromException<GitHubLog>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.Log, new GitHubLogParams(workspace, job), token).AsTask());
         Name = "GitHubRunTab";
-        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap;
+        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "GitHubRunTitle";
         subtitle.TextWrapping = TextWrapping.Wrap; subtitle.TextTrimming = TextTrimming.None;
         var triggered = new Grid { ColumnDefinitions = new("Auto,*"), Children = { actor, subtitle } };
         Grid.SetColumn(subtitle, 1);

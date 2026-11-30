@@ -766,6 +766,7 @@ static Tereditor.Plugins.UI.Kit.HoverLink.Apply<T>(T! text, Avalonia.Controls.Co
 Tereditor.Plugins.UI.Kit.HoverLink
 static Tereditor.Plugins.UI.Kit.Ui.Status(string! text, Avalonia.Media.IBrush? color = null, double? size = null) -> Avalonia.Controls.TextBlock!
 static Tereditor.Plugins.UI.Kit.Ui.Note(string! text, Avalonia.Media.IBrush? color = null, double? size = null) -> Avalonia.Controls.TextBlock!
+static Tereditor.Plugins.UI.Kit.Ui.SelectableText(string! text, Avalonia.Media.IBrush? color = null, double? size = null) -> Avalonia.Controls.SelectableTextBlock!
 override Tereditor.Plugins.UI.Kit.TerminalChipLink.Equals(object? obj) -> bool
 override Tereditor.Plugins.UI.Kit.TerminalChipLink.GetHashCode() -> int
 override Tereditor.Plugins.UI.Kit.TerminalChipLink.ToString() -> string!

@@ -41,7 +41,7 @@ internal sealed class GitHubActionsTab : Border
     private readonly StackPanel sidebarItems = new() { Name = "GitHubWorkflows", Margin = new Thickness(8) };
     private readonly Border sidebar = new() { Name = "GitHubSidebar", Width = 240, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0) };
     private readonly Border collapsed = new() { IsVisible = false, Width = 40, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0) };
-    private readonly TextBlock title = Ui.Text("All workflows", Ui.TextBrush, 24);
+    private readonly TextBlock title = Ui.SelectableText("All workflows", Ui.TextBrush, 24);
     private readonly TextBlock subtitle = Ui.Text("Showing runs from all workflows", Ui.Muted, 13);
     private readonly TextBlock count = Ui.Text("", Ui.TextBrush, 13);
     private readonly Button refreshButton = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Name = "GitHubAutoRefresh" };
@@ -72,7 +72,7 @@ internal sealed class GitHubActionsTab : Border
         this.zone = zone ?? TimeZoneInfo.Local;
         this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<GitHubView>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.View, request, token).AsTask());
         Name = "GitHubActionsTab";
-        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap;
+        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "GitHubActionsTitle";
         centre.HorizontalAlignment = HorizontalAlignment.Center; centre.VerticalAlignment = VerticalAlignment.Center; centre.Name = "GitHubRunsCentre";
         sidebarScroll = new ScrollViewer { Content = sidebarItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Name = "GitHubSidebarScroll" };
         BuildSidebar();
