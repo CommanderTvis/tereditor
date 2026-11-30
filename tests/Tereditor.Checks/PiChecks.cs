@@ -369,7 +369,8 @@ internal static class PiChecks
             chat.Header = modes with { PermissionModes = [new ChatMode("default", "Asks first", "x"), new ChatMode("auto", "Runs tools freely", "y")] };
             chat.Handler!(new ChatHeaderPush("ws", "c", chat.Header));
             Frame(window); Frame(window);
-            Require(Find("TerminalAgentFact_permission") is not null, "Two permission modes show the picker.");
+            // Pi's host offers one mode and ignores a mode change, so Pi declares no mode chip: even a header with two modes shows no picker.
+            Require(Find("TerminalAgentFact_permission") is null, "A Pi chat never shows a permission picker.");
         }
         finally { window.Close(); }
     }
