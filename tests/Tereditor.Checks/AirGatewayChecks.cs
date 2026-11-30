@@ -834,10 +834,11 @@ internal static partial class AirGatewayChecks
             finally { AirSettingsView.Throttle = throttle; AirSettingsView.PollInterval = interval; }
 
             Require(!settings.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "AirCheck"), "There is no manual sign-in check button.");
+            var probed = Probes();
             Choose("supported", "signed-out");
-            E2eWorkspace.Until(() => fake.Calls.Last(call => call.Method == "status").Params is AirStatusParams { Probe: true });
-            Require(Find<Button>("AirSignIn").IsEnabled && !Find<Button>("AirSignOut").IsEnabled && !Find<TextBlock>("AirCredits").IsVisible,
-                "An agent leaving Central rechecks the sign-in state on its own; signed out offers Sign in and shows no credits.");
+            // An agent leaving Central rechecks the sign-in state on its own; signed out offers Sign in and shows no credits.
+            // The poll above also left probes behind, so wait for a new one and for the pane to show what it answered.
+            E2eWorkspace.Until(() => Probes() > probed && Find<Button>("AirSignIn").IsEnabled && !Find<Button>("AirSignOut").IsEnabled && !Find<TextBlock>("AirCredits").IsVisible);
             E2eWorkspace.Until(() => !settings.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "AirSwitchAccess"));
             Require(Find<TextBlock>("AirAccessNote").Text == "", "With no agent on Central the access list is cleared.");
             fake.Replies["status"] = Status("supported", "connected", "claude-code") with { Credits = new(16.27, 20, 5.5, 1800000000000) };

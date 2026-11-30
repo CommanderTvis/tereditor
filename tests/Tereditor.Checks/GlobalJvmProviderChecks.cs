@@ -112,6 +112,8 @@ internal static class GlobalJvmProviderChecks
     internal static void RunUi(string root)
     {
         using var app = new E2E.E2eWorkspace(Path.Combine(root, "global-jvm-ui"), openFiles: false);
+        // Settings opened before the plugin has added its page shows Plugins instead, and stays there.
+        E2E.E2eWorkspace.Until(() => app.Workbench.PluginRegistry.SettingsSections.Any(row => row.PluginId == "code-intelligence"));
         var settings = new Tereditor.UI.Panels.SettingsView(app.Window, () => { }, section: "Code Intelligence");
         app.Window.ShowInOverlay(settings);
         T Find<T>(string name) where T : Control => settings.GetLogicalDescendants().OfType<T>().Single(item => item.Name == name);
