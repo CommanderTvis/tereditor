@@ -285,3 +285,12 @@ switch `AutoScrollToSelectedItem` off; `--drawn-trees` fails without that on the
 the selected row to end in view. Main's nightly feed has the merge from cibuild0101752 on (commit 332fa6959d); moving
 there is the follow-up, since a pull request feed may vanish ([feeds and risk](scripts/README.md#nuget-packages)).
 Not verified: macOS, Metal, Windows, Android, CI.
+
+## 2026-11-30 — Mermaid on Windows and Linux (Merman 0.11.0)
+
+Merman 0.11.0 everywhere through its C ABI 3 (`MermanNative`, an engine pool): release SDKs for macOS and Linux, Windows and
+Android built from `MERMAN_COMMIT` (`scripts/build-merman.cs`), the browser on `@mermanjs/web-render`. Theming moved from
+the removed `host_theme` to the `editor` preset with our tokens; new Svg.Skia fixes in the [UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md).
+Checked on Linux x64: `--mermaid-render` (16 types, light and dark, PNGs looked at), `--mermaid-stroke`, `--visualize`,
+`--visualize-selection`, `--markdown-tables`, `--design`; both Android ABIs built by the recipe and their ELF inspected; the SVG-only source build matched the release SDK byte for byte on linux-x64.
+Not checked: macOS link, the Windows source build (x64 and ARM64), an APK, the browser bundle in a page.
