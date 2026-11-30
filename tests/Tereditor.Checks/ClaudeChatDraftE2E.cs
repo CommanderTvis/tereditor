@@ -109,8 +109,13 @@ internal static class ClaudeChatDraftE2E
         {
             E2eWorkspace.Until(() => phone.Transcript.Header is { Status: ChatStatus.Idle });
             var host = new RuntimeClient(runtime, "other");
-            ChatDraft HostDraft() => PluginJson.Convert<IReadOnlyList<ChatPush>>(runtime.CallAsync(new("claude-code", ChatContract.Snapshot.Name, key, "other")).AsTask().GetAwaiter().GetResult()!)
-                .OfType<ChatDraftPush>().Single().Draft;
+            // The snapshot answers once the chat's earlier pushes went out, which may need this (the UI) thread: it is pumped, never blocked.
+            ChatDraft HostDraft()
+            {
+                var snapshot = runtime.CallAsync(new("claude-code", ChatContract.Snapshot.Name, key, "other")).AsTask();
+                Await(snapshot);
+                return PluginJson.Convert<IReadOnlyList<ChatPush>>(snapshot.GetAwaiter().GetResult()!).OfType<ChatDraftPush>().Single().Draft;
+            }
 
             // The desk types, the phone shows it; the phone edits, the desk follows.
             desk.Input.Text = "from the desk";
