@@ -49,12 +49,39 @@ checksum = "sha256:b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec311595
 url = "https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip"
 checksum = "sha256:4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15"
 
-# Merman's release publishes its C ABI for Apple platforms as a static xcframework; the UI links it into a dylib.
-[tools."http:merman"]
-version = "0.7.0"
+# Merman 0.11.0 (the Mermaid renderer): one pin per target of the release's native standard SDK, whose lib/ holds the C ABI 3
+# library; a pin per target lets any host fetch another architecture's. The checksums are those of the release's .sha256
+# assets. The release has no Windows ARM64 SDK, and its Windows x64 DLL needs the Visual C++ runtime, which tereditor
+# does not ship: both Windows libraries, like the Android ones (mise.android.toml), are built from the source commit
+# MERMAN_COMMIT ([env]) with the Rust pinned below (scripts/build-merman.cs).
+[tools."http:merman-osx-arm64"]
+version = "0.11.0"
 os = ["macos"]
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+[tools."http:merman-osx-x64"]
+version = "0.11.0"
+os = ["macos"]
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+[tools."http:merman-linux-x64"]
+version = "0.11.0"
+os = ["linux"]
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+[tools."http:merman-linux-arm64"]
+version = "0.11.0"
+os = ["linux"]
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+
+# Rust for the Merman libraries built from source: the toolchain Merman's rust-toolchain.toml names at MERMAN_COMMIT.
+# rustup installs it and checks each component against the release's signed manifest.
+[tools.rust]
+version = "1.100.0"
+os = ["windows"]
+profile = "minimal"
+targets = "x86_64-pc-windows-msvc,aarch64-pc-windows-msvc"
 
 # Eclipse Temurin JDK 21 (`scripts/tool jdk`): the JDK the Android build and the JVM language checks run with, so no
 # machine JDK (or SDKMAN) is needed for development. The checksums are those of the Adoptium release's .sha256.txt
@@ -109,6 +136,10 @@ RestoreLockedMode = "true"
 GHOSTTY_VIEW_COMMIT = "0fa3d577a5614150ff8e2c152de5fb9d5c6d2dec" # vt-1.0.0
 GHOSTTY_VT_COMMIT = "0fa3d577a5614150ff8e2c152de5fb9d5c6d2dec" # vt-1.0.0
 GHOSTTY_ZIG = "0.17.1"
+# The Merman release every platform renders with, and its source commit (tag v0.11.0), which the Windows and Android
+# libraries are built from.
+MERMAN_VERSION = "0.11.0"
+MERMAN_COMMIT = "2ce0fa4589f13c6c80c4e0be9d3292eedfbc4471"
 # The one root of tereditor's machine-wide build caches, shared by every checkout and worktree (never a repo-local
 # `.tools`): pinned sources, intermediate builds and content-keyed results of the native recipes, Playwright's
 # browsers, downloaded archives. Writers lock (Tasks.AcquireLock in scripts/lib/Tasks.cs) or publish atomically by rename; scripts/README.md
@@ -123,13 +154,15 @@ PLAYWRIGHT_BROWSERS_PATH = "{{ env.TEREDITOR_CACHE_DIR }}/playwright"
 #
 # target         built on          native libraries (MSBuild targets in the owning project)                   terminal                    publish task                 package
 # macos-arm64    macOS arm64       libGhosttyAvaloniaView, libGhosttyAvaloniaVt,                               Ghostty Metal texture       package:macos osx-arm64      artifacts/tereditor.app, dmg task -> .dmg
-#                                  libTereditorMermaid, libTereditorNotifications                              (Skia fallback)
+#                                  libTereditorMermaid (release SDK), libTereditorNotifications                (Skia fallback)
 # macos-x64      macOS x64         as macos-arm64 for x86_64                                                   as macos-arm64              package:macos osx-x64        artifacts/tereditor.app
-# linux-x64      Linux x64         libGhosttyAvaloniaVt.so (Zig, glibc 2.31)                                  libghostty-vt on Skia       package:linux                artifacts/tereditor-linux-x64.AppImage
+# linux-x64      Linux x64         libGhosttyAvaloniaVt.so (Zig, glibc 2.31),                                 libghostty-vt on Skia       package:linux                artifacts/tereditor-linux-x64.AppImage
+#                                  libTereditorMermaid.so (release SDK, glibc 2.35)
 # linux-arm64    Linux arm64       as linux-x64 for aarch64 (Zig, glibc 2.31); builds natively on an arm64 host  as linux-x64              package:linux linux-arm64    artifacts/tereditor-linux-arm64.AppImage
-# windows-x64    Windows x64       GhosttyAvaloniaVt.dll                                                        libghostty-vt on Skia       package:windows win-x64      artifacts/tereditor-win-x64.zip
+# windows-x64    Windows x64       GhosttyAvaloniaVt.dll, TereditorMermaid.dll (Rust from source)              libghostty-vt on Skia       package:windows win-x64      artifacts/tereditor-win-x64.zip
 # windows-arm64  Windows ARM64     as windows-x64 for win-arm64 (builds natively on an ARM64 host)              libghostty-vt on Skia       package:windows win-arm64    artifacts/tereditor-win-arm64.zip
-# android        macOS or Linux    libGhosttyAvaloniaVt.so (arm64-v8a, x86_64)                                 libghostty-vt on Skia       package:android              artifacts/android/tereditor.apk
+# android        macOS or Linux    libGhosttyAvaloniaVt.so, libTereditorMermaid.so (Rust from source)          libghostty-vt on Skia       package:android              artifacts/android/tereditor.apk
+#                                  (arm64-v8a, x86_64)
 # browser        macOS or Linux    GhosttyAvaloniaVt.a (WASM) + Restty/Merman/PDFium                          Restty                      package:browser              artifacts/browser
 # END MATRIX
 

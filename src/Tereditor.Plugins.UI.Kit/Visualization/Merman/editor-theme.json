@@ -1,0 +1,2709 @@
+{
+  "schema_version": 1,
+  "kind": "design",
+  "design": {
+    "appearances": {
+      "light": {
+        "tokens": {
+          "accent": {
+            "label": "Accent",
+            "description": "Highlight color for special state markers.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#2563eb"
+          },
+          "activation-background": {
+            "label": "Activation background",
+            "description": "Fill inside sequence activation bars.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#e2e8f0"
+          },
+          "activation-border": {
+            "label": "Activation border",
+            "description": "Outline around sequence activation bars.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#94a3b8"
+          },
+          "actor-background": {
+            "label": "Actor background",
+            "description": "Fill inside sequence actor bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#f8fafc"
+          },
+          "actor-border": {
+            "label": "Actor border",
+            "description": "Sequence actor outlines and lifelines.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#94a3b8"
+          },
+          "actor-text": {
+            "label": "Actor text",
+            "description": "Sequence actor labels.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "border": {
+            "label": "Border",
+            "description": "Shared outline color for diagram bodies.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#94a3b8"
+          },
+          "canvas": {
+            "label": "Canvas",
+            "description": "Exported canvas paint and any object fills explicitly bound to it.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#ffffff"
+          },
+          "category-fill.0": {
+            "label": "Category fill 1",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#60a5fa"
+          },
+          "category-fill.1": {
+            "label": "Category fill 2",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#34d399"
+          },
+          "category-fill.10": {
+            "label": "Category fill 11",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#f9a8d4"
+          },
+          "category-fill.11": {
+            "label": "Category fill 12",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#818cf8"
+          },
+          "category-fill.2": {
+            "label": "Category fill 3",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#fb923c"
+          },
+          "category-fill.3": {
+            "label": "Category fill 4",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#c084fc"
+          },
+          "category-fill.4": {
+            "label": "Category fill 5",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#22d3ee"
+          },
+          "category-fill.5": {
+            "label": "Category fill 6",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#fb7185"
+          },
+          "category-fill.6": {
+            "label": "Category fill 7",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#eab308"
+          },
+          "category-fill.7": {
+            "label": "Category fill 8",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#a3e635"
+          },
+          "category-fill.8": {
+            "label": "Category fill 9",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#e879f9"
+          },
+          "category-fill.9": {
+            "label": "Category fill 10",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#94a3b8"
+          },
+          "category-text": {
+            "label": "Category text",
+            "description": "Foreground for labels on the opaque category-fills palette.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "cluster-background": {
+            "label": "Group background",
+            "description": "Fill inside grouped diagram bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#f1f5f9"
+          },
+          "cluster-border": {
+            "label": "Group border",
+            "description": "Outline around grouped diagram bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#cbd5e1"
+          },
+          "edge-label-background": {
+            "label": "Edge label background",
+            "description": "Fill behind connector and transition labels.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#ffffff"
+          },
+          "gantt-active-text": {
+            "label": "gantt-active-text",
+            "description": "Authored Gantt text or task-state paint.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#ffffff"
+          },
+          "gantt-critical": {
+            "label": "gantt-critical",
+            "description": "Authored Gantt text or task-state paint.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#be123c"
+          },
+          "gantt-critical-text": {
+            "label": "gantt-critical-text",
+            "description": "Authored Gantt text or task-state paint.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#ffffff"
+          },
+          "gantt-excluded-period": {
+            "label": "Excluded period",
+            "description": "Calendar exclusion surface beneath section overlays, independent of task and canvas fills.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#e2e8f0"
+          },
+          "gantt-text": {
+            "label": "Calendar text",
+            "description": "Text over the canvas and translucent section overlays; linked to text unless independently authored.",
+            "group": "Gantt",
+            "type": "color",
+            "value": {
+              "ref": "text"
+            }
+          },
+          "line": {
+            "label": "Line",
+            "description": "Shared color for connectors, transitions, and chart axes.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#64748b"
+          },
+          "mindmap-root-fill": {
+            "label": "Mindmap root fill",
+            "description": "Primary root surface outside the eleven-slot branch palette.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#e2e8f0"
+          },
+          "mindmap-root-text": {
+            "label": "Mindmap root text",
+            "description": "Foreground paired with the primary Mindmap root surface.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "note-background": {
+            "label": "Note background",
+            "description": "Fill inside note bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#fff7ed"
+          },
+          "note-border": {
+            "label": "Note border",
+            "description": "Outline around note bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#fdba74"
+          },
+          "note-text": {
+            "label": "Note text",
+            "description": "Text inside note bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#7c2d12"
+          },
+          "packet-field-label-text": {
+            "label": "Packet field label",
+            "description": "Text inside packet fields.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "pie-series.0": {
+            "label": "Pie categories 1",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#60a5fa"
+          },
+          "pie-series.1": {
+            "label": "Pie categories 2",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#34d399"
+          },
+          "pie-series.10": {
+            "label": "Pie categories 11",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#f9a8d4"
+          },
+          "pie-series.11": {
+            "label": "Pie categories 12",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#818cf8"
+          },
+          "pie-series.2": {
+            "label": "Pie categories 3",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#fb923c"
+          },
+          "pie-series.3": {
+            "label": "Pie categories 4",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#c084fc"
+          },
+          "pie-series.4": {
+            "label": "Pie categories 5",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#22d3ee"
+          },
+          "pie-series.5": {
+            "label": "Pie categories 6",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#fb7185"
+          },
+          "pie-series.6": {
+            "label": "Pie categories 7",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#eab308"
+          },
+          "pie-series.7": {
+            "label": "Pie categories 8",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#a3e635"
+          },
+          "pie-series.8": {
+            "label": "Pie categories 9",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#e879f9"
+          },
+          "pie-series.9": {
+            "label": "Pie categories 10",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#94a3b8"
+          },
+          "pie-text": {
+            "label": "Pie percentage text",
+            "description": "Percentage ink on the composited sector fill, independent of title and legend ink on the canvas.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "sequence-number-text": {
+            "label": "Sequence number",
+            "description": "Text inside sequence message-number markers.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#ffffff"
+          },
+          "series.0": {
+            "label": "Series palette 1",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#2563eb"
+          },
+          "series.1": {
+            "label": "Series palette 2",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#059669"
+          },
+          "series.2": {
+            "label": "Series palette 3",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#d97706"
+          },
+          "series.3": {
+            "label": "Series palette 4",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#7c3aed"
+          },
+          "series.4": {
+            "label": "Series palette 5",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#0891b2"
+          },
+          "series.5": {
+            "label": "Series palette 6",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#be123c"
+          },
+          "series.6": {
+            "label": "Series palette 7",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#a16207"
+          },
+          "series.7": {
+            "label": "Series palette 8",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#65a30d"
+          },
+          "subtle-text": {
+            "label": "Subtle text",
+            "description": "Secondary text color used by chart legends.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#475569"
+          },
+          "surface": {
+            "label": "Surface",
+            "description": "Main fill for diagram bodies such as nodes, states, and tasks.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#f8fafc"
+          },
+          "surface-alt": {
+            "label": "Alternate surface",
+            "description": "Secondary fill for composite headers and sequence loop labels.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#e2e8f0"
+          },
+          "task-label.0": {
+            "label": "Task label 1",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.1": {
+            "label": "Task label 2",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.2": {
+            "label": "Task label 3",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.3": {
+            "label": "Task label 4",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.4": {
+            "label": "Task label 5",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.5": {
+            "label": "Task label 6",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.6": {
+            "label": "Task label 7",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.7": {
+            "label": "Task label 8",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "text": {
+            "label": "Text",
+            "description": "Shared text and title color; dedicated label colors remain separate.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "treemap-text": {
+            "label": "Treemap category text",
+            "description": "Foreground over translucent Treemap sections; linked to category-text unless independently authored.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": {
+              "ref": "category-text"
+            }
+          }
+        },
+        "mermaid": {
+          "theme": "base"
+        }
+      },
+      "dark": {
+        "tokens": {
+          "accent": {
+            "label": "Accent",
+            "description": "Highlight color for special state markers.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#60a5fa"
+          },
+          "activation-background": {
+            "label": "Activation background",
+            "description": "Fill inside sequence activation bars.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#334155"
+          },
+          "activation-border": {
+            "label": "Activation border",
+            "description": "Outline around sequence activation bars.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#64748b"
+          },
+          "actor-background": {
+            "label": "Actor background",
+            "description": "Fill inside sequence actor bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#1f2937"
+          },
+          "actor-border": {
+            "label": "Actor border",
+            "description": "Sequence actor outlines and lifelines.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#475569"
+          },
+          "actor-text": {
+            "label": "Actor text",
+            "description": "Sequence actor labels.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#e5e7eb"
+          },
+          "border": {
+            "label": "Border",
+            "description": "Shared outline color for diagram bodies.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#475569"
+          },
+          "canvas": {
+            "label": "Canvas",
+            "description": "Exported canvas paint and any object fills explicitly bound to it.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "category-fill.0": {
+            "label": "Category fill 1",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#93c5fd"
+          },
+          "category-fill.1": {
+            "label": "Category fill 2",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#6ee7b7"
+          },
+          "category-fill.10": {
+            "label": "Category fill 11",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#fdba74"
+          },
+          "category-fill.11": {
+            "label": "Category fill 12",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#a5b4fc"
+          },
+          "category-fill.2": {
+            "label": "Category fill 3",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#fcd34d"
+          },
+          "category-fill.3": {
+            "label": "Category fill 4",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#d8b4fe"
+          },
+          "category-fill.4": {
+            "label": "Category fill 5",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#67e8f9"
+          },
+          "category-fill.5": {
+            "label": "Category fill 6",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#fda4af"
+          },
+          "category-fill.6": {
+            "label": "Category fill 7",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#fde68a"
+          },
+          "category-fill.7": {
+            "label": "Category fill 8",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#bef264"
+          },
+          "category-fill.8": {
+            "label": "Category fill 9",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#f0abfc"
+          },
+          "category-fill.9": {
+            "label": "Category fill 10",
+            "description": "Opaque categorical surface paired with category-text.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#cbd5e1"
+          },
+          "category-text": {
+            "label": "Category text",
+            "description": "Foreground for labels on the opaque category-fills palette.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "cluster-background": {
+            "label": "Group background",
+            "description": "Fill inside grouped diagram bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#1e293b"
+          },
+          "cluster-border": {
+            "label": "Group border",
+            "description": "Outline around grouped diagram bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#475569"
+          },
+          "edge-label-background": {
+            "label": "Edge label background",
+            "description": "Fill behind connector and transition labels.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "gantt-active-text": {
+            "label": "gantt-active-text",
+            "description": "Authored Gantt text or task-state paint.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "gantt-critical": {
+            "label": "gantt-critical",
+            "description": "Authored Gantt text or task-state paint.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#fb7185"
+          },
+          "gantt-critical-text": {
+            "label": "gantt-critical-text",
+            "description": "Authored Gantt text or task-state paint.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "gantt-excluded-period": {
+            "label": "Excluded period",
+            "description": "Calendar exclusion surface beneath section overlays, independent of task and canvas fills.",
+            "group": "Gantt",
+            "type": "color",
+            "value": "#334155"
+          },
+          "gantt-text": {
+            "label": "Calendar text",
+            "description": "Text over the canvas and translucent section overlays; linked to text unless independently authored.",
+            "group": "Gantt",
+            "type": "color",
+            "value": {
+              "ref": "text"
+            }
+          },
+          "line": {
+            "label": "Line",
+            "description": "Shared color for connectors, transitions, and chart axes.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#94a3b8"
+          },
+          "mindmap-root-fill": {
+            "label": "Mindmap root fill",
+            "description": "Primary root surface outside the eleven-slot branch palette.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#1f2937"
+          },
+          "mindmap-root-text": {
+            "label": "Mindmap root text",
+            "description": "Foreground paired with the primary Mindmap root surface.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#e5e7eb"
+          },
+          "note-background": {
+            "label": "Note background",
+            "description": "Fill inside note bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#422006"
+          },
+          "note-border": {
+            "label": "Note border",
+            "description": "Outline around note bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#f59e0b"
+          },
+          "note-text": {
+            "label": "Note text",
+            "description": "Text inside note bodies.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#fef3c7"
+          },
+          "packet-field-label-text": {
+            "label": "Packet field label",
+            "description": "Text inside packet fields.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#e5e7eb"
+          },
+          "pie-series.0": {
+            "label": "Pie categories 1",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#93c5fd"
+          },
+          "pie-series.1": {
+            "label": "Pie categories 2",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#6ee7b7"
+          },
+          "pie-series.10": {
+            "label": "Pie categories 11",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#fdba74"
+          },
+          "pie-series.11": {
+            "label": "Pie categories 12",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#a5b4fc"
+          },
+          "pie-series.2": {
+            "label": "Pie categories 3",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#fcd34d"
+          },
+          "pie-series.3": {
+            "label": "Pie categories 4",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#d8b4fe"
+          },
+          "pie-series.4": {
+            "label": "Pie categories 5",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#67e8f9"
+          },
+          "pie-series.5": {
+            "label": "Pie categories 6",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#fda4af"
+          },
+          "pie-series.6": {
+            "label": "Pie categories 7",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#fde68a"
+          },
+          "pie-series.7": {
+            "label": "Pie categories 8",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#bef264"
+          },
+          "pie-series.8": {
+            "label": "Pie categories 9",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#f0abfc"
+          },
+          "pie-series.9": {
+            "label": "Pie categories 10",
+            "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#cbd5e1"
+          },
+          "pie-text": {
+            "label": "Pie percentage text",
+            "description": "Percentage ink on the composited sector fill, independent of title and legend ink on the canvas.",
+            "group": "Pie categories",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "sequence-number-text": {
+            "label": "Sequence number",
+            "description": "Text inside sequence message-number markers.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#0f172a"
+          },
+          "series.0": {
+            "label": "Series palette 1",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#60a5fa"
+          },
+          "series.1": {
+            "label": "Series palette 2",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#34d399"
+          },
+          "series.2": {
+            "label": "Series palette 3",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#f59e0b"
+          },
+          "series.3": {
+            "label": "Series palette 4",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#c084fc"
+          },
+          "series.4": {
+            "label": "Series palette 5",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#22d3ee"
+          },
+          "series.5": {
+            "label": "Series palette 6",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#fb7185"
+          },
+          "series.6": {
+            "label": "Series palette 7",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#facc15"
+          },
+          "series.7": {
+            "label": "Series palette 8",
+            "description": "Ordered colors shared by diagram categories and series.",
+            "group": "Series palette",
+            "type": "color",
+            "value": "#a3e635"
+          },
+          "subtle-text": {
+            "label": "Subtle text",
+            "description": "Secondary text color used by chart legends.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#cbd5e1"
+          },
+          "surface": {
+            "label": "Surface",
+            "description": "Main fill for diagram bodies such as nodes, states, and tasks.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#111827"
+          },
+          "surface-alt": {
+            "label": "Alternate surface",
+            "description": "Secondary fill for composite headers and sequence loop labels.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#1f2937"
+          },
+          "task-label.0": {
+            "label": "Task label 1",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.1": {
+            "label": "Task label 2",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.2": {
+            "label": "Task label 3",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.3": {
+            "label": "Task label 4",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.4": {
+            "label": "Task label 5",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.5": {
+            "label": "Task label 6",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.6": {
+            "label": "Task label 7",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "task-label.7": {
+            "label": "Task label 8",
+            "description": "Kanban task-label text for the corresponding repeating category color.",
+            "group": "Diagram details",
+            "type": "color",
+            "value": "#000000"
+          },
+          "text": {
+            "label": "Text",
+            "description": "Shared text and title color; dedicated label colors remain separate.",
+            "group": "Core colors",
+            "type": "color",
+            "value": "#e5e7eb"
+          },
+          "treemap-text": {
+            "label": "Treemap category text",
+            "description": "Foreground over translucent Treemap sections; linked to category-text unless independently authored.",
+            "group": "Filled categories",
+            "type": "color",
+            "value": "#000000"
+          }
+        },
+        "mermaid": {
+          "theme": "dark"
+        }
+      }
+    },
+    "default_appearance": "light",
+    "tokens": {
+      "body-font": {
+        "label": "Font family",
+        "description": "Default font stack, in fallback order; individual styles can override it.",
+        "group": "Typography",
+        "type": "font-stack",
+        "value": [
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "sans-serif"
+        ]
+      },
+      "category-fills": {
+        "label": "Category fills",
+        "description": "Filled-category colors, independent of chart strokes and Pie sectors.",
+        "group": "Filled categories",
+        "type": "palette",
+        "value": [
+          {
+            "ref": "category-fill.0"
+          },
+          {
+            "ref": "category-fill.1"
+          },
+          {
+            "ref": "category-fill.2"
+          },
+          {
+            "ref": "category-fill.3"
+          },
+          {
+            "ref": "category-fill.4"
+          },
+          {
+            "ref": "category-fill.5"
+          },
+          {
+            "ref": "category-fill.6"
+          },
+          {
+            "ref": "category-fill.7"
+          },
+          {
+            "ref": "category-fill.8"
+          },
+          {
+            "ref": "category-fill.9"
+          },
+          {
+            "ref": "category-fill.10"
+          },
+          {
+            "ref": "category-fill.11"
+          }
+        ]
+      },
+      "pie-series": {
+        "label": "Pie categories",
+        "description": "Ordered Pie sector and legend colors, repeating after the last entry. Independent of line-series accents and node fills.",
+        "group": "Pie categories",
+        "type": "palette",
+        "value": [
+          {
+            "ref": "pie-series.0"
+          },
+          {
+            "ref": "pie-series.1"
+          },
+          {
+            "ref": "pie-series.2"
+          },
+          {
+            "ref": "pie-series.3"
+          },
+          {
+            "ref": "pie-series.4"
+          },
+          {
+            "ref": "pie-series.5"
+          },
+          {
+            "ref": "pie-series.6"
+          },
+          {
+            "ref": "pie-series.7"
+          },
+          {
+            "ref": "pie-series.8"
+          },
+          {
+            "ref": "pie-series.9"
+          },
+          {
+            "ref": "pie-series.10"
+          },
+          {
+            "ref": "pie-series.11"
+          }
+        ]
+      },
+      "series": {
+        "label": "Series palette",
+        "description": "Ordered colors shared by diagram categories and series.",
+        "group": "Series palette",
+        "type": "palette",
+        "value": [
+          {
+            "ref": "series.0"
+          },
+          {
+            "ref": "series.1"
+          },
+          {
+            "ref": "series.2"
+          },
+          {
+            "ref": "series.3"
+          },
+          {
+            "ref": "series.4"
+          },
+          {
+            "ref": "series.5"
+          },
+          {
+            "ref": "series.6"
+          },
+          {
+            "ref": "series.7"
+          }
+        ]
+      }
+    },
+    "styles": {
+      "activation": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "activation-background"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "activation-border"
+            }
+          }
+        }
+      },
+      "actor": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "actor-background"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "actor-border"
+            }
+          }
+        }
+      },
+      "cluster": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "cluster-background"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "cluster-border"
+            }
+          }
+        }
+      },
+      "composite": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "canvas"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "border"
+            }
+          }
+        }
+      },
+      "composite-header": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "surface-alt"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "border"
+            }
+          }
+        }
+      },
+      "edge": {
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      "edge-label-background": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "edge-label-background"
+          }
+        }
+      },
+      "entity": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "surface"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "border"
+            }
+          }
+        }
+      },
+      "lifeline": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "actor-border"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "actor-border"
+            }
+          }
+        }
+      },
+      "loop-label-background": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "surface-alt"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "border"
+            }
+          }
+        }
+      },
+      "message": {
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      "node": {
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "border"
+            }
+          }
+        }
+      },
+      "note": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "note-background"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "note-border"
+            }
+          }
+        }
+      },
+      "state": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "surface"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "border"
+            }
+          }
+        }
+      },
+      "text": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "text"
+          }
+        }
+      },
+      "transition": {
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      "transition-label-background": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "edge-label-background"
+          }
+        }
+      },
+      "transition-marker": {
+        "fill": {
+          "kind": "solid",
+          "color": {
+            "ref": "line"
+          }
+        },
+        "stroke": {
+          "paint": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      }
+    },
+    "rules": [
+      {
+        "target": "text",
+        "family": "pie",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "pie-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "title",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "actor-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "actor-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "state-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "transition-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "composite-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "note-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "note-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "sequence-number",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "sequence-number-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "message-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "loop-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "packet-byte-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "packet-field-label",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "packet-field-label-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "axis",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "legend",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "subtle-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "special-state",
+        "family": "state",
+        "variant": "start",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "special-state",
+        "family": "state",
+        "variant": "end",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "canvas"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "special-state",
+        "variant": "special",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "accent"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "special-state-inner",
+        "variant": "end",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "table",
+        "family": "er",
+        "variant": "odd",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "table",
+        "family": "er",
+        "variant": "even",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface-alt"
+            }
+          }
+        }
+      },
+      {
+        "target": "loop",
+        "family": "zenuml",
+        "style": {
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "border"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "sequence-number",
+        "family": "zenuml",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "subtle-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "flowchart",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "c4",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "swimlane",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "class",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "treeView",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "block",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "agentflow",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "usecase",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "venn",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "ishikawa",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "railroad",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "eventmodeling",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "packet",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "cynefin",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "wardley",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "ishikawa",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "railroad",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "eventmodeling",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "cynefin",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "wardley",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "architecture",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          }
+        }
+      },
+      {
+        "target": "marker",
+        "family": "usecase",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "line"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "venn",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "ishikawa",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "railroad",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "eventmodeling",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "cynefin",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "wardley",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "treemap",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "cluster-label",
+        "family": "eventmodeling",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "edge-label",
+        "family": "cynefin",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "edge-label",
+        "family": "wardley",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "c4",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "edge-label",
+        "family": "c4",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "cluster-label",
+        "family": "c4",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "relation",
+        "family": "er",
+        "style": {
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "requirement",
+        "family": "requirement",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "border"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "relation",
+        "family": "requirement",
+        "style": {
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "line"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "pie-slice",
+        "family": "pie",
+        "style": {
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "pie-text"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "chart-series",
+        "family": "quadrantChart",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "series.0"
+            }
+          }
+        }
+      },
+      {
+        "target": "text",
+        "family": "gantt",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "gantt-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "title",
+        "family": "gantt",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "gantt-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "task",
+        "family": "gantt",
+        "variant": "default",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "border"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "gantt",
+        "variant": "default",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "task",
+        "family": "gantt",
+        "variant": "active",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "accent"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "accent"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "gantt",
+        "variant": "active",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "gantt-active-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "task",
+        "family": "gantt",
+        "variant": "success",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "surface-alt"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "border"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "gantt",
+        "variant": "success",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "text"
+            }
+          }
+        }
+      },
+      {
+        "target": "task",
+        "family": "gantt",
+        "variant": "error",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "gantt-critical"
+            }
+          },
+          "stroke": {
+            "paint": {
+              "kind": "solid",
+              "color": {
+                "ref": "gantt-critical"
+              }
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "gantt",
+        "variant": "error",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "gantt-critical-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 0
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.0"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 1
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.1"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 2
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.2"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 3
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.3"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 4
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.4"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 5
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.5"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 6
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.6"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 7
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.7"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 8
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.0"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 9
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.1"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 10
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.2"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "kanban",
+        "ordinal": {
+          "cycle": {
+            "period": 12,
+            "offset": 11
+          }
+        },
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "task-label.3"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "mindmap",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "category-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "task-label",
+        "family": "journey",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "category-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "timeline",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "category-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "cluster-label",
+        "family": "gitGraph",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "category-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "treemap",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "treemap-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "node",
+        "family": "mindmap",
+        "variant": "primary",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "mindmap-root-fill"
+            }
+          }
+        }
+      },
+      {
+        "target": "node-label",
+        "family": "mindmap",
+        "variant": "primary",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "mindmap-root-text"
+            }
+          }
+        }
+      },
+      {
+        "target": "excluded-period",
+        "family": "gantt",
+        "style": {
+          "fill": {
+            "kind": "solid",
+            "color": {
+              "ref": "gantt-excluded-period"
+            }
+          }
+        }
+      }
+    ],
+    "palettes": {
+      "chart-series": {
+        "ref": "series"
+      },
+      "journey-task": {
+        "ref": "category-fills"
+      },
+      "node": {
+        "ref": "category-fills"
+      },
+      "pie-slice": {
+        "ref": "pie-series"
+      },
+      "task": {
+        "ref": "series"
+      },
+      "timeline-event": {
+        "ref": "category-fills"
+      }
+    },
+    "canvas": {
+      "base": {
+        "kind": "solid",
+        "color": {
+          "ref": "canvas"
+        }
+      }
+    },
+    "typography": {
+      "default": {
+        "font_stack": {
+          "ref": "body-font"
+        }
+      }
+    }
+  }
+}

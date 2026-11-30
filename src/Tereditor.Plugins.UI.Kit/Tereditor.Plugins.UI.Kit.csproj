@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault><AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled></PropertyGroup>
+  <PropertyGroup><AllowUnsafeBlocks>true</AllowUnsafeBlocks><AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault><AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Tereditor.Scintilla/Tereditor.Scintilla.csproj" />
     <PackageReference Include="Avalonia" />
@@ -15,6 +15,7 @@
     <PackageReference Include="Markdig" />
     <PackageReference Include="Svg.Controls.Skia.Avalonia" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <EmbeddedResource Include="Visualization/Merman/editor-theme.json" LogicalName="Tereditor.Plugins.UI.Kit.Visualization.Merman.editor-theme.json" />
     <AvaloniaResource Include="Assets/**" />
   </ItemGroup>
   <PropertyGroup>

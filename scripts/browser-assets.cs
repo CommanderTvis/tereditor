@@ -29,12 +29,14 @@ foreach (var directory in Directory.GetDirectories(Path.Combine(root, "src")))
     if (File.Exists(notice)) Copy(notice, Path.Combine(vendor, "licenses", $"{name}-NOTICE.md"));
 }
 string Modules(string path) => Path.Combine(project, "node_modules", path);
-if (!File.Exists(Modules("@mermanjs/web/pkg/merman_wasm.js")) || !File.Exists(Modules("restty/dist/internal/runtime.js")) || !File.Exists(Modules("@earendil-works/pi-agent-core/package.json")))
+if (!File.Exists(Modules("@mermanjs/web-render/artifacts/wasm/merman_wasm.js")) || !File.Exists(Modules("restty/dist/internal/runtime.js")) || !File.Exists(Modules("@earendil-works/pi-agent-core/package.json")))
     Run(project, null, OperatingSystem.IsWindows() ? "pnpm.exe" : "pnpm", "install", "--frozen-lockfile", "--ignore-scripts", "--dir", project);
+// Merman's browser SVG renderer: its wasm-bindgen module, the same renderSvg(source, options) the native library serves.
 foreach (var name in new[] { "merman_wasm.js", "merman_wasm_bg.wasm" })
-    Copy(Modules("@mermanjs/web/pkg/" + name), Path.Combine(vendor, name));
-
-Copy(Modules("@mermanjs/web/LICENSE"), Path.Combine(vendor, "Merman-LICENSE"));
+    Copy(Modules("@mermanjs/web-render/artifacts/wasm/" + name), Path.Combine(vendor, name));
+Copy(Modules("@mermanjs/web-render/LICENSE"), Path.Combine(vendor, "Merman-LICENSE"));
+Copy(Modules("@mermanjs/web-render/THIRD_PARTY_NOTICES.md"), Path.Combine(vendor, "Merman-THIRD-PARTY-NOTICES.md"));
+CopyDirectory(Modules("@mermanjs/web-render/THIRD_PARTY_LICENSES"), Path.Combine(vendor, "licenses", "merman-web"));
 // The tab host's Git: isomorphic-git's self-contained UMD bundle and jsdiff's ES modules.
 Copy(Modules("isomorphic-git/index.umd.min.js"), Path.Combine(vendor, "isomorphic-git.js"));
 var esbuild = Modules(".bin/" + (OperatingSystem.IsWindows() ? "esbuild.cmd" : "esbuild"));

@@ -33,7 +33,6 @@ internal static class VisualizeE2E
 {
     internal static void Run(string root)
     {
-        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("SKIP visualize companion: Mermaid rendering requires macOS"); return; }
         foreach (var remote in new[] { false, true })
         {
             var workspace = Path.Combine(root, "visualize", remote ? "remote" : "local");

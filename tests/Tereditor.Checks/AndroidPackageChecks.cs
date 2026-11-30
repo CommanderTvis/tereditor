@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
-using System.Text;
 
 namespace Tereditor.Checks;
 
@@ -41,8 +40,8 @@ internal static class AndroidPackageChecks
                 Require(BinaryPrimitives.ReadUInt64LittleEndian(header[0x30..]) >= 0x4000, $"The {abi} Merman library has a segment aligned below 16 KB.");
             }
             Require(loads > 0, $"The {abi} Merman library has no loadable segment.");
-            foreach (var symbol in new[] { "merman_render_svg", "merman_buffer_free" })
-                Require(elf.AsSpan().IndexOf(Encoding.ASCII.GetBytes(symbol + "\0")) >= 0, $"The {abi} Merman library does not name {symbol}.");
+            // C ABI 3 exports one entry point, which hands out the table of the other functions.
+            Require(elf.AsSpan().IndexOf("merman_get_native_api\0"u8) >= 0, $"The {abi} Merman library does not name merman_get_native_api.");
         }
         Console.WriteLine("Android package checks passed.");
     }

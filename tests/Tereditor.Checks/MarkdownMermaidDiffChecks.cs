@@ -58,8 +58,7 @@ internal static class MarkdownMermaidDiffChecks
             Thread.Sleep(10);
         }
         Require(Rendered() == count, "Every diagram reaches the existing renderer or its error/unavailability fallback.");
-        if (OperatingSystem.IsMacOS())
-            Require(preview.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == (invalid ? "MermaidError" : "MermaidInline")) == count, "Valid diagrams render through Merman; invalid diagrams retain its source/error fallback.");
+        Require(preview.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == (invalid ? "MermaidError" : "MermaidInline")) == count, "Valid diagrams render through Merman; invalid diagrams retain its source/error fallback.");
     }
 
     private static void Require(bool condition, string message)

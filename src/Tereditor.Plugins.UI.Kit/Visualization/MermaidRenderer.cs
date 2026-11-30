@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Xml;
@@ -9,7 +7,7 @@ using Avalonia.Media;
 
 namespace Tereditor.Plugins.UI.Kit.Visualization;
 
-/// <summary>Renders Mermaid source to SVG through Merman's C ABI.</summary>
+/// <summary>Renders Mermaid source to SVG through Merman's C ABI (version 3).</summary>
 public static class MermaidRenderer
 {
     public sealed record Result(string? Svg, string? Error);
@@ -17,46 +15,69 @@ public static class MermaidRenderer
     /// <summary>A platform renderer with the same Merman options contract, such as the browser WASM runtime.</summary>
     public static Func<string, string, Task<Result>>? PlatformRender { private get; set; }
 
-    /// <summary>
-    /// Captures the current appearance as Merman's host theme: its appearance plus the design tokens as semantic roles,
-    /// which Merman expands into every diagram's theme variables. Mermaid's base theme derives sequence, state, gantt
-    /// and the rest from a few primary colours in JavaScript; Merman does not, and its tree view reads only its own
-    /// <c>treeView</c> variables (black by default), so only the roles reach every diagram type.
-    /// </summary>
-    public static string Options() => new JsonObject
+    internal const string Unavailable = "Mermaid diagrams are not available on this platform.";
+
+    // Merman's "editor" theme preset as Merman 0.11 exports it (export-theme-preset-json): a light and dark pair whose
+    // semantic tokens reach every diagram type. Options() keeps its rules and sets the tokens to the app's colors.
+    private static readonly Lazy<JsonObject> EditorRecipe = new(() =>
     {
-        ["host_theme"] = new JsonObject
+        using var stream = typeof(MermaidRenderer).Assembly.GetManifestResourceStream("Tereditor.Plugins.UI.Kit.Visualization.Merman.editor-theme.json")
+            ?? throw new InvalidOperationException("The Merman editor theme is not embedded.");
+        return (JsonObject)JsonNode.Parse(stream)!;
+    });
+
+    /// <summary>A copy of the embedded editor recipe, which a check compares with the loaded library's own export.</summary>
+    internal static JsonObject EditorTheme => (JsonObject)EditorRecipe.Value.DeepClone();
+
+    // Read off the UI thread by Ink(); a reference swap keeps it whole.
+    private sealed record Built(string Key, string Json, string Appearance, string Ink);
+    private static Built? built;
+
+    /// <summary>
+    /// Captures the current appearance as a Merman theme: the editor preset with its tokens set to the design tokens.
+    /// Mermaid's base theme derives sequence, state, gantt and the rest from a few primary colors in JavaScript; Merman
+    /// does not, and its tree view reads only its own variables, so only the preset's semantic tokens reach every diagram
+    /// type. The options are rebuilt only when a color changes.
+    /// </summary>
+    public static string Options()
+    {
+        var appearance = Ui.Theme.IsLight ? "light" : "dark";
+        (string Token, string Color)[] tokens =
+        [
+            ("canvas", Hex(Ui.Surface)),
+            ("surface", Hex(Ui.Elevated)),
+            ("surface-alt", Hex(Ui.Hover)),
+            ("text", Hex(Ui.TextBrush)),
+            ("subtle-text", Hex(Ui.Muted)),
+            ("border", Hex(Ui.BorderBrush)),
+            ("line", Hex(Ui.Muted)),
+            ("edge-label-background", Hex(Ui.Surface)),
+            ("cluster-background", Hex(Ui.Surface)),
+            ("cluster-border", Hex(Ui.BorderBrush)),
+            ("note-background", Hex(Ui.WarningWash)),
+            ("note-border", Hex(Ui.Warning)),
+            ("note-text", Hex(Ui.TextBrush)),
+            ("actor-background", Hex(Ui.Elevated)),
+            ("actor-border", Hex(Ui.BorderBrush)),
+            ("actor-text", Hex(Ui.TextBrush)),
+            ("gantt-critical", Hex(Ui.Danger))
+        ];
+        var key = appearance + string.Concat(tokens.Select(token => token.Color));
+        if (built is { } cached && cached.Key == key) return cached.Json;
+        var recipe = EditorTheme;
+        var values = (JsonObject)recipe["design"]!["appearances"]![appearance]!["tokens"]!;
+        foreach (var (token, color) in tokens)
+            if (values[token] is JsonObject entry) entry["value"] = color;
+        var json = new JsonObject
         {
-            ["appearance"] = Ui.Theme.IsLight ? "light" : "dark",
-            ["roles"] = new JsonObject
-            {
-                ["canvas"] = Hex(Ui.Surface),
-                ["surface"] = Hex(Ui.Elevated),
-                ["surface_alt"] = Hex(Ui.Hover),
-                ["surface_muted"] = Hex(Ui.Surface),
-                ["text"] = Hex(Ui.TextBrush),
-                ["subtle_text"] = Hex(Ui.Muted),
-                ["border"] = Hex(Ui.BorderBrush),
-                ["line"] = Hex(Ui.Muted),
-                ["edge_label_background"] = Hex(Ui.Surface),
-                ["cluster_background"] = Hex(Ui.Surface),
-                ["cluster_border"] = Hex(Ui.BorderBrush),
-                ["note_background"] = Hex(Ui.WarningWash),
-                ["note_border"] = Hex(Ui.Warning),
-                ["note_text"] = Hex(Ui.TextBrush),
-                ["actor_background"] = Hex(Ui.Elevated),
-                ["actor_border"] = Hex(Ui.BorderBrush),
-                ["actor_text"] = Hex(Ui.TextBrush),
-                ["error"] = Hex(Ui.Danger),
-                ["warning"] = Hex(Ui.Warning),
-                ["success"] = Hex(Ui.Success)
-            },
-            // Mermaid's stylesheets pin some text to #333 with !important; stripping it lets the roles win.
-            ["output"] = new JsonObject { ["pipeline"] = "resvg-safe", ["css_override_policy"] = "strip-existing-important" }
-        },
-        // Svg.Skia cannot draw <foreignObject> labels; the preview supplies the surface colour.
-        ["svg"] = new JsonObject { ["pipeline"] = "resvg-safe", ["root_background_color"] = "transparent" }
-    }.ToJsonString();
+            ["version"] = 3,
+            ["theme"] = new JsonObject { ["recipe"] = recipe, ["appearance"] = appearance },
+            // Svg.Skia cannot draw <foreignObject> labels; the preview supplies the surface color.
+            ["svg"] = new JsonObject { ["pipeline"] = "resvg-safe", ["root_background_color"] = "transparent" }
+        }.ToJsonString();
+        built = new Built(key, json, appearance, Hex(Ui.TextBrush));
+        return json;
+    }
 
     /// <summary>Runs the platform renderer or native parsing and layout off the caller's UI thread.</summary>
     public static async Task<Result> RenderAsync(string source, string options, CancellationToken cancellationToken = default)
@@ -67,34 +88,49 @@ public static class MermaidRenderer
     /// <summary>Blocks on native parsing and layout; call it off the UI thread.</summary>
     public static Result Render(string source, string options)
     {
-        var sourceBytes = Encoding.UTF8.GetBytes(source);
-        var optionsBytes = Encoding.UTF8.GetBytes(options);
-        MermanResult result;
-        try { result = Native.RenderSvg(sourceBytes, (nuint)sourceBytes.Length, optionsBytes, (nuint)optionsBytes.Length); }
-        catch (DllNotFoundException) { return new Result(null, "Mermaid diagrams are not available on this platform."); }
-        try
-        {
-            var bytes = new byte[checked((int)result.Length)];
-            Marshal.Copy(result.Data, bytes, 0, bytes.Length);
-            var text = Encoding.UTF8.GetString(bytes);
-            if (result.Code == 0) return Finish(new Result(text, null), options);
-            return new Result(null, JsonNode.Parse(text)?["message"]?.GetValue<string>() ?? text);
-        }
-        catch (JsonException) { return new Result(null, "The diagram renderer returned an unreadable error."); }
-        finally { Native.Free(new MermanBuffer { Data = result.Data, Length = result.Length }); }
+        if (MermanNative.Execute(MermanNative.OperationSvg, source, options) is not var (code, text)) return new Result(null, Unavailable);
+        if (code == 0) return Finish(new Result(text, null), options);
+        try { return new Result(null, JsonNode.Parse(text)?["message"]?.GetValue<string>() ?? text); }
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException) { return new Result(null, "The diagram renderer returned an unreadable error."); }
     }
 
     /// <summary>Whether rendered SVG is a tree view, whose text reads as an indented outline.</summary>
     internal static bool IsTreeView(string svg) => svg.Contains("aria-roledescription=\"treeView\"", StringComparison.Ordinal);
 
     private static Result Finish(Result result, string options)
-        => result.Svg is not { } svg ? result : result with { Svg = WithReadableInk(WithoutLabelStroke(IsTreeView(svg) ? WithoutTreeRoot(svg) : svg), options) };
+        => result.Svg is not { } svg ? result
+            : result with { Svg = WithReadableInk(WithoutLabelStroke(WithUnclippedLabels(WithTreemapLabelInk(IsTreeView(svg) ? WithoutTreeRoot(svg) : svg))), options) };
 
-    // Mermaid's own default ink: near-black text and strokes that Merman 0.7 still writes as literals in some diagrams.
+    private static readonly System.Text.RegularExpressions.Regex TreemapLabelRule = new("(\\.treemapLabel\\s*\\{[^}]*?)fill\\s*:[^;}]*;?");
+
+    /// <summary>
+    /// A treemap label carries its theme color inline (dark on the editor theme's tiles), and its class rule sets the
+    /// diagram's text color. Browsers let the inline color win; Svg.Skia applies the class rule over it, which drew
+    /// light labels on the dark theme's bright tiles. Without the rule's fill the inline color wins here too.
+    /// </summary>
+    internal static string WithTreemapLabelInk(string svg)
+        => svg.Contains("aria-roledescription=\"treemap\"", StringComparison.Ordinal) ? TreemapLabelRule.Replace(svg, "$1") : svg;
+
+    private static readonly System.Text.RegularExpressions.Regex LabelViewport = new("(<svg\\b[^>]*?\\bstyle=\"overflow:)hidden(?=[;\"])");
+
+    /// <summary>
+    /// Merman 0.11 draws each HTML label as text in a nested SVG viewport sized by its own text estimate, which clips
+    /// the label when the drawing font is wider than the estimate (the first and last letters go). The nested viewports
+    /// let their text overflow, as Merman 0.7's plain text did; the root keeps its own bounds.
+    /// </summary>
+    internal static string WithUnclippedLabels(string svg)
+    {
+        var root = svg.IndexOf("<svg", StringComparison.Ordinal);
+        return LabelViewport.Replace(svg, match => match.Index == root ? match.Value : match.Groups[1].Value + "visible");
+    }
+
+    // Mermaid's own default ink: near-black text and strokes that Merman still writes as literals in some diagrams.
     private static readonly System.Text.RegularExpressions.Regex InkAttribute =
         new(@"(?<![-\w])(fill|stroke|color)=""(?:#000|#000000|#333|#333333|black)""", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     private static readonly System.Text.RegularExpressions.Regex InkDeclaration =
         new(@"(?<![-\w])(fill|stroke|color)\s*:\s*(?:#000|#000000|#333|#333333|black|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))(?=\s*[;}!""])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static readonly System.Text.RegularExpressions.Regex InkedOnPurpose = new("<svg\\b[^>]*\\baria-roledescription=\"(?:treemap|kanban)\"");
 
     private static readonly System.Text.RegularExpressions.Regex FallbackText =
         new("<text\\b[^>]*\\bmerman-foreignobject-fallback-text[^>]*>");
@@ -105,7 +141,7 @@ public static class MermaidRenderer
     /// Merman draws HTML labels as <c>&lt;text&gt;</c> in a group that carries the node's classes, so a class rule such as
     /// <c>.run&gt;*{fill;stroke;stroke-width}</c> (from <c>classDef</c>) lands on the text as well as on the shape. In
     /// Mermaid the stroke and fill belong to the shape only; the label keeps its own <c>color</c>. Each such text gets an
-    /// inline style that pins its stroke off and its fill to the colour Merman gave it.
+    /// inline style that pins its stroke off and its fill to the color Merman gave it.
     /// </summary>
     internal static string WithoutLabelStroke(string svg)
         => FallbackText.Replace(svg, match =>
@@ -119,15 +155,14 @@ public static class MermaidRenderer
         });
 
     /// <summary>
-    /// Merman 0.7 ignores the host theme in places and keeps Mermaid's default near-black ink: gantt axis ticks,
-    /// mindmap labels, packet and sequence markers. On a dark theme that ink is unreadable, so it becomes the theme's
-    /// text colour; light themes keep it, as it reads on their surfaces.
+    /// Merman ignores the theme in places and keeps Mermaid's default near-black ink: gantt axis ticks, packet text,
+    /// sequence markers, timeline and journey lines, state end markers. On a dark theme that ink is unreadable, so it
+    /// becomes the theme's text color; light themes keep it, as it reads on their surfaces. Treemap and kanban labels
+    /// keep theirs: the dark editor theme sets them dark on purpose, on its bright tiles and cards.
     /// </summary>
     internal static string WithReadableInk(string svg, string options)
     {
-        if (JsonNode.Parse(options)?["host_theme"] is not { } host
-            || (string?)host["appearance"] != "dark"
-            || (string?)host["roles"]?["text"] is not { } ink) return svg;
+        if (Ink(options) is not { } ink || InkedOnPurpose.IsMatch(svg)) return svg;
         svg = InkAttribute.Replace(svg, match => $"{match.Groups[1].Value}=\"{ink}\"");
         return InkDeclaration.Replace(svg, match => $"{match.Groups[1].Value}:{ink}");
     }
@@ -144,18 +179,21 @@ public static class MermaidRenderer
         catch (XmlException) { return svg; }
         var root = document.Root!;
         var tree = root.Descendants().FirstOrDefault(element => element.Name.LocalName == "g" && (string?)element.Attribute("class") == "tree-view");
-        var labels = tree?.Elements().Where(element => element.Name.LocalName == "text").ToList() ?? [];
+        // Merman 0.11 wraps each label in its own group; 0.7 wrote the labels directly into the tree.
+        var labels = tree?.Descendants().Where(element => element.Name.LocalName == "text").ToList() ?? [];
         if (tree is null || labels.Count < 2 || labels[0].Value != "/") return svg;
         if (Number(labels[0], "x") is not { } rootX || Number(labels[0], "y") is not { } rootY || Number(labels[1], "x") is not { } childX) return svg;
         // The implicit root's row starts at the top, so its label sits half a row down; children indent one level.
         var row = rootY * 2;
         var indent = childX - rootX;
-        labels[0].Remove();
+        if (labels[0].Parent is { } wrapper && wrapper != tree && wrapper.Elements().Count() == 1) wrapper.Remove();
+        else labels[0].Remove();
         foreach (var line in tree.Elements().Where(element => element.Name.LocalName == "line").ToList())
         {
             var (x1, y1, x2, y2) = (Number(line, "x1"), Number(line, "y1"), Number(line, "x2"), Number(line, "y2"));
-            // Its own connector stub on its row, and the spine that runs from it down to its last child.
-            if (y1 == rootY && y2 == rootY || x1 == rootX && x2 == rootX && y1 == row) line.Remove();
+            // Its own connector stub on its row, the spine that runs from it down to its last child, and the spine's
+            // connectors to the top-level rows, which would otherwise poke in at the left edge.
+            if (y1 == rootY && y2 == rootY || x1 == rootX && x2 == rootX && y1 == row || x1 == rootX && y1 == y2) line.Remove();
         }
         var existing = (string?)tree.Attribute("transform");
         tree.SetAttributeValue("transform", $"translate({Format(-indent)},{Format(-row)})" + (existing is null ? "" : " " + existing));
@@ -178,29 +216,24 @@ public static class MermaidRenderer
 
     private static string Format(double value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 
-    private static string Hex(ISolidColorBrush brush) => $"#{brush.Color.R:x2}{brush.Color.G:x2}{brush.Color.B:x2}";
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MermanBuffer
+    // A translucent token (a wash) is drawn over the diagram's surface, so Merman gets the color that results.
+    private static string Hex(ISolidColorBrush brush)
     {
-        public nint Data;
-        public nuint Length;
+        var color = brush.Color.A < 255 ? Ui.Over(brush.Color, Ui.Surface.Color) : brush.Color;
+        return $"#{color.R:x2}{color.G:x2}{color.B:x2}";
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MermanResult
+    /// <summary>The text color of a dark appearance's options, or null for a light one.</summary>
+    private static string? Ink(string options)
     {
-        public int Code;
-        public nint Data;
-        public nuint Length;
-    }
-
-    private static class Native
-    {
-        private const string Library = "TereditorMermaid";
-        [DllImport(Library, EntryPoint = "merman_render_svg")]
-        internal static extern MermanResult RenderSvg(byte[] source, nuint sourceLength, byte[] options, nuint optionsLength);
-        [DllImport(Library, EntryPoint = "merman_buffer_free")]
-        internal static extern void Free(MermanBuffer buffer);
+        if (built is { } cached && ReferenceEquals(cached.Json, options)) return cached.Appearance == "dark" ? cached.Ink : null;
+        try
+        {
+            var selection = JsonNode.Parse(options)?["theme"];
+            if ((string?)selection?["appearance"] is not "dark"
+                || selection["recipe"]?["design"]?["appearances"]?["dark"]?["tokens"]?["text"]?["value"] is not JsonValue ink) return null;
+            return ink.TryGetValue<string>(out var color) ? color : null;
+        }
+        catch (JsonException) { return null; }
     }
 }

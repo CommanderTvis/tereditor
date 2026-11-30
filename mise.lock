@@ -110,42 +110,153 @@ url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0
 checksum = "sha256:44db0f08196daf19a47f90d13388b0c943b67663cb537f998fe29e836fa842ce"
 url = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_mac_hotspot_21.0.12.1_1.tar.gz"
 
-[[tools."http:merman"]]
-version = "0.7.0"
-backend = "http:merman"
-specifiers = ["0.7.0"]
+[[tools."http:merman-linux-arm64"]]
+version = "0.11.0"
+backend = "http:merman-linux-arm64"
+specifiers = ["0.11.0"]
 
-[tools."http:merman"."platforms.linux-arm64"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.linux-arm64"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.linux-arm64-musl"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.linux-arm64-musl"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.linux-x64"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.linux-x64"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.linux-x64-musl"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.linux-x64-musl"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.macos-arm64"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.macos-arm64"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.macos-x64"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.macos-x64"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.windows-arm64"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.windows-arm64"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
 
-[tools."http:merman"."platforms.windows-x64"]
-checksum = "sha256:29a46ea5da99bad60888581073e88345ce370366a4855b4e2996355a7d0e880b"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/Merman.xcframework-v0.7.0.zip"
+[tools."http:merman-linux-arm64"."platforms.windows-x64"]
+checksum = "sha256:ac6b307388d96e6c21f500f14523082de2228e24515282e06cda41dab5162f88"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-unknown-linux-gnu.tar.xz"
+
+[[tools."http:merman-linux-x64"]]
+version = "0.11.0"
+backend = "http:merman-linux-x64"
+specifiers = ["0.11.0"]
+
+[tools."http:merman-linux-x64"."platforms.linux-arm64"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.linux-arm64-musl"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.linux-x64"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.linux-x64-musl"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.macos-arm64"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.macos-x64"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.windows-arm64"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[tools."http:merman-linux-x64"."platforms.windows-x64"]
+checksum = "sha256:832744d273ff4d2727b8d25aefd308bd219abcf0f23d973abf33c79b255235a0"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-unknown-linux-gnu.tar.xz"
+
+[[tools."http:merman-osx-arm64"]]
+version = "0.11.0"
+backend = "http:merman-osx-arm64"
+specifiers = ["0.11.0"]
+
+[tools."http:merman-osx-arm64"."platforms.linux-arm64"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.linux-arm64-musl"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.linux-x64"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.linux-x64-musl"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.macos-arm64"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.macos-x64"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.windows-arm64"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-arm64"."platforms.windows-x64"]
+checksum = "sha256:59f93b0826d0f87d8507a8f0d89f68bfaa5420cec971cf5e7f0713205c34f62d"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-aarch64-apple-darwin.tar.xz"
+
+[[tools."http:merman-osx-x64"]]
+version = "0.11.0"
+backend = "http:merman-osx-x64"
+specifiers = ["0.11.0"]
+
+[tools."http:merman-osx-x64"."platforms.linux-arm64"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.linux-arm64-musl"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.linux-x64"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.linux-x64-musl"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.macos-arm64"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.macos-x64"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.windows-arm64"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
+
+[tools."http:merman-osx-x64"."platforms.windows-x64"]
+checksum = "sha256:895843b46a4519dc0946a079c03ec77e3e174469f41c5e0583120d7458c17316"
+url = "https://github.com/Latias94/merman/releases/download/v0.11.0/merman-sdk-native-standard-x86_64-apple-darwin.tar.xz"
 
 [[tools."http:zig-windows"]]
 version = "0.17.1"
@@ -159,6 +270,15 @@ url = "https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip"
 [tools."http:zig-windows"."platforms.windows-x64"]
 checksum = "sha256:b03f477a1943673e02aca0f570e8030dffd536ce1f45cbc4d3326ec31159562e"
 url = "https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip"
+
+[[tools.rust]]
+version = "1.100.0"
+backend = "core:rust"
+specifiers = ["1.100.0"]
+
+[tools.rust.options]
+profile = "minimal"
+targets = "aarch64-pc-windows-msvc,x86_64-pc-windows-msvc"
 
 [[tools.zig]]
 version = "0.17.1"

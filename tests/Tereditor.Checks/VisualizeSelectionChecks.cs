@@ -24,7 +24,6 @@ internal static class VisualizeSelectionChecks
 
     internal static void Run()
     {
-        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("SKIP visualize selection: Mermaid rendering requires macOS"); return; }
         TreeRoot();
         Reattach();
         Readable();
@@ -130,10 +129,10 @@ internal static class VisualizeSelectionChecks
         var rendered = MermaidRenderer.Render(Tree, MermaidRenderer.Options());
         Require(rendered.Svg is not null, "The tree view renders: " + rendered.Error);
         var labels = Regex.Matches(rendered.Svg!, "<text[^>]*>([^<]*)</text>").Select(match => match.Groups[1].Value).ToArray();
-        Require(labels.SequenceEqual(["tereditor tasks/", "In progress/", "Some item"]),
+        Require(labels.SequenceEqual(["tereditor tasks", "In progress", "Some item"]),
             "The tree view's first row is the source's first node, with no implicit \"/\" root: " + string.Join(" | ", labels));
         var annotated = MermaidRenderer.Render("treeView-beta\n    \"a\" :::highlight\n", MermaidRenderer.Options());
-        Require(annotated.Error is { Length: > 0 }, "Merman 0.7 has no tree view annotations; the parser error reaches the caller instead of a wrong drawing.");
+        Require(annotated.Svg?.Contains("treeView-node-label highlight", StringComparison.Ordinal) == true, "A tree view annotation renders as its class: " + annotated.Error);
         Console.WriteLine("PASS tree view starts at the source's first node");
     }
 
@@ -238,13 +237,13 @@ internal static class VisualizeSelectionChecks
         var pane = view.GetVisualDescendants().OfType<PanZoomView>().Single();
         var overlay = view.GetVisualDescendants().OfType<DiagramSelection>().Single();
         var text = pane.Text;
-        Require(string.Join("|", text.Runs.Select(run => run.Text)) == "tereditor tasks/|In progress/|Some item",
+        Require(string.Join("|", text.Runs.Select(run => run.Text)) == "tereditor tasks|In progress|Some item",
             "The diagram's drawn labels are read in reading order: " + string.Join("|", text.Runs.Select(run => run.Text)));
 
         // Drag across one label at a zoom other than 100%, so the hit test must follow the displayed scale.
         foreach (var _ in Enumerable.Range(0, 2)) Click(view, "MermaidZoomIn");
         Settle();
-        var label = text.Runs.Single(run => run.Text == "In progress/");
+        var label = text.Runs.Single(run => run.Text == "In progress");
         Point At(Point picture)
         {
             var bounds = overlay.Bounds;
@@ -259,16 +258,16 @@ internal static class VisualizeSelectionChecks
         window.MouseMove(end, RawInputModifiers.LeftMouseButton);
         window.MouseUp(end, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
-        Require(pane.SelectedText == "In progress/", $"Dragging over a label selects exactly it, got '{pane.SelectedText}'.");
-        Require(VisualizationCard.SelectedText(view) == "In progress/", "The card reports the diagram selection that visualize_read returns.");
+        Require(pane.SelectedText == "In progress", $"Dragging over a label selects exactly it, got '{pane.SelectedText}'.");
+        Require(VisualizationCard.SelectedText(view) == "In progress", "The card reports the diagram selection that visualize_read returns.");
         window.KeyPress(Key.C, command, PhysicalKey.C, null);
         Dispatcher.UIThread.RunJobs();
-        Require(Clipboard(window) == "In progress/", $"Copy puts the selected label on the clipboard, got '{Clipboard(window)}'.");
+        Require(Clipboard(window) == "In progress", $"Copy puts the selected label on the clipboard, got '{Clipboard(window)}'.");
 
         window.KeyPress(Key.A, command, PhysicalKey.A, null);
         window.KeyPress(Key.C, command, PhysicalKey.C, null);
         Dispatcher.UIThread.RunJobs();
-        const string outline = "tereditor tasks/\n    In progress/\n        Some item";
+        const string outline = "tereditor tasks\n    In progress\n        Some item";
         Require(Clipboard(window) == outline, $"Select All and Copy take every label in order, as an indented outline, got '{Clipboard(window)}'.");
 
         // A press beside the labels pans and clears the selection rather than selecting.

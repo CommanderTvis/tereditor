@@ -23,12 +23,10 @@ checksum = "sha256:e69092f9d2bfa5d1199039980a14eb91c03cc971ab5c6968fc08a8e6b84e7
 url = "https://dl.google.com/android/repository/android-ndk-r27d-linux.zip"
 checksum = "sha256:601246087a682d1944e1e16dd85bc6e49560fe8b6d61255be2829178c8ed15d9"
 
-# Merman's Android archive (the same release as the desktop pin in mise.toml): its jni/<abi>/libmerman_ffi.so are the C
-# ABI the desktop dylib exports, 16 KB aligned, which the Android client packages as libTereditorMermaid.so. The release's
-# sha256.sum does not list the .aar; the checksum is GitHub's published asset digest and matches the downloaded file.
-[tools."http:merman-android"]
-version = "0.7.0"
+# Rust for Merman's Android libraries, which scripts/build-merman.cs builds from MERMAN_COMMIT (mise.toml) with the NDK
+# above: Merman 0.11's Android archive carries only a JNI library, not the C ABI the app loads.
+[tools.rust]
+version = "1.100.0"
 os = ["macos", "linux"]
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/merman-android-v0.7.0.aar"
-checksum = "sha256:16e62f3079bef0b16748f9c0acbc3e8675fbdca35414cb97436212a2e34f0334"
-format = "zip"
+profile = "minimal"
+targets = "aarch64-linux-android,x86_64-linux-android"

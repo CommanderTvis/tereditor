@@ -1445,6 +1445,13 @@ internal static class Program
             MermaidStrokeChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--mermaid-render"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            MermaidRenderChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--markdown-tables"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -1812,6 +1819,7 @@ internal static class Program
         Gate.Case("markdown-table-diffs", MarkdownTableDiffChecks.Run);
         Gate.Case("markdown-mermaid-diffs", MarkdownMermaidDiffChecks.Run);
         Gate.Case("mermaid-stroke", MermaidStrokeChecks.Run);
+        Gate.Case("mermaid-render", MermaidRenderChecks.Run);
         Gate.Case("markdown-images", MarkdownImageChecks.Run);
         Gate.Case("markdown-html-tables", MarkdownHtmlTableChecks.Run);
         Gate.Case("drawn-rendering", DrawnRenderingChecks.Run);

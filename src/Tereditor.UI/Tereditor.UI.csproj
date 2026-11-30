@@ -55,17 +55,30 @@
     <InternalsVisibleTo Include="Tereditor.Checks" />
   </ItemGroup>
   <PropertyGroup>
-    <MermaidLibrary>$(MSBuildProjectDirectory)/obj/native/libTereditorMermaid.dylib</MermaidLibrary>
     <NotificationsLibrary>$(MSBuildProjectDirectory)/obj/native/libTereditorNotifications.dylib</NotificationsLibrary>
+    <!-- Merman, the Mermaid renderer: one library per desktop target, which scripts/build-merman.cs builds into obj/native/<target>. -->
+    <MermaidTarget Condition="'$(TereditorLinuxRid)' != ''">$(TereditorLinuxRid)</MermaidTarget>
+    <MermaidTarget Condition="'$(MermaidTarget)' == '' and $([MSBuild]::IsOSPlatform('OSX')) and $(RuntimeIdentifier.StartsWith('osx-'))">$(RuntimeIdentifier)</MermaidTarget>
+    <MermaidTarget Condition="'$(MermaidTarget)' == '' and $([MSBuild]::IsOSPlatform('OSX')) and $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) == 'X64'">osx-x64</MermaidTarget>
+    <MermaidTarget Condition="'$(MermaidTarget)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">osx-arm64</MermaidTarget>
+    <MermaidTarget Condition="'$(MermaidTarget)' == '' and $([MSBuild]::IsOSPlatform('Windows')) and $(RuntimeIdentifier.StartsWith('win-'))">$(RuntimeIdentifier)</MermaidTarget>
+    <MermaidTarget Condition="'$(MermaidTarget)' == '' and $([MSBuild]::IsOSPlatform('Windows')) and $([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture) == 'Arm64'">win-arm64</MermaidTarget>
+    <MermaidTarget Condition="'$(MermaidTarget)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">win-x64</MermaidTarget>
+    <MermaidFile Condition="$(MermaidTarget.StartsWith('osx-'))">libTereditorMermaid.dylib</MermaidFile>
+    <MermaidFile Condition="$(MermaidTarget.StartsWith('linux-'))">libTereditorMermaid.so</MermaidFile>
+    <MermaidFile Condition="$(MermaidTarget.StartsWith('win-'))">TereditorMermaid.dll</MermaidFile>
+    <MermaidLibrary>$(MSBuildProjectDirectory)/obj/native/$(MermaidTarget)/$(MermaidFile)</MermaidLibrary>
   </PropertyGroup>
+  <ItemGroup Condition="'$(MermaidTarget)' != ''">
+    <Content Include="$(MermaidLibrary)" Link="$(MermaidFile)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(TereditorLinuxRid)' == ''">
-    <Content Include="$(MermaidLibrary)" Link="libTereditorMermaid.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="$(NotificationsLibrary)" Link="libTereditorNotifications.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- Native libraries are MSBuild targets: they rebuild when an input is newer than the output, and only then. -->
-  <Target Name="BuildMermaid" BeforeTargets="PrepareForBuild" Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(TereditorLinuxRid)' == '' and '$(DesignTimeBuild)' != 'true'"
-          Inputs="$(MSBuildProjectDirectory)/../../scripts/build-merman.cs;$(MSBuildProjectDirectory)/../../mise.lock" Outputs="$(MermaidLibrary)">
-    <Exec Command="$(MiseRun) &quot;$(DOTNET_HOST_PATH)&quot; run &quot;$(MSBuildProjectDirectory)/../../scripts/build-merman.cs&quot; -- &quot;$(MermaidLibrary)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)/../.." />
+  <Target Name="BuildMermaid" BeforeTargets="PrepareForBuild;GetCopyToOutputDirectoryItems;GetCopyToPublishDirectoryItems" Condition="'$(MermaidTarget)' != '' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(MSBuildProjectDirectory)/../../scripts/build-merman.cs;$(MSBuildProjectDirectory)/../../scripts/lib/Native.cs;$(MSBuildProjectDirectory)/../../scripts/lib/Tasks.cs;$(MSBuildProjectDirectory)/../../mise.toml;$(MSBuildProjectDirectory)/../../mise.lock" Outputs="$(MermaidLibrary)">
+    <Exec Command="$(MiseRun) dotnet run --file &quot;$(MSBuildProjectDirectory)/../../scripts/build-merman.cs&quot; -- &quot;$(MermaidTarget)&quot; &quot;$(MSBuildProjectDirectory)/obj/native&quot;" />
   </Target>
   <Target Name="BuildNotifications" BeforeTargets="PrepareForBuild" Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(TereditorLinuxRid)' == '' and '$(DesignTimeBuild)' != 'true'"
           Inputs="$(MSBuildProjectDirectory)/Native/Notifications.m;$(MSBuildProjectDirectory)/../../scripts/build-notifications.cs" Outputs="$(NotificationsLibrary)">

@@ -138,6 +138,7 @@ internal static partial class CiCoverageChecks
         ["--markdown-tables"] = Cases("markdown-table-diffs", "markdown-mermaid-diffs"),
         ["--menu-layout"] = Cases("MenuLayoutChecks", "menu-layout-real"),
         ["--menu-popups"] = Cases("menu-popups"),
+        ["--mermaid-render"] = Cases("mermaid-render"),
         ["--mermaid-stroke"] = Cases("mermaid-stroke"),
         ["--native-direct"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),
         ["--native-editor-find"] = new Exempt("Real macOS window and takes focus (NativeEditorFindChecks starts a classic desktop lifetime); run by hand, never in the gate"),

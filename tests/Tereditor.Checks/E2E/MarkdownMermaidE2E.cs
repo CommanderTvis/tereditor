@@ -20,7 +20,6 @@ internal static class MarkdownMermaidE2E
     {
         // The gate runs this class from several cases in one process; a project folder of an earlier run keeps its tabs and Git state, which a new run would meet.
         root = Path.Combine(root, "mermaid-run-" + Interlocked.Increment(ref runs));
-        if (!OperatingSystem.IsMacOS()) { Console.WriteLine("SKIP macOS Mermaid rendering"); return; }
         using var app = new E2eWorkspace(Path.Combine(root, "markdown-mermaid"));
         app.Open("DIAGRAM.md", true);
         var preview = app.Find<MarkdownPreview>("MarkdownPreview");

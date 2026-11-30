@@ -1,7 +1,7 @@
 #!/bin/sh
 # scripts/tool <name>: prints the directory mise keeps a pinned tool in (installing it first when it is missing), so
 # scripts and builds find a tool without a link in the checkout. A macOS JDK bundle prints its Contents/Home.
-# Names: dotnet, zig-0.17.1, merman, jdk, appimagetool, appimage-runtime, android-sdk, android-ndk, merman-android,
+# Names: dotnet, zig-0.17.1, merman-<osx-arm64|osx-x64|linux-x64|linux-arm64>, jdk, appimagetool, appimage-runtime, android-sdk, android-ndk,
 # node, pnpm, pdfium-wasm, zig-windows. The android and browser tools come from their own mise files.
 set -eu
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -9,13 +9,12 @@ env_name=""
 case "${1:?usage: scripts/tool <name>}" in
   dotnet) spec=http:dotnet ;;
   zig-*) if [ "$1" = zig-windows ]; then spec=http:zig-windows; else spec="zig@${1#zig-}"; fi ;;
-  merman) spec=http:merman ;;
+  merman-osx-arm64|merman-osx-x64|merman-linux-x64|merman-linux-arm64) spec="http:$1" ;;
   jdk) spec=http:jdk ;;
   appimagetool) spec=http:appimagetool ;;
   appimage-runtime) spec=http:appimage-runtime ;;
   android-sdk) spec=android-sdk; env_name=android ;;
   android-ndk) spec=http:android-ndk; env_name=android ;;
-  merman-android) spec=http:merman-android; env_name=android ;;
   node|pnpm) spec="$1"; env_name=browser ;;
   pdfium-wasm) spec=http:pdfium-wasm; env_name=browser ;;
   *) echo "scripts/tool: unknown tool $1" >&2; exit 2 ;;

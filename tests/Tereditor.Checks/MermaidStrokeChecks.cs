@@ -1,13 +1,15 @@
+using System.Text.Json.Nodes;
 using System.Xml.Linq;
 
 using Tereditor.Plugins.UI.Kit.Visualization;
 
 namespace Tereditor.Checks;
 
-/// <summary>A class or style stroke belongs to the node shape; labels keep only their colour.</summary>
+/// <summary>A class or style stroke belongs to the node shape; labels keep only their color.</summary>
 internal static class MermaidStrokeChecks
 {
-    private const string Options = """{"svg":{"pipeline":"resvg-safe","root_background_color":"transparent"},"host_theme":{"appearance":"dark","roles":{"text":"#e5e7eb"},"output":{"pipeline":"resvg-safe","css_override_policy":"strip-existing-important"}}}""";
+    // The editor theme in its dark appearance with the dark text ink, as MermaidRenderer.Options() builds it.
+    private static readonly string Options = DarkOptions("#e5e7eb");
 
     private const string Source = """
         flowchart TD
@@ -30,11 +32,6 @@ internal static class MermaidStrokeChecks
     internal static void Run()
     {
         PinsInjectedStyle();
-        if (!OperatingSystem.IsMacOS())
-        {
-            Console.WriteLine("PASS Mermaid label stroke: injected style pinned (native renderer is macOS only here)");
-            return;
-        }
         var result = MermaidRenderer.Render(Source, Options);
         Require(result.Svg is not null, "Merman renders the stroked flowchart: " + result.Error);
         var document = XDocument.Parse(result.Svg!);
@@ -69,13 +66,26 @@ internal static class MermaidStrokeChecks
         Require(styled.Contains("style=\"fill:red;stroke:none;stroke-width:0;font-size:16px\"", StringComparison.Ordinal), "An existing style keeps its declarations after the pin: " + styled);
     }
 
+    internal static string DarkOptions(string ink)
+    {
+        var recipe = MermaidRenderer.EditorTheme;
+        recipe["design"]!["appearances"]!["dark"]!["tokens"]!["text"]!["value"] = ink;
+        return new JsonObject
+        {
+            ["version"] = 3,
+            ["theme"] = new JsonObject { ["recipe"] = recipe, ["appearance"] = "dark" },
+            ["svg"] = new JsonObject { ["pipeline"] = "resvg-safe", ["root_background_color"] = "transparent" }
+        }.ToJsonString();
+    }
+
     private static string? Fill(List<XElement> texts, string value)
         => (string?)texts.First(text => text.Value == value).Attribute("fill");
 
     private static Dictionary<string, string> Declarations(string? style)
         => (style ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(part => part.Split(':', 2)).Where(parts => parts.Length == 2)
-            .GroupBy(parts => parts[0].Trim()).ToDictionary(group => group.Key, group => group.First()[1].Trim());
+            // Merman 0.11 marks class and style declarations !important; the value is what reaches the drawing.
+            .GroupBy(parts => parts[0].Trim()).ToDictionary(group => group.Key, group => group.First()[1].Replace("!important", "").Trim());
 
     private static void Require(bool condition, string message)
     {

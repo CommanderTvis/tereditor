@@ -210,6 +210,7 @@ resources
 markdown-table-diffs
 markdown-mermaid-diffs
 mermaid-stroke
+mermaid-render
 markdown-images
 markdown-html-tables
 drawn-rendering

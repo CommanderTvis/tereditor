@@ -48,30 +48,11 @@ url = "https://dl.google.com/android/repository/android-ndk-r27d-darwin.zip"
 checksum = "sha256:e69092f9d2bfa5d1199039980a14eb91c03cc971ab5c6968fc08a8e6b84e7bb7"
 url = "https://dl.google.com/android/repository/android-ndk-r27d-darwin.zip"
 
-[[tools."http:merman-android"]]
-version = "0.7.0"
-backend = "http:merman-android"
-specifiers = ["0.7.0"]
+[[tools.rust]]
+version = "1.100.0"
+backend = "core:rust"
+specifiers = ["1.100.0"]
 
-[tools."http:merman-android".options]
-format = "zip"
-
-[tools."http:merman-android"."platforms.linux-arm64"]
-checksum = "sha256:16e62f3079bef0b16748f9c0acbc3e8675fbdca35414cb97436212a2e34f0334"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/merman-android-v0.7.0.aar"
-
-[tools."http:merman-android"."platforms.linux-x64"]
-checksum = "sha256:16e62f3079bef0b16748f9c0acbc3e8675fbdca35414cb97436212a2e34f0334"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/merman-android-v0.7.0.aar"
-
-[tools."http:merman-android"."platforms.linux-x64-musl"]
-checksum = "sha256:16e62f3079bef0b16748f9c0acbc3e8675fbdca35414cb97436212a2e34f0334"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/merman-android-v0.7.0.aar"
-
-[tools."http:merman-android"."platforms.macos-arm64"]
-checksum = "sha256:16e62f3079bef0b16748f9c0acbc3e8675fbdca35414cb97436212a2e34f0334"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/merman-android-v0.7.0.aar"
-
-[tools."http:merman-android"."platforms.macos-x64"]
-checksum = "sha256:16e62f3079bef0b16748f9c0acbc3e8675fbdca35414cb97436212a2e34f0334"
-url = "https://github.com/Latias94/merman/releases/download/v0.7.0/merman-android-v0.7.0.aar"
+[tools.rust.options]
+profile = "minimal"
+targets = "aarch64-linux-android,x86_64-linux-android"
