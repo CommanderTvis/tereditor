@@ -144,3 +144,12 @@ program comes from the writer omp now shares ([Pi spec](src/Tereditor.Plugins.Pi
 tab's Pi offers only Chat and says why. Checked on Linux x64 with the native Ghostty library not built (Zig cannot fetch through
 this VM's proxy): Release build, format, `--pi`, `--omp`, `--claude-code`, `--agent-launches`, `--conformance`, `--spelling`.
 Not verified: macOS (a system `pi` under node may not mark its tab), Windows, the running app, a real Pi.
+## 2026-11-29 — Memory limits show the real number
+
+Settings › Processes names the automatic limits in the host's numbers ("Automatic: 8 GB (a third of 24 GB)", the 4 and
+32 GB bounds in words), marks fixed sizes over the host's memory, and shows "Automatic" until the host answers (Processes
+wire version 2). The status tool and the code-intelligence budget say the same way how memory gave them
+([terminals](src/Tereditor.Host.Core/Terminals.SPEC.md), [Processes](src/Tereditor.Plugins.Processes/SPEC.md)).
+Checked on Linux x64 (as root): build, format, `--case terminal-memory-guard`, `--processes`, `--case code-intelligence-plugin`
+(each fails without the fix), browser build, every suite case once: ten cases unrelated to this fail the same on the base
+commit there. Not verified: macOS, Windows, CI, the running app.
