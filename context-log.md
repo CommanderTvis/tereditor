@@ -176,3 +176,7 @@ build. Not verified: macOS, the running app.
 A killed check run no longer leaves `Tereditor.Checks --tree-fixture` and other fixtures running for days: a sentinel kills
 the run's survivors, fixtures end with their parent or after a hard bound, and a whole run fails on survivors
 ([spec](tests/Tereditor.Checks/SPEC.md)). Checked on Linux only; macOS (`ps` flags, `lstart`) is untested.
+## 2026-11-30 — Zig packages without Zig's fetch, mise.lock stays put
+- Zig's own HTTP client is reset through some proxies (cloud sessions; curl and .NET work), github.com and deps.files.ghostty.org alike. `RestoreZigDeps(zig)` now restores every package from the pinned mirror, else downloads the upstream URL and has Zig import it (loopback server). `zig-deps.lock` lists all five packages the linux-x64 and WASM builds fetch; its asset `zig-deps-2f15f73764c3` is not published yet (the fallback covers that).
+- `scripts/mise` runs locked (project scope). Cause of the Linux lock noise: Merman is macOS-only but its URL applies to every platform, and a Zig install adds `provenance`. The lock now has Merman's eight platforms; `--mise-lock` fails on an incomplete lock.
+- Checked on Linux: cold-cache linux-x64 VT build via fallback and via the local archive, cold-cache browser build, `--zig-deps`, `--mise-lock`, `--conformance`, format. Not checked: macOS view, Windows, Android, and the archive on those hosts' package sets (they fall back to upstream).
