@@ -85,11 +85,14 @@ public sealed class TailscaleHost(TailscaleServing? serving = null) : PluginHost
                             try { await HandleAsync(http, ip, hostName ?? ip.ToString(), registry, serving, Network, Served, lifetime.Token); Publish(); }
                             catch (Exception error) when (error is IOException or HttpListenerException or OperationCanceledException or JsonException or InvalidOperationException or System.ComponentModel.Win32Exception or KeyNotFoundException or FormatException or ObjectDisposedException)
                             {
+                                // The device is told to look at this host's settings, so a failed pairing shows its cause there
+                                // before the device hears of the failure.
+                                if (!lifetime.IsCancellationRequested)
+                                {
+                                    if (pairing) { Served("Pairing request failed: " + error.Message); Publish(); }
+                                    else context.Log.Debug("Tailscale request failed: " + error.Message);
+                                }
                                 try { http.Response.StatusCode = 503; http.Response.Close(); } catch (Exception closeError) when (closeError is ObjectDisposedException or HttpListenerException or InvalidOperationException) { }
-                                if (lifetime.IsCancellationRequested) return;
-                                // The device is told to look at this host's settings, so a failed pairing shows its cause there.
-                                if (pairing) { Served("Pairing request failed: " + error.Message); Publish(); }
-                                else context.Log.Debug("Tailscale request failed: " + error.Message);
                             }
                             finally { slots.Release(); }
                         }, CancellationToken.None));
