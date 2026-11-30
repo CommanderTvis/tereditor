@@ -389,6 +389,9 @@ internal static class TailscaleChecks
     }
 
     // 127.0.0.1 stands for the tailnet address and ::1 for a listener the tailnet cannot reach, as the loopback one Serve on start opens.
+    // A kernel without IPv6 (some Linux containers) cannot bind ::1; there 127.0.0.2 is that listener, since Linux routes all of 127/8 to loopback.
+    private static readonly IPAddress Unreachable = Socket.OSSupportsIPv6 || !OperatingSystem.IsLinux() ? IPAddress.IPv6Loopback : IPAddress.Parse("127.0.0.2");
+
     private static async Task BesideAnotherListener(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -456,7 +459,7 @@ internal static class TailscaleChecks
         Require(listener.TailnetEndpoint is not null, "Pairing's listener is still known after the shared one starts.");
         await listener.StopAsync(timeout.Token);
 
-        await listener.StartAsync(IPAddress.IPv6Loopback, 0, listener.Token, timeout.Token);
+        await listener.StartAsync(Unreachable, 0, listener.Token, timeout.Token);
         var shared = listener.Endpoint!;
         var ready = await Pair();
         Require(ready.State == "approved" && listener.TailnetEndpoint?.ToString() == ready.Address && listener.Endpoint == shared,
@@ -468,7 +471,7 @@ internal static class TailscaleChecks
         Require(listener.Endpoint is null, "Stop listening stops the shared listener.");
         Stopped(ready.Address!, "Stop listening stops pairing's listener beside the shared one.");
 
-        await listener.StartAsync(IPAddress.IPv6Loopback, 0, listener.Token, timeout.Token);
+        await listener.StartAsync(Unreachable, 0, listener.Token, timeout.Token);
         shared = listener.Endpoint!;
         ready = await Pair();
         await state.ChangeAsync([HostStateChange.PluginEnabled("tailscale", false)], timeout.Token);
