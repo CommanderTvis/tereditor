@@ -48,6 +48,7 @@ Nobody has recorded a run of these on the real system. Automated checks cover pa
   [Android spec](src/Tereditor.Android/SPEC.md#validation)
 - Tailscale pairing between real devices, from Android and the browser: sign-in, approval, reconnect and revoke.
   [Tailscale spec](src/Tereditor.Plugins.Tailscale/SPEC.md#verification)
+  Whether pairing should keep a listener of its own beside the shared one is still open.
 - Long sessions with real [Claude Code](src/Tereditor.Plugins.ClaudeCode/SPEC.md#verification-and-remaining-gates) and
   [Codex](src/Tereditor.Plugins.Codex/SPEC.md#current-implementation-and-remaining-gates): typing during output, interrupts,
   restarts, sign-in or model changes and remote reconnects.

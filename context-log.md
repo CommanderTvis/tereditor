@@ -22,14 +22,6 @@ packages NativeAOT. Late November moved to .NET 11 (runtime async off) and Avalo
 code and Codex and omp one process poll, pinned omp 19.2.1, and fixed Tailscale pairing with Serve on start. Facts are
 in the module specs; open work is in [STATUS.md](STATUS.md).
 
-## 2026-11-29 — Host settings show Tailscale pairing's own listener
-
-Settings › Host names pairing's own listener and its address, and Stop listening stops it with the shared one
-([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Pairing sets up no Tailscale forwarding. The header's Listening
-mark shows for it too. Checked on macOS: build, `--tailscale`, `--serving`, format, all before the mark change.
-The mark change was checked on Linux x64: `--serving` passes, and fails with the mark's `HostSync.cs` change reverted.
-Not verified: the running app, a real phone and tailnet. Whether the second listener should exist is still open.
-
 ## 2026-11-29 — Avalonia nightly from the nightly feed
 
 Avalonia is 12.3.999-cibuild0101624-alpha (main, aab251fd99), with AvaloniaUI/Avalonia#22973 and #22968; its ids alone
@@ -231,6 +223,16 @@ now runs on Linux. Still failing here and at the base: `owned-processes`, `langu
 (root ignores permissions), `tailscale` (no IPv6), `language-editor` (cause not found). Root's stock `.bashrc`, which
 titles every prompt, fails `codex-terminals`, `codex-ui` and the browser terminal colors step, where typed input was
 lost; with an empty HOME they and all of `check.mjs` pass. Not verified: macOS, Windows, Android (the SDK license step), the running app.
+
+## 2026-11-30 — Merged tree checked on Linux
+
+The tree assembled from fourteen jobs builds again: a stale Claude Code host allowlist entry was dropped (24 entries
+remain, each still needed). Check fixes: the workspace listing hook reaches every session of a window
+(ExternalWorkspaceE2E), and the Discord presence check counts frames before it sends one (it could wait for ever under
+load). air-gateway-ui's earlier failure was already fixed on the tree; a forced late push reproduces CI's message with
+the old wait. The title check's plain prompt is gone: the checks' own HOME already avoids a titling `.bashrc`.
+Checked on Linux x64 as root: Release build, format, browser build, `--air-gateway`, `--terminals`, `--sync`,
+`--workspaces`, full suite in three shards (298 passed). Not verified: macOS, Windows, Android, packaging, the app.
 
 ## 2026-11-30 — A stopping listener drains in-flight replies
 
