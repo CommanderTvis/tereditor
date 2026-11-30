@@ -36,6 +36,8 @@ public sealed partial class LanguageService : IAsyncDisposable
     private readonly LanguageUsageStore usage;
     /// <summary>Called with workspace, server id and each exit record the host writes, for requested stops as well as deaths.</summary>
     internal Action<string, string, LanguageExit>? ExitObserved { get; set; }
+    /// <summary>Called as an exit starts being recorded, before it is announced or saved; checks hold the recording here.</summary>
+    internal Action<string, string>? ExitRecording { get; set; }
     /// <summary>Called with workspace, server id, time and reason when a server dies without anyone asking it to; the host publishes it to clients.</summary>
     internal Action<string, string, string, string>? DeathObserved { get; init; }
     private sealed class Entry
@@ -453,14 +455,17 @@ public sealed partial class LanguageService : IAsyncDisposable
         catch (Exception error) { return new(error is LanguageTermsRequiredException ? "requiresAcceptance" : "error", error.Message + " Use Retry after resolving the problem.", server.Id, request.Version) { Freshness = "unavailable" }; }
     }
 
+    // The saved record is what the servers list shows, so it is written last: a list that shows an exit means its death
+    // was announced, and the connection shows its own record only after this returns, so a restart cannot lose a shown exit.
     private void RecordExit(string workspace, string server, LanguageExit exit, string startedBy)
     {
+        ExitRecording?.Invoke(workspace, server);
         var use = usage.Get(workspace, server);
         exit = exit with { StartedBy = startedBy, Details = $"Started by: {startedBy}\n" + (use is null ? "Agent calls: none\n" : $"Agent calls: {use.Calls} ({use.Successes} ok, {use.Failures} failed), last {use.LastUsed}\n") + exit.Details };
+        if (exit.Unexpected && Volatile.Read(ref disposed) == 0) DeathObserved?.Invoke(workspace, server, exit.Time, exit.Reason);
         exits.Set(workspace, server, exit);
         CodeIntelligenceLog.Info("host.server-exit", ("workspace", workspace), ("server", server), ("startedBy", startedBy), ("unexpected", exit.Unexpected), ("reason", exit.Reason));
         ExitObserved?.Invoke(workspace, server, exit);
-        if (exit.Unexpected && Volatile.Read(ref disposed) == 0) DeathObserved?.Invoke(workspace, server, exit.Time, exit.Reason);
     }
 
 
@@ -506,7 +511,9 @@ public sealed partial class LanguageService : IAsyncDisposable
             if (Replacing(workspace) is { } replacing && replacing.Spec.Replaces.Contains(id)) { state = "disabled"; detail = $"{Name(replacing)} is selected for {Languages(replacing)}. Existing provider settings are preserved."; }
             if (!enabled()) { state = "disabled"; detail = "Language services are disabled on this host. Workspace settings are preserved."; }
             var exit = exits.Get(workspace, id);
-            if (entries.TryGetValue(key, out var running) && running.Session.IsValueCreated && running.Session.Value is { IsCompletedSuccessfully: true } finished) exit = finished.CompletedResult().ExitRecord is { } live ? exit is not null && exit.Time == live.Time ? exit : live : exit;
+            // An exited session whose own record is not set yet is still recording it: the row says so and shows no exit until then.
+            if (entries.TryGetValue(key, out var running) && running.Session.IsValueCreated && running.Session.Value is { IsCompletedSuccessfully: true } finished)
+                exit = finished.CompletedResult().ExitRecord is { } live ? exit is not null && exit.Time == live.Time ? exit : live : finished.CompletedResult().Exited ? null : exit;
             if (exit is not null && state is "idle" or "stopped")
                 detail = (exit.Unexpected ? "Stopped unexpectedly: " : "Last run: ") + exit.Reason + " " + detail;
             rows.Add(new(id, path, state, detail, catalogServer.Version,

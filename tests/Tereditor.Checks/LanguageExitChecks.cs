@@ -225,9 +225,23 @@ internal static class LanguageExitChecks
             }
             Require((await Row()).Exit is null, "A fresh workspace claims a server death.");
 
-            // (a) exit 137 after the first request.
+            // (a) exit 137 after the first request. An exit shows only once it is announced and saved: held as it starts being
+            // recorded, the service must not show it yet, since a restart then would lose an exit the pane had shown.
             await StartDying(new { code = 137 });
+            using var recording = new SemaphoreSlim(0);
+            using var release = new SemaphoreSlim(0);
+            state.Languages.ExitRecording = (_, id) =>
+            {
+                if (id != "typescript") return;
+                recording.Release();
+                release.Wait(TimeSpan.FromSeconds(20));
+            };
             await Trigger(5000);
+            Require(await recording.WaitAsync(TimeSpan.FromSeconds(20)), "The exit was never recorded.");
+            var early = (await Row()).Exit;
+            state.Languages.ExitRecording = null;
+            release.Release();
+            Require(early is null, "A server's exit was shown before it was announced and saved.");
             var killed = await Died("");
             var row = await Row();
             Require(killed.Unexpected && killed.ExitCode == 137 && killed.Initiator.Length == 0 && killed.UptimeSeconds >= 0, "Exit 137 was not recorded as an unrequested death with its code.");

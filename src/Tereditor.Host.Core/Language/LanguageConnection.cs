@@ -150,10 +150,11 @@ internal sealed class LanguageConnection : IAsyncDisposable
             }
             var pending = inflightAtClose ?? Inflight();
             var record = LanguageExits.Build(serverId, workspace, started, DateTime.UtcNow, code, stopReason, stopFailure, stderr, recent, pending, memory, sampled);
-            ExitRecord = record;
             log.Add("exit", record.Reason);
             try { onExit?.Invoke(record); }
             catch (Exception error) { log.Add("exit", "Recording the exit failed: " + error.Message); }
+            // Shown last: whoever sees the record may rely on it being saved and its death announced.
+            ExitRecord = record;
         }
         catch (Exception error) when (error is InvalidOperationException or ObjectDisposedException or System.ComponentModel.Win32Exception)
         {

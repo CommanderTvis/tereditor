@@ -483,6 +483,11 @@ left the JSON-RPC stream unusable). Those records are `Unexpected = false` excep
 else, including exit 0 nobody asked for, is `Unexpected = true`. tereditor sends no `shutdown`/`exit`
 handshake; it kills the process tree.
 
+An exit is recorded in this order: an unexpected death is announced (below), the record is saved, and only then does the
+session show it. Until then `servers` shows the exited session as "its exit status is still being read" with no
+`Exit`, so a shown exit was always announced and survives a restart (`--case language-exit` holds the recording to
+prove it).
+
 The newest record per workspace and server is stored in `<state>/language/exits.json` (atomic
 replace, at most 64 records, details capped near 48 KiB each, dropped with the workspace) and read
 by `servers` after a pane reopens or the host restarts. `servers` shows it as the row detail
