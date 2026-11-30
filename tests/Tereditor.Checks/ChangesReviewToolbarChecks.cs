@@ -76,6 +76,102 @@ internal static class ChangesReviewToolbarChecks
     }
 
     /// <summary>The toolbar is one aligned row at every width; groups move to the More menu in a fixed order, the same way both ways.</summary>
+    private static double Luminance(Avalonia.Media.Color color)
+    {
+        static double Linear(byte channel) { var value = channel / 255.0; return value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4); }
+        return .2126 * Linear(color.R) + .7152 * Linear(color.G) + .0722 * Linear(color.B);
+    }
+
+    private static double Contrast(Avalonia.Media.Color a, Avalonia.Media.Color b)
+    {
+        var (light, dark) = (Math.Max(Luminance(a), Luminance(b)), Math.Min(Luminance(a), Luminance(b)));
+        return (light + .05) / (dark + .05);
+    }
+
+    /// <summary>
+    /// Each toolbar checkbox's drawn box (the template's NormalRectangle), not just the control: it lies wholly inside the
+    /// row, its center is on the label's and the row's center line, and every one of its four edges shows in the rendered
+    /// frame with at least 3:1 contrast against the toolbar, checked and unchecked, in dark and light.
+    /// </summary>
+    internal static void CheckBoxIndicators()
+    {
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "dark", "light" })
+            {
+                Ui.Apply(Themes.Resolve(theme));
+                var files = ManyFiles(4);
+                var state = new ChangesReviewState { ActivePath = files[0].Path };
+                using var pane = Pane(files, state, () => false, _ => { });
+                var window = new Window { Width = 1400, Height = 400, Content = pane, Background = Ui.Surface };
+                window.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                window.Show();
+                try
+                {
+                    Until(() => pane.DiffFor(files[0].Path)?.Bounds.Height > 0 && pane.OverflowLevel == "None" && Named<Button>(pane, "ReviewWrap").IsEffectivelyVisible);
+                    foreach (var on in new[] { false, true })
+                    {
+                        foreach (var name in new[] { "ReviewWhitespace", "ReviewWrap" })
+                            if (((CheckBox)Named<Button>(pane, name)).IsChecked != on) Click(window, Named<Button>(pane, name));
+                        var card = pane.GetLogicalDescendants().OfType<CheckBox>().First(check => check.Name == "ReviewViewed" && check.IsEffectivelyVisible);
+                        if (card.IsChecked != on) Click(window, card);
+                        // The pointer rests away from the boxes, so their resting colors are what is measured.
+                        window.MouseMove(new Point(700, 380));
+                        Settle(200);
+                        window.UpdateLayout();
+                        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No rendered frame.");
+                        var size = frame.PixelSize;
+                        var pixels = new byte[size.Width * size.Height * 4];
+                        var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(pixels.Length);
+                        try
+                        {
+                            frame.CopyPixels(new PixelRect(size), buffer, pixels.Length, size.Width * 4);
+                            System.Runtime.InteropServices.Marshal.Copy(buffer, pixels, 0, pixels.Length);
+                        }
+                        finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer); }
+                        var scale = size.Width / window.Bounds.Width;
+                        Avalonia.Media.Color Pixel(double x, double y)
+                        {
+                            var (px, py) = ((int)Math.Floor(x * scale), (int)Math.Floor(y * scale));
+                            var at = (py * size.Width + px) * 4;
+                            return frame.Format == Avalonia.Platform.PixelFormat.Bgra8888 ? Avalonia.Media.Color.FromRgb(pixels[at + 2], pixels[at + 1], pixels[at]) : Avalonia.Media.Color.FromRgb(pixels[at], pixels[at + 1], pixels[at + 2]);
+                        }
+                        var toolbar = Named<Grid>(pane, "ReviewToolbar");
+                        var row = toolbar.TranslatePoint(default, window)!.Value.Y + toolbar.Bounds.Height / 2;
+                        // The toolbar's options, and a file card's Viewed box for comparison (it sits on the card header's center line).
+                        foreach (var name in new[] { "ReviewWhitespace", "ReviewWrap", "ReviewViewed" })
+                        {
+                            var box = name == "ReviewViewed" ? pane.GetLogicalDescendants().OfType<CheckBox>().First(check => check.Name == name && check.IsEffectivelyVisible)
+                                : (CheckBox)Named<Button>(pane, name);
+                            if (name == "ReviewViewed") row = box.TranslatePoint(default, window)!.Value.Y + box.Bounds.Height / 2;
+                            var indicator = box.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "NormalRectangle");
+                            var label = box.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text is { Length: > 0 });
+                            var drawn = new Rect(indicator.TranslatePoint(default, window)!.Value, indicator.Bounds.Size);
+                            var text = new Rect(label.TranslatePoint(default, window)!.Value, label.Bounds.Size);
+                            var control = new Rect(box.TranslatePoint(default, window)!.Value, box.Bounds.Size);
+                            var where = $"{theme}, {(on ? "checked" : "unchecked")} {name}";
+                            Require(control.Contains(drawn), $"{where}: the drawn box {drawn} must lie inside its control {control}, or the row clips it.");
+                            Require(Math.Abs(drawn.Center.Y - text.Center.Y) <= 1 && Math.Abs(drawn.Center.Y - row) <= 1,
+                                $"{where}: the box center ({drawn.Center.Y:0.#}) must share the label's ({text.Center.Y:0.#}) and the row's ({row:0.#}) center line.");
+                            // Sample the middle of each edge (away from the rounded corners) against the toolbar just outside it.
+                            var background = Pixel(drawn.X - 4, drawn.Center.Y);
+                            foreach (var (edge, x, y) in new[] { ("top", drawn.Center.X, drawn.Top + .5), ("bottom", drawn.Center.X, drawn.Bottom - .5),
+                                ("left", drawn.Left + .5, drawn.Center.Y), ("right", drawn.Right - .5, drawn.Center.Y) })
+                            {
+                                var contrast = Contrast(Pixel(x, y), background);
+                                Require(contrast >= 3, $"{where}: the box's {edge} edge must show against the toolbar (contrast {contrast:0.00}:1 between {Pixel(x, y)} and {background}, needs 3:1).");
+                            }
+                        }
+                    }
+                }
+                finally { window.Close(); }
+            }
+        }
+        finally { Ui.Apply(original); }
+        Console.WriteLine("PASS review checkboxes (toolbar options and a card's Viewed): whole drawn boxes on the row's center line, every edge at 3:1 or more, checked and unchecked, dark and light");
+    }
+
     internal static void Toolbar()
     {
         var files = ManyFiles(4);
@@ -318,8 +414,8 @@ internal static class ChangesReviewToolbarChecks
             foreach (var theme in new[] { "dark", "light" })
             {
                 Ui.Apply(Themes.Resolve(theme));
-                foreach (var (width, name, oneFile, drawer) in new[] { (1280, "wide", false, false), (1280, "wide-one-file", true, false), (900, "medium", false, false),
-                    (560, "narrow", false, false), (560, "narrow-drawer", false, true) })
+                foreach (var (width, name, oneFile, drawer, options) in new[] { (1280, "wide", false, false, false), (1280, "wide-options-on", false, false, true),
+                    (1280, "wide-one-file", true, false, false), (900, "medium", false, false, false), (560, "narrow", false, false, false), (560, "narrow-drawer", false, true, false) })
                 {
                     var single = oneFile;
                     var state = new ChangesReviewState { ActivePath = files[0].Path };
@@ -334,6 +430,14 @@ internal static class ChangesReviewToolbarChecks
                         if (pane.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "ReviewOutlineToggle") is Button toggle && drawer)
                         {
                             Click(window, toggle);
+                            window.MouseMove(new Point(width - 20, 500));
+                            Settle();
+                        }
+                        if (options)
+                        {
+                            foreach (var option in new[] { "ReviewWhitespace", "ReviewWrap" }) Click(window, Named<Button>(pane, option));
+                            // The pointer rests away from the toolbar, so no hover state shows.
+                            window.MouseMove(new Point(width / 2, 400));
                             Settle();
                         }
                         Save(window, label, $"{name}-{theme}");
