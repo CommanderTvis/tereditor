@@ -337,8 +337,8 @@ Markdown and documents modes, `--drawn-rendering`. Not verified: macOS rendering
 
 A remote "turn Tailscale off" lost its reply because the plugin's teardown stopped the same listener and `WebSocketRpc`
 aborted every socket at once. Each connection now drains (`RpcPeer.Drain`, at most two seconds): open unary calls finish,
-new calls are refused, streams send nothing more, then a WebSocket close follows the last reply (an abort dropped buffered
-replies under load). The client keeps a completed reply when its connection ends. `reconnect` and `--transport` force the
-bad orders and fail without the fixes. Under three busy loops: `--tailscale` 15/15 on the last two builds, `--reconnect`
-15/15 on the final tip. The Tailscale check's `BesideAnotherListener` also waited only for Disabled. Not verified: macOS
-and Windows.
+new calls are refused, streams and calls the stop canceled end with the connection, then a WebSocket close follows the
+last reply. The client keeps a completed reply when its connection ends. `reconnect` forces the stop order and
+`--transport` the read after the end; both fail without their fix. The close instead of an abort, a reader already
+waiting and an owed credit are covered only by runs under load (three busy loops: `--reconnect` and `--tailscale` 15/15).
+The Tailscale check's `BesideAnotherListener` also waited only for Disabled. Not verified: macOS, Windows, browser, Android.
