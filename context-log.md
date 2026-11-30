@@ -197,5 +197,7 @@ no level setting. Gate case `agent-effort-pickers` (also in `--pi`) checks all t
 The chip gear under a chat's input lists only the chips that agent's chats can show (`ChatAgent.Chips`), and each agent
 keeps its own hidden set in its plugin's settings in host state (ACP: one per configured agent); table and rules in the
 [Chat spec](src/Tereditor.Plugins.Chat/SPEC.md). The old client-local `chat-composer` field is gone, with no migration.
-New mode `--chat-chips` (gate case `chat-chips`). Checked on Linux x64 in a cloud job: build, format, the chat, agent
-and plugin modes, browser build, full suite. Not verified: macOS, Windows, the running app.
+New mode `--chat-chips` (gate case `chat-chips`). Checked on Linux x64 in a cloud job: build, format, browser build, the
+chat, agent and plugin modes, full suite in three shards. Eight cases failed. Seven fail the same way on the base commit
+(VM limits: no IPv6, no foreign process, layout, IntelliJ paths, OSC title, registry, branch graph). `lsp-settings` failed
+only inside shard 1 and passes alone, so it depends on run order (not investigated). Not verified: macOS, Windows, the app.
