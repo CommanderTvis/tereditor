@@ -58,7 +58,7 @@ internal static class TerminalFocusE2E
         agent.View.AddHandler(InputElement.TextInputEvent, (_, e) => { if (e.Text is { Length: > 0 } text) { agent.Send(text); e.Handled = true; } }, RoutingStrategies.Bubble);
         // A process in the agent's terminal writes omp's working titles (its braille set, one frame every 250 ms) and
         // progress while cat there reads what is typed. The host passes a program's title on at most once a second.
-        agent.Run("(i=0; while [ $i -lt 40 ]; do for f in ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏; do printf '\\033]0;π %s task\\007\\033]9;4;3\\007' $f; sleep 0.25; done; i=$((i+1)); done) & stty -echo; cat");
+        agent.Run("(while :; do for f in ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏; do printf '\\033]0;π %s task\\007\\033]9;4;3\\007' $f; sleep 0.25; done; done) & stty -echo; cat");
         Until(() => Shown(agentTab.Id).Title.StartsWith("π ", StringComparison.Ordinal));
         agent.FocusTerminal();
         Until(() => view.IsKeyboardFocusWithin);
@@ -69,14 +69,15 @@ internal static class TerminalFocusE2E
         string? lostAt = null;
         view.DetachedFromVisualTree += (_, _) => detached++;
         view.AddHandler(InputElement.LostFocusEvent, (_, _) => lostAt ??= Environment.StackTrace, RoutingStrategies.Bubble, handledEventsToo: true);
-        var (full, groups) = (surface.FullRebuilds, surface.GroupRebuilds);
+        var full = surface.FullRebuilds;
         var typed = 0;
         var titles = new HashSet<string>();
         // Types one line through the window, as the keyboard does, and requires the program in the terminal to read it.
         // Every kind of update is tried before the check fails, so one run names all that misbehave.
         void Type(string during)
         {
-            if (!view.IsKeyboardFocusWithin) failures.Add($"The terminal lost keyboard focus after {during}" + (lostAt is null ? "." : $", at {lostAt}"));
+            // Focus that leaves and comes back counts too: keys typed in between would go elsewhere.
+            if (!view.IsKeyboardFocusWithin || lostAt is not null) failures.Add($"The terminal lost keyboard focus after {during}" + (lostAt is null ? "." : $", at {lostAt}"));
             if (detached > 0) failures.Add($"The terminal was detached {detached} times after {during}.");
             if (surface.FullRebuilds != full) failures.Add($"The dock redrew everything after {during}.");
             (detached, lostAt, full) = (0, null, surface.FullRebuilds);
@@ -86,6 +87,14 @@ internal static class TerminalFocusE2E
             var line = $"TYPED{++typed}";
             app.Window.KeyTextInput(line + "\r");
             Expect(agent, line);
+        }
+        // Requires that a step redrew a group's strip, so the step cannot pass by changing nothing.
+        void Redraws(string step, Action change)
+        {
+            var before = surface.GroupRebuilds;
+            change();
+            if (surface.GroupRebuilds == before) failures.Add($"{step} redrew no tab strip.");
+            Type(step);
         }
         void NextFrame()
         {
@@ -111,22 +120,46 @@ internal static class TerminalFocusE2E
             Type("a second terminal taking the agent's name");
             NextFrame();
             Type("the names parting again");
-            other.Run("printf '\\033]0;notes.txt\\007'");
-            Until(() => Shown(otherTab.Id).Title == "notes.txt");
-            Type("a terminal taking a file tab's name, which gives the file its folder line");
-            other.Run("printf '\\033]0;shell\\007'");
-            Until(() => Shown(otherTab.Id).Title == "shell");
-            Type("the file's folder line going away");
+            FolderLine();
             surface.RefreshContents();
             surface.RefreshEmptyContents();
             Type("a pane refresh");
             app.Window.Layout.Focus(app.Center);
+            Require(app.Window.AgentPaneControl is Tereditor.UI.Panels.AgentPane, "The Agent pane is shown.");
+            ((Tereditor.UI.Panels.AgentPane)app.Window.AgentPaneControl!).Sync();
             Type("the Agent pane following the focused session");
-            // A tab icon that comes and goes: a plugin's decorator answering differently for a tab beside the agent's.
+            IconFlip();
+        }
+        // The same with both terminals side by side in one pane: the pane stays as it is around them.
+        app.Window.Layout.GroupTabs(app.Center, agentTab.Id, otherTab.Id, "horizontal");
+        Until(() => Presented(app, view) && Presented(app, View(app, otherTab)));
+        agent.FocusTerminal();
+        Until(() => view.IsKeyboardFocusWithin);
+        (detached, lostAt, full) = (0, null, surface.FullRebuilds);
+        Type("the two terminals joining one pane");
+        NextFrame();
+        Type("a spinner title beside another terminal");
+        FolderLine();
+        IconFlip();
+        void FolderLine()
+        {
+            Redraws("a terminal taking a file tab's name, which gives the file its folder line", () =>
+            {
+                other.Run("printf '\\033]0;notes.txt\\007'");
+                Until(() => Shown(otherTab.Id).Title == "notes.txt");
+            });
+            Redraws("the file's folder line going away", () =>
+            {
+                other.Run("printf '\\033]0;shell\\007'");
+                Until(() => Shown(otherTab.Id).Title == "shell");
+            });
+        }
+        // A tab icon that comes and goes: a plugin's decorator answering differently for a tab beside the agent's.
+        void IconFlip() => Redraws("a tab icon changing", () =>
+        {
             icon = !icon;
             app.Workbench.PluginRegistry.Invalidate("check-icons");
-            Type("a tab icon changing");
-        }
+        });
         // omp's turn ends ('>'), then it waits on the user ('!'), then the session gets a new name.
         foreach (var title in new[] { "π > task", "π ! task", "π > renamed session" })
         {
@@ -138,7 +171,6 @@ internal static class TerminalFocusE2E
         agent.Send("\u0004");
         Require(failures.Count == 0, string.Join(" ", failures.Distinct()));
         Require(titles.Count > 2, $"The agent's spinner title changes during the turn ({string.Join(", ", titles)}).");
-        Require(surface.GroupRebuilds > groups, "A file tab's folder line made the group draw its strip again.");
         Console.WriteLine("PASS terminal focus: typing into an agent's terminal keeps working through spinner titles, same-named tabs, tab icons and pane refreshes");
     }
 }
