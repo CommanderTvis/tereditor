@@ -57,6 +57,7 @@
     <Compile Include="../../tests/Tereditor.Browser.Checks/BrowserChecks.Mermaid.cs" Condition="'$(BrowserChecks)' == 'true'" />
     <Compile Include="../../tests/Tereditor.Browser.Checks/BrowserChecks.Phone.cs" Condition="'$(BrowserChecks)' == 'true'" />
     <Compile Include="../../tests/Tereditor.Browser.Checks/BrowserChecks.Perf.cs" Condition="'$(BrowserChecks)' == 'true'" />
+    <Compile Include="../../tests/Tereditor.Browser.Checks/BrowserChecks.TabPi.cs" Condition="'$(BrowserChecks)' == 'true'" />
     <Compile Include="$(UiSources)**/*.cs" Exclude="$(UiSources)bin/**;$(UiSources)obj/**;$(UiSources)Program.cs;$(UiSources)Terminal/LoopbackTerminals.cs;$(UiSources)Panels/HostSettings.cs" LinkBase="UI" />
     <AvaloniaXaml Include="$(UiSources)**/*.axaml" Exclude="$(UiSources)bin/**;$(UiSources)obj/**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <AvaloniaResource Include="$(UiSources)Assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />

@@ -137,20 +137,28 @@ Claude models are asked for no feature that needs one. Pi's packages ship no lic
 carries it.
 
 Keys. The tab's host, Model providers and Pi all run in this page, and a key saved in Settings stays on the tab's disk
-(`~/.tereditor/providers/keys/<id>`, under `/home`, so it is kept in the browser's storage). Model providers' launch
-contribution names that directory and Pi's models file (`PI_TAB_PROVIDER_KEYS`, `PI_TAB_PROVIDER_MODELS`, paths only);
-`PiLinks.InTab` receives them and Pi reads the files again on every use. No copy is made, a changed or removed key
-counts at once in an open chat, and a key is sent only to its own provider. With no model source every provider with a
-key is offered; saving a key is enough. A conversation does not move to another provider by itself: when its key is
-removed it sends nothing until the user picks a model. A chosen source leaves only its provider. A source pi-ai does not know by id
-(a custom provider) is not usable in the tab yet: the chat says so and sends nothing. With Model providers off, a new
-chat gets no saved key. An `auth.json` the user puts in `/home/tab/.pi/agent`
-(`{"<provider>": {"type": "api_key", "key": "…"}}`) counts too, under the saved keys; tereditor never writes it. Pi's
-tools and the tab's shell work on the same disk, so the model can read it. A browser connected to a remote host runs Pi
-on that host and receives no key.
+(`~/.tereditor/providers/keys/<id>`; `~` is `/home/web_user`, under `/home`, so the tab disk keeps it in the page's
+IndexedDB database `tereditor-tabhost`, as the Playground guide says). That is the only copy, and nothing outside this
+page ever receives the key: the page's origin keeps other sites from reading it, and the browser's own storage is the
+only protection beyond that, as for the files and Git history. Model providers' launch contribution names the store and
+Pi's models file (`PI_TAB_PROVIDER_KEYS`, `PI_TAB_PROVIDER_MODELS`, paths only); `PiLinks.InTab` receives them, whatever
+the Pi command setting says, and each chat keeps its own pair. Pi reads the files again on every use: a changed or
+removed key counts at once in an open chat, and a key is sent only to its own provider, in the provider's key header.
+A removed key leaves the disk at once and the IndexedDB copy at the next save (every 1.5 s, and when the page is
+hidden). With no model source every provider with a key is offered; saving a key is enough. A conversation does not
+move to another provider by itself: when its key is removed it sends nothing until the user picks a model. A chosen
+source leaves only its provider. A source pi-ai does not know by id (a custom provider) is not usable in the tab yet:
+the chat says so and sends nothing. With Model providers off, a new chat gets no saved key. An `auth.json` the user puts
+in `/home/tab/.pi/agent` (`{"<provider>": {"type": "api_key", "key": "…"}}`) counts too, under the saved keys;
+tereditor never writes it. Pi's tools and the tab's shell work on the same disk, so the model can read a key file, as a
+desktop Pi can; the shell has no network command, and Git can push to a remote the user or the model names. A browser
+connected to a remote host runs Pi on that host and receives no key: there the key stays in the host's key store and
+reaches Pi only through a chosen model source (Model providers spec, Launch seams).
 
 `tests/Tereditor.Browser.Checks/tabpi-keys.mjs` (part of `browser check`) bundles the agent and drives it with fake keys
-and a fetch that records each request and refuses the network.
+and a fetch that records each request and refuses the network; it fails on the agent before the fix. `tabpi-browser.mjs`
+(also `browser check`) does the same from the real page: it saves, chooses and removes keys through the plugins, chats
+with Pi, records and refuses every request leaving the page, and reads the tab's IndexedDB, web storage and console.
 
 ## Tailscale
 

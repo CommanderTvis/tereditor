@@ -48,6 +48,7 @@ return Guard(() =>
             // pnpm is the mise pin (not on PATH on a plain runner); Linux also needs Chromium's system libraries (apt, via sudo).
             MiseBrowser("src/Tereditor.Browser", ["pnpm", "exec", "playwright", "install", "chromium", .. OperatingSystem.IsLinux() ? new[] { "--with-deps" } : []]);
             MiseBrowser(Root, "node", "tests/Tereditor.Browser.Checks/tabpi-keys.mjs");
+            MiseBrowser(Root, "node", "tests/Tereditor.Browser.Checks/tabpi-browser.mjs");
             MiseBrowser(Root, "node", "tests/Tereditor.Browser.Checks/selection.mjs");
             MiseBrowser(Root, "node", "tests/Tereditor.Browser.Checks/check.mjs");
             MiseBrowser(Root, "node", "tests/Tereditor.Browser.Checks/local-approval.mjs");
