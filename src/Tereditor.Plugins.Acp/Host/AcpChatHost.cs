@@ -282,8 +282,23 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         {
             await AuthenticateAsync(p.AgentId, p.MethodId, ct);
             failures.TryRemove(p.AgentId, out _);
+            RetryWaiting(p.AgentId);
             return new Ack();
         });
+        context.Method(AcpContract.ChatSignIn, (p, _, _) =>
+        {
+            var session = Session(p.WorkspaceId, p.ChatId);
+            if (p.MethodId.Length > 0) session.SignIn(p.MethodId);
+            else if (!session.Retry() && !session.Resuming) throw new InvalidOperationException("This chat is not waiting for a sign-in.");
+            return ValueTask.FromResult(new Ack());
+        });
+        context.Method(AcpContract.WatchSignIn, (p, _, _) =>
+        {
+            if (ListAgents().Agents.All(agent => agent.Id != p.AgentId)) throw new InvalidOperationException("No such agent: " + p.AgentId);
+            signInTerminals[new TerminalRef(p.WorkspaceId, p.TerminalId)] = p.AgentId;
+            return ValueTask.FromResult(new Ack());
+        });
+        context.OnTerminal(OnTerminal);
         context.Method(AcpContract.InstallPlan, async (p, _, ct) => await PlanAsync(p, ct));
         context.Method(AcpContract.Install, async (p, _, ct) => WithProblems(await InstallAsync(p, ct)));
         context.Method(AcpContract.RemoveAgent, (p, _, _) => ValueTask.FromResult(WithProblems(RemoveAgent(p.AgentId))));
@@ -347,6 +362,25 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
 
     private static NotSupportedException Unsupported(string message) => new(message);
 
+    // Terminal tabs running an agent's sign-in, with the agent they sign in.
+    private readonly ConcurrentDictionary<TerminalRef, string> signInTerminals = new();
+
+    /// <summary>
+    /// A watched sign-in tab whose command ended: the shell it runs as reaches its own prompt, the shell exits, or the tab is closed. The
+    /// command's exit status is not reported to plugins, so a sign-in that failed is found out by the start that follows: the card shows again.
+    /// </summary>
+    internal void OnTerminal(TerminalEvent change)
+    {
+        var ended = change is TerminalExited or TerminalClosed or TerminalPromptChanged { AtPrompt: true, Foreground: false };
+        if (ended && signInTerminals.TryRemove(change.Terminal, out var agentId)) RetryWaiting(agentId);
+    }
+
+    /// <summary>After a sign-in made outside a chat, every chat of that agent that waits for one starts its agent again and goes on.</summary>
+    internal void RetryWaiting(string agentId)
+    {
+        foreach (var session in sessions.Values.Where(session => session.AgentId == agentId)) session.Retry();
+    }
+
     public async Task DisposeAsync()
     {
         var all = sessions.Values.ToArray();
@@ -361,8 +395,9 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         var record = await Task.Run(() => LoadRecord(p.WorkspaceId, p.ChatId));
         var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == record?.AgentId) ?? throw new InvalidOperationException("Choose an ACP agent for this chat first.");
         buffers.Client(p.WorkspaceId, call);
-        // A chat still connecting to the same agent is left to it: a second connection would only replace the first.
-        if (existing is { IsOpen: true } && existing.AgentId == entry.Id) return existing.Header;
+        // A chat still connecting to the same agent is left to it: a second connection would only replace the first. So is one that is
+        // signing in or starting again after a sign-in: replacing it would end the sign-in and lose the prompt waiting for it.
+        if (existing is { IsOpen: true } && existing.AgentId == entry.Id || existing is { Resuming: true }) return existing.Header;
         AcpChatSession? created = null;
         var methods = new AcpClientMethods(cwd,
             async (path, token) => await buffers.UnsavedAsync(p.WorkspaceId, Path.GetRelativePath(cwd, path).Replace('\\', '/'), token),

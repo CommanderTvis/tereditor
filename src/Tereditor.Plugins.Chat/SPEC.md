@@ -110,6 +110,8 @@ The finished cards are not a turn: the host carries them in front of the user's 
 
 A `ChatNoticeItem` of category `failure` may carry an `Action` (`ChatNoticeAction`: a `Label` and a `Command`). The view draws it as a button on the card. Pressing it opens a terminal that runs the command, for example a sign-in the user starts. Android and the browser draw no button, because they have no terminal to open. A card with no `Action` is unchanged.
 
+It may also carry `Requests` (`ChatNoticeRequest`: a `Label` and an opaque `Request`), one button each. Pressing one hands the request to the agent plugin (`ChatEnvironment.RunRequest`); the view shows a problem it reports and does nothing else. The host brings the same chat back with its own pushes, so the view never opens the chat again for it: that would replace a sign-in still under way (ACP's sign-in card, `src/Tereditor.Plugins.Acp/SPEC.md`).
+
 ## Extension UI and one-mode hosts
 
 A host can show what an agent's extensions ask or set. A text question without options (`ChatQuestion.Placeholder`, `Prefill`, `Multiline`) is

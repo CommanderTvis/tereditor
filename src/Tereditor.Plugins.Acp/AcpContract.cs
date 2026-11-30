@@ -91,7 +91,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 2;
+    public const int WireVersion = 3;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -113,6 +113,10 @@ public static class AcpContract
     public static readonly PluginMethod<AcpSignInParams, AcpSignInInfo> SignIn = new("signIn");
     /// <summary>Runs the agent's own protocol sign-in (<c>authenticate</c>) for one method it offered. The user finishes it in the agent's own tool; no secret passes here.</summary>
     public static readonly PluginMethod<AcpAuthenticateParams, Ack> Authenticate = new("authenticate");
+    /// <summary>Signs a waiting chat in on its own connection, or starts its agent again; it answers at once and the chat reports the rest.</summary>
+    public static readonly PluginMethod<AcpChatSignInParams, Ack> ChatSignIn = new("chatSignIn");
+    /// <summary>Watches a terminal tab that runs an agent's sign-in, so the agent's waiting chats continue when it ends.</summary>
+    public static readonly PluginMethod<AcpWatchSignInParams, Ack> WatchSignIn = new("watchSignIn");
     /// <summary>The editor's answer to a <see cref="Buffer"/> request.</summary>
     public static readonly PluginMethod<AcpBufferReply, Ack> BufferReply = new("bufferReply");
     /// <summary>The host asks the editor for the unsaved text of a file (workspace-relative path).</summary>
@@ -120,7 +124,7 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, SignIn, Authenticate, BufferReply], [ChatContract.Updates, ChatContract.Activity, Buffer],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply], [ChatContract.Updates, ChatContract.Activity, Buffer],
         AcpJson.Default, ChatContract.Json);
 }
 
@@ -143,6 +147,8 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpSignInParams))]
 [JsonSerializable(typeof(AcpSignInInfo))]
 [JsonSerializable(typeof(AcpAuthenticateParams))]
+[JsonSerializable(typeof(AcpChatSignInParams))]
+[JsonSerializable(typeof(AcpWatchSignInParams))]
 [JsonSerializable(typeof(AcpBufferRequest))]
 [JsonSerializable(typeof(AcpBufferReply))]
 internal sealed partial class AcpJson : JsonSerializerContext;

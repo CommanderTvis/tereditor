@@ -325,14 +325,14 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         env.Notify(PluginNotificationKind.Error, "Couldn't get " + offer.Name, problem);
     }
 
-    // A failure card's request button (an agent's own sign-in): the plugin does it, and a success starts the chat again.
+    // A failure card's request button (an agent's sign-in): the plugin takes it, and the host brings the same chat back by itself, with its
+    // pushes. Opening the chat again from here would replace a sign-in still under way.
     private async Task RunNoticeRequest(string request)
     {
         string? problem;
         try { problem = await env.RunRequest(request); }
         catch (Exception error) when (error is not OperationCanceledException) { problem = ChatErrors.Text(error); }
-        if (problem is null) { await Open(restartFrom: transcript.Header?.SessionId); return; }
-        env.Notify(PluginNotificationKind.Error, "Couldn't sign in", problem);
+        if (problem is not null) env.Notify(PluginNotificationKind.Error, "Couldn't sign in", problem);
     }
 
     private async Task Open(string? restartFrom = null)

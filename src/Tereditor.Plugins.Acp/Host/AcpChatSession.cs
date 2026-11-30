@@ -29,6 +29,23 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private int requests;
     private bool flushing;
 
+    // Sign-in, under the gate. The chat waits for one when the agent refused its start or a prompt for want of it; a sign-in or a restart
+    // after one is under way while resuming is set. The prompt the agent refused waits to be sent once the chat is ready again; shown says
+    // whether the conversation still holds it (a reloaded session replays only what the agent kept).
+    private bool waitingSignIn, resuming, quietRefusal;
+    // What the host asked to hear when a start has ended (it records the session and the agent's last failure); a start after a sign-in reports too.
+    private Action? onStarted;
+    private WaitingPrompt? waiting;
+    private bool waitingShown;
+
+    private sealed record WaitingPrompt(string Text, IReadOnlyList<ChatAttachment>? Attachments, JsonArray Content);
+
+    /// <summary>How long the agent's own sign-in may take: the user finishes it in a browser or the agent's own window.</summary>
+    internal static TimeSpan SignInLimit { get; set; } = AcpAuthenticate.Limit;
+
+    /// <summary>After a sign-in the agent said worked, how long the chat waits for the agent to accept its session before it starts the agent again.</summary>
+    internal static IReadOnlyList<TimeSpan> SettleDelays { get; set; } = [TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4), TimeSpan.FromSeconds(8)];
+
     private readonly Action<AcpAnswer>? answered;
     private readonly Func<Task<AcpSignInInfo>>? signIn;
     private readonly string? defaultMode;
@@ -81,6 +98,18 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     }
 
     public string? SessionId => sessionId;
+
+    /// <summary>Whether the agent refused the chat's start or a prompt for want of a sign-in, and nothing has worked since.</summary>
+    public bool WaitsForSignIn
+    {
+        get { lock (gate) return waitingSignIn; }
+    }
+
+    /// <summary>Whether a sign-in, or a start after one, is under way: opening the chat again must not replace it.</summary>
+    public bool Resuming
+    {
+        get { lock (gate) return resuming; }
+    }
 
     public AcpAgentInfo? Agent => agent;
 
@@ -138,7 +167,11 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     public Task StartAsync(string? resume, Action? started = null)
     {
         ChatRun? mine;
-        lock (gate) mine = run;
+        lock (gate)
+        {
+            mine = run;
+            if (started is not null) onStarted = started;
+        }
         if (mine is null) return Task.CompletedTask;
         return life.Start(mine, async () =>
         {
@@ -177,6 +210,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 {
                     if (Stale(mine)) return;
                     folder.Clear();
+                    waitingShown = false;
                     FlushNow();
                 }
                 session = await connected.LoadSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
@@ -203,6 +237,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 folder.ApplyConfig(session["configOptions"] as JsonArray);
                 folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name });
                 if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
+                // An agent that checks the sign-in at the prompt (Junie) opens a session anyway; only a prompt that works ends the wait for it.
+                if (waiting is null) waitingSignIn = false;
                 FlushNow();
             }
             await ApplyDefaultModeAsync();
@@ -212,17 +248,15 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         {
             if (mine.Over) return;
             var needsSignIn = error is AcpException { NeedsSignIn: true };
-            AcpSignInInfo? found = null;
-            if (needsSignIn && signIn is not null)
-            {
-                // Detection runs processes and reads files, so it happens before the lock is taken.
-                try { found = await signIn(); }
-                catch (Exception failure) when (failure is IOException or InvalidOperationException or UnauthorizedAccessException or OperationCanceledException) { log("could not work out where the sign-in comes from: " + failure.Message); }
-            }
+            var found = needsSignIn ? await FindSignInAsync() : null;
             lock (gate)
             {
                 if (Stale(mine)) return;
-                if (needsSignIn) AddSignInNotice(found);
+                if (needsSignIn)
+                {
+                    waitingSignIn = true;
+                    if (!quietRefusal) AddSignInNotice(found);
+                }
                 folder.SetStatus(ChatStatus.Failed, error is System.ComponentModel.Win32Exception ? "The agent program was not found." : error.Message);
                 if (error is AcpRuntimeOffException off) folder.Update(header => header with { RuntimeOffer = new(off.Kind, off.Runtime) });
                 FlushNow();
@@ -251,24 +285,48 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         catch (Exception error) when (error is AcpException or OperationCanceledException or InvalidOperationException or FormatException) { return []; }
     }
 
-    // The failed-start card says where the sign-in can come from and offers the agent's own terminal login; it is only text and one action.
+    // Detection runs processes and reads files, so it happens before the lock is taken.
+    private async Task<AcpSignInInfo?> FindSignInAsync()
+    {
+        if (signIn is null) return null;
+        try { return await signIn(); }
+        catch (Exception failure) when (failure is IOException or InvalidOperationException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            log("could not work out where the sign-in comes from: " + failure.Message);
+            return null;
+        }
+    }
+
+    // The sign-in card says where the sign-in can come from and has one button per way to sign in: the agent's own sign-ins (on this chat's
+    // connection), its terminal login, and Try again for a sign-in made elsewhere. The chat continues by itself when one works. Callers hold the gate.
     private void AddSignInNotice(AcpSignInInfo? found)
     {
         var text = new System.Text.StringBuilder("The agent needs you to sign in.");
-        ChatNoticeAction? action = null;
         var requests = new List<ChatNoticeRequest>();
+        var agentId = AgentId ?? found?.AgentId;
+        ChatNoticeRequest Request(string label, string kind, string value) => new(label, new AcpChatSignIn(kind, workspaceId, chatId, agentId!, value).Encode());
         if (found is not null)
         {
             text.Append("\nSigns in with:");
             foreach (var line in found.Display()) text.Append("\n- ").Append(line);
             text.Append("\nWhy: ").Append(found.Why);
-            if (found.Terminal is { } terminal) action = new ChatNoticeAction(terminal.Label is { Length: > 0 } label ? "Run in terminal: " + label : "Run in terminal", terminal.CommandLine!);
-            foreach (var method in found.Authenticable) requests.Add(new ChatNoticeRequest("Sign in with " + method.Name, new AcpAuthenticateParams(found.AgentId, method.Id).Encode()));
         }
         else if (agent is not null)
             text.Append(' ').Append(string.Join("; ", agent.AuthMethods.Select(method => method.Name + (method.Description is { Length: > 0 } d ? " (" + d + ")" : ""))));
-        text.Append(requests.Count > 0 ? "\nChoose a sign-in below; the chat starts again when it works." : action is null ? "\nSign in with the agent's own tool, then reopen this chat." : "\nSign in in the terminal, then reopen this chat.");
-        folder.Notice(ChatNoticeLevel.Warning, text.ToString(), ChatNoticeKinds.Failure, action: action, requests: requests);
+        var terminal = found?.Terminal;
+        if (agentId is not null)
+        {
+            var own = found?.Authenticable.Select(method => (method.Id, method.Name)) ?? agent?.AuthMethods.Where(method => !method.Terminal).Select(method => (method.Id, method.Name)) ?? [];
+            foreach (var (id, name) in own) requests.Add(Request("Sign in with " + name, AcpChatSignIn.AuthenticateKind, id));
+            if (terminal is not null) requests.Add(Request(terminal.Label is { Length: > 0 } label ? "Run in terminal: " + label : "Run in terminal", AcpChatSignIn.TerminalKind, terminal.CommandLine!));
+            requests.Add(Request("Try again", AcpChatSignIn.RetryKind, ""));
+        }
+        text.Append(requests.Count > 1 ? "\nChoose a sign-in below. The chat continues by itself when it works."
+            : requests.Count == 1 ? "\nSign in with the agent's own tool, then choose Try again."
+            : "\nSign in with the agent's own tool, then reopen this chat.");
+        if (terminal is not null && agentId is not null)
+            text.Append("\nRun in terminal opens a terminal tab with: ").Append(terminal.CommandLine).Append("\nThe chat continues when that command ends. If it keeps running after you signed in, choose Try again.");
+        folder.Notice(ChatNoticeLevel.Warning, text.ToString(), ChatNoticeKinds.Failure, requests: requests);
     }
 
     private async Task WatchAsync(ChatRun mine, AcpClient watched, IAcpTransport owner, CancellationToken cancellationToken)
@@ -408,12 +466,14 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         lock (gate)
         {
             if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission) throw new InvalidOperationException("Wait for the agent to finish its turn, or interrupt it.");
+            if (resuming) throw new InvalidOperationException("Wait for the sign-in to finish. The message waiting for it is sent then.");
             folder.AddUser(text, attachments);
             foreach (var (level, note) in prompt.Notices) folder.Notice(level, note);
             folder.SetStatus(ChatStatus.Running);
             FlushNow();
         }
-        _ = life.Run(cancellationToken => TurnAsync(active, id, prompt.Content, cancellationToken));
+        var turn = new WaitingPrompt(text, attachments, prompt.Content);
+        _ = life.Run(cancellationToken => TurnAsync(active, id, turn, cancellationToken));
     }
 
     private AcpClient Connected()
@@ -421,19 +481,39 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         lock (gate) return client ?? throw new InvalidOperationException("The agent is not running.");
     }
 
-    private async Task TurnAsync(AcpClient active, string id, JsonArray content, CancellationToken cancellationToken)
+    private Task TurnAsync(AcpClient active, string id, WaitingPrompt turn, CancellationToken cancellationToken) => RunTurnAsync(active, id, turn, cancellationToken);
+
+    /// <summary>
+    /// One prompt turn. A refusal for want of a sign-in is not a failed turn: the prompt waits, the sign-in card shows, and the prompt is
+    /// sent once the chat is ready again. True when the agent refused it so.
+    /// </summary>
+    private async Task<bool> RunTurnAsync(AcpClient active, string id, WaitingPrompt turn, CancellationToken cancellationToken)
     {
         string? stop = null;
         string? failure = null;
-        try { stop = await active.PromptAsync(id, content, cancellationToken); }
-        catch (AcpClosedException) { return; }
+        var refused = false;
+        // A prompt that waited for a sign-in is sent a second time: each request gets its own copy of the content.
+        try { stop = await active.PromptAsync(id, turn.Content.DeepClone().AsArray(), cancellationToken); }
+        catch (AcpClosedException) { return false; }
+        catch (AcpException error) when (error.NeedsSignIn) { refused = true; }
         catch (AcpException error) { failure = error.Message; }
         catch (Exception error) when (error is IOException or OperationCanceledException) { failure = error.Message; }
+        var found = refused ? await FindSignInAsync() : null;
         lock (gate)
         {
             // The turn of an agent the chat no longer listens to ends nothing here.
-            if (active != client) return;
+            if (active != client) return refused;
             folder.CloseStreaming();
+            if (refused)
+            {
+                folder.SettleOpenTools();
+                (waiting, waitingShown, waitingSignIn) = (turn, true, true);
+                if (!quietRefusal) AddSignInNotice(found);
+                if (folder.Header.Status is not (ChatStatus.Exited or ChatStatus.Failed)) folder.SetStatus(ChatStatus.Idle);
+                FlushNow();
+                return true;
+            }
+            if (failure is null) waitingSignIn = false;
             if (failure is not null || stop is "cancelled" or "refusal") folder.SettleOpenTools();
             if (failure is not null) folder.Notice(ChatNoticeLevel.Error, "The turn failed: " + failure, ChatNoticeKinds.Failure, true);
             else if (stop == "refusal") folder.Notice(ChatNoticeLevel.Error, "The agent refused to continue.", ChatNoticeKinds.Failure, false);
@@ -442,6 +522,197 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             else if (stop == "max_turn_requests") folder.Notice(ChatNoticeLevel.Warning, "The turn stopped at the agent's request limit.");
             if (folder.Header.Status is not (ChatStatus.Exited or ChatStatus.Failed)) folder.SetStatus(ChatStatus.Idle);
             FlushNow();
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The card's Sign in with button: the agent signs in on this chat's own connection, as the protocol has it (a chat whose agent is gone
+    /// starts it again first). It answers at once; the chat reports the rest, so no call waits for the user to finish in the browser.
+    /// </summary>
+    public void SignIn(string methodId)
+    {
+        lock (gate)
+        {
+            if (!waitingSignIn) throw new InvalidOperationException("This chat is not waiting for a sign-in.");
+            if (resuming) throw new InvalidOperationException("A sign-in is already under way.");
+            if (agent is { } known && known.AuthMethods.FirstOrDefault(method => method.Id == methodId) is not { Terminal: false })
+                throw new InvalidOperationException("The agent does not offer that sign-in here.");
+            resuming = true;
+            folder.Notice(ChatNoticeLevel.Info, "Finish the sign-in in the agent's own window, for example your browser. The chat continues when it works.");
+            FlushNow();
+        }
+        _ = life.Run(cancellationToken => ResumeAsync(methodId, cancellationToken));
+    }
+
+    /// <summary>
+    /// After a sign-in made outside this chat (the settings, a terminal, or the user's Try again): a chat that waits for one starts its agent
+    /// again and goes on. The protocol asks a client to reconnect after a terminal login, and an agent may read a stored login only when it
+    /// starts. False when the chat was not waiting or is already resuming.
+    /// </summary>
+    public bool Retry()
+    {
+        lock (gate)
+        {
+            if (!waitingSignIn || resuming || run is null) return false;
+            resuming = true;
+        }
+        _ = life.Run(cancellationToken => ResumeAsync("", cancellationToken));
+        return true;
+    }
+
+    private bool Alive => client is not null && folder.Header.Status is not ChatStatus.Exited;
+
+    private async Task ResumeAsync(string methodId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (methodId.Length == 0)
+            {
+                await RestartAgentAsync();
+                await SendWaitingAsync(allowRestart: false);
+                return;
+            }
+            AcpClient? active;
+            lock (gate) active = Alive ? client : null;
+            if (active is null)
+            {
+                await RestartAgentAsync(quiet: true);
+                lock (gate) active = Alive ? client : null;
+                if (active is null) return;
+            }
+            using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                limit.CancelAfter(SignInLimit);
+                try { await active.AuthenticateAsync(methodId, limit.Token); }
+                catch (Exception error) when (error is AcpException or IOException or OperationCanceledException or InvalidOperationException)
+                {
+                    if (cancellationToken.IsCancellationRequested) return;
+                    // The agent's words can hold a sign-in address or a code: only the kind of failure is logged, and the card says it plainly.
+                    log("the sign-in did not finish: " + (error is AcpException { Code: var code } ? "the agent answered error " + code : error is OperationCanceledException ? "it took too long" : error.GetType().Name));
+                    lock (gate)
+                    {
+                        folder.Notice(ChatNoticeLevel.Warning, error is OperationCanceledException ? "The sign-in took too long. Choose a sign-in to try again." : "The sign-in did not work. Choose a sign-in to try again.");
+                        FlushNow();
+                    }
+                    return;
+                }
+            }
+            if (!await OpenSessionAfterSignInAsync(active, cancellationToken)) return;
+            await SendWaitingAsync(allowRestart: true);
+        }
+        finally
+        {
+            lock (gate)
+            {
+                resuming = false;
+                quietRefusal = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// After the agent said the sign-in worked: a chat whose start was refused opens its session on the same connection. An agent may answer
+    /// before the login is usable, so a refusal is asked again a few times; then the agent is started again, which reads a stored login.
+    /// False when the chat is still not ready (the card says so).
+    /// </summary>
+    private async Task<bool> OpenSessionAfterSignInAsync(AcpClient active, CancellationToken cancellationToken)
+    {
+        ChatRun? mine;
+        lock (gate)
+        {
+            if (active != client || sessionId is not null) return true;
+            mine = run;
+        }
+        if (mine is null) return false;
+        foreach (var delay in SettleDelays.Prepend(TimeSpan.Zero))
+        {
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
+            lock (gate) if (Stale(mine)) return false;
+            try
+            {
+                var info = agent!;
+                var setup = link?.Setup() ?? new AcpSessionSetup(null, null);
+                var session = await active.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
+                lock (gate)
+                {
+                    if (Stale(mine)) return false;
+                    sessionId = AcpFolder.Str(session, "sessionId");
+                    folder.ApplyModes(session["modes"] as JsonObject);
+                    folder.ApplyModels(session["models"] as JsonObject);
+                    folder.ApplyConfig(session["configOptions"] as JsonArray);
+                    folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name });
+                    folder.SetStatus(ChatStatus.Idle);
+                    if (waiting is null) waitingSignIn = false;
+                    FlushNow();
+                }
+                Action? report;
+                lock (gate) report = onStarted;
+                report?.Invoke();
+                await ApplyDefaultModeAsync();
+                return true;
+            }
+            catch (AcpException error) when (error.NeedsSignIn) { }
+            catch (Exception error) when (error is AcpException or IOException or InvalidOperationException)
+            {
+                lock (gate)
+                {
+                    if (Stale(mine)) return false;
+                    folder.SetStatus(ChatStatus.Failed, error.Message);
+                    FlushNow();
+                }
+                return false;
+            }
+        }
+        await RestartAgentAsync();
+        lock (gate) return sessionId is not null && Alive;
+    }
+
+    /// <summary>Starts the agent again for this chat, resuming its session when there is one, and waits until that start has ended.</summary>
+    private async Task RestartAgentAsync(bool quiet = false)
+    {
+        string? resume;
+        lock (gate)
+        {
+            resume = sessionId;
+            quietRefusal = quiet;
+        }
+        Begin();
+        Action? report;
+        lock (gate) report = onStarted;
+        await StartAsync(resume, report);
+        lock (gate)
+        {
+            quietRefusal = false;
+            if (resume is not null && sessionId is not null && sessionId != resume)
+            {
+                folder.Notice(ChatNoticeLevel.Info, "The agent started a new conversation. It does not know the earlier messages.");
+                FlushNow();
+            }
+        }
+    }
+
+    /// <summary>Sends the prompt the agent refused, once. When the agent refuses it again after a sign-in on this connection, it is started again first.</summary>
+    private async Task SendWaitingAsync(bool allowRestart)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            WaitingPrompt? turn;
+            AcpClient? active;
+            string? id;
+            lock (gate)
+            {
+                (turn, active, id) = (waiting, Alive ? client : null, sessionId);
+                if (turn is null || active is null || id is null || folder.Header.Status is not ChatStatus.Idle) return;
+                waiting = null;
+                if (!waitingShown) folder.AddUser(turn.Text, turn.Attachments);
+                waitingShown = true;
+                quietRefusal = allowRestart && attempt == 0;
+                folder.SetStatus(ChatStatus.Running);
+                FlushNow();
+            }
+            if (!await RunTurnAsync(active, id, turn, life.Lifetime) || !allowRestart || attempt > 0) return;
+            await RestartAgentAsync();
         }
     }
 

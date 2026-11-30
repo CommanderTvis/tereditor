@@ -21,7 +21,7 @@ public sealed class AcpUI : PluginUIModule
         // The agent edits files through the client methods the host serves, so the diff of a proposal has no file to read here.
         AcpTabIcons tabIcons = null!;
         tabIcons = new AcpTabIcons { AskAgents = workspace => _ = LoadTabIconsAsync(context, tabIcons, workspace) };
-        var selections = ChatDocuments.Register(context, client, AcpChat.For(new AcpChipChoices(context, tabIcons)), (_, _) => Task.FromResult(""), request => AcpSignInSection.AuthenticateAsync(context, request));
+        var selections = ChatDocuments.Register(context, client, AcpChat.For(new AcpChipChoices(context, tabIcons)), (_, _) => Task.FromResult(""), request => AcpSignInSection.ChatRequestAsync(context, request));
         var activity = new ChatActivityTracker(context);
         context.TabDecoration(tab => tabIcons.Decorate(tab) is { } icon
             ? activity.Decorate(tab, AcpContract.DocumentScheme) is { } mark ? icon with { Adornment = mark.Adornment } : icon

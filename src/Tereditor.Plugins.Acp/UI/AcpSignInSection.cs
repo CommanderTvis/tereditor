@@ -97,11 +97,45 @@ internal sealed class AcpSignInSection : StackPanel
         context.Notify(PluginNotificationKind.Info, "Signing in", "Finish the sign-in in the agent's own tool, for example your browser.");
         var problem = await AuthenticateAsync(context, new AcpAuthenticateParams(agentId, methodId).Encode());
         if (problem is not null) context.Notify(PluginNotificationKind.Error, "Couldn't sign in", problem);
-        else context.Notify(PluginNotificationKind.Info, "Signed in", "Start a new chat with this agent.");
+        else context.Notify(PluginNotificationKind.Info, "Signed in", "Chats with this agent that were waiting for it continue now.");
         await Dispatcher.UIThread.InvokeAsync(Refresh);
     }
 
-    /// <summary>Asks the host to sign in with one method; null when it worked, else what went wrong. Also the handler of a chat's sign-in button.</summary>
+    /// <summary>The handler of a chat's sign-in card buttons (<see cref="AcpChatSignIn"/>): null when the host took it, else what went wrong.</summary>
+    internal static Task<string?> ChatRequestAsync(IPluginUIContext context, string request) => ChatRequestAsync(
+        async sign => await Task.Run(() => context.RequestAsync(AcpContract.ChatSignIn, sign).AsTask()),
+        async (workspace, command) => await context.OpenTerminalAsync(workspace, new TerminalOpenOptions { Command = command }),
+        async watch => await Task.Run(() => context.RequestAsync(AcpContract.WatchSignIn, watch).AsTask()),
+        request);
+
+    /// <summary>
+    /// A sign-in button of the chat's card. The agent's own sign-in and Try again go to the host, which answers at once and lets the chat
+    /// report the rest; a terminal login opens a terminal tab the host watches, so the chat continues when the command ends.
+    /// </summary>
+    internal static async Task<string?> ChatRequestAsync(Func<AcpChatSignInParams, Task> chatSignIn, Func<string, string, Task<string>> openTerminal, Func<AcpWatchSignInParams, Task> watch, string request)
+    {
+        if (AcpChatSignIn.Decode(request) is not { } sign) return "That sign-in is not known.";
+        try
+        {
+            switch (sign.Kind)
+            {
+                case AcpChatSignIn.TerminalKind:
+                    var terminal = await openTerminal(sign.WorkspaceId, sign.Value);
+                    await watch(new AcpWatchSignInParams(sign.AgentId, sign.WorkspaceId, terminal));
+                    break;
+                case AcpChatSignIn.AuthenticateKind:
+                    await chatSignIn(new AcpChatSignInParams(sign.WorkspaceId, sign.ChatId, sign.Value));
+                    break;
+                default:
+                    await chatSignIn(new AcpChatSignInParams(sign.WorkspaceId, sign.ChatId, ""));
+                    break;
+            }
+            return null;
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { return error.Message; }
+    }
+
+    /// <summary>Asks the host to sign in with one method, apart from any chat; null when it worked, else what went wrong.</summary>
     internal static async Task<string?> AuthenticateAsync(IPluginUIContext context, string request)
     {
         if (AcpAuthenticateParams.Decode(request) is not { } sign) return "That sign-in is not known.";
@@ -122,7 +156,9 @@ internal sealed class AcpSignInSection : StackPanel
         }
         try
         {
-            await context.OpenTerminalAsync(workspace, new TerminalOpenOptions { Command = commandLine });
+            var terminal = await context.OpenTerminalAsync(workspace, new TerminalOpenOptions { Command = commandLine });
+            // Chats of this agent that wait for a sign-in continue when the command ends.
+            await Task.Run(() => context.RequestAsync(AcpContract.WatchSignIn, new AcpWatchSignInParams(agentId, workspace, terminal)).AsTask());
             // The user signs in there; the next time this page gets focus it asks the host again.
             recheck = true;
         }

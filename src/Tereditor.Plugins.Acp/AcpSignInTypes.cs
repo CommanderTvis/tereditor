@@ -33,6 +33,29 @@ public sealed record AcpAuthenticateParams(string AgentId, string MethodId)
     public static AcpAuthenticateParams? Decode(string text) => text.Split('\n') is [{ Length: > 0 } agent, { Length: > 0 } method] ? new(agent, method) : null;
 }
 
+/// <summary>
+/// What a button on a chat's sign-in card asks for. The chat view carries it as one opaque string and hands it back to the ACP plugin.
+/// <see cref="Kind"/> is <c>authenticate</c> (<see cref="Value"/> is the method id: the agent signs in on the chat's own connection),
+/// <c>retry</c> (the user signed in another way: the chat starts its agent again) or <c>terminal</c> (<see cref="Value"/> is the command line
+/// to run in a terminal tab; the chat continues when it ends).
+/// </summary>
+public sealed record AcpChatSignIn(string Kind, string WorkspaceId, string ChatId, string AgentId, string Value)
+{
+    public const string AuthenticateKind = "authenticate", RetryKind = "retry", TerminalKind = "terminal";
+
+    public string Encode() => string.Join('\n', "acp-sign-in", Kind, WorkspaceId, ChatId, AgentId, Value);
+
+    public static AcpChatSignIn? Decode(string text) =>
+        text.Split('\n', 6) is ["acp-sign-in", var kind and (AuthenticateKind or RetryKind or TerminalKind), { Length: > 0 } workspace, { Length: > 0 } chat, { Length: > 0 } agent, var value]
+            && (kind == RetryKind || value.Length > 0) ? new(kind, workspace, chat, agent, value) : null;
+}
+
+/// <summary>Asks a chat's agent to sign in with one method it offered (<see cref="MethodId"/>), or, with an empty id, to start again after a sign-in made elsewhere.</summary>
+public sealed record AcpChatSignInParams(string WorkspaceId, string ChatId, string MethodId);
+
+/// <summary>A terminal tab that runs an agent's sign-in: when its command ends, the chats of that agent that wait for a sign-in continue.</summary>
+public sealed record AcpWatchSignInParams(string AgentId, string WorkspaceId, string TerminalId);
+
 /// <summary>What the host found for one agent: the sources in the order the agent checks them, why, and what the agent itself offered.</summary>
 public sealed record AcpSignInInfo(string AgentId, IReadOnlyList<AcpSignInLine> Lines, string Why, IReadOnlyList<AcpSignInMethod> Methods)
 {
