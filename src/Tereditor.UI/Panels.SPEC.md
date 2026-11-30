@@ -198,8 +198,8 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 - A project without durable specs leads with a spec-first Set up project card (primary), followed by Create
   workspace and Work in project folder. Whether it has specs is asked lazily through
   `HasDurableSpecsAsync` for the one project at its home, off the UI thread; the cards wait for the first
-  answer, later answers arrive after Markdown changes and refill the mounted cards in place, and a host that
-  cannot answer leaves the ordinary two cards. Upstream's card seeds an agent prompt; with AI excluded it
+  answer, later answers arrive after Markdown changes and refill the cards in place (also while they are not
+  attached, so cards that come back are never left empty), and a host that cannot answer leaves the ordinary two cards. Upstream's card seeds an agent prompt; with AI excluded it
   opens the same Create workspace dialog, so specs are drafted on an isolated branch.
 - Active plugins' project-scoped actions (W10) follow the two actions on Project Home.
 - Welcome is the work-in-this-project surface once a project is shown; opening another project is the rail's

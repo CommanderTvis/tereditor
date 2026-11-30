@@ -197,8 +197,10 @@ public sealed partial class WorkbenchWindow
         if (!atHome || projectRoot != project || lifetime.IsCancellationRequested) return;
         if (projectSpecs.TryGetValue(project, out var known) && known == has) return;
         projectSpecs[project] = has;
-        // The empty center is not a tab the surface re-renders, so the mounted cards are refilled in place.
-        if (welcomeCards is { } cards && cards.IsAttachedToVisualTree()) FillWelcomeCards(cards);
+        // The empty center is not a tab the surface re-renders, so the cards are refilled in place. Cards that are not
+        // attached now (the center showed something else meanwhile) are refilled too: when they come back no later
+        // answer refills them, and they would stay empty.
+        if (welcomeCards is { } cards) FillWelcomeCards(cards);
     }
 
     private static string Shortcut(string action) =>
