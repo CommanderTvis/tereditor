@@ -297,8 +297,9 @@ Not checked: macOS link, the Windows source build (x64 and ARM64), an APK.
 
 ## 2026-11-30 — Settings read as words, not key = value
 
-Claude Code's and Codex's Settings tabs show plain titles and values in words (On/Off, Low, 400,000, model names, lists
-one item per line, no quotes or brackets); each key family is one block with its summary and file once and a compact
-line per key (kit `ScopedSetting.SettingGroup`, `SettingEntry`, `SettingWords`). The exact key stays the tag, tooltip,
-copy and filter target. Checked: `scripts/mise run build`, `--setting-words` (new, gate case `setting-words`, renders in
-both themes), `--claude-code`, `--codex`, `scripts/mise run format`. Not checked: Android and Browser builds, macOS.
+Claude Code's, Codex's and Pi's Settings tabs show plain titles and values in words (On/Off, Low, 400,000, model names,
+lists one item per line, no quotes or brackets); in Claude Code and Codex each key family is one block with its summary
+and file once and a compact line per key (kit `ScopedSetting.SettingGroup`, `SettingEntry`, `SettingWords`). The exact
+key stays the tag, tooltip, copy and filter target. Checked: `scripts/mise run build`, `scripts/mise run format`,
+`--setting-words` (new, gate case `setting-words`, pictures at 240/330/760 px in both themes), `--claude-code`,
+`--codex`, `--pi`, `--conformance`. Not checked: Android and Browser builds, macOS, the full suite.

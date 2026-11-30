@@ -17,7 +17,7 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// Headless: the Claude Code and Codex Settings tabs over one fixture that holds every key family the panes group, with
-/// pictures at a narrow and a wide width in both themes (printed as <c>RENDER</c> paths; kept with TEREDITOR_CHECKS_KEEP=1).
+/// pictures at 240, 330 and 760 pixels in both themes (printed as <c>RENDER</c> paths; kept with TEREDITOR_CHECKS_KEEP=1).
 /// </summary>
 internal static class SettingWordsChecks
 {
@@ -130,7 +130,11 @@ internal static class SettingWordsChecks
             Claude();
             Codex();
             Pi();
+            Unset();
+            MenuOpens();
+            NarrowestFits();
             Renders("claude", () => ClaudeSurface(new Host()));
+            Renders("claude-unset-mcp", () => ClaudeSurface(new Host { Query = "mcp" }));
             Renders("codex", CodexSurface);
         }
         finally { ScopedSetting.HostHome = home; }
@@ -141,7 +145,7 @@ internal static class SettingWordsChecks
     private static void Words()
     {
         Require(SettingWords.Title("alwaysThinkingEnabled") == "Always thinking enabled" && SettingWords.Title("allowedMcpServers") == "Allowed MCP servers" &&
-            SettingWords.Title("model_reasoning_effort") == "Model reasoning effort" && SettingWords.Title("PreToolUse") == "Pre tool use" &&
+            SettingWords.Title("model_reasoning_effort") == "Model reasoning effort" && SettingWords.Title("PreToolUse") == "Pre tool use" && SettingWords.Title("allowAllClaudeAiMcps") == "Allow all Claude AI MCPs" &&
             SettingWords.Title("~/work/app") == "~/work/app", "Identifiers read as sentence-case titles; anything else stays as written.");
         Require(SettingWords.Choice("acceptEdits") == "Accept edits" && SettingWords.Choice("xhigh") == "Extra high" && SettingWords.Choice("on-request") == "On request" &&
             SettingWords.Choice("dontAsk") == "Don't ask", "Closed-set values read as words.");
@@ -154,6 +158,66 @@ internal static class SettingWordsChecks
             ClaudeSettingWords.ModelName("claude-opus-5-5") == "Opus 5.5" && ClaudeSettingWords.ModelName("claude-3-5-sonnet-20241022") == "Sonnet 3.5" &&
             ClaudeSettingWords.ModelName("claude-opus-4-20250514") == "Opus 4" && ClaudeSettingWords.ModelName("opus[1m]") == "Opus (1M context)" &&
             ClaudeSettingWords.ModelName("my-proxy-model") == "my-proxy-model", "Model ids read as the model's name; an unknown id stays as written.");
+    }
+
+    /// <summary>The documented keys no file sets read under the same titles, a family's key under its family's title.</summary>
+    private static void Unset()
+    {
+        var view = ClaudeSurface(new Host { Query = "mcp" });
+        var rows = All(view).Where(control => control.Name == "ClaudeUnsetSetting").ToDictionary(control => (string)control.Tag!);
+        string Title(string key) => All(rows[key]).OfType<Button>().Single(button => button.Name == "ClaudeSettingDocs").GetLogicalDescendants().OfType<TextBlock>().Single().Text!;
+        Require(Title("allowedMcpServers") == "MCP servers from .mcp.json › Allowlist" && Title("enableAllProjectMcpServers") == "MCP servers from .mcp.json › Approve every server" &&
+            Texts(rows["allowedMcpServers"]).Contains("allowedMcpServers") && !rows.ContainsKey("enabledMcpjsonServers") &&
+            UnsetTitleOf("permissions.ask") == "Permissions › Ask first" && UnsetTitleOf("cleanupPeriodDays") == "Keep transcripts (days)",
+            "An unset key reads under its family's title with its exact key under it; a set key is not listed again.");
+        static string UnsetTitleOf(string key) => ClaudeSettingsSurface.UnsetTitle(key);
+    }
+
+    /// <summary>The right-click menu of a line opens with its three items, in the kit's menu look.</summary>
+    private static void MenuOpens()
+    {
+        var view = ClaudeSurface(new Host());
+        var window = new Window { Width = 400, Height = 600, Content = new ScrollViewer { Content = view } };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var line = Line(view, "modelSettings.claude-fable-5-1.effortLevel");
+            var menu = line.ContextMenu!;
+            menu.Open(line);
+            Dispatcher.UIThread.RunJobs();
+            Require(menu.IsOpen && menu.Items.Cast<MenuItem>().Select(item => item.Header as string).SequenceEqual(["Copy setting key", "Copy value", "Open in file at this key"]),
+                "Right-clicking a line opens Copy setting key, Copy value and Open in file at this key.");
+            menu.Close();
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>At the narrowest pane (240 px) every line keeps its chip and actions inside the row, beside a readable label.</summary>
+    private static void NarrowestFits()
+    {
+        const double width = 240;
+        var view = ClaudeSurface(new Host());
+        var window = new Window { Width = width, Height = 800, Content = new ScrollViewer { Content = view, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Rect In(Control control) => new(control.TranslatePoint(new(0, 0), view)!.Value, control.Bounds.Size);
+            foreach (var line in All(view).Where(control => control.Name == "ClaudeSetting"))
+            {
+                var key = (string)line.Tag!;
+                var ends = All(line).Where(control => control is Button { Classes: var classes } && classes.Contains("row-action") || Chip(control)).ToArray();
+                foreach (var end in ends)
+                    Require(end.Bounds.Width > 0 && In(end).Right <= width + 0.5 && In(end).Left >= 0, $"{key}: {end.Name} sits inside the 240 px row: {In(end)}");
+                var label = All(line).OfType<TextBlock>().First(text => text.Name == "ClaudeSettingTitle");
+                var natural = label.DesiredSize.Width - label.Margin.Left - label.Margin.Right;
+                Require(label.Bounds.Width >= Math.Min(40, natural) - 0.5 && ends.All(end => !In(end).Intersects(In(label))),
+                    $"{key}: its label keeps room beside the actions at 240 px: {In(label)}");
+            }
+        }
+        finally { window.Close(); }
     }
 
     /// <summary>Pi's settings list is not built on the shared row, but reads the same way: plain titles, values in words, the exact key and JSON as tips.</summary>
@@ -189,7 +253,7 @@ internal static class SettingWordsChecks
     private static void Menu(Control line, string item)
     {
         var menu = line.ContextMenu ?? line.GetLogicalAncestors().OfType<Control>().First(control => control.ContextMenu is not null).ContextMenu!;
-        menu.ItemsSource!.Cast<MenuItem>().Single(entry => entry.Name == item).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Items.Cast<MenuItem>().Single(entry => entry.Name == item).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
     }
 
     /// <summary>The Claude tab over the fixture: blocks, lines, words, shared parts once, actions and the filter by words or raw key.</summary>
@@ -307,7 +371,7 @@ internal static class SettingWordsChecks
             foreach (var theme in new[] { "light", "dark" })
             {
                 Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
-                foreach (var (label, width) in new[] { ("narrow", 330d), ("wide", 760d) })
+                foreach (var (label, width) in new[] { ("narrowest", 240d), ("narrow", 330d), ("wide", 760d) })
                 {
                     var view = build();
                     var window = new Window
@@ -322,7 +386,8 @@ internal static class SettingWordsChecks
                     Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs();
                     window.UpdateLayout();
                     // Fit the picture to what the pane draws, so a long list is not cut and a short one has no empty tail.
-                    window.Height = Math.Max(200, view.Bounds.Height + 8);
+                    view.Measure(new Size(width, double.PositiveInfinity));
+                    window.Height = Math.Max(200, view.DesiredSize.Height + 8);
                     Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs();
                     using (var frame = window.CaptureRenderedFrame())
                     {
