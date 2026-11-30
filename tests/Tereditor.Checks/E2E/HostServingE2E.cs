@@ -16,7 +16,7 @@ internal static class HostServingE2E
     internal static void Run(string root)
     {
         using var app = new E2eWorkspace(Path.Combine(root, "host-serving-ui"), serving: true);
-        object? Session() => typeof(Tereditor.UI.WorkbenchWindow).GetField("host", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(app.Window);
+        IProjectServices Session() => app.Window.Host;
         var host = Session();
         var document = app.Find<Control>("FilesTree");
         using var peer = app.NewWindow();

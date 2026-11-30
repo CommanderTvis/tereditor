@@ -61,9 +61,10 @@ internal static class ReloadNavigationE2E
         using (app = Reload(app, host => held = host.HoldOpen()))
         {
             app.Click(ProjectName(app, app.Root));
-            Settle(200);
-            Require(!app.Window.WorkspaceMounted, "The restore read must still be held.");
-            held!.SetResult();
+            // The click supersedes the restore: Project Home shows while the restore read is still held.
+            Until(() => app.Window.AtProjectHome && HasWelcome(app));
+            Require(!held!.Task.IsCompleted, "The restore read must still be held.");
+            held.SetResult();
             Until(() => app.Window.AtProjectHome && HasWelcome(app));
             Settle(500);
             Require(app.Window.AtProjectHome && HasWelcome(app) && !WorktreePaths(app).Any(path => Active(app, path)),
