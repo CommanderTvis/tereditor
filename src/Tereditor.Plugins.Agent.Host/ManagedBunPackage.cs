@@ -302,7 +302,7 @@ internal class ManagedBunPackage(PinnedPackage pin, string root, Func<string, Ca
         await Task.WhenAll(output, errors);
         if (process.ExitCode != 0)
         {
-            var lines = (errors.Result + "\n" + output.Result).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var lines = (await errors + "\n" + await output).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             throw new InvalidOperationException(lines.Length > 0 ? lines[^1] : $"Bun exited with code {process.ExitCode}.");
         }
     }

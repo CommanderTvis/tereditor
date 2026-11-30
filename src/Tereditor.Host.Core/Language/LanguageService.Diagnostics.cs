@@ -101,7 +101,7 @@ public sealed partial class LanguageService
             foreach (var id in starts.Keys.Where(id => !loading.Contains(id)))
             {
                 if (!entries.TryGetValue(request.Workspace + "\0" + id, out var running) || !running.Session.IsValueCreated || !running.Session.Value.IsCompletedSuccessfully) continue;
-                try { if (await running.Session.Value.Result.WorkspaceReportAsync(token) is { } report) reports[id] = report; }
+                try { if (await running.Session.Value.CompletedResult().WorkspaceReportAsync(token) is { } report) reports[id] = report; }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                 catch (Exception error) when (error is IOException or OperationCanceledException) { notes.Add($"{id}: workspace/diagnostic failed ({error.Message}); checked file by file."); }
             }

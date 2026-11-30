@@ -30,17 +30,17 @@ public sealed partial class LanguageService
 
     internal const string WaitingForSlot = "Waiting for a free language server slot…";
 
-    private static long Memory(Entry entry) => entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } done && !done.Result.Exited ? done.Result.MemoryBytes : 0;
+    private static long Memory(Entry entry) => entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } done && !done.CompletedResult().Exited ? done.CompletedResult().MemoryBytes : 0;
 
     private long MemoryFor(Entry entry) => MemoryOf(entry.Workspace, entry.ServerId, Memory(entry));
 
     /// <summary>Whether the entry holds a slot: admitted, not stopped and its process not dead.</summary>
     private static bool Holding(Entry entry) => Volatile.Read(ref entry.HoldsSlot) && Volatile.Read(ref entry.Stopped) == 0 &&
-        !(entry.Session.IsValueCreated && entry.Session.Value is { IsCompleted: true } task && (!task.IsCompletedSuccessfully || task.Result.Exited));
+        !(entry.Session.IsValueCreated && entry.Session.Value is { IsCompleted: true } task && (!task.IsCompletedSuccessfully || task.CompletedResult().Exited));
 
     /// <summary>Whether the limits may stop the entry: started, no request in flight and no editor buffer open.</summary>
     private static bool Evictable(Entry entry) => Volatile.Read(ref entry.InFlight) == 0 && Volatile.Read(ref entry.Stopped) == 0 &&
-        entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } task && !task.Result.HasEditors;
+        entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } task && !task.CompletedResult().HasEditors;
 
     /// <summary>The name people see for a server id, the one the Code Intelligence pane shows; the id itself when the server is unknown.</summary>
     internal string ServerName(string id) => servers.Find(id) is { } server ? Name(server) : id;
@@ -48,8 +48,8 @@ public sealed partial class LanguageService
     /// <summary>The servers whose processes run now: workspace root, server id and pid. It reads in-memory state only.</summary>
     internal IReadOnlyList<(string Workspace, string ServerId, int Pid)> RunningServers() =>
     [
-        .. entries.Values.Where(entry => entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } task && !task.Result.Exited)
-            .Select(entry => (entry.Workspace, entry.ServerId, Pid: entry.Session.Value.Result.ProcessId))
+        .. entries.Values.Where(entry => entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } task && !task.CompletedResult().Exited)
+            .Select(entry => (entry.Workspace, entry.ServerId, Pid: entry.Session.Value.CompletedResult().ProcessId))
             .Where(row => row.Pid is not null).Select(row => (row.Workspace, row.ServerId, row.Pid!.Value))
     ];
 
@@ -176,9 +176,9 @@ public sealed partial class LanguageService
             var memory = MemoryFor(entry);
             if (Holding(entry)) total += memory;
             var task = entry.Session.IsValueCreated ? entry.Session.Value : null;
-            var state = task is { IsCompletedSuccessfully: true } done ? done.Result.Exited ? "error" : done.Result.IsIndexing ? "initializing" : "ready"
+            var state = task is { IsCompletedSuccessfully: true } done ? done.CompletedResult().Exited ? "error" : done.CompletedResult().IsIndexing ? "initializing" : "ready"
                 : task is { IsFaulted: true } ? "error" : entry.State;
-            var busy = Volatile.Read(ref entry.InFlight) > 0 ? "busy" : task is { IsCompletedSuccessfully: true } open && open.Result.HasEditors ? "editor open" : "idle";
+            var busy = Volatile.Read(ref entry.InFlight) > 0 ? "busy" : task is { IsCompletedSuccessfully: true } open && open.CompletedResult().HasEditors ? "editor open" : "idle";
             rows.Add(new(entry.ServerId, "", state, state == "ready" ? busy : entry.Detail, "")
             {
                 Workspace = entry.Workspace,

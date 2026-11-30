@@ -47,7 +47,7 @@ public sealed partial class ProjectServices
                 {
                     lock (Lookups)
                     {
-                        if (task.IsCompletedSuccessfully && task.Result.Ok) created.CompletedAt = Environment.TickCount64;
+                        if (task.IsCompletedSuccessfully && task.CompletedResult().Ok) created.CompletedAt = Environment.TickCount64;
                         else Lookups.TryRemove(new KeyValuePair<string, Lookup>(key, created));
                     }
                 }, TaskScheduler.Default);

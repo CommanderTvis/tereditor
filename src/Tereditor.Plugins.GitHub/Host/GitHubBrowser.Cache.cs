@@ -101,7 +101,7 @@ public sealed partial class GitHubBrowser
             });
             foreach (var old in flights.Where(f => Environment.TickCount64 - f.Value.At >= FlightKeep.TotalMilliseconds).Select(f => f.Key)) flights.TryRemove(old, out _);
             flights[flightKey] = (task, Environment.TickCount64);
-            _ = task.ContinueWith(t => { flights.TryRemove(flightKey, out _); return t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+            _ = task.ContinueWith(t => { flights.TryRemove(flightKey, out _); return t.Exception; }, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             return task;
         }
     }

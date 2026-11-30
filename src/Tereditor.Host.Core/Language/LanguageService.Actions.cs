@@ -17,11 +17,11 @@ public sealed partial class LanguageService
         JsonNode? arguments;
         try { arguments = request.Configuration is null ? null : JsonNode.Parse(request.Configuration); }
         catch (JsonException) { throw new ArgumentException("Action arguments must be JSON."); }
-        if (!entries.TryGetValue(workspace + "\0" + server.Id, out var entry) || !entry.Session.IsValueCreated || !entry.Session.Value.IsCompletedSuccessfully || entry.Session.Value.Result.Exited)
+        if (!entries.TryGetValue(workspace + "\0" + server.Id, out var entry) || !entry.Session.IsValueCreated || !entry.Session.Value.IsCompletedSuccessfully || entry.Session.Value.CompletedResult().Exited)
             return new("unavailable", $"{Name(server)} is not running. Start it, then retry.", server.Id) { Freshness = "unavailable" };
         try
         {
-            var result = await entry.Session.Value.Result.RunActionAsync(request.Query, arguments, token);
+            var result = await entry.Session.Value.CompletedResult().RunActionAsync(request.Query, arguments, token);
             return new("ready", result?.ToJsonString() ?? "", server.Id) { Freshness = "current" };
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }

@@ -208,9 +208,9 @@ public sealed partial class LanguageService : IAsyncDisposable
             if (request.Text is not null || request.Dirty || request.Operation is not ("source" or "hover" or "definition" or "typeDefinition" or "implementation" or "references" or "symbols" or "symbolBody"))
                 throw new ArgumentException("Dependency URIs support read-only navigation and source retrieval.");
             if (!entries.TryGetValue(workspace + "\0" + request.Server, out var owner) ||
-                !owner.Session.IsValueCreated || !owner.Session.Value.IsCompletedSuccessfully || !owner.Session.Value.Result.OwnsVirtual(request.Path))
+                !owner.Session.IsValueCreated || !owner.Session.Value.IsCompletedSuccessfully || !owner.Session.Value.CompletedResult().OwnsVirtual(request.Path))
                 return new("unavailable", "Use the exact URI and source server returned by navigation in this workspace's current session.") { Freshness = "unavailable" };
-            try { return await owner.Session.Value.Result.ExecuteAsync(request, token); }
+            try { return await owner.Session.Value.CompletedResult().ExecuteAsync(request, token); }
             catch (IOException error) { return new("unavailable", error.Message, request.Server) { Freshness = "unavailable" }; }
         }
         LanguageServer? selectedServer = null;
@@ -272,7 +272,7 @@ public sealed partial class LanguageService : IAsyncDisposable
                     if (!running.Session.IsValueCreated || !running.Session.Value.IsCompletedSuccessfully) continue;
                     try
                     {
-                        var inspection = await running.Session.Value.Result.WorkspaceDiagnosticsAsync(token);
+                        var inspection = await running.Session.Value.CompletedResult().WorkspaceDiagnosticsAsync(token);
                         results.Add(inspection);
                     }
                     catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -489,13 +489,13 @@ public sealed partial class LanguageService : IAsyncDisposable
                     var task = entry.Session.Value;
                     if (task.IsCompletedSuccessfully)
                     {
-                        state = task.Result.Exited ? "error" : task.Result.NeedsConfiguration ? "actionRequired" : task.Result.IsIndexing ? "initializing" : "ready";
-                        detail = task.Result.Exited ? (task.Result.ExitRecord is { } died ? (died.Unexpected ? "Stopped unexpectedly: " : "Stopped: ") + died.Reason : "The server exited; its exit status is still being read.") + " Use Start / Retry to restart." : task.Result.Status;
-                        if (!task.Result.Exited)
+                        state = task.CompletedResult().Exited ? "error" : task.CompletedResult().NeedsConfiguration ? "actionRequired" : task.CompletedResult().IsIndexing ? "initializing" : "ready";
+                        detail = task.CompletedResult().Exited ? (task.CompletedResult().ExitRecord is { } died ? (died.Unexpected ? "Stopped unexpectedly: " : "Stopped: ") + died.Reason : "The server exited; its exit status is still being read.") + " Use Start / Retry to restart." : task.CompletedResult().Status;
+                        if (!task.CompletedResult().Exited)
                         {
                             // The row is built from memory; the log file is read on a pool thread and shows on the next listing.
-                            task.Result.RefreshImportSoon();
-                            if (task.Result.ImportFailureText.Length > 0) detail = LanguageSession.ImportNote("failed", task.Result.ImportFailureText) + " " + detail;
+                            task.CompletedResult().RefreshImportSoon();
+                            if (task.CompletedResult().ImportFailureText.Length > 0) detail = LanguageSession.ImportNote("failed", task.CompletedResult().ImportFailureText) + " " + detail;
                         }
                     }
                     else if (task.IsFaulted) { state = task.Exception!.GetBaseException() is LanguageTermsRequiredException ? "requiresAcceptance" : "error"; detail = task.Exception!.GetBaseException().Message; }
@@ -506,7 +506,7 @@ public sealed partial class LanguageService : IAsyncDisposable
             if (Replacing(workspace) is { } replacing && replacing.Spec.Replaces.Contains(id)) { state = "disabled"; detail = $"{Name(replacing)} is selected for {Languages(replacing)}. Existing provider settings are preserved."; }
             if (!enabled()) { state = "disabled"; detail = "Language services are disabled on this host. Workspace settings are preserved."; }
             var exit = exits.Get(workspace, id);
-            if (entries.TryGetValue(key, out var running) && running.Session.IsValueCreated && running.Session.Value is { IsCompletedSuccessfully: true } finished) exit = finished.Result.ExitRecord is { } live ? exit is not null && exit.Time == live.Time ? exit : live : exit;
+            if (entries.TryGetValue(key, out var running) && running.Session.IsValueCreated && running.Session.Value is { IsCompletedSuccessfully: true } finished) exit = finished.CompletedResult().ExitRecord is { } live ? exit is not null && exit.Time == live.Time ? exit : live : exit;
             if (exit is not null && state is "idle" or "stopped")
                 detail = (exit.Unexpected ? "Stopped unexpectedly: " : "Last run: ") + exit.Reason + " " + detail;
             rows.Add(new(id, path, state, detail, catalogServer.Version,
@@ -517,7 +517,7 @@ public sealed partial class LanguageService : IAsyncDisposable
                 Usage = usage.Get(workspace, id),
                 StartedBy = entries.TryGetValue(key, out var started) ? started.StartedBy : exit?.StartedBy ?? "",
                 Presentation = Present(catalogServer),
-                PluginState = entries.TryGetValue(key, out var stateEntry) && stateEntry.Session.IsValueCreated && stateEntry.Session.Value is { IsCompletedSuccessfully: true } live2 && !live2.Result.Exited ? live2.Result.PluginState : "",
+                PluginState = entries.TryGetValue(key, out var stateEntry) && stateEntry.Session.IsValueCreated && stateEntry.Session.Value is { IsCompletedSuccessfully: true } live2 && !live2.CompletedResult().Exited ? live2.CompletedResult().PluginState : "",
                 Dependencies = servers.ProbeDependencies(catalogServer, workspace)
             });
         }
@@ -583,7 +583,7 @@ public sealed partial class LanguageService : IAsyncDisposable
         var task = entry.Session.Value;
         string? reason = null;
         if (task.IsFaulted && task.Exception!.GetBaseException() is { } error and not LanguageTermsRequiredException) reason = "it did not start: " + error.Message;
-        else if (task.IsCompletedSuccessfully && task.Result.UnavailableReason is { Length: > 0 } held) reason = "it is not licensed or not ready: " + held;
+        else if (task.IsCompletedSuccessfully && task.CompletedResult().UnavailableReason is { Length: > 0 } held) reason = "it is not licensed or not ready: " + held;
         if (reason is null) return null;
         notInUse[key] = (reason, DateTime.UtcNow);
         return reason;
@@ -726,7 +726,7 @@ public sealed partial class LanguageService : IAsyncDisposable
     internal void SampleMemory()
     {
         foreach (var entry in entries.Values)
-            if (entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } running) running.Result.SampleMemory();
+            if (entry.Session.IsValueCreated && entry.Session.Value is { IsCompletedSuccessfully: true } running) running.CompletedResult().SampleMemory();
     }
 
     public async ValueTask CloseWorkspaceAsync(string workspace)

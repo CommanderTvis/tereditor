@@ -17,7 +17,7 @@ public sealed partial class LanguageService
         foreach (var entry in entries.Where(pair => pair.Key.StartsWith(request.Workspace + "\0", StringComparison.Ordinal)).Select(pair => pair.Value))
         {
             if (!entry.Session.IsValueCreated || !entry.Session.Value.IsCompletedSuccessfully) continue;
-            var session = entry.Session.Value.Result;
+            var session = entry.Session.Value.CompletedResult();
             if (session.Exited) continue;
             if (await session.ImportAsync(token) is ("failed", var importError)) failed[entry.ServerId] = importError;
             var reported = await session.DirectoryMarksAsync(request.Query == "refresh", token);

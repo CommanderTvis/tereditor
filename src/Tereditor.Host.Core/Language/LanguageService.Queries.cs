@@ -19,7 +19,7 @@ public sealed partial class LanguageService
             if (!key.StartsWith(workspace + "\0", StringComparison.Ordinal)) continue;
             var id = key[(workspace.Length + 1)..];
             if (only.Length > 0 && id != only) continue;
-            if (entry.Session.IsValueCreated && entry.Session.Value.IsCompletedSuccessfully && !entry.Session.Value.Result.Exited) running.Add((id, entry.Session.Value.Result));
+            if (entry.Session.IsValueCreated && entry.Session.Value.IsCompletedSuccessfully && !entry.Session.Value.CompletedResult().Exited) running.Add((id, entry.Session.Value.CompletedResult()));
         }
         return running;
     }

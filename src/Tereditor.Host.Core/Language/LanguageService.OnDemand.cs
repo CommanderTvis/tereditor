@@ -35,8 +35,8 @@ public sealed partial class LanguageService
         {
             foreach (var id in ServersUsed(workspace, request, result).Distinct())
             {
-                if (!entries.TryGetValue(workspace + "\0" + id, out var entry) || !entry.Session.IsValueCreated || entry.Session.Value is not { IsCompletedSuccessfully: true } done || done.Result.Exited) continue;
-                var (state, text) = await done.Result.ImportAsync(token);
+                if (!entries.TryGetValue(workspace + "\0" + id, out var entry) || !entry.Session.IsValueCreated || entry.Session.Value is not { IsCompletedSuccessfully: true } done || done.CompletedResult().Exited) continue;
+                var (state, text) = await done.CompletedResult().ImportAsync(token);
                 if (state == "failed") return LanguageSession.WithImport(result, state, text);
                 if (state.Length > 0) importing = LanguageSession.WithImport(result, state, text);
             }
@@ -62,8 +62,8 @@ public sealed partial class LanguageService
             var searched = await ExecuteAsync(request, token);
             // A server that died cannot have the name; saying "not found" or "still loading" would send the agent in circles.
             foreach (var id in started.Select(item => item.Server).Where(id => id.Length > 0).Distinct())
-                if (entries.TryGetValue(workspace + "\0" + id, out var dead) && dead.Session.IsValueCreated && dead.Session.Value is { IsCompletedSuccessfully: true } done && done.Result.Exited && searched.Locations.Count == 0)
-                    return searched with { State = "error", Server = id, Detail = $"{id}: The language server exited{(done.Result.ExitRecord is { } died ? ": " + died.Reason : ".")} Use Retry to restart it.", Freshness = "unavailable" };
+                if (entries.TryGetValue(workspace + "\0" + id, out var dead) && dead.Session.IsValueCreated && dead.Session.Value is { IsCompletedSuccessfully: true } done && done.CompletedResult().Exited && searched.Locations.Count == 0)
+                    return searched with { State = "error", Server = id, Detail = $"{id}: The language server exited{(done.CompletedResult().ExitRecord is { } died ? ": " + died.Reason : ".")} Use Retry to restart it.", Freshness = "unavailable" };
             return searched.State == "initializing" || loading.Count > 0 && searched.State is "notFound" or "ambiguous"
                 ? searched with { State = "initializing", Detail = StillLoading(loading.Count > 0 ? string.Join(", ", loading) : "a language server", waited.Elapsed) + " " + searched.Detail }
                 : searched;
