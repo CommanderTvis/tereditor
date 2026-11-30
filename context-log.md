@@ -336,7 +336,9 @@ Markdown and documents modes, `--drawn-rendering`. Not verified: macOS rendering
 ## 2026-11-30 — A stopping listener drains in-flight replies
 
 A remote "turn Tailscale off" lost its reply because the plugin's teardown stopped the same listener and `WebSocketRpc`
-aborted every socket at once. Each connection now drains first (`RpcPeer.Drain`, at most two seconds): open unary calls
-finish and their replies are sent, new calls are refused, streams send nothing more. The `reconnect` check forces the bad
-order and fails without the fix. The Tailscale check's `BesideAnotherListener` also waited only for Disabled, not for
-pairing's listener to stop (1 of 10 runs under load). Not verified: macOS and Windows.
+aborted every socket at once. Each connection now drains (`RpcPeer.Drain`, at most two seconds): open unary calls finish,
+new calls are refused, streams send nothing more, then a WebSocket close follows the last reply (an abort dropped buffered
+replies under load). The client keeps a completed reply when its connection ends. `reconnect` and `--transport` force the
+bad orders and fail without the fixes. Under three busy loops: `--tailscale` 15/15 on the last two builds, `--reconnect`
+15/15 on the final tip. The Tailscale check's `BesideAnotherListener` also waited only for Disabled. Not verified: macOS
+and Windows.
