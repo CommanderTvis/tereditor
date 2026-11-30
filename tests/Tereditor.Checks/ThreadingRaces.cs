@@ -51,6 +51,7 @@ internal static partial class ThreadingRaces
             Host("acp-close-during-connect", AcpCloseDuringConnect) with { Fixed = true },
             Host("pi-request-after-exit", PiRequestAfterExit) with { Fixed = true },
             Host("claude-interrupt-after-restart", ClaudeInterruptAfterRestart) with { Fixed = true },
+            Host("pi-close-with-stuck-write", PiCloseWithStuckWrite) with { Fixed = true },
         ];
         RaceCase[] screens =
         [

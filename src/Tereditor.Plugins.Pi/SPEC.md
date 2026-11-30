@@ -22,7 +22,7 @@ Facts below come from Pi's RPC documentation (`docs/rpc.md`, `docs/providers.md`
   Unicode separators). Closing stdin, then killing the process tree, ends it. Stderr is kept (the last lines) to explain an exit.
 - Lifetime: the shared session lifecycle (`src/Tereditor.Plugins.Chat/SPEC.md`, "Session lifecycle"). Opening a chat that is starting or
   running changes nothing; a Pi that arrives for a chat closed meanwhile is closed at once. Once Pi's output ends, every waiting and later
-  command fails at once.
+  command fails at once. Closing cancels Pi's open dialogs with a write bounded to one second, then closes Pi.
 - Start: `get_state` (model, thinking level, session file and id, name), then `set_thinking_level` when one was chosen, `get_available_models`
   and `get_commands`; a resumed session then `get_messages`, replayed into the same items a live turn folds to. A missing `pi` fails the chat
   with an install hint; each response has a 30 s bound.

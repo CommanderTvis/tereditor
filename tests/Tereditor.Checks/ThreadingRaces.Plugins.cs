@@ -375,6 +375,58 @@ internal static partial class ThreadingRaces
         }
     }
 
+    // A Pi that asked a question and then reads nothing more: what it says is fed by the case, and every write once it is stuck
+    // waits until the write is canceled, as a full pipe or a busy page does.
+    private sealed class StuckPiLink : IPiLink
+    {
+        private readonly System.Threading.Channels.Channel<string> lines = System.Threading.Channels.Channel.CreateUnbounded<string>();
+        public volatile bool Stuck;
+        public volatile bool Released;
+        public bool Alive => !Released;
+        public void Say(string line) => lines.Writer.TryWrite(line);
+        public async ValueTask<string?> ReadLineAsync(CancellationToken cancellationToken) =>
+            await lines.Reader.WaitToReadAsync(cancellationToken) && lines.Reader.TryRead(out var line) ? line : null;
+        public async ValueTask WriteLineAsync(string line, CancellationToken cancellationToken)
+        {
+            if (Stuck) await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+        public ValueTask CloseAsync() { Released = true; lines.Writer.TryComplete(); return default; }
+        public void Dispose() { Released = true; lines.Writer.TryComplete(); }
+    }
+
+    // Closing a chat whose Pi stopped reading cancels Pi's open dialog with a write that never ends by itself.
+    private static async Task<string> PiCloseWithStuckWrite(string directory)
+    {
+        var link = new StuckPiLink();
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var previous = PiLinks.InTab;
+        PiLinks.InTab = (_, _, _, _, _) => Task.FromResult<IPiLink>(link);
+        PiChatSession? session = null;
+        try
+        {
+            session = new PiChatSession(directory, "race", push => { if (push is ChatItemPush) asked.TrySetResult(); }, _ => { }, (_, _) => { });
+            var spawn = new PiSpawn("pi", directory);
+            session.Begin(spawn);
+            _ = session.StartAsync(spawn);
+            link.Say("""{"type":"extension_ui_request","id":"d1","method":"confirm","title":"Go on?","message":"A question"}""");
+            await asked.Task.WaitAsync(Bound);
+            link.Stuck = true;
+            var closing = session.CloseAsync();
+            if (await Task.WhenAny(closing, Task.Delay(Bound)) != closing)
+                throw new Proven($"closing a chat whose Pi reads nothing did not return in {Bound.TotalSeconds} s: canceling its open dialog waited for a write that never ends (Pi closed: {link.Released}).");
+            await closing;
+            Require(link.Released, "Close released the Pi.");
+            return "Close canceled the stuck write and released Pi";
+        }
+        finally
+        {
+            link.Dispose();
+            PiLinks.InTab = previous;
+            // A session left hanging by the bad order is not awaited: its disposal would hang the same way.
+            if (session is not null) _ = session.DisposeAsync().AsTask();
+        }
+    }
+
     // Pi's output ending fails what waits for a reply. A command sent after that has nobody to answer it.
     private static async Task<string> PiRequestAfterExit(string directory)
     {

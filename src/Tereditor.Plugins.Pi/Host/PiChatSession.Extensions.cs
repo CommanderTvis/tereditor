@@ -210,14 +210,14 @@ internal sealed partial class PiChatSession
     }
 
     /// <summary>Closing the chat cancels every open dialog, so the extension does not wait for a user who is gone.</summary>
-    private async Task CancelDialogsAsync(Pipe ending)
+    private async Task CancelDialogsAsync(Pipe ending, CancellationToken cancellationToken)
     {
         string[] open;
         lock (gate) open = [.. dialogs.Keys];
         foreach (var id in open)
         {
             if (!SettleDialogs(id, "session-ended")) continue;
-            await TrySendAsync(new JsonObject { ["type"] = "extension_ui_response", ["id"] = id, ["cancelled"] = true }, ending);
+            await TrySendAsync(new JsonObject { ["type"] = "extension_ui_response", ["id"] = id, ["cancelled"] = true }, ending, cancellationToken);
         }
     }
 }

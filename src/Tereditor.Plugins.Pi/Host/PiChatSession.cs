@@ -45,6 +45,7 @@ internal sealed partial class PiChatSession : IAsyncDisposable
 {
     private static readonly TimeSpan FlushInterval = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan ResponseTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DialogsTimeout = TimeSpan.FromSeconds(1);
 
     private readonly Lock gate = new();
     private readonly PiFolder folder = new();
@@ -234,11 +235,15 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         });
     }
 
-    // How a Pi is released: its open dialogs are canceled, it is asked to end and forced after a moment.
+    // How a Pi is released: its open dialogs are canceled, it is asked to end and forced after a moment. A Pi that reads
+    // nothing, or a write stuck on it, gets only a moment for the dialogs, so it cannot hold up its own end.
     private async ValueTask EndAsync(Pipe ending)
     {
-        await CancelDialogsAsync(ending);
-        try { await ending.Link.CloseAsync(); }
+        try
+        {
+            using (var bound = new CancellationTokenSource(DialogsTimeout)) await CancelDialogsAsync(ending, bound.Token);
+            await ending.Link.CloseAsync();
+        }
         finally
         {
             // Reading stops before the link goes; disposal awaits the reader.
@@ -432,16 +437,20 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         }
     }
 
-    private async Task TrySendAsync(JsonObject command, Pipe? to = null)
+    private async Task TrySendAsync(JsonObject command, Pipe? to = null, CancellationToken cancellationToken = default)
     {
-        try { await WriteAsync(to ?? Running(), command.ToJsonString()); }
+        try { await WriteAsync(to ?? Running(), command.ToJsonString(), cancellationToken); }
         catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 
-    private async Task WriteAsync(Pipe to, string line)
+    // Every write ends with the session; <paramref name="cancellationToken"/> can end it sooner.
+    private async Task WriteAsync(Pipe to, string line, CancellationToken cancellationToken = default)
     {
-        await to.Writer.WaitAsync(life.Lifetime);
-        try { await to.Link.WriteLineAsync(line, life.Lifetime); }
+        using var linked = cancellationToken.CanBeCanceled ? CancellationTokenSource.CreateLinkedTokenSource(life.Lifetime, cancellationToken) : null;
+        var token = linked?.Token ?? life.Lifetime;
+        await to.Writer.WaitAsync(token);
+        try { await to.Link.WriteLineAsync(line, token); }
         finally { to.Writer.Release(); }
     }
 
