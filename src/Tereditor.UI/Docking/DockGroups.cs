@@ -772,7 +772,7 @@ public sealed partial class DockSurface
             {
                 menu.Items.Add(Ui.Menu(pane.Direction == "horizontal" ? "Stack this group" : "Put this group in columns",
                     () => Session.SetPaneDirection(group.Id, pane.Id, pane.Direction == "horizontal" ? "vertical" : "horizontal")));
-                menu.Items.Add(Ui.Menu("Show on its own", () => Session.Ungroup(group.Id, tab.Id)));
+                menu.Items.Add(Ui.Menu("Ungroup", () => Session.Ungroup(group.Id, tab.Id)));
             }
         }
         var move = new MenuItem { Header = "Move to pane" };

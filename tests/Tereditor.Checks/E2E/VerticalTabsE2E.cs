@@ -188,7 +188,7 @@ internal static class VerticalTabsE2E
             app.ContextAction(app.Tab("notes.txt"), "Stack this group");
             Until(() => app.Window.Layout.PaneFor(app.Center, "file:notes.txt")?.Direction == "vertical");
 
-            app.ContextAction(app.Tab("notes.txt"), "Show on its own");
+            app.ContextAction(app.Tab("notes.txt"), "Ungroup");
             Until(() => app.Window.Layout.PaneFor(app.Center, "file:notes.txt") is null);
             Require(!app.Window.GetLogicalDescendants().OfType<Grid>().Any(grid => grid.Name == "TabPane_" + app.Center), "Separated, the pane is gone.");
         });

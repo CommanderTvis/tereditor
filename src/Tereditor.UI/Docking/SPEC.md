@@ -439,7 +439,7 @@ Ambiguous basenames show their folder on a dimmed second line.
   Tab groups exist only in the center strip, so "Group with" never lists side regions; "Move to pane" is a different thing
   (another dock pane, for tools and terminals) and the center has only one pane to move a document to.
   Managing one works in either orientation ("Move up/left in this group", "Stack this group" / "Put this
-  group in columns", "Show on its own"). Selecting any member shows the whole pane; its dividers commit weights when a drag ends.
+  group in columns", "Ungroup"). Selecting any member shows the whole pane; its dividers commit weights when a drag ends.
 - Each center group's strip renders nested under the
   active workspace's row in Projects and the center keeps only its editor. Plain directories place
   those tabs directly beneath the directory name, without a workspace row. Nested rows highlight on hover,

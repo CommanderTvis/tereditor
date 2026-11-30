@@ -304,3 +304,9 @@ key stays the tag, tooltip, copy and filter target. Checked: `scripts/mise run b
 `--setting-words` (new, gate case `setting-words`, pictures at 240/330/760 px in both themes), `--claude-code`,
 `--codex`, `--pi`, `--conformance`, and the merge lane in six shards (292 cases; `design` caught off-scale
 spacing, fixed). Not checked: the slow lane, Android and Browser builds, macOS.
+
+## 2026-11-30 — Tab menu item says Ungroup
+
+The tab menu's "Show on its own" is now "Ungroup" (`DockGroups.cs`, the check and `Docking/SPEC.md`). Checked: `scripts/mise run build`,
+`scripts/mise run format`, `--vertical-tabs` (exit 0; its "two tabs shown together" case uses the new label). Not checked: the full
+suite, macOS, Android, Browser, CI.
