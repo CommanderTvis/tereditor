@@ -118,7 +118,8 @@ internal static class ChangesReviewToolbarChecks
             foreach (var width in widths.Concat(widths.Reverse()))
             {
                 window.Width = width;
-                Settle(150);
+                Until(() => Math.Abs(pane.Bounds.Width - width) < .5 && !pane.OverflowPending);
+                window.UpdateLayout();
                 var level = pane.OverflowLevel;
                 if (!down.TryAdd(width, level)) Require(down[width] == level, $"At {width}px the toolbar must choose {down[width]} both ways, not {level}.");
                 else { Require(Array.IndexOf(order, level) >= last, $"Narrowing to {width}px must not bring back a group ({level})."); last = Array.IndexOf(order, level); }
@@ -229,6 +230,21 @@ internal static class ChangesReviewToolbarChecks
             var wheel = scroll.TranslatePoint(new Point(scroll.Bounds.Width / 2, scroll.Bounds.Height / 2), window)!.Value;
             for (var step = 0; step < 6; step++) { window.MouseWheel(wheel, new Vector(0, -4)); Settle(60); }
             Until(() => state.ActivePath != files[40].Path && Selected() == state.ActivePath);
+            // Down from the outline continues from the row that scrolling marked, not the one last clicked.
+            var marked = Array.FindIndex(files, file => file.Path == state.ActivePath);
+            Key(window, Avalonia.Input.Key.Down);
+            Landed(files[marked + 1].Path, "the file after the one scrolling marked");
+
+            // Scrolling the outline itself leaves it where it was put; it does not snap back to the selected row.
+            var rows = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var listPoint = list.TranslatePoint(new Point(list.Bounds.Width / 2, list.Bounds.Height / 2), window)!.Value;
+            var before = rows.Offset.Y;
+            for (var step = 0; step < 4; step++) { window.MouseWheel(listPoint, new Vector(0, -3)); Settle(60); }
+            Until(() => rows.Offset.Y > before + 100);
+            var moved = rows.Offset.Y;
+            Settle(600);
+            Require(Math.Abs(rows.Offset.Y - moved) < 1 && Selected() == files[marked + 1].Path,
+                "Wheeling the outline must keep its own position and leave the selection alone.");
 
             // Keyboard: Down in the outline shows the next file and keeps focus there; Enter moves focus to the file.
             Row(files[100].Path); Landed(files[100].Path, "a clicked file");

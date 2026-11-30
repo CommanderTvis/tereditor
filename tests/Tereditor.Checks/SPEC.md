@@ -477,7 +477,8 @@ tooltips; a width sweep from 1400 to 400 px and back where every shown control k
 without overlap, and the More level only grows as the row narrows and matches both ways; and an option toggled from
 the More menu. The outline part opens 300 files of uneven sizes and jumps by click to an unrealized file, a collapsed
 large file, the last file and back up, each landing at the top (or the end) after the cards around it load; then wheel
-scrolling moves the selection, Down and Enter work from the keyboard, viewed marks and the remembered toggle, One file
+scrolling moves the selection and Down continues from it, the outline's own scrolling stays put, Down and Enter
+work from the keyboard, viewed marks and the remembered toggle, One file
 mode, and the narrow drawer. The mode alone also saves renders of 60 files (wide, wide One file, 900 px, 560 px and the
 560 px drawer, dark and light) as `RENDER` paths; `--review-toolbar <label>` saves only the renders.
 `--diff-virtualization` covers the expensive-diff thresholds (2000 changed lines inclusive, one-sided
