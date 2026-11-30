@@ -114,9 +114,9 @@ app, the container.
 
 Settings › Host names pairing's own listener and its address, and Stop listening stops it with the shared one
 ([spec](src/Tereditor.Plugins.Tailscale/SPEC.md)). Pairing sets up no Tailscale forwarding. The header's Listening
-mark shows for it too. Checked on macOS: build, `--tailscale`, `--serving`, format, all before the mark change,
-which is not built yet. Not verified: the running app, a real phone and tailnet. Whether the second listener should
-exist is still open.
+mark shows for it too. Checked on macOS: build, `--tailscale`, `--serving`, format, all before the mark change.
+The mark change was checked on Linux x64: `--serving` passes, and fails with the mark's `HostSync.cs` change reverted.
+Not verified: the running app, a real phone and tailnet. Whether the second listener should exist is still open.
 
 ## 2026-11-29 — Avalonia nightly from the nightly feed
 
@@ -265,7 +265,8 @@ passed alone. Not verified: macOS, Windows, CI, compact and Android dialogs, the
 
 tereditor starts the Context CLI, and its sign-in command, with `JBCONTEXT_AUTO_UPDATE=false` unless the host
 environment already sets it; the watch daemon is untouched. Static analysis of the pinned binary settled the accepted
-values, and showed that the daemon can still hand over to another installed version. Not verified: any behavior of the
+values, and showed that the daemon can still hand over to another installed version. Checked on Linux x64: `--context`
+and `--context-ui` pass with a fake CLI; `--context` fails with the switch removed. Not verified: any behavior of the
 real CLI, which was never run. Details in the [Air Context spec](src/Tereditor.Plugins.AirContext/SPEC.md).
 
 ## 2026-11-29 — One layout, no presets, no reset
@@ -273,4 +274,16 @@ real CLI, which was never run. Details in the [Air Context spec](src/Tereditor.P
 Layout presets (built-in and custom, their host state and wire field) and Reset frame (Settings and View menu) are
 gone. A new window starts with one right pane holding Files, Specs and Review
 ([spec](src/Tereditor.UI/Docking/SPEC.md#default-layout)); docking checks start from `DockFrames.TwoRightPanes`. The
-rpc-codec and persisted-json golden files were edited by hand. Not verified yet: build, format and every check.
+rpc-codec and persisted-json golden files were edited by hand; old profile and state inputs still carry presets and
+load. Protocol 28 marks it, and `--state` fails if a feature version exceeds the protocol version. Checked on Linux
+x64: build, format, the layout, state and wire modes, a headless render of the default window, and `--sync` failing
+with Files moved off the first tab. Not verified: macOS, Windows, Android, the running app.
+
+## 2026-11-30 — Settings batch checked on Linux x64
+
+The batch from the Listening mark to protocol 28 was verified in a Linux x64 container: Release build, format, the brief's
+modes, and each batch check failing with its fix reverted. Number box corners were compared before and after. Fixed
+checks that depended on the machine: Git before 2.48, root's `.bashrc` and `#` prompt; the replay setting check
+now runs on Linux. Still failing here and at the base (root or no IPv6 in the container): `owned-processes`, `tailscale`,
+`language-editor`, `language-services`, `BranchGraphChecks-RunUi`, `codex-terminals`, `codex-ui`, and the browser
+terminal colors step. Not verified: macOS, Windows, Android (the SDK license step), the running app.
