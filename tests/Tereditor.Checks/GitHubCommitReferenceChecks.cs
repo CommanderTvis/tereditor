@@ -114,6 +114,7 @@ internal static partial class GitHubBrowserChecks
         Require(pills.Select(p => ((TextBlock)p.Child!).Text).SequenceEqual(["Verified", "Verified", "Unverified"]), "A pill shows only where GitHub gave a verdict");
         Require(ReferenceEquals(pills[0].BorderBrush, Ui.Success) && ReferenceEquals(((TextBlock)pills[0].Child!).Foreground, Ui.Success) && ReferenceEquals(pills[2].BorderBrush, Ui.Warning), "Verified is outlined in the success color, Unverified in the warning color");
         Require(buttons.Count == 3, "Only a commit with a message body has the button");
+        Require(buttons.All(b => GlyphInk(b.Content) is { Width: > 0 } ink && ink.Width > ink.Height * 2), "The button shows GitHub's horizontal dots, not a vertical menu glyph: " + GlyphInk(buttons[0].Content));
         Require(hashes.Select(h => In(h).X).Distinct().Count() == 1 && pills.Select(p => In(p).Right).Distinct().Count() == 1, "The pills and the ids line up in columns");
         Require(Math.Abs(In(buttons[0]).X - In(subjects[0]).Right - 8) <= 1, "The button follows a short subject at once");
         Require(In(subjects[1]).Y > In(subjects[0]).Y && In(subjects[1]).Y - In(subjects[0]).Y <= 30, "Rows are compact");
@@ -171,6 +172,12 @@ internal static partial class GitHubBrowserChecks
         CommitReferenceRenders(context, detail);
         Console.WriteLine("PASS GitHub commit references group by person, show verdicts and messages, open commits and survive a narrow tab");
     }
+
+    /// <summary>The bounds of the ink of a kit icon: its mask's paths, without the transparent 24 px frame.</summary>
+    private static Rect GlyphInk(object? icon) =>
+        icon is Border { OpacityMask: DrawingBrush { Drawing: DrawingGroup group } }
+            ? group.Children.OfType<GeometryDrawing>().Where(d => !ReferenceEquals(d.Brush, Brushes.Transparent)).Select(d => d.Geometry!.Bounds).Aggregate(default(Rect), (all, r) => all == default ? r : all.Union(r))
+            : default;
 
     /// <summary>Pictures of the entries in both themes, wide and narrow, to compare with github.com (kept with TEREDITOR_CHECKS_KEEP=1).</summary>
     private static void CommitReferenceRenders(IPluginUIContext context, GitHubDetail detail)

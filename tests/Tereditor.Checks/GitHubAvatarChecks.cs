@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Tereditor.Plugins.GitHub;
 using Tereditor.Plugins.GitHub.Host;
 using Tereditor.Plugins.GitHub.UI;
+using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Checks;
 
@@ -226,7 +227,8 @@ internal static partial class GitHubBrowserChecks
         GitHubEvent Event(string kind, string who) => new(kind, who, at, "Text", "abc", "d73a4a") { AvatarUrl = Face(who) };
         var review = new GitHubEvent("review", "rev", at, "Fix", "approved", "", [new("b.txt", "Rename")]) { AvatarUrl = Face("rev") };
         tab.RenderDetail(new(false, "r", "o/r", GitHubTab.Pulls, 7, "Add b", "open", false, "ann", at, "https://github.com/o/r/pull/7", "Body", [], [], null,
-            [Event("comment", "com"), review, Event("commit", "dev"), Event("labeled", "lab"), Event("closed", "ghost")], false, null) { AuthorAvatarUrl = Face("ann") });
+            [Event("comment", "com"), review, Event("commit", "dev"), Event("labeled", "lab"), Event("closed", "ghost")], false, null)
+        { AuthorAvatarUrl = Face("ann") });
         window = Show(Scroller(tab));
         foreach (var (login, count) in new[] { ("ann", 1), ("com", 1), ("rev", 2), ("dev", 1), ("lab", 1), ("ghost", 1) })
             Require(Circles(window, login) == count, $"The conversation shows {login} {count} time(s): {Circles(window, login)}");
@@ -278,6 +280,46 @@ internal static partial class GitHubBrowserChecks
         foreach (var login in new[] { "ann", "com", "dis", "me", "act", "trig", "con" })
             Require(SpinWait.SpinUntil(() => { lock (asked) return asked.Contains(Face(login)); }, TimeSpan.FromSeconds(10)), "The picture of " + login + " is asked of the host");
         GitHubAvatars.Reset();
+        AvatarRenders();
         Console.WriteLine("PASS GitHub avatars show everywhere a person is named, through one circle and the host");
+    }
+
+    /// <summary>Pictures of the Author menu and the comment box heading in both themes, to compare with github.com (kept with TEREDITOR_CHECKS_KEEP=1).</summary>
+    private static void AvatarRenders()
+    {
+        const string at = "2026-11-01T10:00:00Z";
+        static GitHubPerson Person(string login, string name = "") => new(login, "https://avatars.githubusercontent.com/in/" + login) { Name = name };
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "dark", "light" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                var list = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
+                static GitHubItem Item(int number, GitHubPerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
+                list.RenderList(new(false, "r", "o/r", [Item(1, Person("ann", "Ann (Annie) Lee")), Item(2, Person("dependabot"))], 2, 0, false));
+                var host = Show(Scroller(list));
+                // The flyout's own entries, moved into a panel so the picture shows them without opening a popup.
+                var flyout = (MenuFlyout)host.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "GitHubChipAuthor").Flyout!;
+                var entries = flyout.Items.Cast<MenuItem>().ToList();
+                flyout.Items.Clear();
+                host.Close();
+                var menu = new StackPanel { Width = 300 };
+                foreach (var entry in entries) menu.Children.Add(entry);
+                var composer = new GitHubComposer("render-" + theme, false, (_, _) => Task.FromResult(new GitHubPostResult(true, null)), (_, _) => { }, null);
+                composer.SetViewer(Person("me"), _ => Task.FromResult<byte[]?>(null));
+                var root = new StackPanel { Spacing = 16, Margin = new Thickness(16), Children = { new Border { Background = Ui.Elevated, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Child = menu }, composer } };
+                var window = Show(root, 520, 420);
+                window.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                window.Background = Ui.Terminal;
+                Frame(window);
+                using var frame = window.CaptureRenderedFrame();
+                var path = CheckRoot.Artifact("github-avatars", theme + ".png");
+                frame?.Save(path, PngBitmapEncoderOptions.Default);
+                Console.WriteLine("RENDER " + path);
+                window.Close();
+            }
+        }
+        finally { Ui.Apply(original); }
     }
 }

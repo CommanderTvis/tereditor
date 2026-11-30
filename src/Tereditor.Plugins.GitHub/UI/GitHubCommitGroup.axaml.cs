@@ -43,7 +43,7 @@ internal sealed partial class GitHubCommitGroup : Grid
         {
             var key = commit.Sha.Length > 0 ? commit.Sha : commit.Url;
             body = new TextBlock { Name = "GitHubCommitBody", Text = commit.Body, Classes = { "commit-mono", "commit-body" }, IsVisible = expanded.Contains(key) };
-            var more = new Button { Name = "GitHubCommitMore", Content = Ui.Icon(GitHubIcons.MoreHorizontal, Ui.Muted, 14), Classes = { "commit-more" } };
+            var more = new Button { Name = "GitHubCommitMore", Content = Ui.Icon(GitHubIcons.More, Ui.Muted, 14), Classes = { "commit-more" } };
             ToolTip.SetTip(more, "Show the rest of the commit message");
             AutomationProperties.SetName(more, "Show the rest of the commit message");
             more.Click += (_, _) =>
@@ -82,7 +82,7 @@ internal sealed partial class GitHubCommitGroup : Grid
     /// <summary>A muted monospace text of a row; it is a link when the commit has a github.com page.</summary>
     private static TextBlock Part(string text, string style, GitHubEvent commit, Action<GitHubEvent> open)
     {
-        // The colour is local: the hover link remembers it as the one to return to.
+        // The color is local: the hover link remembers it as the one to return to.
         var block = new TextBlock { Text = text, Foreground = Ui.Muted, Classes = { "commit-mono", style } };
         if (!commit.Url.StartsWith("https://github.com/", StringComparison.Ordinal)) return block;
         block.Tag = commit.Url;
