@@ -102,7 +102,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   The pane offers "Add AGENTS.md", "Add .omp/RULES.md" and "Add .omp/APPEND_SYSTEM.md" when missing; adding never
   overwrites an existing file. This model follows the docs, not omp's code.
 - Version and missing binary: the host runs `<command> --version` on a pool thread with a 10 s bound. The pane shows
-  `v<version>`, or "omp is not installed" with the reason and an "Install from omp.sh" button; the launcher reports
+  `v<version>`, or "omp is not installed" with the reason and an "Install from omp.sh ↗" link (`Ui.WebLink`); the launcher reports
   itself unavailable with the same hint. The managed omp reports its pinned version from disk and, while it is not downloaded, "omp is not downloaded yet"
   (or the download's progress or error) without the install link.
 - Agent detection: a 2.5 s process poll (shared with Codex, in

@@ -498,8 +498,8 @@ internal static class OmpChecks
             E2eWorkspace.Until(() => app.Workbench.PluginLoader!.Registry.LauncherList.Single(launcher => launcher.Id == OmpManifest.Id).Availability() is { Available: false, Reason: { } reason } && reason.Contains("not installed", StringComparison.Ordinal));
             Find<Button>(panel, "OmpRefresh").Single().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             E2eWorkspace.Until(() => Find<StackPanel>(panel, "OmpMissing").Single().IsVisible);
-            Require(Find<Button>(panel, "OmpInstall").Single().IsEffectivelyVisible && Find<TextBlock>(panel, "OmpMissingText").Single().Text!.Contains("not installed", StringComparison.Ordinal),
-                "the missing state offers the install link");
+            Require(Find<Button>(panel, "OmpInstall").Single() is { IsEffectivelyVisible: true } install && install.Classes.Contains("link") && Find<TextBlock>(panel, "OmpMissingText").Single().Text!.Contains("not installed", StringComparison.Ordinal),
+                "the missing state offers the install page as a link");
             // A chosen managed omp starts through the host's program under omp's home, never the configured command, and the page asks for a download first.
             Settings(new { command = fake, source = "managed", model = "@smol", approvalMode = "write", advisor = true });
             var managedProgram = Path.Combine(home, ".tereditor", "omp", "shim", "bin", "omp");

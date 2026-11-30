@@ -93,7 +93,11 @@ internal static class ProvidersUiChecks
             Require(Texts(Find<Border>(page, "ModelProviderDetail_anthropic").Single()).Any(text => text.Contains("does not allow a Claude subscription", StringComparison.Ordinal)), "Anthropic shows why a subscription sign-in is not offered");
             Require(Texts(page).Contains("No key yet") && Buttons(page).Contains("Add key") && !Buttons(page).Contains("Remove key") && Find<TextBlock>(page, "ModelProviderWorksWith").Single().Text!.StartsWith("Works with Claude Code", StringComparison.Ordinal), "an Anthropic pane with no key says so, offers Add key and names the agents it works with");
 
-            Require(Find<StackPanel>(page, "ModelProviderCredits").Single() is var credits && Texts(credits).Contains(ProviderCatalog.AnthropicCredits) && Buttons(credits).Contains("About API credits for subscribers"), "the Anthropic pane tells Max and Team subscribers where their API credits are");
+            Require(Find<StackPanel>(page, "ModelProviderCredits").Single() is var credits && Texts(credits).Contains(ProviderCatalog.AnthropicCredits) && Buttons(credits).Contains("About API credits for subscribers ↗"), "the Anthropic pane tells Max and Team subscribers where their API credits are");
+            // It only opens a web page, so it is a link, not a button: the link style with a hand cursor, keyboard reachable, right under the note.
+            var creditsLink = Find<Button>(page, "ModelProviderCreditsLink").Single();
+            Require(creditsLink.Classes.Contains("link") && creditsLink.BorderThickness == default && creditsLink.Cursor is not null && creditsLink.Focusable && creditsLink.IsTabStop
+                && credits.Children.IndexOf(creditsLink) == 1 && credits.Children[0] is TextBlock, "the credits address is a link right under the note, with a hand cursor, reachable from the keyboard");
 
             // Links: Website and Docs under the name, Get an API key beside Add key while there is no key, and a click opens exactly that https address.
             var opened = new List<Uri>();
@@ -108,6 +112,9 @@ internal static class ProvidersUiChecks
                 Press("ModelProviderLink_Website");
                 Press("ModelProviderLink_Get_an_API_key");
                 Press("ModelProviderLink_Docs");
+                Press("ModelProviderCreditsLink");
+                Require(opened[^1].AbsoluteUri == ProviderCatalog.AnthropicCreditsUrl, "the credits link opens the credits page the same way");
+                opened.RemoveAt(opened.Count - 1);
                 Require(opened.Select(uri => uri.AbsoluteUri).SequenceEqual(["https://claude.com/platform/api", "https://platform.claude.com/settings/keys", "https://platform.claude.com/docs/en/api/overview"]), "a click opens the catalog address: " + string.Join(", ", opened));
                 Require(ProvidersPage.LinksOf(new("x", "X", ProviderGroup.Other, []) { Links = new("http://insecure.example", "javascript:alert(1)", "https://ok.example/docs") }, true).Select(link => link.Url).SequenceEqual(["https://ok.example/docs"]), "a link that is not https is dropped");
             }

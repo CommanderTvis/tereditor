@@ -249,6 +249,7 @@ static Tereditor.Plugins.UI.Kit.Ui.Alpha(Avalonia.Media.Color color, int percent
 static Tereditor.Plugins.UI.Kit.Ui.Apply(Tereditor.Plugins.UI.Kit.ThemeManifest! theme) -> void
 static Tereditor.Plugins.UI.Kit.Ui.ApplyResources(Avalonia.Application! app) -> void
 static Tereditor.Plugins.UI.Kit.Ui.Button(string! label, System.Action! action, string? icon = null) -> Avalonia.Controls.Button!
+static Tereditor.Plugins.UI.Kit.Ui.WebLink(string! label, System.Action! open) -> Avalonia.Controls.Button!
 static Tereditor.Plugins.UI.Kit.Ui.Chip(Avalonia.Controls.Control! child, Avalonia.Thickness? padding = null) -> Avalonia.Controls.Border!
 static Tereditor.Plugins.UI.Kit.Ui.FontSize.get -> double
 static Tereditor.Plugins.UI.Kit.Ui.FontSize.set -> void

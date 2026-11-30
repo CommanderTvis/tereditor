@@ -257,6 +257,18 @@ public static partial class Ui
         return row;
     }
 
+    /// <summary>
+    /// A control that only opens a web page: the link style (accent text, no border, a hand cursor) with ↗ after the label.
+    /// It stays a focusable button, so Tab reaches it and Enter or Space opens it. Anything that acts in the app is a <see cref="Button(string, Action, string?)"/>.
+    /// </summary>
+    public static Button WebLink(string label, Action open)
+    {
+        var link = new Button { Content = label + " ↗", HorizontalAlignment = HorizontalAlignment.Left };
+        link.Classes.Add("link");
+        link.Click += (_, _) => open();
+        return link;
+    }
+
     public static Button Button(string label, Action action, string? icon = null)
     {
         var button = new Button

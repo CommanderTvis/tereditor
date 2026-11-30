@@ -333,15 +333,16 @@ internal sealed class ProvidersPage : StackPanel
         return list;
     }
 
-    // Where a subscriber gets API credit: a plain note and a link that opens in the system browser.
+    // Where a subscriber gets API credit: a plain note with a link right under it that opens in the system browser.
     private static Control Credits(string note, string url, string label)
     {
         var text = Ui.Text(note, Ui.Muted, 12);
         text.TextWrapping = TextWrapping.Wrap;
-        var link = Ui.Button(label, () => { });
-        link.Click += (_, _) => OpenLink(link, new Uri(url));
-        link.HorizontalAlignment = HorizontalAlignment.Left;
-        return new StackPanel { Name = "ModelProviderCredits", Spacing = 4, Children = { text, link } };
+        Button link = null!;
+        link = Ui.WebLink(label, () => OpenLink(link, new Uri(url)));
+        link.Name = "ModelProviderCreditsLink";
+        ToolTip.SetTip(link, url);
+        return new StackPanel { Name = "ModelProviderCredits", Children = { text, link } };
     }
 
     private static readonly string[] CustomKinds = [ModelApiKinds.AnthropicMessages, ModelApiKinds.OpenAiResponses, ModelApiKinds.OpenAiChat, ModelApiKinds.GoogleGenerative];

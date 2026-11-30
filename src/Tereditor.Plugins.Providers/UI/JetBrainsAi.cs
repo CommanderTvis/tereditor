@@ -56,11 +56,11 @@ internal static partial class JetBrainsAi
         warning.TextWrapping = TextWrapping.Wrap;
         notice.Children.Add(warning);
         notice.Children.Add(Step("Uses your JetBrains AI license through Central's sign-in, with Claude's models. A hosted page cannot sign in to JetBrains itself, so you run one command on your computer and paste its token; it lasts an hour."));
-        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Left };
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (label, url) in new[] { ("Central CLI quickstart", CentralDocs), ("Your licenses", Licences) })
         {
-            var link = Ui.Button(label, () => { });
-            link.Click += (_, _) => TopLevel.GetTopLevel(link)?.Launcher.LaunchUriAsync(new Uri(url));
+            Button link = null!;
+            link = Ui.WebLink(label, () => TopLevel.GetTopLevel(link)?.Launcher.LaunchUriAsync(new Uri(url)));
             links.Children.Add(link);
         }
         notice.Children.Add(links);

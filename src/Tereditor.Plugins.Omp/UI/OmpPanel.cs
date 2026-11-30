@@ -56,7 +56,7 @@ internal sealed class OmpPanel : AgentConfigPane
         signInResult = frame.FindControl<TextBlock>("OmpSignInResult")!;
         rows = frame.FindControl<StackPanel>("OmpContextRows")!;
         offers = frame.FindControl<WrapPanel>("OmpOffers")!;
-        var link = Ui.Button("Install from omp.sh", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(OmpLaunch.InstallUrl)));
+        var link = Ui.WebLink("Install from omp.sh", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(OmpLaunch.InstallUrl)));
         link.Name = "OmpInstall";
         install.Content = link;
         importSignIn.Click += (_, _) => _ = ImportSignInAsync();
