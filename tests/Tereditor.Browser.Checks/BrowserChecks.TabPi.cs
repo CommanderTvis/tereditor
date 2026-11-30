@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices.JavaScript;
-using System.Text.Json;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Chat;
@@ -32,16 +31,16 @@ internal static partial class BrowserChecks
     [JSExport]
     public static async Task PiSay(string chatId, string text)
     {
-        await Call("pi", "chatOpen", new ChatOpenParams(TabHost.ProjectRoot, chatId));
+        // A chat starts its Pi after chatOpen answers; the composer waits for that too, so the check sends once it has started.
+        for (var attempt = 0; ; attempt++)
+        {
+            var header = Tereditor.Plugins.Api.PluginJson.Convert<ChatHeader>(await Call("pi", "chatOpen", new ChatOpenParams(TabHost.ProjectRoot, chatId)));
+            if (header.Status == ChatStatus.Failed) throw new InvalidOperationException("The tab's Pi did not start: " + header.Error);
+            if (header.Status != ChatStatus.Starting) break;
+            if (attempt == 300) throw new TimeoutException("The tab's Pi is still starting.");
+            await Task.Delay(100);
+        }
         await Call("pi", "chatSend", new ChatSendParams(TabHost.ProjectRoot, chatId, text));
-    }
-
-    /// <summary>Everything the chat has shown, each push with its own fields.</summary>
-    [JSExport]
-    public static async Task<string> PiChatText(string chatId)
-    {
-        var pushes = (IEnumerable<ChatPush>)PluginJsonConvert(await Call("pi", "chatSnapshot", new ChatKey(TabHost.ProjectRoot, chatId)));
-        return string.Join("\n", pushes.Select(push => JsonSerializer.Serialize(push, push.GetType())));
     }
 
     [JSExport]
@@ -52,6 +51,4 @@ internal static partial class BrowserChecks
 
     [JSExport]
     public static async Task SaveTabDisk() => await TabGit.SaveAsync();
-
-    private static IReadOnlyList<ChatPush> PluginJsonConvert(object? value) => Tereditor.Plugins.Api.PluginJson.Convert<IReadOnlyList<ChatPush>>(value);
 }

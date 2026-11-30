@@ -73,8 +73,8 @@ try {
 
   const home = await page.evaluate(() => check.TabHome());
   const keyFile = `${home}/.tereditor/providers/keys/anthropic`;
-  const chat = (id, text) => page.evaluate(([id, text]) => check.PiSay(id, text), [id, text]);
-  const shown = id => page.evaluate(id => check.PiChatText(id), id);
+  // Sends a message; a refused prompt comes back as the send's error, which this returns (null when Pi took it).
+  const chat = (id, text) => page.evaluate(([id, text]) => check.PiSay(id, text), [id, text]).then(() => null, error => error.message);
   const toAnthropic = () => outside.filter(request => new URL(request.url).host === 'api.anthropic.com');
   const stored = () => page.evaluate(() => new Promise((resolve, reject) => {
     const open = indexedDB.open('tereditor-tabhost', 1);
@@ -93,15 +93,14 @@ try {
   const holding = async secret => (await stored()).filter(([, text]) => text.includes(secret)).map(([file]) => file);
 
   // A chat with no key sends nothing and says what to do.
-  await chat('keys-1', 'hello');
-  await until(() => shown('keys-1'), text => text.includes('Add an API key in Settings'), 'A chat with no key did not say so');
+  assert.match(await chat('keys-1', 'hello') ?? '', /No model is available\. Add an API key in Settings/, 'A chat with no key did not say so.');
   assert.equal(toAnthropic().length, 0);
   console.log('PASS with no saved key the tab\'s Pi sends nothing and says so');
 
   // A key saved in Settings reaches the provider from an open chat, as the key and nowhere else in the request.
   await page.evaluate(([id, key]) => check.SaveModelKey(id, key), ['anthropic', KEY]);
   assert(await page.evaluate(file => check.TabFileExists(file), keyFile), `The key store has no ${keyFile}.`);
-  await chat('keys-1', 'hello again');
+  assert.equal(await chat('keys-1', 'hello again'), null);
   const sent = await until(toAnthropic, requests => requests.some(request => request.url.includes('/v1/messages')), 'The saved key never reached the provider');
   assert(sent.every(request => request.headers.includes(KEY) && !request.url.includes(KEY) && !request.body.includes(KEY)), 'The key travelled outside its header.');
   console.log(`PASS a key saved in Model providers reaches its provider (${sent.length} requests, the key only in a header)`);
@@ -113,7 +112,7 @@ try {
   await page.evaluate(([id, key]) => check.SaveModelKey(id, key), ['openai', OTHER]);
   await page.evaluate(() => check.SetModelSource('pi', 'openai'));
   const before = outside.length;
-  await chat('keys-2', 'hello');
+  assert.equal(await chat('keys-2', 'hello'), null);
   const chosen = await until(() => outside.slice(before), requests => requests.some(request => new URL(request.url).host === 'api.openai.com'), 'A chosen model source was not used');
   assert(!chosen.some(request => request.headers.includes(KEY) || new URL(request.url).host === 'api.anthropic.com'), 'A key outside the model source was sent.');
   await page.evaluate(() => check.SetModelSource('pi', null));
@@ -124,8 +123,7 @@ try {
   await page.evaluate(id => check.RemoveModelKey(id), 'anthropic');
   assert(!(await page.evaluate(file => check.TabFileExists(file), keyFile)), 'The removed key is still on the tab\'s disk.');
   const after = toAnthropic().length;
-  await chat('keys-1', 'one more');
-  await until(() => shown('keys-1'), text => text.includes('The key for this model was removed') || text.split('Add an API key in Settings').length > 2, 'A chat whose key was removed did not say so');
+  assert.match(await chat('keys-1', 'one more') ?? '', /The key for this model was removed|No model is available/, 'A chat whose key was removed did not say so.');
   assert.equal(toAnthropic().length, after, 'A removed key was used.');
   await page.evaluate(() => check.SaveTabDisk());
   assert.deepEqual(await holding(KEY), [], 'The removed key is still in the browser\'s storage.');

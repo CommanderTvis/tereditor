@@ -137,7 +137,7 @@ Claude models are asked for no feature that needs one. Pi's packages ship no lic
 carries it.
 
 Keys. The tab's host, Model providers and Pi all run in this page, and a key saved in Settings stays on the tab's disk
-(`~/.tereditor/providers/keys/<id>`; `~` is `/home/web_user`, under `/home`, so the tab disk keeps it in the page's
+(`~/.tereditor/providers/keys/<id>`; the runtime's home is under `/home`, so the tab disk keeps it in the page's
 IndexedDB database `tereditor-tabhost`, as the Playground guide says). That is the only copy, and nothing outside this
 page ever receives the key: the page's origin keeps other sites from reading it, and the browser's own storage is the
 only protection beyond that, as for the files and Git history. Model providers' launch contribution names the store and
