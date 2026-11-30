@@ -53,7 +53,9 @@ internal sealed class ReviewPanel : StackPanel
         Refresh();
     }
 
+#pragma warning disable TDT001 // The panel starts a refresh; nothing awaits it, and it handles its own failures.
     private async void Refresh()
+#pragma warning restore TDT001
     {
         var current = ++generation;
         var target = workspace;

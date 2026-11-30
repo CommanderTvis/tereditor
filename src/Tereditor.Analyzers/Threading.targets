@@ -1,0 +1,24 @@
+<Project>
+  <!--
+    The threading gates (SPEC.md): every project under src/ gets them in every build that compiles it (solution, Android,
+    Browser, publish, the Mono second compile). Tests, scripts and benchmarks do not: they are console programs that
+    block on purpose. The analyzer project cannot analyze itself.
+  -->
+  <PropertyGroup>
+    <TereditorThreadingGates Condition="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)../../', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/')) and '$(MSBuildProjectName)' != 'Tereditor.Analyzers'">true</TereditorThreadingGates>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TereditorThreadingGates)' == 'true'">
+    <!-- CA2008 comes with the SDK's analyzers, which a netstandard component does not turn on by itself. -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(TereditorThreadingGates)' == 'true'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Tereditor.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" IncludeAssets="runtime; build; native; contentfiles; analyzers" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.Threading.txt" />
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)Threading.globalconfig" />
+  </ItemGroup>
+  <Target Name="RequireThreadingGates" BeforeTargets="CoreCompile" Condition="'$(TereditorThreadingGates)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(RunAnalyzers)' == 'false' or '$(RunAnalyzersDuringBuild)' == 'false'"
+           Text="$(MSBuildProjectName) must run its analyzers: they are the threading gates (src/Tereditor.Analyzers/SPEC.md)." />
+  </Target>
+</Project>

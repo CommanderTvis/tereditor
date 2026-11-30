@@ -62,7 +62,9 @@ internal static partial class ResourceCards
             var status = Ui.Text("", Ui.Muted, 12);
             status.IsVisible = false;
             Button? save = null;
+#pragma warning disable TDT001 // The Save a copy button; nothing awaits it, so a failure reaches the UI error guard.
             save = Ui.Button("Save a copy…", async () =>
+#pragma warning restore TDT001
             {
                 try
                 {

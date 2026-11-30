@@ -29,11 +29,15 @@ internal sealed class ClaudeGlyph(IPluginUIContext context)
     {
         var host = new ContentControl { Name = "ClaudeGlyph", Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
         var pending = Svg();
+#pragma warning disable RS0030 // Read only after IsCompletedSuccessfully.
         if (pending.IsCompletedSuccessfully) host.Content = Draw(pending.Result, size, color);
+#pragma warning restore RS0030
         else
         {
             host.Content = Ui.Icon("robot", color ?? Ui.Muted, size);
-            _ = pending.ContinueWith(task => Dispatcher.UIThread.Post(() => host.Content = Draw(task.Result, size, color)), TaskContinuationOptions.OnlyOnRanToCompletion);
+#pragma warning disable RS0030 // The antecedent ran to completion (OnlyOnRanToCompletion).
+            _ = pending.ContinueWith(task => Dispatcher.UIThread.Post(() => host.Content = Draw(task.Result, size, color)), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+#pragma warning restore RS0030
         }
         return host;
     }

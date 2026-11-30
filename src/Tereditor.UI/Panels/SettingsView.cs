@@ -368,7 +368,9 @@ public sealed partial class SettingsView : UserControl
     }
 
     /// <summary>Sends shared changes to the host; the view updates when the resulting snapshot arrives.</summary>
+#pragma warning disable TDT001 // A settings control saves to the host; nothing awaits it, and it handles its own failures.
     private async void Share(params HostStateChange[] changes)
+#pragma warning restore TDT001
     {
         try { await Task.Run(() => state.ChangeAsync(changes)); error.IsVisible = false; }
         catch (OperationCanceledException) { }
@@ -383,7 +385,9 @@ public sealed partial class SettingsView : UserControl
     // overwrite the first, so the theme controls are really disabled until the request settles.
     private bool themeChanging;
 
+#pragma warning disable TDT001 // A theme control saves to the host; nothing awaits it, and it handles its own failures.
     private async void ShareTheme(params HostStateChange[] changes)
+#pragma warning restore TDT001
     {
         if (themeChanging) return;
         themeChanging = true; GateThemeControls();
@@ -838,7 +842,9 @@ public sealed partial class SettingsView : UserControl
         refreshers.Add(Show);
         // Listing the installed fonts loads each face, so it runs off the UI thread; the list fills in when ready.
         ListFonts();
+#pragma warning disable TDT001 // The page lists fonts; nothing awaits it, and it handles its own failures.
         async void ListFonts()
+#pragma warning restore TDT001
         {
             try { families = [.. await Task.Run(Tereditor.Plugins.UI.Kit.Editor.EditorFonts.Monospace)]; Show(); }
             catch (Exception failure) when (failure is not OutOfMemoryException) { Console.Error.WriteLine("Font list failed: " + failure.Message); }

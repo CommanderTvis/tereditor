@@ -143,7 +143,9 @@ internal static class ChildProcess
                     drainUntil = clock.Elapsed + DrainGrace;
                 }
                 if (exited && clock.Elapsed >= drainUntil) break;
+#pragma warning disable RS0030 // The synchronous child process loop: both pipes are closed, so it only waits for the exit.
                 if (open == 0) { Thread.Sleep(1); continue; }
+#pragma warning restore RS0030
                 var limit = exited ? drainUntil - clock.Elapsed : timedOut || cancelled ? TimeSpan.FromMilliseconds(5) : budget - clock.Elapsed;
                 var ready = Posix.Poll(fds, 2, (int)Math.Clamp(limit.TotalMilliseconds, 1, 20));
                 if (ready <= 0) continue;
@@ -268,7 +270,7 @@ internal static class ChildProcess
         }
         try { await Task.WhenAll(copied, error).WaitAsync(DrainGrace, CancellationToken.None); }
         catch (Exception failure) when (failure is TimeoutException or IOException or ObjectDisposedException) { }
-        var text = error.IsCompletedSuccessfully ? error.Result : "";
+        var text = error.IsCompletedSuccessfully ? await error : "";
         ct.ThrowIfCancellationRequested();
         if (expired) throw new ExpiredException(file, clock.Elapsed, text);
         return new(process.ExitCode, output.ToArray(), text);

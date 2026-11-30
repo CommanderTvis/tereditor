@@ -25,7 +25,9 @@ public static class AcpMcpBridge
         using var input = Console.OpenStandardInput();
         using var output = Console.OpenStandardOutput();
         using var client = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
+#pragma warning disable RS0030 // Process entry point: there is no dispatcher and no caller that could await.
         RelayAsync(input, output, uri, client).GetAwaiter().GetResult();
+#pragma warning restore RS0030
         return 0;
     }
 

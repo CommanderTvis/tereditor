@@ -28,7 +28,9 @@ internal static class RunnerPlatform
         using var stop = new CancellationTokenSource();
         _ = running.ContinueWith(_ => stop.Cancel(), TaskScheduler.Default);
         Dispatcher.UIThread.MainLoop(stop.Token);
+#pragma warning disable RS0030 // The main loop stops only after this task ends, so this reads its outcome without waiting.
         return running.GetAwaiter().GetResult();
+#pragma warning restore RS0030
     }
 
     /// <summary>Applies a client's kit theme (the JSON <c>RemoteSurface</c> writes) to the whole process, unless it is the one applied.</summary>

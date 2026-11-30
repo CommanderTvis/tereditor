@@ -170,7 +170,9 @@ internal sealed class UiErrorGuard
     internal void Flush()
     {
         var deadline = Environment.TickCount64 + 5000;
+#pragma warning disable RS0030 // Flush is the synchronous wait of checks, bounded at 5 s.
         while (Volatile.Read(ref written) < Volatile.Read(ref enqueued) && Environment.TickCount64 < deadline) Thread.Sleep(5);
+#pragma warning restore RS0030
     }
 
     private void Crash(Exception? error, string text)
@@ -198,7 +200,9 @@ internal sealed class UiErrorGuard
     private void Drain()
     {
         var reader = queue.Reader;
+#pragma warning disable RS0030 // The writer's own thread: blocking it is its purpose.
         while (reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
+#pragma warning restore RS0030
         {
             var count = 0;
             try

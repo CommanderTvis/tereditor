@@ -66,7 +66,9 @@ public static class TerminalRelay
         Connection connection;
         try { connection = JsonSerializer.Deserialize(File.ReadAllBytes(path), AppJson.Default.Connection) ?? throw new InvalidDataException(); }
         finally { File.Delete(path); }
+#pragma warning disable RS0030 // Process entry point: there is no dispatcher and no caller that could await.
         return RunAsync(connection, output).GetAwaiter().GetResult();
+#pragma warning restore RS0030
     }
 
     private static async Task<int> RunAsync(Connection connection, FileStream output)
@@ -153,7 +155,9 @@ public static class TerminalRelay
         try
         {
             int count;
+#pragma warning disable RS0030 // The relay's own input thread: blocking it holds back standard input until the host takes it.
             while ((count = input.Read(buffer)) > 0) session.WriteAsync(buffer.AsMemory(0, count).ToArray()).AsTask().GetAwaiter().GetResult();
+#pragma warning restore RS0030
         }
         catch (Exception error) when (error is IOException or ObjectDisposedException) { }
     }

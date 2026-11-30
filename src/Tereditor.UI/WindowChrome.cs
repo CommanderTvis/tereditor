@@ -38,7 +38,9 @@ public sealed partial class WorkbenchWindow
     }
 
     /// <summary>The header covers the native strip, so the window reads the preference itself, afresh on each double-click.</summary>
+#pragma warning disable TDT001 // A title bar double click; nothing awaits it, so a failure reaches the UI error guard.
     private async void TitleBarDoubleClicked()
+#pragma warning restore TDT001
     {
         if (!OperatingSystem.IsMacOS() || TryGetPlatformHandle() is not { Handle: not 0 }) { TitleBarDoubleClick(null); return; }
         if (titleBarPending) return;

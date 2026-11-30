@@ -25,7 +25,9 @@ public sealed class BlueprintUI : PluginUIModule
         {
             foreach (var workspace in context.Host().Terminals.Keys) store.RefreshGraph(workspace);
         });
+#pragma warning disable TDT001 // A command opens the author; nothing awaits it, and it handles its own failures.
         async void Open(string workspace)
+#pragma warning restore TDT001
         {
             try { await opener.Open(workspace); }
             catch (Exception error) { context.Notify(PluginNotificationKind.Error, "Could not open Blueprint author", error.Message); }
@@ -48,7 +50,9 @@ public sealed class BlueprintUI : PluginUIModule
         })
         { Matches = path => path == BlueprintContract.File, Open = (workspace, _) => { Open(workspace); return true; } });
 
+#pragma warning disable TDT001 // A button opens the start dialog; nothing awaits it, so a failure reaches the UI error guard.
         async void Start(Control trigger, string project)
+#pragma warning restore TDT001
         {
             if (TopLevel.GetTopLevel(trigger) is not Window owner) return;
             var dialog = DialogWindow.Create("Draft a blueprint", 560);

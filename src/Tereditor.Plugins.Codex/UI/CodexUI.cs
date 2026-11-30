@@ -101,7 +101,9 @@ public sealed class CodexUI : PluginUIModule
 
         // The host looks for the configured command on its PATH; until it answers, and when it cannot decide, the launcher stays available.
         AgentInstall? install = null;
+#pragma warning disable TDT001 // A settings event probes the install; nothing awaits it, and it handles its own failures.
         async void Probe()
+#pragma warning restore TDT001
         {
             try
             {

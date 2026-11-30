@@ -25,7 +25,9 @@ internal sealed class BlueprintStore(IPluginUIContext context) : IDisposable
         RefreshGraph(workspace);
     }
 
+#pragma warning disable TDT001 // A change event refreshes the graph; nothing awaits it, and it handles its own failures.
     public async void RefreshGraph(string workspace)
+#pragma warning restore TDT001
     {
         if (disposed || !Known(workspace)) return;
         var revision = context.Host().WorkspaceRevisions.GetValueOrDefault(workspace);

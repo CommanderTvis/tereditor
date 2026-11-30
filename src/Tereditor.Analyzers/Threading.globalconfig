@@ -1,0 +1,9 @@
+# The threading gates' severities (SPEC.md). TDT003 fails a build that lowers one anywhere else.
+is_global = true
+
+# Blocking waits (BannedSymbols.Threading.txt).
+dotnet_diagnostic.RS0030.severity = error
+# ContinueWith and TaskFactory.StartNew name their TaskScheduler.
+dotnet_diagnostic.CA2008.severity = error
+# async void only with an event handler's signature.
+dotnet_diagnostic.TDT001.severity = error

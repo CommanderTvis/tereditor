@@ -8,7 +8,9 @@ public static class HostMain
 {
     public static int Run()
     {
+#pragma warning disable RS0030 // Process entry point: there is no dispatcher and no caller that could await.
         RunAsync().GetAwaiter().GetResult();
+#pragma warning restore RS0030
         return 0;
     }
 

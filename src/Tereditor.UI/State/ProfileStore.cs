@@ -339,7 +339,9 @@ public sealed class ProfileStore
     {
         Task? running;
         lock (writeGate) running = writer;
+#pragma warning disable RS0030 // Flush is the synchronous wait for the writer at shutdown and in checks, never on the dispatcher.
         running?.Wait();
+#pragma warning restore RS0030
     }
 
     private void WritePending()

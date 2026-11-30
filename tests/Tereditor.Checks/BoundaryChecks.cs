@@ -61,6 +61,8 @@ internal static class BoundaryChecks
         [Isolation] = [Wire, Api, ApiHost],
         [IsolationUi] = [Isolation, Api, ApiUi],
         [IsolationGenerator] = [],
+        // The threading analyzers every src project builds with (src/Tereditor.Analyzers/SPEC.md).
+        ["Tereditor.Analyzers"] = [],
         // The runner shares the API, the kit and the chat contract with the plugins it loads.
         [Runner] = [Isolation, IsolationUi, Api, ApiHost, ApiUi, Kit, Chat, ChatUi]
     };

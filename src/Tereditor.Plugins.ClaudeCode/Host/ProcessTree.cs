@@ -87,7 +87,9 @@ internal static partial class ProcessTree
             var output = process.StandardOutput.ReadToEndAsync();
             _ = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(10_000)) { process.Kill(true); return null; }
+#pragma warning disable RS0030 // Synchronous probe: the child exited within the wait above, and this drains its output.
             return process.ExitCode == 0 ? output.GetAwaiter().GetResult() : null;
+#pragma warning restore RS0030
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return null; }
     }

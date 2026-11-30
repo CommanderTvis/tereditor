@@ -57,7 +57,9 @@ internal sealed partial class ProcessSnapshot
             if (process is null) return null;
             var output = process.StandardOutput.ReadToEndAsync();
             if (!process.WaitForExit(5000)) { process.Kill(); return null; }
+#pragma warning disable RS0030 // Synchronous probe: the child exited within the wait above, and this drains its output.
             return process.ExitCode == 0 ? new(ParseRows(Living(output.GetAwaiter().GetResult()))) : null;
+#pragma warning restore RS0030
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return null; }
     }
@@ -102,7 +104,9 @@ internal sealed partial class ProcessSnapshot
             if (process is null) return null;
             var output = process.StandardOutput.ReadToEndAsync();
             if (!process.WaitForExit(5000)) { process.Kill(); return null; }
+#pragma warning disable RS0030 // Synchronous probe: the child exited within the wait above, and this drains its output.
             return process.ExitCode == 0 ? output.GetAwaiter().GetResult() : null;
+#pragma warning restore RS0030
         }
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return null; }
     }

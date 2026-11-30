@@ -87,7 +87,9 @@ public abstract class AgentConfigPane : DockPanel
     protected abstract void Forget();
 
     /// <summary>Opens a file of the shown workspace, and says so when that fails.</summary>
+#pragma warning disable TDT001 // A pane command that opens a file; nothing awaits it, and it handles its own failures.
     protected async void OpenFile(IPluginUIContext context, string path)
+#pragma warning restore TDT001
     {
         try
         {

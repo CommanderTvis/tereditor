@@ -357,7 +357,9 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         _ = context.Editors.OpenAsync(workspaceId, path, keyPath is null ? null : new EditorOpenOptions { KeyPath = keyPath }).AsTask()
             .ContinueWith(_ => { }, TaskScheduler.Default);
 
+#pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     private async void Edit(PendingEdit pending)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is not { } owner) return;
         await ReviewDialogs.EditAsync(context, owner, workspaceId, session?.TabKey, pending);
@@ -1077,7 +1079,9 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         return view;
     }
 
+#pragma warning disable TDT001 // A button opens the setting dialog; nothing awaits it, so a failure reaches the UI error guard.
     private async void Compose(string key, JsonElement? value, IReadOnlyList<string> knownKeys)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is not { } owner) return;
         var composed = await SettingValueDialog.ShowAsync(owner,
@@ -1214,12 +1218,16 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     bool IClaudeCapabilityHost.IsCollapsed(string key) => collapsedGroups.Contains(key);
     void IClaudeCapabilityHost.SetCollapsed(string key, bool collapsed) { if (collapsed) collapsedGroups.Add(key); else collapsedGroups.Remove(key); }
 
+#pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.Uninstall(PluginUninstallTarget target)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.UninstallAsync(context, owner, workspaceId, session?.TabKey, target);
     }
 
+#pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.Move(PluginMoveTarget target)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MoveAsync(context, owner, workspaceId, session?.TabKey, target);
     }
@@ -1235,28 +1243,38 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     IReadOnlyList<string> IClaudeCapabilityHost.SkillFolderFiles(string folder) =>
         snapshot?.Skills.FirstOrDefault(file => System.IO.Path.GetDirectoryName(file.Path) == folder)?.Files ?? [];
 
+#pragma warning disable TDT001 // A row action shows a file in the file manager; it handles its own failures.
     private async void Reveal(string path)
+#pragma warning restore TDT001
     {
         try { await context.RevealAsync(path); }
         catch (Exception failure) { context.Notify(PluginNotificationKind.Error, "Couldn't show it in the file manager", ClaudeParts.ErrorText(failure)); }
     }
 
+#pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     private async void DeleteEntry(ClaudeEntryKind kind, string path, string name)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.DeleteEntryAsync(context, owner, workspaceId, session?.TabKey, kind, path, name);
     }
 
+#pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.MoveSkill(SkillMoveTarget target)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MoveSkillAsync(context, owner, workspaceId, session?.TabKey, target);
     }
 
+#pragma warning disable TDT001 // A button opens a review dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.Marketplace(ClaudeMarketplaceAction action)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is { } owner) await ReviewDialogs.MarketplaceAsync(context, owner, workspaceId, session?.TabKey, action);
     }
 
+#pragma warning disable TDT001 // A button opens a compose dialog; nothing awaits it, so a failure reaches the UI error guard.
     async void IClaudeCapabilityHost.Add(string kind)
+#pragma warning restore TDT001
     {
         if (ClaudeParts.Owner(this) is not { } owner) return;
         var pending = kind switch

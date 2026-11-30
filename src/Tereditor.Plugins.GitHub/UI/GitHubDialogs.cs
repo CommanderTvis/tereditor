@@ -94,7 +94,9 @@ internal static class GitHubDialogs
             accept.IsEnabled = !busy && !string.IsNullOrWhiteSpace(title.Text);
             ((TextBlock)accept.Content!).Text = busy ? "Pushing…" : action;
         }
+#pragma warning disable TDT001 // The dialog submit button; nothing awaits it, so a failure reaches the UI error guard.
         accept = Primary(Ui.Button(action, async () =>
+#pragma warning restore TDT001
         {
             busy = true; Sync();
             bool close;

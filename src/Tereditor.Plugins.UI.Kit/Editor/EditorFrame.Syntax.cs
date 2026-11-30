@@ -59,7 +59,9 @@ public sealed partial class EditorFrame
     private void SyntaxChanged(object? sender, EventArgs e) { syntaxStyles = null; RequestSyntax(); }
     private void GrammarChanged() { syntaxStyles = null; RequestSyntax(); }
 
+#pragma warning disable TDT001 // An editor change starts highlighting; nothing awaits it, so a failure reaches the UI error guard.
     private async void RequestSyntax()
+#pragma warning restore TDT001
     {
         syntaxCancellation?.Cancel();
         if (!syntaxAttached || syntaxDisposed || syntaxPath is null) return;

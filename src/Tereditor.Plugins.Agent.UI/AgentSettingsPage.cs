@@ -177,7 +177,9 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
     }
 
     /// <summary>Saves a change to the settings, and says so when that fails.</summary>
+#pragma warning disable TDT001 // A settings control saves; nothing awaits it, and it handles its own failures.
     protected async void Save(Func<TSettings, TSettings> change)
+#pragma warning restore TDT001
     {
         try { await context.UpdateSettingsAsync(change(context.Settings<TSettings>())); }
         catch (Exception) { context.Notify(PluginNotificationKind.Error, $"Couldn't change the {agent} setting"); }

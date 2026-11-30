@@ -70,7 +70,9 @@ public sealed class RemotePluginUIModule : PluginUIModule, IAsyncDisposable
                 lifetime.Cancel();
                 throw new InvalidOperationException("The plugin's activation sent a call that waits; only registrations replay.");
             }
+#pragma warning disable RS0030 // Completed, as checked above: this only rethrows a failure.
             replayed.GetAwaiter().GetResult();
+#pragma warning restore RS0030
         }
         mirrored = Settings();
         context.OnSettings<JsonObject>(changed => _ = MirrorSettingsAsync());

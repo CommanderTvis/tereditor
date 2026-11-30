@@ -268,7 +268,7 @@ internal sealed partial class LanguagePanel : UserControl
         {
             // Only a read is abandoned: cancelling a start would kill a server that is still loading (IntelliJ and Roslyn can take minutes under load).
             if (cancelOnTimeout) linked.Cancel();
-            else if (running is not null) _ = running.ContinueWith(task => _ = task.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            else if (running is not null) _ = running.ContinueWith(task => _ = task.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
             var error = new TimeoutException($"The host did not answer {method} within {timeout.TotalSeconds:0} s.");
             operation.Fail(error, ("timeout", true));
             throw error;
@@ -617,7 +617,9 @@ internal sealed partial class LanguagePanel : UserControl
             if (pending is { } next && current == lifetime)
             {
                 pending = null;
+#pragma warning disable TDT001 // A queued operation posted to the dispatcher; nothing awaits it, so a failure reaches the UI error guard.
                 Dispatcher.UIThread.Post(async () => await RunAsync(next.Operation, next.Target, next.AcceptanceReviewed));
+#pragma warning restore TDT001
             }
         }
     }

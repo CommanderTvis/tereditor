@@ -59,7 +59,9 @@ internal sealed partial class BlueprintPane : UserControl
         this.FindControl<ScrollViewer>("Outline")!.Width = Math.Min(180, Math.Max(80, width / 3));
     }
 
+#pragma warning disable TDT001 // A pane button runs a request; nothing awaits it, and it handles its own failures.
     private async void Run(Func<ValueTask<BlueprintAck>> operation)
+#pragma warning restore TDT001
     {
         try { await operation(); }
         catch (Exception error) { context.Notify(PluginNotificationKind.Error, "Could not update Blueprint", error.Message); }

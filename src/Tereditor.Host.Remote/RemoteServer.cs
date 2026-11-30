@@ -65,7 +65,9 @@ public static class RemoteServer
         // Plugins stop first, before the terminals and the loopback server they reach.
         app.Lifetime.ApplicationStopping.Register(() =>
         {
+#pragma warning disable RS0030 // ApplicationStopping is synchronous: stopping has to wait for plugins and terminals to end.
             Task.Run(async () =>
+#pragma warning restore RS0030
             {
                 await runtime.DisposeAsync();
                 await loopback.DisposeAsync();

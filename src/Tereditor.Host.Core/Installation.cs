@@ -30,7 +30,9 @@ public static class Installation
             for (var attempt = 0; attempt < 20; attempt++)
             {
                 if (Read(directory) is { } winner) return winner;
+#pragma warning disable RS0030 // First start only: synchronous callers wait up to 500 ms while another process writes the file.
                 Thread.Sleep(25);
+#pragma warning restore RS0030
             }
             throw new IOException($"{FileName} exists without a valid installation id.");
         }

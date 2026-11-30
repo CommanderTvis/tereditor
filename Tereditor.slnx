@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Ghostty.Avalonia/Ghostty.Avalonia.csproj" />
+    <Project Path="src/Tereditor.Analyzers/Tereditor.Analyzers.csproj" />
     <Project Path="src/Tereditor.Host.Abstractions/Tereditor.Host.Abstractions.csproj" />
     <Project Path="src/Tereditor.Host.Client/Tereditor.Host.Client.csproj" />
     <Project Path="src/Tereditor.Host.Core/Tereditor.Host.Core.csproj" />

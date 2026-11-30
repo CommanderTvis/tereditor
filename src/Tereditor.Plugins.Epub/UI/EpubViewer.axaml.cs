@@ -135,7 +135,9 @@ internal sealed partial class EpubViewer : UserControl
         lifetime.Cancel();
     }
 
+#pragma warning disable TDT001 // The viewer starts a load; nothing awaits it, and it handles its own failures.
     private async void Load()
+#pragma warning restore TDT001
     {
         var token = lifetime.Token;
         var generation = ++loads;

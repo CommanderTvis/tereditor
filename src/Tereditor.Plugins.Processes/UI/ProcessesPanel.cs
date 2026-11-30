@@ -145,7 +145,9 @@ internal sealed class ProcessesPanel : UserControl
         Read();
     }
 
+#pragma warning disable TDT001 // A timer or button reads the processes; nothing awaits it, so a failure reaches the UI error guard.
     private async void Read()
+#pragma warning restore TDT001
     {
         var ticket = ++generation;
         reading = true;
@@ -168,7 +170,9 @@ internal sealed class ProcessesPanel : UserControl
 
     // A row, workspace or parent node stays inside one workspace, so the host's stop on its id touches only that project; a group spans
     // projects, so a scoped group is stopped through the visible rows below it.
+#pragma warning disable TDT001 // The stop button; nothing awaits it, so a failure reaches the UI error guard.
     private async void Stop(string? id)
+#pragma warning restore TDT001
     {
         if (id is null || snapshot is null) return;
         var node = Find(snapshot.Groups, id);

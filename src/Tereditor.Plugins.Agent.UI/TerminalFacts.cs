@@ -155,7 +155,9 @@ public static class TerminalFacts
 
     /// <summary>Asks for a file or folder and hands the picked path to <paramref name="onAttach"/>.</summary>
     public static Button AttachButton(string title, Func<Task<string?>> pickFile, Action<string> onAttach, Action<Exception> onError) =>
+#pragma warning disable TDT001 // The attach file chip; nothing awaits it, so a failure reaches the UI error guard.
         ChipButton("TerminalAttachFile", Content("attachment", "attach file"), title, async () =>
+#pragma warning restore TDT001
         {
             try
             {

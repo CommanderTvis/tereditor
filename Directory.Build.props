@@ -52,10 +52,10 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
     <!--
       Everything under src/ except the Android and Browser heads, the plugin runner (the one JIT process, which loads
-      plugin assemblies) and the isolation generator (a compiler component) is NativeAOT code: the trim, AOT and single-file analyzers run on every build, so any IL2xxx or
+      plugin assemblies), the isolation generator and the analyzers (compiler components) is NativeAOT code: the trim, AOT and single-file analyzers run on every build, so any IL2xxx or
       IL3xxx fails it (src/Tereditor.Plugins.Api/Security.SPEC.md, NativeAOT section).
     -->
-    <TereditorAotAnalyzed Condition="'$(TereditorAotAnalyzed)' == '' and $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/')) and '$(MSBuildProjectName)' != 'Tereditor.Android' and '$(MSBuildProjectName)' != 'Tereditor.Browser' and '$(MSBuildProjectName)' != 'Tereditor.Plugins.Runner' and '$(MSBuildProjectName)' != 'Tereditor.Plugins.Isolation.Generator'">true</TereditorAotAnalyzed>
+    <TereditorAotAnalyzed Condition="'$(TereditorAotAnalyzed)' == '' and $([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').Replace('\', '/').StartsWith('src/')) and '$(MSBuildProjectName)' != 'Tereditor.Android' and '$(MSBuildProjectName)' != 'Tereditor.Browser' and '$(MSBuildProjectName)' != 'Tereditor.Plugins.Runner' and '$(MSBuildProjectName)' != 'Tereditor.Plugins.Isolation.Generator' and '$(MSBuildProjectName)' != 'Tereditor.Analyzers'">true</TereditorAotAnalyzed>
     <IsAotCompatible Condition="'$(TereditorAotAnalyzed)' == 'true'">true</IsAotCompatible>
   </PropertyGroup>
   <!-- The libraries the Browser head references are compiled a second time for Mono, which cannot run runtime-async methods, apart from the CoreCLR output (Directory.Build.targets). -->

@@ -1,4 +1,5 @@
 <Project>
+  <Import Project="$(MSBuildThisFileDirectory)src/Tereditor.Analyzers/Threading.targets" />
   <!--
     Runtime async (.NET 11): the runtime suspends and resumes Task and ValueTask methods itself instead of running
     compiler state machines. It is off, because 11.0.0 has known defects in such methods: a possible GC heap corruption,

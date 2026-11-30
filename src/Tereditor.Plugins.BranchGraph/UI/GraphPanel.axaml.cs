@@ -115,7 +115,9 @@ internal sealed partial class GraphPanel : UserControl
         scroll.IsVisible = false;
     }
 
+#pragma warning disable TDT001 // The panel starts a history read; nothing awaits it, so a failure reaches the UI error guard.
     private async void Read(History? previous)
+#pragma warning restore TDT001
     {
         if (projectId is not { } project) return;
         if (previous is not null && reading) return;

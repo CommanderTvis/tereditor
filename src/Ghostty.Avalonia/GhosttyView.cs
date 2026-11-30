@@ -159,7 +159,9 @@ public sealed partial class GhosttyView : NativeControlHost, IDisposable
             Dispatcher.UIThread.Post(() => owner.RaiseOpenUrl(text));
     }
 
+#pragma warning disable TDT001 // Opens a link a terminal asked for; nothing awaits it, and it handles its own failures.
     private async void RaiseOpenUrl(string url)
+#pragma warning restore TDT001
     {
         if (OpenUrl is { } handler) { handler(this, url); return; }
         try

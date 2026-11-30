@@ -35,7 +35,9 @@ public static class MenuFill
         var generation = 0;
         var ready = false;
         CancellationTokenSource? pending = null;
+#pragma warning disable TDT001 // A menu opening fills it; nothing awaits it, so a failure reaches the UI error guard.
         async void Request(Control? target)
+#pragma warning restore TDT001
         {
             var current = ++generation;
             pending?.Cancel(); pending?.Dispose();

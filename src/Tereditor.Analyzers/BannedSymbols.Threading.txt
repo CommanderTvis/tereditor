@@ -1,0 +1,32 @@
+// Blocking waits are build errors in every project under src (SPEC.md). One documentation-comment id per line, then the
+// message. An entry that names nothing fails the build (TDT004), and --threading-gates holds this list to every overload.
+M:System.Threading.Tasks.Task.Wait;It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.Wait(System.Int32);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.TimeSpan);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[]);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Threading.CancellationToken);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.TimeSpan);It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.ReadOnlySpan{System.Threading.Tasks.Task});It blocks the calling thread; await the task
+M:System.Threading.Tasks.Task.WaitAll(System.Collections.Generic.IEnumerable{System.Threading.Tasks.Task},System.Threading.CancellationToken);It blocks the calling thread; await the task
+P:System.Threading.Tasks.Task`1.Result;It blocks until the task ends; await it
+P:System.Threading.Tasks.ValueTask`1.Result;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult;It blocks until the task ends; await it
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult;It blocks until the task ends; await it
+M:System.Threading.Thread.Sleep(System.Int32);It blocks the calling thread; await Task.Delay
+M:System.Threading.Thread.Sleep(System.TimeSpan);It blocks the calling thread; await Task.Delay

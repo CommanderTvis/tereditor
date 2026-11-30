@@ -360,7 +360,9 @@ internal sealed partial class AcpSettingsView : Grid
         _ = RunAsync(() => context.RequestAsync(AcpContract.InstallPlan, new AcpInstallPlanParams(agentId)).AsTask(), ShowPlan, "Couldn't prepare the install");
 
     /// <summary>The Add custom agent popup, in the overlay. The new agent is selected in the list once the host has saved it.</summary>
+#pragma warning disable TDT001 // The Add custom agent button; nothing awaits it, so a failure reaches the UI error guard.
     private async void AddCustom()
+#pragma warning restore TDT001
     {
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         if (await AcpCustomForm.ShowAsync(owner, configured) is not { } entry) return;
@@ -488,7 +490,9 @@ internal sealed partial class AcpSettingsView : Grid
     }
 
     /// <summary>Asks in the overlay over this window; the install is requested for exactly the version and distribution the dialog showed.</summary>
+#pragma warning disable TDT001 // The install confirmation; nothing awaits it, so a failure reaches the UI error guard.
     private async void ShowPlan(AcpInstallPlan plan)
+#pragma warning restore TDT001
     {
         if (TopLevel.GetTopLevel(this) is not Window owner) return;
         if (!await AcpInstallConfirm.ShowAsync(owner, plan)) return;

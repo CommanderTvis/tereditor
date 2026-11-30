@@ -140,7 +140,9 @@ internal sealed partial class PdfPreview : UserControl, IResourceBody, IDisposab
         settle.Start();
     }
 
+#pragma warning disable TDT001 // The preview starts a load; nothing awaits it, and it handles its own failures.
     private async void Load()
+#pragma warning restore TDT001
     {
         loading?.Cancel();
         var cancel = loading = new CancellationTokenSource();

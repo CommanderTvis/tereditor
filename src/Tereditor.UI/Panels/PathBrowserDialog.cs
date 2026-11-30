@@ -61,7 +61,9 @@ public sealed class PathBrowserDialog
 
     public Task<string?> ShowAsync(Window owner) => Window.ShowDialog<string?>(owner);
 
+#pragma warning disable TDT001 // The dialog opens a folder; nothing awaits it, and it handles its own failures.
     private async void Open(string path)
+#pragma warning restore TDT001
     {
         pending?.Cancel();
         var cancellation = pending = new CancellationTokenSource();

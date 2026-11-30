@@ -121,7 +121,9 @@ internal sealed partial class DiscordSettingsView : UserControl
         Update(current with { BlockedProjectIds = ids });
     }
 
+#pragma warning disable TDT001 // A settings control saves; nothing awaits it, and it handles its own failures.
     private async void Update(DiscordSettings settings)
+#pragma warning restore TDT001
     {
         try { await context.UpdateSettingsAsync(settings); }
         catch (Exception error) when (error is not OperationCanceledException)

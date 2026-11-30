@@ -18,7 +18,9 @@ internal static partial class WindowsTrash
         { IsBackground = true, Name = "tereditor Recycle Bin" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
+#pragma warning disable RS0030 // The shell needs an STA thread of its own; the synchronous file action waits for that thread.
         completed.Task.GetAwaiter().GetResult();
+#pragma warning restore RS0030
     }
 
     private static void Recycle(string path)

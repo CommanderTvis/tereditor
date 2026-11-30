@@ -55,7 +55,9 @@ public sealed partial class MermaidView : ContentControl
         shown = null;
     }
 
+#pragma warning disable TDT001 // The view starts a render; nothing awaits it, so a failure reaches the UI error guard.
     private async void Render()
+#pragma warning restore TDT001
     {
         CancelRendering();
         rendering = new CancellationTokenSource();

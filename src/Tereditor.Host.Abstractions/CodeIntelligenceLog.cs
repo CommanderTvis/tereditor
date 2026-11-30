@@ -54,7 +54,9 @@ public static class CodeIntelligenceLog
     public static void Flush()
     {
         var deadline = Environment.TickCount64 + 5000;
+#pragma warning disable RS0030 // Flush is the synchronous wait of shutdown and checks, bounded at 5 s.
         while (Volatile.Read(ref written) < Volatile.Read(ref enqueued) && Environment.TickCount64 < deadline) Thread.Sleep(5);
+#pragma warning restore RS0030
     }
 
     private static void Write(string level, string evt, (string Key, object? Value)[] fields)
@@ -94,7 +96,9 @@ public static class CodeIntelligenceLog
         StreamWriter? open = null; string? openPath = null;
         try
         {
+#pragma warning disable RS0030 // The writer's own thread: blocking it is its purpose.
             while (reader.WaitToReadAsync().AsTask().GetAwaiter().GetResult())
+#pragma warning restore RS0030
             {
                 try
                 {
@@ -122,7 +126,9 @@ public static class CodeIntelligenceLog
                     // Logging must never take the app down; drop what could not be written.
                     open?.Dispose(); open = null;
                     while (reader.TryRead(out _)) Interlocked.Increment(ref written);
+#pragma warning disable RS0030 // The writer's own thread: blocking it is its purpose.
                     Thread.Sleep(1000);
+#pragma warning restore RS0030
                 }
             }
         }

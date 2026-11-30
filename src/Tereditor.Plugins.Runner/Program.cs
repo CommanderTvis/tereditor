@@ -22,11 +22,15 @@ internal static class Program
             case [RunnerPlugin.Mode]:
                 return PluginMode.Run(channel);
             case ["probe", RunnerProbe.EchoMode]:
+#pragma warning disable RS0030 // Process entry point: there is no dispatcher and no caller that could await.
                 return EchoProbe.RunAsync(channel).GetAwaiter().GetResult();
+#pragma warning restore RS0030
             case ["probe", RunnerProbe.AvaloniaPrivateMode]:
                 return AvaloniaPrivateProbe.Run();
             case ["probe", RunnerProbe.UIContextMode]:
+#pragma warning disable RS0030 // Process entry point: there is no dispatcher and no caller that could await.
                 return UIContextProbe.RunAsync(channel).GetAwaiter().GetResult();
+#pragma warning restore RS0030
             default:
                 Console.Error.WriteLine("Usage: Tereditor.PluginRunner plugin|probe echo|avalonia-private|ui-context");
                 return 2;

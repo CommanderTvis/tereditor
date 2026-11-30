@@ -371,7 +371,9 @@ public sealed partial class App : Application
 
     private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop, TailscaleConnection? chosen)
     {
+#pragma warning disable RS0030 // Startup: the window cannot be built before the preparation, which started in parallel, ends.
         var prepared = chosen is null && startup is not null ? startup.GetAwaiter().GetResult() : PrepareDesktop(chosen);
+#pragma warning restore RS0030
         var (endpoint, token, initialRoot, profile, local, remote, connection, stateService, remoteTerminals, localTerminals, loopback, runtime, listener, remotePlugins, plugins, sessions, remoteCatalog, catalog) = prepared;
         var state = new SharedState(stateService, profile.Data.Preferences, remote ? null : local.Current, connection);
         string Renderer() => profile.Data.Preferences.TerminalRenderer;
@@ -411,7 +413,9 @@ public sealed partial class App : Application
             (stateService as IDisposable)?.Dispose(); remoteTerminals?.Dispose(); remoteCatalog?.Dispose(); remotePlugins?.Dispose();
             // Off the UI thread: ending shells awaits their exit, which a blocked dispatcher would never resume.
             // Plugins stop first, before the terminals and the loopback server they reach.
+#pragma warning disable RS0030 // Exit is synchronous and the process ends when it returns; the disposal runs off the UI thread.
             Task.Run(async () =>
+#pragma warning restore RS0030
             {
                 if (listener is not null) await listener.DisposeAsync();
                 if (runtime is not null) await runtime.DisposeAsync();
