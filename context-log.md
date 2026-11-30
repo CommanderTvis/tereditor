@@ -153,3 +153,13 @@ wire version 2). The status tool and the code-intelligence budget say the same w
 Checked on Linux x64 (as root): build, format, `--case terminal-memory-guard`, `--processes`, `--case code-intelligence-plugin`
 (each fails without the fix), browser build, every suite case once: ten cases unrelated to this fail the same on the base
 commit there. Not verified: macOS, Windows, CI, the running app.
+
+## 2026-11-30 — Check failures on a root Linux VM without IPv6
+
+Product: as root the host refuses another user's process for owned_process_report (uid test, not only kill(0)); a failed
+Tailscale pairing records its cause before the device is answered; Project home refills its cards on a specs answer that
+arrives while they are detached. Checks made to test the same behavior as root, without IPv6 and on Git 2.43, and four
+races fixed (remote PR status before plugins start, Tailscale teardown, GitHub tab first load, Code Intelligence Retry).
+Verified on Linux: Release build, format, focused cases looped under CPU load, the three shards (only codex-ui red,
+fixed on another branch). Open: tailscale's remote disable can overrun its 20 s budget under heavy load; lsp-settings
+and blueprint-ui's resume message did not reproduce. macOS and Windows unchecked.
