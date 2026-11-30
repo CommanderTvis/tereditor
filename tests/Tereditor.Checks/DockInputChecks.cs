@@ -166,9 +166,70 @@ internal static class DockInputChecks
         Console.WriteLine("PASS dock: a chat document keeps its least width beside another document");
     }
 
+    // A terminal's title follows its program. Applying a new one must leave the terminal mounted: a rebuilt group would
+    // detach it, dropping a click in progress and closing a flyout open in it (the Codex plan chip lost its plan this way).
+    private static void TerminalRetitle()
+    {
+        var session = new LayoutSession();
+        session.SwitchWorkspace("retitle");
+        foreach (var id in new[] { "shell-a", "shell-b" }) session.Open(new(id, "Terminal " + id[^1..], "terminal"), true);
+        session.Open(new("notes", "notes.md", "file", "notes.md"), true);
+        session.Select(session.State.Center.Leaves().Single(), "shell-a");
+        var bodies = new Dictionary<string, Control>();
+        var detached = 0;
+        Control Body(DockTab? tab)
+        {
+            var id = tab?.Id ?? "";
+            if (bodies.TryGetValue(id, out var known)) return known;
+            var chip = new Button { Name = "Chip_" + id, Content = "plan", Flyout = new Flyout { Content = new TextBlock { Text = "steps" } } };
+            var body = new Border { Name = "Body_" + id, Child = chip };
+            body.DetachedFromVisualTree += (_, _) => detached++;
+            return bodies[id] = body;
+        }
+        var surface = new DockSurface(session, Body, build: false);
+        // Centre tab rows live where the host puts them (Projects); here they sit above the surface.
+        var rows = new StackPanel();
+        surface.NestedStripsChanged += strips =>
+        {
+            rows.Children.Clear();
+            foreach (var strip in strips.Values) { (strip.Parent as Panel)?.Children.Remove(strip); rows.Children.Add(strip); }
+        };
+        surface.Rebuild();
+        var frame = new Avalonia.Controls.DockPanel();
+        Avalonia.Controls.DockPanel.SetDock(rows, Dock.Top);
+        frame.Children.Add(rows);
+        frame.Children.Add(surface);
+        var window = new Window { Content = frame, Width = 1000, Height = 700 };
+        window.Show();
+        try
+        {
+            void Settle() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            Settle();
+            var chip = (Button)((Border)bodies["shell-a"]).Child!;
+            chip.Flyout!.ShowAt(chip);
+            Settle();
+            Require(chip.Flyout.IsOpen && detached == 0, "The terminal's flyout opens.");
+            DockTabButton Tab(string id) => window.GetLogicalDescendants().OfType<DockTabButton>().Single(button => AutomationProperties.GetName(button) is { } name && name.StartsWith(id, StringComparison.Ordinal));
+            var tabBefore = Tab("Terminal a");
+            session.TitleTerminals(new Dictionary<(string, string), string> { [("retitle", "shell-a")] = "vim notes.md", [("retitle", "shell-b")] = "codex" });
+            Settle();
+            Require(detached == 0 && chip.Flyout.IsOpen, $"A new terminal title keeps the terminal mounted and its flyout open (detached {detached}, open {chip.Flyout.IsOpen}).");
+            Require(ReferenceEquals(Tab("vim notes.md"), tabBefore) && Tab("codex").GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "codex"),
+                "The tabs show the new titles in place.");
+            Require(ToolTip.GetTip(tabBefore) is ToolTip { Content: "vim notes.md" }, "The tab's tooltip names the new title.");
+            // A title that is not a terminal's still redraws its group, as before.
+            session.Retitle("retitle", "notes", "renamed.md");
+            Settle();
+            Require(Tab("renamed.md") is not null, "A file tab's new title shows after its group is redrawn.");
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS dock: a new terminal title updates its tab in place and keeps the terminal and its flyouts mounted");
+    }
+
     internal static void Run(string root)
     {
         PaneMinimum();
+        TerminalRetitle();
         root = E2E.IsolatedGit.Repository(Path.Combine(root, "dock-input-project"),
             ("README.md", File.ReadAllText(Path.Combine(root, "README.md"))),
             ("SPEC.md", File.ReadAllText(Path.Combine(root, "SPEC.md"))),

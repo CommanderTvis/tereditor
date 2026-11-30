@@ -61,6 +61,9 @@ Switching workspace carries the previous view's tool selections into the next on
 resource.
 The surface keeps its chrome mounted across a transition that leaves the frame unchanged, such as a
 workspace switch: only groups whose tabs or panes differ are rebuilt, and content already shown stays attached.
+A change of terminal titles alone rebuilds nothing: the tabs take the new title, tooltip and accessible name in
+place, so the terminal stays mounted and a click in progress or a flyout open in it survives (`--dock-input`). Any
+other title change, or one that changes how same-named tabs are told apart, rebuilds the group.
 
 Every transition runs on a copy and installs only if the result validates, so a failed or illegal command
 changes nothing. A frame command (split, new/remove group, tool move) rewrites every retained

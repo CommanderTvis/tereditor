@@ -136,7 +136,9 @@ public sealed partial class DockSurface : Grid
     private readonly Dictionary<string, BuiltGroup> builtGroups = [];
 
     private sealed record BuiltGroup(Control Control, string Signature, Border[] Hosts, (Control, string, bool)[] Sites,
-        Action[] Modified, Action[] CenterActions);
+        Action[] Modified, Action[] CenterActions, string Untitled, IReadOnlyDictionary<string, Action<string>>? Retitles);
+    // Per group, what updates a terminal tab's title where the strip shows it (BuildStrip).
+    private readonly Dictionary<string, Dictionary<string, Action<string>>> tabRetitles = [];
     private long previewGesture;
     internal void InvalidatePreviewKeep() => previewGesture++;
     /// <summary>Runs the keep that follows a click on the selected preview tab after its delay; checks replace it to fire the keep by hand.</summary>
@@ -197,7 +199,7 @@ public sealed partial class DockSurface : Grid
         refreshPending = false;
         CancelDrag();
         foreach (var host in contentHosts) host.Child = null;
-        contentHosts.Clear(); builtGroups.Clear(); tabSites.Clear(); groupHeaders.Clear(); selectionUpdates.Clear();
+        contentHosts.Clear(); builtGroups.Clear(); tabSites.Clear(); groupHeaders.Clear(); selectionUpdates.Clear(); tabRetitles.Clear();
         activeTabUpdates.Clear(); phonePanes.Clear();
         modifiedUpdates.Clear(); centerActionUpdates.Clear(); sites.Clear(); nestedStrips.Clear(); tabTails.Clear(); stripLayouts.Clear();
         renderedMode = CenterTabs?.Invoke();
@@ -276,8 +278,8 @@ public sealed partial class DockSurface : Grid
         if (draft is not null || shell.GetLogicalDescendants().OfType<ResizeHandle>().Any(handle => handle.IsActive)) return false;
         if (!renderedTools.SequenceEqual(Session.Tools) || CenterTabs?.Invoke() != renderedMode || Structure() != renderedStructure) return false;
         foreach (var (id, built) in builtGroups.ToArray())
-            if (GroupSignature(id) == built.Signature) selectionUpdates[id]();
-            else RebuildGroup(Session.Group(id), built);
+            if (GroupSignature(id) is var signature && signature == built.Signature) selectionUpdates[id]();
+            else if (!Retitle(id, built, signature)) RebuildGroup(Session.Group(id), built);
         if (Drawers) { RefreshSections(); SwitchPage(); }
         RebuildRails();
         NestedStripsChanged?.Invoke(nestedStrips);
@@ -296,19 +298,37 @@ public sealed partial class DockSurface : Grid
     }
 
     // Selection is left out: an unchanged group applies it through its selection update.
-    private string GroupSignature(string id)
+    private string GroupSignature(string id, bool terminalTitles = true)
     {
         var tabs = Session.Tabs(id);
-        return JsonSerializer.Serialize(new GroupSignature(tabs, [.. tabs.Where(tab => tab.IsTool).Select(tab => Session.Tool(tab.Id))], Session.View.Panes.GetValueOrDefault(id)), AppJson.Default.GroupSignature);
+        IReadOnlyList<DockTab> shown = terminalTitles ? tabs : [.. tabs.Select(tab => tab.Kind == "terminal" ? tab with { Title = "" } : tab)];
+        // The folder lines that tell same-named tabs apart depend on every title, so they are part of the shape.
+        var subtitles = string.Join("\n", AmbiguousSubtitles(tabs).OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key + "=" + pair.Value));
+        return JsonSerializer.Serialize(new GroupSignature(shown, [.. tabs.Where(tab => tab.IsTool).Select(tab => Session.Tool(tab.Id))], Session.View.Panes.GetValueOrDefault(id)), AppJson.Default.GroupSignature)
+            + (terminalTitles ? "" : "\n" + subtitles);
+    }
+
+    // A terminal's title follows the program in it and can change several times a second. Redrawing the group for that
+    // would detach the terminal itself: a click in progress would be lost and an open flyout or menu in it would close.
+    private bool Retitle(string id, BuiltGroup built, string signature)
+    {
+        if (built.Retitles is not { } retitles || GroupSignature(id, terminalTitles: false) != built.Untitled) return false;
+        var tabs = Session.Tabs(id).Where(tab => tab.Kind == "terminal").ToArray();
+        if (tabs.Any(tab => !retitles.ContainsKey(tab.Id))) return false;
+        foreach (var tab in tabs) retitles[tab.Id](Session.ToolTitle(tab));
+        builtGroups[id] = built with { Signature = signature };
+        selectionUpdates[id]();
+        return true;
     }
 
     private Control BuildTrackedGroup(DockGroup group)
     {
         activeTabUpdates.Remove(group.Id);
         int hosts = contentHosts.Count, placed = sites.Count, modified = modifiedUpdates.Count, actions = centerActionUpdates.Count;
+        tabRetitles.Remove(group.Id);
         var control = BuildGroup(group);
         builtGroups[group.Id] = new(control, GroupSignature(group.Id), [.. contentHosts.Skip(hosts)], [.. sites.Skip(placed)],
-            [.. modifiedUpdates.Skip(modified)], [.. centerActionUpdates.Skip(actions)]);
+            [.. modifiedUpdates.Skip(modified)], [.. centerActionUpdates.Skip(actions)], GroupSignature(group.Id, terminalTitles: false), tabRetitles.GetValueOrDefault(group.Id));
         return control;
     }
 

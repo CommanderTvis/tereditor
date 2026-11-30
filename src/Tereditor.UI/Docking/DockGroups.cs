@@ -138,6 +138,7 @@ public sealed partial class DockSurface
         stripLayouts[group.Id] = (style, scroll);
         Ui.Place(header, scroll);
         tabSites[group.Id] = [];
+        var retitles = tabRetitles[group.Id] = [];
         groupHeaders[group.Id] = header;
         selectionUpdates[group.Id] = () =>
         {
@@ -176,6 +177,7 @@ public sealed partial class DockSurface
                 label.Add(folder, RowRole.Below);
             }
             Button? close = null;
+            Button? open = null;
             Border? modifiedDot = null;
             if (!tab.IsTool)
             {
@@ -268,7 +270,7 @@ public sealed partial class DockSurface
             {
                 // Leave the label to the Projects scroller; only an explicit action opens the tab.
                 button.IsHitTestVisible = false;
-                var open = Ui.IconButton("arrowRight", "Open " + TabNames.Quote(Session.ToolTitle(tab)), () =>
+                open = Ui.IconButton("arrowRight", "Open " + TabNames.Quote(Session.ToolTitle(tab)), () =>
                 {
                     SelectTab();
                     if (Drawers) Session.Visible("left", false);
@@ -326,6 +328,16 @@ public sealed partial class DockSurface
             // The shared placement opens it below the row, so it never covers the row's close button; the close button has its own tip.
             ToolTip.SetTip(button, new ToolTip { Content = TabTip(tab, Session.ToolTitle(tab)) });
             AutomationProperties.SetName(button, Session.ToolTitle(tab));
+            if (tab.Kind == "terminal")
+                retitles[tab.Id] = name =>
+                {
+                    title.Text = name;
+                    ToolTip.SetTip(button, new ToolTip { Content = TabTip(tab, name) });
+                    AutomationProperties.SetName(button, name);
+                    if (open is null) return;
+                    ToolTip.SetTip(open, "Open " + TabNames.Quote(name));
+                    AutomationProperties.SetName(open, "Open " + TabNames.Quote(name));
+                };
             button.IsTabStop = tab.Id == selected?.Id;
             button.Click += (_, _) =>
             {
@@ -675,13 +687,15 @@ public sealed partial class DockSurface
 
     private ContextMenu TabMenu(DockGroup group, DockTab tab, Control geometry)
     {
+        // A terminal's title changes in place (Retitle), so its actions read the tab as it is now.
+        DockTab Current() => Session.Tabs(group.Id).FirstOrDefault(item => item.Id == tab.Id) ?? tab;
         var menu = new ContextMenu();
         menu.Items.Add(Ui.IconMenu("Close", () => Session.Close(group.Id, tab.Id), ActionIcon.Close));
         if (!tab.IsTool && tab.Kind != "terminal") menu.Items.Add(Ui.Menu("Keep open", () => Session.Keep(group.Id, tab.Id), tab.Preview));
         if (tab.Kind == "terminal" && RenameTerminal is not null)
         {
             var workspace = Session.State.ActiveWorkspace;
-            var rename = Ui.Menu("Rename", () => RenameTerminal(workspace, tab));
+            var rename = Ui.Menu("Rename", () => RenameTerminal(workspace, Current()));
             rename.Name = "TerminalRename";
             menu.Items.Add(rename);
         }
@@ -692,7 +706,7 @@ public sealed partial class DockSurface
             rename.Name = "DocumentRename";
             menu.Items.Add(rename);
         }
-        if (tab.Kind is "terminal" or "plugin") AddLazyItems(menu, () => TabMenuItems?.Invoke(tab) ?? []);
+        if (tab.Kind is "terminal" or "plugin") AddLazyItems(menu, () => TabMenuItems?.Invoke(Current()) ?? []);
         if (!tab.IsTool && tab.Kind != "terminal" && tab.Path.Length > 0 && WorkspaceRoot?.Invoke() is { Length: > 0 } root
             && !(Uri.TryCreate(tab.Path, UriKind.Absolute, out var uri) && !uri.IsFile))
         {
