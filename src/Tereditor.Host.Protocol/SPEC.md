@@ -220,8 +220,9 @@ A host closing a connection on purpose first drains it (`RpcPeer.Drain`, bounded
 chooses to hold finish, new calls get an `Unavailable` completion, and the other calls' frames are dropped so they
 fail with the connection. The send pump then sends a WebSocket close behind the last reply, and the connection ends
 when the client, having read everything, drops it. An abort instead could discard replies the server still buffers.
-A call the other side already completed keeps its buffered replies after its connection ends: the reader gets them,
-then the call's outcome, never a cancellation (`websocket-flow`, part of `--transport`).
+A call the other side already completed keeps its buffered replies after its connection ends, whether its reader
+starts afterwards or was already waiting: the reader gets them, then the call's outcome, never a cancellation.
+`websocket-flow` (part of `--transport`) forces the read-after-end order.
 Domain error metadata survives the transport. The backing buffers belong to their call and are released
 on consumption, completion or cancellation. Network clients and servers must both support this wire
 protocol; the old HTTP/2 gRPC wire format is not accepted.

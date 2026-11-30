@@ -232,6 +232,8 @@ public sealed class RpcStream : IAsyncDisposable
     private MemoryStream partial = new();
     private readonly object gate = new();
     private bool receiving, ended, completed, closed;
+    // The other side completed the call: its channel is complete too, so what it holds is everything there is.
+    private bool answered;
     private int receiveCredits = RpcWire.CallWindow;
     private Exception? failure;
     private int disposed;
@@ -292,6 +294,8 @@ public sealed class RpcStream : IAsyncDisposable
                     foreach (var (key, value) in frame.Headers) trailers.Add(key, value);
                     failure = frame.Code == StatusCode.OK ? null : new RpcException(new(frame.Code, frame.Detail), trailers);
                     incoming.Writer.TryComplete(failure);
+                    // Last, so a reader that sees it also sees the outcome.
+                    Volatile.Write(ref answered, true);
                     break;
                 case RpcFrameKind.Cancel: closed = true; lifetime.Cancel(); incoming.Writer.TryComplete(Cancelled()); break;
                 default: throw new IOException("Unexpected RPC frame.");
@@ -334,8 +338,8 @@ public sealed class RpcStream : IAsyncDisposable
             await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             MemoryStream bytes;
             // A call the other side already completed keeps its replies: the connection may end right after the last one.
-            if (Volatile.Read(ref completed) && incoming.Reader.TryRead(out var ready)) bytes = ready;
-            else if (Volatile.Read(ref completed) && incoming.Reader.Completion.IsCompleted)
+            if (Volatile.Read(ref answered) && incoming.Reader.TryRead(out var ready)) bytes = ready;
+            else if (Volatile.Read(ref answered))
             {
                 if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
                 yield break;
@@ -344,6 +348,11 @@ public sealed class RpcStream : IAsyncDisposable
                 {
                     if (!await incoming.Reader.WaitToReadAsync(linked.Token)) yield break;
                     bytes = await incoming.Reader.ReadAsync(linked.Token);
+                }
+                catch (OperationCanceledException) when (Volatile.Read(ref answered) && !token.IsCancellationRequested)
+                {
+                    // The connection ended while this reader waited, after the call completed: take what arrived.
+                    continue;
                 }
                 catch (OperationCanceledException)
                 {
@@ -358,6 +367,8 @@ public sealed class RpcStream : IAsyncDisposable
             {
                 lock (gate) receiveCredits++;
                 try { await peer.Send(new() { Kind = RpcFrameKind.Credit, Id = id }, linked.Token); }
+                // Without a connection the credit is moot: the next read reports how the call ended, a reply included.
+                catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
                 catch (OperationCanceledException) { throw Cancelled(); }
             }
         }

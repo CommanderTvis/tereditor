@@ -53,7 +53,18 @@ internal static class ReconnectChecks
             var app = await Serve(state, drain: drain);
             var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             app.Lifetime.ApplicationStopping.Register(() => stopped.TrySetResult());
-            state.Stop = () => { var stopping = Task.Run(() => app.StopAsync()); state.Stopping = stopping; return stopped.Task; };
+            state.Stop = () =>
+            {
+                // Known before the stop starts: the stop's own callbacks may run before Task.Run returns.
+                var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                state.Stopping = stopping.Task;
+                _ = Task.Run(async () =>
+                {
+                    try { await app.StopAsync(); stopping.TrySetResult(); }
+                    catch (Exception error) { stopping.TrySetException(error); }
+                });
+                return stopped.Task;
+            };
             return (app, stopped.Task);
         }
         CallContext Call() => new(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, null, timeout.Token));
