@@ -22,10 +22,8 @@
     <AutoCompleteBox x:Name="PiModel" PlaceholderText="Use Pi's default" MinimumPrefixLength="0" FilterMode="None" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="pi model" />
     <TextBlock Classes="detail" Text="A provider and model id, such as anthropic/claude-opus-5-5, or a pattern such as sonnet or opus:high. Leave it empty for Pi's own default. A chat's model picker lists the models Pi has and can still change it." />
   </StackPanel>
-  <StackPanel Spacing="4">
-    <TextBlock Text="Thinking level" />
-    <kit:OptionCards x:Name="PiThinking" Columns="2" AutomationProperties.Name="pi thinking level" />
-  </StackPanel>
+  <agent:EffortPicker x:Name="PiThinking" Label="Thinking level" BoxName="PiThinkingLevel" AccessibleName="pi thinking level"
+                      Note="Applies to new chats. A chat's model picker can still change it." />
   <CheckBox x:Name="PiCodemode" AutomationProperties.Name="Codemode">
     <StackPanel Spacing="2">
       <TextBlock Text="Codemode (--tools +codemode)" />

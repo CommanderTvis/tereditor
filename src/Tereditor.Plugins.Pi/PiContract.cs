@@ -42,7 +42,7 @@ public static class PiSources
     /// <summary>The pinned Pi that tereditor downloads and runs on Bun (Runtimes for tooling).</summary>
     public const string Managed = "managed";
 
-    /// <summary>The values <c>--thinking</c> takes, from Pi's CLI and RPC docs; the first of the cards is Pi's own default (empty).</summary>
+    /// <summary>The values <c>--thinking</c> takes, from Pi's CLI and RPC docs; the settings list puts Pi's own default (empty) before them.</summary>
     public static readonly IReadOnlyList<(string Id, string Description)> ThinkingLevels =
     [
         ("off", "No extra thinking."),

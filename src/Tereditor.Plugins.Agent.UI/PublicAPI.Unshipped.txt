@@ -158,3 +158,35 @@ Tereditor.Plugins.Agent.UI.PresentationChoice.Show(bool chatView) -> void
 Tereditor.Plugins.Agent.UI.PresentationChoice.TerminalOffered.get -> bool
 const Tereditor.Plugins.Agent.UI.PresentationChoice.Chat = "Chat" -> string!
 const Tereditor.Plugins.Agent.UI.PresentationChoice.Terminal = "Terminal" -> string!
+Tereditor.Plugins.Agent.UI.EffortLevel
+Tereditor.Plugins.Agent.UI.EffortLevel.Description.get -> string?
+Tereditor.Plugins.Agent.UI.EffortLevel.Description.init -> void
+Tereditor.Plugins.Agent.UI.EffortLevel.EffortLevel(string! Id, string! Label, string? Description = null) -> void
+Tereditor.Plugins.Agent.UI.EffortLevel.Id.get -> string!
+Tereditor.Plugins.Agent.UI.EffortLevel.Id.init -> void
+Tereditor.Plugins.Agent.UI.EffortLevel.Label.get -> string!
+Tereditor.Plugins.Agent.UI.EffortLevel.Label.init -> void
+Tereditor.Plugins.Agent.UI.EffortPicker
+Tereditor.Plugins.Agent.UI.EffortPicker.AccessibleName.get -> string?
+Tereditor.Plugins.Agent.UI.EffortPicker.AccessibleName.set -> void
+Tereditor.Plugins.Agent.UI.EffortPicker.Box.get -> Avalonia.Controls.ComboBox!
+Tereditor.Plugins.Agent.UI.EffortPicker.BoxName.get -> string?
+Tereditor.Plugins.Agent.UI.EffortPicker.BoxName.set -> void
+Tereditor.Plugins.Agent.UI.EffortPicker.Chosen -> System.Action<string!>?
+Tereditor.Plugins.Agent.UI.EffortPicker.EffortPicker() -> void
+Tereditor.Plugins.Agent.UI.EffortPicker.Label.get -> string!
+Tereditor.Plugins.Agent.UI.EffortPicker.Label.set -> void
+Tereditor.Plugins.Agent.UI.EffortPicker.Levels.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.EffortLevel!>!
+Tereditor.Plugins.Agent.UI.EffortPicker.Note.get -> string?
+Tereditor.Plugins.Agent.UI.EffortPicker.Note.set -> void
+Tereditor.Plugins.Agent.UI.EffortPicker.SelectedId.get -> string!
+Tereditor.Plugins.Agent.UI.EffortPicker.SetLevels(System.Collections.Generic.IEnumerable<Tereditor.Plugins.Agent.UI.EffortLevel!>! levels, string? selectedId) -> void
+Tereditor.Plugins.Agent.UI.EffortPicker.Show(string? id) -> void
+Tereditor.Plugins.Agent.UI.EffortLevel.<Clone>$() -> Tereditor.Plugins.Agent.UI.EffortLevel!
+Tereditor.Plugins.Agent.UI.EffortLevel.Deconstruct(out string! Id, out string! Label, out string? Description) -> void
+Tereditor.Plugins.Agent.UI.EffortLevel.Equals(Tereditor.Plugins.Agent.UI.EffortLevel? other) -> bool
+override Tereditor.Plugins.Agent.UI.EffortLevel.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.EffortLevel.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.EffortLevel.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.EffortLevel.operator !=(Tereditor.Plugins.Agent.UI.EffortLevel? left, Tereditor.Plugins.Agent.UI.EffortLevel? right) -> bool
+static Tereditor.Plugins.Agent.UI.EffortLevel.operator ==(Tereditor.Plugins.Agent.UI.EffortLevel? left, Tereditor.Plugins.Agent.UI.EffortLevel? right) -> bool

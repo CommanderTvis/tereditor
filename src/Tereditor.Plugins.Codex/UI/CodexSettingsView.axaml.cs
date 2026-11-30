@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Markup.Xaml;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
 
 namespace Tereditor.Plugins.Codex.UI;
@@ -21,11 +22,9 @@ internal sealed partial class CodexSettingsView : StackPanel
 
         var input = this.FindControl<TextBox>("CodexCommandInput")!;
         var model = this.FindControl<TextBox>("CodexDefaultModel")!;
-        var effort = this.FindControl<ComboBox>("CodexDefaultEffort")!;
+        var effort = this.FindControl<EffortPicker>("CodexEffort")!;
         var applying = false;
-        effort.Items.Add(new ComboBoxItem { Content = "Use CLI default", Tag = "" });
-        foreach (var level in CodexConfigDocs.EnumValues("model_reasoning_effort") ?? [])
-            effort.Items.Add(new ComboBoxItem { Content = level, Tag = level });
+        effort.SetLevels([new("", "Default", "Use Codex's own setting."), .. (CodexConfigDocs.EnumValues("model_reasoning_effort") ?? []).Select(level => new EffortLevel(level, level))], null);
         void SaveModel()
         {
             var value = model.Text?.Trim() ?? "";
@@ -34,9 +33,9 @@ internal sealed partial class CodexSettingsView : StackPanel
         }
         model.LostFocus += (_, _) => SaveModel();
         model.KeyDown += (_, e) => { if (e.Key == Key.Enter) { SaveModel(); e.Handled = true; } };
-        effort.SelectionChanged += (_, _) =>
+        effort.Chosen += value =>
         {
-            if (!applying && effort.SelectedItem is ComboBoxItem { Tag: string value })
+            if (!applying && value != context.Settings<CodexSettings>().Effort)
                 Update(current => current with { Effort = value });
         };
         var picker = this.FindControl<ComboBox>("CodexPermissionMode")!;
@@ -70,7 +69,7 @@ internal sealed partial class CodexSettingsView : StackPanel
             applying = true;
             if (!input.IsFocused) input.Text = settings.Command;
             if (!model.IsFocused) model.Text = settings.Model;
-            effort.SelectedItem = effort.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Effort ?? ""));
+            effort.Show(settings.Effort);
             picker.SelectedIndex = Math.Max(0, CodexLaunch.PermissionModes.ToList().FindIndex(mode => mode.Id == settings.PermissionMode));
             ide.IsChecked = settings.IdeContext;
             mcp.IsChecked = settings.Mcp;

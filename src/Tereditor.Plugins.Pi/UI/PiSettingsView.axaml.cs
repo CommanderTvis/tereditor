@@ -15,7 +15,7 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
     private readonly IPluginUIContext context;
     private readonly TextBlock version;
     private readonly AutoCompleteBox model;
-    private readonly OptionCards thinking;
+    private readonly EffortPicker thinking;
     private readonly CheckBox codemode;
     private readonly PresentationChoice presentation;
 
@@ -26,7 +26,7 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
         this.FindControl<StackPanel>("ModelSourceHost")!.Children.Add(UiSlots.ModelSourceView(context, PiManifest.Id));
         version = this.FindControl<TextBlock>("PiVersion")!;
         model = this.FindControl<AutoCompleteBox>("PiModel")!;
-        thinking = this.FindControl<OptionCards>("PiThinking")!;
+        thinking = this.FindControl<EffortPicker>("PiThinking")!;
         codemode = this.FindControl<CheckBox>("PiCodemode")!;
         presentation = new PresentationChoice(this.FindControl<OptionCards>("PiPresentation")!, "Use the chat view with history, attachments and the model and thinking pickers.",
             this.FindControl<TextBlock>("PiPresentationNote"));
@@ -44,7 +44,7 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
                 new TextBlock { Text = PiSources.ModelSuggestions.FirstOrDefault(suggestion => suggestion.Id == id).Description ?? "Listed by an open chat", Foreground = Ui.Muted }
             }
         });
-        thinking.SetOptions(ThinkingOptions(""), null);
+        thinking.SetLevels(ThinkingLevels(), null);
         BindText(model, () => model.Text, settings => settings.Model, (settings, value) => settings with { Model = value });
         thinking.Chosen += level =>
         {
@@ -74,7 +74,6 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
     {
         model.ItemsSource = ModelChoices();
         if (!model.IsKeyboardFocusWithin) model.Text = settings.Model;
-        if (thinking.Options.Count != ThinkingOptions(settings.Thinking).Count) thinking.SetOptions(ThinkingOptions(settings.Thinking), null);
         thinking.Show(settings.Thinking);
         codemode.IsChecked = settings.Codemode;
         presentation.NoTerminal(Status?.NoTerminal);
@@ -92,12 +91,7 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
 
     private string[] ModelChoices() => [.. PiSources.ModelSuggestions.Select(suggestion => suggestion.Id).Concat(Status?.Models ?? []).Distinct()];
 
-    /// <summary>The thinking cards: Pi's own default first, then each level; a saved value Pi's docs do not list gets a card of its own.</summary>
-    private static List<OptionCard> ThinkingOptions(string saved)
-    {
-        var options = new List<OptionCard> { new("", "Default", "Use Pi's own setting.") };
-        options.AddRange(PiSources.ThinkingLevels.Select(level => new OptionCard(level.Id, level.Id, level.Description)));
-        if (saved.Length > 0 && options.All(option => option.Id != saved)) options.Add(new(saved, saved, "Set earlier."));
-        return options;
-    }
+    /// <summary>The thinking levels: Pi's own default first, then each level Pi's docs list; the picker adds a saved value they do not list.</summary>
+    private static List<EffortLevel> ThinkingLevels() =>
+        [new("", "Default", "Use Pi's own setting."), .. PiSources.ThinkingLevels.Select(level => new EffortLevel(level.Id, level.Id, level.Description))];
 }

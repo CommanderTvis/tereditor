@@ -1,0 +1,26 @@
+<StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:kit="using:Tereditor.Plugins.UI.Kit" x:Class="Tereditor.Plugins.Agent.UI.EffortPicker" Spacing="4">
+  <!-- Its own text styles, so the row looks the same on every agent page whatever that page sets for its text. -->
+  <StackPanel.Styles>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.TextBrush}" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.detail">
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="ComboBox, ComboBoxItem">
+      <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="ComboBox TextBlock, ComboBoxItem TextBlock">
+      <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+  </StackPanel.Styles>
+  <TextBlock x:Name="LevelLabel" />
+  <ComboBox x:Name="LevelBox" HorizontalAlignment="Stretch" />
+  <TextBlock x:Name="LevelDescription" Classes="detail" IsVisible="False" />
+  <TextBlock x:Name="LevelNote" Classes="detail" IsVisible="False" />
+</StackPanel>

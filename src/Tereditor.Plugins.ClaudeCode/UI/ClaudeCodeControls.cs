@@ -19,7 +19,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
     private readonly IPluginUIContext context;
     private readonly TextBox command;
     private readonly AutoCompleteBox model;
-    private readonly ComboBox effort;
+    private readonly EffortPicker effort;
     private readonly PresentationChoice mode;
     private readonly ComboBox permissionMode;
     private readonly TextBlock permissionNote;
@@ -52,9 +52,8 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         });
         mode = new PresentationChoice(this.FindControl<OptionCards>("ClaudeMode")!, "Use the chat view with history, attachments and review.");
         mode.Chosen += chat => Update(settings => settings with { Mode = chat ? ClaudeCodeMode.Chat : ClaudeCodeMode.Terminal }, "Couldn't change how Claude Code is presented");
-        effort = this.FindControl<ComboBox>("ClaudeDefaultEffort")!;
-        effort.Items.Add(new ComboBoxItem { Content = "Use CLI default", Tag = "" });
-        foreach (var level in ClaudeValues.EffortLevels) effort.Items.Add(new ComboBoxItem { Content = level, Tag = level });
+        effort = this.FindControl<EffortPicker>("ClaudeEffort")!;
+        effort.SetLevels([new("", "Default", "Use Claude Code's own setting."), .. ClaudeValues.EffortLevels.Select(level => new EffortLevel(level, level))], null);
         void SaveModel()
         {
             var value = model.Text?.Trim() ?? "";
@@ -65,9 +64,9 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         model.LostFocus += (_, _) => SaveModel();
         model.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter) { SaveModel(); e.Handled = true; } };
         model.DropDownClosed += (_, _) => SaveModel();
-        effort.SelectionChanged += (_, _) =>
+        effort.Chosen += value =>
         {
-            if (effort.SelectedItem is ComboBoxItem { Tag: string value })
+            if (value != context.Settings<ClaudeCodeSettings>().Effort)
                 Update(settings => settings with { Effort = value }, "Couldn't change the default effort");
         };
         permissionMode = this.FindControl<ComboBox>("ClaudePermissionMode")!;
@@ -117,7 +116,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         command.Text = settings.Command;
         if (!model.IsKeyboardFocusWithin) model.Text = settings.Model;
         mode.Show(settings.Mode == ClaudeCodeMode.Chat);
-        effort.SelectedItem = effort.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Effort ?? ""));
+        effort.Show(settings.Effort);
         if (!permissionMode.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, settings.PermissionMode)))
             FillPermissionModes(PermissionModeSource.Current, settings.PermissionMode);
         permissionMode.SelectedItem = permissionMode.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.PermissionMode));
