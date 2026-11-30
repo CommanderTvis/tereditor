@@ -753,6 +753,12 @@ internal static class Program
             PullRequestChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--setting-words"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SettingWordsChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--github-browser"]))
         {
             GitHubBrowserChecks.Run().GetAwaiter().GetResult();
@@ -1922,6 +1928,7 @@ internal static class Program
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
         Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
+        Gate.Case("setting-words", SettingWordsChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

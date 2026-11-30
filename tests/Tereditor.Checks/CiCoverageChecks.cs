@@ -204,6 +204,7 @@ internal static partial class CiCoverageChecks
         ["--section-headers"] = Cases("section-headers"),
         ["--secure-input"] = new Matrix("terminals"),
         ["--serving"] = Cases("host-listener", "HostServingE2E"),
+        ["--setting-words"] = Cases("setting-words"),
         ["--settings"] = Cases("SettingsGitHubE2E"),
         ["--settings-navigation"] = Cases("settings-navigation"),
         ["--settings-terms-status"] = Cases("settings-terms-status"),

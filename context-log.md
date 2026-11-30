@@ -294,3 +294,11 @@ the removed `host_theme` to the `editor` preset with our tokens; new Svg.Skia fi
 Checked on Linux x64: `--mermaid-render` (16 types, light and dark, PNGs looked at), `--mermaid-stroke`, `--visualize`,
 `--visualize-selection`, `--markdown-tables`, `--design`, the full suite, `browser` and its `mermaid.mjs` acceptance; both Android ABIs built by the recipe and their ELF inspected; the SVG-only source build matched the release SDK byte for byte on linux-x64.
 Not checked: macOS link, the Windows source build (x64 and ARM64), an APK.
+
+## 2026-11-30 — Settings read as words, not key = value
+
+Claude Code's and Codex's Settings tabs show plain titles and values in words (On/Off, Low, 400,000, model names, lists
+one item per line, no quotes or brackets); each key family is one block with its summary and file once and a compact
+line per key (kit `ScopedSetting.SettingGroup`, `SettingEntry`, `SettingWords`). The exact key stays the tag, tooltip,
+copy and filter target. Checked: `scripts/mise run build`, `--setting-words` (new, gate case `setting-words`, renders in
+both themes), `--claude-code`, `--codex`, `scripts/mise run format`. Not checked: Android and Browser builds, macOS.

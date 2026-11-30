@@ -1,0 +1,345 @@
+using System.Text.Json;
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.LogicalTree;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+
+using Tereditor.Plugins.ClaudeCode;
+using Tereditor.Plugins.ClaudeCode.UI;
+using Tereditor.Plugins.Codex;
+using Tereditor.Plugins.Codex.UI;
+using Tereditor.Plugins.UI.Kit;
+
+namespace Tereditor.Checks;
+
+/// <summary>
+/// Headless: the Claude Code and Codex Settings tabs over one fixture that holds every key family the panes group, with
+/// pictures at a narrow and a wide width in both themes (printed as <c>RENDER</c> paths; kept with TEREDITOR_CHECKS_KEEP=1).
+/// </summary>
+internal static class SettingWordsChecks
+{
+    private const string Home = "/home/someone";
+    private const string User = Home + "/.claude/settings.json";
+    private const string Project = Home + "/work/app/.claude/settings.json";
+    private const string Local = Home + "/work/app/.claude/settings.local.json";
+
+    private sealed class Host : IClaudeSettingsHost
+    {
+        public string Query { get; set; } = "";
+        public bool ShowDocumented { get; set; }
+        public List<(string Path, IReadOnlyList<string>? KeyPath)> Opened { get; } = [];
+        public List<(string Key, JsonElement? Value)> Composed { get; } = [];
+        public List<PendingEdit> Reviewed { get; } = [];
+        public List<string> Copied { get; } = [];
+        public void Open(string path, IReadOnlyList<string>? keyPath) => Opened.Add((path, keyPath));
+        public void Compose(string key, JsonElement? value, IReadOnlyList<string> knownKeys) => Composed.Add((key, value));
+        public void Review(PendingEdit pending) => Reviewed.Add(pending);
+        public void Copy(string text) => Copied.Add(text);
+    }
+
+    private static JsonElement J(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    private static ClaudeSettingValue S(string path, ClaudeConfigScope scope, string json, params string[] keyPath) =>
+        new(string.Join('.', keyPath), J(json), new ClaudeConfigOrigin(scope, path) { KeyPath = keyPath }, [])
+        { DocsUrl = ClaudeSettingsReference.Url(string.Join('.', keyPath)) };
+
+    /// <summary>One set value of every family the pane groups, plus keys it does not know.</summary>
+    internal static IReadOnlyList<ClaudeSettingValue> ClaudeFixture()
+    {
+        var list = new List<ClaudeSettingValue>
+        {
+            S(User, ClaudeConfigScope.User, "\"opus\"", "model"),
+            S(Project, ClaudeConfigScope.Project, "\"high\"", "effortLevel") with { Shadowed = [new(J("\"low\""), new ClaudeConfigOrigin(ClaudeConfigScope.User, User) { KeyPath = ["effortLevel"] })] },
+            S(User, ClaudeConfigScope.User, "false", "alwaysThinkingEnabled"),
+            S(User, ClaudeConfigScope.User, "400000", "autoCompactWindow"),
+            S(User, ClaudeConfigScope.User, "\"~/.claude/bin/key-helper --profile work --region us-east-1 --print-token\"", "apiKeyHelper"),
+            S(User, ClaudeConfigScope.User, "\"low\"", "modelSettings", "claude-fable-5-1", "effortLevel"),
+            S(User, ClaudeConfigScope.User, "\"medium\"", "modelSettings", "claude-fable-5-2", "effortLevel"),
+            S(User, ClaudeConfigScope.User, "\"high\"", "modelSettings", "claude-fable-5", "effortLevel"),
+            S(User, ClaudeConfigScope.User, "\"low\"", "modelSettings", "claude-opus-5-5", "effortLevel"),
+            S(User, ClaudeConfigScope.User, "300000", "modelSettings", "claude-opus-5-5", "autoCompactWindow"),
+            S(User, ClaudeConfigScope.User, "\"debug\"", "env", "ANTHROPIC_LOG"),
+            S(User, ClaudeConfigScope.User, "\"--max-old-space-size=8192\"", "env", "NODE_OPTIONS"),
+            S(Local, ClaudeConfigScope.Local, "[\"Bash(npm run test:*)\",\"Read(~/.zshrc)\",\"Bash(git diff:*)\"]", "permissions", "allow") with
+            {
+                Shadowed = [new(J("[\"Bash(git diff:*)\"]"), new ClaudeConfigOrigin(ClaudeConfigScope.Project, Project) { KeyPath = ["permissions", "allow"] })]
+            },
+            S(Project, ClaudeConfigScope.Project, "[\"Read(./.env)\",\"Read(./secrets/**)\"]", "permissions", "deny"),
+            S(Project, ClaudeConfigScope.Project, "\"acceptEdits\"", "permissions", "defaultMode"),
+            S(Project, ClaudeConfigScope.Project, "[\"../docs\"]", "permissions", "additionalDirectories"),
+            S(Project, ClaudeConfigScope.Project, "[{\"matcher\":\"Edit|Write\",\"hooks\":[{\"type\":\"command\",\"command\":\"$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh\"}]}]", "hooks", "PreToolUse"),
+            S(Project, ClaudeConfigScope.Project, "[{\"hooks\":[{\"type\":\"command\",\"command\":\"say done\"}]}]", "hooks", "Stop"),
+            S(User, ClaudeConfigScope.User, "true", "enabledPlugins", "typescript-lsp@claude-code-plugins"),
+            S(User, ClaudeConfigScope.User, "false", "enabledPlugins", "frontend.design@claude-code-plugins"),
+            S(Project, ClaudeConfigScope.Project, "\"github\"", "extraKnownMarketplaces", "team-tools", "source", "source"),
+            S(Project, ClaudeConfigScope.Project, "\"acme/claude-plugins\"", "extraKnownMarketplaces", "team-tools", "source", "repo"),
+            S(User, ClaudeConfigScope.User, "\"off\"", "skillOverrides", "dataviz"),
+            S(User, ClaudeConfigScope.User, "\"name-only\"", "skillOverrides", "pdf"),
+            S(Project, ClaudeConfigScope.Project, "true", "sandbox", "enabled"),
+            S(Project, ClaudeConfigScope.Project, "[\"github.com\",\"*.npmjs.org\"]", "sandbox", "network", "allowedDomains"),
+            S(User, ClaudeConfigScope.User, "\"command\"", "statusLine", "type"),
+            S(User, ClaudeConfigScope.User, "\"~/.claude/statusline.sh --format '{model} {cwd} {cost}'\"", "statusLine", "command"),
+            S(User, ClaudeConfigScope.User, "\"\"", "attribution", "commit"),
+            S(Project, ClaudeConfigScope.Project, "[\"github\",\"linear\"]", "enabledMcpjsonServers"),
+            S(User, ClaudeConfigScope.User, "\"beta\"", "zzFutureFlag"),
+            S(User, ClaudeConfigScope.User, "3", "zzFuture", "nested", "depth"),
+            S(User, ClaudeConfigScope.User, "[{\"name\":\"a\",\"on\":true},{\"name\":\"b\",\"on\":false}]", "zzFutureList"),
+            S(User, ClaudeConfigScope.User, "null", "zzNothing")
+        };
+        return [.. list.OrderBy(entry => entry.Key, StringComparer.Ordinal)];
+    }
+
+    internal static IReadOnlyList<CodexSetting> CodexFixture()
+    {
+        var user = Home + "/.codex/config.toml";
+        var project = Home + "/work/app/.codex/config.toml";
+        static CodexSetting C(string path, CodexScope scope, string json, params string[] keyPath) =>
+            new(string.Join('.', keyPath.Select(Tereditor.Plugins.Codex.Host.CodexConfig.FormatKeySegment)), keyPath, J(json), scope, path, []);
+        return [.. new[]
+        {
+            C(user, CodexScope.User, "\"gpt-5.3-codex\"", "model"),
+            C(project, CodexScope.Project, "\"high\"", "model_reasoning_effort") with { Shadowed = [new(J("\"low\""), CodexScope.User, user)] },
+            C(user, CodexScope.User, "\"on-request\"", "approval_policy"),
+            C(user, CodexScope.User, "\"workspace-write\"", "sandbox_mode"),
+            C(user, CodexScope.User, "true", "features", "hooks"),
+            C(user, CodexScope.User, "false", "features", "web_search_request"),
+            C(user, CodexScope.User, "\"trusted\"", "projects", Home + "/work/app", "trust_level"),
+            C(user, CodexScope.User, "\"o3\"", "profiles", "deep", "model"),
+            C(user, CodexScope.User, "\"high\"", "profiles", "deep", "model_reasoning_effort"),
+            C(user, CodexScope.User, "[\"AGENTS.md\",\"CLAUDE.md\"]", "project_doc_fallback_filenames"),
+            C(user, CodexScope.User, "\"beta\"", "zz_future_flag")
+        }.OrderBy(setting => setting.Key, StringComparer.Ordinal)];
+    }
+
+    private static Control ClaudeSurface(Host host) =>
+        ClaudeSettingsSurface.Create(host, new("w", Home + "/work/app", [], ClaudeFixture(), [], [], [], ClaudeSettingsReference.Keys));
+
+    private static Control CodexSurface() =>
+        CodexSettingsSurface.Create(true, CodexFixture(), (_, _, _) => { }, _ => { });
+
+    public static void Run()
+    {
+        var home = ScopedSetting.HostHome;
+        ScopedSetting.HostHome = Home;
+        try
+        {
+            Words();
+            Claude();
+            Codex();
+            Pi();
+            Renders("claude", () => ClaudeSurface(new Host()));
+            Renders("codex", CodexSurface);
+        }
+        finally { ScopedSetting.HostHome = home; }
+        Console.WriteLine("PASS Setting words: plain titles and values, key families as blocks, raw keys still found, renders in both themes");
+    }
+
+    /// <summary>The word helpers: titles from identifiers, closed-set values, numbers, plain values and model names.</summary>
+    private static void Words()
+    {
+        Require(SettingWords.Title("alwaysThinkingEnabled") == "Always thinking enabled" && SettingWords.Title("allowedMcpServers") == "Allowed MCP servers" &&
+            SettingWords.Title("model_reasoning_effort") == "Model reasoning effort" && SettingWords.Title("PreToolUse") == "Pre tool use" &&
+            SettingWords.Title("~/work/app") == "~/work/app", "Identifiers read as sentence-case titles; anything else stays as written.");
+        Require(SettingWords.Choice("acceptEdits") == "Accept edits" && SettingWords.Choice("xhigh") == "Extra high" && SettingWords.Choice("on-request") == "On request" &&
+            SettingWords.Choice("dontAsk") == "Don't ask", "Closed-set values read as words.");
+        Require(SettingWords.Plain(J("400000")) == "400,000" && SettingWords.Plain(J("true")) == "On" && SettingWords.Plain(J("false")) == "Off" &&
+            SettingWords.Plain(J("\"low\"")) == "low" && SettingWords.Plain(J("[\"a\",\"b\"]")) == "a, b" && SettingWords.Plain(J("null")) == "None" &&
+            SettingWords.Plain(J("\"\"")) == "Empty" && SettingWords.Plain(J("{\"x\":1}")) == "x: 1", "Values read with no quotes, brackets or braces.");
+        Require(SettingWords.Matches("", "x") && SettingWords.Matches("MODELsettings", "modelSettings.opus.effortLevel") && !SettingWords.Matches("nope", "a", null),
+            "The filter is case-insensitive and an empty filter finds everything.");
+        Require(ClaudeSettingWords.ModelName("claude-fable-5-1") == "Fable 5.1" && ClaudeSettingWords.ModelName("claude-fable-5") == "Fable 5" &&
+            ClaudeSettingWords.ModelName("claude-opus-5-5") == "Opus 5.5" && ClaudeSettingWords.ModelName("claude-3-5-sonnet-20241022") == "Sonnet 3.5" &&
+            ClaudeSettingWords.ModelName("claude-opus-4-20250514") == "Opus 4" && ClaudeSettingWords.ModelName("opus[1m]") == "Opus (1M context)" &&
+            ClaudeSettingWords.ModelName("my-proxy-model") == "my-proxy-model", "Model ids read as the model's name; an unknown id stays as written.");
+    }
+
+    /// <summary>Pi's settings list is not built on the shared row, but reads the same way: plain titles, values in words, the exact key and JSON as tips.</summary>
+    private static void Pi()
+    {
+        var config = new Tereditor.Plugins.Pi.UI.PiConfigPanel(null!, "workspace");
+        var snapshot = new Tereditor.Plugins.Pi.PiConfigSnapshot("/work", "/agent", "trusted", "/agent/trust.json", [],
+            [new("defaultThinkingLevel", Tereditor.Plugins.Pi.PiScopes.User, "\"medium\"", true), new("hideThinkingBlock", Tereditor.Plugins.Pi.PiScopes.User, "true", true),
+                new("enabledModels", Tereditor.Plugins.Pi.PiScopes.User, "[\"claude-*\",\"gpt-5", true)], [], false);
+        var rows = All(config.SettingsSurface(snapshot)).Where(control => control.Name == "PiConfigSetting").ToDictionary(control => (string)control.Tag!);
+        Require(Texts(rows["defaultThinkingLevel"]).Take(2).SequenceEqual(["Default thinking level", "medium"]) && Texts(rows["hideThinkingBlock"]).Contains("On") &&
+            Texts(rows["enabledModels"]).Contains("[\"claude-*\",\"gpt-5") &&
+            All(rows["defaultThinkingLevel"]).Any(control => ToolTip.GetTip(control) as string == "defaultThinkingLevel"),
+            "Pi's settings read as titles and words; a value the host cut short stays as sent; the exact key is the tip: " + string.Join("|", Texts(rows["defaultThinkingLevel"])));
+    }
+
+    private static IEnumerable<Control> All(Control root) => root.GetLogicalDescendants().OfType<Control>();
+    private static Control Line(Control root, string key) => All(root).Single(control => control.Name is "ClaudeSetting" or "CodexSetting" && Equals(control.Tag, key));
+    private static Control Group(Control root, string key) => All(root).Single(control => control.Name is "ClaudeSettingGroup" or "CodexSettingGroup" && Equals(control.Tag, key));
+    // What a person reads: visible text, leaving out the scope chips and the row actions.
+    private static string[] Texts(Control root) => [.. All(root).OfType<TextBlock>().Where(text => text.IsVisible &&
+        !text.GetLogicalAncestors().OfType<Control>().Any(parent => parent.Classes.Contains("row-action") || parent.Name?.EndsWith("ScopeChip", StringComparison.Ordinal) == true))
+        .Select(text => text.Text ?? "")];
+    private static void Type(TextBox box, string text)
+    {
+        box.Text = text;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static bool Chip(Control control) => control.Name?.EndsWith("ScopeChip", StringComparison.Ordinal) == true;
+    private static void Click(Control button) => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+    private static void Menu(Control line, string item)
+    {
+        var menu = line.ContextMenu ?? line.GetLogicalAncestors().OfType<Control>().First(control => control.ContextMenu is not null).ContextMenu!;
+        menu.ItemsSource!.Cast<MenuItem>().Single(entry => entry.Name == item).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+    }
+
+    /// <summary>The Claude tab over the fixture: blocks, lines, words, shared parts once, actions and the filter by words or raw key.</summary>
+    private static void Claude()
+    {
+        var host = new Host();
+        var view = ClaudeSurface(host);
+        var models = Group(view, "modelSettings");
+        var summary = ClaudeSettingsReference.NoteFor("modelSettings")!.Summary;
+        Require(Texts(models).Count(text => text == summary) == 1 && Texts(models).Count(text => text == "~/.claude/settings.json") == 1 &&
+            Texts(models).Contains("Per-model settings") && All(models).Count(Chip) == 1,
+            "Per-model settings are one block: its explanation, file and scope once.");
+        string[] keys = ["modelSettings.claude-fable-5-1.effortLevel", "modelSettings.claude-fable-5-2.effortLevel", "modelSettings.claude-fable-5.effortLevel",
+            "modelSettings.claude-opus-5-5.autoCompactWindow", "modelSettings.claude-opus-5-5.effortLevel"];
+        Require(All(models).Where(control => control.Name == "ClaudeSetting").Select(control => (string)control.Tag!).Order(StringComparer.Ordinal).SequenceEqual(keys),
+            "Each per-model key is one line tagged with its exact key.");
+        var fable = Line(models, "modelSettings.claude-fable-5-1.effortLevel");
+        Require(Texts(fable).SequenceEqual(["Fable 5.1", "Effort", "Low"]) && Texts(Line(models, "modelSettings.claude-opus-5-5.autoCompactWindow")).SequenceEqual(["Opus 5.5", "Auto-compact window", "300,000"]),
+            "A per-model line reads as the model's name, the field and the value in words: " + string.Join("|", Texts(fable)));
+        Require(Texts(view).All(text => !text.StartsWith('"') && !text.StartsWith('[') && !text.StartsWith('{') && !text.Contains(" = ", StringComparison.Ordinal)),
+            "No value is shown with JSON quotes, brackets or braces, and no row reads key = value.");
+        var shownKeys = Texts(view).Where(text => text.StartsWith("zz", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
+        Require(shownKeys.SequenceEqual(["zzFuture", "zzFuture.nested.depth", "zzFutureFlag", "zzFutureList", "zzNothing"]) &&
+            !Texts(view).Any(text => text.StartsWith("modelSettings.", StringComparison.Ordinal) || text.StartsWith("permissions.", StringComparison.Ordinal)),
+            "Only keys tereditor has no words for show their exact key: " + string.Join(", ", shownKeys));
+        Require(Texts(Line(view, "zzFutureList")).Contains("Zz future list") && Texts(Line(view, "zzFutureList")).Count(text => text == "name") == 2 &&
+            Texts(Line(view, "zzNothing")).Contains("None") && Texts(Line(view, "zzFuture.nested.depth")).Contains("Nested › Depth"),
+            "An unknown key keeps all of its value: a list of maps as name and value pairs, nothing as None.");
+
+        var env = Line(view, "env.NODE_OPTIONS");
+        Require(All(env).OfType<TextBlock>().Any(text => text.Text == "NODE_OPTIONS" && Equals(text.FontFamily, Ui.CodeFont)) && Texts(env).Contains("--max-old-space-size=8192"),
+            "An environment variable reads as its name and value in the code font.");
+        var hook = Line(view, "hooks.PreToolUse");
+        Require(Texts(hook).Contains("Before a tool runs") && Texts(hook).Contains("Edit|Write") && Texts(hook).Contains("$CLAUDE_PROJECT_DIR/.claude/hooks/format.sh") &&
+            Texts(Line(view, "hooks.Stop")).Contains("Every tool"), "A hook reads as when it runs, for which tools, and its command.");
+        var plugin = Line(view, "enabledPlugins.frontend.design@claude-code-plugins");
+        Require(Texts(plugin).SequenceEqual(["frontend.design", "from claude-code-plugins", "Off"]), "A plugin reads as its name, its marketplace and On or Off, a dot in its name kept.");
+        Require(Texts(Line(view, "permissions.defaultMode")).Contains("Accept edits") && Texts(Line(view, "skillOverrides.pdf")).Contains("Name only") &&
+            Texts(Line(view, "extraKnownMarketplaces.team-tools.source.source")).SequenceEqual(["team-tools", "Source", "GitHub"]) &&
+            Texts(Line(view, "model")).Contains("Opus") && Texts(Line(view, "statusLine.type")).Contains("Command") &&
+            Texts(Line(view, "attribution.commit")).Contains("Empty"), "Closed-set values, model aliases and empty text read as words.");
+
+        // A block names the file most of its lines share once; a line from another file keeps its own scope and path.
+        var permissions = Group(view, "permissions");
+        var allow = Line(permissions, "permissions.allow");
+        Require(All(permissions).Count(control => Chip(control) && Equals(control.Tag, "project")) == 2 &&
+            All(allow).Any(control => Chip(control) && Equals(control.Tag, "local")) &&
+            All(allow).OfType<Button>().Any(button => button.Name == "ClaudeOpenSource" && Equals(button.Tag, Local)) &&
+            !All(Line(permissions, "permissions.deny")).Any(control => control.Name is "ClaudeScopeChip" or "ClaudeOpenSource") &&
+            All(allow).Any(control => control.Name == "ClaudeSettingShadowed"),
+            "The project file is named once for Permissions; the local Allow line names its own file and shows what it overrides.");
+        Require(All(Line(view, "effortLevel")).Single(control => control.Name == "ClaudeSettingShadowed") is var shadow && Texts(shadow).Contains("Low"),
+            "An overridden value reads in words, struck through, with its scope.");
+
+        // Actions keep working by exact key.
+        Click(All(Line(view, "effortLevel")).OfType<Button>().Single(button => button.Name == "ClaudeSettingChange"));
+        Click(All(fable).OfType<Button>().Single(button => button.Name == "ClaudeSettingRemove"));
+        Click(All(hook).OfType<Button>().Single(button => button.Name == "ClaudeSettingOpenAt"));
+        Click(All(allow).OfType<Button>().Single(button => button.Name == "ClaudeSettingEditList"));
+        Menu(fable, "SettingCopyKey");
+        Menu(Line(view, "apiKeyHelper"), "SettingCopyValue");
+        Menu(env, "SettingOpenAtKey");
+        Click(All(models).OfType<Button>().Single(button => button.Name == "ClaudeGroupOpenSource"));
+        Require(host.Composed.Select(item => item.Key).SequenceEqual(["effortLevel", "permissions.allow"]) && host.Composed[0].Value?.GetString() == "high" &&
+            host.Reviewed.Single().Edit is SettingEdit { Key: "modelSettings.claude-fable-5-1.effortLevel" } &&
+            host.Copied.SequenceEqual(["modelSettings.claude-fable-5-1.effortLevel", "\"~/.claude/bin/key-helper --profile work --region us-east-1 --print-token\""]) &&
+            host.Opened.Select(item => (item.Path, string.Join(".", item.KeyPath ?? []))).SequenceEqual([(Project, "hooks.PreToolUse"), (User, "env.NODE_OPTIONS"), (User, "modelSettings")]),
+            "Change, Remove, Edit in file, the list editor, copying the exact key and value and opening the file at the key all use the exact key: " +
+            string.Join(", ", host.Opened.Select(item => item.Path + "#" + string.Join(".", item.KeyPath ?? []))));
+        Require(All(fable).OfType<Control>().Any(control => ToolTip.GetTip(control) is string tip && tip.StartsWith("modelSettings.claude-fable-5-1.effortLevel", StringComparison.Ordinal)),
+            "The exact key is the line's tooltip.");
+
+        // The filter finds a line by its words, a block by its title, and any line by its exact key.
+        var filter = All(view).OfType<TextBox>().Single(box => box.Name == "ClaudeSettingFilter");
+        string[] Shown() => [.. All(view).Where(control => control.Name == "ClaudeSetting").Select(control => (string)control.Tag!)];
+        Type(filter, "modelSettings.claude-opus-5-5.autoCompactWindow");
+        Require(Shown().SequenceEqual(["modelSettings.claude-opus-5-5.autoCompactWindow"]), "The exact key finds its line: " + string.Join(", ", Shown()));
+        Type(filter, "fable 5.1");
+        Require(Shown().SequenceEqual(["modelSettings.claude-fable-5-1.effortLevel"]), "A model's name finds its line.");
+        Type(filter, "per-model");
+        Require(Shown().Length == 5, "A block's title finds all of its lines.");
+        Type(filter, "Accept edits");
+        Require(Shown().SequenceEqual(["permissions.defaultMode"]), "A value's words find its line.");
+        Type(filter, "permissions.deny");
+        Require(Shown().SequenceEqual(["permissions.deny"]), "A raw key finds only its own line.");
+        Type(filter, "no setting has this");
+        Require(Texts(view).Contains("No settings match."), "A filter that finds nothing says so.");
+    }
+
+    /// <summary>The Codex tab over its fixture: tables and named families as blocks, words for enum values, raw keys still found.</summary>
+    private static void Codex()
+    {
+        var view = CodexSurface();
+        var project = Line(view, "projects.\"" + Home + "/work/app\".trust_level");
+        Require(Texts(Group(view, "projects")).Contains("Projects") && Texts(project).SequenceEqual(["~/work/app", "Trust", "Trusted"]),
+            "A project's trust reads as its folder, Trust and the value in words: " + string.Join("|", Texts(project)));
+        Require(Texts(Line(view, "profiles.deep.model_reasoning_effort")).SequenceEqual(["deep", "Reasoning effort", "High"]) &&
+            Texts(Line(view, "approval_policy")).Contains("On request") && Texts(Line(view, "features.hooks")).SequenceEqual(["Hooks", "On"]) &&
+            Texts(Line(view, "project_doc_fallback_filenames")).Any(text => text.Contains("AGENTS.md", StringComparison.Ordinal) && !text.Contains('"')),
+            "Codex keys read as titles and words, a list with no brackets or quotes.");
+        Require(All(Line(view, "zz_future_flag")).OfType<TextBlock>().Any(text => text.Name == "CodexSettingKey" && text.Text == "zz_future_flag"),
+            "An unknown Codex key shows its exact key under its title.");
+        Require(All(Line(view, "features.hooks")).OfType<Button>().Single(button => button.Name == "CodexSettingChange").GetLogicalParent()?.GetType().Name == "CodexSettingValue",
+            "Codex values still come from the compiled value frame.");
+        var filter = All(view).OfType<TextBox>().Single(box => box.Name == "CodexSettingFilter");
+        Type(filter, "projects.\"" + Home + "/work/app\".trust_level");
+        Require(All(view).Count(control => control.Name == "CodexSetting") == 1, "The exact Codex key finds its line.");
+    }
+
+    private static void Renders(string pane, Func<Control> build)
+    {
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                foreach (var (label, width) in new[] { ("narrow", 330d), ("wide", 760d) })
+                {
+                    var view = build();
+                    var window = new Window
+                    {
+                        Width = width,
+                        Height = 2600,
+                        Background = Ui.Terminal,
+                        RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark,
+                        Content = new ScrollViewer { Content = view }
+                    };
+                    window.Show();
+                    Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    // Fit the picture to what the pane draws, so a long list is not cut and a short one has no empty tail.
+                    window.Height = Math.Max(200, view.Bounds.Height + 8);
+                    Dispatcher.UIThread.RunJobs(); AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs();
+                    using (var frame = window.CaptureRenderedFrame())
+                    {
+                        Require(frame is not null, $"The {pane} settings did not render.");
+                        var path = CheckRoot.Artifact("setting-words", $"{pane}-{label}-{theme}.png");
+                        frame!.Save(path, PngBitmapEncoderOptions.Default);
+                        Console.WriteLine("RENDER " + path);
+                    }
+                    window.Close();
+                }
+            }
+        }
+        finally { Ui.Apply(original); }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}
