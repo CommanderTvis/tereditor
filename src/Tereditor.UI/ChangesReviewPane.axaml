@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:rendering="using:Tereditor.Plugins.UI.Kit"
+             xmlns:local="using:Tereditor.UI"
              x:Class="Tereditor.UI.ChangesReviewPane">
   <UserControl.Styles>
     <Style Selector="StackPanel.review-sections">
@@ -36,39 +37,214 @@
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="4" />
     </Style>
-    <Style Selector="ToggleButton.review-choice">
-      <Setter Property="Height" Value="22" />
-      <Setter Property="Padding" Value="8,0" />
-      <Setter Property="Margin" Value="4,0,0,0" />
+
+    <!-- The toolbar: one 36px row whose controls share a 24px height and one vertical center. -->
+    <Style Selector="Border.review-toolbar">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="6,0,8,0" />
+      <Setter Property="BorderThickness" Value="0,0,0,1" />
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.BorderBrush}" />
+    </Style>
+    <Style Selector="StackPanel.review-group">
+      <Setter Property="Orientation" Value="Horizontal" />
+      <Setter Property="Spacing" Value="2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <!-- A thin rule before each group, hidden with it. -->
+    <Style Selector="Border.review-divider">
+      <Setter Property="Width" Value="1" />
+      <Setter Property="Height" Value="16" />
+      <Setter Property="Margin" Value="8,0" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{x:Static rendering:Ui.BorderBrush}" />
+    </Style>
+    <!-- A segmented control: a recessed track whose options all keep the same size and border, so the selected one only changes fill. -->
+    <Style Selector="Border.review-segments">
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="1" />
+      <Setter Property="CornerRadius" Value="5" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.ControlBorder}" />
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Sidebar}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.review-segment">
+      <Setter Property="Height" Value="20" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="10,0" />
       <Setter Property="FontSize" Value="12" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="Foreground" Value="{x:Static rendering:Ui.Muted}" />
-      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.review-segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Hover}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Foreground" Value="{x:Static rendering:Ui.TextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.review-segment:checked">
+      <Setter Property="Foreground" Value="{x:Static rendering:Ui.TextBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.review-segment:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.review-segment:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.PrimaryMuted}" />
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.Accent}" />
+      <Setter Property="Foreground" Value="{x:Static rendering:Ui.TextBrush}" />
+    </Style>
+    <!-- On/off options are checkboxes: the box says whether each is on. -->
+    <Style Selector="CheckBox.review-option">
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="Padding" Value="6,0,4,0" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.review-icon, ToggleButton.review-icon">
+      <Setter Property="Width" Value="28" />
+      <Setter Property="Height" Value="24" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.review-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.review-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Hover}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ToggleButton.review-icon:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.review-icon:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Selected}" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+
+    <!-- The outline: one row per changed file, the file you are looking at selected. -->
+    <Style Selector="Border.review-outline">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Sidebar}" />
+      <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.BorderBrush}" />
+      <Setter Property="BorderThickness" Value="0,0,1,0" />
+    </Style>
+    <Style Selector="Border.review-outline.drawer">
+      <Setter Property="BorderThickness" Value="0,0,1,1" />
+      <Setter Property="BoxShadow" Value="4 4 16 0 #40000000" />
+    </Style>
+    <Style Selector="ListBox.review-outline-list">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4" />
+    </Style>
+    <Style Selector="ListBox.review-outline-list ListBoxItem" x:DataType="local:ReviewOutlineItem">
+      <Setter Property="Height" Value="26" />
+      <Setter Property="MinHeight" Value="0" />
+      <Setter Property="Padding" Value="6,0" />
+      <Setter Property="Margin" Value="0" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+      <Setter Property="ToolTip.Tip" Value="{Binding Tip}" />
+    </Style>
+    <Style Selector="ListBox.review-outline-list ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Hover}" />
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,Auto,*,Auto">
-    <WrapPanel x:Name="ReviewToolbar" Margin="12,4" Orientation="Horizontal">
-      <TextBlock x:Name="ReviewScope" VerticalAlignment="Center" Margin="0,0,12,0" />
-      <TextBlock x:Name="ReviewSummary" VerticalAlignment="Center" Margin="0,0,12,0" />
-      <ToggleButton x:Name="ReviewStacked" Classes="review-choice" Content="Stacked" />
-      <ToggleButton x:Name="ReviewSingle" Classes="review-choice" Content="One file" />
-      <ToggleButton x:Name="ReviewSplit" Classes="review-choice" Content="Split" IsVisible="False" />
-      <ToggleButton x:Name="ReviewInline" Classes="review-choice" Content="Inline" IsVisible="False" />
-      <ToggleButton x:Name="ReviewWhitespace" Classes="review-choice" Content="Hide whitespace" IsVisible="False" />
-      <ToggleButton x:Name="ReviewWrap" Classes="review-choice" Content="Wrap" IsVisible="False" ToolTip.Tip="Wrap long diff lines at the pane edge" />
-      <Button x:Name="ReviewCollapse" Classes="review-action" Content="Collapse all" />
-      <Button x:Name="ReviewExpand" Classes="review-action" Content="Expand all" />
-      <Button x:Name="ReviewPrevious" Classes="review-action" Content="Previous" />
-      <Button x:Name="ReviewNext" Classes="review-action" Content="Next" />
-    </WrapPanel>
-    <WrapPanel x:Name="ReviewScaleNotice" Grid.Row="1" Margin="12,4" IsVisible="False">
-      <TextBlock Text="This scope has many files." VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Hint}" />
-      <Button x:Name="ReviewScaleSingle" Classes="review-action" Content="Use One file" />
-      <Button x:Name="ReviewScaleDismiss" Classes="review-action" Content="Dismiss" />
-    </WrapPanel>
-    <Grid x:Name="ReviewBody" Grid.Row="2" />
-    <WrapPanel Grid.Row="3" Margin="12,4">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Border x:Name="ReviewToolbarFrame" Classes="review-toolbar">
+      <Grid x:Name="ReviewToolbar" ColumnDefinitions="Auto,*,Auto,Auto">
+        <ToggleButton x:Name="ReviewOutlineToggle" Classes="review-icon" Margin="0,0,6,0"
+                      AutomationProperties.Name="File list" ToolTip.Tip="Show file list" />
+        <Grid x:Name="ReviewHeading" Grid.Column="1" ColumnDefinitions="*,Auto" HorizontalAlignment="Left" VerticalAlignment="Center" ClipToBounds="True">
+          <TextBlock x:Name="ReviewScope" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          <StackPanel x:Name="ReviewCounts" Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+            <TextBlock x:Name="ReviewSummary" FontSize="12" VerticalAlignment="Center" />
+            <TextBlock x:Name="ReviewAdded" FontSize="12" VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Success}" />
+            <TextBlock x:Name="ReviewRemoved" FontSize="12" VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Danger}" />
+          </StackPanel>
+        </Grid>
+        <StackPanel x:Name="ReviewTools" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="ReviewLayoutGroup" Classes="review-group" AutomationProperties.Name="Review layout">
+            <Border Classes="review-divider" />
+            <Border Classes="review-segments">
+              <StackPanel Orientation="Horizontal">
+                <ToggleButton x:Name="ReviewStacked" Classes="review-segment" Content="Stacked"
+                              ToolTip.Tip="Show every file in one scrolling list" />
+                <ToggleButton x:Name="ReviewSingle" Classes="review-segment" Content="One file"
+                              ToolTip.Tip="Show one file at a time" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel x:Name="ReviewDiffGroup" Classes="review-group" IsVisible="False" AutomationProperties.Name="Diff layout">
+            <Border Classes="review-divider" />
+            <Border Classes="review-segments">
+              <StackPanel Orientation="Horizontal">
+                <ToggleButton x:Name="ReviewSplit" Classes="review-segment" Content="Split"
+                              ToolTip.Tip="Show old and new code side by side" />
+                <ToggleButton x:Name="ReviewInline" Classes="review-segment" Content="Inline"
+                              ToolTip.Tip="Show old and new code in one column" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel x:Name="ReviewOptionsGroup" Classes="review-group" IsVisible="False" AutomationProperties.Name="Diff options">
+            <Border Classes="review-divider" />
+            <CheckBox x:Name="ReviewWhitespace" Classes="review-option" Content="Hide whitespace"
+                      ToolTip.Tip="Hide changes that only add or remove spaces" />
+            <CheckBox x:Name="ReviewWrap" Classes="review-option" Content="Wrap lines"
+                      ToolTip.Tip="Wrap long diff lines at the pane edge" />
+          </StackPanel>
+          <StackPanel x:Name="ReviewNavigateGroup" Classes="review-group" AutomationProperties.Name="Files">
+            <Border Classes="review-divider" />
+            <Button x:Name="ReviewCollapse" Classes="review-icon" />
+            <Button x:Name="ReviewExpand" Classes="review-icon" />
+            <Button x:Name="ReviewPrevious" Classes="review-icon" />
+            <Button x:Name="ReviewNext" Classes="review-icon" />
+          </StackPanel>
+        </StackPanel>
+        <Button x:Name="ReviewMore" Grid.Column="3" Classes="review-icon" Margin="4,0,0,0" IsVisible="False"
+                AutomationProperties.Name="More view options" ToolTip.Tip="More view options" />
+      </Grid>
+    </Border>
+    <Grid x:Name="ReviewMain" Grid.Row="1" ColumnDefinitions="Auto,*">
+      <DockPanel Grid.Column="1">
+        <WrapPanel x:Name="ReviewScaleNotice" DockPanel.Dock="Top" Margin="12,4" IsVisible="False">
+          <TextBlock Text="This scope has many files." VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Hint}" />
+          <Button x:Name="ReviewScaleSingle" Classes="review-action" Content="Use One file" />
+          <Button x:Name="ReviewScaleDismiss" Classes="review-action" Content="Dismiss" />
+        </WrapPanel>
+        <Grid x:Name="ReviewBody" />
+      </DockPanel>
+      <Border x:Name="ReviewOutline" Classes="review-outline" Width="260" IsVisible="False" ZIndex="1">
+        <ListBox x:Name="ReviewOutlineList" Classes="review-outline-list" SelectionMode="Single"
+                 AutomationProperties.Name="Changed files">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="local:ReviewOutlineItem">
+              <Grid ColumnDefinitions="16,6,*,8,Auto">
+                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="11" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <DockPanel Grid.Column="2" VerticalAlignment="Center" Opacity="{Binding TextOpacity}" ClipToBounds="True">
+                  <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontSize="12" Foreground="{x:Static rendering:Ui.TextBrush}"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Directory}" FontSize="11" Margin="6,0,0,0" Foreground="{x:Static rendering:Ui.Hint}"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                </DockPanel>
+                <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="✓" FontSize="11" IsVisible="{Binding Viewed}" Foreground="{x:Static rendering:Ui.Muted}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Added}" FontSize="11" Foreground="{x:Static rendering:Ui.Success}" VerticalAlignment="Center" />
+                  <TextBlock Text="{Binding Removed}" FontSize="11" Foreground="{x:Static rendering:Ui.Danger}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+    </Grid>
+    <WrapPanel Grid.Row="2" Margin="12,4">
       <TextBlock x:Name="ReviewProgress" VerticalAlignment="Center" Margin="0,0,12,0" />
       <Button x:Name="ReviewNextUnviewed" Classes="review-action" Content="Next unreviewed" />
       <Button x:Name="ReviewMarkAll" Classes="review-action" Content="Mark all viewed" />

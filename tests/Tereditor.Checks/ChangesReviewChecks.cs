@@ -167,7 +167,8 @@ internal static class ChangesReviewChecks
                 window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
                 Settle();
             }
-            bool Controls() => Button("ReviewSplit").IsVisible && Button("ReviewInline").IsVisible && Button("ReviewWhitespace").IsVisible;
+            // Offered in the row or, when it has no room, in its More menu.
+            bool Controls() => pane.SourceControlsAvailable && (Button("ReviewSplit").IsEffectivelyVisible || Button("ReviewMore").IsEffectivelyVisible);
             void Split(DiffView view)
             {
                 var editors = view.GetLogicalDescendants().OfType<Tereditor.Scintilla.ScintillaEditor>().ToArray();

@@ -18,6 +18,7 @@
     "Zoom": 1.1,
     "CompactZoom": 1,
     "ChangesSingle": true,
+    "ChangesOutline": true,
     "TerminalRenderer": "skia",
     "SecureInputForPasswords": false,
     "PreviewTabs": false,

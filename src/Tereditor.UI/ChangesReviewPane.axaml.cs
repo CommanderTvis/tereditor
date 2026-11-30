@@ -100,14 +100,17 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     private bool noticeDismissed;
     private string? reveal;
     private string? anchored;
+    private bool revealFocus = true;
 
     internal ChangesReviewPane(string label, ChangesReviewState state, bool mutable,
         Func<CancellationToken, Task<GitSnapshot>> read,
         Func<GitChange, bool, DiffTriage?, CancellationToken, Task<DiffView>> load,
         Action<GitChange> openFile, Action changed, Action allChanges, Func<bool> ownsKeyboard,
-        Func<bool> single, Action<bool> setSingle, Func<bool>? softWrap = null, Action<bool>? setSoftWrap = null)
+        Func<bool> single, Action<bool> setSingle, Func<bool>? softWrap = null, Action<bool>? setSoftWrap = null,
+        Func<bool>? outlineOpen = null, Action<bool>? setOutlineOpen = null)
     {
         this.softWrap = softWrap; this.setSoftWrap = setSoftWrap;
+        this.outlineOpen = outlineOpen; this.setOutlineOpen = setOutlineOpen;
         this.state = state; this.mutable = mutable; this.read = read; this.load = load;
         this.openFile = openFile; this.changed = changed; this.allChanges = allChanges;
         this.ownsKeyboard = ownsKeyboard; this.single = single; this.setSingle = setSingle;
@@ -120,20 +123,23 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         this.FindControl<TextBlock>("ReviewScope")!.Foreground = Ui.TextBrush;
         summary.Foreground = progress.Foreground = Ui.Muted;
         Background = Ui.Surface;
-        foreach (var name in new[] { "ReviewStacked", "ReviewSingle", "ReviewSplit", "ReviewInline", "ReviewWhitespace", "ReviewWrap" })
-        {
-            var toggle = this.FindControl<ToggleButton>(name)!;
-            foreach (var status in new[] { "Checked", "CheckedPointerOver", "CheckedPressed", "PointerOver", "Pressed" })
-                toggle.Resources["ToggleButtonBackground" + status] = status.StartsWith("Checked", StringComparison.Ordinal) ? Ui.Selected : Ui.Hover;
-        }
+        this.FindControl<Border>("ReviewToolbarFrame")!.Background = Ui.Surface;
+        outline = this.FindControl<Border>("ReviewOutline")!;
+        outlineList = this.FindControl<ListBox>("ReviewOutlineList")!;
+        outlineToggle = this.FindControl<ToggleButton>("ReviewOutlineToggle")!;
+        WireOutline();
         Wire("ReviewStacked", () => Mode(false)); Wire("ReviewSingle", () => Mode(true));
         Wire("ReviewSplit", () => Presentation(true, state.IgnoreWhitespace));
         Wire("ReviewInline", () => Presentation(false, state.IgnoreWhitespace));
         Wire("ReviewWhitespace", () => Presentation(state.Split, !state.IgnoreWhitespace));
         Wire("ReviewWrap", () => setSoftWrap?.Invoke(!(softWrap?.Invoke() ?? false)));
-        Compact("ReviewWhitespace", "Hide whitespace changes", "collapseVertical");
-        Compact("ReviewCollapse", "Collapse all files", "collapseVertical");
-        Compact("ReviewExpand", "Expand all files", "expandVertical");
+        IconAction("ReviewCollapse", "collapseVertical", "Collapse all files");
+        IconAction("ReviewExpand", "expandVertical", "Expand all files");
+        IconAction("ReviewPrevious", "arrowDown", "Previous file (Alt+Up)", 180);
+        IconAction("ReviewNext", "arrowDown", "Next file (Alt+Down)");
+        IconAction("ReviewMore", "moreHorizontal", "More view options");
+        Wire("ReviewMore", OpenMore);
+        this.FindControl<Grid>("ReviewToolbar")!.SizeChanged += (_, _) => QueueOverflow();
         Wire("ReviewCollapse", () => Collapse(true)); Wire("ReviewExpand", () => Collapse(false));
         Wire("ReviewPrevious", () => Step(-1)); Wire("ReviewNext", () => Step(1));
         Wire("ReviewNextUnviewed", NextUnviewed);
@@ -160,12 +166,6 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     }
 
     private void Wire(string name, Action action) => this.FindControl<Button>(name)!.Click += (_, _) => action();
-    private void Compact(string name, string label, string icon)
-    {
-        var button = this.FindControl<Button>(name)!;
-        button.Content = Ui.Icon(icon); button.Width = 28;
-        ToolTip.SetTip(button, label); AutomationProperties.SetName(button, label);
-    }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -204,7 +204,8 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             {
                 state.Kept.Remove(removedPath); state.Keys.Remove(removedPath);
             }
-            summary.Text = $"{Units.Count(files.Count, "file")} · +{files.Values.Sum(file => file.Added)} −{files.Values.Sum(file => file.Removed)}";
+            Counts(Units.Count(files.Count, "file"), $"+{files.Values.Sum(file => file.Added)}", $"−{files.Values.Sum(file => file.Removed)}");
+            UpdateOutlineItems();
             if (!snapshot.IsRepository) { ClearSections(); ShowNotice("This project is not a git repository."); return; }
             if (files.Count == 0) { ClearSections(); ShowNotice("No changes in this scope."); UpdateProgress(); return; }
             if (state.ActivePath is null || !files.ContainsKey(state.ActivePath)) state.ActivePath = files.Keys.First();
@@ -226,7 +227,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         catch (HostException error) when (error.Code == HostErrorCode.UnknownCommit)
         {
             if (disposed || stamp != generation) return;
-            files.Clear(); ClearSections();
+            files.Clear(); ClearSections(); UpdateOutlineItems();
             ShowNotice("That commit is no longer in this branch.", allChanges, "Review all changes");
             UpdateProgress();
         }
@@ -234,8 +235,16 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         {
             if (disposed || token.IsCancellationRequested || stamp != generation) return;
             if (sections.Count == 0) ShowNotice("Could not read changes: " + error.Message, () => _ = RefreshAsync());
-            else summary.Text = "Could not refresh changes: " + error.Message;
+            else Counts("Could not refresh changes: " + error.Message, "", "");
         }
+    }
+
+    private void Counts(string files, string added, string removed)
+    {
+        summary.Text = files;
+        this.FindControl<TextBlock>("ReviewAdded")!.Text = added;
+        this.FindControl<TextBlock>("ReviewRemoved")!.Text = removed;
+        QueueOverflow();
     }
 
     private void ShowNotice(string text, Action? retry = null, string label = "Retry")
@@ -284,6 +293,11 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
                 if (e.Delta.Y == 0) return;
                 scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + e.Delta.Y);
                 e.Handled = true;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            // Keyboard scrolling ends an explicit navigation like the wheel does, so the outline follows the file in view again.
+            scroll.AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (e.Key is Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Up or Key.Down or Key.Space) { reveal = null; anchored = null; }
             }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
             var offset = state.Offset;
             scroll.ScrollChanged += (_, e) =>
@@ -355,6 +369,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         PlaceReveal();
         RecordAnchor();
         if (!revealing && anchored is null && active is not null && active != state.ActivePath) { state.ActivePath = active; changed(); }
+        SyncOutline();
     }
 
     private async Task LoadAsync(Section section, long stamp, CancellationToken token)
@@ -581,11 +596,15 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         sticky.IsVisible = pinned is not null;
     }
 
-    internal void Reveal(string path)
+    /// <summary>Brings a file into view: scrolls Stacked mode to its card (realizing the cards on the way) or shows it in One file mode.</summary>
+    /// <param name="focusHeader">Moves keyboard focus to the file's header once it is placed; the outline keeps focus instead.</param>
+    internal void Reveal(string path, bool focusHeader = true)
     {
         reveal = anchored = path;
+        revealFocus = focusHeader;
         if (!files.ContainsKey(path)) return;
         state.ActivePath = path; state.Collapsed[path] = false;
+        SyncOutline();
         if (single() || !sections.TryGetValue(path, out var section) || section.BuiltCollapsed) Build();
         Dispatcher.UIThread.Post(() =>
         {
@@ -608,7 +627,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             }
         }
         if (target.View is null || target.View.Bounds.Height <= 0) return;
-        target.Card?.Header.GetLogicalDescendants().OfType<Button>().FirstOrDefault()?.Focus();
+        if (revealFocus) target.Card?.Header.GetLogicalDescendants().OfType<Button>().FirstOrDefault()?.Focus();
         reveal = null;
     }
 
@@ -636,18 +655,34 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             this.FindControl<ToggleButton>("ReviewInline")!.IsChecked = !state.Split;
             this.FindControl<ToggleButton>("ReviewWhitespace")!.IsChecked = state.IgnoreWhitespace;
             UpdatePresentationControls();
+            UpdateOutlineViewed();
             this.FindControl<WrapPanel>("ReviewScaleNotice")!.IsVisible = !single() && files.Count > 50 && !noticeDismissed;
         }
         finally { updating = false; }
     }
+    /// <summary>Whether a shown file is drawn as source, so Split, Inline, Hide whitespace and Wrap lines apply; they are offered only then.</summary>
+    internal bool SourceControlsAvailable { get; private set; }
+
     private void UpdatePresentationControls()
     {
         var source = sections.Values.Any(section => section.SourcePresentation && !IsCollapsed(section.Change));
-        foreach (var name in new[] { "ReviewSplit", "ReviewInline", "ReviewWhitespace" })
-            this.FindControl<ToggleButton>(name)!.IsVisible = source;
         var wrap = this.FindControl<ToggleButton>("ReviewWrap")!;
-        wrap.IsVisible = source && setSoftWrap is not null;
+        wrap.IsVisible = setSoftWrap is not null;
         wrap.IsChecked = softWrap?.Invoke() ?? false;
+        if (source == SourceControlsAvailable && toolbarApplied) return;
+        SourceControlsAvailable = source;
+        ApplyToolbar();
+        QueueOverflow();
+    }
+
+    private bool overflowQueued;
+
+    // The overflow decision measures the toolbar's parts, so it runs after the layout pass that changed them.
+    private void QueueOverflow()
+    {
+        if (overflowQueued || disposed) return;
+        overflowQueued = true;
+        Dispatcher.UIThread.Post(() => { overflowQueued = false; if (!disposed) UpdateOverflow(); }, DispatcherPriority.Loaded);
     }
     private void Mode(bool value) { setSingle(value); Build(); Reveal(state.ActivePath ?? ""); }
     private void Presentation(bool split, bool whitespace)

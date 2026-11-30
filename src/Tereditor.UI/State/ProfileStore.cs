@@ -33,6 +33,8 @@ public sealed class Preferences
     /// <summary>The page zoom of the phone pages (a compact workbench), kept apart so a swap between the shells keeps each one's.</summary>
     public double CompactZoom { get; set; } = 1;
     public bool ChangesSingle { get; set; }
+    /// <summary>Whether a changes review shows its file outline beside the files, when the pane is wide enough.</summary>
+    public bool ChangesOutline { get; set; } = true;
     /// <summary>The local terminal renderer: composited Metal texture or Skia cells.</summary>
     public string TerminalRenderer { get; set; } = OperatingSystem.IsMacOS() ? Terminal.TerminalRenderers.Texture : Terminal.TerminalRenderers.Skia;
     /// <summary>macOS: turn on secure keyboard entry while a focused terminal reads a password, as Ghostty's macos-auto-secure-input.</summary>

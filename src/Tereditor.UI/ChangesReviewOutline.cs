@@ -1,0 +1,346 @@
+using System.ComponentModel;
+
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.VisualTree;
+
+using Tereditor.Host.Abstractions;
+using Tereditor.Plugins.UI.Kit;
+
+namespace Tereditor.UI;
+
+/// <summary>One changed file in a review's outline: its status, name, folder, line counts and whether it is viewed.</summary>
+internal sealed class ReviewOutlineItem : INotifyPropertyChanged
+{
+    private GitChange change;
+    private bool viewed;
+
+    internal ReviewOutlineItem(GitChange change, bool viewed)
+    {
+        this.change = change; this.viewed = viewed;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public string Path => change.Path;
+    public string Name => System.IO.Path.GetFileName(change.Path);
+    public string Directory => System.IO.Path.GetDirectoryName(change.Path)?.Replace('\\', '/') ?? "";
+    public string Status => Kind switch { "added" => "A", "deleted" => "D", "renamed" => "R", "untracked" => "U", _ => "M" };
+    public IBrush StatusBrush => Kind switch { "added" or "untracked" => Ui.Success, "deleted" => Ui.Danger, "renamed" => Ui.Info, _ => Ui.Warning };
+    public string Added => "+" + change.Added;
+    public string Removed => "−" + change.Removed;
+    public bool Viewed => viewed;
+    public double TextOpacity => viewed ? .6 : 1;
+    public string Tip => (change.OriginalPath is { } from ? $"{from} → {change.Path}" : change.Path) + $"\n{Describe()} · {Added} {Removed}" + (viewed ? " · Viewed" : "");
+    public string AccessibleName => $"{change.Path}, {Describe().ToLowerInvariant()}, {change.Added} added, {change.Removed} removed" + (viewed ? ", viewed" : "");
+
+    private string Kind =>
+        change.IndexStatus == "?" || change.WorktreeStatus == "?" ? "untracked" :
+        change.IndexStatus == "D" || change.WorktreeStatus == "D" ? "deleted" :
+        change.IndexStatus == "A" || change.WorktreeStatus == "A" ? "added" :
+        change.IndexStatus == "R" || change.WorktreeStatus == "R" || change.OriginalPath is not null ? "renamed" : "modified";
+
+    private string Describe() => Kind switch
+    {
+        "added" => "Added",
+        "deleted" => "Deleted",
+        "renamed" => "Renamed",
+        "untracked" => "Untracked",
+        _ => "Modified"
+    };
+
+    internal void Update(GitChange next, bool isViewed)
+    {
+        var changed = next != change;
+        var viewChanged = isViewed != viewed;
+        change = next; viewed = isViewed;
+        if (changed) Raise(null);
+        else if (viewChanged)
+            foreach (var name in new[] { nameof(Viewed), nameof(TextOpacity), nameof(Tip), nameof(AccessibleName) }) Raise(name);
+    }
+
+    private void Raise(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+internal sealed partial class ChangesReviewPane
+{
+    /// <summary>Below this pane width the outline does not take a column: its toggle opens it over the review as a drawer.</summary>
+    internal const double OutlineColumnMinimum = 720;
+
+    private readonly Border outline;
+    private readonly ListBox outlineList;
+    private readonly ToggleButton outlineToggle;
+    private readonly Func<bool>? outlineOpen;
+    private readonly Action<bool>? setOutlineOpen;
+    private readonly List<ReviewOutlineItem> outlineItems = [];
+    private bool outlineOpenLocal = true;
+    private bool drawerOpen;
+    private bool syncingOutline;
+    private string? outlinePath;
+
+    /// <summary>Whether the outline is open as a column (the remembered choice) when the pane is wide enough.</summary>
+    internal bool OutlinePreferred => outlineOpen?.Invoke() ?? outlineOpenLocal;
+    /// <summary>Whether the pane is too narrow for the outline column, so it opens as a drawer.</summary>
+    internal bool OutlineNarrow => Bounds.Width > 0 && Bounds.Width < OutlineColumnMinimum;
+
+    private void WireOutline()
+    {
+        outlineToggle.Content = Ui.Icon("layoutLeft", size: 16);
+        outlineToggle.Click += (_, _) => ToggleOutline();
+        outlineList.SelectionChanged += (_, _) =>
+        {
+            if (syncingOutline || outlineList.SelectedItem is not ReviewOutlineItem item) return;
+            outlinePath = item.Path;
+            Reveal(item.Path, focusHeader: false);
+        };
+        // A click on the row already selected still brings its file back into view; in the drawer it also closes it.
+        outlineList.AddHandler(TappedEvent, (_, e) =>
+        {
+            if (e.Source is not Visual source || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not ReviewOutlineItem item) return;
+            if (drawerOpen) { CloseDrawer(focusReview: false); Reveal(item.Path); }
+            else if (item.Path == state.ActivePath) Reveal(item.Path, focusHeader: false);
+        });
+        outlineList.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.KeyModifiers != KeyModifiers.None) return;
+            if (e.Key == Key.Enter && outlineList.SelectedItem is ReviewOutlineItem item)
+            {
+                // Enter moves into the file: the drawer closes and focus goes to the file's header.
+                if (drawerOpen) CloseDrawer(focusReview: false);
+                Reveal(item.Path);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Escape && drawerOpen)
+            {
+                CloseDrawer(focusReview: true);
+                e.Handled = true;
+            }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        SizeChanged += (_, _) => LayoutOutline();
+    }
+
+    private void ToggleOutline()
+    {
+        if (OutlineNarrow)
+        {
+            if (drawerOpen) CloseDrawer(focusReview: false);
+            else
+            {
+                drawerOpen = true; LayoutOutline();
+                FocusOutline();
+            }
+            return;
+        }
+        var open = !OutlinePreferred;
+        if (setOutlineOpen is null) outlineOpenLocal = open; else setOutlineOpen(open);
+        LayoutOutline();
+        if (open) FocusOutline();
+    }
+
+    private void FocusOutline()
+    {
+        SyncOutline(force: true);
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (disposed || !outline.IsEffectivelyVisible) return;
+            if (outlineList.SelectedItem is { } selected && outlineList.ContainerFromItem(selected) is { } container) container.Focus(NavigationMethod.Tab);
+            else outlineList.Focus(NavigationMethod.Tab);
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    private void CloseDrawer(bool focusReview)
+    {
+        if (!drawerOpen) return;
+        drawerOpen = false; LayoutOutline();
+        if (focusReview) outlineToggle.Focus(NavigationMethod.Tab);
+    }
+
+    /// <summary>Follows another window's change of the remembered outline choice.</summary>
+    internal void UpdateOutline() => LayoutOutline();
+
+    /// <summary>Places the outline as a column, as a drawer over the review, or hides it, from the pane width and the remembered choice.</summary>
+    private void LayoutOutline()
+    {
+        var narrow = OutlineNarrow;
+        if (!narrow) drawerOpen = false;
+        var shown = files.Count > 0 && (narrow ? drawerOpen : OutlinePreferred);
+        outline.IsVisible = shown;
+        outline.Classes.Set("drawer", narrow);
+        Grid.SetColumn(outline, narrow ? 1 : 0);
+        Grid.SetColumnSpan(outline, 1);
+        outline.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        outline.Width = narrow ? Math.Max(160, Math.Min(300, Bounds.Width - 48)) : 260;
+        outlineToggle.IsChecked = shown;
+        var tip = shown ? "Hide file list" : "Show file list";
+        ToolTip.SetTip(outlineToggle, tip);
+        outlineToggle.IsEnabled = files.Count > 0;
+        if (shown) SyncOutline(force: true);
+    }
+
+    /// <summary>Rebuilds the outline's rows when the file list changed, else updates counts and viewed marks in place.</summary>
+    private void UpdateOutlineItems()
+    {
+        if (outlineItems.Count == files.Count && outlineItems.Select(item => item.Path).SequenceEqual(files.Keys))
+        {
+            foreach (var item in outlineItems) item.Update(files[item.Path], state.Viewed.Contains(item.Path));
+            return;
+        }
+        syncingOutline = true;
+        try
+        {
+            outlineItems.Clear();
+            outlineItems.AddRange(files.Values.Select(file => new ReviewOutlineItem(file, state.Viewed.Contains(file.Path))));
+            outlineList.ItemsSource = outlineItems.ToArray();
+            outlinePath = null;
+        }
+        finally { syncingOutline = false; }
+        LayoutOutline();
+        SyncOutline(force: true);
+    }
+
+    private void UpdateOutlineViewed()
+    {
+        foreach (var item in outlineItems)
+            if (files.TryGetValue(item.Path, out var file)) item.Update(file, state.Viewed.Contains(item.Path));
+    }
+
+    /// <summary>Selects the active file's row and keeps it in view, without navigating.</summary>
+    private void SyncOutline(bool force = false)
+    {
+        if (!force && outlinePath == state.ActivePath) return;
+        outlinePath = state.ActivePath;
+        if (!outline.IsVisible) return;
+        var item = outlineItems.FirstOrDefault(entry => entry.Path == state.ActivePath);
+        syncingOutline = true;
+        try
+        {
+            if (!ReferenceEquals(outlineList.SelectedItem, item)) outlineList.SelectedItem = item;
+            if (item is not null) outlineList.ScrollIntoView(item);
+        }
+        finally { syncingOutline = false; }
+    }
+
+    // Toolbar overflow. Groups leave the row for the More menu in this order as the pane narrows; the decision reads
+    // only the toolbar's width and each part's natural width, never what is shown now, so it is the same both ways.
+    private enum Overflow { None, Options, Counts, DiffLayout, ReviewLayout }
+
+    private Overflow overflow;
+    internal string OverflowLevel => overflow.ToString();
+
+    private static double Natural(Panel group)
+    {
+        var width = 0.0;
+        var count = 0;
+        foreach (var child in group.Children.Where(child => child.IsVisible))
+        {
+            child.Measure(Size.Infinity);
+            width += child.DesiredSize.Width;
+            count++;
+        }
+        return width + (group is StackPanel stack ? stack.Spacing * Math.Max(0, count - 1) : 0);
+    }
+
+    private void UpdateOverflow()
+    {
+        var toolbar = this.FindControl<Grid>("ReviewToolbar")!;
+        var available = toolbar.Bounds.Width;
+        if (available <= 0) return;
+        var source = SourceControlsAvailable;
+        var toggle = outlineToggle.Margin.Left + outlineToggle.Margin.Right + 28;
+        var scope = this.FindControl<TextBlock>("ReviewScope")!;
+        // A detached copy measures the title's full width without disturbing the trimmed one in the row.
+        var probe = new TextBlock { Text = scope.Text, FontSize = scope.FontSize, FontWeight = scope.FontWeight, FontFamily = scope.FontFamily };
+        probe.Measure(Size.Infinity);
+        var title = Math.Min(probe.DesiredSize.Width, 140);
+        var counts = Natural(this.FindControl<StackPanel>("ReviewCounts")!) + 12;
+        var layout = Natural(this.FindControl<StackPanel>("ReviewLayoutGroup")!);
+        var diff = source ? Natural(this.FindControl<StackPanel>("ReviewDiffGroup")!) : 0;
+        var options = source ? Natural(this.FindControl<StackPanel>("ReviewOptionsGroup")!) : 0;
+        var navigate = Natural(this.FindControl<StackPanel>("ReviewNavigateGroup")!);
+        const double more = 32;
+        double Needed(Overflow level) => toggle + title + navigate
+            + (level < Overflow.Counts ? counts : 0) + (level < Overflow.ReviewLayout ? layout : 0)
+            + (level < Overflow.DiffLayout ? diff : 0) + (level < Overflow.Options ? options : 0)
+            + (HasMenu(level, source) ? more : 0);
+        var next = Overflow.None;
+        while (next < Overflow.ReviewLayout && Needed(next) > available) next++;
+        if (next == overflow && toolbarApplied) return;
+        overflow = next; toolbarApplied = true;
+        ApplyToolbar();
+    }
+
+    private bool toolbarApplied;
+
+    private bool HasMenu(Overflow level, bool source) =>
+        level >= Overflow.Counts || level >= Overflow.ReviewLayout || source && level >= Overflow.Options;
+
+    /// <summary>Shows each toolbar group that is relevant and not moved to the More menu.</summary>
+    private void ApplyToolbar()
+    {
+        var source = SourceControlsAvailable;
+        this.FindControl<StackPanel>("ReviewCounts")!.IsVisible = overflow < Overflow.Counts;
+        this.FindControl<StackPanel>("ReviewLayoutGroup")!.IsVisible = overflow < Overflow.ReviewLayout;
+        this.FindControl<StackPanel>("ReviewDiffGroup")!.IsVisible = source && overflow < Overflow.DiffLayout;
+        this.FindControl<StackPanel>("ReviewOptionsGroup")!.IsVisible = source && overflow < Overflow.Options;
+        this.FindControl<Button>("ReviewMore")!.IsVisible = HasMenu(overflow, source);
+        var scope = this.FindControl<TextBlock>("ReviewScope")!;
+        ToolTip.SetTip(scope, overflow >= Overflow.Counts ? scope.Text + "\n" + CountsText() : null);
+    }
+
+    private string CountsText() => $"{summary.Text} {this.FindControl<TextBlock>("ReviewAdded")!.Text} {this.FindControl<TextBlock>("ReviewRemoved")!.Text}".Trim();
+
+    /// <summary>The More menu: whatever the row has no room for, as check and radio items.</summary>
+    private void OpenMore()
+    {
+        var button = this.FindControl<Button>("ReviewMore")!;
+        var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedRight };
+        var source = SourceControlsAvailable;
+        MenuItem Item(string label, bool selected, MenuItemToggleType type, Action action)
+        {
+            var item = new MenuItem { Header = label, ToggleType = type, IsChecked = selected };
+            item.Click += (_, _) => action();
+            return item;
+        }
+        if (overflow >= Overflow.Counts) menu.Items.Add(new MenuItem { Header = CountsText(), IsEnabled = false });
+        if (overflow >= Overflow.ReviewLayout)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Stacked", !single(), MenuItemToggleType.Radio, () => Mode(false)));
+            menu.Items.Add(Item("One file", single(), MenuItemToggleType.Radio, () => Mode(true)));
+        }
+        if (source && overflow >= Overflow.DiffLayout)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Split", state.Split, MenuItemToggleType.Radio, () => Presentation(true, state.IgnoreWhitespace)));
+            menu.Items.Add(Item("Inline", !state.Split, MenuItemToggleType.Radio, () => Presentation(false, state.IgnoreWhitespace)));
+        }
+        if (source && overflow >= Overflow.Options)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Hide whitespace", state.IgnoreWhitespace, MenuItemToggleType.CheckBox, () => Presentation(state.Split, !state.IgnoreWhitespace)));
+            if (setSoftWrap is not null)
+                menu.Items.Add(Item("Wrap lines", softWrap?.Invoke() ?? false, MenuItemToggleType.CheckBox, () => setSoftWrap(!(softWrap?.Invoke() ?? false))));
+        }
+        button.ContextMenu = menu;
+        menu.Open(button);
+    }
+
+    private static Control RotatedIcon(string name, double angle)
+    {
+        var icon = Ui.Icon(name, size: 16);
+        icon.RenderTransform = new RotateTransform(angle);
+        return icon;
+    }
+
+    private void IconAction(string name, string icon, string label, double angle = 0)
+    {
+        var button = this.FindControl<Button>(name)!;
+        button.Content = angle == 0 ? Ui.Icon(icon, size: 16) : RotatedIcon(icon, angle);
+        ToolTip.SetTip(button, label); AutomationProperties.SetName(button, label);
+    }
+}
