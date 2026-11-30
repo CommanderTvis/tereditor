@@ -221,7 +221,7 @@ Issue and pull request tabs group a person's commit references into GitHub-style
 from `signature.state`, horizontal "…" message button, short ids), and every place that names a person shows the one
 host-fetched avatar ([spec](src/Tereditor.Plugins.GitHub/SPEC.md), Browsing issues and pull requests). Saved-data
 format 4. Checked on Linux x64: Release build, format, browser and Android builds, `--github-browser` with its renders
-compared to github.com screenshots, 22 temporary reverts each failing a check, full suite in three shards. Failing
+compared to github.com screenshots, 32 temporary reverts each failing a check, full suite in three shards. Failing
 there and on the base commit: owned-processes, tailscale, language-editor, BranchGraphChecks-RunUi, language-services,
-terminal-hosts, registry, codex-ui. Failed once in a shard, passed alone: lsp-settings, language-exit, codex-terminals.
-Not verified: macOS, Windows, CI, real `gh` answers, the running app.
+terminal-hosts, registry. Unsteady: codex-ui and codex-terminals (the `/model` wait, also on the base). Failed once in
+a tip shard only, cause unknown: lsp-settings, language-exit. Not verified: macOS, Windows, CI, real `gh`, the app.
