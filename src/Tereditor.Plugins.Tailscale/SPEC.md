@@ -106,7 +106,7 @@ A pairing failure says what is wrong and what to do; the client never shows a ra
 serve an approved device, it answers 503 with the state `unavailable` and a `problem`. The problem is a
 `TailscaleServingException` message, which is worded for the device, or a fixed sentence: other exception text stays
 on the host, where Settings › Tailscale shows it until a device connects. Any other failed pairing request, such as a
-failed identity check, shows its cause there too. The client also explains a host it cannot
+failed identity check, shows its cause there too, recorded before the device gets its answer. The client also explains a host it cannot
 reach, a bare 503, 403 or 404, an unreadable reply and a full request queue.
 
 Desktop Settings › Host opens a dedicated client instance; `--tailscale` opens the picker directly. The
