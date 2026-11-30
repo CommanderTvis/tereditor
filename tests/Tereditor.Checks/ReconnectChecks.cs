@@ -67,7 +67,7 @@ internal static class ReconnectChecks
             };
             return (app, stopped.Task);
         }
-        CallContext Call() => new(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, null, timeout.Token));
+        CallContext Plain() => new(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, null, timeout.Token));
         var change = new StateChangeRequest { Changes = [new() { Kind = "label", Key = "drain", Value = "{}" }] };
 
         // The reply survives, the open stream does not hold the stop (the drain bound is unlimited here), and a call
@@ -78,15 +78,15 @@ internal static class ReconnectChecks
         using (var channel = new Tereditor.Host.Client.RpcChannel(new Uri(Address(app))))
         {
             var rpc = channel.CreateService<IStateRpc>();
-            var watch = rpc.WatchAsync(new(), Call()).GetAsyncEnumerator(timeout.Token);
+            var watch = rpc.WatchAsync(new(), Plain()).GetAsyncEnumerator(timeout.Token);
             Task<bool>? watching = null;
             try
             {
                 Require(await watch.MoveNextAsync(), "The watch stream opens.");
                 watching = watch.MoveNextAsync().AsTask();
-                var reply = rpc.ChangeAsync(change, Call()).AsTask();
+                var reply = rpc.ChangeAsync(change, Plain()).AsTask();
                 await stopped.WaitAsync(timeout.Token);
-                try { await rpc.GetStateAsync(new(), Call()); throw new InvalidOperationException("A call opened while the listener stops was served."); }
+                try { await rpc.GetStateAsync(new(), Plain()); throw new InvalidOperationException("A call opened while the listener stops was served."); }
                 catch (RpcException error) when (error.StatusCode == StatusCode.Unavailable && error.Status.Detail == "The host is stopping.") { }
                 state.Release.TrySetResult();
                 await reply.WaitAsync(timeout.Token);
@@ -104,12 +104,24 @@ internal static class ReconnectChecks
         await using (app)
         using (var channel = new Tereditor.Host.Client.RpcChannel(new Uri(Address(app))))
         {
-            var failure = Status(async () => await channel.CreateService<IStateRpc>().ChangeAsync(change, Call()));
+            var failure = Status(async () => await channel.CreateService<IStateRpc>().ChangeAsync(change, Plain()));
             await stopped.WaitAsync(timeout.Token);
             await stuck.Stopping!.WaitAsync(timeout.Token);
             Require(await failure.WaitAsync(timeout.Token) == StatusCode.Unavailable, "A call still running when the drain bound passes ends with the connection.");
         }
         stuck.Release.TrySetResult();
+
+        // A replayable mutation that the stop itself cancels still ends with the connection, as before, so its client
+        // retries it instead of reporting it canceled.
+        var canceled = new StoppingState { CancelOnStop = true };
+        (app, stopped) = await Start(canceled, Timeout.InfiniteTimeSpan);
+        await using (app)
+        using (var channel = new Tereditor.Host.Client.RpcChannel(new Uri(Address(app))))
+        {
+            var status = await Status(async () => await channel.CreateService<IStateRpc>().ChangeAsync(change, Call("drain-client", "1")));
+            await canceled.Stopping!.WaitAsync(timeout.Token);
+            Require(status == StatusCode.Unavailable, $"A mutation the stop canceled ends with the connection, not as {status}.");
+        }
         Console.WriteLine("PASS a stopping listener delivers in-flight replies, bounded, without waiting for streams");
     }
 
@@ -120,11 +132,14 @@ internal static class ReconnectChecks
         internal Task? Stopping { get; set; }
         internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal TaskCompletionSource Streams { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal bool CancelOnStop { get; init; }
         public ValueTask<HostHandshake> GetHandshakeAsync(CancellationToken cancellationToken = default) => new(new HostHandshake(HostProtocol.Current, ""));
         public ValueTask<HostState> GetStateAsync(CancellationToken cancellationToken = default) => new(new HostState());
         public async ValueTask<HostState> ChangeAsync(IReadOnlyList<HostStateChange> changes, CancellationToken cancellationToken = default)
         {
             await Stop();
+            // The replay cache runs a mutation on the host's stopping token, which is canceled by now.
+            if (CancelOnStop) cancellationToken.ThrowIfCancellationRequested();
             // Ignores the call's token: like a real change, the work is done and only the reply is left.
             await Release.Task;
             return new HostState();

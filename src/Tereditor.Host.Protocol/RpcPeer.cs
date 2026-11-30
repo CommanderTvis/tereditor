@@ -149,6 +149,9 @@ public sealed class RpcPeer : IAsyncDisposable
             await foreach (var frame in outgoing.Reader.ReadAllAsync(lifetime.Token))
             {
                 if (closing || (quiet is { } stopped && stopped.Contains(frame.Id))) continue;
+                // A held call the stop itself canceled ends with the connection, as before the drain, so a client
+                // retries a replayable mutation instead of reporting it canceled.
+                if (quiet is not null && frame is { Kind: RpcFrameKind.Complete, Code: StatusCode.Cancelled }) continue;
                 if (ReferenceEquals(frame, closeMarker))
                 {
                     // A close after the last reply: an abort could discard replies the server still buffers.

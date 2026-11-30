@@ -218,7 +218,7 @@ Ping/pong detects a silent connection within three heartbeat periods. A lost con
 calls as Unavailable; subscriptions reconnect through their owners and mutations retain replay ids.
 A host closing a connection on purpose first drains it (`RpcPeer.Drain`, bounded by the caller): calls the host
 chooses to hold finish, new calls get an `Unavailable` completion, and the other calls' frames are dropped so they
-fail with the connection. The send pump then sends a WebSocket close behind the last reply, and the connection ends
+fail with the connection, as do held calls that end `Cancelled`. The send pump then sends a WebSocket close behind the last reply, and the connection ends
 when the client, having read everything, drops it. An abort instead could discard replies the server still buffers.
 A call the other side already completed keeps its buffered replies after its connection ends, whether its reader
 starts afterwards or was already waiting: the reader gets them, then the call's outcome, never a cancellation.
