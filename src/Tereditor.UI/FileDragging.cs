@@ -148,7 +148,8 @@ public sealed partial class WorkbenchWindow
             {
                 var entries = await read(token);
                 if (entries.Count == 0 || workspace != workspaceRoot || switchingWorkspace || !Ready()) return;
-                uploaded = await Task.Run(async () => await host.ImportFilesAsync(new(workspace, null, entries), token), token);
+                var session = host;
+                uploaded = await Task.Run(async () => await session.ImportFilesAsync(new(workspace, null, entries), token), token);
             });
             if (uploaded is null) return false;
             Insert(receiver, workspace, uploaded);
@@ -299,7 +300,8 @@ public sealed partial class WorkbenchWindow
         var dialog = new PathBrowserDialog(title, start, async (path, token) =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-            var listing = await Task.Run(async () => await host.ListHostDirectoryAsync(path, linked.Token), linked.Token);
+            var session = host;
+            var listing = await Task.Run(async () => await session.ListHostDirectoryAsync(path, linked.Token), linked.Token);
             return new PathBrowserFolder(listing.Path, listing.Path, listing.Parent, listing.Home,
                 listing.Entries.Select(entry => new PathBrowserEntry(entry.Name, HostChild(listing.Path, entry.Name), entry.IsDirectory)).ToArray());
         });
@@ -313,7 +315,8 @@ public sealed partial class WorkbenchWindow
         var dialog = new PathBrowserDialog("Choose file from workspace", "", async (path, token) =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-            var files = await Task.Run(async () => await host.ListFilesAsync(path, linked.Token), linked.Token);
+            var session = host;
+            var files = await Task.Run(async () => await session.ListFilesAsync(path, linked.Token), linked.Token);
             var parent = path.Length == 0 ? null : path.Contains('/') ? path[..path.LastIndexOf('/')] : "";
             return new PathBrowserFolder(path, path.Length == 0 ? "Workspace root" : path, parent, null,
                 files.Select(file => new PathBrowserEntry(file.Name, file.Path, file.IsDirectory, file.GitIgnored)).ToArray());

@@ -479,7 +479,8 @@ public sealed partial class WorkbenchWindow
     {
         WorkspaceCatalog catalog;
         var request = projectRequest;
-        try { catalog = await Task.Run(async () => await host.ListWorkspacesAsync(project, lifetime.Token), lifetime.Token); }
+        var session = host;
+        try { catalog = await Task.Run(async () => await session.ListWorkspacesAsync(project, lifetime.Token), lifetime.Token); }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { Console.Error.WriteLine("Workspaces could not be listed: " + error.Message); return; }
         // A switch made while the listing ran wins: the expand must not pull the window back to this project.
@@ -512,7 +513,8 @@ public sealed partial class WorkbenchWindow
             DiffStats? stats;
             // A superseded refresh starts no more reads.
             if (token.IsCancellationRequested) return;
-            try { stats = await Task.Run(async () => await host.GetDiffStatsAsync(worktree.Path, token), token); }
+            var session = host;
+            try { stats = await Task.Run(async () => await session.GetDiffStatsAsync(worktree.Path, token), token); }
             // A superseded refresh cancels the call in flight, which a remote host reports as an RPC status, not as a cancellation.
             catch (Exception) when (token.IsCancellationRequested) { return; }
             // A badge is a convenience: a workspace whose totals cannot be read simply shows none.
@@ -688,7 +690,8 @@ public sealed partial class WorkbenchWindow
     private async void Prewarm(string path)
     {
         if (path == workspaceRoot || !prewarmed.Add(path)) return;
-        try { await Task.Run(async () => await host.PrewarmWorkspaceAsync(path, lifetime.Token), lifetime.Token); }
+        var session = host;
+        try { await Task.Run(async () => await session.PrewarmWorkspaceAsync(path, lifetime.Token), lifetime.Token); }
         // Only a hint: the subscription made on opening starts the watcher itself.
         catch (Exception error) when (error is OperationCanceledException or IOException or UnauthorizedAccessException or ArgumentException || RemoteErrors.IsTransport(error))
         { prewarmed.Remove(path); }

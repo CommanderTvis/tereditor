@@ -48,43 +48,72 @@ public sealed partial class WorkbenchWindow
             : new DiffChoice(renderer.Id, renderer.Label, async token =>
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
-                var sides = known ?? await Task.Run(async () => await host.GetDiffSidesAsync(tab.Path, tab.Scope, tab.Comparison, linked.Token), linked.Token);
+                var session = sessions.For(resource.Workspace);
+                var sides = known ?? await Task.Run(async () => await session.GetDiffSidesAsync(tab.Path, tab.Scope, tab.Comparison, linked.Token), linked.Token);
                 var state = tabViews.GetValueOrDefault(key);
                 var content = await render(new(resource, tab.Id,
-                    DiffSide(tab.Path, sides.OriginalInfo, sides.Original, sides.OriginalRevision),
-                    DiffSide(tab.Path, sides.ModifiedInfo, sides.Modified, sides.ModifiedRevision),
+                    DiffSide(session, tab.Path, sides.OriginalInfo, sides.Original, sides.OriginalRevision),
+                    DiffSide(session, tab.Path, sides.ModifiedInfo, sides.Modified, sides.ModifiedRevision),
                     state is null || state.RendererId is null || state.RendererId == renderer.Id ? state?.ViewState : null,
                     value => WriteTabView(key, new(renderer.Id, value))) { OriginalPath = DiffView.OriginalFilePath(documents.GetValueOrDefault(key)?.Text ?? "", tab.Path) }, linked.Token);
                 linked.Token.ThrowIfCancellationRequested();
                 return content;
             }))];
 
-    private ResourceContent DiffSide(string path, ContentMetadata? info, string text, string? revision)
-    {
-        var session = host;
-        return ResourceContent.Of(info, text, token => ReadBytesAsync(session, path, revision, info?.Sha256, token));
-    }
+    private static ResourceContent DiffSide(IProjectServices session, string path, ContentMetadata? info, string text, string? revision) =>
+        ResourceContent.Of(info, text, token => ReadBytesAsync(session, path, revision, info?.Sha256, token));
 
     private static string SidesIdentity(DiffSides sides) => sides.OriginalInfo?.Sha256 + ":" + sides.ModifiedInfo?.Sha256;
 
     private async Task DescribeDiffAsync(DiffView view, DockTab tab, string key)
     {
-        try
+        // A refresh this supersedes was also reading the text, so this one reads it in its place.
+        try { await RefreshDiffAsync(view, tab, key, DocumentRequest(key).Pending, lifetime.Token); }
+        catch (Exception error) when (error is not OperationCanceledException) { Console.Error.WriteLine(error); }
+    }
+
+    // One read of a diff: its text when asked for, and its sides or why they could not be read.
+    private sealed record DiffRead(string? Text, DiffSides? Sides = null, string? Failure = null);
+
+    // Reads what a diff tab or review section shows, its text and, for a diff drawn from its sides, their metadata, then
+    // applies both at once, unless a newer read of the same document started meanwhile.
+    private async Task RefreshDiffAsync(DiffView? view, DockTab tab, string key, bool text, CancellationToken scope)
+    {
+        var request = projectRequest;
+        var session = host;
+        // Git's notice for a byte diff does not change with the bytes; the sides' hashes do.
+        var described = view is { DescribedBySides: true };
+        await DocumentRequest(key).RunAsync(async token =>
         {
-            var request = projectRequest;
-            var sides = await Task.Run(async () => await host.GetDiffSidesAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token), lifetime.Token);
-            if (request != projectRequest || !IsCurrentDiff(key, view) || view.Identity == SidesIdentity(sides)) return;
-            var original = sides.OriginalInfo ?? new(null, null, true, null);
-            var modified = sides.ModifiedInfo ?? new(null, null, true, null);
-            var named = modified.Sha256 is null ? original : modified;
-            var resource = ResourceRegistry.Describe(workspaceRoot, tab.Path, named) with { IsText = original.IsText && modified.IsText };
-            view.SetChoices(DiffChoices(tab, key, resource, sides), tabViews.GetValueOrDefault(key)?.RendererId, SidesIdentity(sides));
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException || RemoteErrors.IsTransport(error))
+            var diff = text ? await Task.Run(async () => await session.GetDiffAsync(tab.Path, tab.Scope, tab.Comparison, token), token) : null;
+            if (!described) return new DiffRead(diff);
+            try { return new DiffRead(diff, await Task.Run(async () => await session.GetDiffSidesAsync(tab.Path, tab.Scope, tab.Comparison, token), token)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException || RemoteErrors.IsTransport(error))
+            {
+                return new DiffRead(diff, Failure: "Could not load this file's bytes: " + error.Message);
+            }
+        }, loaded =>
         {
-            if (IsCurrentDiff(key, view)) view.ShowError("Could not load this file's bytes: " + error.Message);
-        }
+            if (request != projectRequest) return;
+            if (view is not null && IsCurrentDiff(key, view))
+            {
+                if (loaded.Failure is { } failure) view.ShowError(failure);
+                else if (loaded.Sides is { } sides) ShowDiffSides(view, tab, key, sides);
+            }
+            if (loaded.Text is not { } diff || !LiveDocuments().Contains(key) || !documents.TryGetValue(key, out var current) || current.Text == diff) return;
+            documents[key] = new(tab.Path, diff);
+            if (documentContent.GetValueOrDefault(key) is DiffView shown) shown.Update(diff);
+        }, scope);
+    }
+
+    private void ShowDiffSides(DiffView view, DockTab tab, string key, DiffSides sides)
+    {
+        if (view.Identity == SidesIdentity(sides)) return;
+        var original = sides.OriginalInfo ?? new(null, null, true, null);
+        var modified = sides.ModifiedInfo ?? new(null, null, true, null);
+        var named = modified.Sha256 is null ? original : modified;
+        var resource = ResourceRegistry.Describe(workspaceRoot, tab.Path, named) with { IsText = original.IsText && modified.IsText };
+        view.SetChoices(DiffChoices(tab, key, resource, sides), tabViews.GetValueOrDefault(key)?.RendererId, SidesIdentity(sides));
     }
 
     private async Task<Control?> RenderMergedAsync(ResourceDiff diff, CancellationToken token)
@@ -105,7 +134,7 @@ public sealed partial class WorkbenchWindow
             return (document, DiffFocus.Create(original, merged, document, expanded, () => diff.SaveViewState(expanded), token));
         }, token);
         token.ThrowIfCancellationRequested();
-        var preview = new MarkdownPreview(parsed, diff.Resource.Path, MarkdownContexts.For(host, Preferences, FollowLink, SpecLink()), renderDiagrams: true, focus, Frontmatter.Parse(modified), Frontmatter.Parse(original))
+        var preview = new MarkdownPreview(parsed, diff.Resource.Path, MarkdownContexts.For(sessions.For(diff.Resource.Workspace), Preferences, FollowLink, SpecLink()), renderDiagrams: true, focus, Frontmatter.Parse(modified), Frontmatter.Parse(original))
         { Name = "RenderedDiff" };
         var workspace = diff.Resource.Workspace;
         var tab = new DockTab(diff.TabId, "", "diff", diff.Resource.Path);

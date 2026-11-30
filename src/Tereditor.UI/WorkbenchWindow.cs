@@ -24,9 +24,17 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow : Window, IDialogOwner
 {
     private readonly WorkspaceSessions sessions;
-    // The shown workspace's own session. It changes with workspaceRoot, in the same synchronous step; what a user prepares for
-    // a workspace and confirms later keeps its ActionTarget instead of reading this again.
-    private IProjectServices host => sessions.Current;
+    // The shown workspace's own session. It changes with workspaceRoot, in the same synchronous step, so it is read on the UI
+    // thread only: work that goes to the pool takes it first. What a user prepares for a workspace and confirms later keeps its
+    // ActionTarget instead of reading this again.
+    private IProjectServices host
+    {
+        get
+        {
+            VerifyAccess();
+            return sessions.Current;
+        }
+    }
     private readonly Workbench workbench;
     private readonly ProfileStore profile;
     private readonly WindowProfile slot;
@@ -462,7 +470,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         var request = ++projectRequest; WorkspaceMounted = false;
         startupMilestones?.Begin(request);
         var timeline = switchTimeline = SwitchTimeline.Begin();
-        gitRefresh?.Cancel(); StopWatching();
+        gitRefresh?.Cancel(); StopWatching(); CancelDocumentRequests();
         switchingWorkspace = true; placeholderShown = false;
         foreach (var (id, control) in toolContent)
             if (id != "projects") control.IsHitTestVisible = false;

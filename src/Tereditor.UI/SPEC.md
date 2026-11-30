@@ -143,12 +143,20 @@ headless on a loaded development machine on 2026-10-22, 12 switches per row, tim
 Ranges span two runs. The first-frame time includes a full software render of the headless window, about
 30 ms when idle, so on this machine it is noise beyond the removed loading frame.
 
+A document read again after a change (a watcher refresh of an open file, a Git refresh of a diff tab, the
+description of a byte or Git LFS diff) is one `LatestRequest` per document: a newer read cancels the older,
+and only the newest one applies, after its last await, so content never falls back. A diff applies its text
+and its sides' metadata together. A file tab marked deleted is read again with every batch, which also looks
+for a rename. Switching workspaces cancels the pending reads. A read that keeps being superseded, as a large
+remote file rewritten without a pause could be, applies once the writes pause.
+
 ## Workspace sessions
 
 A window keeps one project session per workspace (`WorkspaceSessions`). A switch opens its target on a
 session that no workspace owns yet, and the window moves to it in the same synchronous step that changes the
 shown workspace. A session is never pointed at another folder afterwards, so a call made on it late reaches
-the checkout it was prepared for. Sessions live until the window closes, because editors, panels and toasts
+the checkout it was prepared for. The window reads its current session on the UI thread only, which the
+property verifies: work that goes to the pool takes the session first. Sessions live until the window closes, because editors, panels and toasts
 keep theirs. A removed workspace's session is not reused.
 
 An action that waits for the user captures its target when it starts: the workspace, its session and a

@@ -27,7 +27,7 @@ public sealed partial class WorkbenchWindow
         {
             View = view => new MarkdownPreviewBody(view, text =>
             {
-                var document = new MarkdownDocumentView(text, view.Resource.Path, MarkdownContexts.For(host, Preferences, FollowLink, SpecLink()), _ => CodeBody(view));
+                var document = new MarkdownDocumentView(text, view.Resource.Path, MarkdownContexts.For(sessions.For(view.Resource.Workspace), Preferences, FollowLink, SpecLink()), _ => CodeBody(view));
                 if (Tereditor.Scintilla.ScintillaEditor.IsSupported)
                     document.EnableFrontmatterEditing(next =>
                     {

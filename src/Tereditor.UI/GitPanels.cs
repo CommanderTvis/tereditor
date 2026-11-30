@@ -153,8 +153,9 @@ public sealed partial class WorkbenchWindow
         MenuFill.FillBeforeOpening(scopeMenu, scope, async token =>
         {
             var target = comparison;
-            var commits = Task.Run(async () => await host.ListCommitsAsync(target, token), token);
-            var probe = Task.Run(async () => await host.GetGitAsync("", token, "uncommitted"), token);
+            var session = host;
+            var commits = Task.Run(async () => await session.ListCommitsAsync(target, token), token);
+            var probe = Task.Run(async () => await session.GetGitAsync("", token, "uncommitted"), token);
             IReadOnlyList<GitCommit>? listed = null; Exception? listError = null; GitSnapshot? status = null;
             try { listed = await commits; }
             catch (Exception error) when (error is not OperationCanceledException) { listError = error; Console.Error.WriteLine(error); }

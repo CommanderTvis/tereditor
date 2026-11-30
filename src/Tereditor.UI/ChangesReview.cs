@@ -66,7 +66,8 @@ public sealed partial class WorkbenchWindow
                 var request = projectRequest;
                 if (workspace != workspaceRoot) throw new OperationCanceledException();
                 var target = Target();
-                var snapshot = await Task.Run(async () => await host.GetGitAsync(target, token, tab.Scope == "branch" ? "all" : tab.Scope), token);
+                var session = host;
+                var snapshot = await Task.Run(async () => await session.GetGitAsync(target, token, tab.Scope == "branch" ? "all" : tab.Scope), token);
                 if (request != projectRequest || workspace != workspaceRoot || target != Target()) throw new OperationCanceledException();
                 foreach (var sectionKey in documents.Keys.Where(sectionKey => sectionKey.StartsWith(key + '\u001f', StringComparison.Ordinal)).ToArray()) documents.Remove(sectionKey);
                 return snapshot;
@@ -78,8 +79,9 @@ public sealed partial class WorkbenchWindow
                 var target = Target();
                 var fileTab = tab with { Path = change.Path, Scope = FileScope(change), Comparison = target };
                 var sectionKey = key + '\u001f' + change.Path;
+                var session = host;
                 var diff = documents.TryGetValue(sectionKey, out var cached) ? cached.Text
-                    : await Task.Run(async () => await host.GetDiffAsync(change.Path, fileTab.Scope, target, token), token);
+                    : await Task.Run(async () => await session.GetDiffAsync(change.Path, fileTab.Scope, target, token), token);
                 if (request != projectRequest || workspace != workspaceRoot || target != Target() || token.IsCancellationRequested) throw new OperationCanceledException();
                 documents[sectionKey] = new(change.Path, diff);
                 if (pane?.DiffFor(change.Path) is { } retained)

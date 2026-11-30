@@ -41,11 +41,12 @@ public sealed partial class WorkbenchWindow
         var selectedScope = changeScope;
         var commit = selectedCommit;
         var scope = commit is not null ? "commit" : selectedScope == "Staged" ? "staged" : selectedScope == "Uncommitted" ? "uncommitted" : "all";
+        var session = host;
         try
         {
             var catalog = commit is not null
-                ? await Task.Run(async () => await host.ListCommitsAsync(selectedComparison, token), token) : scopeCommits ?? [];
-            var resolved = commit is not null ? await Task.Run(async () => await host.GetCommitAsync(commit.Sha, token), token) : null;
+                ? await Task.Run(async () => await session.ListCommitsAsync(selectedComparison, token), token) : scopeCommits ?? [];
+            var resolved = commit is not null ? await Task.Run(async () => await session.GetCommitAsync(commit.Sha, token), token) : null;
             if (token.IsCancellationRequested || request != projectRequest || selectedComparison != comparison || selectedScope != changeScope || commit?.Sha != selectedCommit?.Sha) return;
             if (commit is not null && resolved is null)
             {
@@ -57,10 +58,10 @@ public sealed partial class WorkbenchWindow
                 return;
             }
             if (resolved is not null) selectedCommit = resolved;
-            var snapshot = await Task.Run(async () => await host.GetGitAsync(commit?.Sha ?? selectedComparison, token, scope), token);
+            var snapshot = await Task.Run(async () => await session.GetGitAsync(commit?.Sha ?? selectedComparison, token, scope), token);
             if (token.IsCancellationRequested || request != projectRequest || selectedComparison != comparison || selectedScope != changeScope || commit?.Sha != selectedCommit?.Sha) return;
             var branches = snapshot.IsRepository
-                ? await Task.Run(async () => await host.ListBranchesAsync(false, token), token)
+                ? await Task.Run(async () => await session.ListBranchesAsync(false, token), token)
                 : new Tereditor.Host.Abstractions.BranchCatalog([], [], "");
             if (token.IsCancellationRequested || request != projectRequest || selectedComparison != comparison || selectedScope != changeScope || commit?.Sha != selectedCommit?.Sha) return;
             git = snapshot;

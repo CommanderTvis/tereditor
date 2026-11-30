@@ -16,6 +16,8 @@ public sealed partial class WorkbenchWindow
     private readonly HashSet<string> changedPaths = [];
     // Document keys whose file is gone from disk; the tab keeps its last content and says so.
     private readonly HashSet<string> deletedDocuments = [];
+    // One request per shown document: a newer read of it supersedes the older, so content never falls back.
+    private readonly Dictionary<string, LatestRequest> documentRequests = [];
     private DispatcherTimer? watchDebounce;
     private DateTime watchPendingSince;
     private bool watchGitPending;
@@ -39,6 +41,16 @@ public sealed partial class WorkbenchWindow
         diffRefresh = null;
     }
 
+    private LatestRequest DocumentRequest(string key) =>
+        documentRequests.TryGetValue(key, out var latest) ? latest : documentRequests[key] = new();
+
+    // Leaving a workspace cancels the document reads started for it; a later visit reads again.
+    private void CancelDocumentRequests()
+    {
+        foreach (var latest in documentRequests.Values) latest.Cancel();
+        documentRequests.Clear();
+    }
+
     private void StartWatching(long request)
     {
         if (request != projectRequest || !WorkspaceMounted || lifetime.IsCancellationRequested) return;
@@ -46,10 +58,11 @@ public sealed partial class WorkbenchWindow
         var directory = workspaceRoot;
         var cancellation = workspaceWatch = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         var token = cancellation.Token;
-        _ = Task.Run(() => WatchWorkspaceFilesAsync(directory, request, token), token);
+        var session = host;
+        _ = Task.Run(() => WatchWorkspaceFilesAsync(session, directory, request, token), token);
     }
 
-    private async Task WatchWorkspaceFilesAsync(string directory, long request, CancellationToken cancellationToken)
+    private async Task WatchWorkspaceFilesAsync(IProjectServices session, string directory, long request, CancellationToken cancellationToken)
     {
         var reconnect = false;
         var generation = state.Generation;
@@ -58,7 +71,7 @@ public sealed partial class WorkbenchWindow
             try
             {
                 var firstBatch = true;
-                await foreach (var changes in host.WatchFilesAsync(cancellationToken))
+                await foreach (var changes in session.WatchFilesAsync(cancellationToken))
                 {
                     var ready = firstBatch;
                     firstBatch = false;
@@ -128,7 +141,8 @@ public sealed partial class WorkbenchWindow
         foreach (var folder in folders)
         {
             if (request != projectRequest || !WorkspaceMounted) return;
-            try { listed[folder] = await Task.Run(async () => await host.ListFilesAsync(folder, lifetime.Token), lifetime.Token); }
+            var session = host;
+            try { listed[folder] = await Task.Run(async () => await session.ListFilesAsync(folder, lifetime.Token), lifetime.Token); }
             catch (OperationCanceledException) { return; }
             catch (Exception error) when (folder.Length > 0 && (error is IOException or UnauthorizedAccessException || RemoteErrors.IsFailedPrecondition(error))) { }
             catch (Exception error)
@@ -159,70 +173,71 @@ public sealed partial class WorkbenchWindow
 
     private async Task ReloadOpenDocumentsAsync(long request, IReadOnlyCollection<string> paths)
     {
+        if (request != projectRequest) return;
+        var workspace = workspaceRoot; var session = host;
         var changed = paths.ToHashSet(StringComparer.Ordinal);
         var open = Layout.State.Workspaces.GetValueOrDefault(workspaceRoot)?.Documents.Values
             .SelectMany(items => items).Where(tab => tab.Kind is "file" or "markdown" or "viewer").DistinctBy(tab => tab.Id).ToArray() ?? [];
+        // A rename can report the old name in one batch and the new one in the next, so a tab already marked deleted is read
+        // again too.
         var tabs = open.Where(tab => tab.Kind is "file" or "markdown" &&
-                (changed.Contains(tab.Path) || changed.Any(path => tab.Path.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal))))
+                (changed.Contains(tab.Path) || changed.Any(path => tab.Path.StartsWith(path.TrimEnd('/') + "/", StringComparison.Ordinal)) ||
+                    deletedDocuments.Contains(workspace + ":" + tab.Id)))
             .ToArray();
-        // Tabs whose file is not at its path any more; a rename in this batch moves them, the rest are deleted.
-        var missing = new List<(string Key, DockTab Tab, FileDocument Known, bool Pending)>();
         var refreshed = false;
         foreach (var tab in tabs)
         {
-            var key = workspaceRoot + ":" + tab.Id;
-            if (!documents.TryGetValue(key, out var current)) continue;
-            var pending = Body<Editor.CodeDocumentView>(key) is { HasPendingChanges: true };
-            FileDocument file;
-            try { file = await Task.Run(async () => await host.ReadFileAsync(tab.Path, lifetime.Token), lifetime.Token); }
-            catch (OperationCanceledException) { return; }
-            // Only a file that is really gone marks its tab; any other failed read leaves the tab as it was.
-            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
-            {
-                if (request == projectRequest) missing.Add((key, tab, current, pending));
-                continue;
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-            catch (Exception error) when (RemoteErrors.IsFailedPrecondition(error)) { continue; }
-            if (request != projectRequest || !LiveDocuments().Contains(key)) continue;
-            // Byte-only files read as empty text, so the hash decides whether anything changed.
-            var unchanged = file.Info?.Sha256 is { } hash ? hash == current.Info?.Sha256 : file.Text == current.Text && file.ImageData is null;
-            // Unsaved edits are kept; the tab's editor says the file moved on so the conflict shows before Save is pressed.
-            if (pending)
-            {
-                if (EditableDocument(documentContent.GetValueOrDefault(key)) is { } dirty) dirty.ChangedOnDisk = !unchanged;
-                continue;
-            }
-            MarkDeletedOnDisk(key, false);
-            if (unchanged) continue;
-            if (ReloadFileBody(key, tab, file)) continue;
-            documents[key] = file; DropDocumentContent(key); refreshed = true;
-        }
-        // A rename can report the old name in one batch and the new one in the next; a tab already marked deleted looks again.
-        foreach (var tab in open)
-        {
-            var key = workspaceRoot + ":" + tab.Id;
-            if (deletedDocuments.Contains(key) && missing.All(item => item.Key != key) && documents.TryGetValue(key, out var known))
-                missing.Add((key, tab, known, false));
-        }
-        foreach (var (key, tab, known, pending) in missing)
-        {
-            var target = await FindRenamedAsync(tab.Path, known, changed, open);
+            var key = workspace + ":" + tab.Id;
             if (request != projectRequest) return;
-            if (!LiveDocuments().Contains(key)) continue;
-            if (target is not null) { FollowRename(workspaceRoot, tab.Path, target); continue; }
+            if (!documents.TryGetValue(key, out var known)) continue;
+            await DocumentRequest(key).RunAsync(async token =>
+            {
+                try { return new Reread(await Task.Run(async () => await session.ReadFileAsync(tab.Path, token), token)); }
+                // Only a file that is really gone marks its tab; any other failed read leaves the tab as it was.
+                catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    return new Reread(null, await FindRenamedAsync(session, tab.Path, known, changed, open, token));
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+                catch (Exception error) when (RemoteErrors.IsFailedPrecondition(error)) { return null; }
+            }, read =>
+            {
+                if (read is null || request != projectRequest || !LiveDocuments().Contains(key) || !documents.TryGetValue(key, out var current)) return;
+                var pending = Body<Editor.CodeDocumentView>(key) is { HasPendingChanges: true };
+                if (read.File is not { } file) { Missing(key, tab, read.RenamedTo, pending); return; }
+                // Byte-only files read as empty text, so the hash decides whether anything changed.
+                var unchanged = file.Info?.Sha256 is { } hash ? hash == current.Info?.Sha256 : file.Text == current.Text && file.ImageData is null;
+                // Unsaved edits are kept; the tab's editor says the file moved on so the conflict shows before Save is pressed.
+                if (pending)
+                {
+                    if (EditableDocument(documentContent.GetValueOrDefault(key)) is { } dirty) dirty.ChangedOnDisk = !unchanged;
+                    return;
+                }
+                MarkDeletedOnDisk(key, false);
+                if (unchanged || ReloadFileBody(key, tab, file)) return;
+                documents[key] = file; DropDocumentContent(key); refreshed = true;
+            }, lifetime.Token);
+        }
+        if (refreshed && request == projectRequest) surface.RefreshContents();
+
+        void Missing(string key, DockTab tab, string? renamedTo, bool pending)
+        {
+            if (renamedTo is not null) { FollowRename(workspace, tab.Path, renamedTo); return; }
             // An editor with unsaved edits keeps its buffer silently, as it did before renames were followed.
             if (!pending) MarkDeletedOnDisk(key, true);
         }
-        if (refreshed) surface.RefreshContents();
     }
+
+    // An open document read again: its content, or for a file that is gone, where this batch of changes moved it, if anywhere.
+    private sealed record Reread(FileDocument? File, string? RenamedTo = null);
 
     /// <summary>
     /// The path an open file was renamed or moved to within this batch of changes: a changed path, or a changed folder
     /// plus the file's place under a changed folder that vanished, whose content hash matches what the tab last read.
     /// Paths another open tab already shows are not candidates. Null when no such file exists: the file was deleted.
     /// </summary>
-    private async Task<string?> FindRenamedAsync(string path, FileDocument known, IReadOnlySet<string> changed, IReadOnlyList<DockTab> open)
+    private static async Task<string?> FindRenamedAsync(IProjectServices session, string path, FileDocument known, IReadOnlySet<string> changed,
+        IReadOnlyList<DockTab> open, CancellationToken token)
     {
         if (changed.Count == 0) return null;
         var name = Path.GetFileName(path);
@@ -238,9 +253,8 @@ public sealed partial class WorkbenchWindow
         {
             if (empty && Path.GetFileName(candidate) != name) continue;
             FileDocument file;
-            try { file = await Task.Run(async () => await host.ReadFileAsync(candidate, lifetime.Token), lifetime.Token); }
-            catch (OperationCanceledException) { return null; }
-            catch (Exception) { continue; }
+            try { file = await Task.Run(async () => await session.ReadFileAsync(candidate, token), token); }
+            catch (Exception error) when (error is not OperationCanceledException) { continue; }
             var same = known.Info?.Sha256 is { Length: > 0 } hash
                 ? file.Info?.Sha256 == hash
                 : file.ImageData is null && known.ImageData is null && file.Text == known.Text;
@@ -304,20 +318,11 @@ public sealed partial class WorkbenchWindow
             .SelectMany(items => items).Where(tab => tab.Kind == "diff").DistinctBy(tab => tab.Id).ToArray() ?? [];
         foreach (var tab in tabs)
         {
+            // A newer pass canceled this one: the tabs left are its to read.
+            if (token.IsCancellationRequested || request != projectRequest || directory != workspaceRoot) return;
             var key = directory + ":" + tab.Id;
             if (!documents.ContainsKey(key)) continue;
-            try
-            {
-                var diff = await Task.Run(async () => await host.GetDiffAsync(tab.Path, tab.Scope, tab.Comparison, token), token);
-                if (token.IsCancellationRequested || request != projectRequest || directory != workspaceRoot || !LiveDocuments().Contains(key) ||
-                    !documents.TryGetValue(key, out var current)) continue;
-                // Git's notice for a byte diff does not change with the bytes; the sides' hashes do.
-                if (documentContent.GetValueOrDefault(key) is DiffView { Identity: not null } described) await DescribeDiffAsync(described, tab, key);
-                if (current.Text == diff) continue;
-                documents[key] = new(tab.Path, diff);
-                if (documentContent.GetValueOrDefault(key) is DiffView view) view.Update(diff);
-            }
-            catch (OperationCanceledException) { return; }
+            try { await RefreshDiffAsync(documentContent.GetValueOrDefault(key) as DiffView, tab, key, text: true, token); }
             catch (Exception error) when (error is not OperationCanceledException) { Console.Error.WriteLine(error); }
         }
     }

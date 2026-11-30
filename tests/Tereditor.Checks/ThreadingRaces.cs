@@ -65,8 +65,8 @@ internal static partial class ThreadingRaces
             new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")) { Fixed = true },
             new("dialog-after-switch", DialogAfterSwitch) { Fixed = true },
             new("stage-after-switch", StageAfterSwitch) { Fixed = true },
-            new("stale-watcher-reload", StaleWatcherReload),
-            new("stale-diff-refresh", StaleDiffRefresh),
+            new("stale-watcher-reload", StaleWatcherReload) { Fixed = true },
+            new("stale-diff-refresh", StaleDiffRefresh) { Fixed = true },
             new("stale-channel-snapshot", StaleChannelSnapshot) { Fixed = true },
         ];
         RaceCase[] deadlocks =

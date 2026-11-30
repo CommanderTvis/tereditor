@@ -6,11 +6,20 @@ namespace Tereditor.UI;
 /// "Newest request wins", for something a window shows. Starting a request cancels the one before it; the load runs
 /// without changing what is shown; its result is applied in one synchronous step, and only while it is still the newest
 /// request and its scope still lives. A superseded request ends quietly, whatever its load returned or threw, so a load
-/// that ignores cancellation is harmless too. UI thread only; it holds no lock and starts no thread.
+/// that ignores cancellation is harmless too. A superseded token is canceled at once, but what the load registered on it
+/// (a process kill, a message on the wire) runs on the pool, never inside the newer request. UI thread only; it holds no
+/// lock and starts no thread.
 /// </summary>
 internal sealed class LatestRequest
 {
-    private CancellationTokenSource? newest;
+    private sealed class Request(CancellationTokenSource source)
+    {
+        public CancellationTokenSource Source { get; } = source;
+        // The callbacks of a superseded token, which must end before the source is disposed.
+        public Task Canceling { get; set; } = Task.CompletedTask;
+    }
+
+    private Request? newest;
 
     /// <summary>Whether the newest request has not ended yet.</summary>
     public bool Pending => newest is not null;
@@ -23,21 +32,26 @@ internal sealed class LatestRequest
     public async Task<bool> RunAsync<T>(Func<CancellationToken, Task<T>> load, Action<T> apply, CancellationToken scope)
     {
         Cancel();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(scope);
+        var request = new Request(CancellationTokenSource.CreateLinkedTokenSource(scope));
         newest = request;
         try
         {
             T loaded;
-            try { loaded = await load(request.Token); }
+            try { loaded = await load(request.Source.Token); }
             catch (Exception) when (Superseded()) { return false; }
             if (Superseded()) return false;
             Dispatcher.UIThread.VerifyAccess();
             apply(loaded);
             return true;
         }
-        finally { if (newest == request) newest = null; }
+        finally
+        {
+            if (newest == request) newest = null;
+            await request.Canceling;
+            request.Source.Dispose();
+        }
 
-        bool Superseded() => newest != request || request.IsCancellationRequested;
+        bool Superseded() => newest != request || request.Source.IsCancellationRequested;
     }
 
     /// <summary>Cancels the newest request, so that nothing of it is applied.</summary>
@@ -46,6 +60,6 @@ internal sealed class LatestRequest
         Dispatcher.UIThread.VerifyAccess();
         var superseded = newest;
         newest = null;
-        superseded?.Cancel();
+        if (superseded is not null) superseded.Canceling = superseded.Source.CancelAsync();
     }
 }

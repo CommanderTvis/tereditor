@@ -243,6 +243,8 @@ internal sealed partial class DiffView : Grid, IDisposable
 
     /// <summary>What the choices were resolved from, for a pane whose content is identified by more than its diff text.</summary>
     internal string? Identity { get; private set; }
+    /// <summary>Whether this diff is drawn from its sides' metadata, which it has or still waits for.</summary>
+    internal bool DescribedBySides => pending || Identity is not null;
 
     internal void SetChoices(IReadOnlyList<DiffChoice> next, string? selected, string? identity)
     {

@@ -106,7 +106,8 @@ public sealed partial class WorkbenchWindow
         var lookup = ++branchStatusLookup;
         statusLookupPending = true;
         BranchStatus? status;
-        try { status = await Task.Run(async () => await host.GetBranchStatusAsync(fresh, lifetime.Token), lifetime.Token); }
+        var session = host;
+        try { status = await Task.Run(async () => await session.GetBranchStatusAsync(fresh, lifetime.Token), lifetime.Token); }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { Console.Error.WriteLine(error); status = null; }
         if (lookup != branchStatusLookup) return;

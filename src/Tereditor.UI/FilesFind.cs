@@ -159,7 +159,8 @@ public sealed partial class WorkbenchWindow
             try
             {
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token, lifetime.Token);
-                found = await Task.Run(async () => await host.FindFilesAsync(text, linked.Token), linked.Token);
+                var session = host;
+                found = await Task.Run(async () => await session.FindFilesAsync(text, linked.Token), linked.Token);
             }
             catch (OperationCanceledException) { return; }
             catch (Exception error)

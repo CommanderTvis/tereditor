@@ -28,7 +28,8 @@ public sealed partial class WorkbenchWindow
     /// <summary>Has the host ensure and re-sync a project's registry; the rail follows the broadcast, never this call.</summary>
     private async Task SyncWorkspacesAsync(string project)
     {
-        try { await Task.Run(async () => await host.ListWorkspacesAsync(project, lifetime.Token), lifetime.Token); }
+        var session = host;
+        try { await Task.Run(async () => await session.ListWorkspacesAsync(project, lifetime.Token), lifetime.Token); }
         catch (OperationCanceledException) { }
         catch (Exception error) { Console.Error.WriteLine("Workspaces could not be listed: " + error.Message); }
     }

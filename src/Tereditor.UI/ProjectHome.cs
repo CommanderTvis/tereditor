@@ -188,7 +188,8 @@ public sealed partial class WorkbenchWindow
         var project = projectRoot;
         if (!atHome || !specProbes.Add(project)) return;
         bool has;
-        try { has = await Task.Run(async () => await host.HasDurableSpecsAsync(lifetime.Token), lifetime.Token); }
+        var session = host;
+        try { has = await Task.Run(async () => await session.HasDurableSpecsAsync(lifetime.Token), lifetime.Token); }
         catch (OperationCanceledException) { return; }
         // Without an answer Welcome offers the ordinary fork rather than a suggestion it cannot justify.
         catch (Exception error) when (error is IOException or UnauthorizedAccessException || RemoteErrors.IsTransport(error)) { has = true; }

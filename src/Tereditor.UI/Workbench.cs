@@ -371,7 +371,9 @@ public sealed class Workbench : IDisposable
     /// <summary>Reads a workspace file through a window already on it, else through a session opened for the read.</summary>
     internal async Task<byte[]> ReadWorkspaceFileAsync(string workspace, string path, CancellationToken cancellationToken)
     {
-        if (windows.FirstOrDefault(window => window.WorkspaceMounted && window.WorkspaceRoot == workspace) is { } window)
+        // A window's session belongs to the UI thread; a plugin reading from elsewhere opens its own.
+        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess() &&
+            windows.FirstOrDefault(window => window.WorkspaceMounted && window.WorkspaceRoot == workspace) is { } window)
             return (await window.Host.ReadContentBytesAsync(path, null, cancellationToken)).Data;
         var session = sessions?.Invoke() ?? throw new InvalidOperationException("This workbench cannot open workspaces.");
         try

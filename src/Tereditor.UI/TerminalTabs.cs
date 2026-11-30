@@ -122,7 +122,8 @@ public sealed partial class WorkbenchWindow
             try
             {
                 if (project is not null) await project.OpenProjectAsync(workspace, token);
-                var links = await TerminalCommitLinks.Resolve(project ?? host, text, token);
+                // Only a window without a session factory falls back, and its one session never changes.
+                var links = await TerminalCommitLinks.Resolve(project ?? sessions.For(workspace), text, token);
                 token.ThrowIfCancellationRequested();
                 return workspaceRoot == workspace && WorkspaceMounted && !atHome && request == projectRequest ? links : [];
             }

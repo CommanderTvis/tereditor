@@ -56,7 +56,11 @@ public sealed partial class WorkbenchWindow
             : (await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Create project in", AllowMultiple = false }))
                 .FirstOrDefault()?.TryGetLocalPath();
         var path = await Dialogs.CreateProject(this, parent, pick,
-            (into, name) => Task.Run(async () => await host.CreateProjectAsync(into, name, lifetime.Token), lifetime.Token));
+            (into, name) =>
+            {
+                var session = host;
+                return Task.Run(async () => await session.CreateProjectAsync(into, name, lifetime.Token), lifetime.Token);
+            });
         if (path is not null) await OpenPickedProjectAsync(path);
     }
 
@@ -69,7 +73,11 @@ public sealed partial class WorkbenchWindow
                 .FirstOrDefault()?.TryGetLocalPath();
         // The clone runs git for up to ten minutes; it never runs on the dispatcher.
         var path = await Dialogs.CloneProject(this, parent, pick,
-            (url, into, name, depth) => Task.Run(async () => await host.CloneProjectAsync(url, into, name, depth, lifetime.Token), lifetime.Token));
+            (url, into, name, depth) =>
+            {
+                var session = host;
+                return Task.Run(async () => await session.CloneProjectAsync(url, into, name, depth, lifetime.Token), lifetime.Token);
+            });
         if (path is not null) await OpenPickedProjectAsync(path);
     }
 
@@ -148,7 +156,8 @@ public sealed partial class WorkbenchWindow
                 try
                 {
                     if (!WorkspaceMounted) return;
-                    var entries = await Task.Run(async () => await host.ListFilesAsync(file.Path, lifetime.Token), lifetime.Token);
+                    var session = host;
+                    var entries = await Task.Run(async () => await session.ListFilesAsync(file.Path, lifetime.Token), lifetime.Token);
                     if (request != projectRequest) return;
                     folderCache[file.Path] = entries;
                     entry.Children = FileEntries(entry.Children, entries, tree, entry.Muted);
@@ -338,7 +347,8 @@ public sealed partial class WorkbenchWindow
         var request = projectRequest; var workspace = workspaceRoot;
         try
         {
-            var specs = await Task.Run(async () => await host.ListSpecsAsync(lifetime.Token), lifetime.Token);
+            var session = host;
+            var specs = await Task.Run(async () => await session.ListSpecsAsync(lifetime.Token), lifetime.Token);
             if (request != projectRequest || workspace != workspaceRoot) return;
             var nodes = new List<TreeViewItem>();
             if (specs.Count == 0 && specsReseated.Add(workspace)) ReseatEmptySpecs();
