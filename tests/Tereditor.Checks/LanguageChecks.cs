@@ -1373,7 +1373,7 @@ internal static class LanguageChecks
             failedRow.BringIntoView();
             var errorRow = (ListBoxItem)servers.ContainerFromIndex(1)!;
             var logsAction = errorRow.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ServerLogsAction");
-            Require(logsAction.IsVisible, "Failed server row hid its logs action.");
+            Require(logsAction.IsVisible, $"Failed server row hid its logs action (row {RowStatus(1)}, python at {pythonIndex}, pane {(pane.Idle ? "idle" : "busy")}, status '{pane.FindControl<TextBlock>("Status")!.Text}').");
             logsAction.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             var logsWindow = window.OwnedWindows.OfType<Tereditor.UI.Panels.LanguageLogsWindow>().Single();
             E2E.E2eWorkspace.Until(() => logsWindow.FindControl<TextBox>("ServerOutput")!.Text?.Contains("startup:", StringComparison.Ordinal) == true);

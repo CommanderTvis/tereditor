@@ -79,8 +79,9 @@ internal static class BlueprintRecoveryChecks
             var tabs = app.Window.Layout.State.Groups.SelectMany(group => app.Window.Layout.Tabs(group.Id)).Where(tab => tab.Kind == "terminal").ToArray();
             if (session is not null)
             {
-                Require(command.ResumeSessionId == session && command.InitialPrompt is null && command.SystemPrompt is null && tabs.Any(tab => tab.Id == "missing-author"),
-                    "A missing recorded author resumes its exact session and tab without submitting a new initial prompt.");
+                Require(command.ResumeSessionId == session, $"A missing recorded author resumes its exact session, not '{command.ResumeSessionId}'.");
+                Require(command.InitialPrompt is null && command.SystemPrompt is null, "A missing recorded author resumes without submitting a new initial or system prompt.");
+                Require(tabs.Any(tab => tab.Id == "missing-author"), $"A missing recorded author resumes in its own tab, not in [{string.Join(", ", tabs.Select(tab => tab.Id))}].");
             }
             else
             {
