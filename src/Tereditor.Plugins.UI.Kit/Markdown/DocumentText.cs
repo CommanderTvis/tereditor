@@ -170,7 +170,10 @@ internal sealed class DocumentText : SelectableTextBlock
     }
 
     private static string Words(Control control) =>
-        control is TextBlock text ? text.Text ?? "" : string.Concat(control.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text));
+        control is TextBlock text ? Shown(text) : string.Concat(control.GetLogicalDescendants().OfType<TextBlock>().Select(Shown));
+
+    // A link label with diff marks is built from runs, and its text is theirs.
+    private static string Shown(TextBlock text) => text.Text ?? text.Inlines?.Text ?? "";
 
     private static IBrush? Fill(Control control) => control switch
     {

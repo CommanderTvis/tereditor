@@ -323,3 +323,10 @@ A right click on a link in the Markdown preview and in chat replies offers "Copy
 [UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md) and [Chat spec](src/Tereditor.Plugins.Chat/SPEC.md)).
 Checked on Linux: Release build, format, `--markdown-copy-link` (fails without the change), `--claude-chat-ui`, the
 browser build and the full suite in shards. Not verified: macOS, Android's long press, the browser at run time.
+
+## 2026-11-29 — Changed links in rendered Markdown diffs
+
+A link whose label changed now marks the removed and added words inside one link; a changed address shows the old
+link removed and the new one added; angle-bracket autolinks render. Rules in the
+[UI Kit spec](src/Tereditor.Plugins.UI.Kit/SPEC.md). Checked: `--markdown-link-diffs` (fails without the fix), the
+Markdown and documents modes, `--drawn-rendering`. Not verified: macOS rendering; a changed reference definition is not marked.

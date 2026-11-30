@@ -421,11 +421,19 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
                     break;
                 case LinkInline link:
                     var url = link.Url ?? "";
-                    var button = LinkButton(Plain(link), weight, style);
+                    var button = LinkButton(LinkLabel(link, weight, style));
                     ToolTip.SetTip(button, url);
                     button.Click += (_, _) => Follow(url);
                     button.CopyTarget = () => CopiedLink(url);
                     target.Add(new InlineUIContainer(MarkLink(button, strike)));
+                    break;
+                case AutolinkInline autolink:
+                    var address = autolink.IsEmail && !autolink.Url.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase) ? "mailto:" + autolink.Url : autolink.Url;
+                    var auto = LinkButton(LinkText(autolink.Url, weight, style));
+                    ToolTip.SetTip(auto, address);
+                    auto.Click += (_, _) => Follow(address);
+                    auto.CopyTarget = () => CopiedLink(address);
+                    target.Add(new InlineUIContainer(MarkLink(auto, strike)));
                     break;
                 case TaskList task:
                     target.Add(new Run(task.Checked ? "☑ " : "☐ "));
@@ -438,6 +446,18 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
                     break;
             }
         }
+    }
+
+    // A rendered diff marks removed and added words inside a link's label as it does in prose; a label without marks is plain text.
+    private TextBlock LinkLabel(LinkInline link, FontWeight weight, FontStyle style)
+    {
+        if (!link.Descendants().OfType<HtmlInline>().Any(html => DiffTag().IsMatch(html.Tag))) return LinkText(Plain(link), weight, style);
+        var label = LinkText("", weight, style);
+        label.ClearValue(TextBlock.TextProperty);
+        var outer = diffMark;
+        AddInline(label.Inlines!, link, weight, style, false);
+        diffMark = outer;
+        return label;
     }
 
     private MarkdownLink MarkLink(MarkdownLink link, bool strike)

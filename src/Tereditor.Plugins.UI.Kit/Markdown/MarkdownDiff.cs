@@ -116,6 +116,7 @@ public static partial class MarkdownDiff
                 return;
             }
             var line = unit.Text;
+            if (Definition().IsMatch(line)) { Emit(line); return; }
             var prefix = BlockPrefix().Match(line).Length;
             if (line[prefix..].Trim().Length == 0) { if (tag == "ins") Emit(line); return; }
             Emit(line[..prefix] + Wrap(tag, line[prefix..]));
@@ -265,6 +266,8 @@ public static partial class MarkdownDiff
 
     private static string MergeLine(string before, string after, CancellationToken cancellationToken)
     {
+        // A link reference definition draws nothing; marks would break it, so the new one stands.
+        if (Definition().IsMatch(before) && Definition().IsMatch(after)) return after;
         var oldPrefix = BlockPrefix().Match(before).Value;
         var newPrefix = BlockPrefix().Match(after).Value;
         if (oldPrefix.Trim() != newPrefix.Trim())
@@ -275,11 +278,19 @@ public static partial class MarkdownDiff
             whole.Append(Wrap("ins", after[newPrefix.Length..]));
             return whole.ToString();
         }
-        var oldTokens = Tokens(before[oldPrefix.Length..]);
-        var newTokens = Tokens(after[newPrefix.Length..]);
+        var merged = new StringBuilder(newPrefix);
+        merged.Append(MergeTokens(Tokens(before[oldPrefix.Length..]), Tokens(after[newPrefix.Length..]), cancellationToken));
+        return merged.ToString();
+    }
+
+    // Links, images, reference links and autolinks are single tokens, aligned by what they point to. A link that keeps its
+    // address has its label merged inside it, so the tags never cut through link syntax; a link whose address changed is
+    // removed and added whole, so both addresses stay visible and each keeps its own.
+    private static string MergeTokens(string[] oldTokens, string[] newTokens, CancellationToken cancellationToken)
+    {
         // Like htmldiff, a changed region spans the whitespace between changed words, so each region
         // renders as one deletion followed by one insertion instead of alternating fragments.
-        var merged = new StringBuilder(newPrefix);
+        var merged = new StringBuilder();
         StringBuilder removed = new(), added = new(), spacing = new();
         var open = false;
         void Close()
@@ -292,16 +303,46 @@ public static partial class MarkdownDiff
             }
             merged.Append(spacing); spacing.Clear();
         }
-        foreach (var (op, token) in Align(oldTokens, newTokens, cancellationToken))
+        int oldIndex = 0, newIndex = 0;
+        foreach (var (op, _) in Align(oldTokens.Select(Key).ToArray(), newTokens.Select(Key).ToArray(), cancellationToken))
         {
-            if (op == Op.Equal && token.Trim().Length == 0 && open) { spacing.Append(token); continue; }
-            if (op == Op.Equal) { Close(); merged.Append(token); continue; }
+            var token = op == Op.Delete ? oldTokens[oldIndex++] : newTokens[newIndex++];
+            if (op == Op.Equal)
+            {
+                var previous = oldTokens[oldIndex++];
+                if (previous != token) { Close(); merged.Append(MergeLink(previous, token, cancellationToken)); continue; }
+                if (token.Trim().Length == 0 && open) { spacing.Append(token); continue; }
+                Close(); merged.Append(token); continue;
+            }
             if (open) { removed.Append(spacing); added.Append(spacing); spacing.Clear(); }
             open = true;
-            (op == Op.Delete ? removed : added).Append(token);
+            // A bare address right after a tag is not linked by the parser; its autolink form is.
+            (op == Op.Delete ? removed : added).Append(BareAddress().IsMatch(token) ? "<" + token + ">" : token);
         }
         Close();
         return merged.ToString();
+    }
+
+    // The alignment key of a token: a link is known by its address, so a changed label still pairs it with itself.
+    private static string Key(string token) => InlineLink().Match(token) is { Success: true } link
+        ? "\0" + link.Groups["bang"].Value + "(" + link.Groups["target"].Value
+        : ReferenceLink().Match(token) is { Success: true } reference && reference.Groups["ref"].Value.Length > 0
+            ? "\0" + reference.Groups["bang"].Value + "[" + reference.Groups["ref"].Value.ToLowerInvariant()
+            : token;
+
+    // Two links with the same address whose labels differ: the label is merged inside the link. An image's alt text is not
+    // shown, so a changed alt keeps the new image as it is.
+    private static string MergeLink(string before, string after, CancellationToken cancellationToken)
+    {
+        var (oldLink, newLink) = (Link(before), Link(after));
+        if (oldLink is null || newLink is null || after.StartsWith('!')) return after;
+        return after[..newLink.Value.Start] + MergeTokens(Tokens(oldLink.Value.Label), Tokens(newLink.Value.Label), cancellationToken) +
+            after[(newLink.Value.Start + newLink.Value.Label.Length)..];
+
+        static (int Start, string Label)? Link(string token) =>
+            InlineLink().Match(token) is { Success: true } inline ? (inline.Groups["label"].Index, inline.Groups["label"].Value)
+            : ReferenceLink().Match(token) is { Success: true } reference ? (reference.Groups["label"].Index, reference.Groups["label"].Value)
+            : null;
     }
 
     // Whitespace stays outside the tags so emphasis delimiters and line structure keep their meaning.
@@ -406,6 +447,19 @@ public static partial class MarkdownDiff
     [GeneratedRegex(@"^(?:\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,9}[.)]\s+|#{1,6}\s+|>\s?))*\s*")]
     private static partial Regex BlockPrefix();
 
-    [GeneratedRegex(@"\s+|\w+|[^\w\s]")]
+    // A link or image, a reference link (full or shortcut), an autolink, a bare web address, then whitespace, words and single symbols.
+    [GeneratedRegex(@"!?\[(?:[^\[\]]|\[[^\[\]]*\](?:\([^()\s]*\))?)*\]\([^()]*(?:\([^()]*\)[^()]*)*\)|!?\[[^\[\]]*\]\[[^\[\]]*\]|!?\[[^\[\]]+\](?![\[(])|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*>|https?://[^\s<>]*[^\s<>.,:;!?""')\]]|\s+|\w+|[^\w\s]")]
     private static partial Regex Token();
+
+    [GeneratedRegex(@"^(?<bang>!?)\[(?<label>.*)\]\((?<target>.*)\)$", RegexOptions.Singleline)]
+    private static partial Regex InlineLink();
+
+    [GeneratedRegex(@"^https?://\S+$")]
+    private static partial Regex BareAddress();
+
+    [GeneratedRegex(@"^\s{0,3}\[[^\[\]]+\]:\s*\S")]
+    private static partial Regex Definition();
+
+    [GeneratedRegex(@"^(?<bang>!?)\[(?<label>[^\[\]]*)\]\[(?<ref>[^\[\]]*)\]$")]
+    private static partial Regex ReferenceLink();
 }

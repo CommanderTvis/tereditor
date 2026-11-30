@@ -731,6 +731,9 @@ It also runs with `--drawn-rendering` and the default gate.
 `--markdown-code` isolates fenced-code Copy geometry at wide/narrow widths and with
 long first lines, horizontal scrolling and exact clipboard content. It also runs with
 `--drawn-rendering` and the default gate.
+`--markdown-link-diffs` (gate case `markdown-link-diffs`) merges before and after Markdown with changed links and
+renders the full and the focused diff under every theme, checking the marks inside link labels, removed and added links
+for a changed address, and that a marked link still opens; `TEREDITOR_LINK_DIFF_CAPTURE=<folder>` saves the frames.
 `--markdown-copy-link` right-clicks each kind of Markdown link with real pointer input, runs Copy link and reads
 the clipboard; it also checks that the menu keeps Copy and contributed actions and that a right click does not follow
 the link. It also runs in `--ui` (`SelectionChecks`).

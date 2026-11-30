@@ -37,11 +37,17 @@ public sealed partial class MarkdownPreview
         propertiesRows.Child = new FrontmatterEditor(block, commit);
     }
 
-    private MarkdownLink LinkButton(string label, FontWeight weight, FontStyle style)
+    private MarkdownLink LinkButton(string label, FontWeight weight, FontStyle style) => LinkButton(LinkText(label, weight, style));
+
+    private TextBlock LinkText(string label, FontWeight weight, FontStyle style)
     {
         var text = Ui.Text(label, Ui.Accent, context.FontSize);
         text.FontWeight = weight; text.FontStyle = style;
-        return new MarkdownLink(text)
+        return text;
+    }
+
+    private static MarkdownLink LinkButton(TextBlock text) =>
+        new MarkdownLink(text)
         {
             Content = text,
             MinHeight = 0,
@@ -50,7 +56,6 @@ public sealed partial class MarkdownPreview
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0)
         };
-    }
 
     // A [[id]] inside a spec resolves through the context when clicked; an id it cannot resolve renders disabled.
     private MarkdownLink SpecLink(string id, string label, FontWeight weight, FontStyle style)

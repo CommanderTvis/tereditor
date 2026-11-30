@@ -299,6 +299,15 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   likewise retain both rows so removed cell text is never lost. Fenced table-like text stays code.
   This avoids wrapping structural Markdown in HTML tags, which makes the parser treat an added table
   as an ordinary paragraph of pipe-separated text.
+- Rendered Markdown diffs treat each link, image, reference link, autolink and bare web address as one word, paired by
+  what it points to. A link that keeps its address has its label compared word by word inside it, so removed words are
+  struck in the removed color and added words take the added color within one working link, also inside emphasis. A
+  link whose address changed is shown removed and added whole, so both labels show and each hover names its own address;
+  links added or removed whole are marked whole. A linked image whose picture changed stays one link around the removed
+  and the added picture; a changed alt text alone is not marked, as it is not drawn. A bare address in a changed region is
+  written as an autolink, which the preview draws as a link (angle-bracket autolinks now render). Link reference
+  definitions draw nothing and are never marked, so a changed definition is not visible in the diff. This applies to the
+  full and the focused rendered diff. `--markdown-link-diffs` checks each case under every theme.
 - `LineWidths.File(width, bounded)` and `Markdown(width, bounded, fontSize)` take the values a preference holds.
 - The kit's XAML uses `FindControl` rather than the Avalonia name generator, whose generated members would join
   the public listing.

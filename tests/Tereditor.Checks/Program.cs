@@ -1453,6 +1453,13 @@ internal static class Program
             MarkdownMermaidDiffChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--markdown-link-diffs"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            MarkdownLinkDiffChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--markdown-images"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
@@ -1900,6 +1907,7 @@ internal static class Program
         Gate.Case("chat-chips", () => ClaudeChatUiChecks.RunChips(root));
         Gate.Case("chat-lifecycle", ChatLifecycleChecks.Run);
         Gate.Case("threading-gates", () => ThreadingGateChecks.Run(root));
+        Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
