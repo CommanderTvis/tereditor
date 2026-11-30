@@ -676,6 +676,19 @@ internal static class ClaudeCodeChecks
         E2eWorkspace.Until(() => applied.IsCompleted);
         applied.GetAwaiter().GetResult();
         E2eWorkspace.Until(() => Rows().Any(row => Equals(row.Tag, "skillOverrides.dataviz")));
+        // A denied row's way back is pinned to the file that holds the denial: the review offers only that scope and plans
+        // it at once, with no scope to choose.
+        var back = new PendingEdit(new SkillEdit("dataviz", true), "Turn \"dataviz\" back on") { Scope = ClaudeWritableScope.Local };
+        var reviewing = ReviewDialogs.EditAsync(context, app.Window, app.Root, null, back);
+        E2eWorkspace.Until(() => Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any(dialog => Equals(dialog.Tag, "ClaudeEditDialog")));
+        var pinned = Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Single(dialog => Equals(dialog.Tag, "ClaudeEditDialog"));
+        E2eWorkspace.Until(() => pinned.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeEditApply").IsEnabled);
+        Require(pinned.GetLogicalDescendants().OfType<Button>().Where(button => button.Name?.StartsWith("ClaudeEditScope_", StringComparison.Ordinal) == true)
+                .Select(button => button.Name).SequenceEqual(["ClaudeEditScope_local"]) &&
+            pinned.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("dataviz", StringComparison.Ordinal) == true && text.Text.StartsWith("- ", StringComparison.Ordinal)),
+            "Turning a denied skill back on reviews only the file that denies it, already planned as the removal of that one entry.");
+        pinned.Dismiss();
+        E2eWorkspace.Until(() => reviewing.IsCompleted);
         File.Delete(local);
         Surface("context");
         Console.WriteLine("PASS Claude configuration change: a write through the host reaches the open Settings surface without a refresh");

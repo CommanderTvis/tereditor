@@ -24,15 +24,23 @@ internal sealed class ClaudeDenials(IReadOnlyList<ClaudeDenial> denials, IReadOn
     /// The key <c>skillOverrides</c> uses for a skill <c>/context</c> lists by <paramref name="name"/>: a skill folder's
     /// name when its SKILL.md names it otherwise, else the name itself (a command's path, a bundled skill).
     /// </summary>
-    public string OverrideKey(string name) => skillFiles.FirstOrDefault(file => file.Name == name)?.Key ?? name;
+    public string OverrideKey(string name, string? source = null) =>
+        (skillFiles.FirstOrDefault(file => file.Name == name && ScopeSource(file.Scope) == source) ?? skillFiles.FirstOrDefault(file => file.Name == name))?.Key ?? name;
+
+    /// <summary>The Source <c>/context</c> prints for a skill of this scope: "User" or "Project".</summary>
+    public static string ScopeSource(ClaudeConfigScope scope) => scope.Name() is { Length: > 0 } name ? char.ToUpperInvariant(name[0]) + name[1..] : "";
+
+    // The three lists that name an MCP server; a skill override names a skill, never a server.
+    private static bool IsServerList(ClaudeDenial denial) =>
+        denial.Kind is ClaudeDenialKind.DeniedMcpServer or ClaudeDenialKind.DisabledMcpjsonServer or ClaudeDenialKind.DisabledMcpServer;
 
     /// <summary>The skill's name as <c>/context</c> lists it, for a <c>skillOverrides</c> key.</summary>
     public string SkillName(string overrideKey) => skillFiles.FirstOrDefault(file => file.Key == overrideKey)?.Name ?? overrideKey;
 
     /// <summary>What hides the skill from Claude. <c>skillOverrides</c> skips a plugin's skills, so only rules reach those.</summary>
-    public IReadOnlyList<ClaudeDenial> Skill(string name, bool plugin)
+    public IReadOnlyList<ClaudeDenial> Skill(string name, bool plugin, string? source = null)
     {
-        var key = OverrideKey(name);
+        var key = OverrideKey(name, source);
         return [.. denials.Where(denial => denial.Kind switch
         {
             ClaudeDenialKind.Rule => SkillRuleMatches(denial.Rule, name),
@@ -43,11 +51,11 @@ internal sealed class ClaudeDenials(IReadOnlyList<ClaudeDenial> denials, IReadOn
 
     /// <summary>What turns off every tool of the server, or stops it connecting.</summary>
     public IReadOnlyList<ClaudeDenial> Server(string server) =>
-        [.. denials.Where(denial => denial.Kind == ClaudeDenialKind.Rule ? ServerRuleMatches(denial.Rule, server) : denial.Rule == server)];
+        [.. denials.Where(denial => denial.Kind == ClaudeDenialKind.Rule ? ServerRuleMatches(denial.Rule, server) : IsServerList(denial) && denial.Rule == server)];
 
     /// <summary>What hides one MCP tool (its server's denials included) or one built-in tool.</summary>
     public IReadOnlyList<ClaudeDenial> Tool(string tool, string? server = null) =>
-        [.. denials.Where(denial => denial.Kind == ClaudeDenialKind.Rule ? ToolRuleMatches(denial.Rule, tool) : server is not null && denial.Rule == server)];
+        [.. denials.Where(denial => denial.Kind == ClaudeDenialKind.Rule ? ToolRuleMatches(denial.Rule, tool) : server is not null && IsServerList(denial) && denial.Rule == server)];
 
     /// <summary>The skill a rule or override names outright (no wildcard), so a bundled skill shows even when no run listed it.</summary>
     public IEnumerable<string> NamedSkills()
@@ -62,7 +70,8 @@ internal sealed class ClaudeDenials(IReadOnlyList<ClaudeDenial> denials, IReadOn
     {
         foreach (var denial in denials)
         {
-            if (denial.Kind != ClaudeDenialKind.Rule) { yield return denial.Rule; continue; }
+            if (IsServerList(denial)) { yield return denial.Rule; continue; }
+            if (denial.Kind != ClaudeDenialKind.Rule) continue;
             if (!denial.Rule.StartsWith("mcp__", StringComparison.Ordinal)) continue;
             var rest = denial.Rule[5..];
             if (rest.EndsWith("__*", StringComparison.Ordinal)) rest = rest[..^3];

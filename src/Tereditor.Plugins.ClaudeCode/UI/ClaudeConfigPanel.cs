@@ -524,7 +524,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     {
         if (!entry.Key.StartsWith("skills/", StringComparison.Ordinal) || entry.Children.Count > 0) return [];
         var name = entry.Key["skills/".Length..];
-        if (files.FirstOrDefault(file => file.Name == name && file.Scope is ClaudeConfigScope.User or ClaudeConfigScope.Project) is { } own)
+        // The row's Source says whose it is: a user and a project skill may share a name, and delete must take the right one.
+        if (files.FirstOrDefault(file => file.Name == name && file.Scope is ClaudeConfigScope.User or ClaudeConfigScope.Project && ClaudeDenials.ScopeSource(file.Scope) == entry.Tip) is { } own)
         {
             var folder = System.IO.Path.GetDirectoryName(own.Path)!;
             var skill = System.IO.Path.GetFileName(own.Path) == "SKILL.md" && System.IO.Path.GetFileName(folder) == own.Key;
@@ -566,9 +567,9 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         {
             var name = entry.Key["skills/".Length..];
             var plugin = entry.Tip?.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) == true;
-            if (denials.Skill(name, plugin) is { Count: > 0 } found) return Back("skill", name, found);
+            if (denials.Skill(name, plugin, entry.Tip) is { Count: > 0 } found) return Back("skill", name, found);
             // A plugin's skill file is read-only, but the skill can still be denied by rule.
-            return [plugin ? Off("skill", new DenyToolEdit($"Skill({name})", true), name) : Off("skill", new SkillEdit(denials.OverrideKey(name), false), name)];
+            return [plugin ? Off("skill", new DenyToolEdit($"Skill({name})", true), name) : Off("skill", new SkillEdit(denials.OverrideKey(name, entry.Tip), false), name)];
         }
         if (entry.Key.StartsWith("mcp-tools/", StringComparison.Ordinal))
         {
@@ -716,7 +717,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
         var listedSkills = breakdown.Skills.Select(skill => skill.Name).ToHashSet(StringComparer.Ordinal);
         var named = denials.NamedSkills().Select(name => new ClaudeContextItem(name, name.Contains(':') ? $"Plugin ({name[..name.IndexOf(':')]})" : "Built-in", 0));
         var skills = breakdown.EarlierSkills.Concat(knownSkills).Concat(named).DistinctBy(skill => skill.Name)
-            .Where(skill => !listedSkills.Contains(skill.Name) && denials.Skill(skill.Name, IsPlugin(skill.Source)).Count > 0)
+            .Where(skill => !listedSkills.Contains(skill.Name) && denials.Skill(skill.Name, IsPlugin(skill.Source), skill.Source).Count > 0)
             .Select(skill => skill with { Tokens = 0 }).ToList();
         var listedServers = breakdown.McpTools.Select(tool => tool.Source).ToHashSet(StringComparer.Ordinal);
         var candidates = breakdown.EarlierMcpTools.Select(tool => tool.Source).Concat(knownServers).Distinct(StringComparer.Ordinal).ToList();
@@ -825,7 +826,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
     internal static string? DeniedTip(BaselineEntry entry, ClaudeDenials denials)
     {
         var found = entry.Key.StartsWith("skills/", StringComparison.Ordinal)
-            ? denials.Skill(entry.Key["skills/".Length..], entry.Tip?.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) == true)
+            ? denials.Skill(entry.Key["skills/".Length..], entry.Tip?.StartsWith("Plugin", StringComparison.OrdinalIgnoreCase) == true, entry.Tip)
             : entry.Key.StartsWith("mcp-tools/", StringComparison.Ordinal) && entry.Key["mcp-tools/".Length..] is var rest
                 ? rest.IndexOf('/') is var slash and >= 0 ? entry.Tip is { } tool ? denials.Tool(tool, rest[..slash]) : [] : denials.Server(rest)
             : entry.Key.StartsWith("system-tools/", StringComparison.Ordinal) ? denials.Tool(entry.Label) : [];
@@ -999,7 +1000,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost
 
     /// <summary>The skills the snapshot knows from files: user and project skills and commands, and every plugin's skills and commands.</summary>
     internal static IEnumerable<ClaudeContextItem> KnownSkills(ClaudeConfigSnapshot? snapshot) =>
-        snapshot is null ? [] : snapshot.Skills.Select(file => new ClaudeContextItem(file.Name, file.Scope.Name() is var scope && scope.Length > 0 ? char.ToUpperInvariant(scope[0]) + scope[1..] : "", 0))
+        snapshot is null ? [] : snapshot.Skills.Select(file => new ClaudeContextItem(file.Name, ClaudeDenials.ScopeSource(file.Scope), 0))
             .Concat(snapshot.Capabilities.Where(item => item.Kind == ClaudeCapabilityKind.Plugin).SelectMany(plugin => (plugin.Parts ?? [])
                 .Where(part => part.Kind is ClaudePluginPartKind.Skill or ClaudePluginPartKind.Command && part.Name.Contains(':'))
                 .Select(part => new ClaudeContextItem(part.Name, $"Plugin ({part.Name[..part.Name.IndexOf(':')]})", 0))));

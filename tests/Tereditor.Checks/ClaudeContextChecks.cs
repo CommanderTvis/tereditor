@@ -615,7 +615,8 @@ internal static class ClaudeContextChecks
         var rows = ClaudeConfigPanel.BaselineRows(noDataviz, 1_300, overridden);
         var dataviz = All(rows).SingleOrDefault(row => row.Key == "skills/dataviz");
         Require(dataviz is { Absent: true, Tokens: 0 } && rows.Single(row => row.Key == "skills").Children[^1] == dataviz &&
-            rows.Single(row => row.Key == "skills").Tokens == 6_200,
+            rows.Single(row => row.Key == "skills").Tokens == 6_200 &&
+            rows.Single(row => row.Key == "mcp-tools").Children.Select(server => server.Label).SequenceEqual(["docs", "notes"]),
             "A skill denied by skillOverrides stays listed in Skills, after the ones that load, and adds no tokens.");
         var back = ClaudeConfigPanel.RowActions(dataviz!, overridden).Single();
         Require(back is { Label: "Turn skill back on", Off: true, Edit.Edit: SkillEdit { Name: "dataviz", Enabled: true }, Edit.Scope: ClaudeWritableScope.Local },
@@ -704,7 +705,7 @@ internal static class ClaudeContextChecks
         };
         var drawn = All(ClaudeConfigPanel.ContextRows(noMcp, 1_300, snapshot, [new(ClaudeCapabilityKind.Mcp, "reached", new(ClaudeConfigScope.User), true)])).ToList();
         Require(drawn.Any(row => row is { Key: "skills/beta-named", Absent: true, Tip: "Project" }) && drawn.Any(row => row is { Key: "mcp-tools/docs", Absent: true }) &&
-            !drawn.Any(row => row.Key == "mcp-tools/reached"),
+            !drawn.Any(row => row.Key is "mcp-tools/reached" or "mcp-tools/beta"),
             "The pane's rows keep the snapshot's denied skill (by its listed name) and server; a server that is only missing is not drawn. Got: " + string.Join(", ", drawn.Select(row => row.Key)));
 
         // Drawn: the absent row reads Denied, struck through, with the entry in its tooltip.
@@ -805,7 +806,8 @@ internal static class ClaudeContextChecks
         List<ClaudeSkillFile> files =
         [
             new("pony", "ponytail", ClaudeConfigScope.User, Path.Combine(folder, "SKILL.md")),
-            new("grp:gamma", "grp:gamma", ClaudeConfigScope.Project, "/work/project/.claude/commands/grp/gamma.md")
+            new("grp:gamma", "grp:gamma", ClaudeConfigScope.Project, "/work/project/.claude/commands/grp/gamma.md"),
+            new("pony", "pony", ClaudeConfigScope.Project, "/work/project/.claude/skills/pony/SKILL.md")
         ];
         var calls = new List<string>();
         List<ClaudeConfigPanel.RowAction> Entry(string key, string? tip) => ClaudeConfigPanel.EntryActions(new(key, key, "sparkling", 0, [], tip), files, "Show in file manager",
@@ -818,6 +820,10 @@ internal static class ClaudeContextChecks
             calls.SequenceEqual(["open " + Path.Combine(folder, "SKILL.md"), "reveal " + folder, $"delete Skill {folder} pony",
                 "open /work/project/.claude/commands/grp/gamma.md", "reveal /work/project/.claude/commands/grp/gamma.md", "delete Command /work/project/.claude/commands/grp/gamma.md grp:gamma"]),
             "A skill row acts on its folder, a command row on its file. Got: " + string.Join(", ", calls));
+        calls.Clear();
+        Entry("skills/pony", "Project")[^1].Run!();
+        Require(calls.SequenceEqual(["delete Skill /work/project/.claude/skills/pony pony"]),
+            "A project skill with a user skill's name deletes its own folder, never the user's. Got: " + string.Join(", ", calls));
         var plugin = Entry("skills/example:review", "Plugin (example)").Single();
         var bundled = Entry("skills/dataviz", "Built-in").Single();
         var synced = Entry("skills/docs", "claude.ai sync").Single();
