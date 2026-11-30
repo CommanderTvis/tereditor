@@ -274,3 +274,12 @@ On macOS 26 the empty compact toolbar that selects the larger corner showed as a
 full screen. `MacWindowChrome` now detaches it on entering full screen and attaches it again on leaving
 (`WantsToolbar(os, state)`, checked in `--shell`). The unified rail's first row stays in full screen because it holds
 the add-project button (`--unified-chrome`). Real macOS behavior, including the exit animation, is unverified.
+
+## 2026-11-30 — Typing in an agent's terminal keeps focus during its turn
+
+A rebuilt dock group now keeps its panel and body and redraws only its strip, and a tab icon change takes that path
+instead of redrawing the whole dock; a full redraw gives focus back ([spec](src/Tereditor.UI/Docking/SPEC.md)).
+omp 19.2.1 titles its tab "π <spinner> <session>" every 250 ms; the host passes on at most one title a second, and a
+spinner in the middle of a title is not stripped (only a leading one is). Gate case `terminal-focus` types into a real
+PTY tab through spinner titles, same-named tabs, a file tab's folder line, tab icons and pane refreshes. Linux headless
+only: macOS, the Metal terminal and a real omp turn are unverified.
