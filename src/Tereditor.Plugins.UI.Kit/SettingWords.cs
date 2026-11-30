@@ -15,6 +15,8 @@ public static partial class SettingWords
     private static readonly Dictionary<string, string> Proper = new(StringComparer.OrdinalIgnoreCase)
     {
         ["mcp"] = "MCP",
+        ["mcps"] = "MCPs",
+        ["ai"] = "AI",
         ["mcpjson"] = ".mcp.json",
         ["url"] = "URL",
         ["urls"] = "URLs",

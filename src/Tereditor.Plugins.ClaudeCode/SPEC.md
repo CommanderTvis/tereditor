@@ -554,7 +554,7 @@ values read in words, struck through, with their scope chip. A family's header p
 The summary comes from `ClaudeSettingsReference.NoteFor`: a key matches exactly first, then a documented pattern whose
 `*` segment stands for any one key segment, then its nearest documented ancestor, which gives the summary but no
 default. A key the reference does not list shows no description and no placeholder. `--setting-words` checks all of
-this over one fixture with every family and renders the tab at 330 and 760 pixels in both themes.
+this over one fixture with every family, checks that each line's chip and actions stay inside the row at 240 pixels, and renders the tab at 240, 330 and 760 pixels in both themes.
 
 Settings tereditor sets itself for a session it starts carry a small info icon after the value (not a second chip), with the
 tip "Tereditor sets this for sessions it starts. The value in this file is not used there." The file value stays shown and
@@ -569,7 +569,7 @@ The Settings tab lists the set keys (with source, shadowed values and Remove) an
 file sets, under "Not set · documented by Claude Code": every match while the filter has text, behind a "Show N
 documented settings that are not set" button while it is empty. A key above or below a set one is not listed
 (`permissions` while `permissions.allow` is set). Each row shows the key's title (under its family's for a nested key,
-"Permissions › Deny") linked to its entry, the exact key under it, its summary, its type (with the values of a closed
+"Permissions › Deny"; the top-level MCP keys under "MCP servers from .mcp.json") linked to its entry, the exact key under it, its summary, its type (with the values of a closed
 set in words) and its default, and Set, which opens the value composer with the editor the type implies
 (boolean → `true`/`false`, number, text with value chips, list of text) and hands the value to the same scoped review.
 A documented key is offered only in the files the reference says Claude Code reads it from ("Any file" → user, project,

@@ -86,6 +86,8 @@ public static partial class ScopedSetting
         text.TextWrapping = TextWrapping.Wrap;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 4;
+        // Four lines can cut a long value: the whole of it is the tip.
+        if (plain.Length > 80) ToolTip.SetTip(text, plain);
         return text;
     }
 
@@ -139,13 +141,16 @@ public static partial class ScopedSetting
             if (entry.RawValue is { } raw) items.Add(MenuItem("SettingCopyValue", "Copy value", () => onCopy(raw)));
         }
         if (entry.OnOpen is { } open && entry.Source.Path is { } path) items.Add(MenuItem("SettingOpenAtKey", "Open in file at this key", () => open(path)));
-        return items.Count == 0 ? null : new ContextMenu { ItemsSource = items };
+        if (items.Count == 0) return null;
+        var menu = new ContextMenu { Name = "SettingMenu" };
+        foreach (var item in items) menu.Items.Add(item);
+        return menu;
     }
 
     private static MenuItem MenuItem(string name, string header, Action onClick)
     {
-        var item = new MenuItem { Name = name, Header = header };
-        item.Click += (_, _) => onClick();
+        var item = Ui.Menu(header, onClick);
+        item.Name = name;
         return item;
     }
 

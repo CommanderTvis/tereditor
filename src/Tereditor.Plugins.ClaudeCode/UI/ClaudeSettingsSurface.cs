@@ -84,12 +84,11 @@ internal static class ClaudeSettingsSurface
         return view;
     }
 
-    /// <summary>A documented key's title in the unset list: its own title, under its family's for a nested key ("Permissions › Deny").</summary>
+    /// <summary>A documented key's title in the unset list: its own title, under its family's for a key of a family ("Permissions › Deny").</summary>
     internal static string UnsetTitle(string key)
     {
-        var cut = key.IndexOf('.');
         var place = ClaudeSettingWords.Place(new(key, default, new(ClaudeConfigScope.User) { KeyPath = key.Split('.') }, []));
-        return cut < 0 ? place.Title : ClaudeSettingWords.GroupTitle(key[..cut]) + " › " + place.Title;
+        return place.Group is { } group ? ClaudeSettingWords.GroupTitle(group) + " › " + place.Title : place.Title;
     }
 
     private static Control Row(IClaudeSettingsHost host, ClaudeSettingValue entry, ClaudeSettingPlace place, IReadOnlyList<string> knownKeys)
