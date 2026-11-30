@@ -33,25 +33,33 @@ internal static partial class ContextOutput
     internal static string Sanitize(string text) => UrlQueries().Replace(Secrets().Replace(text, "$1[redacted]"), "$1?[redacted]");
 }
 
-internal sealed class ContextRuntime(string executable, string workspace, Action<string> log, Func<CancellationToken, Task> authorize) : IContextRuntime
+internal sealed class ContextRuntime(string executable, string workspace, Action<string> log, Func<CancellationToken, Task> authorize,
+    Action<IDictionary<string, string?>>? hostEnvironment = null) : IContextRuntime
 {
+    /// <summary>The CLI's switch for its background self-update, set to <c>false</c> unless the host environment already has it.</summary>
+    internal const string AutoUpdateVariable = "JBCONTEXT_AUTO_UPDATE";
+
     private ContextMcpConnection? mcp;
     private readonly SemaphoreSlim search = new(1);
     private readonly CancellationTokenSource lifetime = new();
     private JsonObject? searchSchema;
     private int disposed;
 
-    internal static ProcessStartInfo Start(string executable, string workspace, params string[] arguments)
+    // Every CLI process tereditor starts itself comes from here. The checks use hostEnvironment to stand in for the inherited one.
+    private ProcessStartInfo Start(params string[] arguments)
     {
         var start = new ProcessStartInfo(executable) { WorkingDirectory = workspace, UseShellExecute = false, CreateNoWindow = true };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        hostEnvironment?.Invoke(start.Environment);
+        start.Environment.TryAdd(AutoUpdateVariable, "false");
         return start;
     }
 
     public async Task<string> PrepareLoginAsync(CancellationToken token)
     {
         await authorize(token);
-        return "'" + executable.Replace("'", "'\\''", StringComparison.Ordinal) + "' login";
+        // The terminal runs this in the user's shell, whatever it is, so sh applies the same default to its environment.
+        return "sh -c '" + AutoUpdateVariable + "=\"${" + AutoUpdateVariable + "-false}\" exec \"$0\" login' '" + executable.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
     }
 
     public async Task LogoutAsync(CancellationToken token)
@@ -87,7 +95,7 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
             {
                 await authorize(queryToken);
                 queryToken.ThrowIfCancellationRequested();
-                mcp = new(Start(executable, workspace, "mcp"), workspace, log);
+                mcp = new(Start("mcp"), workspace, log);
                 var tools = await mcp.InitializeAsync(queryToken);
                 searchSchema = tools["tools"]?.AsArray().OfType<JsonObject>().SingleOrDefault(tool => tool["name"]?.ToString() == "code_search")?["inputSchema"] as JsonObject
                     ?? throw new IOException("This Context build does not advertise code_search.");
@@ -121,7 +129,7 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
     private async Task<string> RunAsync(string[] arguments, TimeSpan timeout, CancellationToken token, bool progress = false)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token); deadline.CancelAfter(timeout);
-        var start = Start(executable, workspace, arguments);
+        var start = Start(arguments);
         start.RedirectStandardInput = start.RedirectStandardOutput = start.RedirectStandardError = true;
         using var process = Process.Start(start) ?? throw new IOException("JetBrains Context did not start.");
         process.StandardInput.Close();

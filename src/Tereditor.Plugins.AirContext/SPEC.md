@@ -76,7 +76,8 @@ nested blocks (such as a notice about a coming version), and the block ends at i
 The hash covers everything shown, so such a notice asks for a new review.
 
 In tereditor, only the review window's button downloads. No operation, launch or startup makes tereditor fetch the CLI
-(the CLI's own self-update is not covered: see Watch daemon and self-update): an accepted but missing or
+(the CLI's own self-update is switched off for the processes tereditor starts, with limits: see Watch daemon and
+self-update): an accepted but missing or
 damaged executable reports `requiresDownload` with a **Download CLI…** button. A pin upgrade changes the artifact
 identity, so the earlier consent does not cover it: the sections report `requiresAcceptance`, and nothing is fetched until
 the user accepts. The executable of the earlier pin stays on disk, unused.
@@ -151,27 +152,46 @@ processes. Direct and remote clients use the same host-owned implementation thro
 
 ## Watch daemon and self-update
 
-tereditor does not turn off either. It runs `index`, `status`, `mcp` and `logout`, and types `login` into the sign-in terminal,
-with the host's inherited environment and no vendor switch, so the CLI's defaults and the user's CLI configuration decide.
+Facts below come from static analysis of the pinned macOS ARM64 binary (strings, and disassembly traced from them) and
+from the publisher's release notes. The CLI was never run, so no behavior here has been observed. Other platforms'
+binaries were not read.
 
-- Watch daemon. The publisher's 0.9.20 release notes say that `watch stop` now keeps `index` from starting the daemon again,
-  that `watch remove` keeps `index` from putting the repository back on the watch list, and that `index --only-incremental`
-  no longer starts it for an unindexed repository. A plain signed-in `index`, as tereditor runs it, is therefore expected to
-  watch the workspace and start the daemon, a process meant to outlive the index job.
-- Self-update. The 0.9.12 and 0.9.22 notes describe automatic background updates. Text in 0.9.22.1774 describes a spawned
-  background downloader (`upgrade --download-only`) that stages builds under `~/.jbcontext/versions`, and an activation that
-  writes an active-version pointer and refreshes installed agent setups. Unknown: which commands trigger it, whether it is on
-  by default, and whether the pinned executable ever hands over to a staged build, which the digest check would not see.
-  The 0.9.22 notes also say that signing in with an organization account saves `release-track` as `beta` when unset.
-- Local inference. If the user's CLI setting selects `llamacpp` or `mlx`, the 0.9.21 notes and the local indexing page say
-  the CLI downloads a runtime and models on first use and runs background servers that start with indexing or search and stop
-  when idle. Whether it asks first when tereditor runs it was not observed.
-- Later launches. No LaunchAgent, launchd, systemd or crontab text was found in the binary. That does not prove it registers
-  nothing.
-- Switches. The binary names the settings `runtime.disable-local-overlay` and `updates.auto-update` and the variables
-  `JBCONTEXT_DISABLE_LOCAL_OVERLAY` and `JBCONTEXT_AUTO_UPDATE`; its daemon messages include "Not starting: the overlay is
-  disabled by". `JBCONTEXT_NO_DAEMON` concerns sign-in, not the watch daemon. The public CLI reference lists neither
-  variable, and their effect and accepted values were not observed, so tereditor sets neither. This is open.
+Self-update. `index`, `status` and `search` can start two detached processes: a downloader (`upgrade --download-only`) that
+stages a newer build under `~/.jbcontext/versions`, and an activation (`activate-staged`) that moves the active-version
+pointer and refreshes installed agent setups. No direct call to either was found from `mcp`, `login`, `logout` or the watch
+daemon. Both ask one switch first: `JBCONTEXT_AUTO_UPDATE`, then the setting `updates.auto-update` in the CLI's
+`config.json`, then on for the `stable` and `beta` release tracks. The variable is trimmed and ignores case; `1`, `true`,
+`yes` and `on` turn updates on, `0`, `false`, `no` and `off` turn them off, and anything else falls through to the setting.
+
+tereditor sets `JBCONTEXT_AUTO_UPDATE=false` for every CLI process it starts (`index`, `status`, including the login probe,
+`mcp` and `logout`) and in the sign-in command, on whichever host runs the plugin. A value already in the host
+environment wins, whatever it is. The CLI setting does not win: the variable outranks it, so tereditor's runs stay
+without updates even when the user turned them on in the setting, and the user's own runs keep following it. The sign-in command
+runs through `sh -c`, so a value the terminal's shell sets wins too, in any user shell. The user's terminals and other
+processes see no change. A daemon that tereditor's `index` starts inherits the variable; no update call was found in the daemon.
+
+What the switch does not stop:
+
+- The watch daemon hands over to the active version. When it starts, and while it runs, it compares its version with
+  `~/.jbcontext/bin/active-version.txt`; when that names another installed build, it starts that build's `watch run` and
+  stops. A daemon started by tereditor's pinned CLI can so continue as a build whose digest tereditor never checked, for
+  instance one the user's own installation activated. No such handover was found for `index`, `status`, `mcp`, `login` or
+  `logout` themselves.
+- `index`, `status`, `login` and `logout` do startup housekeeping in `~/.jbcontext` (`mcp` skips it): record the active
+  version when none is set, keep the pointer in line with it, and delete old cached builds.
+
+Watch daemon. Of the commands tereditor runs, only `index` registers the workspace on the watch list and starts the
+daemon, a detached process meant to outlive the index job. `watch stop` and `watch remove` last (0.9.20 notes).
+`JBCONTEXT_DISABLE_LOCAL_OVERLAY` turns the overlay off for a process when it is `true`, `t`, `1`, `yes`, `y` or `on`; any
+other non-blank value keeps it on, and without the variable the setting `runtime.disable-local-overlay` decides (off by
+default). Off means no registration, no daemon start and no uncommitted changes in search. The spawned daemon does not
+inherit the variable, and a running daemon stops only for the setting. Search covers uncommitted changes through the
+overlay the daemon keeps, so tereditor leaves both switches alone: search freshness depends on the daemon.
+
+Nothing that registers a launch at login or boot (LaunchAgent, launchd, systemd, crontab, scheduled task) was found in
+the binary's strings. That does not prove it registers nothing. With local inference selected (`llamacpp` or `mlx`), the
+CLI downloads a runtime and models and runs background servers (0.9.21 notes and the local indexing page). The 0.9.22
+notes say that signing in with an organization account saves `release-track` as `beta` when unset.
 
 ## Verification limits
 
@@ -215,5 +235,6 @@ The 0.9.22.1774 checksums come from the publisher's sidecars and `SHA256SUMS` (t
 signature was not checked). On 2026-11-26 the macOS ARM64 binary was downloaded, matched its pinned SHA-256 and had its
 printable strings read; it was not run, because the agent's permission system refused the sandboxed run. That the commands,
 flags and `code_search` schema tereditor uses still hold rests on the release notes of 0.9.17 to 0.9.22, which announce no
-change to them.
+change to them. `--context` checks that every launch path hands the fixture CLI the self-update switch; that the real CLI
+then stays on its version is unverified.
 The sign-in terminal tab opens under the plugin's tab key (the plugin cannot see when the typed command ends, hence the probe) without the "Air Context sign-in" title the core pane used to set.

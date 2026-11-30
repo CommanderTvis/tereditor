@@ -260,3 +260,10 @@ one failed with its fix removed. Checked on Linux x64 as root: Release build, fo
 `--sync`, `--workspace-switch` (switch latency equal to the pre-branch base on the same VM), full suite in three
 shards: 280 passed, 9 failed, 8 of them also failing at the base commit here; `GitHubTabCloseE2E` failed once and
 passed alone. Not verified: macOS, Windows, CI, compact and Android dialogs, the running app.
+
+## 2026-11-29 — Air Context CLI self-update switched off
+
+tereditor starts the Context CLI, and its sign-in command, with `JBCONTEXT_AUTO_UPDATE=false` unless the host
+environment already sets it; the watch daemon is untouched. Static analysis of the pinned binary settled the accepted
+values, and showed that the daemon can still hand over to another installed version. Not verified: any behavior of the
+real CLI, which was never run. Details in the [Air Context spec](src/Tereditor.Plugins.AirContext/SPEC.md).

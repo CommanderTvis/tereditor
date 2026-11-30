@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 
 using Tereditor.Plugins.AirContext;
@@ -24,7 +25,7 @@ internal static partial class AirContextChecks
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         await runtime.IndexAsync(deadline.Token);
         Require((await runtime.StatusAsync(deadline.Token)).Contains("indexed", StringComparison.Ordinal), "Context status command was not usable.");
-        Require((await runtime.PrepareLoginAsync(deadline.Token)).EndsWith("' login", StringComparison.Ordinal), "Sign-in command did not preserve the pinned executable.");
+        Require((await runtime.PrepareLoginAsync(deadline.Token)).EndsWith(" '" + executable.Replace("'", "'\\''", StringComparison.Ordinal) + "'", StringComparison.Ordinal), "Sign-in command did not preserve the pinned executable.");
         var data = JsonNode.Parse(await runtime.SearchAsync("locate behavior", "src", 7, deadline.Token))!;
         Require(data["text"]!.ToString() == "locate behavior" && data["pathFilter"]!.ToString() == "src" && data["limit"]!.GetValue<int>() == 7 &&
             data["root"]!.AsArray().Count == 1 && data["root"]![0]!["uri"]!.ToString() == new Uri(workspace + Path.DirectorySeparatorChar).AbsoluteUri,
@@ -68,7 +69,47 @@ internal static partial class AirContextChecks
         catch (ContextLoginRequiredException) { }
         File.Delete(Path.Combine(workspace, "requires-login"));
         await ExpiredSignInAsync(executable, workspace, logs, deadline.Token);
-        Console.WriteLine("PASS Context native-command fixtures: pinned launch, fresh-execution authorization, warm MCP schema/roots, progress, redaction, bounded results, cancellation, reconnect and login state");
+        await SelfUpdateSwitchAsync(root, await File.ReadAllTextAsync(executable));
+        Console.WriteLine("PASS Context native-command fixtures: pinned launch, fresh-execution authorization, warm MCP schema/roots, progress, redaction, bounded results, cancellation, reconnect, login state, an expired sign-in and the self-update switch on every launch path");
+    }
+
+    // Every CLI launch carries the self-update switch, and a value the host environment already has wins.
+    private static async Task SelfUpdateSwitchAsync(string root, string launcher)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        // The space and the quote exercise the quoting of the sign-in command, which runs through a shell here as in a terminal.
+        var workspace = Path.Combine(root, "self-update's switch"); Directory.CreateDirectory(workspace);
+        var executable = Path.Combine(workspace, "context-fixture");
+        await File.WriteAllTextAsync(executable, launcher);
+        File.SetUnixFileMode(executable, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var record = Path.Combine(workspace, "self-update.jsonl");
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        foreach (var (own, expected) in new (string?, string)[] { (null, "false"), ("true", "true"), ("0", "0") })
+        {
+            // Stands in for the host's environment, whatever the one running the checks holds.
+            void HostEnvironment(IDictionary<string, string?> environment)
+            {
+                if (own is null) environment.Remove(ContextRuntime.AutoUpdateVariable);
+                else environment[ContextRuntime.AutoUpdateVariable] = own;
+            }
+            File.Delete(record);
+            await using var runtime = new ContextRuntime(executable, workspace, _ => { }, _ => Task.CompletedTask, HostEnvironment);
+            await runtime.IndexAsync(deadline.Token);
+            await runtime.StatusAsync(deadline.Token);
+            await runtime.SearchAsync("query", ".", 2, deadline.Token);
+            await runtime.LogoutAsync(deadline.Token);
+            var shell = new ProcessStartInfo("/bin/sh") { WorkingDirectory = workspace, ArgumentList = { "-c", await runtime.PrepareLoginAsync(deadline.Token) } };
+            HostEnvironment(shell.Environment);
+            using (var signIn = Process.Start(shell)!)
+            {
+                await signIn.WaitForExitAsync(deadline.Token);
+                Require(signIn.ExitCode == 0, "The sign-in command did not run the CLI.");
+            }
+            var seen = (await File.ReadAllLinesAsync(record, deadline.Token)).Select(line => JsonNode.Parse(line)!.AsArray())
+                .Select(entry => entry[0]!.ToString() + "=" + entry[1]).ToArray();
+            string[] wanted = [.. new[] { "index", "status", "mcp", "logout", "login" }.Select(mode => mode + "=" + expected)];
+            Require(seen.SequenceEqual(wanted), $"The self-update switch was wrong with a host value of {own ?? "(none)"}: {string.Join(", ", seen)}.");
+        }
     }
 
     // The vendor sign-in expiring: every place the CLI can say so must end as an expired-login state, unknown output must stay bounded and
@@ -122,9 +163,10 @@ internal static partial class AirContextChecks
 
     internal const string FakeJbContextArgument = "--fake-jbcontext";
 
-    // A fake jbcontext for the native workflow: logs each argv to invocations.jsonl in the working directory, then serves the index,
-    // status and mcp modes. hold-index makes index never finish, requires-login makes mcp refuse to start, and the code_search queries
-    // "cancel" (never answered, writes search-entered), "needs-auth" and "large" are special. Any other mode exits with 22.
+    // A fake jbcontext for the native workflow: logs each argv to invocations.jsonl and its self-update switch to self-update.jsonl in
+    // the working directory, then serves the index, status, logout, login and mcp modes. hold-index makes index never finish,
+    // requires-login makes mcp refuse to start, and the code_search queries "cancel" (never answered, writes search-entered),
+    // "needs-auth" and "large" are special. Any other mode exits with 22.
     internal static int FakeJbContext(string[] args)
     {
         static void Write(TextWriter writer, string line)
@@ -140,6 +182,7 @@ internal static partial class AirContextChecks
         }
         var mode = args.Length > 0 ? args[0] : null;
         File.AppendAllText("invocations.jsonl", new JsonArray(args.Select(arg => (JsonNode?)arg).ToArray()).ToJsonString() + "\n");
+        File.AppendAllText("self-update.jsonl", new JsonArray(mode, Environment.GetEnvironmentVariable(ContextRuntime.AutoUpdateVariable)).ToJsonString() + "\n");
         var scenario = File.Exists("scenario") ? File.ReadAllText("scenario").Trim() : "";
         if (mode is "index" or "status" && scenario == "expired-exit")
         {
@@ -176,6 +219,7 @@ internal static partial class AirContextChecks
             return 0;
         }
         if (mode == "status") { Write(Console.Out, """{"indexed":true}"""); return 0; }
+        if (mode is "login" or "logout") return 0;
         if (mode != "mcp") return 22;
         if (File.Exists("requires-login")) { Write(Console.Out, "You need to log in to JetBrains AI Platform first"); return 1; }
         JsonNode? initialize = null, root = null;
