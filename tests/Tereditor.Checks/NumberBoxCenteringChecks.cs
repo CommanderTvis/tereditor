@@ -222,7 +222,8 @@ internal static class NumberBoxCenteringChecks
                     ? Enumerable.Range(0, side * side).Select(i => (X: i % side, Y: i / side))
                     : new[] { 15, 30, 45, 60, 75 }.Select(degrees => degrees * Math.PI / 180)
                         .Select(angle => (X: (int)((0.5 + radius * (1 - Math.Cos(angle))) * scale), Y: (int)((0.5 + radius * (1 - Math.Sin(angle))) * scale)));
-                var tolerance = wholeCorner ? 2 : 24;
+                // Fluent's own combo box outline blends the curve's outermost pixel a few levels apart from a plain border at 2x.
+                var tolerance = !wholeCorner ? 24 : field is ComboBox ? 6 : 2;
                 var wrong = offsets.Count(offset =>
                 {
                     var x = left + (onRight ? width - 1 - offset.X : offset.X);
