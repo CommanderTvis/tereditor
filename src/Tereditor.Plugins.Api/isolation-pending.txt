@@ -110,6 +110,8 @@ M:Tereditor.Plugins.Api.UI.IPluginUIContext.ReadFileAsync(System.String,System.S
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RepoHostReviewSection
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RepoHostUI(Tereditor.Plugins.Api.UI.RepoHostUIRegistration)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RequestAsync``2(Tereditor.Plugins.Api.PluginMethod{``0,``1},``0,System.Threading.CancellationToken)
+M:Tereditor.Plugins.Api.UI.IPluginUIContext.RevealAsync(System.String)
+M:Tereditor.Plugins.Api.UI.IPluginUIContext.RevealLabel
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RevealTool(System.String,System.String)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.SetDiffScope(System.String,Tereditor.Plugins.Api.UI.GitDiffScope)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.SlotSection(Tereditor.Plugins.Api.UI.SlotSectionRegistration)

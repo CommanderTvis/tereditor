@@ -359,6 +359,17 @@ internal sealed class PluginUIContext : IPluginUIContext
     public async ValueTask<string?> PickFileAsync(FilePickOptions? options = null) =>
         Workbench.ActiveWindow is { } window ? await window.PickHostPathAsync(options ?? new()) : null;
 
+    // A remote host's files are on another computer, and the browser and Android have no file manager to show them in.
+    public string? RevealLabel() => Workbench.Remote || OperatingSystem.IsBrowser() || OperatingSystem.IsAndroid() ? null
+        : Tereditor.Host.Core.FileManagerReveal.Label(OperatingSystem.IsMacOS(), OperatingSystem.IsWindows());
+
+    public async ValueTask RevealAsync(string path)
+    {
+        if (RevealLabel() is null) throw new InvalidOperationException("The host's files are not on this computer, so there is no file manager to show them in.");
+        // Starting the file manager is process work: never on the UI thread.
+        await Task.Run(() => Tereditor.Host.Core.FileManagerReveal.Reveal(path));
+    }
+
     public async ValueTask<byte[]> ReadFileAsync(string workspaceId, string path, CancellationToken cancellationToken = default) =>
         await Workbench.ReadWorkspaceFileAsync(workspaceId, path, cancellationToken);
 

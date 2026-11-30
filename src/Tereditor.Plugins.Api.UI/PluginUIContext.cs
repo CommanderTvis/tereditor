@@ -345,6 +345,21 @@ public interface IPluginUIContext
     [PluginAmbient]
     ValueTask<string?> PickFileAsync(FilePickOptions? options = null);
 
+    /// <summary>
+    /// The menu label for showing a host path in the file manager, named as the platform names it ("Reveal in Finder",
+    /// "Show in Explorer", "Show in file manager"), or <see langword="null"/> when the host's files are not on this
+    /// computer (a remote host, the browser, Android), so the item is left out (W13).
+    /// </summary>
+    /// <returns>The label, or <see langword="null"/> when there is no file manager to show the path in.</returns>
+    [PluginAmbient, PluginCrossing(PluginCrossing.Mirrored)]
+    string? RevealLabel();
+
+    /// <summary>Shows an absolute host path in this computer's file manager, its folder open with the entry selected where the platform can (W13).</summary>
+    /// <param name="path">The absolute path on the host.</param>
+    /// <returns>Completes when the file manager was asked; throws with what went wrong, or when <see cref="RevealLabel"/> is <see langword="null"/>.</returns>
+    [PluginAmbient]
+    ValueTask RevealAsync(string path);
+
     /// <summary>Reads a worktree file's bytes through the host (W14).</summary>
     /// <param name="workspaceId">The workspace.</param>
     /// <param name="path">The workspace-relative path.</param>

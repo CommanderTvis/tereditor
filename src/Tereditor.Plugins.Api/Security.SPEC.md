@@ -182,7 +182,8 @@ Ambient members need no permission. They are granted by enabling the plugin and 
   plugin's name and icon. The same holds for `IRepoHostSurface`'s `Changed`, `RefreshStatus`, `PreviewAsync`,
   `ConfirmAsync`, `NoticeAsync` and `Toast`, whose dialogs and toasts are drawn by the app and attributed to the
   plugin.
-- Navigation: `RevealTool`, `OpenSettings`, `OpenDocumentAsync`, `OpenTextDiffAsync`, `EnterDefaultWorkspaceAsync`,
+- Navigation: `RevealTool`, `RevealLabel` and `RevealAsync` (a host path shown in the user's own file manager; the
+  plugin reads nothing through it), `OpenSettings`, `OpenDocumentAsync`, `OpenTextDiffAsync`, `EnterDefaultWorkspaceAsync`,
   `SetDiffScope`, `OpenCommitChanges`, `Editors.OpenAsync` and `Editors.Close`, and `OpenTerminalAsync` without a
   `Command`.
 - User-mediated reads, where the user's act is the grant: the file the user opened in the plugin's viewer, the

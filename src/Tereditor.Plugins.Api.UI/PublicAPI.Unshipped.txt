@@ -405,6 +405,8 @@ Tereditor.Plugins.Api.UI.IPluginUIContext.Preference(string! key) -> Tereditor.P
 Tereditor.Plugins.Api.UI.IPluginUIContext.ReadAssetAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<byte[]!>
 Tereditor.Plugins.Api.UI.IPluginUIContext.ReadFileAsync(string! workspaceId, string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<byte[]!>
 Tereditor.Plugins.Api.UI.IPluginUIContext.RequestAsync<TParams, TResult>(Tereditor.Plugins.Api.PluginMethod<TParams, TResult>! method, TParams parameters, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<TResult>
+Tereditor.Plugins.Api.UI.IPluginUIContext.RevealAsync(string! path) -> System.Threading.Tasks.ValueTask
+Tereditor.Plugins.Api.UI.IPluginUIContext.RevealLabel() -> string?
 Tereditor.Plugins.Api.UI.IPluginUIContext.RevealTool(string! workspaceId, string! tool) -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.OpenCommitChanges(string! workspaceId, string! sha) -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.SetDiffScope(string! workspaceId, Tereditor.Plugins.Api.UI.GitDiffScope! scope) -> void
