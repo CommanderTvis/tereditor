@@ -36,7 +36,7 @@ Checked headless on macOS only.
 The pin is omp 19.2.1. The managed omp and Pi cannot update themselves
 ([omp spec](src/Tereditor.Plugins.Omp/SPEC.md), [Pi spec](src/Tereditor.Plugins.Pi/SPEC.md)). omp wears its gradient mark
 with colored agent icons. Proven from the package source and by fixture checks; not verified: a real omp or Pi run, Windows,
-the running app. Pi stays at 1.6.0 (1.6.1 exists).
+the running app.
 
 ## 2026-11-27 — Pi and omp share their plugin code
 
@@ -304,9 +304,9 @@ The launch now names the key store to the in-page agent, per chat and whatever t
 update and passes now; `tabpi-browser.mjs` (real page, refused network), `--pi`, `--providers`. A remote host is
 unchanged: Pi runs there and the browser gets no key. Not verified: a real provider, Safari and Firefox.
 
-## 2026-11-29 — Desktop and host Pi is 1.7.0
+## 2026-11-29 — Pi is 1.7.0 everywhere
 
-The pinned Pi is `@earendil-works/pi-coding-agent` 1.7.0 (integrity checked against the npm registry). Its breaking
+The pinned Pi and the browser tab's Pi are `@earendil-works/*` 1.7.0, the latest release (integrity checked against the npm registry; facts in the [Browser spec](src/Tereditor.Browser/SPEC.md)). The browser bundle was driven against a refusing fetch and pi-ai's scripted provider. Its breaking
 change (install telemetry removed) touches nothing tereditor uses; RPC, `PI_CODING_AGENT_DIR` and the update variables
 are unchanged. Checked: a real download with Bun and a start in RPC mode with no key, and with a models file as Model
 providers writes it (helper key, network refused). Not verified: macOS, Windows, the running app.
