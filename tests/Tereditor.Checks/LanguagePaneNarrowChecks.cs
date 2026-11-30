@@ -532,8 +532,10 @@ internal static class LanguagePaneNarrowChecks
                     foreach (var text in row.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.TextWrapping != Avalonia.Media.TextWrapping.NoWrap && text.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(text.Text)))
                     {
                         var longest = text.Text!.Split(' ', StringSplitOptions.RemoveEmptyEntries).Max(word => Measure(text, word));
-                        Require(text.Bounds.Width + 1 >= Math.Min(longest, row.Bounds.Width * 0.6),
-                            $"At {width}px '{text.Text}' was laid out {text.Bounds.Width:0}px wide, narrower than its longest word ({longest:0}px).");
+                        // A wrapped text's bounds shrink to its widest line, so the width it was given is the one it was measured in.
+                        var given = Math.Max(text.Bounds.Width, Avalonia.Layout.LayoutInformation.GetPreviousMeasureConstraint(text)?.Width ?? 0);
+                        Require(given + 1 >= Math.Min(longest, row.Bounds.Width * 0.6),
+                            $"At {width}px '{text.Text}' was laid out {given:0}px wide, narrower than its longest word ({longest:0}px).");
                     }
                     foreach (var action in new Control[] { row.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ServerSettingsAction"),
                         row.GetLogicalDescendants().OfType<TextBlock>().Single(text => text.Name == "ServerDisclosure") })
