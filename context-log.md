@@ -225,3 +225,13 @@ compared to github.com screenshots, 32 temporary reverts each failing a check, f
 there and on the base commit: owned-processes, tailscale, language-editor, BranchGraphChecks-RunUi, language-services,
 terminal-hosts, registry. Unsteady: codex-ui and codex-terminals (the `/model` wait, also on the base). Failed once in
 a tip shard only, cause unknown: lsp-settings, language-exit. Not verified: macOS, Windows, CI, real `gh`, the app.
+
+## 2026-11-30 — Denied Context rows stay listed; skill files open, reveal and delete
+
+Denied skills, commands, MCP servers and tools stay listed in the Context tab, marked Denied with the entry and file
+that deny them; the menu removes exactly that entry, or opens a file the pane does not write
+([spec](src/Tereditor.Plugins.ClaudeCode/SPEC.md)). Capabilities skill links open SKILL.md; skills, commands and
+subagents can be revealed (Plugin API W13 `RevealLabel`/`RevealAsync`) and deleted. Checked on Linux x64 (cloud VM):
+Release build, format, `--claude-code`, `--plugin-crossing`, browser and Android builds, each new check failing with
+its fix reverted, full suite in three shards: nine cases fail here and identically on 8fa58963 (root user, no IPv6,
+headless terminals). Not verified: macOS, the real file manager, the running app, CI.
