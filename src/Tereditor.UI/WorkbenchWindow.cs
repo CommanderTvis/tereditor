@@ -432,7 +432,6 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         foreach (var region in new[] { "left", "right" })
             menu.Items.Add(Ui.Menu("Toggle " + region, () => Layout.Visible(region, region switch
             { "left" => !Layout.State.LeftVisible, _ => !Layout.State.RightVisible })));
-        menu.Items.Add(Ui.Menu("Reset frame", () => Layout.ApplyPreset(DefaultPreset())));
         menu.Items.Add(new Separator());
         var window = Ui.Menu("New window", () => NewWindow(), workbench.CanOpenWindows);
         window.Name = "NewWindow";
@@ -452,10 +451,6 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             menu.Items.Add(about);
         }
     }
-
-    /// <summary>The window-local default preset; a custom one deleted or renamed elsewhere falls back to Balanced.</summary>
-    internal DockState DefaultPreset() =>
-        Preferences.CustomPresets.GetValueOrDefault(slot.DefaultPreset) ?? DockState.Preset(slot.DefaultPreset is "focus" or "review" ? slot.DefaultPreset : "balanced");
 
     public WorkbenchWindow? NewWindow() => workbench.NewWindow(this);
 

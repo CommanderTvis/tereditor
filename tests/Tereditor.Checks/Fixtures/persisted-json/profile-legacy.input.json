@@ -7,15 +7,6 @@
     "FileLineWidthBounded": false,
     "MarkdownLineWidth": 80,
     "MarkdownLineWidthBounded": true,
-    "CustomPresets": {
-      "Wide éditeur": {
-        "Schema": 1,
-        "ActiveProject": "$ROOT/project",
-        "Center": { "GroupId": "center-1", "Axis": "horizontal", "Ratio": 0.5 },
-        "Groups": [ { "Id": "center-1", "Region": "center", "Tools": [], "Folded": false, "Weight": 1 } ],
-        "LeftWidth": 0.25
-      }
-    },
     "FontSize": 15,
     "CodeFontSize": 13,
     "Zoom": 1.1,
@@ -27,8 +18,7 @@
     "VerticalCenterTabsWidth": 240,
     "VerticalTabsInProjects": true,
     "GroupWorkspacesUnderCreator": true,
-    "DefaultPaneDirection": "vertical",
-    "DefaultPreset": "focus"
+    "DefaultPaneDirection": "vertical"
   },
   "Layout": {
     "Schema": 1,

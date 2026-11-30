@@ -308,7 +308,7 @@ package carries the SDK's default signature.
 
 Checked on emulators (tablet and phone-sized) and briefly on a Pixel 8: connect screen with the soft keyboard, automatic
 reconnect, workbench, menus, dialogs, file tree, Markdown, editor, terminal, Settings and Back. A fresh profile on a screen
-narrower than 600 dp starts on the center-only `focus` preset, with the panels behind their toggles.
+narrower than 600 dp starts with both sides hidden, with the panels behind their toggles.
 
 Not verified: a recorded physical-device acceptance pass, input methods other than Gboard, TalkBack and other
 accessibility services, plugin UI beyond what the default workbench shows, HTTPS endpoints and CI.

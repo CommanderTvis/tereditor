@@ -79,7 +79,6 @@
         "HomeProjectsVisible": true,
         "HomeProjectsWidth": 0.22
       },
-      "DefaultPreset": "balanced",
       "LastProject": "$ROOT/project-ws",
       "LastProjectRoot": "$ROOT/project",
       "LastAtHome": false,
@@ -133,16 +132,6 @@
             "Region": "right",
             "Tools": [
               {
-                "Id": "plugin:spec-dialect:specs",
-                "Title": "Specs",
-                "Kind": "tool",
-                "Path": "",
-                "Preview": false,
-                "Scope": "",
-                "Comparison": "",
-                "IsTool": true
-              },
-              {
                 "Id": "files",
                 "Title": "Files",
                 "Kind": "tool",
@@ -153,23 +142,15 @@
                 "IsTool": true
               },
               {
-                "Id": "agent",
-                "Title": "Agent",
+                "Id": "plugin:spec-dialect:specs",
+                "Title": "Specs",
                 "Kind": "tool",
                 "Path": "",
                 "Preview": false,
                 "Scope": "",
                 "Comparison": "",
                 "IsTool": true
-              }
-            ],
-            "Folded": false,
-            "Weight": 1.25
-          },
-          {
-            "Id": "1effc3c0cb554b538b9609b845b773c4",
-            "Region": "right",
-            "Tools": [
+              },
               {
                 "Id": "plugin:review:review",
                 "Title": "Review",
@@ -197,7 +178,6 @@
         "HomeProjectsVisible": true,
         "HomeProjectsWidth": 0.22
       },
-      "DefaultPreset": "balanced",
       "LastProject": "",
       "LastProjectRoot": "",
       "LastAtHome": true,

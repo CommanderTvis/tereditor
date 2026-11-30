@@ -25,7 +25,6 @@ public sealed class Preferences
     public bool EditorLineNumbers { get; set; } = true;
     /// <summary>The host-shared accent colour: a curated id or custom <c>#rrggbb</c>; empty is the theme's own accent.</summary>
     public string Accent { get; set; } = "";
-    public Dictionary<string, DockState> CustomPresets { get; set; } = [];
     public double FontSize { get; set; } = 14;
     /// <summary>The editors' text size, set by pinching one of them.</summary>
     public double CodeFontSize { get; set; } = Tereditor.Scintilla.ScintillaEditor.DefaultTextSize;
@@ -58,15 +57,12 @@ public sealed class Preferences
     [JsonIgnore] public bool GroupsUnderCreator => HostGroupWorkspacesUnderCreator ?? GroupWorkspacesUnderCreator;
     /// <summary>How two tabs first shown together are arranged: <c>horizontal</c> columns or <c>vertical</c> rows.</summary>
     public string DefaultPaneDirection { get; set; } = "horizontal";
-    /// <summary>Read from profiles that predate window-local defaults.</summary>
-    [JsonPropertyName("DefaultPreset"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? LegacyDefaultPreset { get; set; }
 
     /// <summary>Properties the host shares; the profile writes them only until they migrate to host state.</summary>
     internal static readonly string[] Shared =
     [
         nameof(Theme), nameof(ThemeMode), nameof(SystemThemePair), nameof(FileLineWidth), nameof(FileLineWidthBounded),
-        nameof(MarkdownLineWidth), nameof(MarkdownLineWidthBounded), nameof(CustomPresets)
+        nameof(MarkdownLineWidth), nameof(MarkdownLineWidthBounded)
     ];
 }
 
@@ -85,11 +81,10 @@ public sealed class FilesTreeMemory
     public HashSet<string> ChangedCollapsed { get; set; } = [];
 }
 
-/// <summary>State one window restores: its frame, window-local default preset and last location.</summary>
+/// <summary>State one window restores: its frame and last location.</summary>
 public sealed class WindowProfile
 {
-    public DockState Layout { get; set; } = DockState.Preset("balanced");
-    public string DefaultPreset { get; set; } = "balanced";
+    public DockState Layout { get; set; } = DockState.Default();
     public string LastProject { get; set; } = "";
     public string LastProjectRoot { get; set; } = "";
     public bool LastAtHome { get; set; }
@@ -183,14 +178,12 @@ public sealed class ProfileStore
             if (Data.Windows.Count == 0)
                 Data.Windows.Add(new()
                 {
-                    Layout = Data.LegacyLayout ?? DockState.Preset("balanced"),
-                    DefaultPreset = Data.Preferences.LegacyDefaultPreset ?? "balanced",
+                    Layout = Data.LegacyLayout ?? DockState.Default(),
                     LastProject = Data.LegacyLastProject ?? "",
                     LastProjectRoot = Data.LegacyLastProjectRoot ?? "",
                     LastAtHome = Data.LegacyLastAtHome ?? false
                 });
             Data.LegacyLayout = null; Data.LegacyLastProject = null; Data.LegacyLastProjectRoot = null; Data.LegacyLastAtHome = null;
-            Data.Preferences.LegacyDefaultPreset = null;
             foreach (var window in Data.Windows) NormalizeWindow(window);
             Data.LegacyProjects?.RemoveAll(project => !ValidPath(project));
             Data.LegacyRecentProjects?.RemoveAll(project => !ValidPath(project));
@@ -227,7 +220,6 @@ public sealed class ProfileStore
                 if (scope == "Commit" && commit is null) scope = "All changes";
                 Data.GitSelections[entry.Key] = new(selection.Target?.Contains('\0') == false ? selection.Target : "", scope, scope == "Commit" ? commit : null);
             }
-            Data.Preferences.CustomPresets ??= [];
             if (!double.IsFinite(Data.Preferences.FontSize) || Data.Preferences.FontSize is < 10 or > 24) Data.Preferences.FontSize = 14;
             if (!double.IsFinite(Data.Preferences.CodeFontSize) || Data.Preferences.CodeFontSize is < Tereditor.Scintilla.ScintillaEditor.MinimumTextSize or > Tereditor.Scintilla.ScintillaEditor.MaximumTextSize)
                 Data.Preferences.CodeFontSize = Tereditor.Scintilla.ScintillaEditor.DefaultTextSize;
@@ -239,9 +231,6 @@ public sealed class ProfileStore
             if (!LineWidths.IsValid(Data.Preferences.MarkdownLineWidth)) Data.Preferences.MarkdownLineWidth = LineWidths.MarkdownDefault;
             if (Data.Preferences.TerminalRenderer is not (Terminal.TerminalRenderers.Texture or Terminal.TerminalRenderers.Skia))
                 Data.Preferences.TerminalRenderer = Terminal.TerminalRenderers.Texture;
-            foreach (var preset in Data.Preferences.CustomPresets.Values) { preset?.MigrateLegacyTools(); preset?.RemoveBottomZone(); preset?.MergeCenter(); }
-            foreach (var name in Data.Preferences.CustomPresets.Keys.Where(name => string.IsNullOrWhiteSpace(name) ||
-                !LayoutSession.IsValid(Data.Preferences.CustomPresets[name])).ToArray()) Data.Preferences.CustomPresets.Remove(name);
             NormalizeTheme(Data.Preferences);
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
@@ -257,8 +246,7 @@ public sealed class ProfileStore
         window.Layout?.MigrateLegacyTools();
         window.Layout?.RemoveBottomZone();
         window.Layout?.MergeCenter();
-        if (!LayoutSession.IsValid(window.Layout!)) window.Layout = DockState.Preset("balanced");
-        if (string.IsNullOrWhiteSpace(window.DefaultPreset)) window.DefaultPreset = "balanced";
+        if (!LayoutSession.IsValid(window.Layout!)) window.Layout = DockState.Default();
         if (window.LastProject is null || window.LastProject.Length > 0 && !ValidPath(window.LastProject)) window.LastProject = "";
         if (window.LastProjectRoot is null || window.LastProjectRoot.Length > 0 && !ValidPath(window.LastProjectRoot)) window.LastProjectRoot = "";
     }
@@ -311,7 +299,6 @@ public sealed class ProfileStore
                 MarkdownLineWidth = preferences.MarkdownLineWidth,
                 MarkdownLineWidthBounded = preferences.MarkdownLineWidthBounded
             },
-            Presets = preferences.CustomPresets.Select(entry => new LayoutPreset(entry.Key, JsonSerializer.Serialize(entry.Value, AppJson.Default.DockState))).ToArray(),
             Projects = Data.LegacyProjects ?? [],
             RecentProjects = Data.LegacyRecentProjects ?? [],
             WorkspaceLabels = Data.LegacyWorkspaceLabels ?? []

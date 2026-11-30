@@ -22,7 +22,7 @@ independent callers keep the default immediate build.
 ## Boundary
 
 - Owns: `DockState`, `DockGroup`, `CenterNode`, `WorkspaceView` and `DockTab`; validation
-  (`LayoutSession.IsValid`); built-in presets; transitions and their atomic installation; the projection
+  (`LayoutSession.IsValid`); the default layout; transitions and their atomic installation; the projection
   from frame plus active view to rendered groups and tabs; side geometry; drop targeting; tab-strip
   overflow and search; group and tab menus; the gesture-cancellation signal.
 - Forbidden: host calls, profile I/O, panel internals, domain resource lifetime, color literals. Persisting
@@ -33,7 +33,7 @@ independent callers keep the default immediate build.
 
 The tools a layout can name are an input, not a closed list: `LayoutSession.Tools` is core's three, Projects, Files and Code Intelligence
 (`LayoutSession.CoreTools`) followed by whatever the workbench composes in with `SetExtraTools`, today the plugin
-tools the roster declares. Names, icons, default side, the reveal menus (`ShowTool_<id>`), preset restore and
+tools the roster declares. Names, icons, default side, the reveal menus (`ShowTool_<id>`) and
 `RestoreTool` read it; a change re-renders the surface only when the composed list differs. `IsValid` accepts
 core's ids and any `plugin:<id>:<tool>`, so a persisted tab from a plugin that is off, or since removed, keeps its
 slot and renders whatever the window supplies for it (a dormant placeholder). `DockSurface.TabIcon` and
@@ -63,7 +63,7 @@ The surface keeps its chrome mounted across a transition that leaves the frame u
 workspace switch: only groups whose tabs or panes differ are rebuilt, and content already shown stays attached.
 
 Every transition runs on a copy and installs only if the result validates, so a failed or illegal command
-changes nothing. A frame command (split, new/remove group, preset, tool move) rewrites every retained
+changes nothing. A frame command (split, new/remove group, tool move) rewrites every retained
 workspace view in the same step, so no view can reference a removed group. A resource command changes only
 the active view. `Epoch` advances with each installed transition and invalidates drag drafts and delayed
 preview-keep work captured against an older base. Pointer and resize drafts stay runtime-local until they
@@ -95,12 +95,12 @@ rail, and Mod+1 does nothing. Android desktop windows are unified too. `DockSurf
 
 - Center: exactly one group. The main column has no custom splits (no split menu items, drop targets or
   `NewGroup`/edge moves there); tabs combine only as tab groups ([panes](#tabs-in-projects-and-tab-groups)).
-  `CenterNode` stays a tree for persistence: `DockState.MergeCenter` folds a legacy split, on profile, host
-  preset and session load and when a preset applies, into its first leaf. Every view keeps each tab once in
+  `CenterNode` stays a tree for persistence: `DockState.MergeCenter` folds a legacy split, on profile and
+  session load, into its first leaf. Every view keeps each tab once in
   tree order with its tab groups; the focused split's selection and focus move to the survivor, and a second
   preview stays open as an ordinary tab.
 - Auxiliary eligibility: Projects, Specs, Files and Review are singleton tools, auxiliary-only. Changes is
-  Files' Changed mode (ThinkRail #779); a persisted layout or preset naming the retired `changes` tool loses that
+  Files' Changed mode (ThinkRail #779); a persisted layout naming the retired `changes` tool loses that
   tab on load and keeps the rest of its arrangement (upstream resets such a layout instead).
   Documents are center-only. Terminals may sit in the center or any auxiliary region. Hiding a tool keeps its
   restore group and position; Show restores it there and selects it.
@@ -196,9 +196,8 @@ was invoked from the strip nested in Projects. Removing a pane merges its tabs
 into the nearest sibling (previous, then next) that can take them all, else Remove is unavailable.
 
 Every transition normalizes retained workspace views with the same rule (`DockState.SeparatePanes`): a
-terminal whose pane became a tool pane (a tool joined it from another workspace, or a preset placed tools
-there) moves to its region's nearest tool-free pane, then the last-focused center group (`TerminalTarget`),
-selecting and unfolding nothing. Passive catalog placement and preset remaps use the same compatibility
+terminal whose pane became a tool pane (a tool joined it from another workspace) moves to its region's nearest tool-free pane, then the last-focused center group (`TerminalTarget`),
+selecting and unfolding nothing. Passive catalog placement uses the same compatibility
 predicate; a workspace opens without an implicit terminal. A persisted layout that still
 has a mixed pane migrates the same way when it is loaded (`MigrateLegacyTools`), and the mixed-order anchors
 (`WorkspaceView.BeforeToolByTabId`) are accepted and discarded.
@@ -238,7 +237,7 @@ transition; passive reconciliation keeps folds. Menus name a pane by its content
 Tabs in the pane holding the Projects tool never leave it: `CanMove`/`Move` (hence every drag, menu, rail, new-pane and
 region route, which all go through `MoveIn`) refuse a different destination or an edge split, so a drag shows the
 not-allowed pointer and the tab menu omits `Move to pane`. Reordering inside it and dropping tabs from elsewhere into it
-stay allowed. Layouts that already hold such a tab elsewhere (saved or preset) are restored as they are.
+stay allowed. Layouts that already hold such a tab elsewhere are restored as they are.
 
 ## Project Home
 
@@ -251,19 +250,17 @@ works at Project Home (upstream shows no right rail there). Project Home places 
 between Project Home and a workspace reparents the one Projects panel between the two hosts without
 rebuilding it.
 
-## Presets
+## Default layout
 
-Balanced, Focus and Review are built-in frame definitions (`DockState.Preset`). Balanced: left 18%,
-right 28% with Specs/Files over Review at 1.25:1. A workspace
-whose spec graph comes back empty opens that rail on Files instead: once per workspace, when the graph
-arrives, a group still on its seeded first tool Specs moves its selection to the next tool without taking
-focus. Specs stays docked, and anything the user selects afterwards is theirs. Focus hides
-every auxiliary region; Review swaps the right stacks. Custom presets use
-the same grammar, capture geometry, topology, tools, folds and empty slots but never workspace resources,
-and are shared through host state. Applying a preset replaces the frame and redistributes each view's
-documents and explicit terminals into its center group; tools a preset omits receive
-restore targets. The window's default preset is the Reset frame target and is never reapplied on
-workspace switch.
+A new window, and a window whose saved layout is not valid, starts with the one default layout (`DockState.Default`):
+left 18% with Projects, one center group, and right 28% with one pane holding Files, Specs and Review, Files selected.
+Other tools are placed nowhere and wait in the right rail's trailing cluster; a plugin tool shows only while its plugin
+is on. A phone's first window starts with both sides hidden. There is no other layout to pick and no command that
+restores this one: the user moves, folds, closes and reopens panels.
+
+A pane still on a seeded plugin tool that has nothing to show for a workspace (Specs with an empty spec graph) moves to
+its next tool, once per workspace, without taking focus. The tool stays docked, and anything the user selects afterwards
+is theirs.
 
 ## Workspace switching
 
@@ -503,4 +500,4 @@ hidden terminals and the activity dot; `DrawerChecks.Wide` covers the Android ch
 desktop frame and the swap between them on a resize. Dragging tabs between regions is not offered here.
 
 Core includes the Code Intelligence tool (`lsp`, right by default), restored and moved through the same tool catalog
-and persisted frame as Files and Review. Existing presets retain their current selected tools.
+and persisted frame as Files and Review.

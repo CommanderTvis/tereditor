@@ -49,7 +49,7 @@ internal static class DrawerChecks
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "notes.txt"), "notes");
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
-        var profile = new ProfileStore(directory + "-profile");
+        var profile = DockFrames.Profile(directory + "-profile");
         // Review is off by default, and these phone workspaces open on its Git tool.
         E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(directory), directory, profile, E2E.E2eTerminals.Plain, compact: true);
@@ -242,12 +242,12 @@ internal static class DrawerChecks
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "notes.txt"), "notes");
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
-        E2E.E2eWorkspace.EnableSpecPlugins(new ProfileStore(directory + "-profile").OpenState());
+        E2E.E2eWorkspace.EnableSpecPlugins(DockFrames.Profile(directory + "-profile").OpenState());
         var shell = ShellSwitch.For(400, 800, phone);
         WorkbenchWindow Open(double width, double height)
         {
             // As the session does: a fresh store over the profile the closed window saved.
-            var profile = new ProfileStore(directory + "-profile");
+            var profile = DockFrames.Profile(directory + "-profile");
             shell.Prepare(profile.Data.Windows[0]);
             var opened = new WorkbenchWindow(new ProjectServices(directory), directory, profile, E2E.E2eTerminals.Plain, compact: shell.Compact);
             opened.Width = width; opened.Height = height;
@@ -353,7 +353,7 @@ internal static class DrawerChecks
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "notes.txt"), "notes");
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
-        var profile = new ProfileStore(directory + "-profile");
+        var profile = DockFrames.Profile(directory + "-profile");
         // Review is off by default, and these phone workspaces open on its Git tool.
         E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(directory), directory, profile, E2E.E2eTerminals.Plain, compact: true);
@@ -476,7 +476,7 @@ internal static class DrawerChecks
         File.WriteAllText(Path.Combine(directory, "notes.txt"), "notes");
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
         var terminals = new E2E.E2eTerminals();
-        var profile = new ProfileStore(directory + "-profile");
+        var profile = DockFrames.Profile(directory + "-profile");
         // Review is off by default, and these phone workspaces open on its Git tool.
         E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(directory), directory, profile, terminals.Factory, compact: true);

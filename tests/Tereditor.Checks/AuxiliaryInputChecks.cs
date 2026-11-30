@@ -37,13 +37,13 @@ internal static class AuxiliaryInputChecks
         }
         void Load(string region, int count, Func<int, bool> folded)
         {
-            var preset = DockState.Preset("balanced");
-            var tools = preset.Groups.Where(group => group.Region == region).SelectMany(group => group.Tools).ToList();
-            preset.Groups.RemoveAll(group => group.Region == region);
+            var loaded = DockFrames.TwoRightPanes();
+            var tools = loaded.Groups.Where(group => group.Region == region).SelectMany(group => group.Tools).ToList();
+            loaded.Groups.RemoveAll(group => group.Region == region);
             for (var i = 0; i < count; i++)
-                preset.Groups.Add(new DockGroup { Region = region, Tools = i == 0 ? tools : [], Folded = folded(i), Weight = count == 3 ? new[] { .2, .3, .5 }[i] : 1d / count });
-            preset.SideLimit = 32;
-            window.Layout.ApplyPreset(preset);
+                loaded.Groups.Add(new DockGroup { Region = region, Tools = i == 0 ? tools : [], Folded = folded(i), Weight = count == 3 ? new[] { .2, .3, .5 }[i] : 1d / count });
+            loaded.SideLimit = 32;
+            window.Layout.Install(loaded);
         }
         // A folded side pane occupies nothing: the stack projects only the expanded panes' saved weights.
         foreach (var region in new[] { "left", "right" })

@@ -14,7 +14,7 @@ internal static class ProjectPaneChecks
 {
     internal static void Model()
     {
-        var layout = new LayoutSession();
+        var layout = new LayoutSession(DockFrames.TwoRightPanes());
         var top = layout.State.Groups.Single(group => group.Tools.Any(tool => tool.Id == "files")).Id;
         var lower = layout.State.Groups.Single(group => group.Tools.Any(tool => tool.Id == DockState.ReviewTool)).Id;
         var initialOrder = layout.Group(top).Tools.Select(tool => tool.Id).ToArray();
@@ -42,15 +42,6 @@ internal static class ProjectPaneChecks
         Require(initialOrder.All(id => !Open(id)), "A's reopen must not reopen B's closed tools after restart.");
         layout.SwitchWorkspace("project-a/default", "project-a");
         Require(initialOrder.All(Open) && layout.Group(lower).Folded, "Restart must preserve A's distinct pane state.");
-        layout.ApplyPreset(DockState.Preset("review"));
-        layout.SwitchWorkspace("project-b/default", "project-b");
-        Require(initialOrder.All(id => !Open(id)), "Applying a layout in A must preserve B's closed tools.");
-        layout.SwitchWorkspace("project-c/default", "project-c");
-        Require(initialOrder.All(Open), "New projects must use the preset defaults, not the last project's closures.");
-        var frame = layout.State.Copy(); frame.Workspaces.Clear(); frame.ActiveWorkspace = "";
-        var preset = JsonSerializer.Deserialize<DockState>(SharedState.Serialize(frame))!;
-        Require(preset.ActiveProject.Length == 0 && preset.ProjectPanes.Count == 0 && preset.DefaultProjectPanes is null,
-            "Shared custom presets must not publish client-local project pane state.");
         var legacy = new LayoutSession();
         var review = legacy.State.Groups.Single(group => group.Tools.Any(tool => tool.Id == DockState.ReviewTool)).Id;
         legacy.Close(review, DockState.ReviewTool);
@@ -59,7 +50,7 @@ internal static class ProjectPaneChecks
         legacy.SwitchWorkspace("legacy-b", "legacy-b");
         Require(!legacy.State.Groups.Any(group => group.Tools.Any(tool => tool.Id == DockState.ReviewTool)),
             "Legacy global visibility must seed the defaults once, without inheriting a later project's reopen.");
-        Console.WriteLine("PASS project pane state: close/hide/reopen, shared workspaces/geometry, restart, preset isolation and legacy defaults");
+        Console.WriteLine("PASS project pane state: close/hide/reopen, shared workspaces/geometry, restart and legacy defaults");
 
         bool Open(string id) => layout.State.Groups.Any(group => group.Tools.Any(tool => tool.Id == id));
     }

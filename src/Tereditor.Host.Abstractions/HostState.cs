@@ -128,9 +128,6 @@ public sealed record HostSettings
     public const int MaxTerminalUndoCloseSeconds = 600;
 }
 
-/// <summary>A custom layout preset; the layout is opaque to the host.</summary>
-public sealed record LayoutPreset(string Name, string Layout);
-
 /// <summary>
 /// A project's identity, kept while it is open or recent so closing and reopening it changes nothing but
 /// <paramref name="LastOpened"/> (Unix milliseconds). The slug is a readable name unique among the host's projects.
@@ -145,7 +142,6 @@ public sealed record HostState
 {
     public long Revision { get; init; }
     public HostSettings Settings { get; init; } = new();
-    public IReadOnlyList<LayoutPreset> Presets { get; init; } = [];
     /// <summary>The custom keymap presets; the built-in IntelliJ preset is code, not state. An older profile has none.</summary>
     public IReadOnlyList<KeymapPreset> KeymapPresets { get; init; } = [];
     public IReadOnlyList<string> Projects { get; init; } = [];
@@ -295,9 +291,6 @@ public sealed record HostStateChange(string Kind, string Key = "", string Value 
     public const int RecentLimit = 10;
 
     public static HostStateChange Setting(string name, string value) => new("setting", name, value);
-    public static HostStateChange SavePreset(string name, string layout) => new("preset-save", name, layout);
-    public static HostStateChange RenamePreset(string name, string next) => new("preset-rename", name, next);
-    public static HostStateChange DeletePreset(string name) => new("preset-delete", name);
     /// <summary>Creates or replaces a custom keymap preset; the name must be a valid, unused one and never the built-in's, the bindings a <see cref="KeymapBindings"/> document.</summary>
     public static HostStateChange SaveKeymap(string name, string bindings) => new("keymap-save", name, bindings);
     /// <summary>Renames a custom keymap preset; the active choice follows it.</summary>

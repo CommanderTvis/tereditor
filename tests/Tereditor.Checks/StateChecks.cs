@@ -25,7 +25,6 @@ internal static class StateChecks
 
     private static string Describe(HostState state) => string.Join("|",
         state.Settings.ToString(),
-        string.Join(",", state.Presets.Select(preset => preset.Name + "=" + preset.Layout)),
         string.Join(",", state.Projects), string.Join(",", state.RecentProjects),
         string.Join(",", state.WorkspaceLabels.OrderBy(entry => entry.Key).Select(entry => entry.Key + "=" + entry.Value)),
         string.Join(",", state.WorkspaceBases.OrderBy(entry => entry.Key).Select(entry => entry.Key + "=" + entry.Value)),
@@ -56,20 +55,20 @@ internal static class StateChecks
         File.WriteAllText(Path.Combine(profilePath, "profile.json"), System.Text.Json.JsonSerializer.Serialize(new
         {
             Windows = new[] { new { Layout = legacyFrame.State, LastProject = root } },
-            Preferences = new { ThemeMode = "fixed", CustomPresets = new Dictionary<string, Tereditor.UI.Docking.DockState> { ["Old layout"] = legacyFrame.State.Copy() } }
+            Preferences = new { ThemeMode = "fixed" }
         }));
         var restored = new Tereditor.UI.State.ProfileStore(profilePath).Data;
-        foreach (var frame in new[] { restored.Windows[0].Layout, restored.Preferences.CustomPresets["Old layout"] })
         {
+            var frame = restored.Windows[0].Layout;
             var center = frame.Center.Leaves().First();
             var view = frame.Workspaces[root];
             Require(frame.Groups.All(group => group.Region != "bottom") && view.Documents.Values.SelectMany(tabs => tabs).Select(tab => tab.Id).SequenceEqual(["kept", "bottom-file", "bottom-diff"]),
-                "Loading an old window or preset must migrate bottom files and diffs without duplicate tabs or terminal placements.");
+                "Loading an old window must migrate bottom files and diffs without duplicate tabs or terminal placements.");
             Require(view.Selected[center] == "kept" && view.Panes[center].Single().Weights.SequenceEqual([.3, .7]) && !frame.ToolRestore.ContainsKey("review"),
                 "Bottom migration must preserve center selection and document panes without obsolete tool restore entries.");
             var before = System.Text.Json.JsonSerializer.Serialize(frame);
             frame.RemoveBottomZone();
-            Require(System.Text.Json.JsonSerializer.Serialize(frame) == before, "Bottom migration must be idempotent for windows and custom presets.");
+            Require(System.Text.Json.JsonSerializer.Serialize(frame) == before, "Bottom migration must be idempotent.");
         }
         var emptyCenter = legacyFrame.State.Copy();
         var emptyView = emptyCenter.Workspaces[root];
@@ -85,17 +84,17 @@ internal static class StateChecks
         File.WriteAllText(Path.Combine(splitProfile, "profile.json"), System.Text.Json.JsonSerializer.Serialize(new
         {
             Windows = new[] { new { Layout = splitLayout, LastProject = root } },
-            Preferences = new { ThemeMode = "fixed", CustomPresets = new Dictionary<string, Tereditor.UI.Docking.DockState> { ["Split layout"] = splitLayout.Copy() } }
+            Preferences = new { ThemeMode = "fixed" }
         }));
         var reloaded = new Tereditor.UI.State.ProfileStore(splitProfile).Data;
-        foreach (var frame in new[] { reloaded.Windows[0].Layout, reloaded.Preferences.CustomPresets["Split layout"] })
         {
+            var frame = reloaded.Windows[0].Layout;
             var center = frame.Center.GroupId;
             Require(frame.Center.IsLeaf && center == splitLayout.Center.Leaves().First() &&
                 frame.Workspaces["one"].Documents[center].Select(tab => tab.Id).SequenceEqual(["a", "p", "b", "c", "q", "t"]) &&
                 frame.Workspaces["one"].Panes[center].Single().TabIds.SequenceEqual(["b", "c"]) &&
                 frame.Workspaces["two"].Documents[center].Single().Id == "z",
-                "Loading a window or preset with a split main column must keep every tab in one group with its tab groups.");
+                "Loading a window with a split main column must keep every tab in one group with its tab groups.");
         }
 
         // Fixed theme mode keeps these stores off the bundled theme catalogue, which needs a running Avalonia platform.
@@ -169,7 +168,6 @@ internal static class StateChecks
             HostStateChange.Setting("editor-soft-wrap", "true"), HostStateChange.Setting("diff-soft-wrap", "true"),
             HostStateChange.Setting("editor-font-family", " Fira Code "), HostStateChange.Setting("editor-line-height", "15"),
             HostStateChange.Setting("custom-highlighting", """[{"Name":"Example","Scope":"source.example","Patterns":["*.example"],"Grammar":"{\"scopeName\":\"source.example\",\"patterns\":[]}"}]"""),
-            HostStateChange.SavePreset("Mine", "{}"), HostStateChange.RenamePreset("Mine", "Renamed"),
             HostStateChange.OpenProject(project), HostStateChange.OpenProject(other), HostStateChange.CloseProject(other),
             HostStateChange.Label(Path.Combine(project + "-worktrees", "workspace-1"), "Shared name"),
             HostStateChange.DiffBase(Path.Combine(project + "-worktrees", "workspace-1"), "origin/release"),
@@ -256,8 +254,8 @@ internal static class StateChecks
             Theme: "light", ThemeMode: "system", SystemDark: "high-contrast-dark", Accent: "#3b82f6", MarkdownLineWidth: 80, FileLineWidthBounded: false, NotificationsEnabled: false, FileTypeIconsEnabled: false, FileTypeIconStyle: "material", WindowDecorations: "client", TerminalNotificationsEnabled: false, BellFeatures: "system,title",
             EditorIndentWithTabs: true, EditorDetectIndent: false, EditorZoomGestures: false, EditorSoftWrap: true, DiffSoftWrap: true, EditorFontFamily: "Fira Code", EditorLineHeight: 15, TerminalHiddenChips: "env/env-mise,model", GroupWorkspacesUnderCreator: true, AgentIconsColored: true
         } &&
-            state.Presets.Single().Name == "Renamed" && state.Projects.SequenceEqual([project]) && state.RecentProjects.SequenceEqual([other]),
-            "Changes apply in order: presets rename, closing moves a project to the recents.");
+            state.Projects.SequenceEqual([project]) && state.RecentProjects.SequenceEqual([other]),
+            "Changes apply in order: closing moves a project to the recents.");
         Require(new HostStateStore(localDirectory).Current.Settings.TerminalHiddenChips == "env/env-mise,model" && new HostSettings().TerminalHiddenChips.Length == 0,
             "The hidden terminal chips persist as distinct ids in order, and a fresh host hides none.");
         Require(new HostStateStore(localDirectory).Current.Settings.AgentIconsColored && (await remote.GetStateAsync()).Settings.AgentIconsColored && !new HostSettings().AgentIconsColored,

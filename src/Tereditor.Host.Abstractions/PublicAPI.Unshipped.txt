@@ -99,9 +99,6 @@ override Tereditor.Host.Abstractions.HostState.ToString() -> string!
 override Tereditor.Host.Abstractions.HostStateChange.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.HostStateChange.GetHashCode() -> int
 override Tereditor.Host.Abstractions.HostStateChange.ToString() -> string!
-override Tereditor.Host.Abstractions.LayoutPreset.Equals(object? obj) -> bool
-override Tereditor.Host.Abstractions.LayoutPreset.GetHashCode() -> int
-override Tereditor.Host.Abstractions.LayoutPreset.ToString() -> string!
 override Tereditor.Host.Abstractions.LifecycleEvent.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.LifecycleEvent.GetHashCode() -> int
 override Tereditor.Host.Abstractions.LifecycleEvent.ToString() -> string!
@@ -517,8 +514,6 @@ Tereditor.Host.Abstractions.HostState.Plugins.get -> System.Collections.Generic.
 Tereditor.Host.Abstractions.HostState.Plugins.init -> void
 Tereditor.Host.Abstractions.HostState.PluginSettings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Text.Json.JsonElement>!
 Tereditor.Host.Abstractions.HostState.PluginSettings.init -> void
-Tereditor.Host.Abstractions.HostState.Presets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.LayoutPreset!>!
-Tereditor.Host.Abstractions.HostState.Presets.init -> void
 Tereditor.Host.Abstractions.HostState.ProjectRecords.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.ProjectRecord!>!
 Tereditor.Host.Abstractions.HostState.ProjectRecords.init -> void
 Tereditor.Host.Abstractions.HostState.Projects.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -635,15 +630,6 @@ Tereditor.Host.Abstractions.ITerminalSession.WriteAsync(System.ReadOnlyMemory<by
 Tereditor.Host.Abstractions.IWorkspaceHost
 Tereditor.Host.Abstractions.IWorkspaceHost.GetWorkspaceAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.WorkspaceInfo!>
 Tereditor.Host.Abstractions.IWorkspaceHost.ListRootFilesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.FileEntry!>!>
-Tereditor.Host.Abstractions.LayoutPreset
-Tereditor.Host.Abstractions.LayoutPreset.<Clone>$() -> Tereditor.Host.Abstractions.LayoutPreset!
-Tereditor.Host.Abstractions.LayoutPreset.Deconstruct(out string! Name, out string! Layout) -> void
-Tereditor.Host.Abstractions.LayoutPreset.Equals(Tereditor.Host.Abstractions.LayoutPreset? other) -> bool
-Tereditor.Host.Abstractions.LayoutPreset.Layout.get -> string!
-Tereditor.Host.Abstractions.LayoutPreset.Layout.init -> void
-Tereditor.Host.Abstractions.LayoutPreset.LayoutPreset(string! Name, string! Layout) -> void
-Tereditor.Host.Abstractions.LayoutPreset.Name.get -> string!
-Tereditor.Host.Abstractions.LayoutPreset.Name.init -> void
 Tereditor.Host.Abstractions.LifecycleEvent
 Tereditor.Host.Abstractions.LifecycleEvent.<Clone>$() -> Tereditor.Host.Abstractions.LifecycleEvent!
 Tereditor.Host.Abstractions.LifecycleEvent.Channel.get -> string!
@@ -1078,7 +1064,6 @@ static Tereditor.Host.Abstractions.HostState.operator !=(Tereditor.Host.Abstract
 static Tereditor.Host.Abstractions.HostState.operator ==(Tereditor.Host.Abstractions.HostState? left, Tereditor.Host.Abstractions.HostState? right) -> bool
 static Tereditor.Host.Abstractions.HostStateChange.CloseProject(string! path) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.DeclineTereditorExclude(string! projectRoot) -> Tereditor.Host.Abstractions.HostStateChange!
-static Tereditor.Host.Abstractions.HostStateChange.DeletePreset(string! name) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.DiffBase(string! path, string! reference) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.ForgetProject(string! path) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.Label(string! path, string! label) -> Tereditor.Host.Abstractions.HostStateChange!
@@ -1088,12 +1073,8 @@ static Tereditor.Host.Abstractions.HostStateChange.operator ==(Tereditor.Host.Ab
 static Tereditor.Host.Abstractions.HostStateChange.PluginEnabled(string! id, bool enabled) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.PluginPaths(System.Collections.Generic.IReadOnlyList<string!>! paths) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.PluginSettings(string! id, string? json) -> Tereditor.Host.Abstractions.HostStateChange!
-static Tereditor.Host.Abstractions.HostStateChange.RenamePreset(string! name, string! next) -> Tereditor.Host.Abstractions.HostStateChange!
-static Tereditor.Host.Abstractions.HostStateChange.SavePreset(string! name, string! layout) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.Setting(string! name, string! value) -> Tereditor.Host.Abstractions.HostStateChange!
 static Tereditor.Host.Abstractions.HostStateChange.TitleTerminal(Tereditor.Plugins.Api.TerminalRef! terminal, string! title) -> Tereditor.Host.Abstractions.HostStateChange!
-static Tereditor.Host.Abstractions.LayoutPreset.operator !=(Tereditor.Host.Abstractions.LayoutPreset? left, Tereditor.Host.Abstractions.LayoutPreset? right) -> bool
-static Tereditor.Host.Abstractions.LayoutPreset.operator ==(Tereditor.Host.Abstractions.LayoutPreset? left, Tereditor.Host.Abstractions.LayoutPreset? right) -> bool
 static Tereditor.Host.Abstractions.LifecycleEvent.operator !=(Tereditor.Host.Abstractions.LifecycleEvent? left, Tereditor.Host.Abstractions.LifecycleEvent? right) -> bool
 static Tereditor.Host.Abstractions.LifecycleEvent.operator ==(Tereditor.Host.Abstractions.LifecycleEvent? left, Tereditor.Host.Abstractions.LifecycleEvent? right) -> bool
 static Tereditor.Host.Abstractions.LineSpan.operator !=(Tereditor.Host.Abstractions.LineSpan? left, Tereditor.Host.Abstractions.LineSpan? right) -> bool

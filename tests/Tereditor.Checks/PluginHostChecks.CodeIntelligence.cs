@@ -47,7 +47,7 @@ internal static partial class PluginHostChecks
         session.SetLanguageAvailable(LanguageSupport.Available);
         Require(LanguageSupport.Available && LanguageSupport.Serves("site.css") && session.IsToolAvailable("lsp") && session.Tools.Any(tool => tool.Id == "lsp"),
             "On: the language features, the Language tool and its catalog entry are present.");
-        var saved = DockState.Preset("balanced");
+        var saved = DockFrames.TwoRightPanes();
         saved.Groups.First(group => group.Region == "right").Tools.Add(DockState.Tool("lsp"));
 
         await composed.Enable(CodeIntelligence, false);

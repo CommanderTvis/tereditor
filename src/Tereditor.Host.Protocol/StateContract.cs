@@ -124,7 +124,7 @@ public sealed class StateReply
 {
     [ProtoMember(1)] public long Revision { get; set; }
     [ProtoMember(2)] public SettingsMessage Settings { get; set; } = new();
-    [ProtoMember(3)] public List<PresetMessage> Presets { get; set; } = [];
+    // Field 3 is retired and never reused.
     [ProtoMember(4)] public List<string> Projects { get; set; } = [];
     [ProtoMember(5)] public List<string> RecentProjects { get; set; } = [];
     [ProtoMember(6)] public List<LabelMessage> Labels { get; set; } = [];

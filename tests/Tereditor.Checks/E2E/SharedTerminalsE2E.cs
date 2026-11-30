@@ -4,7 +4,6 @@ using Avalonia.Headless;
 using Avalonia.LogicalTree;
 
 using Tereditor.Host.Abstractions;
-using Tereditor.UI.Docking;
 using Tereditor.UI.Terminal;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
@@ -200,7 +199,7 @@ internal static class SharedTerminalsE2E
             Ready(a, TerminalTabs(a)[1]);
 
             b = new E2eWorkspace(host.Address, Token, project, project + "-phone-profile", project, terminals: host.Client(), compact: true,
-                prepare: profile => { profile.Data.Windows[0].Layout = DockState.Preset("focus"); profile.Data.Windows[0].DefaultPreset = "focus"; });
+                prepare: DockFrames.HideSides);
             Until(() => b.Window.WorkspaceMounted);
             b.Click(b.Find<Button>("PageProjects"));
             Until(() => Listed(b, workspace).Select(AutomationProperties.GetName).SequenceEqual(["Terminal 1", "Terminal 2"]));

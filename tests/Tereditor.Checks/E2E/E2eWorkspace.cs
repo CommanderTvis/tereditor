@@ -85,7 +85,7 @@ internal sealed class E2eWorkspace : IDisposable
         Tereditor.Plugins.Isolation.IIsolatedUIHost? isolated = null, bool touch = false)
     {
         Root = root;
-        var profile = new ProfileStore(profileRoot);
+        var profile = DockFrames.Profile(profileRoot);
         prepare?.Invoke(profile);
         var service = new RemoteStateAdapter(endpoint, token);
         remoteState = service;
@@ -129,7 +129,7 @@ internal sealed class E2eWorkspace : IDisposable
         bool pluginTerminals = false, Func<IProjectServices, IProjectServices>? wrap = null,
         IReadOnlyList<(Tereditor.Plugins.Api.PluginManifest, Tereditor.Plugins.Api.Host.PluginHostModule?)>? hostPlugins = null,
         IReadOnlyList<(Tereditor.Plugins.Api.PluginManifest, Func<Tereditor.Plugins.Api.UI.PluginUIModule>)>? uiPlugins = null,
-        Tereditor.Host.Core.Plugins.Isolation.PluginIsolation? isolation = null, bool playground = false)
+        Tereditor.Host.Core.Plugins.Isolation.PluginIsolation? isolation = null, bool playground = false, bool defaultLayout = false)
     {
         Root = root;
         Directory.CreateDirectory(root);
@@ -145,7 +145,8 @@ internal sealed class E2eWorkspace : IDisposable
         Directory.CreateDirectory(Path.Combine(root, "themes"));
         File.WriteAllText(Path.Combine(root, "themes", "SPEC.md"), "# Theme spec target\n\nReached through a parent-relative Markdown link.\n");
         File.WriteAllBytes(Path.Combine(root, "logo.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII="));
-        var profile = new ProfileStore(profileRoot ?? root + "-profile");
+        // Panel checks start from two right panes (see DockFrames); a check of the default layout asks for it.
+        var profile = defaultLayout ? new ProfileStore(profileRoot ?? root + "-profile") : DockFrames.Profile(profileRoot ?? root + "-profile");
         State = profile.OpenState();
         EnableSpecPlugins(State);
         // As in App.cs: the app's own host runs its plugins in process, from the profile directory's plugins/.

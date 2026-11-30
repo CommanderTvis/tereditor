@@ -19,16 +19,15 @@ Plugin ids can be renamed: loading older state moves the `air-governance` plugin
 
 The state every client of one host shares: the open project list and recents, shared settings
 (appearance mode, fixed theme and system light/dark pair, file and Markdown line widths with their bound
-switches, the terminal replay size), the custom layout-preset catalog, workspace display labels, each workspace's
+switches, the terminal replay size), workspace display labels, each workspace's
 creation base and re-pointed review target, and the workspace registry, plugin settings namespaces and roots, plugin roster, terminal agent records and host platform.
 `HostStateStore` implements `IHostStateService`: it reads, validates, persists and broadcasts complete
 snapshots.
 
 Keymaps are shared state too: `HostState.KeymapPresets` (custom presets, name plus a versioned JSON bindings document the host only checks for shape; ids and chords it does not know are kept) and `HostSettings.ActiveKeymap` (a preset name; empty is the built-in IntelliJ). The changes are `keymap-save` (create or replace a preset, validated name, never IntelliJ), `keymap-rename` (the active selection follows) and `keymap-delete` (deleting the active preset resets the selection), plus the `keymap` setting. A store without these fields (an older profile) has no presets and IntelliJ active. The rules and the model live in `Tereditor.Host.Abstractions/Keymaps.cs`; the UI spec ("Keymap") defines chords.
 
-The workbench frame, per-workspace document placement, current or default preset, group limits, bottom
-alignment, selection, focus and last location are frontend-local and never reach this store. Built-in
-presets belong to the UI.
+The workbench frame, per-workspace document placement, group limits, bottom
+alignment, selection, focus and last location are frontend-local and never reach this store.
 
 ## Boundary
 
@@ -163,7 +162,7 @@ remote clients as `StateReply` member 25, and dropped with the workspace's recor
 - `TereditorExcludeDeclined` (`tereditor-exclude-declined`) lists absolute project roots whose user chose to keep an
   untracked `.tereditor` in the repository; it is persisted, idempotent and sorted, and invalid paths are dropped on load.
 
-## Settings and presets
+## Settings
 
 - Converge on broadcast, no client optimism. `ChangeAsync` serializes batches and validates them before it acts.
   Project shutdown runs next; the changes are then applied to the state as it is by then, persisted, assigned a new
@@ -200,9 +199,6 @@ remote clients as `StateReply` member 25, and dropped with the workspace's recor
 - Setting updates accept a closed set of keys and validate their values before publishing the batch;
   unknown setting keys and change kinds are rejected. The typed change-list contract replaces upstream's
   object-shaped partial update, so arbitrary JSON payloads are not a separate mutation surface.
-- Custom presets are resource-free, uniquely named, opaque layouts. Saving replaces a preset of the same
-  name; renaming onto an existing name is refused; deleting changes only the shared definition, never any
-  window's instantiated frame.
 - Watchers receive the current snapshot on subscribe and only the latest one when they fall behind,
   because every snapshot is complete.
 

@@ -36,7 +36,6 @@ public sealed partial class SettingsView : UserControl
     private readonly StackPanel navigationList;
     private string pluginSectionsSignature = "";
     private string section = "Appearance";
-    private string? renamingPreset;
     private readonly List<Action> refreshers = [];
     private readonly TextBlock error = new() { Name = "SettingsError", IsVisible = false, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Danger };
 
@@ -238,7 +237,7 @@ public sealed partial class SettingsView : UserControl
         ["Appearance"] = "Theme, file icons, interface font size",
         [Tereditor.Plugins.CodeIntelligence.UI.CodeIntelligenceUI.SectionKey] = "Language servers and launchers",
         ["Editor"] = "Font, wrapping, display",
-        ["Layout"] = "Presets, panes, file previews",
+        ["Layout"] = "Panes, file previews",
         ["Keymap"] = "Shortcuts and keymap presets",
         ["Projects"] = "Recent projects",
         ["Terminal"] = OperatingSystem.IsAndroid() || OperatingSystem.IsBrowser() ? "Replayed output" : "Renderer, replayed output",
@@ -351,11 +350,11 @@ public sealed partial class SettingsView : UserControl
     private void SharedChanged(HostState previous, HostState next)
     {
         // Terminal activity and other clients' workspace updates must not replace the open page.
-        if (previous.Settings == next.Settings && previous.Presets.SequenceEqual(next.Presets) && previous.KeymapPresets.SequenceEqual(next.KeymapPresets) && previous.Projects.SequenceEqual(next.Projects)) return;
+        if (previous.Settings == next.Settings && previous.KeymapPresets.SequenceEqual(next.KeymapPresets) && previous.Projects.SequenceEqual(next.Projects)) return;
         if (section is "Editor" or "Host") foreach (var refresh in refreshers) refresh();
         // A project joining the recents list (the window's own open lands after it mounts) leaves the other pages alone.
         else if (section == "Keymap") { EndKeymapRecording(); RefreshSection(); }
-        else if (section == "Appearance" && previous.Settings != next.Settings || section == "Layout" && (previous.Settings != next.Settings || !previous.Presets.SequenceEqual(next.Presets)) ||
+        else if (section == "Appearance" && previous.Settings != next.Settings || section == "Layout" && previous.Settings != next.Settings ||
             section == "Projects" || section == "Terminal" && (previous.Settings.TerminalReplayKb != next.Settings.TerminalReplayKb || previous.Settings.TerminalKeepAfterExit != next.Settings.TerminalKeepAfterExit ||
                 previous.Settings.TerminalUndoCloseSeconds != next.Settings.TerminalUndoCloseSeconds ||
                 previous.Settings.ShellIntegrationEnabled != next.Settings.ShellIntegrationEnabled)) RefreshSection();
@@ -907,60 +906,6 @@ public sealed partial class SettingsView : UserControl
     private Control LayoutSettings()
     {
         var panel = Page("LayoutPage");
-        var presets = PageControl<StackPanel>(panel, "PresetChoices");
-        var custom = state.Preferences.CustomPresets;
-        var defaultPreset = custom.ContainsKey(window.Slot.DefaultPreset) || Builtin.Contains(window.Slot.DefaultPreset) ? window.Slot.DefaultPreset : "balanced";
-        foreach (var name in Builtin.Concat(custom.Keys))
-        {
-            var row = new Grid { Name = "Preset_" + name, ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto,Auto"), ColumnSpacing = 8, Tag = name == defaultPreset };
-            if (renamingPreset == name && custom.ContainsKey(name))
-            {
-                var rename = new TextBox { Name = "PresetRenameInput", Text = name, MaxLength = 200, MinWidth = 180 };
-                AutomationProperties.SetName(rename, "Rename " + name);
-                var commit = Ui.Button("Save", () => RenamePreset(name, rename.Text));
-                commit.Name = "PresetRenameSave";
-                AutomationProperties.SetName(commit, $"Save {name} name");
-                rename.KeyDown += (_, e) =>
-                {
-                    if (e.Key == Key.Enter) { RenamePreset(name, rename.Text); e.Handled = true; }
-                    else if (e.Key == Key.Escape) { renamingPreset = null; ShowSection(section); e.Handled = true; }
-                };
-                Ui.Place(row, rename); Ui.Place(row, commit, 0, 1);
-                presets.Children.Add(row);
-                continue;
-            }
-            Ui.Place(row, Ui.Text(char.ToUpperInvariant(name[0]) + name[1..]));
-            var makeDefault = Ui.Button(defaultPreset == name ? "Default" : "Set default", () =>
-            { window.Slot.DefaultPreset = name; Save(); ShowSection(section); });
-            Ui.Place(row, makeDefault, 0, 1);
-            Ui.Place(row, Ui.Button("Apply now…", async () => await ApplyLayout(name)), 0, 2);
-            if (custom.ContainsKey(name))
-            {
-                var rename = Ui.Button("Rename", () => { renamingPreset = name; ShowSection(section); });
-                AutomationProperties.SetName(rename, "Rename " + name);
-                rename.Name = "PresetRename";
-                Ui.Place(row, rename, 0, 3);
-                var delete = Ui.IconButton("trash", "Delete " + name, () =>
-                {
-                    if (window.Slot.DefaultPreset == name) { window.Slot.DefaultPreset = "balanced"; Save(); }
-                    Share(HostStateChange.DeletePreset(name));
-                });
-                delete.Name = "PresetDelete";
-                Ui.Place(row, delete, 0, 4);
-            }
-            presets.Children.Add(row);
-        }
-        var input = PageControl<TextBox>(panel, "PresetName");
-        AutomationProperties.SetName(input, "Custom preset name");
-        var savePreset = Ui.Button("Save current", () =>
-        {
-            var name = input.Text?.Trim() ?? "";
-            if (name.Length == 0 || Builtin.Contains(name)) return;
-            var frame = layout.State.Copy(); frame.Workspaces.Clear(); frame.ActiveWorkspace = "";
-            Share(HostStateChange.SavePreset(name, SharedState.Serialize(frame)));
-        });
-        AutomationProperties.SetName(savePreset, "Save preset");
-        PageControl<ContentControl>(panel, "SavePreset").Content = savePreset;
         var limits = PageControl<StackPanel>(panel, "GroupLimits");
         limits.Children.Add(Limit("side", layout.State.SideLimit, value => layout.Geometry(state => state.SideLimit = value)));
         var directions = PageControl<StackPanel>(panel, "PaneDirections");
@@ -991,34 +936,7 @@ public sealed partial class SettingsView : UserControl
         var preview = PageControl<CheckBox>(panel, "PreviewTabs");
         preview.IsChecked = state.Preferences.PreviewTabs;
         preview.IsCheckedChanged += (_, _) => { state.Preferences.PreviewTabs = preview.IsChecked == true; Save(); };
-        PageControl<ContentControl>(panel, "ResetFrame").Content = Ui.Button("Reset frame", async () => await ApplyLayout(defaultPreset), "refresh");
         return panel;
-    }
-
-    private static readonly string[] Builtin = ["balanced", "focus", "review"];
-
-    private async void RenamePreset(string name, string? text)
-    {
-        var next = text?.Trim() ?? "";
-        if (next.Length == 0 || Builtin.Contains(next)) return;
-        renamingPreset = null;
-        if (next == name) { ShowSection(section); return; }
-        try { await state.ChangeAsync(HostStateChange.RenamePreset(name, next)); }
-        catch (Exception failure) when (failure is not OperationCanceledException)
-        {
-            error.Text = "The host could not save this change: " + failure.Message; error.IsVisible = true;
-            RefreshSection(); return;
-        }
-        if (window.Slot.DefaultPreset == name) { window.Slot.DefaultPreset = next; Save(); }
-    }
-
-    private async Task ApplyLayout(string name)
-    {
-        if (!await Dialogs.Confirm(window, "Apply this layout?", "Open files, documents, and terminals are preserved, but their groups and proportions will be rearranged across every workspace in this window. Other windows are unaffected.", "Apply layout")) return;
-        var preset = (state.Preferences.CustomPresets.GetValueOrDefault(name) ?? DockState.Preset(name)).Copy();
-        preset.SideLimit = Math.Max(layout.State.SideLimit, Math.Max(preset.Groups.Count(group => group.Region == "left"), preset.Groups.Count(group => group.Region == "right")));
-        layout.ApplyPreset(preset);
-        window.Slot.Layout = layout.State; Save();
     }
 
     // Small-number fields are as wide as the digits of their maximum (at least two) plus the two steppers, the

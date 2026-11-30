@@ -134,7 +134,6 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
             JavaKotlinProvider = reply.Settings.JavaKotlinProvider,
             LspEnabled = reply.Settings.LspEnabled
         },
-        Presets = reply.Presets.Select(preset => new LayoutPreset(preset.Name, preset.Layout)).ToArray(),
         KeymapPresets = reply.KeymapPresets.Select(preset => new KeymapPreset(preset.Name, preset.Layout)).ToArray(),
         Projects = reply.Projects.ToArray(),
         RecentProjects = reply.RecentProjects.ToArray(),

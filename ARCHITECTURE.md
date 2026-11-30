@@ -56,7 +56,7 @@ repository. See [workspaces](src/Tereditor.Host.Core/Workspaces.SPEC.md).
 
 ```mermaid
 flowchart TB
-    Host[Host] --> Shared[Projects, workspace labels, settings and custom presets]
+    Host[Host] --> Shared[Projects, workspace labels, settings and keymap presets]
     Host --> Sessions[Git and terminal sessions]
     Shared --> A[Remote client A: desktop, Android or browser]
     Shared --> B[Remote client B: desktop, Android or browser]
@@ -70,9 +70,8 @@ subscription starts with a complete snapshot; reconnecting gets another complete
 client can recover without having witnessed earlier events. There is no second local authority
 over host-owned values.
 
-Each client keeps its window frame, document placement, selection, default preset, group limits
-and last location in its own app profile. Only resource-free custom preset definitions
-are shared. Switching workspace changes its documents without rearranging the frame; rearranging
+Each client keeps its window frame, document placement, selection, group limits
+and last location in its own app profile. Switching workspace changes its documents without rearranging the frame; rearranging
 one client does not rearrange another. See [state ownership](src/Tereditor.UI/State/SPEC.md).
 
 Panels do not know where they are placed. The shell arranges documents in a split center and tools

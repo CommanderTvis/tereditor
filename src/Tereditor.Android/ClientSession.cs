@@ -106,11 +106,11 @@ public sealed class ClientSession(string filesDirectory, ShellSwitch shell) : ID
         var token = endpoint.Token;
         var fresh = !File.Exists(Path.Combine(directory, "profile.json"));
         var profile = new ProfileStore(directory);
-        // A phone has room for the centre only: its first frame starts with the side and bottom panels hidden.
+        // A phone has room for the centre only: its first frame starts with the side panels hidden.
         if (fresh && shell.Compact)
         {
-            profile.Data.Windows[0].Layout = Docking.DockState.Preset("focus");
-            profile.Data.Windows[0].DefaultPreset = "focus";
+            var layout = profile.Data.Windows[0].Layout;
+            layout.LeftVisible = layout.RightVisible = false;
         }
         // Every adapter is the same client of the host as the state subscription.
         var connection = new HostConnection();

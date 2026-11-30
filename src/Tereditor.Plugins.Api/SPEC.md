@@ -849,7 +849,7 @@ covers, and no actions bag.
 W5 needs a catalog seam rather than just an id pattern. Tool name, default side, icon and restore order are
 closed in `DockState`/`DockGroups`, and the docking layer may not reference features. The catalog therefore
 becomes an input of the layout, threaded through name lookup, tool-tab construction, the unplaced-tool menus,
-and preset restore, and built by the workbench from core's tools plus the roster's declared side tools. Without
+and tool restore, and built by the workbench from core's tools plus the roster's declared side tools. Without
 it a `plugin:` id validates, renders an empty name, and never appears in a reveal menu.
 
 Tool controls and workspace actions are retained per window and workspace. An optional W5 `Retarget`

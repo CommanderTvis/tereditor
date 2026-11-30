@@ -53,7 +53,7 @@ internal static class ReconnectChecks
         {
             await remote.GetStateAsync();
             Require(sent is > 590 and <= 600, $"A raised timeout must reach the call, not {sent} s.");
-            await remote.ChangeAsync([HostStateChange.SavePreset("slow", "{}")]);
+            await remote.ChangeAsync([HostStateChange.Label("slow", "{}")]);
             Require(sent is > 590 and <= 600, $"A raised timeout must reach a mutation, not {sent} s.");
             using (HostRequest.WithTimeout(TimeSpan.FromSeconds(2)))
             {
@@ -107,7 +107,7 @@ internal static class ReconnectChecks
         {
             var before = runs;
             gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            var call = Failure(async () => Require((await remote.ChangeAsync([HostStateChange.SavePreset(key, "{}")])).Revision == before + 1, "A replay must return the first run's reply."));
+            var call = Failure(async () => Require((await remote.ChangeAsync([HostStateChange.Label(key, "{}")])).Revision == before + 1, "A replay must return the first run's reply."));
             await Wait(() => runs == before + 1);
             proxy.Cut();
             gate.SetResult();
@@ -127,7 +127,7 @@ internal static class ReconnectChecks
         connection.HostVersion = HostProtocol.RequestReplay - 1;
         var ran = runs;
         gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var failing = Failure(async () => await remote.ChangeAsync([HostStateChange.SavePreset("old", "{}")]));
+        var failing = Failure(async () => await remote.ChangeAsync([HostStateChange.Label("old", "{}")]));
         await Wait(() => runs == ran + 1);
         proxy.Cut();
         Require(await failing == "unnamed failure", "Without host deduplication a lost mutation fails to its caller.");
@@ -146,7 +146,7 @@ internal static class ReconnectChecks
         return new(new CallOptions(headers, DateTime.UtcNow.AddSeconds(20)));
     }
 
-    private static StateChangeRequest Preset(string name) => new() { Changes = [new() { Kind = "preset-save", Key = name, Value = "{}" }] };
+    private static StateChangeRequest Labelled(string name) => new() { Changes = [new() { Kind = "workspace-label", Key = name, Value = "{}" }] };
 
     private static async Task<StatusCode?> Status(Func<Task> action)
     {
@@ -166,23 +166,23 @@ internal static class ReconnectChecks
         await using var server = await Serve(host, maxRequests: 2);
         using var channel = RpcChannel.ForAddress(Address(server));
         var rpc = channel.CreateService<IStateRpc>();
-        Require((await rpc.ChangeAsync(Preset("a"), Call("one", "1", "1"))).Revision == 1 && (await rpc.ChangeAsync(Preset("a"), Call("one", "1", "1"))).Revision == 1 && runs == 1,
+        Require((await rpc.ChangeAsync(Labelled("a"), Call("one", "1", "1"))).Revision == 1 && (await rpc.ChangeAsync(Labelled("a"), Call("one", "1", "1"))).Revision == 1 && runs == 1,
             "A reply stays replayable until its client stops naming the request.");
-        Require(await Status(async () => await rpc.ChangeAsync(Preset("b"), Call("one", "1", "1"))) == StatusCode.InvalidArgument && runs == 1,
+        Require(await Status(async () => await rpc.ChangeAsync(Labelled("b"), Call("one", "1", "1"))) == StatusCode.InvalidArgument && runs == 1,
             "A request id reused with another payload is refused.");
-        Require((await rpc.ChangeAsync(Preset("a"), Call("two", "1", "1"))).Revision == 2, "Request ids are scoped to their client.");
-        Require((await rpc.ChangeAsync(Preset("b"), Call("one", "2", "2"))).Revision == 3, "A second request runs.");
-        Require((await rpc.ChangeAsync(Preset("a"), Call("one", "1", "1,2"))).Revision == 4,
+        Require((await rpc.ChangeAsync(Labelled("a"), Call("two", "1", "1"))).Revision == 2, "Request ids are scoped to their client.");
+        Require((await rpc.ChangeAsync(Labelled("b"), Call("one", "2", "2"))).Revision == 3, "A second request runs.");
+        Require((await rpc.ChangeAsync(Labelled("a"), Call("one", "1", "1,2"))).Revision == 4,
             "A result its client no longer names as unresolved is released, so the id runs afresh.");
-        Require((await rpc.ChangeAsync(Preset("c"), new CallContext(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, deadline: DateTime.UtcNow.AddSeconds(20))))).Revision == 5 &&
-            (await rpc.ChangeAsync(Preset("c"), new CallContext(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, deadline: DateTime.UtcNow.AddSeconds(20))))).Revision == 6,
+        Require((await rpc.ChangeAsync(Labelled("c"), new CallContext(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, deadline: DateTime.UtcNow.AddSeconds(20))))).Revision == 5 &&
+            (await rpc.ChangeAsync(Labelled("c"), new CallContext(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, deadline: DateTime.UtcNow.AddSeconds(20))))).Revision == 6,
             "A call without replay metadata runs every time, as from an older client.");
 
         gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var first = rpc.ChangeAsync(Preset("d"), Call("full", "1", "1")).AsTask();
-        var second = rpc.ChangeAsync(Preset("e"), Call("full", "2", "1,2")).AsTask();
+        var first = rpc.ChangeAsync(Labelled("d"), Call("full", "1", "1")).AsTask();
+        var second = rpc.ChangeAsync(Labelled("e"), Call("full", "2", "1,2")).AsTask();
         await Wait(() => runs == 8);
-        Require(await Status(async () => await rpc.ChangeAsync(Preset("f"), Call("full", "3", "1,2,3"))) == StatusCode.ResourceExhausted && runs == 8,
+        Require(await Status(async () => await rpc.ChangeAsync(Labelled("f"), Call("full", "3", "1,2,3"))) == StatusCode.ResourceExhausted && runs == 8,
             "A client holding its limit of unresolved requests is refused another.");
         gate.SetResult();
         await Task.WhenAll(first, second);
@@ -190,9 +190,9 @@ internal static class ReconnectChecks
         await using var small = await Serve(host, maxWeight: 1);
         using var smallChannel = RpcChannel.ForAddress(Address(small));
         var tight = smallChannel.CreateService<IStateRpc>();
-        await tight.ChangeAsync(Preset("g"), Call("one", "1", "1"));
+        await tight.ChangeAsync(Labelled("g"), Call("one", "1", "1"));
         var before = runs;
-        Require(await Status(async () => await tight.ChangeAsync(Preset("g"), Call("one", "1", "1"))) == StatusCode.FailedPrecondition && runs == before,
+        Require(await Status(async () => await tight.ChangeAsync(Labelled("g"), Call("one", "1", "1"))) == StatusCode.FailedPrecondition && runs == before,
             "A reply beyond the retention budget is not kept, and its request still never runs twice.");
         Console.WriteLine("PASS the host deduplicates requests per client and releases results on resume");
     }

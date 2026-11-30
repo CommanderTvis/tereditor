@@ -7,7 +7,6 @@
     "FileLineWidthBounded": true,
     "MarkdownLineWidth": 90,
     "MarkdownLineWidthBounded": false,
-    "CustomPresets": {},
     "FontSize": 13,
     "CodeFontSize": 12.5,
     "Zoom": 1,
@@ -36,7 +35,6 @@
         },
         "ActiveWorkspace": "$ROOT/project-ws"
       },
-      "DefaultPreset": "balanced",
       "LastProject": "$ROOT/project-ws",
       "LastProjectRoot": "$ROOT/project",
       "LastAtHome": false,
@@ -44,7 +42,6 @@
     },
     {
       "Layout": { "Schema": 1 },
-      "DefaultPreset": "",
       "LastProject": "relative",
       "LastProjectRoot": "",
       "LastAtHome": true,

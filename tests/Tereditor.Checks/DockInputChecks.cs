@@ -42,7 +42,7 @@ internal static class DockInputChecks
             Require(done(), message);
         }
         IFocusManager Focus() => TopLevel.GetTopLevel(window)!.FocusManager!;
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var right = window.Layout.State.Groups.Where(group => group.Region == "right").ToArray();
         var surface = window.GetLogicalDescendants().OfType<DockSurface>().Single();
         var resolveIcon = surface.TabIcon;
@@ -173,7 +173,7 @@ internal static class DockInputChecks
             ("README.md", File.ReadAllText(Path.Combine(root, "README.md"))),
             ("SPEC.md", File.ReadAllText(Path.Combine(root, "SPEC.md"))),
             ("hello.txt", File.ReadAllText(Path.Combine(root, "hello.txt"))));
-        var profile = new ProfileStore(root + "-dock-input");
+        var profile = DockFrames.Profile(root + "-dock-input");
         E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(root), root, profile, E2E.E2eTerminals.Plain);
         window.Show();
@@ -246,7 +246,7 @@ internal static class DockInputChecks
                 "The header menu offers the current catalog without duplicating already-placed singleton tools, and never a new terminal.");
             add.ContextMenu.Close();
         }
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var projects = Find<Button>("Tab_projects");
         var projectsPoint = Bounds(projects).Center;
         window.MouseDown(projectsPoint, MouseButton.Right); window.MouseUp(projectsPoint, MouseButton.Right);
@@ -272,7 +272,7 @@ internal static class DockInputChecks
         reveal.ContextMenu.Close(); Dispatcher.UIThread.RunJobs();
         Require(window.Layout.Group(revealGroup.Id).Tools.Any(tab => tab.Id == "projects"),
             "The header menu did not restore the hidden singleton to that group.");
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var initialCenterGroup = window.Layout.State.Center.Leaves().Single();
         window.Width = 1680; window.Height = 1000;
         var centerHeader = Find<Grid>("GroupHeader_" + initialCenterGroup);
@@ -310,7 +310,7 @@ internal static class DockInputChecks
         var barSpace = new Point(Bounds(Find<Control>("LocationBar")).Right - 4, Bounds(topBar).Center.Y);
         window.MouseDown(barSpace, MouseButton.Right); window.MouseUp(barSpace, MouseButton.Right);
         Dispatcher.UIThread.RunJobs();
-        Require(topBar.ContextMenu?.IsOpen == true && topBar.ContextMenu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Reset frame")),
+        Require(topBar.ContextMenu?.IsOpen == true && topBar.ContextMenu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Toggle right")),
             "Right-clicking the top bar's empty space must open the window menu.");
         topBar.ContextMenu!.Close();
         var rightGroup = window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool));
@@ -354,7 +354,7 @@ internal static class DockInputChecks
             window.MouseMove(to); window.MouseUp(to, MouseButton.Left); Dispatcher.UIThread.RunJobs();
             Require(LayoutSession.IsValid(window.Layout.State), "Pointer placement broke layout invariants.");
         }
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var fallbackGroup = window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool));
         var fallbackTab = Bounds(Find<Button>("Tab_plugin_spec-dialect_specs"));
         var fallbackEpoch = window.Layout.Epoch;
@@ -366,7 +366,7 @@ internal static class DockInputChecks
             window.Layout.State.Groups.Count(group => group.Region == "right") == 2,
             "An entry's lower half must reorder within its pane without creating a neighboring group.");
         window.Width = 2200; window.Height = 920;
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         window.Layout.Geometry(state =>
         {
             var rows = state.Groups.Where(group => group.Region == "right").ToArray();
@@ -390,7 +390,7 @@ internal static class DockInputChecks
         foreach (var region in new[] { "left" })
             foreach (var before in new[] { true, false })
             {
-                window.Layout.ApplyPreset(DockState.Preset("balanced"));
+                window.Layout.Install(DockFrames.TwoRightPanes());
                 var group = window.Layout.State.Groups.Single(item => item.Region == region);
                 var body = Bounds(Find<Border>("DockBody_" + group.Id));
                 var point = region == "left" ? new Point(body.Center.X, before ? body.Top + 20 : body.Bottom - 20) :
@@ -403,7 +403,7 @@ internal static class DockInputChecks
         foreach (var region in new[] { "left" })
             foreach (var before in new[] { true, false })
             {
-                window.Layout.ApplyPreset(DockState.Preset("balanced"));
+                window.Layout.Install(DockFrames.TwoRightPanes());
                 var group = window.Layout.State.Groups.First(item => item.Region == region);
                 var originalCount = window.Layout.State.Groups.Count(item => item.Region == region);
                 var source = window.Layout.State.Groups.First(item => item.Region != region && item.Tools.Count > 0 && item.Tools.All(tab => tab.Id != "projects")).Tools[0].Id;
@@ -420,9 +420,9 @@ internal static class DockInputChecks
         foreach (var region in new[] { "left" })
             foreach (var limited in new[] { false, true })
             {
-                var preset = DockState.Preset("balanced");
-                if (limited) preset.SideLimit = 1;
-                window.Layout.ApplyPreset(preset);
+                var limitedFrame = DockFrames.TwoRightPanes();
+                if (limited) limitedFrame.SideLimit = 1;
+                window.Layout.Install(limitedFrame);
                 var group = window.Layout.State.Groups.First(item => item.Region == region);
                 var originalCount = window.Layout.State.Groups.Count(item => item.Region == region);
                 var source = window.Layout.State.Groups.First(item => item.Region != region && item.Tools.Count > 0 && item.Tools.All(tab => tab.Id != "projects")).Tools[0].Id;
@@ -439,7 +439,7 @@ internal static class DockInputChecks
                     window.Layout.Group(group.Id).Tools.Any(tab => tab.Id == source) && !window.Layout.Group(group.Id).Folded,
                     "Dropping on a folded pane's entry must join it and unfold it in the same transition.");
             }
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         window.Layout.Geometry(state => state.SideLimit = 1);
         var left = window.Layout.State.Groups.Single(group => group.Region == "left");
         var bounds = Bounds(Find<Border>("DockBody_" + left.Id));
@@ -449,7 +449,7 @@ internal static class DockInputChecks
             "Side limit rejected target still committed a pointer drop.");
         Require(AutomationProperties.GetName(Find<Button>("HidePane_" + window.Layout.State.Groups.First(group => group.Region == "right").Id)) == "Hide",
             "Icon-only pane control has no accessible name.");
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var surface = Find<DockSurface>("WorkspaceWorkbench");
         IPointer? pointer = null;
         window.AddHandler(InputElement.PointerPressedEvent, (_, args) => pointer = args.Pointer,
@@ -491,7 +491,7 @@ internal static class DockInputChecks
         Require(!surface.IsDragging && window.Layout.Epoch == epoch, "A canceled touch drag must preserve placement.");
         foreach (var region in new[] { "left" })
         {
-            window.Layout.ApplyPreset(DockState.Preset("balanced"));
+            window.Layout.Install(DockFrames.TwoRightPanes());
             var tab = window.Layout.State.Groups.First(group => group.Region != region && group.Tools.Count > 0).Tools[0].Id;
             window.Layout.Visible(region, false);
             var hiddenRail = Find<Border>(region + "Rail");
@@ -513,7 +513,7 @@ internal static class DockInputChecks
         window.Width = 1680; window.Height = 1000;
         foreach (var region in new[] { "left", "right" })
         {
-            window.Layout.ApplyPreset(DockState.Preset("balanced"));
+            window.Layout.Install(DockFrames.TwoRightPanes());
             var handle = Find<ResizeHandle>(region + "Separator");
             var frame = (Grid)handle.Parent!;
             var start = Bounds(handle).Center;
@@ -564,7 +564,7 @@ internal static class DockInputChecks
         foreach (var region in new[] { "left", "right" })
             foreach (var share in new[] { .75, .55, .4 })
             {
-                window.Layout.ApplyPreset(DockState.Preset("balanced"));
+                window.Layout.Install(DockFrames.TwoRightPanes());
                 var minimum = Math.Clamp(220 / (Bounds(Find<DockSurface>("WorkspaceWorkbench")).Width - 80), .08, .35);
                 var requested = minimum * share;
                 var handle = Find<ResizeHandle>(region + "Separator");
@@ -584,8 +584,8 @@ internal static class DockInputChecks
                 Require(((Grid)Find<ResizeHandle>(region + "Separator").Parent!).ColumnDefinitions[column].Width.Value >= minimum - .001,
                     "A side dragged past its minimum must keep that width on screen.");
             }
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var separator = Find<ResizeHandle>("leftSeparator");
         Bounds(separator);
         var peer = ControlAutomationPeer.CreatePeerForElement(separator)!;
@@ -604,7 +604,7 @@ internal static class DockInputChecks
         try { range.SetValue(range.Maximum + 1); throw new InvalidOperationException("Accessible resize accepted an invalid size."); }
         catch (ArgumentOutOfRangeException) { }
         Require(window.Layout.Epoch == epoch, "Rejected accessible resize changed the layout.");
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         separator = Find<ResizeHandle>("leftSeparator"); Bounds(separator); separator.Focus();
         var initialWidth = window.Layout.State.LeftWidth;
         window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
@@ -621,7 +621,7 @@ internal static class DockInputChecks
         separator = Find<ResizeHandle>("leftSeparator"); Bounds(separator); separator.Focus();
         window.KeyPress(Key.Left, RawInputModifiers.Shift, PhysicalKey.ArrowLeft, null);
         Require(window.Layout.State.LeftVisible && window.Layout.State.LeftWidth > .05, "Shift-arrow must stop at the side minimum and never collapse the side.");
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         window.Layout.Geometry(state => { state.LeftWidth = .001; state.RightWidth = .001; });
         Dispatcher.UIThread.RunJobs();
         foreach (var region in new[] { "left", "right" })
@@ -630,14 +630,14 @@ internal static class DockInputChecks
             Require(frame.ColumnDefinitions[region == "left" ? 0 : 4].Width.Value >= .05,
                 $"A saved {region} width of nearly zero must be raised to the side minimum when it is applied.");
         }
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         window.Layout.Visible("left", false); window.Layout.Visible("left", true);
         Require(window.Layout.State.LeftVisible, "An explicit hide and show must still work.");
         window.Width = 2200; window.Height = 1600;
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         foreach (var edge in new[] { "right", "bottom" })
             Require(!window.Layout.NewGroup(window.Layout.State.Center.Leaves().Single(), edge), "The main column must refuse custom splits.");
-        window.Layout.ApplyPreset(DockState.Preset("balanced"));
+        window.Layout.Install(DockFrames.TwoRightPanes());
         var centerGroup = window.Layout.State.Center.Leaves().Single();
         surface.WorkspaceRoot = () => "/work/space";
         window.Layout.Open(new DockTab("probe", "probe.txt", "source", "hello.txt"), true, centerGroup);

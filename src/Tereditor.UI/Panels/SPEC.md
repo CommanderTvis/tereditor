@@ -240,13 +240,10 @@ could not save this change: …” inline and re-renders from host state.
   draft is marked and reverts on focus loss, Escape reverts it. Defaults are 120 and 78, bounded.
   Invalid drafts stay local with a range error; Escape restores the host value; Enter saves when valid. A
   broadcast updates an untouched field and the switch in place, but keeps an edited draft.
-- Layout lists Balanced, Focus, Review and the named custom presets. Custom save, rename and delete are shared
-  host state; the default preset and side group limits are window-local. Each
-  preset offers Set default and a confirmable “Apply now…”, which replaces this window's frame and preserves
-  open documents and terminals across every workspace in the window; other windows are unaffected. Reset frame
-  reapplies the default preset. The app-local “Preview files before keeping them” switch, on by default,
-  controls the preview slot: off, every file or spec open keeps its own tab and no open waits out the
-  double-click window.
+- Layout holds the side group limit (window-local), the direction of tabs shown together and the app-local “Preview
+  files before keeping them” switch, on by default, which controls the preview slot: off, every file or spec open keeps
+  its own tab and no open waits out the double-click window. It offers no other layout and no reset
+  ([Default layout](../Docking/SPEC.md#default-layout)).
 - Layout offers no tab-mode or bottom-zone settings: tabs always live in Projects. In a window without a top bar the left side is not customizable, so the group limit reads "Right side groups".
 - Projects holds the shared project list with per-row removal.
 - Terminal chooses Metal (default; it may use more RAM, and the option says so) or Skia (fallback) as an app-local preference and reattaches
@@ -308,7 +305,7 @@ on every interface is named by the computer's first network address; one on loop
 reached from another device.
 
 
-Settings retain their mounted page through unrelated host-state broadcasts, including terminal titles and agent activity. Changes to settings, shared presets or the project list still reconcile the affected controls; background activity must not repeatedly replace an open page or lose its input state.
+Settings retain their mounted page through unrelated host-state broadcasts, including terminal titles and agent activity. Changes to settings, keymap presets or the project list still reconcile the affected controls; background activity must not repeatedly replace an open page or lose its input state.
 
 The 2026-10-18 regression reproduced Appearance page replacement on a terminal-title broadcast before the guard, then passed for Appearance, Layout and Projects while preserving refresh on a real appearance change. Actual Chrome Settings/RPC journeys passed at 1840×1340/DPR1 and 1437×907 with 125% interface zoom/DPR2, including repeated broadcasts, stable dialog geometry/visibility, pointer dismissal and recovered terminal input. These passes do not establish Safari/Firefox or physical Retina acceptance.
 

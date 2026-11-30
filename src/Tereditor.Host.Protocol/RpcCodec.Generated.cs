@@ -3759,13 +3759,6 @@ internal static class RpcCodec
             WriteSettingsMessage(writer, field2);
             writer.EndMessage(start);
         }
-        if (value.Presets is { } field3)
-            foreach (var item in field3)
-            {
-                var start = writer.BeginMessage(3);
-                if (item is not null) WritePresetMessage(writer, item);
-                writer.EndMessage(start);
-            }
         if (value.Projects is { } field4)
             foreach (var item in field4) writer.String(4, item ?? throw new ArgumentNullException(nameof(value), "A repeated RPC string is null."));
         if (value.RecentProjects is { } field5)
@@ -3952,13 +3945,6 @@ internal static class RpcCodec
                 {
                     var outer = reader.Enter();
                     value.Settings = ReadSettingsMessage(ref reader, value.Settings);
-                    reader.Leave(outer);
-                    break;
-                }
-                case 3:
-                {
-                    var outer = reader.Enter();
-                    (value.Presets ??= new()).Add(ReadPresetMessage(ref reader, null));
                     reader.Leave(outer);
                     break;
                 }

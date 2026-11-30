@@ -13,42 +13,6 @@
     "EditorTabWidth": 4,
     "EditorLineNumbers": true,
     "Accent": "",
-    "CustomPresets": {
-      "Wide \u00E9diteur": {
-        "Schema": 1,
-        "ActiveProject": "$ROOT/project",
-        "DefaultProjectPanes": null,
-        "ProjectPanes": {},
-        "Center": {
-          "GroupId": "center-1",
-          "Axis": "horizontal",
-          "Ratio": 0.5,
-          "First": null,
-          "Second": null,
-          "IsLeaf": true
-        },
-        "Groups": [
-          {
-            "Id": "center-1",
-            "Region": "center",
-            "Tools": [],
-            "Folded": false,
-            "Weight": 1
-          }
-        ],
-        "Workspaces": {},
-        "ToolRestore": {},
-        "ToolRestorePositions": {},
-        "ActiveWorkspace": "",
-        "LeftVisible": true,
-        "RightVisible": true,
-        "LeftWidth": 0.25,
-        "RightWidth": 0.28,
-        "SideLimit": 6,
-        "HomeProjectsVisible": true,
-        "HomeProjectsWidth": 0.22
-      }
-    },
     "FontSize": 15,
     "CodeFontSize": 13,
     "Zoom": 1.1,
@@ -206,7 +170,6 @@
         "HomeProjectsVisible": false,
         "HomeProjectsWidth": 0.25
       },
-      "DefaultPreset": "focus",
       "LastProject": "$ROOT/project",
       "LastProjectRoot": "$ROOT/project",
       "LastAtHome": true,

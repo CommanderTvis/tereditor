@@ -299,14 +299,7 @@
     <DataTemplate x:Key="LayoutPage">
       <StackPanel Spacing="8">
         <TextBlock Text="Layout" Classes="settings-heading" />
-        <TextBlock Text="The frame, default preset and group limits belong to this window; custom presets are shared by every window and client of this host. Each workspace retains its own open documents." Classes="settings-description" />
-        <Border Classes="settings-row">
-          <StackPanel x:Name="PresetChoices" Spacing="8" />
-        </Border>
-        <StackPanel x:Name="PresetSaveRow" Orientation="Horizontal" Spacing="8" MaxWidth="512" HorizontalAlignment="Left">
-          <TextBox x:Name="PresetName" PlaceholderText="Preset name" Width="260" MaxLength="200" />
-          <ContentControl x:Name="SavePreset" />
-        </StackPanel>
+        <TextBlock Text="Group limits belong to this window. Each workspace keeps its own open documents." Classes="settings-description" />
         <TextBlock Text="Group limits" Classes="settings-label" />
         <TextBlock Text="Applies to new groups. Existing over-limit arrangements remain usable and reducible." Classes="settings-description" />
         <Border Classes="settings-row">
@@ -324,7 +317,6 @@
             <TextBlock Text="A single click opens a file in the group's reusable preview tab and a double click keeps it. Off, every open keeps its own tab. This preference belongs to this app." Classes="settings-description" />
           </StackPanel>
         </Border>
-        <ContentControl x:Name="ResetFrame" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate x:Key="KeymapPage">

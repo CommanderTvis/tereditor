@@ -39,7 +39,7 @@ carry the detailed contracts; reading source code is not required to follow this
 
 ## Design reference
 
-The current Balanced layout is the visual target. AI controls are
+The default layout is the visual target. AI controls are
 excluded. The macOS editor integration adds Scintilla with a custom Skia renderer; tab, toolbar and
 pane chrome needed for visual and docking fidelity remains in scope.
 Keep the same C# host architecture; the app and the remote host ship as NativeAOT binaries.
@@ -332,8 +332,7 @@ No commits, pushes, Pi or AI integration.
 
 Settings: dialog proportions and styling, live appearance, separate file
 and Markdown line widths (draft inputs validated to 40–240 symbols and applied with
-Save or Enter), layout presets and limits,
-custom layout capture/reset and project preferences.
+Save or Enter), group limits and project preferences.
 No inactive controls pretending to configure out-of-scope providers or chat (the Claude Code and Pi chats, and the Model providers page for Pi and omp, excepted).
 
 Themes: the reference's bundled `*.theme.json` manifests (Dark, Light, High Contrast
@@ -353,9 +352,9 @@ views own canonical document membership, order, preview slots and selection.
 Switching workspaces retains geometry. Removing/merging groups remaps every
 retained workspace; closing the final tab preserves empty groups.
 
-Balanced: left 18%, right 28% with Specs/Files above Review (1.25:1); Changes lives in Files as its Changed mode.
+Default layout: left 18% with Projects, right 28% with one pane of Files, Specs and Review, Files shown; Changes lives in Files as its Changed mode.
 The main column holds one center group and never splits: tabs combine there only as tab groups (panes).
-A saved layout or preset with a split center merges into its first group, keeping every tab and tab group.
+A saved layout with a split center merges into its first group, keeping every tab and tab group.
 Auxiliary groups default to six per side, configurable 1–32.
 Auxiliary panel minimum extent is 120px; folded constraints use 27px divided
 by the whole stack extent, with separator space removed during projection. Expanded
@@ -426,7 +425,7 @@ pairing requires host approval and subsequent launches remember the device. See
 ### Shared values
 
 The host owns shared state: appearance mode, fixed theme and system pair, file and
-Markdown line widths, custom layout presets, workspace display labels, the open
+Markdown line widths, workspace display labels, the open
 project list and recents, and workspace lifecycle. Every change goes to the host
 and applies when its broadcast arrives, so every window and client converges on
 the same snapshot; a control keeps showing the host's value until then. Snapshots
@@ -442,7 +441,7 @@ while the host is unreachable keeps the remembered location and retries on recon
 
 ### Window preferences and restoration
 
-Each window keeps its own frame, default preset, group limits and
+Each window keeps its own frame, group limits and
 last location, as upstream's per-tab frontend state. `profile.json` stores them as
 one `Windows` entry per open window, restored at launch; closing a window while
 others remain forgets its entry, quitting keeps every entry. Interface size, page zoom, hidden

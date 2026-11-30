@@ -16,7 +16,7 @@ internal static class GitlessPaneChecks
 
     internal static void Run(string root)
     {
-        var session = new LayoutSession();
+        var session = new LayoutSession(DockFrames.TwoRightPanes());
         session.SetExtraTools([new(Graph, "Git Graph", "git-branch", "right", RequiresGit: true), new(DockState.ReviewTool, "Review", "discuss", "right", RequiresGit: true), new("agent", "Agent", "terminal", "right")]);
         session.RestoreTool(Graph);
         session.RestoreTool("agent");
@@ -35,8 +35,6 @@ internal static class GitlessPaneChecks
             session.RestoreTool(tool);
             Require(session.Selected(group.Id)?.Id == selected, "Direct selection and restoration must not activate a Git-only pane.");
         }
-        session.ApplyPreset(DockState.Preset("balanced"));
-        AssertBlocked(session);
         var restored = new LayoutSession(saved);
         restored.SetExtraTools([new(Graph, "Git Graph", "git-branch", "right", RequiresGit: true), new(DockState.ReviewTool, "Review", "discuss", "right", RequiresGit: true)]);
         restored.SetGitAvailable(false);
@@ -50,8 +48,6 @@ internal static class GitlessPaneChecks
         Until(() => app.Workbench.PluginRegistry.Active.Contains(BranchGraphPlugin.Id));
         AssertWindowBlocked(app);
         foreach (var tool in GitTools) app.Window.RevealToolFor(app.Root, tool);
-        AssertWindowBlocked(app);
-        app.Window.Layout.ApplyPreset(DockState.Preset("balanced"));
         AssertWindowBlocked(app);
 
         var unborn = Path.Combine(fixture, "unborn");
@@ -94,7 +90,7 @@ internal static class GitlessPaneChecks
         using var peer = app.NewWindow();
         Until(() => peer.Window.WorkspaceMounted && peer.Window.WorkspaceRoot == app.Root);
         AssertWindowBlocked(peer);
-        Console.WriteLine("PASS gitless pane capability: catalog, rails, direct reveal, presets, saved selections, project switches and unborn repositories");
+        Console.WriteLine("PASS gitless pane capability: catalog, rails, direct reveal, saved selections, project switches and unborn repositories");
     }
 
     private static void AssertBlocked(LayoutSession session)

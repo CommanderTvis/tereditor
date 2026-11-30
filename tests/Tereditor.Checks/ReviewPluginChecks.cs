@@ -18,7 +18,7 @@ internal static class ReviewPluginChecks
 {
     internal static void Migration()
     {
-        var current = DockState.Preset("balanced");
+        var current = DockFrames.TwoRightPanes();
         var legacy = JsonSerializer.Deserialize<DockState>(JsonSerializer.Serialize(current).Replace(DockState.ReviewTool, "review"))!;
         legacy.ToolRestorePositions["review"] = 1;
         Require(!LayoutSession.IsValid(legacy), "A layout naming the legacy core Review tool is not valid before migration.");

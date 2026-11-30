@@ -200,20 +200,7 @@ internal static class AgentPaneChecks
     internal static void Run(string root)
     {
         State();
-        Presets();
         Compose();
-    }
-
-    /// <summary>Every layout preset seats the Agent pane in the right rail, where the old Claude Code, Codex and Pi panes were opened.</summary>
-    internal static void Presets()
-    {
-        foreach (var name in new[] { "balanced", "focus", "review" })
-        {
-            var state = Tereditor.UI.Docking.DockState.Preset(name);
-            Require(state.Groups.Count(group => group.Region == "right" && group.Tools.Any(tool => tool.Id == "agent")) == 1, $"The {name} preset seats the Agent pane once, on the right.");
-            Require(Tereditor.UI.Docking.DockState.RetiredToolIds.All(id => state.Groups.All(group => group.Tools.All(tool => tool.Id != id))), $"The {name} preset holds no retired agent pane.");
-        }
-        Console.WriteLine("PASS agent pane presets: seated in the right rail of every preset");
     }
 
     /// <summary>

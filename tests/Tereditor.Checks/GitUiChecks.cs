@@ -51,7 +51,7 @@ internal static class GitUiChecks
     internal static void Run(string root)
     {
         if (!Directory.Exists(root + "/.git")) return;
-        var profile = new ProfileStore(root + "-ui-profile");
+        var profile = DockFrames.Profile(root + "-ui-profile");
         var state = profile.OpenState();
         var window = new WorkbenchWindow(new ProjectServices(root, state), root, profile, E2E.E2eTerminals.Plain, state: state);
         window.Show(); Pump(() => window.WorkspaceMounted && Buttons(window).Any(button => button.Name == "ChangesBranch"));

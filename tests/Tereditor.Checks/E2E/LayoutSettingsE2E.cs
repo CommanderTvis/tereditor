@@ -16,11 +16,11 @@ internal static class LayoutSettingsE2E
 {
     internal static void Run(string root)
     {
-        Review(root);
-        DefaultReset(root);
+        DefaultWindow(root);
+        GroupLimitInput(root);
         ContainerWidths(root);
         GrandfatheredLimit(root);
-        CustomPresetsSync(root);
+        GroupLimitStaysLocal(root);
     }
 
     private static SettingsView Open(E2eWorkspace app)
@@ -34,22 +34,23 @@ internal static class LayoutSettingsE2E
 
     private static bool Label(Button button, string label) => button.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == label);
 
-    private static Button PresetButton(SettingsView settings, string name, string label) =>
-        settings.GetLogicalDescendants().OfType<Grid>().Single(grid => grid.Name == "Preset_" + name)
-            .GetLogicalDescendants().OfType<Button>().Single(button => Label(button, label));
-
-    private static void Respond(E2eWorkspace app, SettingsView settings, bool accept)
+    private static void DefaultWindow(string root)
     {
-        Until(() => Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).OfType<DialogWindow>().Any());
-        var dialog = Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).OfType<DialogWindow>().Single();
-        app.Click(dialog.GetLogicalDescendants().OfType<Button>().Single(button => Label(button, accept ? "Apply layout" : "Cancel")));
-        Until(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).OfType<DialogWindow>().Any());
+        using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-default"), openFiles: false, defaultLayout: true);
+        var right = app.Window.Layout.State.Groups.Single(group => group.Region == "right");
+        Require(right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool]) &&
+            app.Window.Layout.Selected(right.Id)?.Id == "files", "A new window shows one right pane, on Files.");
+        NoCenterSeparator(app);
+        var settings = Open(app);
+        Require(!settings.GetLogicalDescendants().OfType<Button>().Any(button => new[] { "Reset frame", "Set default", "Apply now…", "Save current" }.Any(label => Label(button, label))),
+            "Layout settings offer no layout to choose, save or reset.");
+        settings.Close();
+        Console.WriteLine("PASS layout settings: a new window starts with the default layout, and Settings offers no other layout or reset");
     }
 
-    private static void Review(string root)
+    private static void GroupLimitInput(string root)
     {
-        using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-review"));
-        app.Open("README.md", true); app.Open("notes.txt", true);
+        using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-limit"));
         Require(app.Window.Layout.State.Groups.All(group => group.Region != "bottom"), "The workspace has no bottom zone.");
         var settings = Open(app);
         var limit = settings.GetLogicalDescendants().OfType<NumericUpDown>().Single(input => input.Name == "GroupLimit_side");
@@ -79,53 +80,8 @@ internal static class LayoutSettingsE2E
         Require(settings.ActualThemeVariant == app.Window.ActualThemeVariant &&
             (settings.ActualThemeVariant != Avalonia.Styling.ThemeVariant.Dark || ink.R + ink.G + ink.B > 3 * 160),
             $"Settings takes its window's theme variant, so Fluent inputs stay legible ({settings.ActualThemeVariant} beside {app.Window.ActualThemeVariant}, {ink}).");
-        foreach (var region in new[] { "side" })
-        {
-            settings.GetLogicalDescendants().OfType<NumericUpDown>().Single(input => input.Name == "GroupLimit_" + region).Value = region == "side" ? 3 : 2;
-            app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SaveGroupLimit_" + region));
-        }
-        var before = System.Text.Json.JsonSerializer.Serialize(app.Window.Layout.State);
-        app.Click(PresetButton(settings, "review", "Apply now…")); Respond(app, settings, false);
-        Require(System.Text.Json.JsonSerializer.Serialize(app.Window.Layout.State) == before, "Canceling a preset must retain the exact frame and resources.");
-        app.Click(PresetButton(settings, "review", "Apply now…")); Respond(app, settings, true);
-        var state = app.Window.Layout.State;
-        Require(state.SideLimit == 3 && state.Center.IsLeaf && Review(state) &&
-            state.Center.Leaves().SelectMany(app.Window.Layout.Tabs).Select(tab => tab.Path).Order().SequenceEqual(new[] { "README.md", "notes.txt" }.Order()) &&
-            state.Groups.Count(group => group.Region == "left") == 1 && state.Groups.Count(group => group.Region == "right") == 2 &&
-            state.Groups.All(group => group.Region != "bottom"),
-            "Review must preserve resources in the one main column group and install its auxiliary topology.");
-        settings.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null); Settle();
-        Require(!settings.IsVisible, "Escape must close Settings after applying a preset.");
-        var workbench = app.Find<Control>("WorkspaceWorkbench");
-        var right = app.Find<Grid>("AuxiliaryStack_right");
-        Require(right.Bounds.Width / workbench.Bounds.Width > .3, "Review must allocate more than 30 percent to the right stack.");
-        NoCenterSeparator(app);
-        Console.WriteLine("PASS upstream layout.spec.ts: applying the Review preset preserves resources and installs its auxiliary topology");
-    }
-
-    private static void DefaultReset(string root)
-    {
-        var directory = Path.Combine(root, "layout-settings-default");
-        using (var app = new E2eWorkspace(directory))
-        {
-            var settings = Open(app);
-            app.Click(PresetButton(settings, "review", "Set default"));
-            Require(PresetButton(settings, "review", "Default") is not null, "Review must become the local default.");
-            app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => Label(button, "Reset frame")));
-            Respond(app, settings, true);
-            app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SettingsClose"));
-            Require(Review(app.Window.Layout.State), "An explicit reset must use the local default preset.");
-            NoCenterSeparator(app);
-        }
-        using (var app = new E2eWorkspace(directory, openFiles: false))
-        {
-            Require(Review(app.Window.Layout.State), "Reload must retain the reset frame.");
-            NoCenterSeparator(app);
-            var settings = Open(app);
-            Require(PresetButton(settings, "review", "Default") is not null, "Reload must retain the local default choice.");
-            settings.Close();
-        }
-        Console.WriteLine("PASS upstream layout.spec.ts: the local default preset drives an explicit frame reset");
+        settings.Close();
+        Console.WriteLine("PASS layout settings: the group limit input keeps its digits and compact steppers");
     }
 
     private static void ContainerWidths(string root)
@@ -133,9 +89,8 @@ internal static class LayoutSettingsE2E
         using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-widths"));
         var settings = Open(app);
         settings.Width = 1200; Settle();
-        var saveRow = settings.GetLogicalDescendants().OfType<StackPanel>().Single(panel => panel.Name == "PresetSaveRow");
         var limits = settings.GetLogicalDescendants().OfType<StackPanel>().Single(panel => panel.Name == "GroupLimits");
-        Require(saveRow.MaxWidth == 512 && saveRow.Bounds.Width <= 512 && limits.MaxWidth == 384 && limits.Bounds.Width <= 384,
+        Require(limits.MaxWidth == 384 && limits.Bounds.Width <= 384,
             "Layout settings controls must retain their reference container widths even when Settings has extra space.");
         settings.Close();
         Console.WriteLine("PASS upstream layout.spec.ts: Layout settings controls keep their container-preset max-widths");
@@ -195,56 +150,22 @@ internal static class LayoutSettingsE2E
         Console.WriteLine("PASS upstream layout.spec.ts: an accepted side-group overage is grandfathered without allowing further growth");
     }
 
-    private static Grid? PresetRow(SettingsView settings, string name) =>
-        settings.GetLogicalDescendants().OfType<Grid>().SingleOrDefault(grid => grid.Name == "Preset_" + name);
-
-    private static void CustomPresetsSync(string root)
+    private static void GroupLimitStaysLocal(string root)
     {
-        using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-sync"));
+        using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-local"));
         var settings = Open(app);
-        var name = settings.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "PresetName");
-        Require(Avalonia.Automation.AutomationProperties.GetName(name) == "Custom preset name", "The preset name field must be labeled.");
-        name.Text = "My workbench";
-        app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == "Save preset"));
-        Until(() => PresetRow(settings, "My workbench") is not null);
-        app.Click(PresetRow(settings, "My workbench")!.GetLogicalDescendants().OfType<Button>()
-            .Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == "Rename My workbench"));
-        var rename = settings.GetLogicalDescendants().OfType<TextBox>().Single(box => Avalonia.Automation.AutomationProperties.GetName(box) == "Rename My workbench");
-        rename.Text = "My renamed workbench";
-        app.Click(settings.GetLogicalDescendants().OfType<Button>().Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == "Save My workbench name"));
-        Until(() => PresetRow(settings, "My renamed workbench") is not null && PresetRow(settings, "My workbench") is null);
-        app.Click(PresetButton(settings, "My renamed workbench", "Set default"));
-        Until(() => Equals(PresetRow(settings, "My renamed workbench")!.Tag, true));
-        foreach (var (region, value) in new[] { ("side", 7) })
-        {
-            settings.GetLogicalDescendants().OfType<NumericUpDown>().Single(input => input.Name == "GroupLimit_" + region).Value = value;
-            var save = settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SaveGroupLimit_" + region);
-            app.Click(save);
-            Until(() => settings.GetLogicalDescendants().OfType<NumericUpDown>().Single(input => input.Name == "GroupLimit_" + region).Value == value &&
-                !settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SaveGroupLimit_" + region).IsEnabled);
-        }
-
+        NumericUpDown Limit(SettingsView view) => view.GetLogicalDescendants().OfType<NumericUpDown>().Single(input => input.Name == "GroupLimit_side");
+        Button SaveButton() => settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SaveGroupLimit_side");
+        Limit(settings).Value = 7;
+        app.Click(SaveButton());
+        Until(() => Limit(settings).Value == 7 && !SaveButton().IsEnabled);
         settings.Close();
         using var peer = app.NewWindow();
         var peerSettings = Open(peer);
-        settings = Open(app);
-        Until(() => PresetRow(peerSettings, "My renamed workbench") is not null);
-        Require(!Equals(PresetRow(peerSettings, "My renamed workbench")!.Tag, true) && Equals(PresetRow(peerSettings, "balanced")!.Tag, true),
-            "The custom preset synchronizes, but the default preset stays window-local.");
-        Require(peerSettings.GetLogicalDescendants().OfType<NumericUpDown>().Single(input => input.Name == "GroupLimit_side").Value == 6, "Group limits stay window-local.");
-
-        app.Click(PresetRow(settings, "My renamed workbench")!.GetLogicalDescendants().OfType<Button>()
-            .Single(button => Avalonia.Automation.AutomationProperties.GetName(button) == "Delete My renamed workbench"));
-        Until(() => PresetRow(settings, "My renamed workbench") is null && PresetRow(peerSettings, "My renamed workbench") is null);
+        Require(app.Window.Layout.State.SideLimit == 7 && Limit(peerSettings).Value == 6, "Group limits stay window-local.");
         peerSettings.Close();
-        Until(() => Equals(PresetRow(settings, "balanced")!.Tag, true));
-        settings.Close();
-        Console.WriteLine("PASS upstream layout.spec.ts: custom presets synchronize while defaults and group limits remain window-local");
+        Console.WriteLine("PASS upstream layout.spec.ts: group limits remain window-local");
     }
-
-    // Review seats its tool first in the right rail and keeps the main column one group.
-    private static bool Review(DockState state) => state.Center.IsLeaf &&
-        state.Groups.First(group => group.Region == "right").Tools.FirstOrDefault()?.Id == DockState.ReviewTool;
 
     private static void NoCenterSeparator(E2eWorkspace app) =>
         Require(!app.Window.GetLogicalDescendants().OfType<ResizeHandle>().Any(handle => handle.Name!.StartsWith("CenterSeparator_", StringComparison.Ordinal)),

@@ -120,9 +120,9 @@ public sealed class DockState
     public static readonly string[] ToolNames = ["projects", "files", "lsp", "agent"];
     /// <summary>Core tools retired from layouts: Changes became Files' Changed mode (ThinkRail #779).</summary>
     public static readonly IReadOnlySet<string> RetiredToolIds = new HashSet<string> { "changes", "plugin:claude-code:config", "plugin:codex:config", "plugin:pi:pane", "plugin:omp:context" };
-    /// <summary>The spec dialect plugin's Specs tool, which the presets seat first in the right rail.</summary>
+    /// <summary>The spec dialect plugin's Specs tool, which the default layout places on the right.</summary>
     public const string SpecsTool = "plugin:spec-dialect:specs";
-    /// <summary>The Review plugin's tool, which the presets seat in the lower right rail.</summary>
+    /// <summary>The Review plugin's tool, which the default layout places on the right.</summary>
     public const string ReviewTool = "plugin:review:review";
     /// <summary>Core tool ids that moved into a plugin, and the plugin tool id a persisted layout reads them as.</summary>
     public static readonly IReadOnlyDictionary<string, string> LegacyToolIds = new Dictionary<string, string> { ["specs"] = SpecsTool, ["review"] = ReviewTool };
@@ -244,7 +244,7 @@ public sealed class DockState
     }
 
     /// <summary>
-    /// Folds a centre split by an older layout or preset into its first centre group: the main column holds one
+    /// Folds a centre split by an older layout into its first centre group: the main column holds one
     /// group whose tabs combine only as tab groups (panes). Each view keeps every tab once, in tree order, with its
     /// panes, selection and focus; a second preview stays open as an ordinary tab.
     /// </summary>
@@ -390,20 +390,12 @@ public sealed class DockState
         return true;
     }
 
-    public static DockState Preset(string name)
+    /// <summary>The layout a new window starts with: Projects on the left, one center group and one right pane showing Files.</summary>
+    public static DockState Default()
     {
         var center = new DockGroup();
         var left = new DockGroup { Region = "left", Tools = [Tool("projects")] };
-        var top = new DockGroup { Region = "right", Tools = [Tool(SpecsTool), Tool("files"), Tool("agent")], Weight = 1.25 };
-        var lower = new DockGroup { Region = "right", Tools = [Tool(ReviewTool)] };
-        var state = new DockState { Center = new() { GroupId = center.Id }, Groups = [center, left, top, lower] };
-        if (name == "focus") state.LeftVisible = state.RightVisible = false;
-        if (name == "review")
-        {
-            top.Tools = [Tool(ReviewTool), Tool("agent")]; top.Weight = 1.4;
-            lower.Tools = [Tool(SpecsTool), Tool("files")];
-            state.LeftWidth = .16; state.RightWidth = .32;
-        }
-        return state;
+        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(SpecsTool), Tool(ReviewTool)] };
+        return new() { Center = new() { GroupId = center.Id }, Groups = [center, left, right] };
     }
 }

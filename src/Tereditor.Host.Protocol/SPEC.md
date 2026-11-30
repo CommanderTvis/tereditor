@@ -51,13 +51,12 @@ project: local adapters call Core directly, with no serialization.
   subscription; it answers empty and is only a hint.
 - Project file watching is a server stream with no deadline. `FileChangeReply` carries up to 100
   workspace-relative paths plus `Rescan` for startup registration, overflow or pathless invalidations.
-- State: one complete `StateReply` snapshot (revision, settings, custom layout
+- State: one complete `StateReply` snapshot (revision, settings, custom keymap
   presets, open and recent projects with one `ProjectRecordMessage` each (id,
   path, slug, last opened), workspace labels, workspaces per project, plugin settings, roots, roster, agent records and platform),
   `ChangeAsync` taking an ordered batch of `(Kind, Key, Value)` changes and
   returning the resulting snapshot, and a server-streamed `WatchAsync` of full
-  snapshots. Custom presets are the only layout value on the wire; current and
-  default presets, frames and geometry stay client-local.
+  snapshots. No layout travels on the wire: frames and geometry stay client-local.
 - Agent records carry the session's latest model and effort through snapshots and broadcasts.
   Empty strings on the wire represent unknown values and map back to null in the client.
 - Terminal catalog: `OpenWorkspace`, `Reserve`, `CloseTab` and `CloseWorkspace` each return the complete

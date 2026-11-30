@@ -12,7 +12,7 @@ internal static class LayoutChecks
 
     private static void CheckTerminalTitles()
     {
-        var session = new LayoutSession();
+        var session = new LayoutSession(DockFrames.TwoRightPanes());
         session.SwitchWorkspace("one");
         var titles = new Dictionary<string, string> { ["terminal:initial"] = "Fix login" };
         Tereditor.Host.Abstractions.TerminalTab[] catalog = [new("terminal:initial", "Terminal 1")];
@@ -37,7 +37,7 @@ internal static class LayoutChecks
 
     private static void CheckTerminalNumbers()
     {
-        var session = new LayoutSession();
+        var session = new LayoutSession(DockFrames.TwoRightPanes());
         session.SwitchWorkspace("n");
         var group = session.State.Center.Leaves().Single();
         string[] Numbered() => session.Tabs(group).Where(tab => tab.Kind == "terminal").Select(tab => tab.Title).ToArray();
@@ -62,9 +62,24 @@ internal static class LayoutChecks
         Require(old is not null, "A saved view with the retired NextTerminalNumber must load.");
     }
 
+    private static void CheckDefaultLayout()
+    {
+        var session = new LayoutSession();
+        session.SwitchWorkspace("default");
+        var left = session.State.Groups.Single(group => group.Region == "left");
+        var right = session.State.Groups.Single(group => group.Region == "right");
+        Require(session.State.Center.IsLeaf && session.State.Groups.Count == 3 && left.Tools.Select(tab => tab.Id).SequenceEqual(["projects"]) &&
+            right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool]),
+            "The default layout is Projects on the left, one center group and one right pane.");
+        Require(session.State is { LeftVisible: true, RightVisible: true, LeftWidth: .18, RightWidth: .28, SideLimit: 6 } && !right.Folded &&
+            session.Selected(right.Id)?.Id == "files", "The default layout shows both sides, with Files in the right pane.");
+        Console.WriteLine("PASS default layout: Projects on the left and one right pane showing Files");
+    }
+
     public static void Run()
     {
-        var empty = new LayoutSession();
+        CheckDefaultLayout();
+        var empty = new LayoutSession(DockFrames.TwoRightPanes());
         empty.SwitchWorkspace("empty");
         Require(empty.State.Groups.All(group => group.Region != "bottom") && empty.View.Documents.Count == 0,
             "Opening a workspace must not create a bottom zone or an automatic terminal.");
@@ -95,7 +110,7 @@ internal static class LayoutChecks
         CheckAuxiliaryRegions();
         CheckSeparatePanes();
         CheckPanes();
-        var session = new LayoutSession();
+        var session = new LayoutSession(DockFrames.TwoRightPanes());
         session.SwitchWorkspace("one");
         var primary = session.State.Center.Leaves().Single();
         session.Open(new("a", "A", "markdown", "a.md"), false);
@@ -157,10 +172,6 @@ internal static class LayoutChecks
         Require(!LayoutSession.IsValid(malformed), "Invalid region accepted.");
 
         session.SwitchWorkspace("one");
-        session.ApplyPreset(DockState.Preset("review"));
-        Require(session.State.Center.IsLeaf &&
-            session.State.Workspaces["one"].Documents.Values.SelectMany(tabs => tabs).Any(tab => tab.Id == "a"),
-            "Preset lost retained documents.");
         var random = new Random(431);
         for (var iteration = 0; iteration < 300; iteration++)
         {
@@ -185,7 +196,7 @@ internal static class LayoutChecks
     /// <summary>A layout saved while the main column could split: three centre groups, a tab group, a duplicate and two previews.</summary>
     internal static DockState LegacyCenterSplit()
     {
-        var legacy = DockState.Preset("balanced");
+        var legacy = DockFrames.TwoRightPanes();
         var first = legacy.Center.GroupId;
         DockGroup right = new(), below = new();
         legacy.Groups.Add(right); legacy.Groups.Add(below);
@@ -232,13 +243,6 @@ internal static class LayoutChecks
         Require(one.Selected[first] == "c" && one.FocusedCenter == first && one.FocusedGroup == first,
             "The merged group must keep the focused split's selection.");
         Require(session.State.Workspaces["two"].Documents[first].Single().Id == "z", "Other workspaces must keep their tabs.");
-        var preset = legacy.Copy();
-        var custom = new LayoutSession();
-        custom.SwitchWorkspace("one");
-        custom.Open(new("x", "X", "file", "x.txt"), true);
-        custom.ApplyPreset(preset);
-        Require(custom.State.Center.IsLeaf && custom.Tabs(custom.State.Center.GroupId).Single().Id == "x",
-            "A custom preset with a split main column must apply as one group.");
         Console.WriteLine("PASS a split main column restores as one group with every tab and tab group");
     }
 
@@ -246,7 +250,7 @@ internal static class LayoutChecks
     {
         (LayoutSession Session, string Group) Fresh(params string[] ids)
         {
-            var created = new LayoutSession();
+            var created = new LayoutSession(DockFrames.TwoRightPanes());
             created.SwitchWorkspace("panes");
             foreach (var id in ids) created.Open(new(id, id.ToUpperInvariant(), "file", id + ".txt"), true);
             return (created, created.State.Center.Leaves().Single());
@@ -337,7 +341,7 @@ internal static class LayoutChecks
         var restored = new LayoutSession(System.Text.Json.JsonSerializer.Deserialize<DockState>(System.Text.Json.JsonSerializer.Serialize(session.State)));
         Require(restored.PaneFor(group, "a")!.TabIds.SequenceEqual(["b", "a"]), "Panes persist with the workspace view.");
 
-        var tools = new LayoutSession();
+        var tools = new LayoutSession(DockFrames.TwoRightPanes());
         tools.SwitchWorkspace("tools");
         Require(tools.IsToolShowing("projects") && tools.IsToolShowing(DockState.SpecsTool) && !tools.IsToolShowing("files"), "A tool shows only as its group's shown tab.");
         tools.Visible("left", false);
@@ -348,7 +352,7 @@ internal static class LayoutChecks
     // Upstream layout SPEC "Tools and terminals never share a pane", rail activation and boundary drops.
     private static void CheckSeparatePanes()
     {
-        var session = new LayoutSession();
+        var session = new LayoutSession(DockFrames.TwoRightPanes());
         session.SwitchWorkspace("one");
         var bottom = session.State.Center.Leaves().Single();
         session.NewTerminal(bottom);
@@ -436,15 +440,12 @@ internal static class LayoutChecks
         var copy = session.State.Copy();
         Require(!copy.HomeProjectsVisible && copy.LeftVisible && LayoutSession.IsValid(copy), "Project Home's Projects pane must be independent of the left side.");
         Require(LayoutSession.IsValid(session.State), "Model invariants violated.");
-        session.ApplyPreset(DockState.Preset("review"));
-        Require(session.State.Workspaces["one"].Documents.Where(pair => session.Group(pair.Key).Tools.Count > 0).All(pair => pair.Value.Count == 0),
-            "A preset must map terminals into tool-free panes.");
         Console.WriteLine("PASS separate tool and terminal panes, rail activation, boundary drops and Project Home pane");
     }
 
     private static void CheckAuxiliaryRegions()
     {
-        var session = new LayoutSession(); session.SwitchWorkspace("auxiliary");
+        var session = new LayoutSession(DockFrames.TwoRightPanes()); session.SwitchWorkspace("auxiliary");
         var right = session.State.Groups.Where(group => group.Region == "right").ToArray();
         Require(session.NewGroup(right[0].Id, "after"), "Auxiliary creation failed.");
         var groups = session.State.Groups.Where(group => group.Region == "right").ToArray();

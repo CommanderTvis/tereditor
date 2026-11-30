@@ -116,7 +116,7 @@ the active file with the selected colors and filled role icon. A root goal is `M
 Click previews; double click or Enter keeps the document. Editor changes update selection
 without replacing the panel. A seeded rail falls back to Files if the graph is empty or the
 plugin is off; the dormant plugin tab keeps its layout slot. Legacy `specs` tool ids migrate
-to `plugin:spec-dialect:specs` in saved layouts, selections and presets.
+to `plugin:spec-dialect:specs` in saved layouts and selections.
 
 The tree keeps expanded descendants as data and uses the kit's virtualized drawn rows.
 Only viewport rows and their icons are mounted. Recycling preserves each entry's current

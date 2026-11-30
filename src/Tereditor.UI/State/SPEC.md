@@ -45,11 +45,11 @@ profiles carrying a Metal preference from another platform.
 ## Ownership split
 
 The [host state service](../../Tereditor.Host.Core/HostState.SPEC.md) holds appearance mode, the fixed
-theme and system pair, file and Markdown line widths with their bounded switches, custom layout presets,
+theme and system pair, file and Markdown line widths with their bounded switches,
 workspace display labels, the open project list and recents, and workspace lifecycle.
 Tabs always live in Projects; legacy host and profile tab-mode fields are retained for
 compatibility and do not select a layout. Pane direction remains client-local. Loading a
-window or custom preset removes its retired bottom zone before validating the remaining frame.
+window removes its retired bottom zone before validating the remaining frame.
 Nonterminal document tabs from that zone move into the center; live terminal tabs return from
 the host catalog without starting a second shell.
 A window changes shared settings only through a request to the host and updates when the resulting
@@ -61,8 +61,8 @@ made it.
 Profile state (`profile.json`) holds interface size, page zoom (one for the desktop frame, one for the phone pages), hidden-files visibility, the terminal renderer,
 rail expansion, per-workspace
 Git target/scope/selected commit, and one entry per open window: its frame (including its workspace
-views), its default preset and its last location. Frame, default preset and group limits are window-local
-and never shared through the host; the host carries only the shared custom preset definitions.
+views) and its last location. Frame and group limits are window-local
+and never shared through the host.
 
 A save serializes the profile on the caller's thread and hands the text to a background writer that keeps only the
 latest pending document, so a layout change on the dispatcher never waits for the disk. A write failure is reported
@@ -103,8 +103,7 @@ without waiting. `Supports(introducedAt)` answers whether the connected host ser
 handshake; it is false before the handshake answers and while disconnected.
 
 Each snapshot is normalized on the read side: unknown or malformed theme mode or pair falls back to fixed
-mode retaining a valid opaque theme id, invalid line widths fall back to defaults, and a custom preset
-that fails to parse or validate is dropped rather than poisoning the window.
+mode retaining a valid opaque theme id, and invalid line widths fall back to defaults.
 
 Project and workspace membership follow the snapshot. A client whose project is closed elsewhere moves on
 to the next open project's Home or Welcome; a background open never steals a window's location; a removed
@@ -118,7 +117,7 @@ A window that sees a protocol version other than its own logs it and shows a non
 ## Profile persistence
 
 Loading is defensive: unreadable files yield a fresh profile with the error kept in `LastError`; missing
-lists become empty; invalid frames reset that window to Balanced; paths must be fully qualified; Git
+lists become empty; invalid frames reset that window to the default layout; paths must be fully qualified; Git
 selections with a malformed commit fall back to All changes; theme values from older profiles (`system` as
 a theme id) migrate to system mode. Saving writes a temporary file and moves it into place, so a failed
 write leaves the previous profile intact; the window reports the failure once while its live state stays

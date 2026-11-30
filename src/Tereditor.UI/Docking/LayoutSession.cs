@@ -24,7 +24,7 @@ public sealed partial class LayoutSession
         state?.MergeCenter();
         state?.MigrateLegacyTools();
         if (fixedLeft) state?.PinLeft();
-        State = state is not null && IsValid(state) ? state : DockState.Preset("balanced");
+        State = state is not null && IsValid(state) ? state : DockState.Default();
     }
 
     public static readonly IReadOnlyList<DockToolInfo> CoreTools =
@@ -820,38 +820,6 @@ public sealed partial class LayoutSession
     }
 
     public void Geometry(Action<DockState> mutation) => Change(mutation);
-
-    public void ApplyPreset(DockState preset)
-    {
-        var next = preset.Copy();
-        next.RemoveBottomZone();
-        next.MergeCenter();
-        next.ActiveProject = State.ActiveProject;
-        next.DefaultProjectPanes = CaptureProjectPanes(next);
-        next.ProjectPanes = State.ProjectPanes.ToDictionary(pair => pair.Key, pair => pair.Value.Copy());
-        next.ActiveWorkspace = State.ActiveWorkspace; next.Workspaces = State.Workspaces.ToDictionary(pair => pair.Key, pair => pair.Value.Copy());
-        foreach (var view in next.Workspaces.Values)
-        {
-            var documents = view.Documents.Values.SelectMany(tabs => tabs).ToArray();
-            view.Documents.Clear(); view.Selected.Clear(); view.BeforeToolByTabId.Clear();
-            var leaves = next.Center.Leaves().ToArray();
-            var centerIndex = 0;
-            for (var i = 0; i < documents.Length; i++)
-            {
-                var target = leaves[centerIndex++ % leaves.Length];
-                if (!view.Documents.TryGetValue(target, out var list)) view.Documents[target] = list = [];
-                list.Add(documents[i] with { Preview = false });
-            }
-            view.FocusedCenter = leaves[0]; view.FocusedGroup = leaves[0];
-        }
-        foreach (var tool in tools.Select(tool => tool.Id))
-            if (!next.Groups.Any(group => group.Tools.Any(tab => tab.Id == tool))) next.ToolRestore[tool] = "";
-        if (FixedLeft) next.PinLeft();
-        next.SeparatePanes();
-        RememberProjectPanes(next);
-        if (!IsValid(next)) return;
-        State = next; Epoch++; Changed?.Invoke();
-    }
 
     public static bool IsValid(DockState state)
     {

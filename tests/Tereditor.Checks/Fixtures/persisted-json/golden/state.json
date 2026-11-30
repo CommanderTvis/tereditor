@@ -54,12 +54,6 @@
     },
     "FutureFlag": false
   },
-  "Presets": [
-    {
-      "Name": "Wide \u00E9diteur",
-      "Layout": "{\u0022Schema\u0022:1,\u0022LeftWidth\u0022:0.25}"
-    }
-  ],
   "KeymapPresets": [
     {
       "Name": "Mine",

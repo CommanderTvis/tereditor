@@ -1,10 +1,7 @@
-using System.Text.Json;
-
 using Avalonia.Threading;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
-using Tereditor.UI.Docking;
 using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI.State;
@@ -139,27 +136,6 @@ public sealed class SharedState : IDisposable
         if (settings.VerticalTabsInProjects is { } inProjects) Preferences.VerticalTabsInProjects = inProjects;
         // Null from a host below protocol 25: the rail then follows this app's own value.
         Preferences.HostGroupWorkspacesUnderCreator = settings.GroupWorkspacesUnderCreator;
-        var presets = new Dictionary<string, DockState>();
-        foreach (var preset in state.Presets)
-        {
-            try
-            {
-                if (JsonSerializer.Deserialize(preset.Layout, AppJson.Default.DockState) is not { } layout) continue;
-                layout.MigrateLegacyTools();
-                layout.RemoveBottomZone();
-                layout.MergeCenter();
-                if (LayoutSession.IsValid(layout)) presets[preset.Name] = layout;
-            }
-            catch (JsonException) { }
-        }
-        Preferences.CustomPresets = presets;
-    }
-
-    public static string Serialize(DockState layout)
-    {
-        var preset = layout.Copy();
-        preset.ActiveProject = ""; preset.DefaultProjectPanes = null; preset.ProjectPanes.Clear();
-        return JsonSerializer.Serialize(preset, AppJson.Default.DockState);
     }
 
     public void Dispose() => lifetime.Cancel();

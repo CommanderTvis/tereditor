@@ -98,7 +98,7 @@ internal static class UnifiedChromeChecks
             else app.Find<Grid>("MainHeader").RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent });
             Until(() => menu.IsOpen);
             var entries = Entries(menu.Items).ToArray();
-            Require(entries.Any(item => item.Name == "NewWindow") && entries.Any(item => Equals(item.Header, "Reset frame")) && entries.Any(item => Equals(item.Header, "Toggle right")),
+            Require(entries.Any(item => item.Name == "NewWindow") && entries.Any(item => Equals(item.Header, "Toggle right")) && entries.All(item => !Equals(item.Header, "Reset frame")),
                 $"The View menu lists its entries on round {round}: " + string.Join("|", entries.Select(item => item.Name + "/" + item.Header)));
             Require(!unified || entries.Any(item => item.Name == "AboutMenu"), "The header's context menu keeps About reachable.");
             var names = entries.Select(item => item.Name).ToList();
@@ -356,7 +356,7 @@ internal static class UnifiedChromeChecks
 
     private static void Migration()
     {
-        var state = DockState.Preset("balanced");
+        var state = DockFrames.TwoRightPanes();
         var left = state.Groups.Single(group => group.Region == "left");
         left.Tools.Add(DockState.Tool("files"));
         state.Groups.Add(new DockGroup { Region = "left", Tools = [DockState.Tool("lsp")] });
@@ -372,12 +372,7 @@ internal static class UnifiedChromeChecks
         Require(rights.Contains("files") && rights.Contains("lsp"), "The tools the left column held move to the right side.");
         session.Visible("left", false);
         Require(session.State.LeftVisible, "The fixed rail cannot be hidden.");
-        foreach (var name in new[] { "focus", "review", "balanced" })
-        {
-            session.ApplyPreset(DockState.Preset(name));
-            Require(session.State.LeftVisible && session.State.Groups.Count(group => group.Region == "left") == 1, $"The {name} preset keeps the fixed rail.");
-        }
-        Console.WriteLine("PASS unified chrome: old layouts migrate, presets keep the rail, the rail cannot be hidden");
+        Console.WriteLine("PASS unified chrome: old layouts migrate, the rail cannot be hidden");
     }
 
     /// <summary>

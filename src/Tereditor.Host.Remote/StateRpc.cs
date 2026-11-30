@@ -107,7 +107,6 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
             JavaKotlinProvider = state.Settings.JavaKotlinProvider,
             LspEnabled = state.Settings.LspEnabled
         },
-        Presets = state.Presets.Select(preset => new PresetMessage { Name = preset.Name, Layout = preset.Layout }).ToList(),
         KeymapPresets = state.KeymapPresets.Select(preset => new PresetMessage { Name = preset.Name, Layout = preset.Bindings }).ToList(),
         Projects = state.Projects.ToList(),
         RecentProjects = state.RecentProjects.ToList(),

@@ -219,7 +219,9 @@ internal static class TerminalChromeChecks
         }
         Ui.Apply(original);
         app.Window.MouseMove(button.TranslatePoint(new Point(6, 6), app.Window)!.Value); Settle();
-        app.Window.Layout.ApplyPreset(DockState.Preset("review")); Settle();
+        var swapped = DockFrames.TwoRightPanes();
+        (swapped.Groups[2], swapped.Groups[3]) = (swapped.Groups[3], swapped.Groups[2]);
+        app.Window.Layout.Install(swapped); Settle();
         Require(app.Window.Layout.State.Groups.SelectMany(group => app.Window.Layout.Tabs(group.Id)).Any(tab => tab.Id == first.Id),
             "Changing layout under a hovered tab must retain the resource and process pointer exit safely.");
         Console.WriteLine("PASS whole-tab hover over label and close button in dark/light themes and layout changes");

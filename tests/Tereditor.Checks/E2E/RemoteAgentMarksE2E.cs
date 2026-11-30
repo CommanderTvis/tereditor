@@ -3,7 +3,6 @@ using Avalonia.LogicalTree;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api;
-using Tereditor.UI.Docking;
 using Tereditor.UI.Rendering;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
@@ -45,8 +44,7 @@ internal static class RemoteAgentMarksE2E
         foreach (var compact in new[] { false, true })
         {
             using var client = new E2eWorkspace(host.Address, Token, project, project + (compact ? "-phone" : "-wide") + "-profile", project, terminals: host.Client(), compact: compact,
-                prepare: compact ? profile => { profile.Data.Windows[0].Layout = DockState.Preset("focus"); profile.Data.Windows[0].DefaultPreset = "focus"; }
-            : null);
+                prepare: compact ? DockFrames.HideSides : null);
             Until(() => client.Window.WorkspaceMounted);
             if (compact) client.Click(client.Find<Button>("PageProjects"));
             var frame = compact ? "phone pages" : "wide frame";

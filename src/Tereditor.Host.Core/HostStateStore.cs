@@ -26,7 +26,6 @@ public sealed partial class HostStateStore : IHostStateService
     internal sealed class Stored
     {
         public HostSettings Settings { get; set; } = new();
-        public List<LayoutPreset> Presets { get; set; } = [];
         public List<KeymapPreset> KeymapPresets { get; set; } = [];
         public List<string> Projects { get; set; } = [];
         public List<string> RecentProjects { get; set; } = [];
@@ -197,7 +196,6 @@ public sealed partial class HostStateStore : IHostStateService
                 initial = new()
                 {
                     Settings = stored.Settings ?? new(),
-                    Presets = stored.Presets ?? [],
                     KeymapPresets = stored.KeymapPresets ?? [],
                     // Directories stored before the one spelling (ThinkRail #775) are healed here and saved with the next write.
                     Projects = [.. (stored.Projects ?? []).Select(ProjectPaths.Heal)],
@@ -596,7 +594,6 @@ public sealed partial class HostStateStore : IHostStateService
             var stored = new Stored
             {
                 Settings = snapshot.Settings,
-                Presets = snapshot.Presets.ToList(),
                 KeymapPresets = snapshot.KeymapPresets.ToList(),
                 Projects = snapshot.Projects.ToList(),
                 RecentProjects = snapshot.RecentProjects.ToList(),
@@ -710,8 +707,6 @@ public sealed partial class HostStateStore : IHostStateService
                 WindowDecorations = value.Settings.WindowDecorations is "client" or "system" ? value.Settings.WindowDecorations : "",
                 ActiveKeymap = value.KeymapPresets.Any(preset => preset is not null && preset.Name == value.Settings.ActiveKeymap) ? value.Settings.ActiveKeymap : ""
             },
-            Presets = value.Presets.Where(preset => preset is not null && ValidText(preset.Name) && preset.Layout is { Length: > 0 })
-                .DistinctBy(preset => preset.Name).ToArray(),
             KeymapPresets = value.KeymapPresets.Where(preset => preset is not null && Keymaps.ValidateName(preset.Name, []) is null && KeymapBindings.IsValid(preset.Bindings))
                 .DistinctBy(preset => preset.Name, StringComparer.OrdinalIgnoreCase).ToArray(),
             Projects = value.Projects.Where(item => item is not null && ValidPath(item)).Distinct().ToArray(),
@@ -876,21 +871,6 @@ public sealed partial class HostStateStore : IHostStateService
                     _ => throw new ArgumentException($"Invalid setting {key}.")
                 };
                 return settings == current.Settings ? current : current with { Settings = settings };
-            case "preset-save":
-                if (!ValidText(key) || value.Length == 0) throw new ArgumentException("Enter a preset name.");
-                var saved = current.Presets.ToList();
-                var index = saved.FindIndex(preset => preset.Name == key.Trim());
-                if (index >= 0) saved[index] = new(key.Trim(), value); else saved.Add(new(key.Trim(), value));
-                return current with { Presets = saved };
-            case "preset-rename":
-                if (!ValidText(value)) throw new ArgumentException("Enter a preset name.");
-                if (current.Presets.Any(preset => preset.Name == value.Trim())) throw new InvalidOperationException($"A preset named {value.Trim()} already exists.");
-                return current.Presets.Any(preset => preset.Name == key)
-                    ? current with { Presets = current.Presets.Select(preset => preset.Name == key ? preset with { Name = value.Trim() } : preset).ToArray() }
-                    : current;
-            case "preset-delete":
-                return current.Presets.Any(preset => preset.Name == key)
-                    ? current with { Presets = current.Presets.Where(preset => preset.Name != key).ToArray() } : current;
             case "keymap-save":
                 {
                     var name = key.Trim();

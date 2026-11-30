@@ -296,7 +296,7 @@ internal static class SpecDialectChecks
 
     private static void Migration()
     {
-        var current = DockState.Preset("balanced");
+        var current = DockFrames.TwoRightPanes();
         current.Workspaces["/w"] = new() { Selected = { [current.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool)).Id] = DockState.SpecsTool } };
         current.ToolRestorePositions[DockState.SpecsTool] = 0;
         var legacy = JsonSerializer.Deserialize<DockState>(JsonSerializer.Serialize(current).Replace(DockState.SpecsTool, "specs"))!;

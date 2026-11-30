@@ -131,7 +131,7 @@ internal static class KeymapChecks
         // An older profile has no keymap members: no presets, IntelliJ active.
         var older = Path.Combine(root, "keymap-older");
         Directory.CreateDirectory(older);
-        File.WriteAllText(Path.Combine(older, HostStateStore.FileName), "{\"Settings\":{},\"Presets\":[]}\n");
+        File.WriteAllText(Path.Combine(older, HostStateStore.FileName), "{\"Settings\":{}}\n");
         var oldStore = new HostStateStore(older);
         Require(oldStore.Current.KeymapPresets.Count == 0 && oldStore.Current.Settings.ActiveKeymap == "", "A profile without keymap members has IntelliJ active.");
 
