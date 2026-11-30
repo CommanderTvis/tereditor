@@ -37,6 +37,92 @@ internal static class ReconnectChecks
         await ReplayCache();
         await ReplayedSave(Path.Combine(root, "replayed-save"));
         await TimeoutOverride();
+        await StopDrain();
+    }
+
+    /// <summary>
+    /// A reply the stop itself caused still reaches its client: the handler returns only after the listener began
+    /// stopping (the bad order, forced). Streams and stuck calls cannot hold the stop open, and new calls are refused.
+    /// </summary>
+    private static async Task StopDrain()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        // Registered before any connection, so it runs after every connection's own stopping callback.
+        async Task<(WebApplication App, Task Stopped)> Start(StoppingState state, TimeSpan drain)
+        {
+            var app = await Serve(state, drain: drain);
+            var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            app.Lifetime.ApplicationStopping.Register(() => stopped.TrySetResult());
+            state.Stop = () => { var stopping = Task.Run(() => app.StopAsync()); state.Stopping = stopping; return stopped.Task; };
+            return (app, stopped.Task);
+        }
+        CallContext Call() => new(new CallOptions(new Metadata { { "authorization", "Bearer " + Token } }, null, timeout.Token));
+        var change = new StateChangeRequest { Changes = [new() { Kind = "label", Key = "drain", Value = "{}" }] };
+
+        // The reply survives, the open stream does not hold the stop (the drain bound is unlimited here), and a call
+        // opened after the stop began is refused.
+        var state = new StoppingState();
+        var (app, stopped) = await Start(state, Timeout.InfiniteTimeSpan);
+        await using (app)
+        using (var channel = new Tereditor.Host.Client.RpcChannel(new Uri(Address(app))))
+        {
+            var rpc = channel.CreateService<IStateRpc>();
+            await using var watch = rpc.WatchAsync(new(), Call()).GetAsyncEnumerator(timeout.Token);
+            Require(await watch.MoveNextAsync(), "The watch stream opens.");
+            var watching = watch.MoveNextAsync().AsTask();
+            var reply = rpc.ChangeAsync(change, Call()).AsTask();
+            await stopped.WaitAsync(timeout.Token);
+            try { await rpc.GetStateAsync(new(), Call()); throw new InvalidOperationException("A call opened while the listener stops was served."); }
+            catch (RpcException error) when (error.StatusCode == StatusCode.Unavailable && error.Status.Detail == "The host is stopping.") { }
+            state.Release.TrySetResult();
+            await reply.WaitAsync(timeout.Token);
+            await state.Stopping!.WaitAsync(timeout.Token);
+            Require(await Status(async () => await watching) == StatusCode.Unavailable, "A stream ends with the connection, not with a clean reply.");
+        }
+        state.Streams.TrySetResult();
+
+        // A stuck call is cut off once the drain bound passes.
+        var stuck = new StoppingState();
+        (app, stopped) = await Start(stuck, TimeSpan.FromMilliseconds(100));
+        await using (app)
+        using (var channel = new Tereditor.Host.Client.RpcChannel(new Uri(Address(app))))
+        {
+            var failure = Status(async () => await channel.CreateService<IStateRpc>().ChangeAsync(change, Call()));
+            await stopped.WaitAsync(timeout.Token);
+            await stuck.Stopping!.WaitAsync(timeout.Token);
+            Require(await failure.WaitAsync(timeout.Token) == StatusCode.Unavailable, "A call still running when the drain bound passes ends with the connection.");
+        }
+        stuck.Release.TrySetResult();
+        Console.WriteLine("PASS a stopping listener delivers in-flight replies, bounded, without waiting for streams");
+    }
+
+    /// <summary>A state service whose change starts the listener's stop and answers only after it began.</summary>
+    private sealed class StoppingState : IHostStateService
+    {
+        internal Func<Task> Stop { get; set; } = () => Task.CompletedTask;
+        internal Task? Stopping { get; set; }
+        internal TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal TaskCompletionSource Streams { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ValueTask<HostHandshake> GetHandshakeAsync(CancellationToken cancellationToken = default) => new(new HostHandshake(HostProtocol.Current, ""));
+        public ValueTask<HostState> GetStateAsync(CancellationToken cancellationToken = default) => new(new HostState());
+        public async ValueTask<HostState> ChangeAsync(IReadOnlyList<HostStateChange> changes, CancellationToken cancellationToken = default)
+        {
+            await Stop();
+            // Ignores the call's token: like a real change, the work is done and only the reply is left.
+            await Release.Task;
+            return new HostState();
+        }
+        public async IAsyncEnumerable<HostState> WatchAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            yield return new();
+            // Ignores stopping on purpose: a long-lived call that would hold the stop open if the drain waited for it.
+            await Streams.Task;
+        }
+        public async IAsyncEnumerable<LifecycleEvent> WatchLifecycleAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Streams.Task;
+            yield break;
+        }
     }
 
     /// <summary>A caller's timeout replaces the adapter's deadline for the calls it wraps, and only for those.</summary>
@@ -273,7 +359,7 @@ internal static class ReconnectChecks
 
     /// <summary>A WebSocket RPC host serving only shared state from <paramref name="state"/>.</summary>
     private static async Task<WebApplication> Serve(IHostStateService state, int maxRequests = 512, long maxWeight = 16 * 1024 * 1024,
-        Action<CallContext>? inspect = null)
+        Action<CallContext>? inspect = null, TimeSpan? drain = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
         builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http1));
@@ -281,7 +367,7 @@ internal static class ReconnectChecks
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton(services => new RequestReplayCache(services.GetRequiredService<Microsoft.Extensions.Hosting.IHostApplicationLifetime>(), maxRequests, maxWeight));
         var app = builder.Build();
-        WebSocketRpc.Map(app, Token, observe: inspect);
+        WebSocketRpc.Map(app, Token, observe: inspect, drain: drain);
         await app.StartAsync();
         return app;
     }

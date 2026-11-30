@@ -9,7 +9,11 @@ namespace Tereditor.Host.Remote;
 /// <summary>Authenticated WebSocket dispatch directly into the existing host adapters.</summary>
 public static class WebSocketRpc
 {
-    public static void Map(WebApplication app, string token, Func<string, bool>? authenticate = null, Action<CallContext>? observe = null, LocalBrowserConnections? browsers = null)
+    /// <summary>How long a stopping listener lets single replies already in flight reach their clients; well under the listener's shutdown timeout.</summary>
+    public static readonly TimeSpan DrainBound = TimeSpan.FromSeconds(2);
+
+    public static void Map(WebApplication app, string token, Func<string, bool>? authenticate = null, Action<CallContext>? observe = null, LocalBrowserConnections? browsers = null,
+        TimeSpan? drain = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(token);
         app.UseWebSockets();
@@ -51,8 +55,15 @@ public static class WebSocketRpc
                 }
             });
             using var aborted = context.RequestAborted.Register(socket.Abort);
-            using var stopping = app.Lifetime.ApplicationStopping.Register(socket.Abort);
+            // A reply the stop itself caused (turning Tailscale off) is already in flight: unary calls finish first,
+            // streams send nothing more, and the drain is bounded so no client can hold the stop open.
+            using var stopping = app.Lifetime.ApplicationStopping.Register(() => _ = Stop());
             await peer.Completion;
+            async Task Stop()
+            {
+                try { await peer.Drain(RpcDispatch.Unary.Contains, drain ?? DrainBound); }
+                finally { socket.Abort(); }
+            }
         }));
     }
 }

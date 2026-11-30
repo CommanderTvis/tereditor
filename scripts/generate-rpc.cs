@@ -24,6 +24,7 @@ var client = new StringBuilder(Header + "namespace Tereditor.Host.Protocol;\n\np
 foreach (var service in services.Keys)
     client.Append($"        nameof({service}) => new {service[1..]}Client(client),\n");
 client.Append("        _ => throw new NotSupportedException(typeof(T).FullName)\n    });\n");
+var unary = new List<string>();
 var server = new StringBuilder(Header + "using Tereditor.Host.Protocol;\n\nnamespace Tereditor.Host.Remote;\n\ninternal static class RpcDispatch\n{\n    internal static async Task Run(IServiceProvider services, RpcStream stream, RpcFrame open)\n    {\n        var context = stream.Context(open.Method);\n        switch (open.Method)\n        {\n");
 foreach (var (service, methods) in services)
 {
@@ -34,6 +35,7 @@ foreach (var (service, methods) in services)
         var inputType = request.StartsWith("IAsyncEnumerable<") ? request["IAsyncEnumerable<".Length..] : request;
         if (inputType.EndsWith('>')) inputType = inputType[..^1];
         var operation = request.StartsWith("IAsyncEnumerable<") ? "Duplex" : kind == "IAsyncEnumerable" ? "Stream" : "Unary";
+        if (operation == "Unary") unary.Add(route);
         client.Append($"        public {kind}<{reply}> {method}({request} {arg}, CallContext context = default) => client.{operation}<{inputType}, {reply}>(\"{route}\", {arg}, context);\n");
         server.Append($"            case \"{route}\":\n            {{\n                var service = ActivatorUtilities.CreateInstance<{service[1..]}>(services);\n");
         string argument;
@@ -63,9 +65,12 @@ server.Append("""
         if (await input.MoveNextAsync()) throw new RpcException(new(StatusCode.InvalidArgument, "Multiple unary requests."));
         return request;
     }
-}
 
 """);
+// A stopping listener lets these single-reply calls finish; streams and duplex calls never hold it open.
+server.Append("    internal static readonly IReadOnlySet<string> Unary = new HashSet<string>(StringComparer.Ordinal)\n    {\n");
+foreach (var route in unary) server.Append($"        \"{route}\",\n");
+server.Append("    };\n}\n");
 File.WriteAllText("src/Tereditor.Host.Protocol/RpcServices.Generated.cs", client.ToString().TrimEnd(), utf8);
 File.WriteAllText("src/Tereditor.Host.Remote/RpcDispatch.Generated.cs", server.ToString().TrimEnd(), utf8);
 

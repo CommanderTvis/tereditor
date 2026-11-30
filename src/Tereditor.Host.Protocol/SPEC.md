@@ -216,6 +216,9 @@ mutations protected by the replay cache retain their established independent lif
 
 Ping/pong detects a silent connection within three heartbeat periods. A lost connection faults its
 calls as Unavailable; subscriptions reconnect through their owners and mutations retain replay ids.
+A host closing a connection on purpose first drains it (`RpcPeer.Drain`, bounded by the caller): calls the host
+chooses to hold finish and their frames are sent, new calls get an `Unavailable` completion, and the other calls'
+frames are dropped so they fail with the connection.
 Domain error metadata survives the transport. The backing buffers belong to their call and are released
 on consumption, completion or cancellation. Network clients and servers must both support this wire
 protocol; the old HTTP/2 gRPC wire format is not accepted.

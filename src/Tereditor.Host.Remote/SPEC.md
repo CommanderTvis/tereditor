@@ -33,6 +33,14 @@ The platform choice belongs to Core's process backend, not to the wire protocol.
   prevents restart after disposal. Neither path recreates or owns the borrowed services. Embedded
   listeners have a passive host lifetime, leaving process signals and app shutdown to their owner.
   Listener shutdown allows five seconds for connections to drain, then aborts remaining transport calls.
+- When a listener starts stopping, each connection drains before it closes (`WebSocketRpc`, `RpcPeer.Drain`).
+  Unary calls already open finish, and their replies reach the client: a remote change that turns Tailscale
+  off gets its answer although the plugin's teardown stops that same listener a few milliseconds later. Calls
+  opened after the stop began are refused as `Unavailable` ("The host is stopping."). Streams and duplex calls
+  send nothing more and end with the connection, as before. The drain lasts at most two seconds
+  (`WebSocketRpc.DrainBound`), so a stuck or hostile client cannot hold the stop open. The generated
+  `RpcDispatch.Unary` lists the unary routes. The `reconnect` check forces a reply that is ready only after the
+  stop began, and checks the refusal, the stream and the bound.
   Embedded listeners resolve configuration from the executable directory without file reload watchers;
   the current workspace's appsettings files do not configure or delay serving.
 - Allowed deps: Core, Protocol, Abstractions, ASP.NET Core/Kestrel.
@@ -112,7 +120,7 @@ dependencies from such a call.
   remembered, the least recently seen one without running work going first. Results are memory only, so
   a restarted host runs a replay afresh. A call without the metadata behaves as before.
 - State watch streams end on application stopping, so graceful shutdown never
-  waits for watchers. Changes are broadcast to every subscriber as full snapshots.
+  waits for watchers; the stop drain does not wait for them either. Changes are broadcast to every subscriber as full snapshots.
 - An embedded app can start and stop authenticated WebSocket serving while it runs. Remote clients
   share its live state, plugins and terminal service; the app keeps its direct adapters and project
   sessions. Stopping serving cancels remote state, file, plugin and terminal streams, detaches

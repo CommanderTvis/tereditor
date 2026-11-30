@@ -18,6 +18,10 @@ public sealed class RpcPeer : IAsyncDisposable
     private readonly Task run;
     private long nextId, buffered, pong;
     private int disposed;
+    // Set once when the host starts stopping: frames of these calls are no longer sent, and new calls are refused.
+    private volatile HashSet<long>? quiet;
+    private RpcFrame? flushMarker;
+    private readonly TaskCompletionSource flushed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static long peers;
     /// <summary>Identifies this connection in <see cref="Ended"/> reports.</summary>
     public long Id { get; } = Interlocked.Increment(ref peers);
@@ -56,7 +60,7 @@ public sealed class RpcPeer : IAsyncDisposable
     {
         if (!IsAlive) throw new RpcException(new(StatusCode.Unavailable, "The host connection ended."));
         var id = Interlocked.Increment(ref nextId);
-        var stream = Add(id, context.Options);
+        var stream = Add(id, context.Options) ?? throw new RpcException(new(StatusCode.Unavailable, "The host connection ended."));
         try
         {
             await Send(new()
@@ -72,13 +76,14 @@ public sealed class RpcPeer : IAsyncDisposable
         catch (OperationCanceledException) { await stream.DisposeAsync(); throw stream.Cancelled(); }
         catch { await stream.DisposeAsync(); throw; }
     }
-    private RpcStream Add(long id, CallOptions options)
+    private RpcStream? Add(long id, CallOptions options, string method = "")
     {
         lock (calls)
         {
             if (id <= 0 || calls.Count >= RpcWire.MaxCalls || calls.ContainsKey(id))
                 throw new RpcException(new(StatusCode.ResourceExhausted, "Invalid or excessive concurrent RPC calls."));
-            var stream = new RpcStream(this, id, options);
+            if (quiet is not null) return null;
+            var stream = new RpcStream(this, id, options, method);
             calls[id] = stream;
             return stream;
         }
@@ -102,7 +107,11 @@ public sealed class RpcPeer : IAsyncDisposable
                     if (dispatch is null) throw new IOException("The host cannot initiate RPC calls.");
                     var options = new CallOptions(new Metadata(), frame.TimeoutMilliseconds == 0 ? null : DateTime.UtcNow.AddMilliseconds(frame.TimeoutMilliseconds));
                     foreach (var (key, value) in frame.Headers) options.Headers!.Add(key, value);
-                    var stream = Add(frame.Id, options);
+                    if (Add(frame.Id, options, frame.Method) is not { } stream)
+                    {
+                        await Send(new() { Kind = RpcFrameKind.Complete, Id = frame.Id, Code = StatusCode.Unavailable, Detail = "The host is stopping." }, lifetime.Token);
+                        continue;
+                    }
                     _ = Dispatch(stream, frame);
                 }
                 else if (calls.TryGetValue(frame.Id, out var call)) call.Receive(frame);
@@ -119,7 +128,7 @@ public sealed class RpcPeer : IAsyncDisposable
         finally
         {
             foreach (var call in calls.Values) call.Fail(failure);
-            lifetime.Cancel(); socket.Abort(); outgoing.Writer.TryComplete();
+            lifetime.Cancel(); socket.Abort(); outgoing.Writer.TryComplete(); flushed.TrySetResult();
             try { await sending; } catch (Exception) { }
             try { await pulse; } catch (Exception) { }
         }
@@ -139,6 +148,8 @@ public sealed class RpcPeer : IAsyncDisposable
         {
             await foreach (var frame in outgoing.Reader.ReadAllAsync(lifetime.Token))
             {
+                if (ReferenceEquals(frame, flushMarker)) { flushed.TrySetResult(); continue; }
+                if (quiet is { } stopped && stopped.Contains(frame.Id)) continue;
                 var bytes = RpcWire.Encode(frame);
                 if (bytes.Length > RpcWire.FrameBytes) throw new IOException("RPC frame exceeds the size limit.");
                 await socket.SendAsync(bytes, WebSocketMessageType.Binary, true, lifetime.Token);
@@ -160,6 +171,34 @@ public sealed class RpcPeer : IAsyncDisposable
         }
         finally { socket.Abort(); }
     }
+    /// <summary>
+    /// Lets the replies of calls that <paramref name="holds"/> (by method) and that are already open reach the client,
+    /// for at most <paramref name="bound"/>; the caller closes the connection afterwards. From now on new calls are
+    /// refused as Unavailable and other calls send nothing more, so they end with the connection as before. Never throws.
+    /// </summary>
+    public async Task Drain(Func<string, bool> holds, TimeSpan bound)
+    {
+        RpcStream[] held;
+        lock (calls)
+        {
+            if (quiet is not null) return;
+            held = calls.Values.Where(call => holds(call.Method)).ToArray();
+            quiet = calls.Values.Except(held).Select(call => call.Id).ToHashSet();
+        }
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        limit.CancelAfter(bound);
+        try
+        {
+            await Task.WhenAll(held.Select(call => call.Done)).WaitAsync(limit.Token);
+            // The queue is first in, first out: once this marker is reached, every reply above has been sent.
+            var marker = new RpcFrame { Kind = RpcFrameKind.Ping };
+            Volatile.Write(ref flushMarker, marker);
+            await outgoing.Writer.WriteAsync(marker, limit.Token);
+            await flushed.Task.WaitAsync(limit.Token);
+        }
+        catch (Exception error) when (error is OperationCanceledException or ChannelClosedException) { }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
@@ -176,6 +215,7 @@ public sealed class RpcStream : IAsyncDisposable
     private readonly RpcPeer peer;
     private readonly long id;
     private readonly CallOptions options;
+    private readonly TaskCompletionSource done = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly CancellationToken token;
     private readonly CancellationTokenSource lifetime;
     private readonly CancellationTokenSource deadlineLifetime = new();
@@ -187,14 +227,19 @@ public sealed class RpcStream : IAsyncDisposable
     private int receiveCredits = RpcWire.CallWindow;
     private Exception? failure;
     private int disposed;
-    internal RpcStream(RpcPeer peer, long id, CallOptions options)
+    internal RpcStream(RpcPeer peer, long id, CallOptions options, string method = "")
     {
-        this.peer = peer; this.id = id; this.options = options;
+        this.peer = peer; this.id = id; this.options = options; Method = method;
         lifetime = CancellationTokenSource.CreateLinkedTokenSource(peer.Token, options.CancellationToken, deadlineLifetime.Token);
         token = lifetime.Token;
         if (options.Deadline is { } deadline) deadlineLifetime.CancelAfter(deadline > DateTime.UtcNow ? deadline - DateTime.UtcNow : TimeSpan.Zero);
     }
     public CancellationToken Token => token;
+    internal long Id => id;
+    /// <summary>The route a host-side call was opened with; empty on the client.</summary>
+    internal string Method { get; }
+    /// <summary>Completes once the call is disposed: on the host, after its handler and final frame were queued.</summary>
+    internal Task Done => done.Task;
     public CallContext Context(string method) => new(options with { CancellationToken = Token }) { Method = method };
     internal RpcException Cancelled() => new(new(deadlineLifetime.IsCancellationRequested || (options.Deadline is { } deadline && deadline <= DateTime.UtcNow)
         ? StatusCode.DeadlineExceeded : StatusCode.Cancelled, "The RPC was canceled or exceeded its deadline."));
@@ -321,6 +366,7 @@ public sealed class RpcStream : IAsyncDisposable
         lock (gate)
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return ValueTask.CompletedTask;
+            done.TrySetResult();
             lifetime.Cancel(); lifetime.Dispose(); deadlineLifetime.Dispose(); peer.Remove(id);
             peer.Release(partial.Capacity); partial.Dispose();
             while (incoming.Reader.TryRead(out var bytes)) { peer.Release(bytes.Capacity); bytes.Dispose(); }
