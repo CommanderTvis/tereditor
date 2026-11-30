@@ -346,3 +346,7 @@ chat's own connection, and a sign-in in Settings, a watched Run in terminal tab 
 waiting prompt goes once ([spec](src/Tereditor.Plugins.Acp/SPEC.md), Signs in with). Junie 4171.7's behavior was read from its
 package with javap; it was not run and no account was used. Checked: `--acp` (fixture agents through the real host, and the chat
 view headless). Not checked: macOS, a real Junie sign-in, and a real terminal tab's events (the tab's events are faked).
+
+The plugin-surface checks accepted a capture taken before the plugin had the new size: a resize is one-way and a capture call can
+overtake it, so app and plugin agreed on the 1-pixel frame. Settle now needs the size last sent ([spec](src/Tereditor.Plugins.Runner/SPEC.md)).
+Proven by holding resizes back in the runner: the old check fails as in the gate, the new one passes.
