@@ -40,12 +40,15 @@ internal static partial class ThreadingRaces
         private int armed = 1;
         public TaskCompletionSource Held { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        /// <summary>The token the caller passed with the held call.</summary>
+        public CancellationToken Token { get; private set; }
 
-        public async Task<T> Answer<T>(ValueTask<T> answer, Func<T, bool> wanted)
+        public async Task<T> Answer<T>(ValueTask<T> answer, Func<T, bool> wanted, CancellationToken token = default)
         {
             var value = await answer;
             if (wanted(value) && Interlocked.Exchange(ref armed, 0) == 1)
             {
+                Token = token;
                 Held.TrySetResult();
                 await Release.Task;
             }
@@ -91,7 +94,7 @@ internal static partial class ThreadingRaces
         Until(() => app.Find<TextBlock>("BranchLabel").Text == "main");
         GoProjectHome(app);
         var workspace = CreateWorkspaceViaDialog(app);
-        Settle(500);
+        Until(() => Mounted(app, workspace));
         return (app, rules, app.Window.ProjectRoot, workspace);
     }
 
@@ -158,7 +161,8 @@ internal static partial class ThreadingRaces
         IsolatedGit.Repository(other);
         var adding = app.State!.ChangeAsync([HostStateChange.OpenProject(other)]).AsTask();
         Require(Shown(() => adding.IsCompleted), "The other project is registered.");
-        Settle(1500);
+        // The window has the broadcast: its rail shows the project.
+        Until(() => app.Window.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "ProjectName" && Equals(button.Tag, other)));
         var listing = 0;
         rules.Rule = (_, method, _) => { if (method.Name == nameof(IProjectServices.ListWorkspacesAsync)) Interlocked.Increment(ref listing); return null; };
         var locking = app.State.LockWorkspacesAsync(CancellationToken.None);
@@ -212,8 +216,9 @@ internal static partial class ThreadingRaces
         var removing = Task.Run(() => new ProjectServices(project, app.State).ApplyWorkspaceActionAsync(WorkspaceAction.ForceRemove(record.Id)).AsTask());
         Require(Shown(() => removing.IsCompleted && Mounted(app, project), TimeSpan.FromSeconds(30)), "Removing the shown workspace moves the window to the project's own checkout.");
         removing.GetAwaiter().GetResult();
-        Settle(500);
-        if (!Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Contains(dialog))
+        // The window closes the dialog in the step that drops the workspace, before it shows the project; the bound only
+        // turns a dialog that stays into a verdict.
+        if (Shown(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Contains(dialog)))
         {
             Require(sent.Count == 0 && !Directory.Exists(workspace) && File.Exists(own), "Closing the dialog changes nothing.");
             var message = app.Find<TextBlock>("GestureToastMessage").Text!;
@@ -223,19 +228,21 @@ internal static partial class ThreadingRaces
         }
         if (action == "FileNodeRename") dialog.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "PathNameInput").Text = "renamed.txt";
         if (action == "FileNodeNewFile") dialog.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "PathNameInput").Text = "created.txt";
-        Settle(200);
         var confirm = action == "FileNodeDelete" ? "FileNodeDeleteConfirm" : "PathNameConfirm";
         app.Click(dialog.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == confirm), freshGesture: false);
-        if (!Shown(() => sent.Count > 0 && sent[0].Applied.IsCompleted, TimeSpan.FromSeconds(5))) return "confirming sent no file action";
+        const string stayed = "the dialog stayed open after its workspace was removed";
+        // Confirming sends the action before the click returns, or never.
+        if (sent.Count == 0) throw new Proven(stayed + "; confirming sent nothing.");
         var (asked, task) = sent[0];
-        if (task.IsFaulted) return "the host refused the action: " + task.Exception!.GetBaseException().Message;
+        Require(Shown(() => task.IsCompleted), "The host answers the action.");
+        if (task.IsFaulted) throw new Proven(stayed + "; the host refused the action: " + task.Exception!.GetBaseException().Message);
         var harmed = action switch
         {
             "FileNodeDelete" => !File.Exists(own),
             "FileNodeRename" => !File.Exists(own) && File.Exists(Path.Combine(project, "renamed.txt")),
             _ => File.Exists(Path.Combine(project, "created.txt")),
         };
-        if (!harmed) return "the project's own checkout did not change";
+        if (!harmed) throw new Proven(stayed + "; the project's own checkout did not change.");
         var verb = action switch { "FileNodeDelete" => "moved to the trash", "FileNodeRename" => "renamed", _ => "created" };
         var name = action == "FileNodeNewFile" ? "created.txt" : "notes.txt";
         throw new Proven($"a dialog opened in workspace {Path.GetFileName(workspace)} was confirmed after that workspace was removed, and {name} was {verb} in the project's own checkout (the request named workspace \"{asked.WorkspaceRoot}\").");
@@ -255,9 +262,7 @@ internal static partial class ThreadingRaces
         var dialog = Dialog(app);
         var switching = app.Window.OpenProjectAsync(project);
         Require(Shown(() => switching.IsCompleted && Mounted(app, project)), "The window switches while the dialog is open.");
-        Settle(500);
         dialog.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "PathNameInput").Text = "renamed.txt";
-        Settle(200);
         app.Click(dialog.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PathNameConfirm"), freshGesture: false);
         var applied = Shown(() => File.Exists(Path.Combine(workspace, "renamed.txt")) || File.Exists(Path.Combine(project, "renamed.txt")));
         Require(applied, "Confirming renames a file.");
@@ -274,16 +279,9 @@ internal static partial class ThreadingRaces
         File.WriteAllText(Path.Combine(project, "notes.txt"), "changed in the project\n");
         File.WriteAllText(Path.Combine(workspace, "notes.txt"), "changed in the workspace\n");
         ShowChanges(app);
-        Until(() => Paths(app).Contains("notes.txt"));
-        Settle(1000);
-        var row = Row(app, "notes.txt");
-        app.Click(row, mouseButton: MouseButton.Right);
-        var menu = row.ContextMenu!;
-        Until(() => menu.IsOpen);
-        var stage = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Stage file"));
+        var stage = StageItem(app);
         var switching = app.Window.OpenProjectAsync(project);
         Require(Shown(() => switching.IsCompleted && Mounted(app, project)), "The window switches while the menu is open.");
-        Settle(500);
         stage.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         static string Staged(string checkout) => IsolatedGit.Run(checkout, "diff", "--cached", "--name-only").Trim();
         Require(Shown(() => Staged(project).Length > 0 || Staged(workspace).Length > 0), "The menu item stages a file.");
@@ -291,34 +289,103 @@ internal static partial class ThreadingRaces
         return "the file was staged in the workspace whose row was asked";
     }
 
+    // The Changes row's menu in the shown workspace, opened, with its Stage item.
+    private static MenuItem StageItem(E2eWorkspace app)
+    {
+        ShowChanges(app);
+        Until(() => Paths(app).Contains("notes.txt"));
+        var row = Row(app, "notes.txt");
+        app.Click(row, mouseButton: MouseButton.Right);
+        var menu = row.ContextMenu!;
+        Until(() => menu.IsOpen);
+        return menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Stage file"));
+    }
+
+    // A Changes row's menu left open while someone else removes its workspace stages nothing anywhere: not in the project's
+    // own checkout, which the window shows by then.
+    private static string StageAfterRemoval(string directory)
+    {
+        var (app, rules, project, workspace) = Screen(directory);
+        using var screen = app;
+        File.WriteAllText(Path.Combine(project, "notes.txt"), "changed in the project\n");
+        File.WriteAllText(Path.Combine(workspace, "notes.txt"), "changed in the workspace\n");
+        var sent = new List<Task<GitSnapshot>>();
+        rules.Rule = (session, method, args) =>
+        {
+            if (method.Name != nameof(IProjectServices.ApplyGitActionAsync)) return null;
+            var task = session.ApplyGitActionAsync((GitAction)args[0]!, (CancellationToken)args[1]!).AsTask();
+            sent.Add(task);
+            return new ValueTask<GitSnapshot>(task);
+        };
+        var stage = StageItem(app);
+        var record = app.State!.Current.Workspaces.Single(item => item.Path == workspace);
+        var removing = Task.Run(() => new ProjectServices(project, app.State).ApplyWorkspaceActionAsync(WorkspaceAction.ForceRemove(record.Id)).AsTask());
+        Require(Shown(() => removing.IsCompleted && Mounted(app, project), TimeSpan.FromSeconds(30)), "Removing the shown workspace moves the window to the project's own checkout.");
+        removing.GetAwaiter().GetResult();
+        stage.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        static string Staged(string checkout) => IsolatedGit.Run(checkout, "diff", "--cached", "--name-only").Trim();
+        // The click sends the action before it returns, or never.
+        if (sent.Count == 0)
+        {
+            Require(Staged(project).Length == 0, "Nothing was staged.");
+            return "the menu of a removed workspace staged nothing";
+        }
+        Require(Shown(() => sent[0].IsCompleted), "The host answers the action.");
+        if (Staged(project).Length > 0) throw new Proven("staging from the menu of a removed workspace staged the file in the project's own checkout.");
+        return "the host refused to stage in the removed workspace: " + (sent[0].Exception?.GetBaseException().Message ?? "no error");
+    }
+
     private static string EditorText(E2eWorkspace app) =>
         string.Join('\n', app.Window.GetLogicalDescendants().OfType<ScintillaEditor>().Where(editor => editor.IsEffectivelyVisible).Select(editor => editor.Text));
+
+    // Records how each "newest request wins" read of the window ended, by the token it gave its load.
+    private sealed class RequestEnds : IDisposable
+    {
+        private readonly Dictionary<CancellationToken, bool> ended = [];
+
+        public RequestEnds() => Tereditor.UI.LatestRequest.Ended = (token, applied) => ended[token] = applied;
+
+        /// <summary>Whether the request that passed this token ended, and if so whether it applied its result. UI thread.</summary>
+        public bool? Applied(CancellationToken token) => ended.TryGetValue(token, out var applied) ? applied : null;
+
+        public void Dispose() => Tereditor.UI.LatestRequest.Ended = null;
+    }
+
+    // The held read ends one way or the other once released: applied (stale), dropped, or shown stale by any other path.
+    private static void AfterRelease(Hold hold, RequestEnds ends, Func<bool> staleShown, string proven)
+    {
+        hold.Release.TrySetResult();
+        Require(Shown(() => staleShown() || ends.Applied(hold.Token) is not null), "The released read ends.");
+        if (staleShown() || ends.Applied(hold.Token) == true) throw new Proven(proven);
+    }
 
     private static string StaleWatcherReload(string directory)
     {
         var project = Path.Combine(directory, "project");
         var (rules, wrap) = Sessions();
         using var app = new E2eWorkspace(project, wrap: wrap);
+        using var ends = new RequestEnds();
         app.Click(app.FileRow("notes.txt"), twice: true);
         Until(() => EditorText(app).Contains("plain-text-fixture", StringComparison.Ordinal));
-        Settle(1000);
+        var file = Path.Combine(project, "notes.txt");
+        // An edit the editor follows: the watcher is running.
+        File.WriteAllText(file, "first edit\n");
+        Until(() => EditorText(app).Contains("first edit", StringComparison.Ordinal));
         var hold = new Hold();
         // The held read ignores cancellation, as a late answer from a remote host would: only the apply step can drop it.
         rules.Rule = (session, method, args) => method.Name == nameof(IProjectServices.ReadFileAsync)
-            ? new ValueTask<FileDocument>(hold.Answer(session.ReadFileAsync((string)args[0]!, CancellationToken.None), file => file.Text.Contains("older edit", StringComparison.Ordinal))) : null;
-        var file = Path.Combine(project, "notes.txt");
-        bool stale;
+            ? new ValueTask<FileDocument>(hold.Answer(session.ReadFileAsync((string)args[0]!, CancellationToken.None),
+                file => file.Text.Contains("older edit", StringComparison.Ordinal), (CancellationToken)args[1]!)) : null;
+        bool Stale() => EditorText(app).Contains("older edit", StringComparison.Ordinal);
         try
         {
             File.WriteAllText(file, "older edit\n");
             Require(Shown(() => hold.Held.Task.IsCompleted), "The first refresh has read the older text and not applied it.");
             File.WriteAllText(file, "newer edit\n");
             Require(Shown(() => EditorText(app).Contains("newer edit", StringComparison.Ordinal)), "The second refresh shows the newer text.");
-            hold.Release.TrySetResult();
-            stale = Shown(() => EditorText(app).Contains("older edit", StringComparison.Ordinal), TimeSpan.FromSeconds(3));
+            AfterRelease(hold, ends, Stale, "the editor showed the newer file and then went back to the older read; the file on disk says \"newer edit\".");
         }
         finally { hold.Release.TrySetResult(); }
-        if (stale) throw new Proven($"the editor showed the newer file and then went back to the older read; the file on disk says \"{File.ReadAllText(file).Trim()}\" and the editor says \"{EditorText(app).Trim()}\".");
         return "the older read was dropped";
     }
 
@@ -329,26 +396,28 @@ internal static partial class ThreadingRaces
         using var screen = app;
         var file = Path.Combine(workspace, "asset.dat");
         static string Pointer(string edit) => "version https://git-lfs.github.com/spec/v1\n" + edit + "\n";
+        using var ends = new RequestEnds();
         File.WriteAllText(file, Pointer("first edit"));
         ShowChanges(app);
         ClickRow(app, "asset.dat", twice: true);
         UntilDiff(app, text => text.Contains("first edit", StringComparison.Ordinal));
-        Settle(1500);
+        // A change the diff follows: the watcher and the Git refresh are running.
+        File.WriteAllText(file, Pointer("second edit"));
+        UntilDiff(app, text => text.Contains("second edit", StringComparison.Ordinal));
         var hold = new Hold();
         rules.Rule = (session, method, args) => method.Name == nameof(IProjectServices.GetDiffSidesAsync)
-            ? new ValueTask<DiffSides>(hold.Answer(session.GetDiffSidesAsync((string)args[0]!, (string)args[1]!, (string)args[2]!, CancellationToken.None), sides => sides.Modified.Contains("older edit", StringComparison.Ordinal))) : null;
-        bool stale;
+            ? new ValueTask<DiffSides>(hold.Answer(session.GetDiffSidesAsync((string)args[0]!, (string)args[1]!, (string)args[2]!, CancellationToken.None),
+                sides => sides.Modified.Contains("older edit", StringComparison.Ordinal), (CancellationToken)args[3]!)) : null;
+        bool Stale() => DiffText(app).Contains("older edit", StringComparison.Ordinal) && !DiffText(app).Contains("newer edit", StringComparison.Ordinal);
         try
         {
             File.WriteAllText(file, Pointer("older edit"));
             Require(Shown(() => hold.Held.Task.IsCompleted), "The first refresh has the older diff and is describing it. Shown: " + DiffText(app));
             File.WriteAllText(file, Pointer("newer edit"));
             Require(Shown(() => DiffText(app).Contains("newer edit", StringComparison.Ordinal)), "The second refresh shows the newer diff. Shown: " + DiffText(app));
-            hold.Release.TrySetResult();
-            stale = Shown(() => DiffText(app).Contains("older edit", StringComparison.Ordinal) && !DiffText(app).Contains("newer edit", StringComparison.Ordinal), TimeSpan.FromSeconds(3));
+            AfterRelease(hold, ends, Stale, "a Git LFS pointer diff showed the newer change and then went back to the older diff, while the file on disk holds the newer one.");
         }
         finally { hold.Release.TrySetResult(); }
-        if (stale) throw new Proven("a Git LFS pointer diff showed the newer change and then went back to the older diff, while the file on disk holds the newer one.");
         return "the older diff was dropped";
     }
 

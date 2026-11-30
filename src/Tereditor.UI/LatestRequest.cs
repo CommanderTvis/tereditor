@@ -21,6 +21,9 @@ internal sealed class LatestRequest
 
     private Request? newest;
 
+    /// <summary>Checks only: told on the UI thread when a request ends, with its token and whether it applied its result.</summary>
+    internal static Action<CancellationToken, bool>? Ended { get; set; }
+
     /// <summary>Whether the newest request has not ended yet.</summary>
     public bool Pending => newest is not null;
 
@@ -34,6 +37,7 @@ internal sealed class LatestRequest
         Cancel();
         var request = new Request(CancellationTokenSource.CreateLinkedTokenSource(scope));
         newest = request;
+        var applied = false;
         try
         {
             T loaded;
@@ -42,11 +46,12 @@ internal sealed class LatestRequest
             if (Superseded()) return false;
             Dispatcher.UIThread.VerifyAccess();
             apply(loaded);
-            return true;
+            return applied = true;
         }
         finally
         {
             if (newest == request) newest = null;
+            Ended?.Invoke(request.Source.Token, applied);
             await request.Canceling;
             request.Source.Dispose();
         }

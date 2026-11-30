@@ -42,6 +42,7 @@ internal static partial class ThreadingRaces
             Host("open-project-behind-creation", OpenProjectBehindCreation) with { Fixed = true },
             Host("mutation-after-folder-removed", MutationAfterFolderRemoved) with { Fixed = true },
             Host("open-is-safe-to-cancel", OpenIsSafeToCancel) with { Fixed = true },
+            Host("diff-reads-are-safe-to-cancel", DiffReadsAreSafeToCancel) with { Fixed = true },
             Host("hook-under-terminal-lock", HookUnderTerminalLock) with { Fixed = true },
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
@@ -65,6 +66,7 @@ internal static partial class ThreadingRaces
             new("create-after-workspace-removed", directory => FileDialogAfterRemoval(directory, "FileNodeNewFile")) { Fixed = true },
             new("dialog-after-switch", DialogAfterSwitch) { Fixed = true },
             new("stage-after-switch", StageAfterSwitch) { Fixed = true },
+            new("stage-after-workspace-removed", StageAfterRemoval) { Fixed = true },
             new("stale-watcher-reload", StaleWatcherReload) { Fixed = true },
             new("stale-diff-refresh", StaleDiffRefresh) { Fixed = true },
             new("stale-channel-snapshot", StaleChannelSnapshot) { Fixed = true },
@@ -229,6 +231,56 @@ internal static partial class ThreadingRaces
         Require((await session.ReadFileAsync("here.txt")).Text == "here", "A canceled open leaves the session on its folder.");
         await session.OpenProjectAsync(directory);
         return "canceled at the gate and inside Git: same folder, free gate, no Git child";
+    }
+
+    // A newer read of a document cancels the older one's GetDiffAsync and GetDiffSidesAsync (LatestRequest). Canceled inside
+    // Git, each ends as canceled and leaves no Git child, and the session answers the next read. ReadFileAsync only reads bytes
+    // and holds no gate, so it changes nothing when canceled either.
+    private static async Task<string> DiffReadsAreSafeToCancel(string directory)
+    {
+        var project = Path.Combine(directory, "project");
+        IsolatedGit.Repository(project);
+        File.WriteAllText(Path.Combine(project, "notes.txt"), "one\n");
+        IsolatedGit.Run(project, "add", "-A");
+        IsolatedGit.Run(project, "commit", "-m", "fixture");
+        File.WriteAllText(Path.Combine(project, "notes.txt"), "two\n");
+        var session = new ProjectServices(project, new HostStateStore(Path.Combine(directory, "state")));
+        var config = Path.Combine(project, ".git", "config");
+        var saved = File.ReadAllBytes(config);
+        (string Name, Func<CancellationToken, Task> Read)[] reads =
+        [
+            ("GetDiffAsync", token => session.GetDiffAsync("notes.txt", "working", "", token).AsTask()),
+            ("GetDiffSidesAsync", token => session.GetDiffSidesAsync("notes.txt", "working", "", token).AsTask()),
+        ];
+        foreach (var (name, read) in reads)
+        {
+            File.Delete(config);
+            using (var fifo = Process.Start("mkfifo", [config])) Require(fifo.WaitForExit((int)Bound.TotalMilliseconds) && fifo.ExitCode == 0, "mkfifo failed.");
+            using (var cancel = new CancellationTokenSource())
+            {
+                var running = read(cancel.Token);
+                // Opening the write end returns once Git has opened the read end; it then waits for configuration that never comes.
+                var opening = Task.Run(() => new FileStream(config, FileMode.Open, FileAccess.Write, FileShare.ReadWrite, bufferSize: 0));
+                Require(await Finishes(opening), name + " runs Git, which reads the repository's configuration.");
+                await using var pipe = await opening;
+                Require(!running.IsCompleted, name + " is inside Git.");
+                await cancel.CancelAsync();
+                var canceled = false;
+                try { canceled = !await Finishes(running); }
+                catch (OperationCanceledException) { canceled = true; }
+                if (!canceled) throw new Proven(name + " canceled inside Git did not end as canceled.");
+                if (!Reached(() =>
+                {
+                    try { pipe.Write("\n"u8); return false; }
+                    catch (IOException) { return true; }
+                })) throw new Proven("a canceled " + name + " left its Git process reading.");
+            }
+            File.Delete(config);
+            File.WriteAllBytes(config, saved);
+        }
+        Require((await session.GetDiffAsync("notes.txt", "working")).Contains("+two", StringComparison.Ordinal), "The session reads the diff after the canceled reads.");
+        Require((await session.GetDiffSidesAsync("notes.txt", "working")).Modified == "two\n", "The session reads the diff's sides after the canceled reads.");
+        return "canceled inside Git, both diff reads ended as canceled with no Git child, and the session reads on";
     }
 
     // A plugin's terminal hook must not run under PtyTerminalService.gate, which every other terminal call needs.
