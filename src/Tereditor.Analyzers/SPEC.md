@@ -64,6 +64,8 @@ library (`Tereditor.Host.Abstractions`) fails its build with RS0030, CA2008 and 
 in the four `ThreadingAllowlist.cs` files still covers a violation: emptying the files fails those builds on all 25
 members. `--threading-gates` fails when the `UnconditionalSuppressMessage` match, the analyzer presence error, a banned
 line, the banned API analyzer reference, the CA2008 severity or TDT001's method registration is removed.
+Since 2026-11-30 the Claude Code host has no allowlist: its restructured chat start no longer blocks, so 24 entries
+in three files remain.
 The Browser build passes with the gates, and a banned wait and an `async void` under `#if BROWSER` in
 `Tereditor.UI` fail it. The Android build was not run: the Android project evaluates with the gates on, and its own
 sources hold none of the banned forms (a text search).
