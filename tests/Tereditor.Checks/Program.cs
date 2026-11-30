@@ -1823,7 +1823,6 @@ internal static class Program
         Gate.Case("number-box-centering", NumberBoxCenteringChecks.RunUi);
         Gate.Case("section-headers", () => SectionHeaderAlignmentChecks.RunUi(root));
         Gate.Case("air-gateway-ui", () => AirGatewayChecks.RunUi(root));
-        Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
         Gate.Case("openai", () => OpenAiChecks.Run(Path.Combine(root, "openai-run")));
         Gate.Case("providers-ui", () => ProvidersUiChecks.Run(Path.Combine(root, "providers-ui-run")));
         Gate.Case("runtimes-ui", () => RuntimesUiChecks.Run(Path.Combine(root, "runtimes-ui-run")));
@@ -1913,6 +1912,7 @@ internal static class Program
         Gate.Case("threading-gates", () => ThreadingGateChecks.Run(root));
         Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
+        Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

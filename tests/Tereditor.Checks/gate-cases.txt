@@ -297,3 +297,4 @@ chat-lifecycle
 threading-gates
 markdown-link-diffs
 mise-lock
+acp-sign-in-ui
