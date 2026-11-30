@@ -111,7 +111,14 @@ internal sealed class BrowserTailscaleNetwork : ITailscaleClientNetwork
         try { return new TailnetStream((int)await dialing.WaitAsync(cancellationToken)); }
         catch (OperationCanceledException)
         {
-            _ = dialing.ContinueWith(late => { if (late.IsCompletedSuccessfully) _ = TailscaleInterop.CallSync(() => { TailscaleInterop.Close((int)late.Result); return true; }); }, TaskScheduler.Default);
+            _ = dialing.ContinueWith(late =>
+            {
+                if (!late.IsCompletedSuccessfully) return;
+#pragma warning disable RS0030 // Read only after IsCompletedSuccessfully: the late dial has ended, so this never waits.
+                var id = (int)late.Result;
+#pragma warning restore RS0030
+                _ = TailscaleInterop.CallSync(() => { TailscaleInterop.Close(id); return true; });
+            }, TaskScheduler.Default);
             throw;
         }
         catch (JSException error) { throw new IOException(error.Message, error); }
