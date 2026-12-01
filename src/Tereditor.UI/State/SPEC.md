@@ -131,7 +131,9 @@ the generated resolver.
 Shared fields migrate once: `OpenState` seeds the local host's `state.json` from the profile's pre-host
 fields and clears them only after the state file is written, so a failed migration never loses data. A
 remote host keeps its own state in `TEREDITOR_STATE_DIR`. The local terminal service saves recorded screens
-in the profile directory's `terminals` subdirectory, so `TEREDITOR_PROFILE` isolates them.
+in the profile directory's `terminals` subdirectory, so `TEREDITOR_PROFILE` isolates them. At start it lists
+them by name only; a screen's bytes are read when its session attaches, outside the service lock, so screens
+nobody reopens cost no memory (`--memory-workload`: 40 stored 1 MB screens kept 40 MB, now 0 MB).
 
 Plugins add two profile fields. `PluginPreferences` holds a UI half's client-local preferences under
 `<endpoint>|plugin:<id>:<key>`, so two hosts' plugins never share a value; the endpoint is `Workbench.Endpoint`

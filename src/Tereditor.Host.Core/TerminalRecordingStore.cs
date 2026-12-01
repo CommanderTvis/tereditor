@@ -41,10 +41,11 @@ internal sealed class TerminalRecordingStore(string directory)
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    // The newest recordings up to the entry cap; older ones are left behind and removed.
-    internal List<(string Id, byte[] Bytes)> LoadAll()
+    // The sessions of the newest recordings up to the entry cap; older, empty and oversized ones are removed. Only the
+    // names are read: a recording's bytes load when its session attaches (Load), so screens nobody reopens cost no memory.
+    internal List<string> ListAll()
     {
-        var result = new List<(string, byte[])>();
+        var result = new List<string>();
         try
         {
             if (!Directory.Exists(directory)) return result;
@@ -52,7 +53,7 @@ internal sealed class TerminalRecordingStore(string directory)
             foreach (var file in files)
             {
                 var id = Path.GetFileNameWithoutExtension(file.Name);
-                if (result.Count < MaxEntries && Decode(id) is { } sessionId && Load(sessionId) is { } bytes) result.Add((sessionId, bytes));
+                if (result.Count < MaxEntries && file.Length is > 0 and <= MaxBytes && Decode(id) is { } sessionId) result.Add(sessionId);
                 else try { file.Delete(); } catch (Exception) { }
             }
         }

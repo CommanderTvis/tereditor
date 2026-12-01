@@ -33,7 +33,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     private readonly Dictionary<string, string> tokens = [];
     private readonly ConcurrentDictionary<string, (string Workspace, TerminalRef? Terminal)> owners = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
-    private readonly Dictionary<string, byte[]> pending = [];
+    // Sessions whose last screen is stored and not yet replayed; the bytes stay on disk until the session attaches.
+    private readonly HashSet<string> pending = [];
     private readonly string? shell;
     private readonly TerminalRecordingStore? store;
     private readonly Func<int>? replayBytes;
@@ -113,9 +114,9 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         // Once a catalog exists, a recording revives only a tab that is still in it. A host that never kept one
         // keeps every recording until its clients have brought their tabs.
         var catalogued = catalog.Loaded ? catalog.Sessions() : null;
-        foreach (var (id, bytes) in store.LoadAll())
+        foreach (var id in store.ListAll())
             if (catalogued?.Contains(id) == false) store.Delete(id);
-            else pending[id] = bytes;
+            else pending.Add(id);
     }
 
     public async ValueTask<string> SaveClipboardImageAsync(string sessionId, ReadOnlyMemory<byte> png, CancellationToken cancellationToken = default)
@@ -301,13 +302,17 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             else if (program is not null) prefill = null;
             var integrate = shellIntegration?.Invoke() == true;
             var replay = Math.Clamp(replayBytes?.Invoke() ?? TerminalRecorder.SnapshotBytes, 0, TerminalRecorder.MaxSnapshotBytes);
+            // A stored screen is read here, outside the lock; it counts only if the session is still pending once inside.
+            bool stored;
+            lock (gate) stored = pending.Contains(request.SessionId);
+            var recording = stored ? store?.Load(request.SessionId) : null;
             lock (gate)
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 if (mine.Closed) throw ClosedWhileStarting();
                 if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
                 process = Start(request, StartDirectory(request, directory), mcp, contributed, program, integrate);
-                pending.Remove(request.SessionId, out var restored);
+                var restored = pending.Remove(request.SessionId) ? recording : null;
                 var known = terminal;
                 hosted = new HostedTerminal(process, request.Columns, request.Rows, restored, replay)
                 {
@@ -751,7 +756,6 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             foreach (var (id, expiry) in closing) { expiry.Cancel(); store?.Delete(id); }
             if (store is not null)
             {
-                foreach (var (id, bytes) in pending) store.Save(id, bytes);
                 foreach (var (id, terminal) in all.Where(entry => !closing.ContainsKey(entry.Key))) store.Save(id, terminal.Recording());
             }
             closing.Clear();
