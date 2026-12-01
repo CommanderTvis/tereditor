@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The shared Forge screens (issues, change requests, CI runs and logs, comments, new issue) that every forge plugin's UI half registers. It names no forge. -->
+  <PropertyGroup><AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault><AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tereditor.Plugins.Forge/Tereditor.Plugins.Forge.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Api.UI/Tereditor.Plugins.Api.UI.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
+    <PackageReference Include="Avalonia" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+    <Using Include="Tereditor.Plugins.Forge" />
+  </ItemGroup>
+</Project>

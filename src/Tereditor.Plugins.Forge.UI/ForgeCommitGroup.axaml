@@ -1,8 +1,8 @@
 <Grid xmlns="https://github.com/avaloniaui"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:kit="using:Tereditor.Plugins.UI.Kit"
-      x:Class="Tereditor.Plugins.GitHub.UI.GitHubCommitGroup"
-      x:ClassModifier="internal" Name="GitHubCommitGroup"
+      x:Class="Tereditor.Plugins.Forge.UI.ForgeCommitGroup"
+      x:ClassModifier="internal" Name="ForgeCommitGroup"
       Margin="7,0,0,0" ColumnDefinitions="32,*" RowDefinitions="Auto,Auto">
   <Grid.Styles>
     <Style Selector="TextBlock.commit-mono">
@@ -68,14 +68,14 @@
     </Style>
   </Grid.Styles>
   <!-- The timeline line runs behind the round icon and past both ends, into the gap to the entries around it. -->
-  <Border Name="GitHubCommitRail" Grid.RowSpan="2" Width="2" Margin="0,-12" HorizontalAlignment="Center" Background="{x:Static kit:Ui.BorderBrush}" />
-  <Border Name="GitHubCommitBadge" Width="32" Height="32" CornerRadius="16" VerticalAlignment="Top" Background="{x:Static kit:Ui.ChipFill}">
-    <ContentControl x:Name="GitHubCommitGlyph" HorizontalAlignment="Center" VerticalAlignment="Center" />
+  <Border Name="ForgeCommitRail" Grid.RowSpan="2" Width="2" Margin="0,-12" HorizontalAlignment="Center" Background="{x:Static kit:Ui.BorderBrush}" />
+  <Border Name="ForgeCommitBadge" Width="32" Height="32" CornerRadius="16" VerticalAlignment="Top" Background="{x:Static kit:Ui.ChipFill}">
+    <ContentControl x:Name="ForgeCommitGlyph" HorizontalAlignment="Center" VerticalAlignment="Center" />
   </Border>
   <Grid Grid.Column="1" Margin="8,0,0,0" MinHeight="32" ColumnDefinitions="Auto,*">
-    <ContentControl x:Name="GitHubCommitAvatar" Margin="0,0,6,0" VerticalAlignment="Center" />
-    <TextBlock x:Name="GitHubCommitPhrase" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" />
+    <ContentControl x:Name="ForgeCommitAvatar" Margin="0,0,6,0" VerticalAlignment="Center" />
+    <TextBlock x:Name="ForgeCommitPhrase" Grid.Column="1" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" />
   </Grid>
   <!-- One grid for every commit, so the badges and the hashes line up; the subject's column gives way first. -->
-  <Grid x:Name="GitHubCommitRows" Grid.Row="1" Grid.Column="1" Margin="34,0,0,0" ColumnDefinitions="*,Auto,Auto" />
+  <Grid x:Name="ForgeCommitRows" Grid.Row="1" Grid.Column="1" Margin="34,0,0,0" ColumnDefinitions="*,Auto,Auto" />
 </Grid>

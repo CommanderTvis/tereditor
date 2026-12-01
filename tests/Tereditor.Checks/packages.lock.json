@@ -298,6 +298,16 @@
           "Tereditor.Host.Core": "[1.0.0, )"
         }
       },
+      "tereditor.forgefixture.ui": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
+          "Tereditor.Plugins.Api": "[1.0.0, )",
+          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Forge": "[1.0.0, )",
+          "Tereditor.Plugins.Forge.UI": "[1.0.0, )"
+        }
+      },
       "tereditor.host.abstractions": {
         "type": "Project",
         "dependencies": {
@@ -801,6 +811,15 @@
           "Tereditor.Plugins.Forge": "[1.0.0, )"
         }
       },
+      "tereditor.plugins.forge.ui": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
+          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Forge": "[1.0.0, )",
+          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
+        }
+      },
       "tereditor.plugins.github": {
         "type": "Project",
         "dependencies": {
@@ -821,6 +840,7 @@
         "dependencies": {
           "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Forge.UI": "[1.0.0, )",
           "Tereditor.Plugins.GitHub": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
         }

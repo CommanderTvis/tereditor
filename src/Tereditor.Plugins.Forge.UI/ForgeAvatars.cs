@@ -9,17 +9,17 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>
-/// The one avatar of every GitHub screen: a round circle for a person or bot, alone, in a menu entry, or overlapping for an item's
+/// The one avatar of every Forge screen: a round circle for a person or bot, alone, in a menu entry, or overlapping for an item's
 /// assignees (up to three, then a +N count). Each shows the login's initial until its
 /// image arrives and keeps it when the image fails; the image replaces the initial in the same circle, so nothing moves. The host fetches and
 /// saves the bytes (the UI never reaches the network); the UI decodes each address once, off the UI thread, and keeps up to
 /// <see cref="Kept"/> decoded images, so scrolling, refreshing and every row of one person never ask again. A failed address is not asked
 /// again for a minute. The login is the tooltip.
 /// </summary>
-internal static class GitHubAvatars
+public static class ForgeAvatars
 {
     internal const int Shown = 3, Kept = 128;
     private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
@@ -32,8 +32,27 @@ internal static class GitHubAvatars
     /// <summary>Puts an image in the decoded cache as if it had been fetched, so checks need no host. The cache owns it for the life of the process.</summary>
     internal static void Remember(string url, Bitmap bitmap)
     {
-        if (GitHubAvatarUrl.Normalize(url) is not { } uri) return;
+        if (Normalize(url) is not { } uri) return;
         lock (Decoded) { Decoded[uri.AbsoluteUri] = bitmap; Order.Enqueue(uri.AbsoluteUri); }
+    }
+
+    private static readonly List<Func<string, Uri?>> Keys = [];
+
+    /// <summary>Adds a forge's avatar rule (<see cref="ForgeDefinition.AvatarKey"/>); an address no forge accepts shows the initial only.</summary>
+    internal static void Accept(Func<string, Uri?> key)
+    {
+        lock (Keys) if (!Keys.Contains(key)) Keys.Add(key);
+    }
+
+    /// <summary>The address as the first forge that accepts it keys it, when it is public https without user info; null otherwise.</summary>
+    internal static Uri? Normalize(string? url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var given) || given.Scheme != Uri.UriSchemeHttps || given.UserInfo.Length > 0) return null;
+        Func<string, Uri?>[] keys;
+        lock (Keys) keys = [.. Keys];
+        foreach (var key in keys)
+            if (key(url) is { IsAbsoluteUri: true, IsDefaultPort: true } uri && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0) return uri;
+        return null;
     }
 
     /// <summary>Forgets every decoded image (for checks).</summary>
@@ -43,11 +62,11 @@ internal static class GitHubAvatars
     }
 
     /// <summary>Where a tab's avatar bytes come from: the host, which fetches and saves them; null without a host, so circles keep initials.</summary>
-    internal static Func<string, Task<byte[]?>>? Source(IPluginUIContext? context) => context is null ? null
+    public static Func<string, Task<byte[]?>>? Source(IPluginUIContext? context) => context is null ? null
         : async url => (await context.RequestAsync(ForgeMethods.Avatar, new ForgeAvatarQuery(url), CancellationToken.None)).Bytes;
 
-    /// <summary>Makes a menu entry show a person as GitHub's filter menus do: the picture, the login and the display name when known.</summary>
-    internal static void Show(MenuItem item, ForgePerson person, Func<string, Task<byte[]?>>? fetch)
+    /// <summary>Makes a menu entry show a person as a forge's filter menus do: the picture, the login and the display name when known.</summary>
+    public static void Show(MenuItem item, ForgePerson person, Func<string, Task<byte[]?>>? fetch)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(Avatar(person, fetch, 20));
@@ -59,9 +78,9 @@ internal static class GitHubAvatars
         AutomationProperties.SetName(item, person.Name.Length > 0 ? person.Login + ", " + person.Name : person.Login);
     }
 
-    internal static Control Stack(IReadOnlyList<ForgePerson> people, Func<string, Task<byte[]?>>? fetch)
+    public static Control Stack(IReadOnlyList<ForgePerson> people, Func<string, Task<byte[]?>>? fetch)
     {
-        var stack = new StackPanel { Name = "GitHubAssignees", Orientation = Orientation.Horizontal, Spacing = -4, VerticalAlignment = VerticalAlignment.Center };
+        var stack = new StackPanel { Name = "ForgeAssignees", Orientation = Orientation.Horizontal, Spacing = -4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var person in people.Take(Shown)) stack.Children.Add(Avatar(person, fetch));
         if (people.Count > Shown)
         {
@@ -74,14 +93,14 @@ internal static class GitHubAvatars
     }
 
     /// <summary>One circle: the initial, then the picture in its place, both at <paramref name="size"/>.</summary>
-    internal static Border Avatar(ForgePerson person, Func<string, Task<byte[]?>>? fetch, double size = 24)
+    public static Border Avatar(ForgePerson person, Func<string, Task<byte[]?>>? fetch, double size = 24)
     {
         var initial = Ui.Text(person.Login.Length > 0 ? person.Login[..1].ToUpperInvariant() : "·", Ui.TextBrush, 12);
         initial.HorizontalAlignment = HorizontalAlignment.Center;
         var face = new Grid { Children = { initial, Ring(size) } };
-        var avatar = new Border { Name = "GitHubAvatar" + person.Login, Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Background = Ui.Elevated, Child = face };
+        var avatar = new Border { Name = "ForgeAvatar" + person.Login, Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), ClipToBounds = true, Background = Ui.Elevated, Child = face };
         ToolTip.SetTip(avatar, person.Login);
-        if (GitHubAvatarUrl.Normalize(person.AvatarUrl) is not { } uri) return avatar;
+        if (Normalize(person.AvatarUrl) is not { } uri) return avatar;
         var key = uri.AbsoluteUri;
         Bitmap? ready;
         lock (Decoded) Decoded.TryGetValue(key, out ready);
@@ -98,7 +117,7 @@ internal static class GitHubAvatars
     }
 
     /// <summary>The 1 px border, drawn over the picture so the circle's edge is one clean line and not the picture's rim.</summary>
-    private static Border Ring(double size) => new() { Name = "GitHubAvatarRing", CornerRadius = new CornerRadius(size / 2), BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), IsHitTestVisible = false };
+    private static Border Ring(double size) => new() { Name = "ForgeAvatarRing", CornerRadius = new CornerRadius(size / 2), BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), IsHitTestVisible = false };
 
     /// <summary>What a circle shows under its ring: the initial, then the picture.</summary>
     internal static Control? Face(Border avatar) => (avatar.Child as Grid)?.Children[0];

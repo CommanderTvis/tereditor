@@ -6,15 +6,15 @@ using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>
-/// The new issue form of the Issues tab, in GitHub's layout: a title, a description with Write and Preview, Cancel and Create. Nothing is
+/// The new issue form of the Issues tab, in the forge's layout: a title, a description with Write and Preview, Cancel and Create. Nothing is
 /// sent except by a click on Create, which needs a title. The draft (title, description and that the form is open) lives in
-/// <see cref="ForgeDrafts"/> by workspace, so switching tabs, a refresh and a failed send keep it; it is cleared only when GitHub has made
+/// <see cref="ForgeDrafts"/> by workspace, so switching tabs, a refresh and a failed send keep it; it is cleared only when the forge has made
 /// the issue. One send at a time per workspace, however often Create is clicked. Cancel leaves the form, or, while a send runs, cancels it.
 /// </summary>
-internal sealed class GitHubNewIssue : Border
+internal sealed class ForgeNewIssue : Border
 {
     /// <summary>What a click on Create sends: the text and the choices (empty when the account cannot set them).</summary>
     internal sealed record Draft(string Title, string Body, IReadOnlyList<string> Labels, IReadOnlyList<string> Assignees);
@@ -33,39 +33,41 @@ internal sealed class GitHubNewIssue : Border
     private readonly Func<CancellationToken, Task<ForgeAssignees>>? loadPeople;
     private readonly HashSet<string> chosenLabels = new(StringComparer.OrdinalIgnoreCase), chosenPeople = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> labelColors = new(StringComparer.OrdinalIgnoreCase);
-    private readonly StackPanel extras = new() { Name = "GitHubIssueExtras", Spacing = 6, IsVisible = false };
-    private readonly WrapPanel chosen = new() { Name = "GitHubIssueChosen" };
+    private readonly StackPanel extras = new() { Name = "ForgeIssueExtras", Spacing = 6, IsVisible = false };
+    private readonly WrapPanel chosen = new() { Name = "ForgeIssueChosen" };
     private readonly Button labelsButton, peopleButton;
     private bool syncing, peopleRequested;
     private readonly Action<ForgeCreateIssueResult> created;
     private readonly Action leave;
-    private readonly TextBox title = new() { Name = "GitHubIssueTitle", PlaceholderText = "Title" };
-    private readonly GitHubMarkdownEditor editor;
+    private readonly TextBox title = new() { Name = "ForgeIssueTitle", PlaceholderText = "Title" };
+    private readonly ForgeMarkdownEditor editor;
+    private readonly string forgeName;
     private readonly Button submit, cancel;
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 13);
-    private readonly ProgressBar progress = new() { Name = "GitHubIssueProgress", IsIndeterminate = true, IsVisible = false, Height = 4 };
+    private readonly ProgressBar progress = new() { Name = "ForgeIssueProgress", IsIndeterminate = true, IsVisible = false, Height = 4 };
 
     /// <summary>The ticked rows of the two pick lists (the lists are the flyouts' content).</summary>
-    internal ListBox LabelList { get; } = new() { Name = "GitHubIssueLabelList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
-    internal ListBox PeopleList { get; } = new() { Name = "GitHubIssuePeopleList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
+    internal ListBox LabelList { get; } = new() { Name = "ForgeIssueLabelList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
+    internal ListBox PeopleList { get; } = new() { Name = "ForgeIssuePeopleList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
 
-    public GitHubNewIssue(string workspace, GitHubLinker? linker, Func<Draft, CancellationToken, Task<ForgeCreateIssueResult>> create, Action<ForgeCreateIssueResult> created, Action leave,
+    public ForgeNewIssue(string workspace, ForgeLinker? linker, Func<Draft, CancellationToken, Task<ForgeCreateIssueResult>> create, Action<ForgeCreateIssueResult> created, Action leave,
         Func<CancellationToken, Task<ForgeAssignees>>? loadPeople = null)
     {
         this.workspace = workspace; this.create = create; this.created = created; this.leave = leave; this.loadPeople = loadPeople;
-        Name = "GitHubNewIssue";
-        editor = new("GitHubIssueBody", "Add a description", 220, linker);
+        Name = "ForgeNewIssue";
+        editor = new("ForgeIssueBody", "Add a description", 220, linker);
+        forgeName = linker?.Site.Forge.Words.Forge ?? "the forge";
         status.TextWrapping = TextWrapping.Wrap; status.TextTrimming = TextTrimming.None;
         var heading = Ui.Text("New issue", Ui.TextBrush, 22);
         heading.FontWeight = FontWeight.SemiBold;
         var titleLabel = Ui.Text("Add a title", Ui.TextBrush, 14); titleLabel.FontWeight = FontWeight.SemiBold;
         var bodyLabel = Ui.Text("Add a description", Ui.TextBrush, 14); bodyLabel.FontWeight = FontWeight.SemiBold;
-        cancel = Ui.Button("Cancel", Cancel); cancel.Name = "GitHubIssueCancel";
+        cancel = Ui.Button("Cancel", Cancel); cancel.Name = "ForgeIssueCancel";
         submit = Ui.Button("Create", CreateAsync);
-        submit.Name = "GitHubIssueCreate"; submit.Background = GitHubTab.Open; submit.Foreground = Brushes.White;
+        submit.Name = "ForgeIssueCreate"; submit.Background = ForgeListTab.Open; submit.Foreground = Brushes.White;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, submit } };
-        labelsButton = Ui.Button("Labels ▾", () => { }); labelsButton.Name = "GitHubIssueLabels"; labelsButton.Flyout = new Flyout { Content = LabelList };
-        peopleButton = Ui.Button("Assignees ▾", () => { }); peopleButton.Name = "GitHubIssueAssignees"; peopleButton.Flyout = new Flyout { Content = PeopleList };
+        labelsButton = Ui.Button("Labels ▾", () => { }); labelsButton.Name = "ForgeIssueLabels"; labelsButton.Flyout = new Flyout { Content = LabelList };
+        peopleButton = Ui.Button("Assignees ▾", () => { }); peopleButton.Name = "ForgeIssueAssignees"; peopleButton.Flyout = new Flyout { Content = PeopleList };
         var pickers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { labelsButton, peopleButton } };
         extras.Children.Add(pickers); extras.Children.Add(chosen);
         foreach (var name in Split(ForgeDrafts.Get(LabelsKey(workspace)))) chosenLabels.Add(name);
@@ -148,7 +150,7 @@ internal sealed class GitHubNewIssue : Border
     {
         Outcome outcome;
         try { outcome = new(await create(draft, running.Stop.Token), false); }
-        catch (OperationCanceledException) { outcome = new(new(false, "Canceled. The issue may already exist on GitHub. Check the Issues list before you try again."), true); }
+        catch (OperationCanceledException) { outcome = new(new(false, "Canceled. The issue may already exist on " + forgeName + ". Check the Issues list before you try again."), true); }
         catch (Exception error) { outcome = new(new(false, error.Message), false); }
         lock (InFlight) InFlight.Remove(workspace);
         running.Stop.Dispose();
@@ -162,7 +164,7 @@ internal sealed class GitHubNewIssue : Border
         foreach (var label in labels) labelColors[label.Name] = label.Color;
         syncing = true;
         LabelList.Items.Clear();
-        foreach (var label in labels) LabelList.Items.Add(new ListBoxItem { Tag = label.Name, Content = GitHubTab.LabelChip(label) });
+        foreach (var label in labels) LabelList.Items.Add(new ListBoxItem { Tag = label.Name, Content = ForgeListTab.LabelChip(label) });
         syncing = false;
         extras.IsVisible = allowed;
         Sync(); Chosen();
@@ -217,7 +219,7 @@ internal sealed class GitHubNewIssue : Border
     private void Chosen()
     {
         chosen.Children.Clear();
-        foreach (var name in chosenLabels.Order(StringComparer.CurrentCultureIgnoreCase)) chosen.Children.Add(GitHubTab.LabelChip(new(name, labelColors.GetValueOrDefault(name, ""))));
+        foreach (var name in chosenLabels.Order(StringComparer.CurrentCultureIgnoreCase)) chosen.Children.Add(ForgeListTab.LabelChip(new(name, labelColors.GetValueOrDefault(name, ""))));
         foreach (var login in chosenPeople.Order(StringComparer.CurrentCultureIgnoreCase))
         {
             var chip = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(7, 1), Margin = new Thickness(0, 0, 4, 0), Child = Ui.Text("@" + login, Ui.TextBrush, 12) };
@@ -239,7 +241,7 @@ internal sealed class GitHubNewIssue : Border
             return;
         }
         status.Foreground = canceled ? Ui.Muted : Ui.Danger;
-        status.Text = result.Problem ?? "gh could not create the issue.";
+        status.Text = result.Problem ?? "The issue could not be created.";
         Update();
     }
 }

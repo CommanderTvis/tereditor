@@ -93,7 +93,7 @@ internal static class GitHubContributorsChecks
             new("bob", "", "https://github.com/bob", Flat(1, 25, 30), Flat(1, 25, 30), Flat(1, 25, 30)),
             new("cy", "", "https://github.com/cy", Flat(9, 0, 10), Flat(9, 0, 10), Flat(9, 0, 10))
         ]);
-        var tab = new GitHubContributorsTab(null, "w", Quiet);
+        var tab = new GitHubContributorsTab(null, GitHubUI.Site, "w", Quiet);
         tab.Show(three);
         var model = tab.Model;
         var ranked = model.Ranked();
@@ -117,15 +117,15 @@ internal static class GitHubContributorsChecks
 
         foreach (var (empty, text) in new[] { (new GitHubContributors(false, "e", "main", false, [], []), "no contribution statistics"), (new GitHubContributors(false, "", "", true, [], []), "still computing") })
         {
-            var plain = new GitHubContributorsTab(null, "w", Quiet);
+            var plain = new GitHubContributorsTab(null, GitHubUI.Site, "w", Quiet);
             plain.Show(empty);
             Require(plain.Child is TextBlock { Text: { } shown } && shown.Contains(text, StringComparison.Ordinal), "An empty or unfinished answer is a plain message");
         }
-        var waiting = new GitHubContributorsTab(null, "w", Quiet);
+        var waiting = new GitHubContributorsTab(null, GitHubUI.Site, "w", Quiet);
         waiting.ShowComputing();
         Require(waiting.Child is TextBlock { Text: "GitHub is computing these numbers..." }, "The tab says GitHub is computing while it waits");
 
-        var big = new GitHubContributorsTab(null, "w", Quiet);
+        var big = new GitHubContributorsTab(null, GitHubUI.Site, "w", Quiet);
         big.Show(Data(5000, 60));
         var host = new Window { Content = big, Width = 1100, Height = 900 };
         host.Show(); Dispatcher.UIThread.RunJobs(); host.UpdateLayout();

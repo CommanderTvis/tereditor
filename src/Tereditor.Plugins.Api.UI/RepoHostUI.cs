@@ -1,5 +1,7 @@
 using Avalonia.Controls;
 
+using Tereditor.Plugins.Api;
+
 namespace Tereditor.Plugins.Api.UI;
 
 /// <summary>
@@ -96,4 +98,29 @@ public sealed record RepoHostUIRegistration(Func<IRepoHostSurface, Control> Revi
     /// workspace id and the link, it answers whether it opened it. A link it does not know answers false, and the caller opens the browser.
     /// </summary>
     public Func<string, string, ValueTask<bool>>? OpenLink { get; init; }
+
+    /// <summary>
+    /// The provider's part of the Forge pane (the workbench's one tool pane for every forge), or null for a provider that shows none. The pane
+    /// asks every provider for the remotes it serves and shows the chosen one's content.
+    /// </summary>
+    public RepoHostForge? Forge { get; init; }
+}
+
+/// <summary>One remote a forge serves in the Forge pane: the git remote's name and the forge's name for the repository (owner/name).</summary>
+public sealed record RepoHostForgeRemote(string Name, string Repo);
+
+/// <summary>
+/// A provider's part of the Forge pane (W28). The workbench owns the pane: it routes the workspace's remotes through every provider's
+/// <see cref="Remotes"/> (the host's H24 recognition decides which provider owns which remote), offers a choice when several remotes are served,
+/// says so plainly when none is, and shows the chosen provider's <see cref="Create"/> content.
+/// </summary>
+/// <param name="Remotes">The remotes of a workspace this provider serves; called off the UI thread and canceled when the workspace changes.</param>
+/// <param name="Create">Makes the pane content for a workspace id and a remote name; called on the UI thread, reads in-memory state only.</param>
+public sealed record RepoHostForge(
+    [property: PluginCrossing(PluginCrossing.Live)] Func<string, CancellationToken, ValueTask<IReadOnlyList<RepoHostForgeRemote>>> Remotes,
+    Func<string, string, Control> Create)
+{
+    /// <summary>Points the content at another workspace or remote; false asks for a new control.</summary>
+    [PluginCrossing(PluginCrossing.Live, IsolatedShape = "called with the control the factory returned; the plugin process passes its own control")]
+    public Func<Control, string, string, bool>? Retarget { get; init; }
 }

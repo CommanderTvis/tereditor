@@ -6,25 +6,26 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>
 /// Wraps a tab's scroll area with a pinned line of fixed height above it, so the text never moves the content. It says
-/// "Updating…" while the host refreshes a saved answer, and "Showing saved data from …" with Retry when gh could not be reached.
+/// "Updating…" while the host refreshes a saved answer, and "Showing saved data from …" with Retry when the forge could not be reached.
 /// </summary>
-internal sealed class GitHubFreshness : Grid
+internal sealed class ForgeFreshness : Grid
 {
     private readonly TextBlock text = Ui.Text("", Ui.Muted, 12);
     private readonly Button retryButton;
     private readonly Action refresh;
     private readonly string key;
-    private readonly Button web = GitHubWebLink.Create("");
+    private readonly Button web;
 
-    public GitHubFreshness(Control content, Action refresh, string key = "")
+    public ForgeFreshness(Control content, Action refresh, string key = "", ForgeSite? site = null)
     {
+        web = ForgeWebLink.Create(site, "");
         this.refresh = refresh;
         this.key = key;
-        Name = "GitHubFreshness";
+        Name = "ForgeFreshness";
         RowDefinitions = new("Auto,*");
         text.VerticalAlignment = VerticalAlignment.Center;
         text.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
@@ -55,8 +56,8 @@ internal sealed class GitHubFreshness : Grid
         else Show($"Showing saved data from {Ago(note.FetchedAt)}. {note.Reason}".TrimEnd(), true);
     }
 
-    /// <summary>The github.com page of what this tab shows; empty hides the Open in browser button.</summary>
-    public string Url { get => (string)(web.Tag ?? ""); set { GitHubWebLink.Set(web, value); GitHubWebLink.Remember(key, value); } }
+    /// <summary>The forge's page of what this tab shows; empty hides the Open in browser button.</summary>
+    public string Url { get => (string)(web.Tag ?? ""); set { ForgeWebLink.Set(web, value); ForgeWebLink.Remember(key, value); } }
 
     internal string Line => text.Text ?? "";
 

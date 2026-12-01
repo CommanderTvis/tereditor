@@ -13,40 +13,43 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>
-/// The Actions tab, laid out like GitHub's: a workflow sidebar with its own scroll, then a pinned header (title, subtitle, search) and
+/// The CI runs tab, laid out like a forge's own runs page: a sidebar of run groups with its own scroll (only for a forge that has groups), then a pinned header (title, subtitle, search) and
 /// table header (count, auto-refresh, filters) above a virtualized run list. The list holds light <see cref="ForgeRun"/> records
 /// only; a row exists as controls while it is in view. The host pages the data: the next page loads when the list scrolls near its end.
 /// A poll reads page one and changes only the rows whose run changed.
 /// </summary>
-internal sealed class GitHubActionsTab : Border
+internal sealed class ForgeRunsTab : Border
 {
     internal const int PageSize = 30;
     internal const int MaxRuns = 500;
-    private static readonly string[] Qualifiers = ["branch", "event", "actor", "status", "created", "head_sha"];
 
     private sealed record Footer(string Text);
 
     private readonly IPluginUIContext? context;
+    private readonly ForgeSite site;
     private readonly string workspace;
+    private IReadOnlyList<ForgeLink> links = [];
+    private string newGroupUrl = "";
+    private readonly Button newGroup;
     private readonly Func<ForgeViewParams, CancellationToken, Task<ForgeView>> loadView;
     private readonly Func<DateTimeOffset> now;
     private readonly TimeZoneInfo zone;
     private readonly ObservableCollection<object> items = [];
     private readonly Dictionary<string, string> filters = [];
     private readonly DispatcherTimer poll = new();
-    private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Name = "GitHubRunScroll" };
-    private readonly StackPanel sidebarItems = new() { Name = "GitHubWorkflows", Margin = new Thickness(8) };
-    private readonly Border sidebar = new() { Name = "GitHubSidebar", Width = 240, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0) };
+    private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Name = "ForgeRunScroll" };
+    private readonly StackPanel sidebarItems = new() { Name = "ForgeGroups", Margin = new Thickness(8) };
+    private readonly Border sidebar = new() { Name = "ForgeSidebar", Width = 240, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0) };
     private readonly Border collapsed = new() { IsVisible = false, Width = 40, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0) };
-    private readonly TextBlock title = Ui.SelectableText("All workflows", Ui.TextBrush, 24);
-    private readonly TextBlock subtitle = Ui.Text("Showing runs from all workflows", Ui.Muted, 13);
+    private readonly TextBlock title;
+    private readonly TextBlock subtitle = Ui.Text("", Ui.Muted, 13);
     private readonly TextBlock count = Ui.Text("", Ui.TextBrush, 13);
-    private readonly Button refreshButton = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Name = "GitHubAutoRefresh" };
-    private readonly StackPanel chips = new() { Orientation = Orientation.Horizontal, Name = "GitHubRunFilters" };
-    private readonly TextBox search = new() { Name = "GitHubRunSearch", PlaceholderText = "Search runs" };
+    private readonly Button refreshButton = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Name = "ForgeAutoRefresh" };
+    private readonly StackPanel chips = new() { Orientation = Orientation.Horizontal, Name = "ForgeRunFilters" };
+    private readonly TextBox search = new() { Name = "ForgeRunSearch", PlaceholderText = "Search runs" };
     private readonly TextBlock centre = Ui.Text("Loading…", Ui.Muted, 14);
     private readonly ScrollViewer sidebarScroll;
     private IReadOnlyList<ForgeRunGroup> workflows = [];
@@ -60,40 +63,45 @@ internal sealed class GitHubActionsTab : Border
     private string? revision;
     private int generation;
     private CancellationTokenSource? lifetime;
-    private readonly GitHubFreshness freshness;
+    private readonly ForgeFreshness freshness;
 
-    public GitHubActionsTab(IPluginUIContext? context, string workspace, Func<ForgeViewParams, CancellationToken, Task<ForgeView>>? loadView = null,
+    public ForgeRunsTab(IPluginUIContext? context, ForgeSite site, string workspace, Func<ForgeViewParams, CancellationToken, Task<ForgeView>>? loadView = null,
         Func<DateTimeOffset>? now = null, TimeZoneInfo? zone = null)
     {
         this.context = context;
+        this.site = site;
+        title = Ui.SelectableText(site.Forge.Words.AllRuns, Ui.TextBrush, 24);
+        if (site.Forge.Capabilities.RunGroups) subtitle.Text = "Showing runs from all " + site.Forge.Words.RunGroup + "s";
         this.workspace = workspace;
-        AvatarSource = GitHubAvatars.Source(context);
+        AvatarSource = ForgeAvatars.Source(context);
         this.now = now ?? (() => DateTimeOffset.UtcNow);
         this.zone = zone ?? TimeZoneInfo.Local;
         this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<ForgeView>(new InvalidOperationException("No host.")) : context.RequestAsync(ForgeMethods.View, request, token).AsTask());
-        Name = "GitHubActionsTab";
-        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "GitHubActionsTitle";
-        centre.HorizontalAlignment = HorizontalAlignment.Center; centre.VerticalAlignment = VerticalAlignment.Center; centre.Name = "GitHubRunsCentre";
-        sidebarScroll = new ScrollViewer { Content = sidebarItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Name = "GitHubSidebarScroll" };
+        Name = "ForgeRunsTab";
+        title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "ForgeRunsTitle";
+        centre.HorizontalAlignment = HorizontalAlignment.Center; centre.VerticalAlignment = VerticalAlignment.Center; centre.Name = "ForgeRunsCentre";
+        sidebarScroll = new ScrollViewer { Content = sidebarItems, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Name = "ForgeSidebarScroll" };
         BuildSidebar();
 
-        var newWorkflow = Ui.Button("New workflow", () => GitHubRuns.Open(repoUrl + "/actions/new"));
+        newGroup = Ui.Button("New " + site.Forge.Words.RunGroup, () => site.Open(newGroupUrl));
+        newGroup.Name = "ForgeNewGroup";
+        newGroup.IsVisible = site.Forge.Capabilities.RunGroups;
         var titleRow = new Grid { ColumnDefinitions = new("*,Auto") };
-        titleRow.Children.Add(title); Grid.SetColumn(newWorkflow, 1); titleRow.Children.Add(newWorkflow);
-        search.InnerRightContent = Ui.IconButton(GitHubIcons.Search, "Search runs", ApplySearch);
+        titleRow.Children.Add(title); Grid.SetColumn(newGroup, 1); titleRow.Children.Add(newGroup);
+        search.InnerRightContent = Ui.IconButton(ForgeIcons.Search, "Search runs", ApplySearch);
         search.KeyDown += (_, e) => { if (e.Key == Key.Enter) ApplySearch(); };
         var header = new StackPanel { Spacing = 8, Margin = new Thickness(24, 16, 24, 12), Children = { titleRow, subtitle, search } };
 
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         left.Children.Add(count);
         left.Children.Add(refreshButton);
-        var tableHead = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(12, 8), Background = Ui.Header, Name = "GitHubRunTableHeader" };
+        var tableHead = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(12, 8), Background = Ui.Header, Name = "ForgeRunTableHeader" };
         tableHead.Children.Add(left); Grid.SetColumn(chips, 1); tableHead.Children.Add(chips);
         var headBorder = new Border { Background = Ui.Header, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = tableHead };
 
         var list = new ItemsControl
         {
-            Name = "GitHubRuns",
+            Name = "ForgeRuns",
             ItemsSource = items,
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
             ItemTemplate = new FuncDataTemplate<object>((item, _) => item switch { ForgeRun run => RunRow(run), Footer footer => FooterRow(footer), _ => null })
@@ -105,12 +113,12 @@ internal sealed class GitHubActionsTab : Border
         table.Children.Add(headBorder); Grid.SetRow(listArea, 1); table.Children.Add(listArea);
         var frame = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Margin = new Thickness(24, 0, 24, 16), Child = table };
 
-        var main = new Grid { RowDefinitions = new("Auto,*"), Name = "GitHubActionsMain" };
+        var main = new Grid { RowDefinitions = new("Auto,*"), Name = "ForgeRunsMain" };
         main.Children.Add(header); Grid.SetRow(frame, 1); main.Children.Add(frame);
         var root = new Grid { ColumnDefinitions = new("Auto,*") };
-        var side = new Grid { Children = { sidebar, collapsed } };
+        var side = new Grid { Children = { sidebar, collapsed }, IsVisible = site.Forge.Capabilities.RunGroups };
         root.Children.Add(side); Grid.SetColumn(main, 1); root.Children.Add(main);
-        freshness = new(root, () => { if (!busy) _ = PollAsync(); }, GitHubWebLink.Key(workspace, "runs"));
+        freshness = new(root, () => { if (!busy) _ = PollAsync(); }, ForgeWebLink.Key(site, workspace, ForgeMethods.Runs), site);
         Child = freshness;
         UpdateRefreshButton();
 
@@ -157,7 +165,7 @@ internal sealed class GitHubActionsTab : Border
     // Loading
 
     private ForgeViewParams Request(int page, string? known) =>
-        new(workspace, "runs", "", [.. filters.Select(f => new ForgeFilterValue(f.Key, f.Value))], PageSize, known) { Page = page };
+        new(workspace, ForgeMethods.Runs, "", [.. filters.Select(f => new ForgeFilterValue(f.Key, f.Value))], PageSize, known) { Page = page, Remote = site.Remote };
 
     /// <summary>Starts again from page one: after a filter, a workflow or a search changes.</summary>
     internal async Task ReloadAsync()
@@ -179,7 +187,7 @@ internal sealed class GitHubActionsTab : Border
         hasMore = view.HasMore;
         SetFooter();
         centre.IsVisible = items.Count == 0;
-        centre.Text = "No workflow runs matched your search.";
+        centre.Text = "No " + site.Forge.Words.RunNoun + " matched your search.";
         Dispatcher.UIThread.Post(MaybeMore, DispatcherPriority.Loaded);
     }
 
@@ -255,7 +263,9 @@ internal sealed class GitHubActionsTab : Border
     {
         total = view.Total;
         repoUrl = view.RepoUrl.Length > 0 ? view.RepoUrl : repoUrl;
-        freshness.Url = repoUrl.Length > 0 ? repoUrl + "/actions" : "";
+        freshness.Url = repoUrl.Length > 0 ? site.Forge.PageUrl(RepoName(repoUrl), ForgeMethods.Runs) : "";
+        if (view.Links.Count > 0 && !view.Links.SequenceEqual(links)) { links = view.Links; BuildSidebar(); }
+        if (view.NewGroupUrl.Length > 0) newGroupUrl = view.NewGroupUrl;
         title.Text = view.Title;
         subtitle.Text = view.Subtitle;
         count.Text = view.Summary;
@@ -295,15 +305,15 @@ internal sealed class GitHubActionsTab : Border
         _ = ReloadAsync();
     }
 
-    /// <summary>The runs API takes branch, event, actor, status, created and head_sha only; other words match the title, workflow, branch and actor of each page.</summary>
-    internal static (Dictionary<string, string> Qualifiers, string Text) ParseSearch(string text)
+    /// <summary>Splits a runs search into the forge's qualifiers (<see cref="ForgeDefinition.RunQualifiers"/>) and free text the forge matches itself.</summary>
+    internal static (Dictionary<string, string> Qualifiers, string Text) ParseSearch(string text, IReadOnlyList<string> qualifiers)
     {
         var found = new Dictionary<string, string>();
         var free = new List<string>();
         foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var colon = token.IndexOf(':');
-            if (colon > 0 && colon < token.Length - 1 && Qualifiers.Contains(token[..colon].ToLowerInvariant())) found[token[..colon].ToLowerInvariant()] = token[(colon + 1)..];
+            if (colon > 0 && colon < token.Length - 1 && qualifiers.Contains(token[..colon].ToLowerInvariant())) found[token[..colon].ToLowerInvariant()] = token[(colon + 1)..];
             else free.Add(token);
         }
         return (found, string.Join(' ', free));
@@ -311,25 +321,25 @@ internal sealed class GitHubActionsTab : Border
 
     internal void ApplySearch(string text)
     {
-        var (found, free) = ParseSearch(text);
-        foreach (var key in Qualifiers) filters.Remove(key);
-        filters.Remove("q");
+        var (found, free) = ParseSearch(text, site.Forge.RunQualifiers);
+        foreach (var key in site.Forge.RunQualifiers) filters.Remove(key);
+        filters.Remove(ForgeMethods.SearchFilter);
         foreach (var (key, value) in found) filters[key] = value;
-        if (free.Length > 0) filters["q"] = free;
+        if (free.Length > 0) filters[ForgeMethods.SearchFilter] = free;
         _ = ReloadAsync();
     }
 
     private void ApplySearch() => ApplySearch(search.Text ?? "");
 
     private void SyncSearch() =>
-        search.Text = string.Join(' ', Qualifiers.Where(filters.ContainsKey).Select(key => key + ":" + filters[key]).Concat(filters.TryGetValue("q", out var q) ? [q] : []));
+        search.Text = string.Join(' ', site.Forge.RunQualifiers.Where(filters.ContainsKey).Select(key => key + ":" + filters[key]).Concat(filters.TryGetValue(ForgeMethods.SearchFilter, out var q) ? [q] : []));
 
     private Control Dropdown(ForgeFilter filter)
     {
-        var value = filter.Key == "group" ? filter.Value : filters.GetValueOrDefault(filter.Key, "");
+        var value = filter.Key == ForgeMethods.GroupFilter ? filter.Value : filters.GetValueOrDefault(filter.Key, "");
         var button = new Button
         {
-            Name = "GitHubChip" + filter.Label,
+            Name = "ForgeChip" + filter.Label,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(8, 4),
@@ -341,7 +351,7 @@ internal sealed class GitHubActionsTab : Border
         {
             var item = Ui.Menu(option, () => Choose(filter.Key, option));
             // A chosen actor that no run on the page names still gets a circle, so the entries stay in line.
-            if (filter.Key == "actor") GitHubAvatars.Show(item, filter.People.FirstOrDefault(p => p.Login == option) ?? new(option, ""), AvatarSource);
+            if (filter.Key == "actor") ForgeAvatars.Show(item, filter.People.FirstOrDefault(p => p.Login == option) ?? new(option, ""), AvatarSource);
             flyout.Items.Add(item);
         }
         button.Flyout = flyout;
@@ -351,33 +361,34 @@ internal sealed class GitHubActionsTab : Border
     // Sidebar
 
     private bool Selected(string id) => id.Length == 0
-        ? !filters.ContainsKey("group")
-        : workflows.FirstOrDefault(w => w.Id == filters.GetValueOrDefault("group", "\0") || w.Name == filters.GetValueOrDefault("group", "\0")) is { } known && known.Id == id;
+        ? !filters.ContainsKey(ForgeMethods.GroupFilter)
+        : workflows.FirstOrDefault(w => w.Id == filters.GetValueOrDefault(ForgeMethods.GroupFilter, "\0") || w.Name == filters.GetValueOrDefault(ForgeMethods.GroupFilter, "\0")) is { } known && known.Id == id;
 
     private void BuildSidebar()
     {
         sidebarItems.Children.Clear();
-        sidebarItems.Children.Add(SideItem("All workflows", "GitHubWorkflowAll", GitHubIcons.PlayCircle, Selected(""), false, () => Choose("group", "")));
+        var words = site.Forge.Words;
+        sidebarItems.Children.Add(SideItem(words.AllRuns, "ForgeGroupAll", ForgeIcons.PlayCircle, Selected(""), false, () => Choose(ForgeMethods.GroupFilter, "")));
         sidebarItems.Children.Add(new Border { Height = 1, Background = Ui.BorderBrush, Margin = new Thickness(0, 8) });
         var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 4) };
-        label.Children.Add(Ui.Icon(GitHubIcons.NodeTree, Ui.Muted, 16)); label.Children.Add(Ui.Text("Workflows", Ui.Muted, 13));
+        label.Children.Add(Ui.Icon(ForgeIcons.NodeTree, Ui.Muted, 16)); label.Children.Add(Ui.Text(char.ToUpperInvariant(words.RunGroup[0]) + words.RunGroup[1..] + "s", Ui.Muted, 13));
         sidebarItems.Children.Add(label);
         foreach (var workflow in workflows)
-            sidebarItems.Children.Add(SideItem(workflow.Name, "GitHubWorkflow" + workflow.Id, null, Selected(workflow.Id), workflow.State != "active", () => Choose("group", workflow.Id)));
+            sidebarItems.Children.Add(SideItem(workflow.Name, "ForgeGroup" + workflow.Id, null, Selected(workflow.Id), workflow.State != "active", () => Choose(ForgeMethods.GroupFilter, workflow.Id)));
 
-        var management = new StackPanel { Name = "GitHubManagementItems", IsVisible = managementOpen };
-        foreach (var (name, path) in new[] { ("Caches", "/actions/caches"), ("Runners", "/actions/runners"), ("Usage metrics", "/actions/metrics/usage") })
-            management.Children.Add(SideItem(name, "GitHubManagement" + name.Replace(" ", ""), null, false, false, () => GitHubRuns.Open(repoUrl + path)));
-        var managementHead = SideItem("Management " + (managementOpen ? "▾" : "▸"), "GitHubManagement", GitHubIcons.Tools, false, false, () => { managementOpen = !managementOpen; BuildSidebar(); });
-        var collapse = Ui.Button("Collapse sidebar", () => SetSidebar(false), GitHubIcons.LayoutLeft);
-        collapse.Name = "GitHubCollapseSidebar"; collapse.Margin = new Thickness(8); collapse.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var management = new StackPanel { Name = "ForgeManagementItems", IsVisible = managementOpen };
+        foreach (var link in links)
+            management.Children.Add(SideItem(link.Label, "ForgeManagement" + link.Label.Replace(" ", ""), null, false, false, () => site.Open(link.Url)));
+        var managementHead = links.Count == 0 ? new Border() : SideItem("Management " + (managementOpen ? "▾" : "▸"), "ForgeManagement", ForgeIcons.Tools, false, false, () => { managementOpen = !managementOpen; BuildSidebar(); });
+        var collapse = Ui.Button("Collapse sidebar", () => SetSidebar(false), ForgeIcons.LayoutLeft);
+        collapse.Name = "ForgeCollapseSidebar"; collapse.Margin = new Thickness(8); collapse.HorizontalAlignment = HorizontalAlignment.Stretch;
         var bottom = new StackPanel { Margin = new Thickness(8, 0), Children = { new Border { Height = 1, Background = Ui.BorderBrush }, managementHead, management, collapse } };
         if (sidebar.Child is Grid old) old.Children.Clear();
         var grid = new Grid { RowDefinitions = new("*,Auto") };
         grid.Children.Add(sidebarScroll);
         Grid.SetRow(bottom, 1); grid.Children.Add(bottom);
         sidebar.Child = grid;
-        collapsed.Child = new Border { Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Top, Child = Ui.IconButton(GitHubIcons.LayoutLeft, "Expand sidebar", () => SetSidebar(true)) };
+        collapsed.Child = new Border { Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Top, Child = Ui.IconButton(ForgeIcons.LayoutLeft, "Expand sidebar", () => SetSidebar(true)) };
     }
 
     internal void SetSidebar(bool open) { sidebar.IsVisible = open; collapsed.IsVisible = !open; }
@@ -404,18 +415,18 @@ internal sealed class GitHubActionsTab : Border
     {
         var text = Ui.Text(footer.Text, Ui.Muted, 13);
         text.HorizontalAlignment = HorizontalAlignment.Center;
-        return new Border { Name = "GitHubRunsFooter", Padding = new Thickness(12), Child = text };
+        return new Border { Name = "ForgeRunsFooter", Padding = new Thickness(12), Child = text };
     }
 
     private Control RunRow(ForgeRun run)
     {
-        var grid = new Grid { ColumnDefinitions = new("Auto,*,160,200,Auto"), Margin = new Thickness(16, 12), Name = "GitHubRunGrid" };
-        var icon = Ui.Icon(GitHubRuns.Glyph(run.State), GitHubRuns.Tone(run.State), 16);
+        var grid = new Grid { ColumnDefinitions = new("Auto,*,160,200,Auto"), Margin = new Thickness(16, 12), Name = "ForgeRunGrid" };
+        var icon = Ui.Icon(ForgeRuns.Glyph(run.State), ForgeRuns.Tone(run.State), 16);
         icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 2, 12, 0);
         grid.Children.Add(icon);
 
         var heading = Ui.Text(run.Title.Length > 0 ? run.Title : run.Group, Ui.TextBrush, 16);
-        heading.TextWrapping = TextWrapping.Wrap; heading.MaxLines = 2; heading.TextTrimming = TextTrimming.CharacterEllipsis; heading.Name = "GitHubRunTitle";
+        heading.TextWrapping = TextWrapping.Wrap; heading.MaxLines = 2; heading.TextTrimming = TextTrimming.CharacterEllipsis; heading.Name = "ForgeRunTitle";
         heading.Cursor = new Cursor(StandardCursorType.Hand);
         heading.PointerEntered += (_, _) => { heading.TextDecorations = TextDecorations.Underline; heading.Foreground = Ui.Accent; };
         heading.PointerExited += (_, _) => { heading.TextDecorations = null; heading.Foreground = Ui.TextBrush; };
@@ -430,48 +441,53 @@ internal sealed class GitHubActionsTab : Border
         if (run.Branch.Length > 0)
         {
             var branch = Ui.Text(run.Branch, Ui.TextBrush, 12); branch.FontFamily = Ui.CodeFont;
-            var chip = Ui.Chip(branch); chip.HorizontalAlignment = HorizontalAlignment.Left; chip.VerticalAlignment = VerticalAlignment.Top; chip.MaxWidth = 144; chip.Name = "GitHubRunBranch";
+            var chip = Ui.Chip(branch); chip.HorizontalAlignment = HorizontalAlignment.Left; chip.VerticalAlignment = VerticalAlignment.Top; chip.MaxWidth = 144; chip.Name = "ForgeRunBranch";
             Grid.SetColumn(chip, 2); grid.Children.Add(chip);
         }
 
         var when = new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 0) };
         var started = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        started.Children.Add(Ui.Icon(GitHubIcons.Calendar, Ui.Muted, 16)); started.Children.Add(Ui.Text(GitHubRuns.Started(run.Started, now(), zone), Ui.Muted, 12));
+        started.Children.Add(Ui.Icon(ForgeIcons.Calendar, Ui.Muted, 16)); started.Children.Add(Ui.Text(ForgeRuns.Started(run.Started, now(), zone), Ui.Muted, 12));
         when.Children.Add(started);
         if (run.Duration.Length > 0)
         {
             var took = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            took.Children.Add(Ui.Icon(GitHubIcons.Timer, Ui.Muted, 16)); took.Children.Add(Ui.Text(run.Duration, Ui.Muted, 12));
+            took.Children.Add(Ui.Icon(ForgeIcons.Timer, Ui.Muted, 16)); took.Children.Add(Ui.Text(run.Duration, Ui.Muted, 12));
             when.Children.Add(took);
         }
         Grid.SetColumn(when, 3); grid.Children.Add(when);
 
-        var file = run.GroupPath.Split('@')[0];
-        if (file.Length > 0 && !file.StartsWith("dynamic/", StringComparison.Ordinal) && repoUrl.Length > 0)
+        if (run.FileUrl.Length > 0 && site.Allows(run.FileUrl))
         {
-            var more = new Button { Name = "GitHubRunMore", Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4), Content = Ui.Icon(GitHubIcons.MoreHorizontal, Ui.Muted, 16), VerticalAlignment = VerticalAlignment.Top };
+            var more = new Button { Name = "ForgeRunMore", Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4), Content = Ui.Icon(ForgeIcons.MoreHorizontal, Ui.Muted, 16), VerticalAlignment = VerticalAlignment.Top };
             var flyout = new MenuFlyout();
-            flyout.Items.Add(Ui.Menu("View workflow file", () => GitHubRuns.Open(repoUrl + "/blob/HEAD/" + file)));
+            flyout.Items.Add(Ui.Menu("View " + site.Forge.Words.RunGroup + " file", () => site.Open(run.FileUrl)));
             more.Flyout = flyout;
             Grid.SetColumn(more, 4); grid.Children.Add(more);
         }
 
-        var border = new Border { Name = "GitHubRun" + run.Id, Child = grid, Background = Brushes.Transparent, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = new Cursor(StandardCursorType.Hand) };
+        var border = new Border { Name = "ForgeRun" + run.Id, Child = grid, Background = Brushes.Transparent, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Cursor = new Cursor(StandardCursorType.Hand) };
         border.PointerPressed += (_, e) => { if (e.GetCurrentPoint(border).Properties.IsLeftButtonPressed) OpenRun(run); };
         return border;
     }
 
+    /// <summary>The owner/name path of a repository's web address.</summary>
+    private static string RepoName(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsolutePath.Trim('/') : "";
+
     private void Trigger(Panel meta, ForgeRun run)
     {
         void Plain(string text) => meta.Children.Add(Ui.Text(text, Ui.Muted, 12));
-        TextBlock Person() => GitHubRuns.Link(run.Actor, () => GitHubRuns.Open("https://github.com/" + run.Actor));
-        switch (run.Event)
+        Control Person() => run.ActorUrl.Length > 0 ? ForgeRuns.Link(run.Actor, () => site.Open(run.ActorUrl)) : Ui.Text(run.Actor, Ui.Muted, 12);
+        var change = site.Forge.Words.Change;
+        switch (run.Trigger)
         {
             case "schedule": Plain("Scheduled"); break;
-            case "workflow_dispatch": Plain("Manually run by "); meta.Children.Add(Person()); break;
+            case "manual": Plain("Manually run by "); meta.Children.Add(Person()); break;
             case "push" when run.Sha.Length >= 7:
-                Plain("Commit "); meta.Children.Add(GitHubRuns.Link(run.Sha[..7], () => GitHubRuns.Open(repoUrl + "/commit/" + run.Sha))); Plain(" pushed by "); meta.Children.Add(Person()); break;
-            case "pull_request" or "pull_request_target": Plain("Pull request by "); meta.Children.Add(Person()); break;
+                Plain("Commit ");
+                meta.Children.Add(run.CommitUrl.Length > 0 ? ForgeRuns.Link(run.Sha[..7], () => site.Open(run.CommitUrl)) : Ui.Text(run.Sha[..7], Ui.Muted, 12));
+                Plain(" pushed by "); meta.Children.Add(Person()); break;
+            case "change": Plain(char.ToUpperInvariant(change[0]) + change[1..] + " by "); meta.Children.Add(Person()); break;
             default: Plain(run.Event.Replace('_', ' ') + " by "); meta.Children.Add(Person()); break;
         }
     }
@@ -485,7 +501,7 @@ internal sealed class GitHubActionsTab : Border
 
     private async Task OpenAsync(ForgeRun run)
     {
-        try { await context!.OpenDocumentAsync(workspace, GitHubContract.Scheme, "run:" + run.Id, "Run " + run.Title); }
-        catch (Exception error) when (error is not OperationCanceledException) { context!.Notify(PluginNotificationKind.Error, "Couldn't open GitHub", error.Message); }
+        try { await context!.OpenDocumentAsync(workspace, site.Forge.Scheme, site.DocumentId("run:" + run.Id), "Run " + run.Title); }
+        catch (Exception error) when (error is not OperationCanceledException) { context!.Notify(PluginNotificationKind.Error, "Couldn't open " + site.Forge.Words.Forge, error.Message); }
     }
 }

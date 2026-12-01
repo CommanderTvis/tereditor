@@ -46,27 +46,27 @@ internal static partial class GitHubBrowserChecks
     {
         static void Has(Control tab, string url, string what, string id)
         {
-            Require(GitHubWebLink.Known("w", id) == url, $"{what} tells its tab menu the same address {url}, got {GitHubWebLink.Known("w", id)}");
-            var open = Named(tab, GitHubWebLink.ButtonName) as Button;
+            Require(ForgeWebLink.Known("github", "w", id) == url, $"{what} tells its tab menu the same address {url}, got {ForgeWebLink.Known("github", "w", id)}");
+            var open = Named(tab, ForgeWebLink.ButtonName) as Button;
             Require(open is { IsVisible: true } && (string?)open.Tag == url && ToolTip.GetTip(open) is string { Length: > 0 } && AutomationProperties.GetName(open) == "Open in browser", $"{what} offers Open in browser to {url}, got {open?.Tag} (visible {open?.IsVisible})");
         }
         var timeline = new List<ForgeEvent> { new("comment", "bob", "2026-11-01T11:00:00Z", "Text", "") };
-        foreach (var (kind, path) in new[] { (GitHubTab.Issues, "issues"), (GitHubTab.Pulls, "pull") })
+        foreach (var (kind, path) in new[] { (ForgeListTab.Issues, "issues"), (ForgeListTab.Pulls, "pull") })
         {
-            var tab = new GitHubTab(null!, "w", kind);
+            var tab = new ForgeListTab(null!, GitHubUI.Site, "w", kind);
             tab.RenderDetail(new(false, "r", "o/r", kind, 7, "T", "open", false, "ann", "2026-11-01T10:00:00Z", $"https://github.com/o/r/{path}/7", "Body", [], [], null, timeline, false, null));
             Has(tab, $"https://github.com/o/r/{path}/7", "A " + kind + " conversation", kind);
             tab.RenderList(new(false, "r", "o/r", [], 0, 0, false));
-            Has(tab, "https://github.com/o/r/" + (kind == GitHubTab.Pulls ? "pulls" : "issues"), "The " + kind + " list", kind);
+            Has(tab, "https://github.com/o/r/" + (kind == ForgeListTab.Pulls ? "pulls" : "issues"), "The " + kind + " list", kind);
         }
         var rows = new List<ForgeRow> { new("1", "Row", "open", "meta", [], "right", "https://github.com/o/r/discussions/1") };
         foreach (var (id, path) in new[] { ("discussions", "discussions"), ("releases", "releases"), ("deployments", "deployments"), ("packages", "packages"), ("discussion:4", "discussions/4") })
         {
-            var tab = new GitHubViewTab(null!, "w", id);
+            var tab = new ForgeViewTab(null!, GitHubUI.Site, "w", id);
             tab.Render(new(false, "r", "Title", "Sub", "none", rows, [], [], false, "https://github.com/o/r/"));
             Has(tab, "https://github.com/o/r/" + path, "The " + id + " view", id);
         }
-        var contributors = new GitHubContributorsTab(null, "w", (_, _) => Task.FromResult(new GitHubContributors(true, "", "", false, [], [])));
+        var contributors = new GitHubContributorsTab(null, GitHubUI.Site, "w", (_, _) => Task.FromResult(new GitHubContributors(true, "", "", false, [], [])));
         contributors.Show(new GitHubContributors(false, "r", "main", false, [1_700_000_000L], [new("ann", "", "https://github.com/ann", [1], [1], [1])]) { RepoUrl = "https://github.com/o/r" });
         var window = Show(contributors);
         Has(contributors, "https://github.com/o/r/graphs/contributors", "The contributors page", "contributors");
@@ -79,11 +79,11 @@ internal static partial class GitHubBrowserChecks
     {
         var context = DispatchProxy.Create<IPluginUIContext, GitHubFakeContext>();
         var fake = (GitHubFakeContext)(object)context;
-        fake.Detail = new(false, "rev1", "o/r", GitHubTab.Issues, 7, "Add b", "open", false, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/issues/7", "Body", [], ["bob"], null,
+        fake.Detail = new(false, "rev1", "o/r", ForgeListTab.Issues, 7, "Add b", "open", false, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/issues/7", "Body", [], ["bob"], null,
             [new("comment", "bob", "2026-11-01T11:00:00Z", "Text", "", "", [])], false, null);
-        var tab = new GitHubTab(context, "w", "issue:7");
+        var tab = new ForgeListTab(context, GitHubUI.Site, "w", "issue:7");
         var window = Show(tab);
-        Control? Conversation() => Named(tab, "GitHubConversation");
+        Control? Conversation() => Named(tab, "ForgeConversation");
         static void Pump(Func<bool> done)
         {
             for (var i = 0; i < 500 && !done(); i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
@@ -91,7 +91,7 @@ internal static partial class GitHubBrowserChecks
         Pump(() => Conversation() is not null);
         Require(Conversation() is not null, "The issue tab loads its conversation");
         var first = Conversation()!;
-        var composer = Named(tab, "GitHubComposer");
+        var composer = Named(tab, "ForgeComposer");
         var scroll = tab.GetLogicalDescendants().OfType<ScrollViewer>().First();
         var changes = 0;
         scroll.PropertyChanged += (_, e) => { if (e.Property == ContentControl.ContentProperty) changes++; };
@@ -104,7 +104,7 @@ internal static partial class GitHubBrowserChecks
             Pump(() => Volatile.Read(ref fake.Requests) > before);
             Thread.Sleep(50); Frame(window);
             Require(Volatile.Read(ref fake.Requests) > before, "Showing the tab again asks whether anything changed, round " + round);
-            Require(ReferenceEquals(Conversation(), first) && ReferenceEquals(Named(tab, "GitHubComposer"), composer), "Showing the tab again keeps the same conversation and comment box, round " + round);
+            Require(ReferenceEquals(Conversation(), first) && ReferenceEquals(Named(tab, "ForgeComposer"), composer), "Showing the tab again keeps the same conversation and comment box, round " + round);
             Require(changes == 0, "Showing the tab again never replaces or clears its content, round " + round);
         }
         window.Close();

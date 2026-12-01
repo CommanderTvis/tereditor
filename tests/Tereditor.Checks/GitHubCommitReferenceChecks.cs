@@ -87,29 +87,29 @@ internal static partial class GitHubBrowserChecks
         var context = DispatchProxy.Create<IPluginUIContext, CommitContext>();
         var inApp = ((CommitContext)(object)context).Opened;
         var web = new List<string>();
-        var tab = new GitHubTab(context, "w", GitHubTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null), OpenWeb = url => { lock (web) web.Add(url); } };
-        var detail = ReferencingDetail(GitHubTab.Issues);
+        var tab = new ForgeListTab(context, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null), OpenWeb = url => { lock (web) web.Add(url); } };
+        var detail = ReferencingDetail(ForgeListTab.Issues);
         tab.RenderDetail(detail);
         var window = Show(Scroller(tab), 900, 700);
 
-        List<Control> Groups() => [.. window.GetLogicalDescendants().OfType<Control>().Where(c => c.Name == "GitHubCommitGroup")];
+        List<Control> Groups() => [.. window.GetLogicalDescendants().OfType<Control>().Where(c => c.Name == "ForgeCommitGroup")];
         static List<Control> All(Control root, string name) => [.. root.GetLogicalDescendants().OfType<Control>().Where(c => c.Name == name)];
-        static string Header(Control group) => string.Concat(((TextBlock)All(group, "GitHubCommitPhrase")[0]).Inlines!.OfType<Run>().Select(r => r.Text));
+        static string Header(Control group) => string.Concat(((TextBlock)All(group, "ForgeCommitPhrase")[0]).Inlines!.OfType<Run>().Select(r => r.Text));
         Rect In(Control control) => new(control.TranslatePoint(new Point(0, 0), window)!.Value, control.Bounds.Size);
 
         var groups = Groups();
         Require(groups.Count == 3, "One entry per run of one person's references, split by another person and by a comment: " + groups.Count);
-        var ago = GitHubTab.Ago("2026-11-01T11:00:00Z");
+        var ago = ForgeListTab.Ago("2026-11-01T11:00:00Z");
         Require(ago.Length > 0 && Header(groups[0]) == "ann added 4 commits that reference this issue " + ago, "Several commits share one header with a time: " + Header(groups[0]));
         Require(Header(groups[1]) == "bob added a commit that references this issue " + ago, "One commit has the singular header: " + Header(groups[1]));
         Require(Header(groups[2]).StartsWith("bob added 2 commits", StringComparison.Ordinal), "The comment between ends the entry before it");
-        Require(All(groups[0], "GitHubAvatarann").Count == 1, "The header shows the actor's avatar");
+        Require(All(groups[0], "ForgeAvatarann").Count == 1, "The header shows the actor's avatar");
 
         var first = groups[0];
-        var subjects = All(first, "GitHubCommitLink").Cast<TextBlock>().ToList();
-        var hashes = All(first, "GitHubCommitHash").Cast<TextBlock>().ToList();
-        var pills = All(first, "GitHubCommitSignature").Cast<Border>().ToList();
-        var buttons = All(first, "GitHubCommitMore").Cast<Button>().ToList();
+        var subjects = All(first, "ForgeCommitLink").Cast<TextBlock>().ToList();
+        var hashes = All(first, "ForgeCommitHash").Cast<TextBlock>().ToList();
+        var pills = All(first, "ForgeCommitSignature").Cast<Border>().ToList();
+        var buttons = All(first, "ForgeCommitMore").Cast<Button>().ToList();
         Require(subjects.Count == 4 && hashes.Count == 4 && subjects.All(s => s.FontFamily == Ui.CodeFont) && (string?)subjects[0].Tag == "https://github.com/o/r/commit/" + CommitSha(1), "Each commit has a monospace subject and id that link to it");
         Require(pills.Select(p => ((TextBlock)p.Child!).Text).SequenceEqual(["Verified", "Verified", "Unverified"]), "A pill shows only where GitHub gave a verdict");
         Require(ReferenceEquals(pills[0].BorderBrush, Ui.Success) && ReferenceEquals(((TextBlock)pills[0].Child!).Foreground, Ui.Success) && ReferenceEquals(pills[2].BorderBrush, Ui.Warning), "Verified is outlined in the success color, Unverified in the warning color");
@@ -119,7 +119,7 @@ internal static partial class GitHubBrowserChecks
         Require(Math.Abs(In(buttons[0]).X - In(subjects[0]).Right - 8) <= 1, "The button follows a short subject at once");
         Require(In(subjects[1]).Y > In(subjects[0]).Y && In(subjects[1]).Y - In(subjects[0]).Y <= 30, "Rows are compact");
 
-        var bodies = All(first, "GitHubCommitBody");
+        var bodies = All(first, "ForgeCommitBody");
         Require(bodies.Count == 3 && bodies.All(b => !b.IsVisible), "Bodies start hidden");
         buttons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Frame(window);
@@ -127,37 +127,37 @@ internal static partial class GitHubBrowserChecks
         tab.RenderDetail(detail);
         Frame(window);
         first = Groups()[0];
-        Require(All(first, "GitHubCommitBody")[0].IsVisible, "An open body stays open when the conversation redraws");
-        ((Button)All(first, "GitHubCommitMore")[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Require(!All(first, "GitHubCommitBody")[0].IsVisible, "The button hides it again");
+        Require(All(first, "ForgeCommitBody")[0].IsVisible, "An open body stays open when the conversation redraws");
+        ((Button)All(first, "ForgeCommitMore")[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Require(!All(first, "ForgeCommitBody")[0].IsVisible, "The button hides it again");
 
         var pointer = new Avalonia.Input.Pointer(Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, true);
         void Click(Control target, RawInputModifiers button, PointerUpdateKind update) => target.RaiseEvent(new PointerPressedEventArgs(target, pointer, window, new Point(1, 1), 1,
             new PointerPointProperties(button, update), KeyModifiers.None));
         void Until(Func<bool> done, string message) => Require(SpinWait.SpinUntil(() => { Dispatcher.UIThread.RunJobs(); return done(); }, TimeSpan.FromSeconds(10)), message);
         int Seen(List<string> list) { lock (list) return list.Count; }
-        Click(All(first, "GitHubCommitLink")[0], RawInputModifiers.RightMouseButton, PointerUpdateKind.RightButtonPressed);
-        Click(All(first, "GitHubCommitLink")[0], RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        Click(All(first, "ForgeCommitLink")[0], RawInputModifiers.RightMouseButton, PointerUpdateKind.RightButtonPressed);
+        Click(All(first, "ForgeCommitLink")[0], RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
         Until(() => Seen(inApp) == 1, "The subject of a commit the clone holds opens its changes in the app");
-        Click(All(first, "GitHubCommitHash")[1], RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        Click(All(first, "ForgeCommitHash")[1], RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
         Until(() => Seen(web) == 1, "The id of a commit the clone lacks opens its github.com page");
         Require(inApp.SequenceEqual(["w " + CommitSha(1)]) && web.SequenceEqual(["https://github.com/o/r/commit/" + CommitSha(2)]), "Each left click opens its own commit once: " + string.Join('|', inApp) + " " + string.Join('|', web));
         window.Close();
 
-        var pull = new GitHubTab(context, "w", GitHubTab.Pulls) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
-        pull.RenderDetail(ReferencingDetail(GitHubTab.Pulls));
+        var pull = new ForgeListTab(context, GitHubUI.Site, "w", ForgeListTab.Pulls) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
+        pull.RenderDetail(ReferencingDetail(ForgeListTab.Pulls));
         window = Show(Scroller(pull), 900, 700);
         Require(Header(Groups()[1]).Contains("references this pull request", StringComparison.Ordinal), "A pull request names itself");
         window.Close();
 
-        var narrow = new GitHubTab(context, "w", GitHubTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
+        var narrow = new ForgeListTab(context, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
         narrow.RenderDetail(detail);
         window = Show(Scroller(narrow), 360, 700);
         first = Groups()[0];
-        var subject = (TextBlock)All(first, "GitHubCommitLink")[1];
-        var hash = (TextBlock)All(first, "GitHubCommitHash")[1];
-        var pill = (Border)All(first, "GitHubCommitSignature")[1];
-        var more = All(first, "GitHubCommitMore")[1];
+        var subject = (TextBlock)All(first, "ForgeCommitLink")[1];
+        var hash = (TextBlock)All(first, "ForgeCommitHash")[1];
+        var pill = (Border)All(first, "ForgeCommitSignature")[1];
+        var more = All(first, "ForgeCommitMore")[1];
         static double Natural(TextBlock text)
         {
             var copy = new TextBlock { Text = text.Text, FontFamily = text.FontFamily, FontSize = text.FontSize, FontWeight = text.FontWeight };
@@ -190,12 +190,12 @@ internal static partial class GitHubBrowserChecks
                 Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
                 foreach (var width in new[] { 900, 360 })
                 {
-                    var tab = new GitHubTab(context, "w", GitHubTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
+                    var tab = new ForgeListTab(context, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
                     tab.RenderDetail(detail with { Body = "", Timeline = [.. detail.Timeline.Take(5)] });
                     var window = Show(Scroller(tab), width, 620);
                     window.RequestedThemeVariant = theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
                     window.Background = Ui.Terminal;
-                    ((Button)window.GetLogicalDescendants().OfType<Control>().First(c => c.Name == "GitHubCommitMore")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ((Button)window.GetLogicalDescendants().OfType<Control>().First(c => c.Name == "ForgeCommitMore")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Frame(window);
                     using var frame = window.CaptureRenderedFrame();
                     var path = CheckRoot.Artifact("github-commit-references", $"{theme}-{width}.png");

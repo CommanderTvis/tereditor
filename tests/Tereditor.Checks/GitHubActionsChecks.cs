@@ -22,7 +22,7 @@ internal static partial class GitHubActionsChecks
     private const int Count = 5000;
     private static readonly string[] Workflows = ["5", "6", "7"];
 
-    [GeneratedRegex(@"^GitHubRun\d+$")]
+    [GeneratedRegex(@"^ForgeRun\d+$")]
     private static partial Regex RowName();
 
     private static void Require(bool condition, string message)
@@ -53,7 +53,18 @@ internal static partial class GitHubActionsChecks
 
     private static string Text(Control root) => string.Concat(root.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Inlines is { Count: > 0 } ? string.Concat(t.Inlines.OfType<Run>().Select(r => r.Text)) : t.Text));
 
-    private static ForgeRun Make(int index, string suffix = "")
+    // The links and the shared trigger word come from the host half (GitHubViews), as it fills them for each run.
+    private static ForgeRun Make(int index, string suffix = "") => Linked(Raw(index, suffix));
+
+    private static ForgeRun Linked(ForgeRun run) => run with
+    {
+        Trigger = run.Event switch { "schedule" => "schedule", "workflow_dispatch" => "manual", "push" => "push", "pull_request" or "pull_request_target" => "change", _ => "" },
+        ActorUrl = "https://github.com/" + run.Actor,
+        CommitUrl = run.Sha.Length > 0 ? "https://github.com/o/r/commit/" + run.Sha : "",
+        FileUrl = run.GroupPath.StartsWith("dynamic/", StringComparison.Ordinal) ? "" : "https://github.com/o/r/blob/HEAD/" + run.GroupPath,
+    };
+
+    private static ForgeRun Raw(int index, string suffix)
     {
         var id = (9000 - index).ToString();
         return index switch
@@ -72,11 +83,11 @@ internal static partial class GitHubActionsChecks
         var utc = TimeZoneInfo.Utc;
         var plus = TimeZoneInfo.CreateCustomTimeZone("plus", TimeSpan.FromHours(1), "plus", "plus");
         var clock = DateTimeOffset.Parse("2026-11-18T14:00:00Z");
-        Require(GitHubRuns.Started("2026-11-18T13:33:00Z", clock, plus) == "Today at 2:33 PM", "A run from today reads 'Today at 2:33 PM'");
-        Require(GitHubRuns.Started("2026-11-17T20:42:00Z", clock, plus) == "Nov 17, 9:42 PM GMT+1", "An older run reads the date, the time and the zone offset");
-        var (found, free) = GitHubActionsTab.ParseSearch("branch:main status:failure fix bug nosuch:x");
+        Require(ForgeRuns.Started("2026-11-18T13:33:00Z", clock, plus) == "Today at 2:33 PM", "A run from today reads 'Today at 2:33 PM'");
+        Require(ForgeRuns.Started("2026-11-17T20:42:00Z", clock, plus) == "Nov 17, 9:42 PM GMT+1", "An older run reads the date, the time and the zone offset");
+        var (found, free) = ForgeRunsTab.ParseSearch("branch:main status:failure fix bug nosuch:x", GitHubUI.Definition.RunQualifiers);
         Require(found.Count == 2 && found["branch"] == "main" && found["status"] == "failure" && free == "fix bug nosuch:x", "The search box splits runs qualifiers from free text");
-        Require(GitHubLogView.Plain("\x1b[36;1mmake\x1b[0m done") == "make done" && GitHubLogView.Runs("\x1b[31mred\x1b[0m plain", Ui.TextBrush).ToList() is [{ Text: "red" } red, { Text: " plain" }] && ReferenceEquals(red.Foreground, Ui.Danger),
+        Require(ForgeLogView.Plain("\x1b[36;1mmake\x1b[0m done") == "make done" && ForgeLogView.Runs("\x1b[31mred\x1b[0m plain", Ui.TextBrush).ToList() is [{ Text: "red" } red, { Text: " plain" }] && ReferenceEquals(red.Foreground, Ui.Danger),
             "Color codes become runs in the theme's own colors");
 
         var version = 0;
@@ -96,42 +107,42 @@ internal static partial class GitHubActionsChecks
         }
 
         var baseline = GC.GetAllocatedBytesForCurrentThread();
-        var tab = new GitHubActionsTab(null, "w", Load, () => clock, utc);
+        var tab = new ForgeRunsTab(null, GitHubUI.Site, "w", Load, () => clock, utc);
         var window = new Window { Width = 1100, Height = 700, Content = tab };
         window.Show();
-        Pump(() => tab.RunCount >= GitHubActionsTab.PageSize, "the first page of runs");
+        Pump(() => tab.RunCount >= ForgeRunsTab.PageSize, "the first page of runs");
         Layout(window);
 
         var allocated = GC.GetAllocatedBytesForCurrentThread() - baseline;
         Require(allocated < 256L * 1024 * 1024, "Building the first page allocates under 256 MB on the UI thread (" + allocated / 1024 / 1024 + " MB)");
-        Require(requests[0].Page == 1 && requests[0].Limit == GitHubActionsTab.PageSize, "The first request asks for one page");
-        Require(Named(tab, GitHubWebLink.ButtonName) is Button { IsVisible: true, Tag: "https://github.com/o/r/actions" } open && ToolTip.GetTip(open) is string && AutomationProperties.GetName(open) == "Open in browser", "The Actions list offers Open in browser to https://github.com/o/r/actions");
-        Require(Named(tab, "GitHubWorkflowAll") is { } && Named(tab, "GitHubWorkflow5") is { } && Named(tab, "GitHubWorkflow7") is { }, "The sidebar lists All workflows and every workflow");
-        Require(Named(tab, "GitHubWorkflowAll") is Border { Background: var all } && ReferenceEquals(all, Ui.Selected), "All workflows is selected at first");
+        Require(requests[0].Page == 1 && requests[0].Limit == ForgeRunsTab.PageSize, "The first request asks for one page");
+        Require(Named(tab, ForgeWebLink.ButtonName) is Button { IsVisible: true, Tag: "https://github.com/o/r/actions" } open && ToolTip.GetTip(open) is string && AutomationProperties.GetName(open) == "Open in browser", "The Actions list offers Open in browser to https://github.com/o/r/actions");
+        Require(Named(tab, "ForgeGroupAll") is { } && Named(tab, "ForgeGroup5") is { } && Named(tab, "ForgeGroup7") is { }, "The sidebar lists All workflows and every workflow");
+        Require(Named(tab, "ForgeGroupAll") is Border { Background: var all } && ReferenceEquals(all, Ui.Selected), "All workflows is selected at first");
         Require(Text(tab).Contains("Showing runs from all workflows", StringComparison.Ordinal) && Text(tab).Contains("5,000 workflow runs", StringComparison.Ordinal) && Text(tab).Contains("Auto-refresh: 30s", StringComparison.Ordinal), "The header shows the subtitle, the count and the auto-refresh choice");
-        Require(Named(tab, "GitHubRunSearch") is TextBox { PlaceholderText: "Search runs" }, "The search box says Search runs");
-        Require(Named(tab, "GitHubChipWorkflow") is { } && Named(tab, "GitHubChipActor") is { }, "The table header offers the filter dropdowns");
+        Require(Named(tab, "ForgeRunSearch") is TextBox { PlaceholderText: "Search runs" }, "The search box says Search runs");
+        Require(Named(tab, "ForgeChipWorkflow") is { } && Named(tab, "ForgeChipActor") is { }, "The table header offers the filter dropdowns");
         Require(tab.Polling, "Auto-refresh runs by default");
         tab.SetAutoRefresh(0);
         Require(!tab.Polling, "Auto-refresh off stops the poll");
         tab.SetAutoRefresh(60);
         Require(tab.Polling, "Auto-refresh 60s polls again");
 
-        var running = Named(tab, "GitHubRun9000");
-        var failed = Named(tab, "GitHubRun8999");
-        var longRun = Named(tab, "GitHubRun8998");
+        var running = Named(tab, "ForgeRun9000");
+        var failed = Named(tab, "ForgeRun8999");
+        var longRun = Named(tab, "ForgeRun8998");
         Require(running is not null && failed is not null && longRun is not null, "The running, failed and long runs are in view");
         Require(Text(running!).Contains("Fix the thing", StringComparison.Ordinal) && Text(running!).Contains("CI #400: Commit abcdef1 pushed by ann", StringComparison.Ordinal) && Text(running!).Contains("Today at 1:33 PM", StringComparison.Ordinal), "A running run shows its title, trigger and start");
         Require(Text(failed!).Contains("Nightly #12: Scheduled", StringComparison.Ordinal) && Text(failed!).Contains("1m 4s", StringComparison.Ordinal) && Text(failed!).Contains("Nov 17, 8:42 PM GMT+0", StringComparison.Ordinal), "A failed run shows its schedule, duration and date");
-        Require(Named(failed!, "GitHubRunBranch") is not null && Named(running!, "GitHubRunMore") is not null, "A run row has a branch chip and a menu");
-        var heading = (TextBlock)Named(longRun!, "GitHubRunTitle")!;
+        Require(Named(failed!, "ForgeRunBranch") is not null && Named(running!, "ForgeRunMore") is not null, "A run row has a branch chip and a menu");
+        var heading = (TextBlock)Named(longRun!, "ForgeRunTitle")!;
         Require(heading is { MaxLines: 2, TextWrapping: TextWrapping.Wrap } && heading.Bounds.Height <= heading.FontSize * 1.7 * 2 && heading.Bounds.Height > heading.FontSize * 1.7, "A long title wraps to two lines and ends with an ellipsis");
 
-        var header = Named(tab, "GitHubRunTableHeader")!;
+        var header = Named(tab, "ForgeRunTableHeader")!;
         var top = header.TranslatePoint(new Point(0, 0), tab)!.Value.Y;
-        var title = Named(tab, "GitHubRunSearch")!.TranslatePoint(new Point(0, 0), tab)!.Value.Y;
+        var title = Named(tab, "ForgeRunSearch")!.TranslatePoint(new Point(0, 0), tab)!.Value.Y;
         var guard = 0;
-        while (tab.RunCount < GitHubActionsTab.MaxRuns && guard++ < 60)
+        while (tab.RunCount < ForgeRunsTab.MaxRuns && guard++ < 60)
         {
             var before = tab.RunCount;
             tab.Scroller.ScrollToEnd();
@@ -139,10 +150,10 @@ internal static partial class GitHubActionsChecks
             Pump(() => tab.RunCount > before || guard > 55, "the next page");
             Layout(window);
         }
-        Require(tab.RunCount == GitHubActionsTab.MaxRuns, "Paging stops at the cap of " + GitHubActionsTab.MaxRuns + " runs (got " + tab.RunCount + ")");
-        Require(requests.Max(r => r.Page) == GitHubActionsTab.MaxRuns / GitHubActionsTab.PageSize + 1 || requests.Max(r => r.Page) == GitHubActionsTab.MaxRuns / GitHubActionsTab.PageSize, "Pages are read one at a time as the list is scrolled");
+        Require(tab.RunCount == ForgeRunsTab.MaxRuns, "Paging stops at the cap of " + ForgeRunsTab.MaxRuns + " runs (got " + tab.RunCount + ")");
+        Require(requests.Max(r => r.Page) == ForgeRunsTab.MaxRuns / ForgeRunsTab.PageSize + 1 || requests.Max(r => r.Page) == ForgeRunsTab.MaxRuns / ForgeRunsTab.PageSize, "Pages are read one at a time as the list is scrolled");
         tab.Scroller.ScrollToEnd(); Layout(window);
-        Require(header.TranslatePoint(new Point(0, 0), tab)!.Value.Y == top && Named(tab, "GitHubRunSearch")!.TranslatePoint(new Point(0, 0), tab)!.Value.Y == title, "The header, search and table header stay pinned after scrolling to the end");
+        Require(header.TranslatePoint(new Point(0, 0), tab)!.Value.Y == top && Named(tab, "ForgeRunSearch")!.TranslatePoint(new Point(0, 0), tab)!.Value.Y == title, "The header, search and table header stay pinned after scrolling to the end");
         Require(tab.Items[^1] is not ForgeRun && Text(tab).Contains("Showing the latest 500 runs", StringComparison.Ordinal), "The capped list says to refine the search");
         var live = LiveRows(tab);
         Require(live.Count is > 0 and < 60, "At the end of 500 runs only " + live.Count + " row controls are live (under 60)");
@@ -150,7 +161,7 @@ internal static partial class GitHubActionsChecks
         tab.Scroller.Offset = new Vector(0, (tab.Scroller.Extent.Height - viewport) / 2);
         Layout(window);
         live = LiveRows(tab);
-        var indexes = live.Select(row => tab.Items.ToList().FindIndex(item => item is ForgeRun run && "GitHubRun" + run.Id == row.Name)).ToList();
+        var indexes = live.Select(row => tab.Items.ToList().FindIndex(item => item is ForgeRun run && "ForgeRun" + run.Id == row.Name)).ToList();
         Require(live.Count is > 0 and < 60 && indexes.All(i => i >= 0), "In the middle only " + live.Count + " row controls are live (under 60)");
         Require(Math.Abs(indexes.Average() - tab.RunCount / 2.0) < 60, "The rows in view in the middle are the middle items (mean index " + indexes.Average() + ")");
         Require(live.All(row => Text(row).Contains("Run " + indexes[live.IndexOf(row)], StringComparison.Ordinal) || indexes[live.IndexOf(row)] < 4), "Each live row shows its own item");
@@ -166,11 +177,11 @@ internal static partial class GitHubActionsChecks
         Require(events.Count == 1, "A poll with nothing new changes no row");
 
         tab.Choose("group", "5");
-        Pump(() => requests.Any(r => r.Filters.Any(f => f is { Key: "group", Value: "5" })) && tab.RunCount > 0 && tab.RunCount <= GitHubActionsTab.PageSize, "the filtered list");
+        Pump(() => requests.Any(r => r.Filters.Any(f => f is { Key: "group", Value: "5" })) && tab.RunCount > 0 && tab.RunCount <= ForgeRunsTab.PageSize, "the filtered list");
         Layout(window);
-        Require(Text(tab).Contains("Showing runs from CI", StringComparison.Ordinal) && Named(tab, "GitHubWorkflow5") is Border { Background: var picked } && ReferenceEquals(picked, Ui.Selected), "Choosing a workflow filters the list and selects it in the sidebar");
+        Require(Text(tab).Contains("Showing runs from CI", StringComparison.Ordinal) && Named(tab, "ForgeGroup5") is Border { Background: var picked } && ReferenceEquals(picked, Ui.Selected), "Choosing a workflow filters the list and selects it in the sidebar");
         tab.SetSidebar(false); Layout(window);
-        Require(Named(tab, "GitHubSidebar") is { IsEffectivelyVisible: false }, "Collapse sidebar hides the sidebar");
+        Require(Named(tab, "ForgeSidebar") is { IsEffectivelyVisible: false }, "Collapse sidebar hides the sidebar");
         tab.SetSidebar(true);
         window.Close();
         Console.WriteLine("PASS GitHub Actions tab: sidebar, pinned header, paging, virtualized rows, polls (" + (allocated / 1024 / 1024) + " MB allocated on the UI thread for the first page)");
@@ -206,20 +217,20 @@ internal static partial class GitHubActionsChecks
         var logRequests = new List<string>();
         var clock = DateTimeOffset.Parse("2026-11-01T10:00:20Z");
         var state = "failure";
-        var tab = new GitHubRunTab(null, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)),
+        var tab = new ForgeRunTab(null, GitHubUI.Site, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)),
             (job, token) => { logRequests.Add(job); return Task.FromResult(state == "running" ? new ForgeLog([], 0, "", "This job is still running.", true) : BigLog(100_000)); }, () => clock);
         var window = new Window { Width = 1100, Height = 700, Content = tab };
         window.Show();
         var load = tab.LoadAsync();
         Pump(() => load.IsCompleted, "the run");
         Layout(window);
-        Require(Text(tab).Contains("Fix it #4", StringComparison.Ordinal) && Named(tab, "GitHubJob1") is { } && Named(tab, "GitHubJob2") is { }, "The run page lists its jobs");
-        Require(tab.SelectedJob == "1" && Named(tab, "GitHubStep1_2") is not null, "The failed job is selected and shows its steps");
-        Require(Named(tab, GitHubWebLink.ButtonName) is Button { IsVisible: true, Tag: "https://github.com/o/r/actions/runs/9" } open && ToolTip.GetTip(open) is string && AutomationProperties.GetName(open) == "Open in browser", "A run page offers Open in browser to https://github.com/o/r/actions/runs/9");
-        Pump(() => logRequests.Count > 0 && Named(tab, "GitHubStepLog") is not null, "the failed step's log");
+        Require(Text(tab).Contains("Fix it #4", StringComparison.Ordinal) && Named(tab, "ForgeJob1") is { } && Named(tab, "ForgeJob2") is { }, "The run page lists its jobs");
+        Require(tab.SelectedJob == "1" && Named(tab, "ForgeStep1_2") is not null, "The failed job is selected and shows its steps");
+        Require(Named(tab, ForgeWebLink.ButtonName) is Button { IsVisible: true, Tag: "https://github.com/o/r/actions/runs/9" } open && ToolTip.GetTip(open) is string && AutomationProperties.GetName(open) == "Open in browser", "A run page offers Open in browser to https://github.com/o/r/actions/runs/9");
+        Pump(() => logRequests.Count > 0 && Named(tab, "ForgeStepLog") is not null, "the failed step's log");
         Layout(window);
-        Require(tab.GetVisualDescendants().OfType<GitHubLogView>().Count() == 1, "Only the failed step is open at first");
-        var log = tab.GetVisualDescendants().OfType<GitHubLogView>().Single();
+        Require(tab.GetVisualDescendants().OfType<ForgeLogView>().Count() == 1, "Only the failed step is open at first");
+        var log = tab.GetVisualDescendants().OfType<ForgeLogView>().Single();
         Require(log.Rows.Count == 100_001 && log.Height < 500, "A 100,000 line log is data: one row per line, a bounded viewport");
         var rows = log.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.FontFamily == Ui.CodeFont).ToList();
         Require(rows.Count is > 0 and < 60, "Only the visible log lines are controls (" + rows.Count + ")");
@@ -231,30 +242,30 @@ internal static partial class GitHubActionsChecks
 
         tab.ToggleStep("1", 1);
         Layout(window);
-        Require(tab.GetVisualDescendants().OfType<GitHubLogView>().Count() == 2, "A click opens a step and shows its log lines");
+        Require(tab.GetVisualDescendants().OfType<ForgeLogView>().Count() == 2, "A click opens a step and shows its log lines");
         revision++;
         var refresh = tab.LoadAsync();
         Pump(() => refresh.IsCompleted, "a refresh");
         Layout(window);
-        Require(tab.GetVisualDescendants().OfType<GitHubLogView>().Count() == 2, "Open steps stay open after a refresh");
+        Require(tab.GetVisualDescendants().OfType<ForgeLogView>().Count() == 2, "Open steps stay open after a refresh");
         tab.SetAll(false);
         Layout(window);
-        Require(!tab.GetVisualDescendants().OfType<GitHubLogView>().Any(), "Collapse all hides every log");
+        Require(!tab.GetVisualDescendants().OfType<ForgeLogView>().Any(), "Collapse all hides every log");
         revision++;
         var later = tab.LoadAsync();
         Pump(() => later.IsCompleted, "a refresh after collapsing");
         Layout(window);
-        Require(!tab.GetVisualDescendants().OfType<GitHubLogView>().Any(), "A collapsed failed step stays collapsed after a refresh");
+        Require(!tab.GetVisualDescendants().OfType<ForgeLogView>().Any(), "A collapsed failed step stays collapsed after a refresh");
         tab.SetAll(true);
         Layout(window);
-        Require(tab.GetVisualDescendants().OfType<GitHubLogView>().Count() == 2, "Expand all opens the steps that have lines");
+        Require(tab.GetVisualDescendants().OfType<ForgeLogView>().Count() == 2, "Expand all opens the steps that have lines");
         tab.Select("2"); Layout(window);
-        Require(Named(tab, "GitHubStep2_1") is not null && Named(tab, "GitHubStep1_2") is null, "Choosing a job shows that job's steps");
+        Require(Named(tab, "ForgeStep2_1") is not null && Named(tab, "ForgeStep1_2") is null, "Choosing a job shows that job's steps");
         window.Close();
 
         state = "running";
         revision++;
-        var running = new GitHubRunTab(null, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)), (job, token) => Task.FromResult(new ForgeLog([], 0, "", "This job is still running.", true)), () => clock);
+        var running = new ForgeRunTab(null, GitHubUI.Site, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)), (job, token) => Task.FromResult(new ForgeLog([], 0, "", "This job is still running.", true)), () => clock);
         var second = new Window { Width = 1100, Height = 700, Content = running };
         second.Show();
         var wait = running.LoadAsync();

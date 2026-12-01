@@ -12,6 +12,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Forge.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.GitHub.UI;
@@ -116,10 +117,12 @@ internal sealed class GitHubContributorsTab : Border
     private bool waiting;
     private CancellationTokenSource? lifetime;
 
-    public GitHubContributorsTab(IPluginUIContext? context, string workspace, Func<string?, CancellationToken, Task<GitHubContributors>>? fetch = null)
+    private readonly ForgeSite site;
+
+    public GitHubContributorsTab(IPluginUIContext? context, ForgeSite site, string workspace, Func<string?, CancellationToken, Task<GitHubContributors>>? fetch = null)
     {
-        this.context = context; this.workspace = workspace; this.fetch = fetch;
-        AvatarSource = GitHubAvatars.Source(context);
+        this.context = context; this.site = site; this.workspace = workspace; this.fetch = fetch;
+        AvatarSource = ForgeAvatars.Source(context);
         Name = "GitHubContributorsTab";
         Child = Message("Loading…");
         poll.Tick += (_, _) => { if (!waiting) Refresh(); };
@@ -145,7 +148,7 @@ internal sealed class GitHubContributorsTab : Border
     }
 
     private Task<GitHubContributors> Request(string? known, CancellationToken token) =>
-        fetch is not null ? fetch(known, token) : Task.Run(async () => await context!.RequestAsync(GitHubContract.ContributorStats, new GitHubContributorsParams(workspace, known), token).AsTask(), token);
+        fetch is not null ? fetch(known, token) : Task.Run(async () => await context!.RequestAsync(GitHubContract.ContributorStats, new GitHubContributorsParams(workspace, known) { Remote = site.Remote }, token).AsTask(), token);
 
     private async Task LoadAsync(int mine, CancellationToken token)
     {
@@ -230,11 +233,7 @@ internal sealed class GitHubContributorsTab : Border
 
     private void Reflow() { AddCards(); }
 
-    private static void OpenProfile(string url)
-    {
-        if (url.StartsWith("https://github.com/", StringComparison.Ordinal))
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception error) when (error is not OperationCanceledException) { Console.Error.WriteLine(error); }
-    }
+    private void OpenProfile(string url) => site.Open(url);
 
     private Button Dropdown(string name, Func<string> current, IEnumerable<(string Label, Action Choose)> options)
     {
@@ -277,8 +276,8 @@ internal sealed class GitHubContributorsTab : Border
         buttons.Children.Add(Dropdown("GitHubPeriod", () => "Period: " + model.Period, PeriodOptions()));
         buttons.Children.Add(Dropdown("GitHubMetric", () => "Contributions: " + MetricName(model.Metric), MetricOptions()));
         var url = model.Data.RepoUrl.Length > 0 ? model.Data.RepoUrl + "/graphs/contributors" : "";
-        GitHubWebLink.Remember(GitHubWebLink.Key(workspace, "contributors"), url);
-        buttons.Children.Add(GitHubWebLink.Create(url));
+        ForgeWebLink.Remember(ForgeWebLink.Key(site, workspace, "contributors"), url);
+        buttons.Children.Add(ForgeWebLink.Create(site, url));
         Grid.SetColumn(buttons, 1); grid.Children.Add(buttons);
         return grid;
     }
@@ -294,8 +293,8 @@ internal sealed class GitHubContributorsTab : Border
         heading.Children.Add(title); heading.Children.Add(subtitle);
         top.Children.Add(heading);
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
-        tools.Children.Add(IconMenu(GitHubIcons.More, "More", MetricOptions()));
-        tools.Children.Add(IconMenu(GitHubIcons.Settings, "Chart settings", PeriodOptions()));
+        tools.Children.Add(IconMenu(ForgeIcons.More, "More", MetricOptions()));
+        tools.Children.Add(IconMenu(ForgeIcons.Settings, "Chart settings", PeriodOptions()));
         Grid.SetColumn(tools, 1); top.Children.Add(tools);
         stack.Children.Add(top);
         var chart = new GitHubBarChart { Name = "GitHubBigChart", Height = 220, AxisTitle = "Contributions" };
@@ -351,7 +350,7 @@ internal sealed class GitHubContributorCard : Border
         BorderBrush = Ui.BorderBrush; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(8); Padding = new Thickness(16);
         var stack = new StackPanel { Spacing = 12 };
         var top = new Grid { ColumnDefinitions = new("Auto,*,Auto"), ColumnSpacing = 12 };
-        var avatar = GitHubAvatars.Avatar(new(entry.Author.Login, entry.Author.AvatarUrl), avatars, 40);
+        var avatar = ForgeAvatars.Avatar(new(entry.Author.Login, entry.Author.AvatarUrl), avatars, 40);
         avatar.VerticalAlignment = VerticalAlignment.Top;
         top.Children.Add(avatar);
         var text = new StackPanel { Spacing = 4 };
@@ -364,16 +363,16 @@ internal sealed class GitHubContributorCard : Border
         text.Children.Add(name);
         var line = Typography.Apply(new TextBlock { TextWrapping = TextWrapping.Wrap }, Typography.UiMetadata);
         line.Inlines!.Add(new Run(Count(entry.Commits) + (entry.Commits == 1 ? " commit  " : " commits  ")) { Foreground = Ui.Muted });
-        line.Inlines.Add(new Run(Count(entry.Additions) + " ++  ") { Foreground = GitHubTab.Open });
-        line.Inlines.Add(new Run(Count(entry.Deletions) + " --") { Foreground = GitHubTab.Closed });
+        line.Inlines.Add(new Run(Count(entry.Additions) + " ++  ") { Foreground = ForgeColors.Open });
+        line.Inlines.Add(new Run(Count(entry.Deletions) + " --") { Foreground = ForgeColors.Closed });
         text.Children.Add(line);
         Grid.SetColumn(text, 1); top.Children.Add(text);
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
-        var more = Ui.IconButton(GitHubIcons.More, "More", () => { });
+        var more = Ui.IconButton(ForgeIcons.More, "More", () => { });
         var menu = new MenuFlyout();
         menu.Items.Add(Ui.Menu("Open profile on GitHub", () => open(entry.Author.Url)));
         more.Flyout = menu;
-        var settings = Ui.IconButton(GitHubIcons.Settings, "Period", () => { });
+        var settings = Ui.IconButton(ForgeIcons.Settings, "Period", () => { });
         var periodMenu = new MenuFlyout();
         foreach (var (label, choose) in periods) periodMenu.Items.Add(Ui.Menu(label, choose));
         settings.Flyout = periodMenu;

@@ -6,21 +6,21 @@ using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
-/// <summary>What the Actions list and a run's page share: status icons and colours, times, durations and opening links.</summary>
-internal static class GitHubRuns
+/// <summary>What the runs list and a run's page share: status icons and colors, times, durations and links.</summary>
+internal static class ForgeRuns
 {
     public static string Glyph(string state) => state switch
     {
-        "success" or "answered" => GitHubIcons.CheckboxCircleFill,
-        "failure" => GitHubIcons.CloseCircleFill,
-        "cancelled" => GitHubIcons.StopCircle,
-        "skipped" => GitHubIcons.SkipForward,
-        "running" => GitHubIcons.RecordCircle,
-        "queued" => GitHubIcons.Time,
-        "closed" => GitHubIcons.CheckboxCircle,
-        _ => GitHubIcons.CheckboxBlankCircle
+        "success" or "answered" => ForgeIcons.CheckboxCircleFill,
+        "failure" => ForgeIcons.CloseCircleFill,
+        "cancelled" => ForgeIcons.StopCircle,
+        "skipped" => ForgeIcons.SkipForward,
+        "running" => ForgeIcons.RecordCircle,
+        "queued" => ForgeIcons.Time,
+        "closed" => ForgeIcons.CheckboxCircle,
+        _ => ForgeIcons.CheckboxBlankCircle
     };
 
     public static IBrush Tone(string state) => state switch
@@ -61,17 +61,6 @@ internal static class GitHubRuns
         if (!DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start) || now < start) return "";
         var span = now - start;
         return span.TotalHours >= 1 ? $"{(int)span.TotalHours}h {span.Minutes}m {span.Seconds}s" : span.TotalMinutes >= 1 ? $"{span.Minutes}m {span.Seconds}s" : $"{span.Seconds}s";
-    }
-
-    /// <summary>Opens a github.com page in the system browser, off the UI thread; any other address is ignored.</summary>
-    public static void Open(string url)
-    {
-        if (!url.StartsWith("https://github.com/", StringComparison.Ordinal)) return;
-        _ = Task.Run(() =>
-        {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { }
-        });
     }
 
     /// <summary>Text that reads as a link: accent with an underline while the pointer is over it.</summary>

@@ -10,10 +10,10 @@ using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>Which steps and log groups of a run page are open, keyed by run, job and step; kept by the page, never by controls, so a redraw or a poll loses nothing.</summary>
-internal sealed class GitHubRunState
+internal sealed class ForgeRunState
 {
     private readonly Dictionary<string, bool> steps = [];
     private readonly Dictionary<string, bool> groups = [];
@@ -30,14 +30,14 @@ internal sealed class GitHubRunState
 }
 
 /// <summary>One visible line of a step's log: its number in the step, its place in the step's lines and the line itself.</summary>
-internal sealed record GitHubLogRow(int Number, int Index, ForgeLogLine Line, bool GroupOpen);
+internal sealed record ForgeLogRow(int Number, int Index, ForgeLogLine Line, bool GroupOpen);
 
 /// <summary>
 /// One step's log as a virtualized list: the lines stay plain strings in the data, and only the rows in view exist as controls,
 /// each with its colour codes parsed when it is built. Groups (##[group]) collapse; the list is a fixed-height viewport so it
 /// can virtualize inside the page's own scroll.
 /// </summary>
-internal sealed class GitHubLogView : Border
+internal sealed class ForgeLogView : Border
 {
     internal const double LineHeight = 16;
     private const double ViewportHeight = 480;
@@ -45,20 +45,20 @@ internal sealed class GitHubLogView : Border
 
     private readonly ForgeLogStep step;
     private readonly string key;
-    private readonly GitHubRunState state;
+    private readonly ForgeRunState state;
     private readonly ItemsControl items;
     private readonly ScrollViewer scroll;
 
-    public GitHubLogView(ForgeLogStep step, string key, GitHubRunState state)
+    public ForgeLogView(ForgeLogStep step, string key, ForgeRunState state)
     {
         this.step = step;
         this.key = key;
         this.state = state;
-        Name = "GitHubStepLog";
+        Name = "ForgeStepLog";
         items = new ItemsControl
         {
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<GitHubLogRow>((row, _) => row is null ? null : Row(row))
+            ItemTemplate = new FuncDataTemplate<ForgeLogRow>((row, _) => row is null ? null : Row(row))
         };
         scroll = new ScrollViewer { Content = items, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
         Child = scroll;
@@ -67,13 +67,13 @@ internal sealed class GitHubLogView : Border
     }
 
     /// <summary>The rows that show: lines of a collapsed group are left out.</summary>
-    public IReadOnlyList<GitHubLogRow> Rows => (IReadOnlyList<GitHubLogRow>)items.ItemsSource!;
+    public IReadOnlyList<ForgeLogRow> Rows => (IReadOnlyList<ForgeLogRow>)items.ItemsSource!;
 
     internal ScrollViewer Scroller => scroll;
 
-    internal static List<GitHubLogRow> Visible(ForgeLogStep step, string key, GitHubRunState state)
+    internal static List<ForgeLogRow> Visible(ForgeLogStep step, string key, ForgeRunState state)
     {
-        var rows = new List<GitHubLogRow>();
+        var rows = new List<ForgeLogRow>();
         var lines = step.Lines;
         for (var i = 0; i < lines.Count; i++)
         {
@@ -96,7 +96,7 @@ internal sealed class GitHubLogView : Border
         Height = Math.Max(LineHeight, Math.Min(rows.Count * LineHeight, ViewportHeight)) + 8;
     }
 
-    private Control Row(GitHubLogRow row)
+    private Control Row(ForgeLogRow row)
     {
         var block = new TextBlock { FontFamily = Ui.CodeFont, FontSize = 12, Height = LineHeight, TextWrapping = TextWrapping.NoWrap, Foreground = Ui.TextBrush };
         block.Inlines!.Add(new Run(row.Number.ToString(CultureInfo.InvariantCulture).PadLeft(5) + "  ") { Foreground = Ui.Hint });

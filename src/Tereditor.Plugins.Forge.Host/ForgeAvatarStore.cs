@@ -35,6 +35,7 @@ public sealed class ForgeAvatarStore(string directory, Func<bool> enabled, Func<
     /// <summary>The forge's form of the address, only when it is public https on the default port without user info.</summary>
     internal Uri? Allowed(string url)
     {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var given) || given.Scheme != Uri.UriSchemeHttps || given.UserInfo.Length > 0) return null;
         Uri? uri;
         try { uri = normalize(url); }
         catch (Exception error) when (error is UriFormatException or ArgumentException) { return null; }

@@ -5,7 +5,7 @@ using Tereditor.Plugins.Api;
 
 namespace Tereditor.Plugins.Forge;
 
-// The provider-neutral contract of the Forge pane. A forge plugin (GitHub, later GitLab) declares the methods of ForgeMethods in its own
+// The provider-neutral contract of the Forge pane. A forge plugin declares the methods of ForgeMethods in its own
 // plugin contract and answers them in its host half; the shared screens of Tereditor.Plugins.Forge.UI call them. Nothing here names a forge.
 
 /// <summary>The settings every forge plugin keeps: how often an open tab refreshes, and whether answers are saved locally.</summary>
@@ -151,10 +151,10 @@ public sealed record ForgeView(bool Unchanged, string Revision, string Title, st
     /// <summary>The repository's run groups (runs list, first page only); empty for a forge without them.</summary>
     public IReadOnlyList<ForgeRunGroup> Groups { get; set; } = [];
 
-    /// <summary>Pages of the forge about its runs (GitHub's Caches, Runners), shown under Management; empty for none.</summary>
+    /// <summary>Pages of the forge about its runs (such as a page of caches or runners), shown under Management; empty for none.</summary>
     public IReadOnlyList<ForgeLink> Links { get; set; } = [];
 
-    /// <summary>The forge's page to add a run group (GitHub's New workflow); empty for none.</summary>
+    /// <summary>The forge's page to add a run group (such as a page to add a workflow); empty for none.</summary>
     public string NewGroupUrl { get; set; } = "";
 
     /// <summary>The repository's web address.</summary>
@@ -172,7 +172,7 @@ public sealed record ForgeView(bool Unchanged, string Revision, string Title, st
 
 public sealed record ForgeReviewComment(string Path, string Body);
 
-/// <summary>One timeline entry. Kind: comment, review, commit, commit-ref (a commit that references this item: Detail is its headline, Body the rest of its message, Ref its short id, Url its page), labeled, unlabeled, closed, reopened, merged, assigned, unassigned, renamed, milestoned, demilestoned, referenced, connected, disconnected, duplicate, locked, unlocked, pinned, unpinned, transferred, review-requested, ready, draft, force-pushed, branch-deleted.</summary>
+/// <summary>One timeline entry. Kind: comment, review, commit, commit-ref (a commit that references this item: Detail is its headline, Body the rest of its message, Ref its short id, Url its page), labeled, unlabeled, closed, reopened, merged, assigned, unassigned, renamed, milestoned, demilestoned, referenced, connected, disconnected, duplicate, locked, unlocked, pinned, unpinned, transferred, review-requested, ready, draft, force-pushed, branch-deleted, or note (an event of the forge's own, Detail is its plain sentence without the actor).</summary>
 public sealed record ForgeEvent(string Kind, string Author, string At, string Body, string Detail, string Color = "", IReadOnlyList<ForgeReviewComment>? Comments = null)
 {
     /// <summary>The comment's numeric id (comments only).</summary>
@@ -333,7 +333,7 @@ public sealed record ForgeAvatarData(byte[]? Bytes);
 /// <summary>
 /// The shared query text of issue and change request lists: <c>is:open</c> or <c>is:closed</c>, <c>author:LOGIN</c>, <c>label:"NAME"</c>,
 /// <c>sort:FIELD-DIRECTION</c> and plain words. The list header edits these tokens; a forge's host half maps them onto its own search and
-/// may accept more of its own syntax (GitHub passes the text through).
+/// may accept more of its own syntax.
 /// </summary>
 public static class ForgeQuery
 {
@@ -347,11 +347,17 @@ public static class ForgeMethods
     /// <summary>The issue list kind.</summary>
     public const string Issues = "issues";
 
-    /// <summary>The change request list kind (GitHub's pull requests, GitLab's merge requests).</summary>
+    /// <summary>The change request list kind (pull requests or merge requests, in the forge's words).</summary>
     public const string Changes = "changes";
 
     /// <summary>The CI runs view kind.</summary>
     public const string Runs = "runs";
+
+    /// <summary>The runs view's filter key for a run group (<see cref="ForgeRunGroup"/>).</summary>
+    public const string GroupFilter = "group";
+
+    /// <summary>The runs view's filter key for free text the forge matches itself.</summary>
+    public const string SearchFilter = "q";
 
     public static readonly PluginMethod<ForgeRemotesParams, ForgeRemotes> Remotes = new("remotes");
     public static readonly PluginMethod<ForgeSignInQuery, ForgeSignIn> SignIn = new("signIn");

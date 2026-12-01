@@ -1,7 +1,7 @@
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
-/// <summary>Every Kit icon the GitHub screens ask for; a check resolves each one, so a missing asset fails there and not in the app.</summary>
-internal static class GitHubIcons
+/// <summary>Every Kit icon the Forge screens ask for; a check resolves each one, so a missing asset fails there and not in the app.</summary>
+public static class ForgeIcons
 {
     public const string AlertImportant = "alertImportant";
     public const string GitPullRequest = "gitPullRequest";

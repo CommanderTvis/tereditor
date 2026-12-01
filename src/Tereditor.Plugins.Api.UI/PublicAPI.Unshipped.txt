@@ -100,6 +100,12 @@ override Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.<Clone>$() -> 
 override Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.ToString() -> string!
+override Tereditor.Plugins.Api.UI.RepoHostForge.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.UI.RepoHostForge.GetHashCode() -> int
+override Tereditor.Plugins.Api.UI.RepoHostForge.ToString() -> string!
+override Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.UI.RepoHostForgeRemote.GetHashCode() -> int
+override Tereditor.Plugins.Api.UI.RepoHostForgeRemote.ToString() -> string!
 override Tereditor.Plugins.Api.UI.SettingsSectionRegistration.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.SettingsSectionRegistration.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.SettingsSectionRegistration.ToString() -> string!
@@ -140,6 +146,10 @@ override Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.<Clone>$() -
 override Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.WorkspaceScopedActionRegistration.ToString() -> string!
+static Tereditor.Plugins.Api.UI.RepoHostForge.operator !=(Tereditor.Plugins.Api.UI.RepoHostForge? left, Tereditor.Plugins.Api.UI.RepoHostForge? right) -> bool
+static Tereditor.Plugins.Api.UI.RepoHostForge.operator ==(Tereditor.Plugins.Api.UI.RepoHostForge? left, Tereditor.Plugins.Api.UI.RepoHostForge? right) -> bool
+static Tereditor.Plugins.Api.UI.RepoHostForgeRemote.operator !=(Tereditor.Plugins.Api.UI.RepoHostForgeRemote? left, Tereditor.Plugins.Api.UI.RepoHostForgeRemote? right) -> bool
+static Tereditor.Plugins.Api.UI.RepoHostForgeRemote.operator ==(Tereditor.Plugins.Api.UI.RepoHostForgeRemote? left, Tereditor.Plugins.Api.UI.RepoHostForgeRemote? right) -> bool
 Tereditor.Plugins.Api.UI.AgentLauncher
 Tereditor.Plugins.Api.UI.AgentLauncher.<Clone>$() -> Tereditor.Plugins.Api.UI.AgentLauncher!
 Tereditor.Plugins.Api.UI.AgentLauncher.AgentLauncher(string! Id, string! Label, string! Icon, System.Func<Tereditor.Plugins.Api.UI.LauncherCommandOptions!, string!>! TerminalCommand, System.Func<Tereditor.Plugins.Api.UI.LauncherAvailability!>! Availability) -> void
@@ -533,6 +543,28 @@ Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.Create.init -> void
 Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.Deconstruct(out string! Id, out System.Func<string!, Avalonia.Controls.Control!>! Create) -> void
 Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.Equals(Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration? other) -> bool
 Tereditor.Plugins.Api.UI.ProjectScopedActionRegistration.ProjectScopedActionRegistration(string! Id, System.Func<string!, Avalonia.Controls.Control!>! Create) -> void
+Tereditor.Plugins.Api.UI.RepoHostForge
+Tereditor.Plugins.Api.UI.RepoHostForge.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostForge!
+Tereditor.Plugins.Api.UI.RepoHostForge.Create.get -> System.Func<string!, string!, Avalonia.Controls.Control!>!
+Tereditor.Plugins.Api.UI.RepoHostForge.Create.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForge.Deconstruct(out System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.RepoHostForgeRemote!>!>>! Remotes, out System.Func<string!, string!, Avalonia.Controls.Control!>! Create) -> void
+Tereditor.Plugins.Api.UI.RepoHostForge.Equals(Tereditor.Plugins.Api.UI.RepoHostForge? other) -> bool
+Tereditor.Plugins.Api.UI.RepoHostForge.Remotes.get -> System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.RepoHostForgeRemote!>!>>!
+Tereditor.Plugins.Api.UI.RepoHostForge.Remotes.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForge.RepoHostForge(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.RepoHostForgeRemote!>!>>! Remotes, System.Func<string!, string!, Avalonia.Controls.Control!>! Create) -> void
+Tereditor.Plugins.Api.UI.RepoHostForge.Retarget.get -> System.Func<Avalonia.Controls.Control!, string!, string!, bool>?
+Tereditor.Plugins.Api.UI.RepoHostForge.Retarget.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostForgeRemote!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Deconstruct(out string! Name, out string! Repo) -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Equals(Tereditor.Plugins.Api.UI.RepoHostForgeRemote? other) -> bool
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Name.get -> string!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Name.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Repo.get -> string!
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.Repo.init -> void
+Tereditor.Plugins.Api.UI.RepoHostForgeRemote.RepoHostForgeRemote(string! Name, string! Repo) -> void
+Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Forge.get -> Tereditor.Plugins.Api.UI.RepoHostForge?
+Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Forge.init -> void
 Tereditor.Plugins.Api.UI.SettingsSectionRegistration
 Tereditor.Plugins.Api.UI.SettingsSectionRegistration.<Clone>$() -> Tereditor.Plugins.Api.UI.SettingsSectionRegistration!
 Tereditor.Plugins.Api.UI.SettingsSectionRegistration.Create.get -> System.Func<Avalonia.Controls.Control!>!
@@ -947,9 +979,6 @@ Tereditor.Plugins.Api.UI.RepoBranchStatus.Published.get -> bool
 Tereditor.Plugins.Api.UI.RepoBranchStatus.Published.init -> void
 Tereditor.Plugins.Api.UI.RepoBranchStatus.Review.init -> void
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration
-Tereditor.Plugins.Api.UI.RepoHostUIRegistration.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostUIRegistration!
-Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Deconstruct(out System.Func<Tereditor.Plugins.Api.UI.IRepoHostSurface!, Avalonia.Controls.Control!>! ReviewSection) -> void
-Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Equals(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? other) -> bool
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.RepoHostUIRegistration(System.Func<Tereditor.Plugins.Api.UI.IRepoHostSurface!, Avalonia.Controls.Control!>! ReviewSection) -> void
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.OpenLink.get -> System.Func<string!, string!, System.Threading.Tasks.ValueTask<bool>>?
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.OpenLink.init -> void
@@ -1001,9 +1030,6 @@ override Tereditor.Plugins.Api.UI.RepoActionResult.ToString() -> string!
 override Tereditor.Plugins.Api.UI.RepoBranchStatus.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.RepoBranchStatus.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.RepoBranchStatus.ToString() -> string!
-override Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Equals(object? obj) -> bool
-override Tereditor.Plugins.Api.UI.RepoHostUIRegistration.GetHashCode() -> int
-override Tereditor.Plugins.Api.UI.RepoHostUIRegistration.ToString() -> string!
 override Tereditor.Plugins.Api.UI.RepoPrDraft.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.RepoPrDraft.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.RepoPrDraft.ToString() -> string!
@@ -1019,8 +1045,6 @@ static Tereditor.Plugins.Api.UI.RepoActionResult.operator !=(Tereditor.Plugins.A
 static Tereditor.Plugins.Api.UI.RepoActionResult.operator ==(Tereditor.Plugins.Api.UI.RepoActionResult? left, Tereditor.Plugins.Api.UI.RepoActionResult? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoBranchStatus.operator !=(Tereditor.Plugins.Api.UI.RepoBranchStatus? left, Tereditor.Plugins.Api.UI.RepoBranchStatus? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoBranchStatus.operator ==(Tereditor.Plugins.Api.UI.RepoBranchStatus? left, Tereditor.Plugins.Api.UI.RepoBranchStatus? right) -> bool
-static Tereditor.Plugins.Api.UI.RepoHostUIRegistration.operator !=(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? left, Tereditor.Plugins.Api.UI.RepoHostUIRegistration? right) -> bool
-static Tereditor.Plugins.Api.UI.RepoHostUIRegistration.operator ==(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? left, Tereditor.Plugins.Api.UI.RepoHostUIRegistration? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoPrDraft.operator !=(Tereditor.Plugins.Api.UI.RepoPrDraft? left, Tereditor.Plugins.Api.UI.RepoPrDraft? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoPrDraft.operator ==(Tereditor.Plugins.Api.UI.RepoPrDraft? left, Tereditor.Plugins.Api.UI.RepoPrDraft? right) -> bool
 static Tereditor.Plugins.Api.UI.RepoPrRequest.operator !=(Tereditor.Plugins.Api.UI.RepoPrRequest? left, Tereditor.Plugins.Api.UI.RepoPrRequest? right) -> bool
@@ -1233,3 +1257,11 @@ Tereditor.Plugins.Api.UI.AgentSubAgent.Label.init -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.AgentPane(Tereditor.Plugins.Api.UI.AgentPaneRegistration! registration) -> void
 Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.get -> string!
 Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.init -> void
+Tereditor.Plugins.Api.UI.RepoHostUIRegistration.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostUIRegistration!
+Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Deconstruct(out System.Func<Tereditor.Plugins.Api.UI.IRepoHostSurface!, Avalonia.Controls.Control!>! ReviewSection) -> void
+Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Equals(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? other) -> bool
+override Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.UI.RepoHostUIRegistration.GetHashCode() -> int
+override Tereditor.Plugins.Api.UI.RepoHostUIRegistration.ToString() -> string!
+static Tereditor.Plugins.Api.UI.RepoHostUIRegistration.operator !=(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? left, Tereditor.Plugins.Api.UI.RepoHostUIRegistration? right) -> bool
+static Tereditor.Plugins.Api.UI.RepoHostUIRegistration.operator ==(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? left, Tereditor.Plugins.Api.UI.RepoHostUIRegistration? right) -> bool

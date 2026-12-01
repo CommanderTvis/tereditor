@@ -45,7 +45,6 @@ public static class GitHubContract
     /// <summary>The shared Forge methods (lists, conversations, runs, logs and the rest) plus GitHub's own contributor statistics.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<ForgeSettings>(Id, 2, [.. ForgeMethods.All, ContributorStats], [], ForgeMethods.Json, GitHubJson.Default);
 
-    public const string Tool = "github";
     public const string Scheme = "github";
     public static readonly PluginManifest Manifest = new(Id, "GitHub", "asset:github.svg", "0.1.0", PluginApi.Generation, 2)
     {
@@ -54,7 +53,6 @@ public static class GitHubContract
         UnavailableOn = [HostKind.PureWeb],
         Description = "GitHub in the Forge pane and pull requests in Review for github.com remotes, through the gh command-line tool.",
         EnabledByDefault = true,
-        Contributes = new() { SideTools = [new(Tool, "GitHub", "asset:github.svg", PluginToolSide.Right)] },
         Headless = HeadlessSupport.No,
         Assets = "assets",
         Host = "Tereditor.Plugins.GitHub.Host.dll",
@@ -67,7 +65,7 @@ public static class GitHubContract
 public sealed partial class GitHubJson : JsonSerializerContext;
 
 /// <summary>Where a GitHub link points inside this repository; everything else is not ours to open.</summary>
-public static partial class GitHubLinks
+public static class GitHubLinks
 {
     /// <summary>The plugin document id and tab title for a link to this repository's issue, pull request, discussion, run or releases; null for any other link.</summary>
     public static (string Id, string Title)? Parse(string url, string repo)
@@ -86,24 +84,4 @@ public static partial class GitHubLinks
             _ => null
         };
     }
-
-    /// <summary>Turns bare #N references into links to this repository's issues, outside code.</summary>
-    public static string Rewrite(string text, string repo)
-    {
-        if (repo.Length == 0) return text;
-        var fenced = false;
-        var lines = text.Split('\n');
-        for (var i = 0; i < lines.Length; i++)
-        {
-            if (lines[i].TrimStart().StartsWith("```", StringComparison.Ordinal)) { fenced = !fenced; continue; }
-            if (fenced) continue;
-            var spans = lines[i].Split('`');
-            for (var j = 0; j < spans.Length; j += 2) spans[j] = Reference().Replace(spans[j], m => $"[#{m.Groups[1].Value}](https://github.com/{repo}/issues/{m.Groups[1].Value})");
-            lines[i] = string.Join('`', spans);
-        }
-        return string.Join('\n', lines);
-    }
-
-    [System.Text.RegularExpressions.GeneratedRegex(@"(?<![\w&/#\[(])#(\d+)\b(?!\])")]
-    private static partial System.Text.RegularExpressions.Regex Reference();
 }

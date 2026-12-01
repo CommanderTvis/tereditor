@@ -81,44 +81,44 @@ internal static partial class GitHubBrowserChecks
     /// <summary>Headless: every icon the GitHub screens name resolves, and the pane, list rows, conversation and generic views build with fake data.</summary>
     public static void RunUi()
     {
-        var names = typeof(GitHubIcons).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+        var names = typeof(ForgeIcons).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
         Require(names.Count > 10, "The GitHub icon list is not empty");
         foreach (var name in names)
             try { Ui.Icon(name); }
             catch (Exception error) { throw new InvalidOperationException($"The GitHub icon '{name}' does not resolve: {error.Message}"); }
 
-        var pane = new GitHubPane(null!, "w");
+        var pane = new ForgePaneContent(null!, GitHubUI.Site, "w");
         Require(pane.Children.Count == 9, "The GitHub pane builds its nine buttons");
 
         static ForgeItem Item(int number, string state, bool draft) => new(number, "Title " + number, state, draft, "ann", [new("bug", "d73a4a")], 2, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/pull/" + number, "passing", "APPROVED");
-        foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
+        foreach (var kind in new[] { ForgeListTab.Issues, ForgeListTab.Pulls })
         {
-            var tab = new GitHubTab(null!, "w", kind);
+            var tab = new ForgeListTab(null!, GitHubUI.Site, "w", kind);
             tab.RenderList(new(false, "r", "o/r", [Item(1, "open", false), Item(2, "open", true), Item(3, "closed", false), Item(4, "merged", false)], 2, 2, true) { RepoLabels = [new("bug", "d73a4a")] });
-            Require(Named(tab, "GitHubRows") is Panel { Children.Count: 5 }, "The " + kind + " list builds a row per item");
+            Require(Named(tab, "ForgeRows") is Panel { Children.Count: 5 }, "The " + kind + " list builds a row per item");
         }
 
         string[] eventKinds = ["comment", "review", "commit", "commit-ref", "demilestoned", "connected", "disconnected", "duplicate", "locked", "unlocked", "pinned", "unpinned", "transferred", "labeled", "unlabeled", "closed", "reopened", "merged", "assigned", "unassigned", "renamed", "milestoned", "referenced", "review-requested", "ready", "draft", "force-pushed", "branch-deleted", "SomethingNew"];
         var timeline = eventKinds.Select(k => new ForgeEvent(k, "bob", "2026-11-01T11:00:00Z", "Text", "abc", "d73a4a", [new("b.txt", "Rename")])).ToList();
-        foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
+        foreach (var kind in new[] { ForgeListTab.Issues, ForgeListTab.Pulls })
         {
-            var tab = new GitHubTab(null!, "w", kind);
-            var pull = kind == GitHubTab.Pulls ? new ForgeChangeFacts("main", "feature", 5, 2, 1, "APPROVED", "BLOCKED", "failing", [new("build", "failing"), new("ci", "passing"), new("lint", "pending")]) : null;
+            var tab = new ForgeListTab(null!, GitHubUI.Site, "w", kind);
+            var pull = kind == ForgeListTab.Pulls ? new ForgeChangeFacts("main", "feature", 5, 2, 1, "APPROVED", "BLOCKED", "failing", [new("build", "failing"), new("ci", "passing"), new("lint", "pending")]) : null;
             tab.RenderDetail(new(false, "r", "o/r", kind, 7, "Add b", "open", true, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/pull/7", "Body", [new("bug", "d73a4a")], ["bob"], "M1", timeline, true, pull));
-            Require(Named(tab, "GitHubConversation") is Panel, "The " + kind + " conversation builds every timeline kind");
+            Require(Named(tab, "ForgeConversation") is Panel, "The " + kind + " conversation builds every timeline kind");
         }
 
         string[] states = ["success", "failure", "cancelled", "skipped", "running", "queued", "closed", "answered", "open", "none"];
         var rows = states.Select(s => new ForgeRow("9", "Row " + s, s, "meta", [new("chip", "238636")], "right", "https://github.com/o/r/actions/runs/9", "2026-11-01T10:00:00Z")).ToList();
         foreach (var kind in new[] { "runs", "discussions", "releases", "deployments", "packages" })
         {
-            var tab = new GitHubViewTab(null!, "w", kind);
+            var tab = new ForgeViewTab(null!, GitHubUI.Site, "w", kind);
             tab.Render(new(false, "r", "Title", "Sub", "none", rows, [new("Card", "ann", "2026-11-01T10:00:00Z", "note", "## Notes")], [new("branch", "Branch", ["main"], "")], true, "https://github.com/o/r"));
-            Require(Named(tab, "GitHubView") is Panel, "The " + kind + " view builds a row for every state");
+            Require(Named(tab, "ForgeView") is Panel, "The " + kind + " view builds a row for every state");
         }
         foreach (var state in states)
         {
-            var tab = new GitHubViewTab(null!, "w", "run:9");
+            var tab = new ForgeViewTab(null!, GitHubUI.Site, "w", "run:9");
             tab.Render(new(false, "r", "Run", "Sub", state, rows, [], [], false));
         }
         CommitReferenceRows();
@@ -145,13 +145,13 @@ internal static partial class GitHubBrowserChecks
             return (SelectableTextBlock)found!;
         }
         var timeline = new List<ForgeEvent>();
-        foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
+        foreach (var kind in new[] { ForgeListTab.Issues, ForgeListTab.Pulls })
         {
-            var tab = new GitHubTab(null!, "w", kind);
+            var tab = new ForgeListTab(null!, GitHubUI.Site, "w", kind);
             tab.RenderDetail(new(false, "r", "o/r", kind, 71, "Bump the thing", "open", false, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/pull/71", "Body", [], [], null, timeline, false, null));
             var page = Scroller(tab);
             var window = Show(page);
-            var title = Title(page, "GitHubDetailTitle");
+            var title = Title(page, "ForgeDetailTitle");
             Require(title is { FontSize: 24, FontWeight: FontWeight.SemiBold, TextWrapping: TextWrapping.Wrap } && title.Text == "Bump the thing #71", "The " + kind + " title keeps its size, weight and text");
             title.SelectAll();
             Require(title.SelectedText == "Bump the thing #71" && title.CanCopy, "The " + kind + " title can be selected and copied");
@@ -172,12 +172,12 @@ internal static partial class GitHubBrowserChecks
             window.Close();
         }
         SelectableTitleLooksTheSame();
-        var discussion = new GitHubViewTab(null!, "w", "discussion:4");
+        var discussion = new ForgeViewTab(null!, GitHubUI.Site, "w", "discussion:4");
         discussion.Render(new(false, "r", "How do I?", "Sub", "open", [], [new("Question", "bob", "2026-11-01T10:00:00Z", "asked", "Body")], [], false, "https://github.com/o/r/"));
-        Title(discussion, "GitHubViewTitle");
-        Title(discussion, "GitHubCardHeading");
-        Title(new GitHubRunTab(null, "w", "run:9"), "GitHubRunTitle");
-        Title(new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(new ForgeView(false, "r", "T", "S", "none", [], [], [], false))), "GitHubActionsTitle");
+        Title(discussion, "ForgeViewTitle");
+        Title(discussion, "ForgeCardHeading");
+        Title(new ForgeRunTab(null, GitHubUI.Site, "w", "run:9"), "ForgeRunTitle");
+        Title(new ForgeRunsTab(null, GitHubUI.Site, "w", (_, _) => Task.FromResult(new ForgeView(false, "r", "T", "S", "none", [], [], [], false))), "ForgeRunsTitle");
         Console.WriteLine("PASS every GitHub detail header's title can be selected and copied");
     }
 
@@ -284,10 +284,10 @@ internal static partial class GitHubBrowserChecks
     }
 
     /// <summary>A tab's scroller, taken out of the tab so a window can host it without the tab's refresh timer or host connection.</summary>
-    private static GitHubPage Scroller(Border tab)
+    private static ForgePage Scroller(Border tab)
     {
-        var freshness = (GitHubFreshness)tab.Child!;
-        var page = freshness.Children.OfType<GitHubPage>().Single();
+        var freshness = (ForgeFreshness)tab.Child!;
+        var page = freshness.Children.OfType<ForgePage>().Single();
         freshness.Children.Remove(page);
         tab.Child = null;
         return page;
@@ -298,12 +298,12 @@ internal static partial class GitHubBrowserChecks
         var people = (int count) => (IReadOnlyList<ForgePerson>)[.. Enumerable.Range(0, count).Select(i => new ForgePerson("user" + i, ""))];
         ForgeItem Make(int number, int assignees, string color) =>
             new(number, "Title " + number, "open", false, "ann", [new("l", color)], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/" + number, "none", "none") { Assignees = people(assignees) };
-        var tab = new GitHubTab(null!, "w", GitHubTab.Issues);
+        var tab = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues);
         tab.RenderList(new(false, "r", "o/r", [Make(1, 2, "ffffff"), Make(2, 0, "000000"), Make(3, 4, "d73a4a")], 3, 0, false));
         var window = Show(Scroller(tab));
 
-        var title = (TextBlock)Named(window, "GitHubTitle1")!;
-        var row = Named(window, "GitHubRow1")!;
+        var title = (TextBlock)Named(window, "ForgeTitle1")!;
+        var row = Named(window, "ForgeRow1")!;
         Require(title.TextDecorations is null && ReferenceEquals(title.Foreground, Ui.TextBrush), "A row title is plain text color at rest");
         var inside = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
         window.MouseMove(new Point(0, 0)); Frame(window);
@@ -313,12 +313,12 @@ internal static partial class GitHubBrowserChecks
         window.MouseMove(new Point(0, 0)); Frame(window);
         Require(title.TextDecorations is null && ReferenceEquals(title.Foreground, Ui.TextBrush), "Leaving the row restores the title");
 
-        Require(Named(window, "GitHubRow1")!.GetLogicalDescendants().OfType<Panel>().FirstOrDefault(p => p.Name == "GitHubAssignees") is { Children.Count: 2 }, "Two assignees show two avatars");
-        Require(Named(window, "GitHubRow2")!.GetLogicalDescendants().All(c => c is not Control { Name: "GitHubAssignees" }), "No assignees show no avatars");
-        var four = Named(window, "GitHubRow3")!.GetLogicalDescendants().OfType<Panel>().First(p => p.Name == "GitHubAssignees");
+        Require(Named(window, "ForgeRow1")!.GetLogicalDescendants().OfType<Panel>().FirstOrDefault(p => p.Name == "ForgeAssignees") is { Children.Count: 2 }, "Two assignees show two avatars");
+        Require(Named(window, "ForgeRow2")!.GetLogicalDescendants().All(c => c is not Control { Name: "ForgeAssignees" }), "No assignees show no avatars");
+        var four = Named(window, "ForgeRow3")!.GetLogicalDescendants().OfType<Panel>().First(p => p.Name == "ForgeAssignees");
         Require(four.Children.Count == 4 && four.Children[3].GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "+1"), "Four assignees show three avatars and +1");
-        Require(Named(window, "GitHubAvataruser0") is { } avatar && ToolTip.GetTip(avatar) as string == "user0", "An avatar's tooltip is the login");
-        static IBrush? Ink(ForgeLabel label) => ((TextBlock)((Border)GitHubTab.LabelChip(label)).Child!).Foreground;
+        Require(Named(window, "ForgeAvataruser0") is { } avatar && ToolTip.GetTip(avatar) as string == "user0", "An avatar's tooltip is the login");
+        static IBrush? Ink(ForgeLabel label) => ((TextBlock)((Border)ForgeListTab.LabelChip(label)).Child!).Foreground;
         Require(ReferenceEquals(Ink(new("l", "ffffff")), Brushes.Black) && ReferenceEquals(Ink(new("l", "000000")), Brushes.White), "A light label has dark text and a dark label has light text");
         window.Close();
         Console.WriteLine("PASS GitHub row titles hover to accent and underline; assignee avatars and label chips render");
@@ -326,18 +326,18 @@ internal static partial class GitHubBrowserChecks
 
     private static void ComposerPadding()
     {
-        var composer = new GitHubComposer("padding-check", true, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
+        var composer = new ForgeComposer("padding-check", true, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
         var window = Show(new StackPanel { Children = { new TextBlock { Text = "above" }, composer } }, 600, 400);
         double Left(Control c) => c.TranslatePoint(new Point(0, 0), composer)!.Value.X;
         double Top(Control c) => c.TranslatePoint(new Point(0, 0), composer)!.Value.Y;
-        var write = Named(composer, "GitHubWriteTab")!;
-        var preview = Named(composer, "GitHubPreviewTab")!;
-        var box = Named(composer, "GitHubCommentBox")!;
-        var submit = Named(composer, "GitHubComment")!;
+        var write = Named(composer, "ForgeWriteTab")!;
+        var preview = Named(composer, "ForgePreviewTab")!;
+        var box = Named(composer, "ForgeCommentBox")!;
+        var submit = Named(composer, "ForgeComment")!;
         Require(Math.Abs(Left(write) - Left(box)) < 0.5, $"The Write button and the text box share a left inset: {Left(write)} and {Left(box)}");
-        Require(Left(write) >= GitHubComposer.Inset - 1 && Top(write) >= GitHubComposer.Inset - 1, $"The Write button is inset from the card's left and top edges: {Left(write)}, {Top(write)}");
-        Require(Math.Abs(composer.Bounds.Width - (Left(box) + box.Bounds.Width) - Left(box)) < 1 && Left(box) >= GitHubComposer.Inset, "The text box has the same inset on its right as on its left");
-        Require(composer.Bounds.Width - (Left(submit) + submit.Bounds.Width) >= GitHubComposer.Inset - 1.5 && composer.Bounds.Height - (Top(submit) + submit.Bounds.Height) >= GitHubComposer.Inset - 1.5, "The Comment button is inset from the right and bottom edges");
+        Require(Left(write) >= ForgeComposer.Inset - 1 && Top(write) >= ForgeComposer.Inset - 1, $"The Write button is inset from the card's left and top edges: {Left(write)}, {Top(write)}");
+        Require(Math.Abs(composer.Bounds.Width - (Left(box) + box.Bounds.Width) - Left(box)) < 1 && Left(box) >= ForgeComposer.Inset, "The text box has the same inset on its right as on its left");
+        Require(composer.Bounds.Width - (Left(submit) + submit.Bounds.Width) >= ForgeComposer.Inset - 1.5 && composer.Bounds.Height - (Top(submit) + submit.Bounds.Height) >= ForgeComposer.Inset - 1.5, "The Comment button is inset from the right and bottom edges");
         Require(Top(preview) == Top(write) && Left(preview) > Left(write), "Write and Preview sit on one row");
         Require(composer.Bounds.Top > 0 && composer.Margin.Top > 0, "The card keeps a gap above it");
         window.Close();
@@ -346,7 +346,7 @@ internal static partial class GitHubBrowserChecks
 
     private static void PlaceholdersAreCentred()
     {
-        foreach (var tab in new Border[] { new GitHubTab(null!, "w", GitHubTab.Issues), new GitHubViewTab(null!, "w", "runs") })
+        foreach (var tab in new Border[] { new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues), new ForgeViewTab(null!, GitHubUI.Site, "w", "runs") })
         {
             var scroll = Scroller(tab);
             var window = Show(scroll);
@@ -362,11 +362,11 @@ internal static partial class GitHubBrowserChecks
     private static void PinnedHeader()
     {
         var items = Enumerable.Range(1, 40).Select(i => new ForgeItem(i, "Title " + i, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "u", "none", "none")).ToList();
-        var tab = new GitHubTab(null!, "w", GitHubTab.Issues);
+        var tab = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues);
         tab.RenderList(new(false, "r", "o/r", items, 40, 0, false));
         var page = Scroller(tab);
         var window = Show(page, 800, 400);
-        var header = Named(window, GitHubPage.HeaderName)!;
+        var header = Named(window, ForgePage.HeaderName)!;
         Require(page.Scroll.Extent.Height > page.Scroll.Viewport.Height, "The list is longer than its viewport");
         Require(header.Bounds.Height > 0 && header.Bounds.Top == 0, "The header sits at the top");
         page.Scroll.Offset = new Vector(0, page.Scroll.Extent.Height); Frame(window);
@@ -565,7 +565,7 @@ internal static partial class GitHubBrowserChecks
         Require(GitHubLinks.Parse("https://github.com/o/r/pull/12#issuecomment-1", "o/r") is ("change:12", _) && GitHubLinks.Parse("https://github.com/o/r/actions/runs/99", "o/r") is ("run:99", _)
             && GitHubLinks.Parse("https://github.com/o/r/discussions/4", "o/r") is ("discussion:4", _) && GitHubLinks.Parse("https://github.com/o/r/releases/tag/v1", "o/r") is ("releases", _), "Links to this repository map to tabs");
         Require(GitHubLinks.Parse("https://github.com/x/y/issues/1", "o/r") is null && GitHubLinks.Parse("http://github.com/o/r/issues/1", "o/r") is null && GitHubLinks.Parse("javascript:alert(1)", "o/r") is null, "Other repositories, http and other schemes are not ours to open");
-        Require(GitHubLinks.Rewrite("See #12 and `#13` but not a#14\n```\n#15\n```", "o/r") == "See [#12](https://github.com/o/r/issues/12) and `#13` but not a#14\n```\n#15\n```", "Bare #N becomes a link outside code");
+        Require(ForgeMarkdown.Rewrite("See #12 and `#13` but not a#14\n```\n#15\n```", "o/r", GitHubUI.Definition.IssueUrl) == "See [#12](https://github.com/o/r/issues/12) and `#13` but not a#14\n```\n#15\n```", "Bare #N becomes a link outside code");
         var running = await browser.LogAsync("/w", new("w", "5"), default);
         Require(running is { InProgress: true } && running.Problem!.Contains("still running", StringComparison.Ordinal), "A running job says its log is not ready");
         jobDone = true;

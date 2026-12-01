@@ -65,7 +65,7 @@ internal static class GitHubTabCloseE2E
         // The avatar cache is shared by every GitHub tab, so a tab's close must leave its images alone.
         const string avatarUrl = "https://avatars.githubusercontent.com/u/1";
         var avatar = new WriteableBitmap(new PixelSize(2, 2), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        GitHubAvatars.Remember(avatarUrl, avatar);
+        ForgeAvatars.Remember(avatarUrl, avatar);
         using var watchdog = new Watchdog();
         // Open, close, open, close, open, close: the button, then the middle click, then the button again.
         foreach (var middle in new[] { false, true, false })
@@ -79,18 +79,18 @@ internal static class GitHubTabCloseE2E
                 watchdog.Probe("opened " + id);
                 if (id == "issues")
                 {
-                    var tab = Controls(app).OfType<Border>().Single(control => control.Name == "GitHubTab");
+                    var tab = Controls(app).OfType<Border>().Single(control => control.Name == "ForgeListTab");
                     // The tab's own first load (a message here: the fixture is no Git repository) must land before the lists
                     // below, or it replaces them.
-                    Until(() => tab.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "GitHubMessage" or "GitHubRows"));
+                    Until(() => tab.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "ForgeMessage" or "ForgeRows"));
                     var item = new ForgeItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none")
                     { Assignees = [new("ann", avatarUrl)] };
                     var list = new ForgeList(false, "r", "o/r", [item], 1, 0, false);
                     // A refreshed answer draws the page again; the search box lives on and must move to the new header.
-                    ((GitHubTab)tab).RenderList(list);
-                    ((GitHubTab)tab).RenderList(list with { Cached = new(true, "2026-11-01T10:00:00Z") });
-                    ((GitHubTab)tab).RenderList(list);
-                    Require(Controls(app).OfType<TextBox>().Count(box => box.Name == "GitHubQuery") == 1, "A redrawn Issues list must keep exactly one search box.");
+                    ((ForgeListTab)tab).RenderList(list);
+                    ((ForgeListTab)tab).RenderList(list with { Cached = new(true, "2026-11-01T10:00:00Z") });
+                    ((ForgeListTab)tab).RenderList(list);
+                    Require(Controls(app).OfType<TextBox>().Count(box => box.Name == "ForgeQuery") == 1, "A redrawn Issues list must keep exactly one search box.");
                     watchdog.Probe("redrawn " + id);
                     Until(() => tab.GetLogicalDescendants().OfType<Image>().Any(image => ReferenceEquals(image.Source, avatar)));
                 }
@@ -109,11 +109,11 @@ internal static class GitHubTabCloseE2E
         Require(!Disposed(avatar), "Closing a GitHub tab must not dispose the avatar image the plugin keeps for its other tabs.");
         // Reopening shows the cached avatar again, drawn without an error.
         _ = app.Window.OpenPluginDocumentAsync(workspace, "github", "issues", "issues");
-        Until(() => Controls(app).Any(control => control.Name == "GitHubTab"));
+        Until(() => Controls(app).Any(control => control.Name == "ForgeListTab"));
         Settle(400);
-        var reopened = Controls(app).OfType<Border>().Single(control => control.Name == "GitHubTab");
-        Until(() => reopened.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "GitHubMessage" or "GitHubRows"));
-        ((GitHubTab)reopened).RenderList(new(false, "r", "o/r", [new ForgeItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none") { Assignees = [new("ann", avatarUrl)] }], 1, 0, false));
+        var reopened = Controls(app).OfType<Border>().Single(control => control.Name == "ForgeListTab");
+        Until(() => reopened.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "ForgeMessage" or "ForgeRows"));
+        ((ForgeListTab)reopened).RenderList(new(false, "r", "o/r", [new ForgeItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none") { Assignees = [new("ann", avatarUrl)] }], 1, 0, false));
         Until(() => reopened.GetLogicalDescendants().OfType<Image>().Any(image => ReferenceEquals(image.Source, avatar)));
         Settle(400);
         Require(!Disposed(avatar), "A reopened Issues tab must draw the cached avatar.");

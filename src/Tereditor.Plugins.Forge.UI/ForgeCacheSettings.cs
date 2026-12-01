@@ -4,20 +4,20 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
-/// <summary>The cache switch and the Clear cache button with its size, shown on the GitHub settings page and tab.</summary>
-internal sealed class GitHubCacheSettings : StackPanel
+/// <summary>The cache switch and the Clear cache button with its size, shown on a forge's settings page and tab.</summary>
+internal sealed class ForgeCacheSettings : StackPanel
 {
     private readonly IPluginUIContext context;
     private readonly TextBlock size = Ui.Text("", Ui.Muted, 13);
 
-    public GitHubCacheSettings(IPluginUIContext context)
+    public ForgeCacheSettings(IPluginUIContext context, string forge)
     {
         this.context = context;
-        Name = "GitHubCacheSettings";
+        Name = "ForgeCacheSettings";
         Spacing = 8;
-        var keep = new CheckBox { Name = "GitHubKeepCache", Content = "Keep a local cache of GitHub data", IsChecked = context.Settings<ForgeSettings>().KeepCache };
+        var keep = new CheckBox { Name = "ForgeKeepCache", Content = "Keep a local cache of " + forge + " data", IsChecked = context.Settings<ForgeSettings>().KeepCache };
         keep.IsCheckedChanged += async (_, _) =>
         {
             try { await context.UpdateSettingsAsync(context.Settings<ForgeSettings>() with { KeepCache = keep.IsChecked == true }); }
@@ -26,7 +26,7 @@ internal sealed class GitHubCacheSettings : StackPanel
         var note = Ui.Text("A tab opens with the last data at once and refreshes it. The copy stays in your user folder, readable only by you. It holds issue and discussion text, never credentials.", Ui.Muted, 13);
         note.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var clear = Ui.Button("Clear cache", () => _ = AskAsync(true));
-        clear.Name = "GitHubClearCache";
+        clear.Name = "ForgeClearCache";
         var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12 };
         row.Children.Add(clear);
         row.Children.Add(size);

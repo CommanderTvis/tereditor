@@ -97,11 +97,11 @@ internal static partial class GitHubBrowserChecks
 
     /// <summary>The circle holds a decoded image that is laid out inside it and visible.</summary>
     private static bool PaintedRed(Window window, Border circle) =>
-        GitHubAvatars.Face(circle) is Image { Source: Bitmap { PixelSize.Width: > 0 }, IsEffectivelyVisible: true, Bounds: { Width: >= 20, Height: >= 20 } };
+        ForgeAvatars.Face(circle) is Image { Source: Bitmap { PixelSize.Width: > 0 }, IsEffectivelyVisible: true, Bounds: { Width: >= 20, Height: >= 20 } };
 
     internal static void AvatarCircles()
     {
-        GitHubAvatars.Reset();
+        ForgeAvatars.Reset();
         byte[] png;
         using (var target = new RenderTargetBitmap(new PixelSize(48, 48)))
         {
@@ -118,43 +118,43 @@ internal static partial class GitHubBrowserChecks
         var person = new ForgePerson("user0", AvatarUrl);
         ForgeItem Make(int number) =>
             new(number, "Title " + number, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/" + number, "none", "none") { Assignees = [person] };
-        var tab = new GitHubTab(null!, "w", GitHubTab.Issues)
+        var tab = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues)
         {
             AvatarSource = async url => { Interlocked.Increment(ref requests); await gate.Task; return png; }
         };
         tab.RenderList(new(false, "r", "o/r", [Make(1), Make(2)], 2, 0, false));
         var window = Show(Scroller(tab));
-        var circles = () => window.GetLogicalDescendants().OfType<Border>().Where(b => b.Name == "GitHubAvataruser0").ToList();
-        Require(circles() is { Count: 2 } both && both.All(c => GitHubAvatars.Face(c) is TextBlock { Text: "U" }), "Until the image arrives each circle shows the initial");
+        var circles = () => window.GetLogicalDescendants().OfType<Border>().Where(b => b.Name == "ForgeAvataruser0").ToList();
+        Require(circles() is { Count: 2 } both && both.All(c => ForgeAvatars.Face(c) is TextBlock { Text: "U" }), "Until the image arrives each circle shows the initial");
         var size = circles()[0].Bounds;
         for (var i = 0; i < 200 && Volatile.Read(ref requests) == 0; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
         Thread.Sleep(50);
         Require(Volatile.Read(ref requests) == 1, "Two rows of one person ask once: " + requests);
 
         gate.SetResult();
-        for (var i = 0; i < 500 && !circles().All(c => GitHubAvatars.Face(c) is Image); i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+        for (var i = 0; i < 500 && !circles().All(c => ForgeAvatars.Face(c) is Image); i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
         Frame(window);
-        Require(circles().All(c => GitHubAvatars.Face(c) is Image { Source: Bitmap }), "The image replaces the initial in every circle once it arrives");
+        Require(circles().All(c => ForgeAvatars.Face(c) is Image { Source: Bitmap }), "The image replaces the initial in every circle once it arrives");
         Require(circles()[0].Bounds == size, "The circle keeps its size when the image arrives");
         Require(PaintedRed(window, circles()[0]), "The circle is painted with the image");
         window.Close();
 
         // Another render of the same person, as a refresh or scrolling does, shows the image at once and asks nothing.
-        var again = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = _ => { Interlocked.Increment(ref requests); return Task.FromResult<byte[]?>(png); } };
+        var again = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => { Interlocked.Increment(ref requests); return Task.FromResult<byte[]?>(png); } };
         again.RenderList(new(false, "r", "o/r", [Make(3), Make(4)], 2, 0, false));
         var second = Show(Scroller(again));
-        Require(second.GetLogicalDescendants().OfType<Border>().Where(b => b.Name == "GitHubAvataruser0").All(c => GitHubAvatars.Face(c) is Image), "A second render shows the decoded image at once");
+        Require(second.GetLogicalDescendants().OfType<Border>().Where(b => b.Name == "ForgeAvataruser0").All(c => ForgeAvatars.Face(c) is Image), "A second render shows the decoded image at once");
         Require(Volatile.Read(ref requests) == 1, "A second render makes no request: " + requests);
         second.Close();
 
         // Close the tab and open the issues again: the decoded image is still the cache's own, drawn again, never disposed with a tab.
         foreach (var round in new[] { 1, 2 })
         {
-            var reopened = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = _ => { Interlocked.Increment(ref requests); return Task.FromResult<byte[]?>(png); } };
+            var reopened = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => { Interlocked.Increment(ref requests); return Task.FromResult<byte[]?>(png); } };
             reopened.RenderList(new(false, "r", "o/r", [Make(6), Make(7)], 2, 0, false));
             var again2 = Show(Scroller(reopened));
-            var circle = again2.GetLogicalDescendants().OfType<Border>().First(b => b.Name == "GitHubAvataruser0");
-            Require(GitHubAvatars.Face(circle) is Image { Source: Bitmap shown } && shown.PixelSize.Width > 0, "A reopened tab shows the cached image, round " + round);
+            var circle = again2.GetLogicalDescendants().OfType<Border>().First(b => b.Name == "ForgeAvataruser0");
+            Require(ForgeAvatars.Face(circle) is Image { Source: Bitmap shown } && shown.PixelSize.Width > 0, "A reopened tab shows the cached image, round " + round);
             Frame(again2);
             Require(PaintedRed(again2, circle), "A reopened tab paints the cached image, round " + round);
             again2.Close();
@@ -162,14 +162,14 @@ internal static partial class GitHubBrowserChecks
         Require(Volatile.Read(ref requests) == 1, "Reopening the tab makes no request: " + requests);
 
         // A failing host leaves the initial and is not asked again straight away.
-        GitHubAvatars.Reset();
+        ForgeAvatars.Reset();
         var failing = 0;
-        var broken = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = _ => { Interlocked.Increment(ref failing); throw new IOException("offline"); } };
+        var broken = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => { Interlocked.Increment(ref failing); throw new IOException("offline"); } };
         broken.RenderList(new(false, "r", "o/r", [Make(5)], 1, 0, false));
         var third = Show(Scroller(broken));
         for (var i = 0; i < 200 && Volatile.Read(ref failing) == 0; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
         Thread.Sleep(50); Dispatcher.UIThread.RunJobs();
-        Require(third.GetLogicalDescendants().OfType<Border>().Any(b => b.Name == "GitHubAvataruser0" && GitHubAvatars.Face(b) is TextBlock { Text: "U" }), "A failed avatar keeps the initial");
+        Require(third.GetLogicalDescendants().OfType<Border>().Any(b => b.Name == "ForgeAvataruser0" && ForgeAvatars.Face(b) is TextBlock { Text: "U" }), "A failed avatar keeps the initial");
         third.Close();
         Console.WriteLine("PASS GitHub avatar circles: initial first, image in place and painted, one request, none on a second render");
         AvatarRing();
@@ -178,44 +178,44 @@ internal static partial class GitHubBrowserChecks
     /// <summary>A circle clips its picture to the circle and draws one 1 px theme-border ring on top; the picture scales at high quality.</summary>
     private static void AvatarRing()
     {
-        GitHubAvatars.Reset();
-        GitHubAvatars.Remember(AvatarUrl, new WriteableBitmap(new PixelSize(8, 8), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888));
-        var stack = GitHubAvatars.Stack([new("user0", AvatarUrl), new("user1", "")], null);
+        ForgeAvatars.Reset();
+        ForgeAvatars.Remember(AvatarUrl, new WriteableBitmap(new PixelSize(8, 8), new Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888));
+        var stack = ForgeAvatars.Stack([new("user0", AvatarUrl), new("user1", "")], null);
         var window = Show(stack);
-        foreach (var name in new[] { "GitHubAvataruser0", "GitHubAvataruser1" })
+        foreach (var name in new[] { "ForgeAvataruser0", "ForgeAvataruser1" })
         {
             var circle = (Border)Named(window, name)!;
             Require(circle.ClipToBounds && circle.CornerRadius.TopLeft == circle.Bounds.Width / 2 && circle.Bounds.Width == circle.Bounds.Height, name + " clips to a circle");
             Require(circle.BorderThickness == default, name + " draws its border as a ring over the picture, not as its own edge");
-            var ring = circle.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "GitHubAvatarRing");
+            var ring = circle.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "ForgeAvatarRing");
             Require(ReferenceEquals(ring.BorderBrush, Ui.BorderBrush) && ring.BorderThickness == new Thickness(1) && ring.CornerRadius == circle.CornerRadius && ring.Bounds.Size == circle.Bounds.Size && !ring.IsHitTestVisible, name + " has a 1 px ring in the theme border color over its full circle");
             Require(circle.Child is Grid { Children: [_, var top] } && ReferenceEquals(top, ring), name + " draws the ring last, above the picture");
         }
-        Require(GitHubAvatars.Face((Border)Named(window, "GitHubAvataruser0")!) is Image picture && RenderOptions.GetBitmapInterpolationMode(picture) == BitmapInterpolationMode.HighQuality, "The picture scales at high quality");
+        Require(ForgeAvatars.Face((Border)Named(window, "ForgeAvataruser0")!) is Image picture && RenderOptions.GetBitmapInterpolationMode(picture) == BitmapInterpolationMode.HighQuality, "The picture scales at high quality");
         window.Close();
-        var large = GitHubAvatars.Avatar(new("user2", ""), null, 40);
-        Require(large.Width == 40 && large.CornerRadius.TopLeft == 20 && large.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "GitHubAvatarRing").CornerRadius == large.CornerRadius, "A larger circle has a round ring too");
+        var large = ForgeAvatars.Avatar(new("user2", ""), null, 40);
+        Require(large.Width == 40 && large.CornerRadius.TopLeft == 20 && large.GetLogicalDescendants().OfType<Border>().Single(b => b.Name == "ForgeAvatarRing").CornerRadius == large.CornerRadius, "A larger circle has a round ring too");
         Console.WriteLine("PASS GitHub avatars clip to a circle with one 1 px border ring over the picture");
     }
 
     /// <summary>Every place that names a person shows their circle: menus, conversation entries, rows, cards and a run's page.</summary>
     private static void AvatarPlaces()
     {
-        GitHubAvatars.Reset();
+        ForgeAvatars.Reset();
         const string at = "2026-11-01T10:00:00Z";
         var asked = new HashSet<string>();
         Task<byte[]?> Source(string url) { lock (asked) asked.Add(url); return Task.FromResult<byte[]?>(null); }
         static string Face(string login) => "https://avatars.githubusercontent.com/in/" + login;
         static ForgePerson Person(string login, string name = "") => new(login, Face(login)) { Name = name };
-        static int Circles(Control root, string login) => root.GetLogicalDescendants().OfType<Border>().Count(b => b.Name == "GitHubAvatar" + login);
+        static int Circles(Control root, string login) => root.GetLogicalDescendants().OfType<Border>().Count(b => b.Name == "ForgeAvatar" + login);
         static string Texts(Control root) => string.Join('|', root.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
         static List<MenuItem> Entries(Control root, string chip) => [.. ((MenuFlyout)root.GetLogicalDescendants().OfType<Button>().First(b => b.Name == chip).Flyout!).Items.Cast<MenuItem>()];
 
-        var list = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = Source };
+        var list = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = Source };
         ForgeItem Item(int number, ForgePerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
         list.RenderList(new(false, "r", "o/r", [Item(1, Person("ann", "Ann Lee")), Item(2, Person("dependabot")), Item(3, Person("ann", "Ann Lee"))], 3, 0, false));
         var window = Show(Scroller(list));
-        var authors = Entries(window, "GitHubChipAuthor");
+        var authors = Entries(window, "ForgeChipAuthor");
         Require(authors.Count == 3 && authors[0].Header is string, "The Author menu has its Clear entry and one entry per person");
         Require(authors[1].Header is Control && authors[2].Header is Control, "Author entries show a person, not a plain login");
         var first = (Control)authors[1].Header!;
@@ -224,32 +224,32 @@ internal static partial class GitHubBrowserChecks
         Require(Circles(bot, "dependabot") == 1 && Texts(bot).EndsWith("dependabot", StringComparison.Ordinal), "A bot without a name shows picture and login: " + Texts(bot));
         window.Close();
 
-        var tab = new GitHubTab(null!, "w", GitHubTab.Pulls) { AvatarSource = Source };
+        var tab = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Pulls) { AvatarSource = Source };
         ForgeEvent Event(string kind, string who) => new(kind, who, at, "Text", "abc", "d73a4a") { AvatarUrl = Face(who) };
         var review = new ForgeEvent("review", "rev", at, "Fix", "approved", "", [new("b.txt", "Rename")]) { AvatarUrl = Face("rev") };
-        tab.RenderDetail(new(false, "r", "o/r", GitHubTab.Pulls, 7, "Add b", "open", false, "ann", at, "https://github.com/o/r/pull/7", "Body", [], [], null,
+        tab.RenderDetail(new(false, "r", "o/r", ForgeListTab.Pulls, 7, "Add b", "open", false, "ann", at, "https://github.com/o/r/pull/7", "Body", [], [], null,
             [Event("comment", "com"), review, Event("commit", "dev"), Event("labeled", "lab"), Event("closed", "ghost")], false, null)
         { AuthorAvatarUrl = Face("ann") });
         window = Show(Scroller(tab));
         foreach (var (login, count) in new[] { ("ann", 1), ("com", 1), ("rev", 2), ("dev", 1), ("lab", 1), ("ghost", 1) })
             Require(Circles(window, login) == count, $"The conversation shows {login} {count} time(s): {Circles(window, login)}");
-        Require(window.GetLogicalDescendants().OfType<Border>().Where(b => b.Name?.StartsWith("GitHubAvatar", StringComparison.Ordinal) == true && b.Name != "GitHubAvatarRing").All(b => b.Bounds is { Width: 20, Height: 20 }),
+        Require(window.GetLogicalDescendants().OfType<Border>().Where(b => b.Name?.StartsWith("ForgeAvatar", StringComparison.Ordinal) == true && b.Name != "ForgeAvatarRing").All(b => b.Bounds is { Width: 20, Height: 20 }),
             "Every circle holds its place before its picture arrives");
         window.Close();
 
-        var composer = new GitHubComposer("viewer-check", false, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
+        var composer = new ForgeComposer("viewer-check", false, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
         window = Show(composer);
-        var heading = (StackPanel)Named(composer, "GitHubViewer")!;
+        var heading = (StackPanel)Named(composer, "ForgeViewer")!;
         Require(!heading.IsVisible && heading.Children.Count == 0, "With nobody signed in the comment box shows no picture");
         composer.SetViewer(Person("me"), Source);
         Frame(window);
-        Require(heading.IsVisible && Circles(composer, "me") == 1 && Named(composer, "GitHubAvatarme")!.Bounds is { Width: 24, Height: 24 }, "The comment box shows the signed-in account's picture");
-        Require(Math.Abs(heading.TranslatePoint(new Point(0, 0), composer)!.Value.X - Named(composer, "GitHubWriteTab")!.TranslatePoint(new Point(0, 0), composer)!.Value.X) < 0.5, "The picture shares the box's inset");
-        composer.SetViewer(GitHubTab.Viewer(Person("me"), new(false, at, "HTTP 401: bad credentials")), Source);
+        Require(heading.IsVisible && Circles(composer, "me") == 1 && Named(composer, "ForgeAvatarme")!.Bounds is { Width: 24, Height: 24 }, "The comment box shows the signed-in account's picture");
+        Require(Math.Abs(heading.TranslatePoint(new Point(0, 0), composer)!.Value.X - Named(composer, "ForgeWriteTab")!.TranslatePoint(new Point(0, 0), composer)!.Value.X) < 0.5, "The picture shares the box's inset");
+        composer.SetViewer(ForgeListTab.Viewer(Person("me"), new(false, at, "HTTP 401: bad credentials")), Source);
         Require(!heading.IsVisible && Circles(composer, "me") == 0, "When gh cannot answer the picture goes");
         window.Close();
 
-        var discussions = new GitHubViewTab(null!, "w", "discussions") { AvatarSource = Source };
+        var discussions = new ForgeViewTab(null!, GitHubUI.Site, "w", "discussions") { AvatarSource = Source };
         discussions.Render(new(false, "r", "Discussions", "", "none", [new("3", "How?", "open", "#3 opened by dis", [], "", "https://github.com/o/r/discussions/3", at) { Person = Person("dis") }],
             [new("Notes", "rel", at, "released this", "Body") { AvatarUrl = Face("rel") }], [], false));
         window = Show(Scroller(discussions));
@@ -259,28 +259,28 @@ internal static partial class GitHubBrowserChecks
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
         var view = new ForgeView(false, "r", "All workflows", "Showing runs from all workflows", "none", [], [], [new("actor", "Actor", ["act", "gone"], "gone") { People = [Person("act")] }], false) { Total = 0 };
-        var actions = new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(view)) { AvatarSource = Source };
+        var actions = new ForgeRunsTab(null, GitHubUI.Site, "w", (_, _) => Task.FromResult(view)) { AvatarSource = Source };
         var loading = actions.ReloadAsync();
         for (var i = 0; i < 500 && !loading.IsCompleted; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
         SynchronizationContext.SetSynchronizationContext(previous);
         Require(loading.IsCompletedSuccessfully, "The Actions list loads");
-        var actors = Entries(actions, "GitHubChipActor");
+        var actors = Entries(actions, "ForgeChipActor");
         Require(actors[1].Header is Control known && Circles(known, "act") == 1 && actors[2].Header is Control gone && Circles(gone, "gone") == 1, "The Actor menu shows a circle for every entry");
 
-        var run = new GitHubRunTab(null, "w", "run:9") { AvatarSource = Source };
+        var run = new ForgeRunTab(null, GitHubUI.Site, "w", "run:9") { AvatarSource = Source };
         run.Apply(view with { Title = "Run", State = "success", Actor = Person("trig") });
         Require(Circles(run, "trig") == 1, "A run's page shows who triggered it");
 
-        var contributors = new GitHubContributorsTab(null, "w", (_, _) => Task.FromResult(new GitHubContributors(true, "", "", false, [], []))) { AvatarSource = Source };
+        var contributors = new GitHubContributorsTab(null, GitHubUI.Site, "w", (_, _) => Task.FromResult(new GitHubContributors(true, "", "", false, [], []))) { AvatarSource = Source };
         contributors.Show(new(false, "r", "main", false, [1_700_000_000L], [new("con", Face("con"), "https://github.com/con", [1], [1], [1])]));
         window = Show(contributors, 1100, 900);
-        var card = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "GitHubAvatarcon");
+        var card = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ForgeAvatarcon");
         Require(card.Bounds is { Width: 40, Height: 40 }, "A contributor's card uses the same circle, larger");
         window.Close();
 
         foreach (var login in new[] { "ann", "com", "dis", "me", "act", "trig", "con" })
             Require(SpinWait.SpinUntil(() => { lock (asked) return asked.Contains(Face(login)); }, TimeSpan.FromSeconds(10)), "The picture of " + login + " is asked of the host");
-        GitHubAvatars.Reset();
+        ForgeAvatars.Reset();
         AvatarRenders();
         Console.WriteLine("PASS GitHub avatars show everywhere a person is named, through one circle and the host");
     }
@@ -296,18 +296,18 @@ internal static partial class GitHubBrowserChecks
             foreach (var theme in new[] { "dark", "light" })
             {
                 Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
-                var list = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
+                var list = new ForgeListTab(null!, GitHubUI.Site, "w", ForgeListTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
                 static ForgeItem Item(int number, ForgePerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
                 list.RenderList(new(false, "r", "o/r", [Item(1, Person("ann", "Ann (Annie) Lee")), Item(2, Person("dependabot"))], 2, 0, false));
                 var host = Show(Scroller(list));
                 // The flyout's own entries, moved into a panel so the picture shows them without opening a popup.
-                var flyout = (MenuFlyout)host.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "GitHubChipAuthor").Flyout!;
+                var flyout = (MenuFlyout)host.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "ForgeChipAuthor").Flyout!;
                 var entries = flyout.Items.Cast<MenuItem>().ToList();
                 flyout.Items.Clear();
                 host.Close();
                 var menu = new StackPanel { Width = 300 };
                 foreach (var entry in entries) menu.Children.Add(entry);
-                var composer = new GitHubComposer("render-" + theme, false, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
+                var composer = new ForgeComposer("render-" + theme, false, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
                 composer.SetViewer(Person("me"), _ => Task.FromResult<byte[]?>(null));
                 var root = new StackPanel { Spacing = 16, Margin = new Thickness(16), Children = { new Border { Background = Ui.Elevated, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Child = menu }, composer } };
                 var window = Show(root, 520, 420);

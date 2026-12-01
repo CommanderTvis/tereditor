@@ -6,15 +6,15 @@ using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.GitHub.UI;
+namespace Tereditor.Plugins.Forge.UI;
 
 /// <summary>
-/// The comment box at the end of a conversation, in GitHub's layout: the signed-in account's picture by "Add a comment", Write and
+/// The comment box at the end of a conversation, in the forge's layout: the signed-in account's picture by "Add a comment", Write and
 /// Preview tabs, Comment, and Close or Reopen. Nothing is
 /// sent except by a click (or Ctrl/Cmd+Enter) on a button here. The draft lives in <see cref="ForgeDrafts"/>, so a refresh that
 /// rebuilds the view keeps what was typed.
 /// </summary>
-internal sealed class GitHubComposer : Border
+internal sealed class ForgeComposer : Border
 {
     /// <summary>The space between the card's edge and everything in it, on every side.</summary>
     internal const double Inset = 12;
@@ -22,27 +22,27 @@ internal sealed class GitHubComposer : Border
     private readonly string key;
     private readonly Func<string, string, Task<ForgePostResult>> post;
     private readonly Action<ForgeEvent?, string?> posted;
-    private readonly GitHubMarkdownEditor editor;
+    private readonly ForgeMarkdownEditor editor;
     private TextBox box => editor.Box;
     private readonly Button comment;
     private readonly Button? state;
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 12);
-    private readonly StackPanel heading = new() { Name = "GitHubViewer", Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
+    private readonly StackPanel heading = new() { Name = "ForgeViewer", Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
     private ForgePerson? viewer;
     private bool posting;
     private string current = "open";
 
-    public GitHubComposer(string key, bool canChangeState, Func<string, string, Task<ForgePostResult>> post, Action<ForgeEvent?, string?> posted, GitHubLinker? linker)
+    public ForgeComposer(string key, bool canChangeState, Func<string, string, Task<ForgePostResult>> post, Action<ForgeEvent?, string?> posted, ForgeLinker? linker)
     {
         this.key = key; this.post = post; this.posted = posted;
-        editor = new("GitHubCommentBox", "Leave a comment", 110, linker);
-        Name = "GitHubComposer";
+        editor = new("ForgeCommentBox", "Leave a comment", 110, linker);
+        Name = "ForgeComposer";
         status.TextWrapping = TextWrapping.Wrap; status.TextTrimming = TextTrimming.None;
-        comment = Ui.Button("Comment", () => _ = SubmitAsync("comment")); comment.Name = "GitHubComment";
+        comment = Ui.Button("Comment", () => _ = SubmitAsync("comment")); comment.Name = "ForgeComment";
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
-        if (canChangeState) { state = Ui.Button("Close", () => _ = SubmitAsync(current == "open" ? "close" : "reopen")); state.Name = "GitHubState"; buttons.Children.Add(state); }
+        if (canChangeState) { state = Ui.Button("Close", () => _ = SubmitAsync(current == "open" ? "close" : "reopen")); state.Name = "ForgeState"; buttons.Children.Add(state); }
         buttons.Children.Add(comment);
-        var body = new StackPanel { Name = "GitHubComposerBody", Spacing = 8 };
+        var body = new StackPanel { Name = "ForgeComposerBody", Spacing = 8 };
         body.Children.Add(heading); body.Children.Add(editor); body.Children.Add(status); body.Children.Add(buttons);
         Child = body;
         Padding = new Thickness(Inset); Margin = new Thickness(0, 8, 0, 0);
@@ -73,7 +73,7 @@ internal sealed class GitHubComposer : Border
         heading.Children.Clear();
         heading.IsVisible = person is not null;
         if (person is null) return;
-        heading.Children.Add(GitHubAvatars.Avatar(person, avatars, 24));
+        heading.Children.Add(ForgeAvatars.Avatar(person, avatars, 24));
         var title = Ui.Text("Add a comment", Ui.TextBrush, 14);
         title.FontWeight = FontWeight.SemiBold;
         heading.Children.Add(title);
@@ -102,7 +102,7 @@ internal sealed class GitHubComposer : Border
         posting = false;
         if (result.Event is not null) { box.Text = ""; ForgeDrafts.Set(key, ""); }
         if (result.Ok) status.Text = "";
-        else { status.Foreground = Ui.Danger; status.Text = result.Problem ?? "gh could not post."; }
+        else { status.Foreground = Ui.Danger; status.Text = result.Problem ?? "The comment could not be posted."; }
         Update();
         if (result.Event is not null || result.State is not null) posted(result.Event, result.State);
     }
