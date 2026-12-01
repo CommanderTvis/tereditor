@@ -120,6 +120,8 @@ Pi, the managed copy on Bun, or a Model source's wrapper), in the workspace dire
   (`skills/` with a SKILL.md, `~/.agents/skills`, `.pi/skills`, and `.agents/skills` from the working directory up to the repository root),
   prompt templates (`prompts/*.md`) and MCP servers (`mcp.json`) come from the agent directory (USER) and from `.pi` in the working
   directory (PROJECT). Project resources are listed as not loaded until the project is trusted; context files load regardless.
+- The Context tab uses the shared Agent UI list (`AgentContextList`): the CONTEXT heading with no total (Pi measures no tokens) and one row per
+  file, with the same row for extensions, skills, prompt templates and MCP servers under their own headings. Pi offers no file to create.
 - Trust: the closest decision in `trust.json` of the agent directory for the working directory or a parent. It is shown only; the pane points to
   `/trust` and never writes `trust.json`.
 - Settings: the keys of both settings.json files, read-only, and the packages of both, each with Remove. Install takes a source, and Project

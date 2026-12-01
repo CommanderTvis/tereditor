@@ -138,7 +138,14 @@ internal sealed class PiConfigPanel : AgentConfigPane
     {
         var list = new StackPanel();
         list.Children.Add(TrustLine(current));
-        list.Children.Add(Section("INSTRUCTIONS", Items(current, PiConfigKinds.Context).Select(ItemRow).ToList(), "No instruction files reach this workspace."));
+        // The same heading and rows as every agent's Context tab. Pi measures no tokens, so the heading has no total.
+        var instructions = Items(current, PiConfigKinds.Context);
+        if (instructions.Count == 0) list.Children.Add(AgentContextList.Empty("No instruction files reach this workspace.", "PiContextNone"));
+        else
+        {
+            list.Children.Add(AgentContextList.Heading(null, ContextNames));
+            foreach (var item in instructions) list.Children.Add(ItemRow(item));
+        }
         list.Children.Add(Section("EXTENSIONS", Items(current, PiConfigKinds.Extension).Select(ItemRow).ToList(), "No extensions are found."));
         list.Children.Add(Section("SKILLS", Items(current, PiConfigKinds.Skill).Select(ItemRow).ToList(), "No skills are found."));
         list.Children.Add(Section("PROMPT TEMPLATES", Items(current, PiConfigKinds.Prompt).Select(ItemRow).ToList(), "No prompt templates are found."));
@@ -248,23 +255,21 @@ internal sealed class PiConfigPanel : AgentConfigPane
         return column;
     }
 
-    private Control ItemRow(PiConfigItem item)
+    private static readonly AgentContextNames ContextNames = new() { Scope = "PiScopeChip", Source = "SourcePath", Total = "PiContextTotal", Heading = "PiContextHeading" };
+
+    private Control ItemRow(PiConfigItem item) => AgentContextList.FileRow(new AgentContextFile
     {
-        var row = new DockPanel { Name = "PiConfigItem", Tag = item.Kind, Margin = new Thickness(8, 4) };
-        var icon = Ui.Icon(KindIcon(item.Kind), item.Loaded ? Ui.Hint : Ui.Muted, 14);
-        icon.Margin = new Thickness(0, 2, 8, 0);
-        DockPanel.SetDock(icon, Dock.Left);
-        row.Children.Add(icon);
-        var column = new StackPanel();
-        var title = new WrapPanel();
-        title.Children.Add(Ui.Text(item.Name, item.Loaded ? Ui.TextBrush : Ui.Muted, 13));
-        title.Children.Add(ScopedSetting.ScopeChip(PiScopes.Label(item.Scope), "PiScopeChip"));
-        column.Children.Add(title);
-        column.Children.Add(ScopedSetting.SourcePath(item.Path, path => OpenFile(context, path)));
-        if (item.Detail.Length > 0) column.Children.Add(Ui.Text(item.Detail, Ui.Hint, 12));
-        row.Children.Add(column);
-        return row;
-    }
+        Label = item.Name,
+        Path = item.Path,
+        Scope = PiScopes.Label(item.Scope),
+        Open = path => OpenFile(context, path),
+        Icon = KindIcon(item.Kind),
+        Dimmed = !item.Loaded,
+        Below = item.Detail.Length > 0 ? [Ui.Text(item.Detail, Ui.Hint, 12)] : [],
+        RowName = "PiConfigItem",
+        RowTag = item.Kind,
+        Names = ContextNames
+    });
 
     private Control PackageRow(PiConfigItem item)
     {
