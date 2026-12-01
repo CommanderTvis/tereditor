@@ -13,7 +13,9 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     private Action? removeOnboarding;
+#if !ANDROID && !BROWSER
     private bool onboardingWatched;
+#endif
 
     /// <summary>The open guide, or null.</summary>
     internal OnboardingView? OpenOnboarding { get; private set; }
