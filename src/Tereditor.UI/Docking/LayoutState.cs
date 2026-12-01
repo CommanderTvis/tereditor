@@ -117,7 +117,7 @@ public sealed class DockState
         HomeProjectsWidth = HomeProjectsWidth
     };
 
-    public static readonly string[] ToolNames = ["projects", "files", "lsp", "agent"];
+    public static readonly string[] ToolNames = ["projects", "files", "lsp", "agent", "forge"];
     /// <summary>Core tools retired from layouts: Changes became Files' Changed mode (ThinkRail #779).</summary>
     public static readonly IReadOnlySet<string> RetiredToolIds = new HashSet<string> { "changes", "plugin:claude-code:config", "plugin:codex:config", "plugin:pi:pane", "plugin:omp:context" };
     /// <summary>The spec dialect plugin's Specs tool, which the default layout places on the right.</summary>
@@ -395,7 +395,7 @@ public sealed class DockState
     {
         var center = new DockGroup();
         var left = new DockGroup { Region = "left", Tools = [Tool("projects")] };
-        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(SpecsTool), Tool(ReviewTool), Tool("agent")] };
+        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(SpecsTool), Tool(ReviewTool), Tool("agent"), Tool("forge")] };
         return new() { Center = new() { GroupId = center.Id }, Groups = [center, left, right] };
     }
 }

@@ -35,8 +35,9 @@ public sealed partial class LayoutSession
             "files" => "file",
             "lsp" => "code",
             "agent" => "robot",
+            "forge" => "gitPullRequest",
             _ => "discuss"
-        }, DockState.ToolRegion(id)))
+        }, DockState.ToolRegion(id), RequiresGit: id == "forge"))
     ];
     private IReadOnlyList<DockToolInfo> tools = CoreTools;
 
