@@ -350,3 +350,7 @@ set, only its own sign-in pages open; an identity is never reused across servers
 only on the session's own job brief, which is not part of the tree). Not checked: Android build (its
 task accepts the SDK license), a real browser or phone against Headscale; `/key` sends no CORS headers, so the browser
 node likely needs a proxy.
+
+## 2026-12-01 — Menu labels: ellipsis, Copy relative path, Move to Trash
+
+Menu items that open a popup end with "…" (rule in AGENTS.md, User-facing text): tab and terminal Rename…, Open project…, Start work…, Close project…, Remove from tereditor…, About tereditor…, the three terminal Attach items, Claude's Turn on…/off… edits, Move to Trash…. Resume, Fork and Teleport launcher items lost theirs (the CLI's own picker, no app popup). Files, tab and change-row "Copy path" is now Copy relative path. The Files menu item "Delete file/folder" is Move to Trash… (the host only trashes, never deletes for good). Checked on Linux x64: build, format, `--about`, `--menu-layout`, `--dock-input`, `--files`, `--changes`, full suite in three shards, browser build. Not verified: macOS, Windows, Android, packaging; the macOS-only Files trash check did not run.
