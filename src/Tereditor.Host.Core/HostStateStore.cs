@@ -63,6 +63,11 @@ public sealed partial class HostStateStore : IHostStateService
     private readonly List<Channel<HostState>> watchers = [];
     // Settings a newer host wrote that this one does not know; written back untouched.
     private readonly Dictionary<string, JsonNode?> unknownSettings = [];
+    /// <summary>
+    /// Whether a store that starts without a state file marks the first-run guide done. Only the checks' harness sets it, so the many fresh
+    /// profiles it opens show no guide; the guide's own check clears it for its stores.
+    /// </summary>
+    internal static bool FreshOnboardingDone { get; set; }
     private static readonly HashSet<string> KnownSettings = Json.Info<HostSettings>().Properties.Select(property => property.Name).ToHashSet();
     private HostState state;
     private readonly SemaphoreSlim changesGate = new(1, 1);
@@ -221,7 +226,11 @@ public sealed partial class HostStateStore : IHostStateService
                         .Select(title => title.Source == TerminalTitleSource.Program ? title with { Title = TerminalTitleScanner.Clean(TerminalTitleScanner.StripStatus(title.Title ?? "")) ?? title.Title! } : title).ToList()
                 };
             }
-            else initial = seed?.Invoke() ?? new();
+            else
+            {
+                initial = seed?.Invoke() ?? new();
+                if (FreshOnboardingDone) initial = initial with { Settings = initial.Settings with { OnboardingDone = true } };
+            }
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -705,6 +714,7 @@ public sealed partial class HostStateStore : IHostStateService
                 TerminalUndoCloseSeconds = Math.Clamp(value.Settings.TerminalUndoCloseSeconds, 0, HostSettings.MaxTerminalUndoCloseSeconds),
                 CustomHighlighting = ValidHighlighting(value.Settings.CustomHighlighting) ? value.Settings.CustomHighlighting : "",
                 WindowDecorations = value.Settings.WindowDecorations is "client" or "system" ? value.Settings.WindowDecorations : "",
+                DefaultAgent = HostSettings.ValidDefaultAgent(value.Settings.DefaultAgent ?? "") ? value.Settings.DefaultAgent ?? "" : "",
                 ActiveKeymap = value.KeymapPresets.Any(preset => preset is not null && preset.Name == value.Settings.ActiveKeymap) ? value.Settings.ActiveKeymap : ""
             },
             KeymapPresets = value.KeymapPresets.Where(preset => preset is not null && Keymaps.ValidateName(preset.Name, []) is null && KeymapBindings.IsValid(preset.Bindings))
@@ -854,6 +864,8 @@ public sealed partial class HostStateStore : IHostStateService
                     "notifications" when bool.TryParse(value, out var enabled) => settings with { NotificationsEnabled = enabled },
                     "terminal-notifications" when bool.TryParse(value, out var programs) => settings with { TerminalNotificationsEnabled = programs },
                     "agent-icons-colored" when bool.TryParse(value, out var coloredAgents) => settings with { AgentIconsColored = coloredAgents },
+                    "onboarding-done" when bool.TryParse(value, out var onboarded) => settings with { OnboardingDone = onboarded },
+                    "default-agent" when HostSettings.ValidDefaultAgent(value) => settings with { DefaultAgent = value },
                     "serve-on-start" when bool.TryParse(value, out var serve) => settings with { ServeOnStart = serve },
                     "terminal-option-as-alt" when bool.TryParse(value, out var optionAsAlt) => settings with { TerminalOptionAsAlt = optionAsAlt },
                     "bell-features" when HostSettings.NormalizeBellFeatures(value) is { } bell => settings with { BellFeatures = bell },

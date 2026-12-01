@@ -19,6 +19,8 @@
     "TerminalOptionAsAlt": true,
     "ServeOnStart": true,
     "AgentIconsColored": false,
+    "OnboardingDone": false,
+    "DefaultAgent": "",
     "BellFeatures": "system,title",
     "LspEnabled": true,
     "JavaKotlinProvider": "standard",

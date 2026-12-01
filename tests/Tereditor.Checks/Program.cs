@@ -53,6 +53,8 @@ internal static class Program
         Environment.SetEnvironmentVariable("CODEX_HOME", Path.Combine(root, "codex-home"));
         // The checks assume the top bar and the dock's left column; UnifiedChromeChecks turns the new layout on for its own windows.
         Tereditor.UI.UnifiedChrome.Override = false;
+        // A fresh profile would open the first-run guide over the workbench; the harness marks it done, and OnboardingChecks clears this for its own stores.
+        HostStateStore.FreshOnboardingDone = true;
         Directory.CreateDirectory(root);
         // The memory guard keeps its events in a file under the home folder; no check may write the developer's own.
         Tereditor.Host.Core.GuardEventLog.Path = Path.Combine(root, "logs", "memory-guard.log");

@@ -3605,6 +3605,8 @@ internal static class RpcCodec
         if (value.AgentIconsColored) writer.Bool(43, value.AgentIconsColored);
         if (value.EditorSoftWrap) writer.Bool(44, value.EditorSoftWrap);
         if (value.DiffSoftWrap) writer.Bool(45, value.DiffSoftWrap);
+        if (value.OnboardingDone) writer.Bool(46, value.OnboardingDone);
+        if (value.DefaultAgent is { } field47) writer.String(47, field47);
     }
 
     private static SettingsMessage ReadSettingsMessage(ref ProtoReader reader, SettingsMessage? value)
@@ -3656,6 +3658,8 @@ internal static class RpcCodec
                 case 43: value.AgentIconsColored = reader.Bool(); break;
                 case 44: value.EditorSoftWrap = reader.Bool(); break;
                 case 45: value.DiffSoftWrap = reader.Bool(); break;
+                case 46: value.OnboardingDone = reader.Bool(); break;
+                case 47: value.DefaultAgent = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }

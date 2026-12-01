@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 28;
+    public const int Current = 29;
+
+    /// <summary>The <c>onboarding-done</c> and <c>default-agent</c> settings: the first-run guide's flag and the agent the user picked. A host below it rejects the keys, so a client offers no guide there.</summary>
+    public const int Onboarding = 29;
 
     /// <summary>Custom layout presets left the shared state, with their <c>preset-save</c>, <c>preset-rename</c> and <c>preset-delete</c> changes (state field 3, retired). A client below it still offers them, and this host rejects the changes.</summary>
     public const int LayoutPresetsRemoved = 28;

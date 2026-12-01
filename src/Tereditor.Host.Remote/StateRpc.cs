@@ -83,6 +83,8 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
             TerminalOptionAsAlt = state.Settings.TerminalOptionAsAlt,
             ServeOnStart = state.Settings.ServeOnStart,
             AgentIconsColored = state.Settings.AgentIconsColored,
+            OnboardingDone = state.Settings.OnboardingDone,
+            DefaultAgent = state.Settings.DefaultAgent,
             BellFeatures = state.Settings.BellFeatures,
             CustomHighlighting = state.Settings.CustomHighlighting,
             VerticalCenterTabs = state.Settings.VerticalCenterTabs,

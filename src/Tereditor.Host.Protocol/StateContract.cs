@@ -87,6 +87,10 @@ public sealed class SettingsMessage
     [ProtoMember(44)] public bool EditorSoftWrap { get; set; }
     /// <summary>Off, the default, from a host that predates the setting.</summary>
     [ProtoMember(45)] public bool DiffSoftWrap { get; set; }
+    /// <summary>Off, from a host that predates the setting (protocol 29); such a host offers no guide, so a client never shows it there.</summary>
+    [ProtoMember(46)] public bool OnboardingDone { get; set; }
+    /// <summary>Empty, from a host that predates the setting (protocol 29), is no default agent.</summary>
+    [ProtoMember(47)] public string DefaultAgent { get; set; } = "";
 }
 
 [ProtoContract]

@@ -31,7 +31,11 @@ internal static class PersistedJsonChecks
 
         var outputs = new SortedDictionary<string, string>(StringComparer.Ordinal);
         await State(Path.Combine(root, "persisted-state"), outputs);
-        LegacyProfile(Path.Combine(root, "persisted-legacy-profile"), outputs);
+        // The legacy profile seeds a state file that does not exist yet; the harness's first-run flag must not reach its golden.
+        var fresh = HostStateStore.FreshOnboardingDone;
+        HostStateStore.FreshOnboardingDone = false;
+        try { LegacyProfile(Path.Combine(root, "persisted-legacy-profile"), outputs); }
+        finally { HostStateStore.FreshOnboardingDone = fresh; }
         CurrentProfile(Path.Combine(root, "persisted-current-profile"), outputs);
 
         var failures = new List<string>();

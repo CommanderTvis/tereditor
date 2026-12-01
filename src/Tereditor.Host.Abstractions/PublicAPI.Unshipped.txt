@@ -2196,7 +2196,8 @@ Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.get -> string!
 Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.set -> void
 Tereditor.Host.Abstractions.HostState.KeymapPresets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.KeymapPreset!>!
 Tereditor.Host.Abstractions.HostState.KeymapPresets.init -> void
-const Tereditor.Host.Abstractions.HostProtocol.Current = 28 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 29 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Onboarding = 29 -> int
 const Tereditor.Host.Abstractions.HostProtocol.LayoutPresetsRemoved = 28 -> int
 const Tereditor.Host.Abstractions.HostProtocol.SoftWrapSettings = 27 -> int
 const Tereditor.Host.Abstractions.HostProtocol.AgentIconColors = 26 -> int
@@ -2459,3 +2460,8 @@ Tereditor.Host.Abstractions.HostSettings.GroupWorkspacesUnderCreator.get -> bool
 Tereditor.Host.Abstractions.HostSettings.GroupWorkspacesUnderCreator.init -> void
 static Tereditor.Host.Abstractions.HostSettings.NormalizeTerminalHiddenChips(string! value) -> string?
 static Tereditor.Host.Abstractions.Keymaps.BrowserReserved(Tereditor.Host.Abstractions.KeyChord chord, Tereditor.Host.Abstractions.KeymapPlatform platform) -> string?
+Tereditor.Host.Abstractions.HostSettings.OnboardingDone.get -> bool
+Tereditor.Host.Abstractions.HostSettings.OnboardingDone.set -> void
+Tereditor.Host.Abstractions.HostSettings.DefaultAgent.get -> string!
+Tereditor.Host.Abstractions.HostSettings.DefaultAgent.set -> void
+static Tereditor.Host.Abstractions.HostSettings.ValidDefaultAgent(string! value) -> bool

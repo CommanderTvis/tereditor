@@ -37,6 +37,10 @@ public sealed record HostSettings
     public bool ServeOnStart { get; init; }
     /// <summary>Whether agent icons with a brand colour of their own (Claude) are drawn in it instead of the text colour; off is plain. Protocol 26.</summary>
     public bool AgentIconsColored { get; init; }
+    /// <summary>Whether the user finished or skipped the first-run setup guide; while off, a desktop client offers it once the workbench is ready. Protocol 29.</summary>
+    public bool OnboardingDone { get; set; }
+    /// <summary>The plugin id of the agent the user picked as their default (<c>claude-code</c>, <c>codex</c>...); empty is none. Clients list it first and start it where they would otherwise guess. Protocol 29.</summary>
+    public string DefaultAgent { get; set; } = "";
     /// <summary>
     /// What a terminal bell does, like Ghostty's bell-features: a comma-separated subset of <c>system</c> (the system alert
     /// sound), <c>attention</c> (request attention while the app is unfocused) and <c>title</c> (a bell on the tab until it is
@@ -97,6 +101,9 @@ public sealed record HostSettings
     /// first load, which seeds it from the profile of the machine running the host; a host below protocol 25 serves none.
     /// </summary>
     public bool? GroupWorkspacesUnderCreator { get; init; }
+
+    /// <summary>Whether <paramref name="value"/> can be a default agent: empty, or a well-formed plugin id.</summary>
+    public static bool ValidDefaultAgent(string value) => value.Length == 0 || PluginIdentity.IsPluginId(value);
 
     public const int DefaultEditorTabWidth = 4, MinEditorTabWidth = 1, MaxEditorTabWidth = 8;
     public const int DefaultEditorLineHeight = 10, MinEditorLineHeight = 10, MaxEditorLineHeight = 20, MaxEditorFontFamilyLength = 200;
