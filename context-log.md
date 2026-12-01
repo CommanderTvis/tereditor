@@ -431,3 +431,8 @@ One core tool `forge` shows every forge that serves a workspace's remotes (W28 `
 `changes` and `change:N`; GitLab is not built. Checks: build, format, `--forge` (fake forge, mutation-tested),
 `--github-browser`, `--github` and the plugin, pane and review modes, then the full suite on the tip. macOS, Metal and
 packaging are CI-only.
+
+## 2026-12-01 — Context tabs share one list
+Claude Code, Codex, omp and Pi draw offers, heading and file rows with Agent UI `AgentContextList` (Claude's look unchanged);
+omp lost its bordered buttons and "Context files" heading; Pi's instruction rows use it. ACP has no file list. Added `--agent-context`.
+Checked: build, focused modes, format, browser build, full suite (see report). Not checked: macOS, Metal, packaging.
