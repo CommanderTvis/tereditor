@@ -178,7 +178,9 @@ map before start and written through in order, so a browser signs in once and re
 (non-ephemeral). One tab owns the node through a Web Lock; a second tab says Tailscale is already running.
 A control server (Headscale, experimental, untested) can be chosen on the same screen; it is passed to the node as
 `controlURL` only when set, and a change after the node started needs a reload (see the
-[Tailscale spec](../Tereditor.Plugins.Tailscale/SPEC.md#headscale-experimental-untested)).
+[Tailscale spec](../Tereditor.Plugins.Tailscale/SPEC.md#headscale-experimental-untested)). With a control server
+set, the screen tests `GET /key` itself and says plainly when the page could not reach or read the server, naming the page's
+origin and linking the documentation; Tailscale's own server is never tested (details in the Tailscale spec).
 Sign-in opens Tailscale's HTTPS login page in a new tab after an explicit click; if the browser blocks it, the
 button reopens it from a fresh click. Administrator approval and connection states show as on Android. Once
 running, the shared Tailscale picker lists online netmap peers that answer tereditor bootstrap and runs the

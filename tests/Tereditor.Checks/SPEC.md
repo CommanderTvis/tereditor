@@ -736,7 +736,9 @@ authenticated WebSocket RPC carried over dialed streams (the browser's tailnet r
 including that a failed registered dial never falls back to ordinary sockets. `scripts/mise run browser check` adds
 `tests/Tereditor.Browser.Checks/tailscale.mjs`, run on the browser environment's pinned Node: the IndexedDB-backed node state through a fake backend (ordered
 write-through, reload, sign-out wipe) and the Cache Storage download with fake fetch (progress, cancel, truncation,
-versioning).
+versioning). `tailscale-control.mjs` runs the control server reach probe in headless Chromium against fake loopback control
+servers (no Access-Control-Allow-Origin, another origin, closed port, allowed, readable error status, a hang bounded by the
+timeout, cancel); the message text and the default-server case (never checked) are in the `--tailscale` mode.
 
 `--headscale` is an opt-in slow mode (budget 170 seconds) and is never a gate case. It needs
 `dotnet run --file scripts/build-headscale-test.cs`, which provisions under `$TEREDITOR_CACHE_DIR/headscale-test` the checksum-pinned

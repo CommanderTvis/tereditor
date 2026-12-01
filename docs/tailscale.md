@@ -81,8 +81,11 @@ Also check these:
 - Your proxy must pass WebSocket upgrades. Caddy does this by default.
 - A server on a private or local address may make Chrome ask for Local network access first. Nobody tested this.
 
-If the page keeps showing the sign-in button and never opens a sign-in tab, the server may be blocking the page. The
-page shows no error for this. Open the browser's developer console and look for `blocked by CORS policy` on `/key`.
+If the page cannot read your server's answer to `GET /key`, the browser screen says that it could not reach the server
+and that the server may need to allow this page. It names the page's origin and links to this section. The browser
+cannot tell a blocked page from a server that is down, so check both. The page tests this once while the device has no
+sign-in page, and again every 15 seconds while it keeps failing. For the details, open the browser's developer console
+and look for `blocked by CORS policy` on `/key`. Tailscale's own server shows no such message.
 
 The Caddy example above works in a lab test with the browser's Tailscale node. The full page, a public certificate,
 Tailscale's relays and other proxies such as nginx are not tested.

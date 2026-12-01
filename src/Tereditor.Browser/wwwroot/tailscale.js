@@ -139,6 +139,29 @@ export function nodeOptions(stateStorage, hostname, controlURL) {
   return controlURL ? { stateStorage, hostname, controlURL } : { stateStorage, hostname };
 }
 
+// Control server (experimental, untested): the same request the node makes first, `GET /key`, as a plain CORS fetch.
+// It sends nothing but this one request to the server the user entered. A fetch that rejects means the page could not
+// reach or read the server: the browser reports a blocked origin and an unreachable server the same way, so this never
+// tells them apart. Any readable answer, even an error status, means the server allows this page. Bounded and cancelable.
+export async function probeControlIn({ fetch, controlURL, signal, timeoutMs = 10000 }) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  try {
+    await fetch(new URL('/key?v=0', controlURL).href, { method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store', signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+    return true;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return false;
+  }
+}
+let probing;
+export function cancelProbe() { probing?.abort(); }
+export async function probeControl(controlURL) {
+  probing?.abort();
+  const current = probing = new AbortController();
+  try { return await probeControlIn({ fetch: globalThis.fetch.bind(globalThis), controlURL, signal: current.signal }); }
+  finally { if (probing === current) probing = undefined; }
+}
+
 let node;
 let store;
 let starting;

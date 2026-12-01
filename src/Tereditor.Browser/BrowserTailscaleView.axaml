@@ -11,6 +11,7 @@
     </StackPanel>
     <ContentControl x:Name="TailscaleControlServerHost" />
     <TextBlock x:Name="TailscaleStatus" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" IsVisible="False" />
+    <Button x:Name="TailscaleBlockedDocs" Classes="quiet" Content="How to allow this page" HorizontalAlignment="Left" IsVisible="False" />
     <Button x:Name="TailscaleLogin" Content="Sign in to Tailscale" MinHeight="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" IsVisible="False" />
     <Button x:Name="TailscaleRetry" Content="Retry" MinHeight="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" IsVisible="False" />
     <ContentControl x:Name="TailscalePicker" />

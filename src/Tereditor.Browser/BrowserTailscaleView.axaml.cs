@@ -27,6 +27,7 @@ internal sealed partial class BrowserTailscaleView : UserControl
     private readonly Button login;
     private readonly Button logout;
     private readonly Button retry;
+    private readonly Button blockedDocs;
     private readonly ContentControl picker;
     private readonly ContentControl controlServer;
     private CancellationTokenSource? lifetime;
@@ -36,6 +37,11 @@ internal sealed partial class BrowserTailscaleView : UserControl
     private string? openedUrl;
     private string? authUrl;
     private bool busy;
+    // The control server check (experimental, untested): unreachable is shown only after a failed check, so a slow sign-in never flashes it.
+    private bool controlUnreachable;
+    private Task<bool>? controlProbe;
+    private DateTime lastProbe;
+    private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(15);
     internal event Action<TailscaleConnection>? Connected;
     internal event Action? SignedOut;
 
@@ -51,6 +57,8 @@ internal sealed partial class BrowserTailscaleView : UserControl
         login = this.FindControl<Button>("TailscaleLogin")!;
         logout = this.FindControl<Button>("TailscaleLogout")!;
         retry = this.FindControl<Button>("TailscaleRetry")!;
+        blockedDocs = this.FindControl<Button>("TailscaleBlockedDocs")!;
+        blockedDocs.Click += (_, _) => BrowserInterop.OpenLink(TailscaleControlServer.BrowserDocsUrl);
         picker = this.FindControl<ContentControl>("TailscalePicker")!;
         controlServer = this.FindControl<ContentControl>("TailscaleControlServerHost")!;
         controlServer.Content = new TailscaleControlServerView(BrowserTailscaleNetwork.SavedControlServer(), ApplyControlServerAsync);
@@ -75,6 +83,10 @@ internal sealed partial class BrowserTailscaleView : UserControl
         lifetime?.Dispose();
         lifetime = new();
         retry.IsVisible = false;
+        controlUnreachable = false;
+        controlProbe = null;
+        lastProbe = default;
+        blockedDocs.IsVisible = false;
         Show("");
         if (module.State is TailscaleWasmState.Cached) _ = RunNodeAsync(lifetime.Token);
         else if (module.State is not TailscaleWasmState.Downloading) _ = module.CheckAsync(lifetime.Token);
@@ -138,12 +150,15 @@ internal sealed partial class BrowserTailscaleView : UserControl
             var current = await network.StatusAsync(token);
             token.ThrowIfCancellationRequested();
             authUrl = current.AuthUrl;
+            await CheckControlServerAsync(current, token);
             if (!busy)
             {
                 login.IsVisible = !current.Online && current.State is "NeedsLogin" or "NoState" or "Stopped";
                 if (!signingIn) login.Content = SignInText();
                 logout.IsVisible = current.State is not ("NeedsLogin" or "NoState");
-                Show(current.Online ? "" : current.Error is { Length: > 0 } failure ? "Tailscale could not start: " + failure : current.State switch
+                var blocked = controlUnreachable && TailscaleControlServer.ShouldCheckReach(network.ControlServer, current.Online, current.AuthUrl, current.State);
+                blockedDocs.IsVisible = blocked;
+                Show(current.Online ? "" : current.Error is { Length: > 0 } failure ? "Tailscale could not start: " + failure : blocked ? TailscaleControlServer.BlockedText(network.ControlServer!, BrowserInterop.Origin()) : current.State switch
                 {
                     "NeedsMachineAuth" => "Your tailnet administrator must approve this device before it can connect.",
                     "NeedsLogin" => !signingIn ? "" : Refused(current.AuthUrl) ? RefusedText() : network.ControlServer is null
@@ -168,6 +183,32 @@ internal sealed partial class BrowserTailscaleView : UserControl
             }
             await Task.Delay(TimeSpan.FromSeconds(1), token);
         }
+    }
+
+    /// <summary>
+    /// With a control server, a node that is not online and has no sign-in page yet gets one check of the server's
+    /// <c>GET /key</c>, repeated every 15 seconds only while it keeps failing. A good answer ends the checks for this node.
+    /// Tailscale's own server is never checked.
+    /// </summary>
+    private async Task CheckControlServerAsync(BrowserTailscaleStatus current, CancellationToken token)
+    {
+        if (network.ControlServer is null) return;
+        if (!TailscaleControlServer.ShouldCheckReach(network.ControlServer, current.Online, current.AuthUrl, current.State))
+        {
+            controlUnreachable = false;
+            return;
+        }
+        if (controlProbe is { IsCompleted: false }) return;
+        if (controlProbe is { } done)
+        {
+            controlProbe = null;
+            try { controlUnreachable = !await done; }
+            catch (Exception error) when (Expected(error)) { if (token.IsCancellationRequested) return; controlUnreachable = true; }
+            return;
+        }
+        if (controlUnreachable ? DateTime.UtcNow - lastProbe < ProbeEvery : lastProbe != default) return;
+        lastProbe = DateTime.UtcNow;
+        controlProbe = network.ControlReachableAsync(token);
     }
 
     private async Task ConnectAsync(TailscaleConnection connection)

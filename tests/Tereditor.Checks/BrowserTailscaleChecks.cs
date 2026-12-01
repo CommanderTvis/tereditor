@@ -190,6 +190,19 @@ internal static class BrowserTailscaleChecks
             Require(!File.Exists(path), "Choosing Tailscale's own server removes the file.");
         }
         finally { Directory.Delete(Path.GetDirectoryName(path)!, true); }
+
+        // The blocked or unreachable message (the browser cannot tell them apart) and when the reach check runs at all.
+        const string origin = "https://commandertvis.github.io";
+        var blockedText = TailscaleControlServer.BlockedText(server, origin);
+        Require(blockedText.Contains("could not reach", StringComparison.Ordinal) && blockedText.Contains("may need to allow", StringComparison.Ordinal) &&
+            blockedText.Contains(origin, StringComparison.Ordinal) && blockedText.Contains(TailscaleControlServer.Label, StringComparison.Ordinal) &&
+            !blockedText.Contains("443", StringComparison.Ordinal), "The message names the page origin and the label, and skips port 443 when the address already uses it.");
+        Require(TailscaleControlServer.BlockedText(custom, origin).Contains("port 443", StringComparison.Ordinal), "Another port gets the port 443 note.");
+        Require(TailscaleControlServer.BrowserDocsUrl.EndsWith("/docs/tailscale.md#let-the-browser-page-reach-your-headscale-server", StringComparison.Ordinal), "The link points at the documentation section.");
+        Require(TailscaleControlServer.ShouldCheckReach(server, false, "", "NeedsLogin") && TailscaleControlServer.ShouldCheckReach(server, false, null, "NoState"), "A Headscale node with no sign-in page gets the check.");
+        Require(!TailscaleControlServer.ShouldCheckReach(null, false, "", "NeedsLogin") && !TailscaleControlServer.ShouldCheckReach(server, true, "", "Running") &&
+            !TailscaleControlServer.ShouldCheckReach(server, false, "https://headscale.example.com/register/1", "NeedsLogin") && !TailscaleControlServer.ShouldCheckReach(server, false, "", "NeedsMachineAuth"),
+            "Tailscale's own server, an online node, a known sign-in page and a pending approval never get the check.");
         Require(TailscaleControlServer.Label == "(experimental, untested)" && Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(server).EndsWith(TailscaleControlServer.Label, StringComparison.Ordinal) &&
             Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(null).Length == 0, "Every Headscale choice is labeled (experimental, untested).");
     }

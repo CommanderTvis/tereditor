@@ -15,7 +15,29 @@ public static class TailscaleControlServer
     /// <summary>The marker kept with a node's identity: which control server that identity belongs to.</summary>
     public const string MarkerName = "tereditor-control-server";
 
+    /// <summary>The documentation section that tells a Headscale owner how to let the browser page connect.</summary>
+    public const string BrowserDocsUrl = "https://github.com/CommanderTvis/tereditor/blob/main/docs/tailscale.md#let-the-browser-page-reach-your-headscale-server";
+
     private const int MaximumLength = 512;
+
+    /// <summary>
+    /// Whether the browser screen should test that the page can reach the control server. Only a Headscale server is
+    /// tested, and only while the node is offline with no sign-in page and no pending approval: Tailscale's own server
+    /// and a node that already has an address or a sign-in page keep today's behavior.
+    /// </summary>
+    public static bool ShouldCheckReach(Uri? server, bool online, string? authUrl, string state) =>
+        server is not null && !online && string.IsNullOrEmpty(authUrl) && state != "NeedsMachineAuth";
+
+    /// <summary>
+    /// What the browser screen says when the page could not reach or read the control server. A browser reports a blocked
+    /// origin and an unreachable server the same way, so the text is true for both.
+    /// </summary>
+    public static string BlockedText(Uri server, string pageOrigin)
+    {
+        var text = $"This page could not reach your Headscale server {Label}. The server may need to allow this page to connect: allow the origin {pageOrigin}.";
+        if (server.Port != 443) text += " The browser always connects on port 443, whatever port the address names, so the server must also answer on port 443.";
+        return text;
+    }
 
     /// <summary>
     /// Reads what the user typed. Empty means Tailscale's own server (<paramref name="server"/> null, no problem).

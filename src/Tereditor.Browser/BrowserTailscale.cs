@@ -33,6 +33,8 @@ internal static partial class TailscaleInterop
     [JSImport("cancelDownload", "tailscale")] internal static partial void CancelDownload();
     [JSImport("start", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Start(string manifest, string hostname, string controlURL);
     [JSImport("status", "tailscale")] internal static partial string Status();
+    [JSImport("probeControl", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Boolean>>] internal static partial Task<bool> ProbeControl(string controlURL);
+    [JSImport("cancelProbe", "tailscale")] internal static partial void CancelProbe();
     [JSImport("login", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Login();
     [JSImport("logout", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Logout();
     [JSImport("dial", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Number>>] internal static partial Task<double> Dial(string address, int timeout);
@@ -102,6 +104,17 @@ internal sealed class BrowserTailscaleNetwork : ITailscaleClientNetwork
 
     /// <summary>The sign-in page this node may open: the shared filter, checked against the server the node was started with.</summary>
     internal Uri? LoginUrl(string? value) => TailscalePeers.LoginUrl(value, ControlServer);
+
+    /// <summary>
+    /// Whether this page can read the control server's <c>GET /key</c>, the first request the node makes (experimental,
+    /// untested). False means the browser could not reach or read it; the two cannot be told apart. Cancel stops the request.
+    /// </summary>
+    internal async Task<bool> ControlReachableAsync(CancellationToken cancellationToken)
+    {
+        if (ControlServer is not { } server) return true;
+        using var registration = cancellationToken.Register(() => TailscaleInterop.CancelProbe());
+        return await TailscaleInterop.Call(() => TailscaleInterop.ProbeControl(TailscaleControlServer.Text(server))).WaitAsync(cancellationToken);
+    }
 
     internal async Task<BrowserTailscaleStatus> StatusAsync(CancellationToken cancellationToken) =>
         JsonSerializer.Deserialize(await TailscaleInterop.CallSync(TailscaleInterop.Status).WaitAsync(cancellationToken), BrowserJson.CaseInsensitive.BrowserTailscaleStatus)

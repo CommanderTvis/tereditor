@@ -67,7 +67,21 @@ WebSockets, and for an https control URL the node always dials `wss://<host>/ts2
 port fails. Headscale has no CORS setting (no such name in the 0.29.5 binary). With a proxy that adds
 `Access-Control-Allow-Origin: <page origin>` to `GET /key` and nothing else, the node reaches Running and dials a peer, also
 under COOP/COEP with the Pages service worker (recipe in docs/tailscale.md); without it the node stays in `NeedsLogin` with
-no `authUrl` and no error, and the page shows no message (before the click) or "Finish signing in in the new tab" (after).
+no `authUrl` and no error, which is why the browser screen runs its own check (next paragraph).
+
+Browser reach check (experimental, untested): the node gives no signal, so the browser screen repeats the node's first
+request itself, `GET /key?v=0` as a plain CORS `fetch` (`probeControl` in `tailscale.js`; no credentials, no cache, one
+request to the server the user entered and nothing else), bounded at 10 seconds and canceled with the screen. Any readable
+answer, even an error status, passes; a rejected fetch fails. A browser reports a blocked origin and a dead server the same
+way, so the text is true for both (`TailscaleControlServer.BlockedText`: "could not reach", "may need to allow", the page's
+exact origin, the label, a port 443 note when the address names another port) and the screen shows a link to the
+documentation section (`BrowserDocsUrl`). `ShouldCheckReach` limits the check to a control server with a node that is
+offline, has no sign-in page and is not waiting for approval; Tailscale's own server is never checked. The check runs once
+and its text appears only after it failed, so a slow sign-in never flashes it; while it fails it repeats every 15 seconds,
+and a pass, a sign-in page or a running node clears it. It replaces the "Finish signing in" text while it applies. Android is
+not changed. CORS does not apply to its native node, but its screen reads the same status (`NeedsLogin` with no sign-in
+page shows nothing, then "Finish signing in"), so an unreachable server probably looks just as silent there. Nobody
+checked this.
 The browser module and Android library are unchanged: they already took `controlURL`/`controlUrl`.
 
 Where tereditor uses the installed CLI (desktop picker, host), the user signs that Tailscale in to Headscale
