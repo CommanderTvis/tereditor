@@ -31,8 +31,12 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     // Sign-in, under the gate. The chat waits for one when the agent refused its start or a prompt for want of it; a sign-in or a restart
     // after one is under way while resuming is set. The prompt the agent refused waits to be sent once the chat is ready again; shown says
-    // whether the conversation still holds it (a reloaded session replays only what the agent kept).
-    private bool waitingSignIn, resuming, quietRefusal;
+    // whether the conversation still holds it (a reloaded session replays only what the agent kept). Resuming ends in the same hold of the
+    // gate that makes the chat ready: when its session opens with nothing waiting, or when the waiting prompt's turn ends. A message sent
+    // once the chat shows Ready is then never refused for a sign-in that is over. Each sign-in owns its mark, so one that ended early never
+    // ends a later one.
+    private bool waitingSignIn, quietRefusal;
+    private object? resuming;
     // What the host asked to hear when a start has ended (it records the session and the agent's last failure); a start after a sign-in reports too.
     private Action? onStarted;
     private WaitingPrompt? waiting;
@@ -108,7 +112,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     /// <summary>Whether a sign-in, or a start after one, is under way: opening the chat again must not replace it.</summary>
     public bool Resuming
     {
-        get { lock (gate) return resuming; }
+        get { lock (gate) return resuming is not null; }
     }
 
     public AcpAgentInfo? Agent => agent;
@@ -238,7 +242,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name });
                 if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
                 // An agent that checks the sign-in at the prompt (Junie) opens a session anyway; only a prompt that works ends the wait for it.
-                if (waiting is null) waitingSignIn = false;
+                if (waiting is null) (waitingSignIn, resuming) = (false, null);
                 FlushNow();
             }
             await ApplyDefaultModeAsync();
@@ -466,7 +470,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         lock (gate)
         {
             if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission) throw new InvalidOperationException("Wait for the agent to finish its turn, or interrupt it.");
-            if (resuming) throw new InvalidOperationException("Wait for the sign-in to finish. The message waiting for it is sent then.");
+            if (resuming is not null) throw new InvalidOperationException("Wait for the sign-in to finish. The message waiting for it is sent then.");
             folder.AddUser(text, attachments);
             foreach (var (level, note) in prompt.Notices) folder.Notice(level, note);
             folder.SetStatus(ChatStatus.Running);
@@ -485,9 +489,11 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     /// <summary>
     /// One prompt turn. A refusal for want of a sign-in is not a failed turn: the prompt waits, the sign-in card shows, and the prompt is
-    /// sent once the chat is ready again. True when the agent refused it so.
+    /// sent once the chat is ready again. True when the agent refused it so. The turn of the prompt a sign-in let through
+    /// (<paramref name="resumedBy"/>) ends that sign-in as the chat is ready again, unless the agent refused it and
+    /// <paramref name="restartFollows"/>.
     /// </summary>
-    private async Task<bool> RunTurnAsync(AcpClient active, string id, WaitingPrompt turn, CancellationToken cancellationToken)
+    private async Task<bool> RunTurnAsync(AcpClient active, string id, WaitingPrompt turn, CancellationToken cancellationToken, object? resumedBy = null, bool restartFollows = false)
     {
         string? stop = null;
         string? failure = null;
@@ -510,9 +516,11 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 (waiting, waitingShown, waitingSignIn) = (turn, true, true);
                 if (!quietRefusal) AddSignInNotice(found);
                 if (folder.Header.Status is not (ChatStatus.Exited or ChatStatus.Failed)) folder.SetStatus(ChatStatus.Idle);
+                if (resumedBy is not null && resuming == resumedBy && !restartFollows) resuming = null;
                 FlushNow();
                 return true;
             }
+            if (resumedBy is not null && resuming == resumedBy) resuming = null;
             if (failure is null) waitingSignIn = false;
             if (failure is not null || stop is "cancelled" or "refusal") folder.SettleOpenTools();
             if (failure is not null) folder.Notice(ChatNoticeLevel.Error, "The turn failed: " + failure, ChatNoticeKinds.Failure, true);
@@ -532,17 +540,18 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     /// </summary>
     public void SignIn(string methodId)
     {
+        var mine = new object();
         lock (gate)
         {
             if (!waitingSignIn) throw new InvalidOperationException("This chat is not waiting for a sign-in.");
-            if (resuming) throw new InvalidOperationException("A sign-in is already under way.");
+            if (resuming is not null) throw new InvalidOperationException("A sign-in is already under way.");
             if (agent is { } known && known.AuthMethods.FirstOrDefault(method => method.Id == methodId) is not { Terminal: false })
                 throw new InvalidOperationException("The agent does not offer that sign-in here.");
-            resuming = true;
+            resuming = mine;
             folder.Notice(ChatNoticeLevel.Info, "Finish the sign-in in the agent's own window, for example your browser. The chat continues when it works.");
             FlushNow();
         }
-        _ = life.Run(cancellationToken => ResumeAsync(methodId, cancellationToken));
+        _ = life.Run(cancellationToken => ResumeAsync(mine, methodId, cancellationToken));
     }
 
     /// <summary>
@@ -552,25 +561,26 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     /// </summary>
     public bool Retry()
     {
+        var mine = new object();
         lock (gate)
         {
-            if (!waitingSignIn || resuming || run is null) return false;
-            resuming = true;
+            if (!waitingSignIn || resuming is not null || run is null) return false;
+            resuming = mine;
         }
-        _ = life.Run(cancellationToken => ResumeAsync("", cancellationToken));
+        _ = life.Run(cancellationToken => ResumeAsync(mine, "", cancellationToken));
         return true;
     }
 
     private bool Alive => client is not null && folder.Header.Status is not ChatStatus.Exited;
 
-    private async Task ResumeAsync(string methodId, CancellationToken cancellationToken)
+    private async Task ResumeAsync(object mine, string methodId, CancellationToken cancellationToken)
     {
         try
         {
             if (methodId.Length == 0)
             {
                 await RestartAgentAsync();
-                await SendWaitingAsync(allowRestart: false);
+                await SendWaitingAsync(mine, allowRestart: false);
                 return;
             }
             AcpClient? active;
@@ -599,14 +609,15 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 }
             }
             if (!await OpenSessionAfterSignInAsync(active, cancellationToken)) return;
-            await SendWaitingAsync(allowRestart: true);
+            await SendWaitingAsync(mine, allowRestart: true);
         }
         finally
         {
             lock (gate)
             {
-                resuming = false;
-                quietRefusal = false;
+                if (resuming == mine) resuming = null;
+                // A later sign-in keeps its own quiet refusal.
+                if (resuming is null) quietRefusal = false;
             }
         }
     }
@@ -643,7 +654,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                     folder.ApplyConfig(session["configOptions"] as JsonArray);
                     folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name });
                     folder.SetStatus(ChatStatus.Idle);
-                    if (waiting is null) waitingSignIn = false;
+                    if (waiting is null) (waitingSignIn, resuming) = (false, null);
                     FlushNow();
                 }
                 Action? report;
@@ -693,7 +704,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     }
 
     /// <summary>Sends the prompt the agent refused, once. When the agent refuses it again after a sign-in on this connection, it is started again first.</summary>
-    private async Task SendWaitingAsync(bool allowRestart)
+    private async Task SendWaitingAsync(object mine, bool allowRestart)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
@@ -703,7 +714,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             lock (gate)
             {
                 (turn, active, id) = (waiting, Alive ? client : null, sessionId);
-                if (turn is null || active is null || id is null || folder.Header.Status is not ChatStatus.Idle) return;
+                // A chat whose session opened with nothing waiting is no longer resuming: a prompt refused since is the user's own turn.
+                if (resuming != mine || turn is null || active is null || id is null || folder.Header.Status is not ChatStatus.Idle) return;
                 waiting = null;
                 if (!waitingShown) folder.AddUser(turn.Text, turn.Attachments);
                 waitingShown = true;
@@ -711,7 +723,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 folder.SetStatus(ChatStatus.Running);
                 FlushNow();
             }
-            if (!await RunTurnAsync(active, id, turn, life.Lifetime) || !allowRestart || attempt > 0) return;
+            var last = !allowRestart || attempt > 0;
+            if (!await RunTurnAsync(active, id, turn, life.Lifetime, mine, restartFollows: !last) || last) return;
             await RestartAgentAsync();
         }
     }

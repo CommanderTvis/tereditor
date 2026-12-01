@@ -28,6 +28,10 @@ internal sealed class AcpFakeAccount
     /// <summary>Starts of the agent, each with its own sign-in state.</summary>
     public int Starts;
     public TaskCompletionSource Usable { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>While set, <c>session/set_mode</c> answers only once it completes, so a check holds the chat between Ready and its default mode.</summary>
+    public volatile TaskCompletionSource? HoldSetMode;
+    /// <summary>Completes when a held <c>session/set_mode</c> has arrived.</summary>
+    public TaskCompletionSource SetModeHeld { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
 
 internal sealed class AcpFakeAgent : IAsyncDisposable
@@ -283,6 +287,11 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                 }
             case "session/set_mode":
                 lock (Last) Last[method] = parameters;
+                if (Account?.HoldSetMode is { } hold)
+                {
+                    Account.SetModeHeld.TrySetResult();
+                    await hold.Task.WaitAsync(ct);
+                }
                 if (Offer == AcpOffer.ConfigOptions) throw new AcpException(AcpException.MethodNotFound, "session/set_mode is not supported; use session/set_config_option with configId=\"mode\"");
                 return new JsonObject();
             case "session/set_model":

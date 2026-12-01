@@ -129,11 +129,11 @@ internal static class AcpSignInChecks
     };
 
     /// <summary>An agent with its own account, a chat chosen for it and opened.</summary>
-    private static async Task<(AcpFakeAccount Account, string Chat)> ChatWith(Fixture fixture, string agentId, Func<AcpFakeAccount, AcpFakeAgent> make)
+    private static async Task<(AcpFakeAccount Account, string Chat)> ChatWith(Fixture fixture, string agentId, Func<AcpFakeAccount, AcpFakeAgent> make, string defaultMode = "")
     {
         var account = new AcpFakeAccount();
         fixture.Agents[agentId] = () => make(account);
-        await fixture.Call(AcpContract.AddAgent, new AcpAgentEntry(agentId, "Fixture " + agentId, "/bin/" + agentId));
+        await fixture.Call(AcpContract.AddAgent, new AcpAgentEntry(agentId, "Fixture " + agentId, "/bin/" + agentId) { DefaultMode = defaultMode });
         var chat = "chat-" + agentId;
         await fixture.Call(AcpContract.Choose, new AcpChooseParams(Workspace, chat, agentId));
         await fixture.Call(ChatContract.Open, new ChatOpenParams(Workspace, chat));
@@ -174,6 +174,9 @@ internal static class AcpSignInChecks
             await PromptRefusedThenSettings(fixture);
             await PromptRefusedThenCard(fixture);
             await StartRefusedThenCardOnOwnConnection(fixture);
+            await SendRightAfterCardSignIn(fixture);
+            await SendRightAfterTryAgain(fixture);
+            await WaitingPromptGoesFirstAfterRestart(fixture);
             await StartRefusedThenEarlyAuthenticate(fixture);
             await StartRefusedThenSettings(fixture);
             await TerminalSignIn(fixture);
@@ -229,6 +232,70 @@ internal static class AcpSignInChecks
         await fixture.Call(ChatContract.Send, new ChatSendParams(Workspace, chat, "hello"));
         await fixture.Until(chat, Answered, "The chat takes prompts.");
         Console.WriteLine("PASS ACP sign-in: a refused start opens its session on the signed-in connection");
+    }
+
+    // The chat reports Ready when its session opens, then switches to the agent's default mode, a round trip to the agent. A message sent
+    // in between was refused with "Wait for the sign-in to finish" although nothing waited: the sign-in flag was cleared only after that.
+    // The agent holds session/set_mode here, so the message lands in that window every time.
+    private static async Task SendRightAfterCardSignIn(Fixture fixture)
+    {
+        var (account, chat) = await ChatWith(fixture, "ready-card", account => new AcpFakeAgent { Account = account, PerConnection = true }, "code");
+        var (items, _) = await fixture.Until(chat, (items, _) => items.OfType<ChatNoticeItem>().Any(item => item.Requests.Count > 0), "The card shows.");
+        var hold = account.HoldSetMode = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Require(await Press(fixture, Button(items, AcpChatSignIn.AuthenticateKind)) is null, "The card's sign-in is taken.");
+        await fixture.Until(chat, Ready, "After the sign-in the chat opens its session.");
+        await account.SetModeHeld.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        await SendInWindow(fixture, chat, "after the card's sign-in");
+        hold.SetResult();
+        await fixture.Until(chat, Answered, "The message sent right after Ready is answered.");
+        Require(account.Starts == 1, $"The agent was not started again ({account.Starts} starts).");
+        await fixture.Until(chat, (_, header) => header.PermissionMode == "code", "The default mode still applies.");
+        Console.WriteLine("PASS ACP sign-in: a message sent as soon as the chat is ready after the card's sign-in goes");
+    }
+
+    // The same window after Try again, where the chat starts its agent again and opens a new session.
+    private static async Task SendRightAfterTryAgain(Fixture fixture)
+    {
+        var (account, chat) = await ChatWith(fixture, "ready-retry", account => new AcpFakeAgent(loadSession: false) { Account = account, ReadsAtStart = true }, "code");
+        var (items, _) = await fixture.Until(chat, (items, _) => items.OfType<ChatNoticeItem>().Any(item => item.Requests.Count > 0), "The card shows.");
+        account.Stored = true;
+        var hold = account.HoldSetMode = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Require(await Press(fixture, Button(items, AcpChatSignIn.RetryKind)) is null, "Try again is taken.");
+        await fixture.Until(chat, Ready, "Try again brings the chat back.");
+        await account.SetModeHeld.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        await SendInWindow(fixture, chat, "after Try again");
+        hold.SetResult();
+        await fixture.Until(chat, Answered, "The message sent right after Ready is answered.");
+        Console.WriteLine("PASS ACP sign-in: a message sent as soon as the chat is ready after Try again goes");
+    }
+
+    private static async Task SendInWindow(Fixture fixture, string chat, string when)
+    {
+        try { await fixture.Call(ChatContract.Send, new ChatSendParams(Workspace, chat, "hello")); }
+        catch (Exception error) { throw new InvalidOperationException($"A message sent right after the chat reported Ready {when} was refused: {error.Message}"); }
+    }
+
+    // A prompt that waited for the sign-in still goes first, once: a message sent in the same window is refused until it has gone.
+    private static async Task WaitingPromptGoesFirstAfterRestart(Fixture fixture)
+    {
+        var (account, chat) = await ChatWith(fixture, "ready-waiting", account => new AcpFakeAgent(loadSession: false) { Account = account, RefuseAtPrompt = true, ReadsAtStart = true }, "code");
+        await fixture.Until(chat, (_, header) => Ready([], header) && header.PermissionMode == "code", "The chat opens in its default mode.");
+        await fixture.Call(ChatContract.Send, new ChatSendParams(Workspace, chat, "hello"));
+        await fixture.Until(chat, (items, _) => items.OfType<ChatNoticeItem>().Any(item => item.Requests.Count > 0), "The card shows.");
+        var hold = account.HoldSetMode = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await fixture.Call(AcpContract.Authenticate, new AcpAuthenticateParams("ready-waiting", "login"));
+        await account.SetModeHeld.Task.WaitAsync(TimeSpan.FromSeconds(20));
+        string? refused = null;
+        try { await fixture.Call(ChatContract.Send, new ChatSendParams(Workspace, chat, "overtaking")); }
+        catch (Exception error) { refused = error.Message; }
+        Require(refused?.Contains("Wait for the sign-in to finish", StringComparison.Ordinal) == true, "A message sent before the waiting prompt went is refused: " + (refused ?? "it was taken"));
+        hold.SetResult();
+        var (items, _) = await fixture.Until(chat, Answered, "The waiting prompt goes once the chat is ready.");
+        SentOnce(items, "restart with a default mode");
+        Require(items.OfType<ChatUserItem>().All(item => item.Text != "overtaking"), "The refused message is not in the conversation.");
+        await fixture.Call(ChatContract.Send, new ChatSendParams(Workspace, chat, "hello"));
+        await fixture.Until(chat, (items, header) => header.Status == ChatStatus.Idle && items.OfType<ChatAssistantItem>().Count(item => item.Text == "Hi there.") == 2, "The chat takes the next message.");
+        Console.WriteLine("PASS ACP sign-in: the prompt that waited for the sign-in goes first and once, then the chat takes messages");
     }
 
     // authenticate answers before the login is usable: the chat asks again until the agent takes the session. Opening the chat again meanwhile
