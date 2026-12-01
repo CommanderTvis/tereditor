@@ -8,4 +8,5 @@ parent: group-plugins
 
 # Source control plugins
 
-Plugins around Git work: pull requests and sign-in with GitHub, and the branch graph.
+Plugins around Git work: the Forge pane (one pane for every forge: issues, change requests, CI runs, shared screens in
+`Tereditor.Plugins.Forge*`), pull requests and sign-in with GitHub (the first forge), and the branch graph.

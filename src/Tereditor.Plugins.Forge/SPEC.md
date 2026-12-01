@@ -1,0 +1,127 @@
+---
+id: module-plugin-forge
+type: module-design
+status: active
+title: Forge — one pane for every repo hosting service, and how to add one
+parent: group-plugins-source-control
+references: [module-plugin-api, submodule-host-plugins, submodule-ui-plugins, module-plugin-github]
+tags: [plugins, git, ui]
+---
+
+# Forge
+
+The Forge pane shows what a project's forge holds: issues, change requests (pull requests, merge requests), CI runs and their
+logs, and anything else the forge offers. It works like the Agent pane: the workbench owns the pane, a shared library owns the
+screens, and each forge is a plugin that registers into them. Nothing shared names a forge. GitHub
+([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)) is the first forge; it joins only through the points below.
+
+## Parts
+
+| project | holds | depends on |
+| --- | --- | --- |
+| `Tereditor.Plugins.Forge` | the neutral contract: records, the shared method names (`ForgeMethods`), `ForgeSettings`, `ForgeJson` | plugin API |
+| `Tereditor.Plugins.Forge.Host` | host code forges share: the saved copy of answers (`ForgeCache`, `ForgeAnswers`, stale while revalidate) and avatar images (`ForgeAvatarStore`) | host plugin API |
+| `Tereditor.Plugins.Forge.UI` | the shared screens and `ForgeUI`, which a forge's UI half calls | UI plugin API, Kit, Avalonia |
+| workbench `ForgePane` | the pane frame: which forge, which remote | UI plugin API |
+
+None of them is a plugin. Host projects stay free of UI code.
+
+## The pane
+
+- One core tool, `forge` (pull request icon, right side, needs Git). It replaces the GitHub side tool. There is no layout migration:
+  a layout that still names the old tool keeps an empty slot.
+- Which forge: the pane asks every active repo hosting provider with a Forge part (`RepoHostUIRegistration.Forge`, W28) which of the
+  workspace's remotes it serves. Each provider's host half answers through `ForgeMethods.Remotes`, which reads the host's own routing
+  (`RepoHostRemotesAsync`, H24): every remote's URL goes through the same `Recognizes` step `origin` already used, first active
+  provider by plugin id. So a remote belongs to at most one forge, and the pane never guesses from a URL itself.
+- The questions run off the UI thread, all providers at once, with a 15 second deadline. A workspace change or a plugin change
+  cancels them, and an answer for a workspace no longer shown is dropped.
+- One served remote: its forge shows. Several: a row of choices (`remote · Forge`), origin first, then by name. The choice is kept per
+  workspace for the session only, in memory. None: "No forge serves this project. None of its git remotes is on a host that a forge
+  plugin knows." No forge plugin on: "No forge plugin is on. Turn one on in Settings, Plugins."
+- The shown content belongs to the provider (`Create`, `Retarget`), and a failure to render stays inside it.
+
+## Screens
+
+The shared screens are documents of the forge's own scheme. Ids: `issues`, `changes`, `issue:N`, `change:N`, `runs`, `run:ID`,
+`settings`, and the forge's own tabs. A remote other than origin adds `@remote` (`issues@upstream`) and the title adds `(upstream)`.
+
+- Issues and change requests: list with Open and Closed counts, query box, Author, Label and Sort chips, rows; the conversation with
+  its timeline, labels, assignees, avatars and the change request facts; the comment box with Close and Reopen; the New issue form
+  with labels and assignees. Behavior, caching and freshness are described in the GitHub spec, where they first were.
+- CI runs: the runs list (virtualized, paged, auto-refresh, filters, search split into the forge's qualifiers and free text), a run
+  page with jobs, steps and bounded logs.
+- Generic view: rows and Markdown cards, for a forge's own tabs.
+- Settings tab: account, repository, refresh interval, cache switch.
+
+What a forge supplies (`ForgeDefinition`, in `Forge.UI`):
+
+- `ForgeWords`: its name, its change request words ("Pull requests", "pull request", "PR"), its runs tab's name, run group word,
+  the runs list's title and count noun, and its tool's name. Sentences are built from these.
+- `ForgeCapabilities`: Issues, NewIssue, Changes, Runs, Comments, RunGroups. A screen or button for an undeclared one is not shown.
+- `Tabs`: its own tabs (`ForgeTab`), each the generic view or its own control; item pages (`discussion:N`) may end with the comment box.
+- `ParseLink` (its links to tab ids), `IssueUrl` (for a bare #N), `PageUrl` (its web page of a list or item), `AvatarKey` (its
+  avatar host rule), `RunQualifiers`.
+
+## Trust
+
+- A link opens in the browser only through `ForgeSite.Open`: https, the default port, no user info, and the host is the remote's web
+  host. The host half reads that host from the remote's URL; until it has, the forge's default host is used. A link from a payload on
+  any other host stays plain text.
+- Avatars: the UI never fetches. It asks its own host half (`avatar`), whose `ForgeAvatarStore` takes only what the forge's rule
+  allows, and then only public https without user info; it keeps the size and type limits (PNG, JPEG, GIF, WebP, 256 KB).
+- Remote content is Markdown or plain text in records. No contract field carries HTML or a control. Markdown renders through the
+  Kit's preview with its own link and image rules.
+- A forge's host half runs its tools through the host's bounded runner. Nothing reads or stores a token.
+
+## Writing a forge provider
+
+A forge is one plugin with a host half and a UI half. GitLab would look like this.
+
+1. Contract. Declare your plugin contract with `ForgeSettings`, `ForgeMethods.All` and `ForgeMethods.Json` (and your own methods and
+   JSON context for tabs only you have). Set a document scheme.
+2. Host half.
+   - Register a `RepoHostProvider` (H24) whose `Recognizes` accepts your remotes. This also gives you the Review panel's pull request
+     part, if you want one.
+   - Answer every `ForgeMethods` method. `remotes`: call `RepoHostRemotesAsync`, keep the remotes whose provider is your plugin id,
+     and give each its repository name and web host. The other methods take a workspace id and a remote (empty means origin): map
+     your service's answers onto the records. Use the shared kinds `issues`, `changes`, `runs` and the shared states.
+   - Wrap your fetches in `ForgeAnswers` with a `ForgeCache` under your state folder, and keep avatars in a `ForgeAvatarStore` with
+     your avatar host rule. You get the saved copy, single flight and Unchanged answers for free.
+3. UI half. Build one `ForgeDefinition` with your words, capabilities, tabs and link rules. Then:
+   - register your scheme with `ForgeUI.Document`, `ForgeUI.Closed` and an Open in browser entry from `ForgeUI.WebPage`;
+   - register `RepoHostUI` with `Forge = ForgeUI.Pane(context, definition)` and `OpenLink = ForgeUI.OpenLinkAsync`.
+4. Check. Copy the fake forge (`tests/Tereditor.ForgeFixture.UI`, mode `--forge`) and feed your screens canned records.
+
+## Fit against GitLab
+
+Checked against GitLab's public API documentation (issues, merge requests, pipelines, job logs):
+
+- Fits: issues and merge requests map onto the item, detail and timeline records (`iid` is the number, state `opened` maps to
+  `open`, `locked` to closed); drafts, labels, assignees, avatars and web URLs exist; merge request facts (branches, changes,
+  merge status, head pipeline) fill `ForgeChangeFacts`; pipelines map onto runs (status, ref, sha, source, user, duration, web URL)
+  and jobs onto rows; `source` gives the shared trigger (`push`, `web` as `manual`, `schedule`, `merge_request_event` as `change`).
+- Words and capabilities cover the rest: "Merge requests", "Pipelines", no run groups (GitLab pipelines have names but no workflow
+  list), no "New workflow" or management links.
+- Does not fit as is, and is left to that provider:
+  - Query: GitLab lists take structured parameters (`state`, `labels`, `author_username`, `search`, `order_by`), not a query
+    language. The list header edits shared tokens (`is:open`, `author:`, `label:`, `sort:`); a GitLab host half must turn them into
+    parameters, and GitHub-only qualifiers would be plain search words there.
+  - Timeline: GitLab's system notes are sentences, not typed events. They map to the event kind `note`, shown as the actor plus the
+    forge's own sentence; the typed events GitHub has stay GitHub's.
+  - Job logs: GitLab splits a log into collapsible sections (`section_start` and `section_end` markers), not steps. A host half maps
+    sections onto `ForgeLogStep`s or sends one step with the whole log.
+  - Repository names: GitLab nests groups (`group/subgroup/project`). The generic view's fallback that reads owner/name from a row's
+    link assumes two parts; a GitLab view should set `RepoUrl`.
+  - Label colors: GitLab sends `#rrggbb`; the host half strips the `#`.
+- Not modeled, since neither needs it in common: approvals rules, epics, iterations, wiki editing.
+
+## Checks
+
+`--forge`: the fake forge Tanuki (`tests/Tereditor.ForgeFixture.UI`, referencing only the plugin API and the shared Forge projects)
+shows its issues, merge requests, pipelines, a pipeline page with its log, its own tab and its settings in the shared screens; every
+word a person can read or hear is scanned for GitHub's words; undeclared capabilities leave no button; links on other hosts stay
+plain; the screens call only the shared methods; the workbench pane offers several remotes, keeps a choice, says when none serves
+and drops a late answer; no file of the shared projects names GitHub or runs gh. It saves PNGs of the pane beside an issue list and a
+runs list for GitHub and Tanuki (`forge-pane/*.png`). GitHub's own checks (`--github-browser`, `--github`) run against the shared
+screens.

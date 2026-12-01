@@ -235,6 +235,11 @@ and roster registration still precede reconciliation, preserving dormant tools a
   the picker is kept while focus moves between tabs no agent owns, and ends when focus reaches an agent's tab. Focusing the same tab
   again changes nothing, and so does a click on the selected chip (it stays selected; no path leaves the pane with no chip selected), and a tab no agent owns keeps the last chip. The content follows the focused tab too: when the shown chip's agent owns the focused tab, the pane calls its `Focus` once with that tab (again after the content is created or retargeted) so the four tabs describe that session, and keeps it while focus is on other tabs, as long as that session is still shown (a terminal hidden behind an editor falls back to the first shown session). Claude Code and Codex use the terminal key for their per-session reads; Pi, omp and ACP read workspace-level state only, so they have no `Focus`. The chip, sub-agent, tab and manual flag are window state per
   workspace and are not saved. Pane ids of the former Claude Code, Codex, Pi and omp panes are retired layout ids.
+- The Forge pane (core tool `forge`, pull request icon, needs Git) is one control per window (`Panels/ForgePane.cs`) that composes the
+  `Forge` parts of active repo hosting providers (W28; [Forge](../../Tereditor.Plugins.Forge/SPEC.md)). It asks each, off the UI
+  thread with a deadline, which of the workspace's remotes it serves; a workspace or plugin change cancels the questions and drops late
+  answers. Several served remotes get a row of choice chips (`ForgeChoice_<plugin>_<remote>`, origin first); the choice is window state
+  per workspace and is not saved. None, or no forge plugin on, shows one plain line (`ForgeMessage`). It replaces the GitHub side tool.
 - Side-tool bodies and workspace actions are retained per window/workspace rather than recreated on
   navigation or unchanged host updates. Tools may opt into `Retarget` to serve every workspace with
   one control: repository history across worktrees of a project (Git Graph). The agents' content in the Agent pane

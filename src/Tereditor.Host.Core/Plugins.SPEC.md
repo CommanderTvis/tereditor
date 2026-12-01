@@ -513,13 +513,17 @@ Gitea or anything else is another plugin, with no host change.
 - Commit checks. `CommitChecksAsync(directory, shas)` on the host context routes the directory's `origin` the same way and asks the owner's
   `CommitChecks` (state, passed, total, names, link; at most 50 commits). No provider, an unrecognized remote or a provider that
   throws answers an empty list. It is how the Git Graph shows CI without depending on a provider plugin.
+- Every remote. `RepoHostRemotesAsync(directory)` lists the checkout's remotes (`git remote`, then `git remote get-url` each) with the
+  provider that owns each, by the same routing as `origin`; an unrecognized remote has an empty provider. It runs only local git and
+  asks no provider anything but `Recognizes`. The Forge pane reaches it through each forge's host half
+  ([Forge](../Tereditor.Plugins.Forge/SPEC.md)).
 - Observer. `OnBranchStatus` hands each finished status (git facts plus the owner's `PullRequest`) to the plugins that
   asked, which publish it on their own state channel for their UI half.
 - Disabling a provider is the ordinary disable ([roster](#the-roster-state-machine)): its registration is
   removed on teardown, the cache for its branches is dropped, and workspaces re-route (another provider may now
   recognize the remote). Nothing else cascades.
 
-W28 is the UI side: a provider's UI half contributes its Review panel section (the header's status area carries no pull request) and an optional `OpenLink` that opens one of its links in its own tab (`IPluginUIContext.OpenRepoHostLinkAsync` routes to the active provider and answers false when none takes the link, so the caller opens the browser)
+W28 is the UI side: a provider's UI half contributes its Review panel section (the header's status area carries no pull request), an optional part of the Forge pane (`Forge`: the remotes it serves and the pane content, [Forge](../Tereditor.Plugins.Forge/SPEC.md)) and an optional `OpenLink` that opens one of its links in its own tab (`IPluginUIContext.OpenRepoHostLinkAsync` routes to the active provider and answers false when none takes the link, so the caller opens the browser)
 (Plugin API W28, W23, W4).
 
 ## Language server refactoring hook (planned)
