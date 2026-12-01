@@ -4,12 +4,12 @@
     "net11.0": {
       "Avalonia": {
         "type": "Direct",
-        "requested": "[12.3.999-cibuild0101745-alpha, )",
-        "resolved": "12.3.999-cibuild0101745-alpha",
-        "contentHash": "sjEXDps9Frqyebb+9jRMSA9svmXmVJ5krMwLeu0NsZoO1HDO+Qv02nFpuOeC/tQHhQCcJC64jV36yqVL7SPFvw==",
+        "requested": "[12.3.999-cibuild0101752-alpha, )",
+        "resolved": "12.3.999-cibuild0101752-alpha",
+        "contentHash": "1S6ZDdaOKNMWqiNC2aT8h8kZwJHRc924sc9GfktAp3w2IkMzcLI5OhgzY84GDEwOrujvSoqBz/CJnjAw2ANzDQ==",
         "dependencies": {
           "Avalonia.BuildServices": "12.0.0",
-          "Avalonia.Remote.Protocol": "12.3.999-cibuild0101745-alpha",
+          "Avalonia.Remote.Protocol": "12.3.999-cibuild0101752-alpha",
           "MicroCom.Runtime": "0.11.7"
         }
       },
@@ -32,8 +32,8 @@
       },
       "Avalonia.Remote.Protocol": {
         "type": "Transitive",
-        "resolved": "12.3.999-cibuild0101745-alpha",
-        "contentHash": "qKUCcenLpWiMmfCCM2y4QqJK6X95IAKBeykOH8EyOwpNuFeEMCI6Ttg0uMcRQUnHlWfpOR2mMXiFSTY9KEoVWw=="
+        "resolved": "12.3.999-cibuild0101752-alpha",
+        "contentHash": "jLvTKg7U5AG6tuCH3R1GDtUonyokV5GWu9zeIsD1fYLSo7oLW1l4FP6JsAWWG5w+MLWrFrw4oY8a/4y+VhXvcA=="
       },
       "ExCSS": {
         "type": "Transitive",
@@ -119,7 +119,7 @@
       "tereditor.plugins.agent.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
           "Tereditor.Plugins.Api": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
@@ -131,7 +131,7 @@
       "tereditor.plugins.api.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
@@ -144,7 +144,7 @@
       "tereditor.plugins.chat.ui": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat": "[1.0.0, )",
@@ -154,8 +154,8 @@
       "tereditor.plugins.ui.kit": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
-          "Avalonia.Themes.Fluent": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
+          "Avalonia.Themes.Fluent": "[12.3.999-cibuild0101752-alpha, )",
           "Markdig": "[1.4.0, )",
           "SkiaSharp": "[4.156.3, )",
           "Svg.Controls.Skia.Avalonia": "[12.2.0, )",
@@ -167,19 +167,19 @@
       "tereditor.scintilla": {
         "type": "Project",
         "dependencies": {
-          "Avalonia": "[12.3.999-cibuild0101745-alpha, )",
-          "Avalonia.Skia": "[12.3.999-cibuild0101745-alpha, )",
+          "Avalonia": "[12.3.999-cibuild0101752-alpha, )",
+          "Avalonia.Skia": "[12.3.999-cibuild0101752-alpha, )",
           "HarfBuzzSharp": "[14.4.0.103, )",
           "SkiaSharp": "[4.156.3, )"
         }
       },
       "Avalonia.Skia": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101745-alpha, )",
-        "resolved": "12.3.999-cibuild0101745-alpha",
-        "contentHash": "iv0KGrcaTC/pWCRvarGvn+ELvzfHrM9yc53Lvop8iMEFvuh66Q/UpbERiuv2l8A9ysDy5pLZLJpZ8t7D5Ka6ew==",
+        "requested": "[12.3.999-cibuild0101752-alpha, )",
+        "resolved": "12.3.999-cibuild0101752-alpha",
+        "contentHash": "0iPdYlz6pDeWs8fj0PFImfFegfVDMxYXzuT5z8makz2WEHxVkEdFHa+6PAxvh6r4P3SV2ZDrc+QeVNnia1yltQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101745-alpha",
+          "Avalonia": "12.3.999-cibuild0101752-alpha",
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
@@ -187,11 +187,11 @@
       },
       "Avalonia.Themes.Fluent": {
         "type": "CentralTransitive",
-        "requested": "[12.3.999-cibuild0101745-alpha, )",
-        "resolved": "12.3.999-cibuild0101745-alpha",
-        "contentHash": "qbVmecAlmhWL5n1v3SaR+0Sx2a2PcqRecZbhFd/vRoaXFeerLib1kLIVil6jHliVEA2mCheGRNy2LYRRoa1QEA==",
+        "requested": "[12.3.999-cibuild0101752-alpha, )",
+        "resolved": "12.3.999-cibuild0101752-alpha",
+        "contentHash": "l9Hq2fABfjAhX29aVaYErhJbp9PSQ6ICi/k19TGsETfrtbY86HJExDdCgFgpnNF5+KE1tM9RhgK9O6bVv02OvQ==",
         "dependencies": {
-          "Avalonia": "12.3.999-cibuild0101745-alpha"
+          "Avalonia": "12.3.999-cibuild0101752-alpha"
         }
       },
       "HarfBuzzSharp": {

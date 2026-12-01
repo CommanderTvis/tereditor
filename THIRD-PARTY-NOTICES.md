@@ -167,7 +167,7 @@ its gradient. With colored agent icons the app draws the mark in its colors inst
 gradient colors of `packages/collab-web/src/styles/tokens.css` in that repository, converted from oklch
 to sRGB. See licenses/oh-my-pi-MIT.txt. The mark identifies omp only; its name and mark remain its owners'.
 
-The Android client uses Avalonia.Android 12.3.999-cibuild0101745-alpha (MIT, as Avalonia). Through it the package
+The Android client uses Avalonia.Android 12.3.999-cibuild0101752-alpha (MIT, as Avalonia). Through it the package
 includes the .NET bindings Xamarin.AndroidX.AppCompat 1.7.1.3, Xamarin.AndroidX.DocumentFile
 1.1.0.3 and Xamarin.AndroidX.Window 1.5.1.2 with their AndroidX, Kotlin, kotlinx, Guava
 ListenableFuture, JetBrains Annotations and JSpecify dependencies: the bindings are MIT

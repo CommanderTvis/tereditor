@@ -276,16 +276,6 @@ each of those titles rebuilt the group and dropped focus; the check fails that w
 PTY tab through spinner titles, same-named tabs, a file tab's folder line, tab icons and pane refreshes. Linux headless
 only: macOS, the Metal terminal and a real omp turn are unverified.
 
-## 2026-11-30 — Avalonia build of #23047, list auto-scroll workaround gone
-
-Avalonia is 12.3.999-cibuild0101745-alpha (AvaloniaUI/Avalonia#23047 merged into main at ad3875d4a6, commit 35c0fd4d85), from
-that pull request's feed, so it has #23038's fix and still #22973 and #22968. Avalonia's gist repro fails on the old pin
-(cibuild0101624) and passes on this one without its workaround. `DrawnTree.Rebuild` and `ChatDebugPanel.Trim` no longer
-switch `AutoScrollToSelectedItem` off; `--drawn-trees` fails without that on the old pin and passes here, and also requires
-the selected row to end in view. Main's nightly feed has the merge from cibuild0101752 on (commit 332fa6959d); moving
-there is the follow-up, since a pull request feed may vanish ([feeds and risk](scripts/README.md#nuget-packages)).
-Not verified: macOS, Metal, Windows, Android, CI.
-
 ## 2026-11-30 — Mermaid on Windows and Linux (Merman 0.11.0)
 
 Merman 0.11.0 everywhere through its C ABI 3 (`MermanNative`, an engine pool): release SDKs for macOS and Linux, Windows and
@@ -319,3 +309,10 @@ files, follows scrolling and jumps in the virtualized review, and becomes a draw
 ([spec](src/Tereditor.UI/Panels.SPEC.md#changes-review)). Checked on Linux headless: `--review-toolbar` (also gate
 case `review-toolbar`, with renders looked at in both themes), `--review-presentation`, `--review-retention`,
 `--diff-virtualization`, `--persisted-json`. Not checked: macOS, the running app, VoiceOver.
+
+## 2026-11-30 — Avalonia nightly cibuild0101752
+
+Avalonia is 12.3.999-cibuild0101752-alpha (main at 332fa6959d) from Avalonia's nightly feed, not the pull request feed. The
+commits show #23047 (bc32fa7, #23038's fix), #22973 and #22968 in it, and all 15 mapped package ids exist at that version.
+The list scroll workaround stays gone; `--drawn-trees` (`TreeEditsKeepRows`) guards #23038. Not verified: macOS, Metal,
+Windows, Android, CI.
