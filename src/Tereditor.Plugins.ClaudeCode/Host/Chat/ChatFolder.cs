@@ -646,18 +646,23 @@ internal sealed partial class ChatFolder
     private void ToolResult(JsonElement block)
     {
         if (Str(block, "tool_use_id") is not { } id || items.GetValueOrDefault(id) is not ChatToolItem tool) return;
-        var text = new StringBuilder();
+        // One string per output: a large Read or Bash output would otherwise be copied three times onto the large-object heap.
+        var all = "";
         if (block.TryGetProperty("content", out var content))
         {
-            if (content.ValueKind == JsonValueKind.String) text.Append(content.GetString());
+            if (content.ValueKind == JsonValueKind.String) all = content.GetString()!;
             else if (content.ValueKind == JsonValueKind.Array)
+            {
+                var text = new StringBuilder();
                 foreach (var part in content.EnumerateArray())
                     if (Str(part, "type") == "text") text.Append(Str(part, "text"));
+                all = text.ToString();
+            }
         }
-        var shown = Cut(text.ToString(), out var cut);
-        if (cut) fullText[id] = text.ToString(); else fullText.Remove(id);
+        var shown = Cut(all, out var cut);
+        if (cut) fullText[id] = all; else fullText.Remove(id);
         var failed = Flag(block, "is_error");
-        SettleQuestion(id, text.ToString());
+        SettleQuestion(id, all);
         Put(tool with { Output = shown, OutputTruncated = cut, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done });
     }
 
