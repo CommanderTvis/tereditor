@@ -138,7 +138,7 @@ remembered method and branch-deletion choice per project (today the UI profile's
 ## Switching off
 
 Switching `GitHub` off (plugin enable switch, no dependents to cascade) removes only its segment, Review section,
-Settings page and the `gh` calls; the host drops the cached lookups and reports no review. Remote, Publish, Push, Sync,
+part of the Forge pane, Settings page and the `gh` calls; the host drops the cached lookups and reports no review. Remote, Publish, Push, Sync,
 branch status and Open PR's push step keep working; Open PR then pushes and reports `pushed`. With it off, a
 GitHub remote is simply a remote.
 

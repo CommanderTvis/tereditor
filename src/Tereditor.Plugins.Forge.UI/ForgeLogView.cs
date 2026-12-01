@@ -34,7 +34,7 @@ internal sealed record ForgeLogRow(int Number, int Index, ForgeLogLine Line, boo
 
 /// <summary>
 /// One step's log as a virtualized list: the lines stay plain strings in the data, and only the rows in view exist as controls,
-/// each with its colour codes parsed when it is built. Groups (##[group]) collapse; the list is a fixed-height viewport so it
+/// each with its color codes parsed when it is built. Groups (header lines) collapse; the list is a fixed-height viewport so it
 /// can virtualize inside the page's own scroll.
 /// </summary>
 internal sealed class ForgeLogView : Border
