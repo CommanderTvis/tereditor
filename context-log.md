@@ -397,3 +397,10 @@ confirm first (`AgentConfirm` in [Agent UI](src/Tereditor.Plugins.Agent.UI/SPEC.
 `--omp-extensions` (new gate case), `--conformance`, browser build, the full suite in three lanes (a root-only race in `file-drop-ui`
 fixed). Hand trial with the real omp 19.2.1 in an isolated home: folder link, list parity, disable, uninstall keeps the folder.
 Not checked: macOS, Windows, a network install, the running app.
+
+## 2026-12-01 — Chat: Markdown in thinking blocks
+
+An opened thinking block now reads as Markdown (bold, italics, code, lists, code blocks, safe links, small headings) in the
+quiet muted italic style, for every agent on the shared chat view (Claude Code, Pi, ACP: all send `ChatThinkingItem`). It
+reuses the reply's blocks and scanner; streaming closes a dangling marker in the last block, no caret. Copy now returns the
+shown text without markers. Check `ThinkingMarkdown` (also renders `chat-thinking-markdown/light|dark.png`). Spec: Chat SPEC.
