@@ -182,7 +182,9 @@ internal static partial class ThreadingRaces
     }
 
     // The real plugin over the scripted CLI of the chat checks. A second plugin's launch contribution parks the first start
-    // after it took its generation and before it assigns the child, which is where Claude Code's own contributors run.
+    // after it took its generation and before it assigns the child, which is where Claude Code's own contributors run. Only the
+    // chat's own launch may take the park: the plugin's usage poller reads the same contributions in the background, and when
+    // its first read came after the arming it took the park, so the "parked" start spawned a child the case then counted.
     private static async Task<ClaudeRace> StartClaude(string directory)
     {
         var project = Path.Combine(directory, "project");
@@ -223,7 +225,7 @@ internal static partial class ThreadingRaces
                 {
                     context.AgentLaunch(_ =>
                     {
-                        if (Interlocked.Exchange(ref armed, 0) == 1) { race!.Held.Set(); race.Release.Wait(TimeSpan.FromMinutes(1)); }
+                        if (FromChatLaunch() && Interlocked.Exchange(ref armed, 0) == 1) { race!.Held.Set(); race.Release.Wait(TimeSpan.FromMinutes(1)); }
                         return null;
                     });
                     return ValueTask.FromResult<PluginDisposer?>(null);
@@ -241,6 +243,11 @@ internal static partial class ThreadingRaces
         Volatile.Write(ref armed, 1);
         return race;
     }
+
+    // Whether the contributions are read for a chat's start (ClaudeChatHost.Launch, which the session calls through a delegate, so it
+    // is never inlined away), not for the Account tab, the usage poller or a revived tab.
+    private static bool FromChatLaunch() =>
+        new StackTrace().GetFrames().Any(frame => frame.GetMethod() is { Name: "Launch" } method && method.DeclaringType == typeof(ClaudeChatHost));
 
     private static async Task<string> ClaudeCloseDuringStart(string directory)
     {
@@ -262,7 +269,7 @@ internal static partial class ThreadingRaces
         var open = new ChatOpenParams(race.Project, race.Chat);
         var key = new ChatKey(race.Project, race.Chat);
         await race.Call(ChatContract.Open, open).WaitAsync(Bound);
-        Require(race.Held.Wait(Bound), "The first start is parked before its child exists.");
+        Require(race.Held.Wait(Bound) && race.Pids().Length == 0, "The first start is parked before its child exists.");
         await race.Call(ChatContract.Close, key).WaitAsync(Bound);
         await race.Call(ChatContract.Open, open).WaitAsync(Bound);
         Require(Reached(() => race.Pids().Length == 1), "The second start has a child.");
