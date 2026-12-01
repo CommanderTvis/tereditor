@@ -107,17 +107,17 @@ internal static partial class TerminalHostChecks
             Replay().SelectedItem = "256 KB";
             E2E.E2eWorkspace.Until(() => app.State!.Current.Settings.TerminalReplayKb == 256 && Shows("256 KB", "more memory"));
             // Another client's change moves the selection here too.
-            app.State!.ChangeAsync([HostStateChange.Setting("terminal-replay", "0")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("terminal-replay", "0")]));
             E2E.E2eWorkspace.Until(() => Shows("Off", "empty screen"));
             // A size the list lacks is shown as an item of its own.
-            app.State!.ChangeAsync([HostStateChange.Setting("terminal-replay", "128")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("terminal-replay", "128")]));
             E2E.E2eWorkspace.Until(() => Shows("128 KB", "custom") && Replay().Items.Count == sizes.Length + 1);
             Button Exit(string name) => settings.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "TerminalExit_" + name);
             bool Chosen(string name) => Exit(name).GetLogicalDescendants().OfType<Control>().Count(control => Grid.GetColumn(control) == 1) == 1;
             Require(Chosen("Close") && !Chosen("Keep"), "The exit choices must show closing the tab, Ghostty's default.");
             app.Click(Exit("Keep"));
             E2E.E2eWorkspace.Until(() => app.State!.Current.Settings.TerminalKeepAfterExit && Chosen("Keep") && !Chosen("Close"));
-            app.State!.ChangeAsync([HostStateChange.Setting("terminal-keep-after-exit", "false")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("terminal-keep-after-exit", "false")]));
             E2E.E2eWorkspace.Until(() => Chosen("Close") && !Chosen("Keep"));
         }
         finally { settings.Close(); }

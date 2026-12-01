@@ -120,11 +120,11 @@ internal static class TerminalSignalUiChecks
         View(b).Run("printf '\\033]9;Codex wants input again\\007'");
         Quiet(notifier, "A program's notification just after its agent's attention for the same terminal is a duplicate.");
 
-        app.State!.ChangeAsync([HostStateChange.Setting("terminal-notifications", "false")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("terminal-notifications", "false")]));
         Until(() => !app.Workbench.State.Current.Settings.TerminalNotificationsEnabled);
         View(a).Run("printf '\\033]9;Silenced\\007'");
         Quiet(notifier, "Turning program notifications off silences them.");
-        app.State.ChangeAsync([HostStateChange.Setting("terminal-notifications", "true")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State.ChangeAsync([HostStateChange.Setting("terminal-notifications", "true")]));
 
         // A bell marks a terminal out of view and asks for attention while the app is away; viewing it clears the mark.
         // Past the agent duplicate window, so the bell's own attention request is not taken for the agent's.
@@ -147,7 +147,7 @@ internal static class TerminalSignalUiChecks
         app.Window.GetLogicalDescendants().OfType<TerminalView>().Single(view => view.Launch.SessionId == TerminalLaunch.SessionFor(workspace, b)).Focus();
         Until(() => !Bell(b), "viewing the terminal clears its bell");
 
-        app.State.ChangeAsync([HostStateChange.Setting("bell-features", "system")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State.ChangeAsync([HostStateChange.Setting("bell-features", "system")]));
         Until(() => app.Workbench.State.Current.Settings.BellFeatures == "system");
         View(a).Run("printf '\\a'");
         Until(() => notifier.Beeps == 1, "the system feature plays the alert sound");

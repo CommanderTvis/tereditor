@@ -89,7 +89,7 @@ internal static class AgentLaunchChecks
         using var app = new E2eWorkspace(Path.Combine(root, "agent-launch-notices"), openFiles: false);
         foreach (var plugin in new[] { "codex", "claude-code" })
         {
-            app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\",\"appendSystemPrompt\":false}")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\",\"appendSystemPrompt\":false}")]));
             Until(() => app.Workbench.PluginRegistry.Active.Contains(plugin));
         }
         const string tab = "manual-agent";

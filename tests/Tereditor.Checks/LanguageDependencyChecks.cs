@@ -98,7 +98,7 @@ internal static class LanguageDependencyChecks
         Console.WriteLine("PASS a tool that appears on PATH is found without a restart");
 
         var mine = Tool(Path.Combine(root, "mine"), "go");
-        state.ChangeAsync([HostStateChange.Setting("language-tool:go", mine)]).GetAwaiter().GetResult();
+        StateWrites.Wait(() => state.ChangeAsync([HostStateChange.Setting("language-tool:go", mine)]));
         Require(LanguageServers.ParseTools(state.Current.Settings.LanguageTools).GetValueOrDefault("go") == mine, "The go path did not reach host state.");
         go = Row(state, workspace, "go").Dependencies!.Single();
         Require(go is { State: "found", Source: "override", Override: true } && go.Path == mine, $"The probe ignored the go path: {go}.");
@@ -107,9 +107,9 @@ internal static class LanguageDependencyChecks
         Require(installation.RequireTool("go") == mine, "The launch did not use the go path.");
         Require(LanguageServers.ParseTools(new HostStateStore(statePath).Current.Settings.LanguageTools).GetValueOrDefault("go") == mine, "The go path was not persisted.");
         var refused = false;
-        try { state.ChangeAsync([HostStateChange.Setting("language-tool:go", "relative/go")]).GetAwaiter().GetResult(); } catch (ArgumentException) { refused = true; }
+        try { StateWrites.Wait(() => state.ChangeAsync([HostStateChange.Setting("language-tool:go", "relative/go")])); } catch (ArgumentException) { refused = true; }
         Require(refused, "A relative tool path was accepted.");
-        state.ChangeAsync([HostStateChange.Setting("language-tool:go", "")]).GetAwaiter().GetResult();
+        StateWrites.Wait(() => state.ChangeAsync([HostStateChange.Setting("language-tool:go", "")]));
         Require(state.Current.Settings.LanguageTools.Length == 0, "Clearing the go path left it in host state.");
         go = Row(state, workspace, "go").Dependencies!.Single();
         Require(go is { State: "missing", Override: false }, $"Clearing the go path did not revert to PATH discovery: {go}.");
@@ -149,9 +149,9 @@ internal static class LanguageDependencyChecks
                 && !Tereditor.UI.Panels.LanguageDependencyList.RepeatsNeeds("", "Needs Go"), "A failed start's detail repeating Needs Go was not recognized, so the row would show it twice.");
             Console.WriteLine("PASS a failed row whose detail opens with Needs Go drops the short line");
             var mine = Tool(Path.Combine(root, "ui-mine"), "go");
-            shared.ChangeAsync(HostStateChange.Setting("language-tool:go", mine)).GetAwaiter().GetResult();
+            StateWrites.Wait(() => shared.ChangeAsync(HostStateChange.Setting("language-tool:go", mine)));
             E2E.E2eWorkspace.Until(() => GoRow() is not null && !Needs().IsEffectivelyVisible, "The Go row kept Needs Go after its path was set.");
-            shared.ChangeAsync(HostStateChange.Setting("language-tool:go", "")).GetAwaiter().GetResult();
+            StateWrites.Wait(() => shared.ChangeAsync(HostStateChange.Setting("language-tool:go", "")));
             E2E.E2eWorkspace.Until(() => Shows("ServerNeeds", "Needs Go"), "The Go row did not show Needs Go again after the path was cleared.");
             Console.WriteLine("PASS the row follows the host-wide go path on broadcast, set and cleared");
         }

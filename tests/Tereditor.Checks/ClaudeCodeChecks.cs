@@ -108,7 +108,7 @@ internal static class ClaudeCodeChecks
         var registry = app.Workbench.PluginLoader!.Registry;
         Require(!registry.Active.Contains("claude-code") && registry.LauncherList.All(launcher => launcher.Id != "claude"),
             "A disabled Claude plugin exposes neither launcher nor configuration controls.");
-        app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]));
         E2eWorkspace.Until(() => registry.Active.Contains("claude-code"));
         Spinner();
         AccountRowGap();
@@ -134,7 +134,7 @@ internal static class ClaudeCodeChecks
             return tabs.Length > 0 && tabs.All(button => button.GetLogicalDescendants().OfType<Control>().Any(control => Equals(control.Tag, "asset:claude.svg")));
         }
         Require(!Marked(), "A plain shell must not wear the Claude mark.");
-        app.State.SetTerminalAgent(terminalRef, new("claude", "/usr/bin/false"));
+        app.State!.SetTerminalAgent(terminalRef, new("claude", "/usr/bin/false"));
         E2eWorkspace.Until(() => backend.AgentNewline && Marked());
         E2eWorkspace.Until(() => terminalView.ChipSettings.IsVisible);
         var claudeLink = ((Panel)terminalView.BuildChipMenu()).Children.OfType<Button>().Single(item => item.Name == "TerminalChipSettingsLink");
@@ -364,7 +364,7 @@ internal static class ClaudeCodeChecks
         ScopeChoices(app);
         if (!OperatingSystem.IsWindows()) LaunchedSession(app, directory, launcher);
         if (!OperatingSystem.IsWindows()) ResumeOffers(app, directory);
-        app.State.ChangeAsync([HostStateChange.PluginEnabled("claude-code", false)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State.ChangeAsync([HostStateChange.PluginEnabled("claude-code", false)]));
         E2eWorkspace.Until(() => !registry.Active.Contains("claude-code") && registry.LauncherList.All(candidate => candidate.Id != "claude"));
         Require(registry.AgentPanes.All(row => row.PluginId != "claude-code"), "Disabling removes Claude controls and launcher together.");
         Console.WriteLine("PASS Claude Code UI: enable, configuration pane, model launcher, compiled settings and disable");
@@ -802,7 +802,7 @@ internal static class ClaudeCodeChecks
         File.WriteAllText(fake, $"#!/bin/bash\ncase \" $* \" in *\" --session-id \"*) ;; *) exit 0 ;; esac\nprintf '%s\\n' \"$@\" > '{log}.part' && mv '{log}.part' '{log}'\n" +
             $"exec -a claude '{named}' -c 'echo $$ > \"$0\"; sleep 600; :' '{pidFile}' \"$@\"\n");
         File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, appendSystemPrompt = false }))]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, appendSystemPrompt = false }))]));
         E2eWorkspace.Until(() => launcher.TerminalCommand(new()).Contains(fake, StringComparison.Ordinal));
         var line = launcher.TerminalCommand(new());
         var opened = app.Window.OpenPluginTerminalAsync(app.Root, new() { Command = line });
@@ -813,13 +813,13 @@ internal static class ClaudeCodeChecks
         var at = Array.IndexOf(args, "--session-id");
         Require(at >= 0 && AgentResume.IsSessionId(args[at + 1]), "A new launch starts claude with a preassigned --session-id: " + string.Join(" ", args));
         var id = args[at + 1];
-        E2eWorkspace.Until(() => app.State.Current.TerminalAgents.FirstOrDefault(agent => agent.Terminal == tab)?.Record.SessionId == id);
+        E2eWorkspace.Until(() => app.State!.Current.TerminalAgents.FirstOrDefault(agent => agent.Terminal == tab)?.Record.SessionId == id);
         Console.WriteLine("PASS Claude launch: the tab's agent record names the preassigned session before any hook reports");
         var view = app.Window.GetLogicalDescendants().OfType<Tereditor.UI.Terminal.TerminalView>().Single(candidate => candidate.Launch.TabKey == tab.TabKey);
         Require(view.Launch.Program is null, "The launch program runs once; restarting the tab opens a plain shell.");
         using (var agent = System.Diagnostics.Process.GetProcessById(int.Parse(File.ReadAllText(pidFile).Trim(), System.Globalization.CultureInfo.InvariantCulture)))
             agent.Kill(entireProcessTree: true);
-        try { E2eWorkspace.Until(() => app.State.Current.TerminalAgents.All(agent => agent.Terminal != tab)); }
+        try { E2eWorkspace.Until(() => app.State!.Current.TerminalAgents.All(agent => agent.Terminal != tab)); }
         catch (InvalidOperationException)
         {
             // Show what the agent watch still sees.
@@ -1051,7 +1051,7 @@ internal static class ClaudeCodeChecks
             $"{{ pwd -P; printf '%s\\n' \"$@\"; }} > '{log}.part' && mv '{log}.part' '{log}'\n" +
             $"exec -a claude '{named}' -c 'echo $$ > \"$0\"; sleep 600; :' '{pidFile}' \"$@\"\n");
         File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, appendSystemPrompt = false }))]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, appendSystemPrompt = false }))]));
         E2eWorkspace.Until(() => registry.LauncherList.FirstOrDefault(candidate => candidate.Id == "claude")?.TerminalCommand(new()).Contains(fake, StringComparison.Ordinal) == true);
         var opened = app.Window.OpenPluginTerminalAsync(app.Root, new() { Command = registry.LauncherList.Single(candidate => candidate.Id == "claude").TerminalCommand(new()) });
         E2eWorkspace.Until(() => opened.IsCompleted);
@@ -1061,9 +1061,9 @@ internal static class ClaudeCodeChecks
         var at = Array.IndexOf(launched, "--session-id");
         Require(at >= 0 && AgentResume.IsSessionId(launched[at + 1]), "The launch preassigns a session id: " + string.Join(" ", launched));
         var id = launched[at + 1];
-        E2eWorkspace.Until(() => app.State.Current.TerminalAgents.FirstOrDefault(agent => agent.Terminal == tab)?.Record.SessionId == id);
+        E2eWorkspace.Until(() => app.State!.Current.TerminalAgents.FirstOrDefault(agent => agent.Terminal == tab)?.Record.SessionId == id);
         // The fake's process table shows bash's arguments; a real claude shows its own command, which the revival rebuilds from.
-        app.State.SetTerminalAgent(tab, app.State.Current.TerminalAgents.Single(agent => agent.Terminal == tab).Record with { Command = fake + " --session-id " + id });
+        app.State!.SetTerminalAgent(tab, app.State!.Current.TerminalAgents.Single(agent => agent.Terminal == tab).Record with { Command = fake + " --session-id " + id });
         // A saved conversation makes the relaunch a resume rather than a fresh start under the same id.
         Directory.CreateDirectory(Path.Combine(directory, "claude-home", "projects", "elsewhere"));
         File.WriteAllText(Path.Combine(directory, "claude-home", "projects", "elsewhere", id + ".jsonl"), "{}\n");
@@ -1168,7 +1168,7 @@ internal static class ClaudeCodeChecks
         using var app = new E2eWorkspace(Path.Combine(directory, "project"), openFiles: false, state: service => hold = new(service));
         E2eWorkspace.Until(() => app.Workbench.PluginLoader!.Registry.Entry("claude-code") is not null);
         Require(Named(app.Window, "NewClaude").Count == 0, "No Claude launcher while the plugin is off.");
-        void Settings(object settings) => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(settings))]).AsTask().GetAwaiter().GetResult();
+        void Settings(object settings) => StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(settings))]));
         Settings(new { enabled = true, command = fake });
         E2eWorkspace.Until(() => Named(app.Window, "NewClaude").Count > 0);
         Require(ToolTip.GetTip(Named(app.Window, "NewClaude")[0]) is string tip && tip.StartsWith("Start Claude Code", StringComparison.Ordinal), "The launcher says what it starts.");

@@ -81,7 +81,7 @@ internal static class ClaudeChatE2E
         File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         using var app = new E2eWorkspace(project, openFiles: false, pluginTerminals: true);
         E2eWorkspace.Until(() => app.Workbench.PluginLoader!.Registry.Entry("claude-code") is not null);
-        app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat" }))]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat" }))]));
         E2eWorkspace.Until(() => app.Window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "NewClaude" && button.IsEffectivelyVisible));
         E2eWorkspace.Settle(550);
         app.UntilDialogsGone();
@@ -168,7 +168,7 @@ internal static class ClaudeChatE2E
         E2eWorkspace.Until(() => app.Find<TextBlock>("BranchLabel").Text == "main");
         WorkspaceFixture.GoProjectHome(app);
         E2eWorkspace.Until(() => app.Workbench.PluginLoader!.Registry.Entry("claude-code") is not null);
-        void Settings(object settings) => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(settings))]).AsTask().GetAwaiter().GetResult();
+        void Settings(object settings) => StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(settings))]));
         string[] Spawns() => File.Exists(Path.Combine(directory, "fake", "args.log")) ? [.. File.ReadAllLines(Path.Combine(directory, "fake", "args.log")).Where(line => line.Contains("--output-format stream-json", StringComparison.Ordinal))] : [];
         int ChatTabs() => app.Window.Layout.State.Workspaces.Values.SelectMany(workspace => workspace.Documents.Values.SelectMany(tabs => tabs)).Count(tab => tab.Kind == "plugin");
 
@@ -238,7 +238,7 @@ internal static class ClaudeChatE2E
         Started("from the project menu", 3);
 
         // Launch contributions: with Claude Code's Model source set to JetBrains (Air Gateway), the child is run by the wrapper with the chat's own arguments after it.
-        app.State!.ChangeAsync([HostStateChange.PluginSettings("air-gateway", JsonSerializer.Serialize(new { enabled = true }))]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("air-gateway", JsonSerializer.Serialize(new { enabled = true }))]));
         E2eWorkspace.Until(() =>
         {
             try { app.Workbench.Plugins!.CallAsync(new(Tereditor.Plugins.Providers.ProvidersManifest.Id, "setModelSource", new Tereditor.Plugins.Providers.SetModelSourceParams("claude-code", Tereditor.Plugins.Providers.ProviderCatalog.JetBrainsAi), "chat")).AsTask().GetAwaiter().GetResult(); return true; }
@@ -288,7 +288,7 @@ internal static class ClaudeChatE2E
         using (var app = new E2eWorkspace(project, openFiles: false, pluginTerminals: true))
         {
             E2eWorkspace.Until(() => app.Workbench.PluginLoader!.Registry.Entry("claude-code") is not null);
-            app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat" }))]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat" }))]));
             E2eWorkspace.Until(() => app.Window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "NewClaude" && button.IsEffectivelyVisible));
             E2eWorkspace.Settle(550);
             app.UntilDialogsGone();

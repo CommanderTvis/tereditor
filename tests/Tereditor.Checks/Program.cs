@@ -1138,6 +1138,13 @@ internal static class Program
             ClaudeCodeChecks.Emigrate(root);
             return;
         }
+        if (args.SequenceEqual(["--state-change-waits"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            StateWaitChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--claude-chat-e2e"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -1968,6 +1975,7 @@ internal static class Program
             Task.Run(() => OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions"))).GetAwaiter().GetResult();
             OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
         });
+        Gate.Case("state-change-waits", () => StateWaitChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

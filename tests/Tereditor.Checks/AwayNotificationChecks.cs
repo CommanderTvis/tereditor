@@ -83,7 +83,7 @@ internal static class AwayNotificationChecks
         using var app = new E2eWorkspace(Path.Combine(directory, "project"), openFiles: false, plugins: inner => plugins = new InjectedStatus(inner), notifier: notifier);
         var first = app.Window.WorkspaceRoot;
         var registry = app.Workbench.PluginLoader.Registry;
-        app.State!.ChangeAsync([HostStateChange.PluginEnabled("claude-code", true), HostStateChange.PluginEnabled(CodexManifest.Id, true)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginEnabled("claude-code", true), HostStateChange.PluginEnabled(CodexManifest.Id, true)]));
         Until(() => registry.Active.Contains("claude-code") && registry.Active.Contains(CodexManifest.Id));
         app.Window.Layout.NewTerminal(app.Center, claudeTab);
         app.Window.Layout.NewTerminal(app.Center, codexTab);
@@ -161,11 +161,11 @@ internal static class AwayNotificationChecks
         });
         Require(several is { Title: "tereditor", Subtitle: null, Body: "2 terminals need your attention" }, "Terminals asking together are folded into one notification: " + several);
 
-        app.State.ChangeAsync([HostStateChange.Setting("notifications", "false")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("notifications", "false")]));
         Until(() => !app.Workbench.State.Current.Settings.NotificationsEnabled);
         Codex(CodexStatus.Done, "Stop");
         Quiet("The host's notification setting turns every notification off.");
-        app.State.ChangeAsync([HostStateChange.Setting("notifications", "true")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("notifications", "true")]));
         Until(() => app.Workbench.State.Current.Settings.NotificationsEnabled);
 
         // The user is elsewhere in the app's own state too: another project is on screen when the terminal asks.
@@ -195,10 +195,10 @@ internal static class AwayNotificationChecks
         Switch Toggle() => settings.GetLogicalDescendants().OfType<Switch>().Single(control => control.Name == "NotificationsEnabled");
         Require(Toggle().IsChecked == true, "Settings shows notifications on by default.");
         app.Click(Toggle(), freshGesture: false);
-        Until(() => !app.State.Current.Settings.NotificationsEnabled && Toggle().IsChecked == false);
+        Until(() => !app.State!.Current.Settings.NotificationsEnabled && Toggle().IsChecked == false);
         Require(notifier.PermissionRequests == 0, "Turning notifications off asks the system for nothing.");
         app.Click(Toggle(), freshGesture: false);
-        Until(() => app.State.Current.Settings.NotificationsEnabled && Toggle().IsChecked == true);
+        Until(() => app.State!.Current.Settings.NotificationsEnabled && Toggle().IsChecked == true);
         Require(notifier.PermissionRequests == 1, "Turning notifications on asks the system for permission while the user is present.");
         settings.Close();
 

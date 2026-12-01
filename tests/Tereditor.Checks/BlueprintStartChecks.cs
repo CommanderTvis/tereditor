@@ -35,14 +35,14 @@ internal static class BlueprintStartChecks
         var dialog = Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Single(window => Equals(window.Tag, "BlueprintStart"));
         T Find<T>(string name) where T : Control => dialog.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
         Require(!Find<Button>("Agent").IsVisible && !Find<Button>("BlueprintStart").IsEnabled, "With Claude Code off the dialog offers no Claude host at all.");
-        app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("claude-code", true)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("claude-code", true)]));
         Until(() => Find<Button>("Agent").IsVisible && Find<TextBlock>("AgentLabel").Text == "Claude Code");
-        app.State.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("claude-code", false)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("claude-code", false)]));
         Until(() => !Find<Button>("Agent").IsVisible);
-        app.State.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("codex", true)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("codex", true)]));
         Until(() => Find<Button>("Agent").IsVisible && Find<TextBlock>("AgentLabel").Text == "Codex");
         Require(!Find<ComboBox>("AgentChoice").IsVisible, "A sole Codex launcher is selected without requiring an author choice.");
-        app.State.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("codex", false)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.PluginEnabled("codex", false)]));
         Until(() => !Find<Button>("Agent").IsVisible);
         dialog.Dismiss();
         Console.WriteLine("PASS fork plugins/blueprint/blueprint.spec.ts: the Claude host is offered only once its plugin is on");

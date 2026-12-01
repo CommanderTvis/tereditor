@@ -35,7 +35,7 @@ internal static class ReviewPluginChecks
         Directory.CreateDirectory(profile);
         // A saved layout that names the Review tool, and a profile that has the plugin off.
         var store = new HostStateStore(profile);
-        store.ChangeAsync([HostStateChange.PluginEnabled(ReviewPlugin.Id, false)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => store.ChangeAsync([HostStateChange.PluginEnabled(ReviewPlugin.Id, false)]));
         using var app = new E2eWorkspace(project, openFiles: false, profileRoot: profile);
         bool Shown() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "Tab_plugin_review_review" or "ReviewPanel");
         var group = app.Window.Layout.State.Groups.Single(item => item.Tools.Any(tool => tool.Id == DockState.ReviewTool));

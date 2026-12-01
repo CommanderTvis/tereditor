@@ -544,11 +544,13 @@ internal static partial class ThreadingRaces
 
         var settings = JsonSerializer.Serialize(new { level = 1 });
         // A batch runs its callbacks once before it acts and once in the step that applies it, which is the run to interleave.
+        // Not on the dispatcher: Interleave runs each act on a thread of its own, the thread its hook parks.
         Interleave("validator", 2,
             hook => state.PluginNamespaceValidator = (_, value) => { hook(); return value; },
             () => state.ChangeAsync([HostStateChange.PluginSettings("race", settings)]).AsTask().GetAwaiter().GetResult(),
             current => current.PluginSettings.ContainsKey("race"));
         state.PluginNamespaceValidator = null;
+        // Not on the dispatcher: Interleave runs each act on a thread of its own, the thread its hook parks.
         Interleave("cascade", 2,
             hook => state.PluginDependents = (_, _) => { hook(); return [("race-dependent", null)]; },
             () => state.ChangeAsync([HostStateChange.PluginEnabled("race", false)]).AsTask().GetAwaiter().GetResult(),
@@ -572,7 +574,7 @@ internal static partial class ThreadingRaces
         };
         try
         {
-            state.ChangeAsync([HostStateChange.PluginSettings("race", JsonSerializer.Serialize(new { level = 2 }))]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => state.ChangeAsync([HostStateChange.PluginSettings("race", JsonSerializer.Serialize(new { level = 2 }))]));
             throw new Proven("a settings validator changed the state while its own change was applied.");
         }
         catch (InvalidOperationException) { }

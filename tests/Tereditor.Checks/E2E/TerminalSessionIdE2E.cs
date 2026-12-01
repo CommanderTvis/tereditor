@@ -17,7 +17,7 @@ internal static class TerminalSessionIdE2E
         using var app = new E2eWorkspace(Path.Combine(root, "terminal-session-id"), openFiles: false);
         foreach (var plugin in new[] { "codex", "claude-code" })
         {
-            app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]));
             Until(() => app.Workbench.PluginRegistry.Active.Contains(plugin));
         }
         const string tab = "session-id-check";

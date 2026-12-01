@@ -15,7 +15,7 @@ internal static class AgentTabMarksE2E
         using var app = new E2eWorkspace(Path.Combine(root, "agent-tab-marks"), openFiles: false);
         foreach (var plugin in new[] { "codex", "claude-code" })
         {
-            app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]));
             Until(() => app.Workbench.PluginRegistry.Active.Contains(plugin));
         }
         const string tab = "agent-mark-check";

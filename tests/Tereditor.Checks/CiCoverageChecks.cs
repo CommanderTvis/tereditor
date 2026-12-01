@@ -46,6 +46,7 @@ internal static partial class CiCoverageChecks
         ["--check-root"] = Cases("check-root"),
         ["--check-root-child"] = new Exempt("Fixture, not a check: the child process of the check-root case"),
         ["--claude-chat-e2e"] = Cases("claude-chat-e2e"),
+        ["--state-change-waits"] = Cases("state-change-waits"),
         ["--claude-chat-host"] = Cases("claude-chat-host"),
         ["--claude-chat-ui"] = Cases("claude-chat-ui", "claude-chat-ui-menus", "claude-chat-ui-transcript", "claude-chat-ui-composer"),
         ["--claude-code"] = Cases("claude-code", "claude-code-ui", "claude-code-launcher"),

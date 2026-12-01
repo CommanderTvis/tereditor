@@ -123,7 +123,7 @@ internal static class GlobalJvmProviderChecks
             Find<ComboBox>("ProviderChoice").SelectedIndex = 1;
             Find<Button>("ApplyProviderChoice").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             E2E.E2eWorkspace.Until(() => app.State!.Current.Settings.JavaKotlinProvider == "intellij" && Find<ComboBox>("ProviderChoice").IsEnabled);
-            app.State!.ChangeAsync([HostStateChange.Setting("java-kotlin-provider", "standard")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("java-kotlin-provider", "standard")]));
             E2E.E2eWorkspace.Until(() => Find<ComboBox>("ProviderChoice").SelectedIndex == 0);
             Require(settings.GetLogicalDescendants().OfType<TextBlock>().Any(item => item.Text == "Java / Kotlin provider · all projects on this host"), "Provider UI still claims workspace scope.");
         }

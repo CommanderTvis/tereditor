@@ -579,7 +579,7 @@ internal static class SpecDialectChecks
         var profile = root + "-profile";
         Directory.CreateDirectory(profile);
         var state = new HostStateStore(profile);
-        state.ChangeAsync([HostStateChange.PluginEnabled(SpecDialectContract.Id, false)]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => state.ChangeAsync([HostStateChange.PluginEnabled(SpecDialectContract.Id, false)]));
         using var app = new E2eWorkspace(root, openFiles: false, profileRoot: profile);
         var group = app.Window.Layout.State.Groups.Single(item => item.Tools.Any(tool => tool.Id == DockState.SpecsTool));
         E2eWorkspace.Until(() => app.Window.Layout.Selected(group.Id)?.Id == "files");

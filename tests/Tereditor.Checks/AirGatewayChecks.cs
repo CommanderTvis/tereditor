@@ -875,7 +875,7 @@ internal static partial class AirGatewayChecks
             var registry = app.Workbench.PluginLoader!.Registry;
             E2eWorkspace.Until(() => registry.Entry("air-gateway") is not null);
             string Command(string id) => registry.LauncherList.Single(launcher => launcher.Id == id).TerminalCommand(new() { InitialPrompt = "go" });
-            void Settings(string plugin, object value) => app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, JsonSerializer.Serialize(value))]).AsTask().GetAwaiter().GetResult();
+            void Settings(string plugin, object value) => StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings(plugin, JsonSerializer.Serialize(value))]));
             // An agent runs through Central only when its own Model source is JetBrains (Air Gateway).
             void Choose(params string[] agents)
             {

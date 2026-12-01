@@ -53,7 +53,7 @@ internal static class ChangesScopeE2E
         Until(() => app.State!.Current.DiffBase(workspace) == "workspace-1");
 
         ChangesFixture.Git(worktree, "branch", "elsewhere", "HEAD~1");
-        app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.DiffBase(workspace, "elsewhere")]).AsTask().GetAwaiter().GetResult();
+        StateWrites.Wait(() => app.State!.ChangeAsync([Tereditor.Host.Abstractions.HostStateChange.DiffBase(workspace, "elsewhere")]));
         Until(() => Text(app.Find<Button>("ChangesBranch")).Contains("elsewhere", StringComparison.Ordinal));
         UntilRows(app, "README.md", "committed.txt");
         Console.WriteLine("PASS a workspace badge totals its changes; a review target chosen here is stored on the host, and one re-pointed by another client is followed");

@@ -230,6 +230,13 @@ how to add, remove and merge cases.
   record owes it and the rest of its shard), and the run exits 1. The sentinel kills what the case left. The
   watchdog adds evidence only: it does not retry, skip or rerun anything. `-- --runner` proves it with a fixture
   case that blocks its thread with a child `sleep` below it.
+- A check waits for a host state write it started through `StateWrites.Wait`, which runs the write on the pool
+  and bounds the wait at 60 seconds. It never blocks the UI thread on the store's `ChangeAsync` itself: when
+  another change holds the store's gate, such as the window's own project record right after a workspace
+  mounts, the awaited change can only resume on the dispatcher the caller is blocking, and the case hangs
+  with no output (claude-chat-e2e did, for 26 minutes in CI). `state-change-waits` proves that with a real
+  store and fails on any such wait in the checks' sources, unless a `// Not on the dispatcher: <reason>`
+  comment stands before it.
 - `--case a,b` runs named cases alone and `--list-cases` prints the selection; neither touches the record.
 - A case fails when it leaves a window open that it opened (`OpenWindows.cs`); the gate then closes or hides
   it, so later cases do not pay for it. A window left behind keeps its timers and animations, and every later

@@ -25,7 +25,7 @@ internal static class RemoteAgentMarksE2E
         Until(() => desk.Window.WorkspaceMounted);
         foreach (var plugin in new[] { "codex", "claude-code" })
         {
-            host.State.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => host.State.ChangeAsync([HostStateChange.PluginSettings(plugin, "{\"enabled\":true,\"command\":\"/usr/bin/false\"}")]));
             Until(() => desk.Workbench.PluginRegistry.Active.Contains(plugin));
         }
         var workspace = CreateTerminalWorkspace(desk, "workspace-1");

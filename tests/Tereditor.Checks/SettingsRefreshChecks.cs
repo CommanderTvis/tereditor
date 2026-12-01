@@ -60,7 +60,7 @@ internal static class SettingsRefreshChecks
             Require(Section().IsVisible == LinuxWindowChrome.Available &&
                 settings.GetLogicalDescendants().OfType<StackPanel>().Single(control => control.Name == "WindowDecorationChoices").Children.Count == (LinuxWindowChrome.Available ? 3 : 0),
                 "The window decorations choices follow the host's broadcast on Linux and are absent elsewhere.");
-            window.Workbench.State.ChangeAsync(HostStateChange.Setting("window-decorations", "auto")).GetAwaiter().GetResult();
+            StateWrites.Wait(() => window.Workbench.State.ChangeAsync(HostStateChange.Setting("window-decorations", "auto")));
             // The theme selectors follow the host's state: after the user's own pick and after another client's write.
             string Shown(string slot) => settings.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == $"SystemTheme_{slot}_trigger")
                 .GetLogicalDescendants().OfType<TextBlock>().First().Text!;
