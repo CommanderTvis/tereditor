@@ -137,6 +137,7 @@ public sealed partial class App : Application
             }
             else StartDesktop(desktop, null);
             UiErrorGuard.Shared.InstallDispatcherHook();
+            MemoryCounters.Start();
             IdleMemoryTrim.Start();
             ScrollTooltipGate.Start();
             UiLagWatchdog.Start();
@@ -342,6 +343,7 @@ public sealed partial class App : Application
         // A removed workspace takes its shells with it, whichever window removed it.
         if (localTerminals is not null) local.WorkspaceRemoved += path => _ = Task.Run(async () => await localTerminals.CloseWorkspaceAsync(path));
         local.Terminals = localTerminals;
+        if (localTerminals is not null) MemoryCounters.TerminalReplayBytes = localTerminals.RetainedReplayBytes;
         // The app's own host runs its plugins in process; a remote host runs them where it runs.
         var loopback = remote ? null : new Tereditor.Host.Remote.LoopbackServer(localTerminals, local);
         var tailscale = new TailscaleServing();

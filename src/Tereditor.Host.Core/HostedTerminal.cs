@@ -58,6 +58,11 @@ internal sealed class HostedTerminal
         get { lock (gate) return shell.Status; }
     }
 
+    internal long RetainedBytes
+    {
+        get { lock (gate) return recorder.RetainedBytes; }
+    }
+
     internal byte[] Recording()
     {
         lock (gate) return recorder.Snapshot();

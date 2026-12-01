@@ -29,6 +29,9 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
     private readonly SortedSet<int> input = [];
     private readonly byte[] resume = new byte[resumeBytes];
 
+    // Bytes this recorder holds in its buffers, for memory diagnostics.
+    internal long RetainedBytes => resume.Length + recorded.Length + alternateOutput.Length + joined.Length + carry.Length;
+
     // Total bytes of output ever pushed.
     internal long Position { get; private set; }
 

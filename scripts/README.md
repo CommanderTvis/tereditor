@@ -56,6 +56,14 @@ The app opens a socket named `dotnet-diagnostic-<pid>-<n>-socket` in `$TMPDIR`. 
 ~/.tereditor/diag-tools/dotnet-gcdump collect --process-id <pid> -o heap.gcdump
 ```
 
+To see where the footprint goes, read the app's own memory counters with the runtime's in one command:
+
+```sh
+~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> --refresh-interval 5 System.Runtime Tereditor-Memory
+```
+
+`Tereditor-Memory` exists only in builds with EventSource support (this one, Debug and JIT runs; not `native` or the packages). It shows the physical footprint, the owned graphics memory and the footprint peak as macOS accounts them (`footprint` reports the same numbers), the largest footprint sampled every 5 s since launch with its graphics and GC share at that moment (so a late attach still learns the makeup of the startup peak), the GC committed peak, Skia's GPU memory (everything it owns, the budgeted cache and its limit), Skia's CPU glyph and resource caches, Ghostty's texture views with an upper bound for their render targets, and the terminal replay buffers. Skia and Ghostty are read only while a listener is attached. For a record, swap `monitor` for `collect --duration 00:00:30 --format json -o memory.json`.
+
 The trace provider line samples allocations by type (`GCSampledObjectAllocationHigh`) and logs GCs. `dotnet-gcdump` asks the runtime for a heap dump through EventPipe. It works on the NativeAOT binary but gives only the total heap bytes and object counts, with no type names. `dotnet-counters collect --process-id <pid> --duration 00:00:10 --format json -o counters.json` records counters for a fixed time. To see exceptions, trace the runtime exception keyword: `dotnet-trace collect --process-id <pid> --duration 00:00:10 --providers Microsoft-Windows-DotNETRuntime:0x8000:5`. For the native side:
 
 ```sh

@@ -30,6 +30,7 @@ internal static class GcSettingsChecks
             if (Environment.GetEnvironmentVariable(PackagedBinaries.HostVariable) is { Length: > 0 } host) VerifyCompiledIn(Path.Combine(host, PackagedBinaries.HostExecutable));
         }
         IdleTrim();
+        Counters();
         ScrollTooltips();
         Console.WriteLine("PASS gc settings");
     }
@@ -108,6 +109,42 @@ internal static class GcSettingsChecks
         // Input ends the input-idle period: the busy trim waits the full time again.
         trim.Activity(TimeSpan.FromSeconds(seconds));
         Require(!Busy() && !Busy(), "The busy trim fired right after input.");
+    }
+
+    // The instrumented build's memory counters reach a listener: the provider name scripts/README.md gives, every counter,
+    // the high-water mark from the trim timer's samples and the terminal buffers from the host.
+    private static void Counters()
+    {
+        MemoryCounters.Start();
+        MemoryCounters.Sample(123L << 20);
+        MemoryCounters.TerminalReplayBytes = () => 5L << 20;
+        using var listener = new CounterListener();
+        Require(listener.Seen.Wait(TimeSpan.FromSeconds(20)), "The memory counters did not report within 20 s: " + string.Join(", ", listener.Values.Keys));
+        foreach (var name in new[] { "footprint", "footprint-peak", "graphics", "gc-committed-peak", "skia-gpu-owned", "skia-gpu-budgeted", "skia-font-cache", "ghostty-targets", "ghostty-views", "terminal-replay" })
+            Require(listener.Values.ContainsKey(name), "The memory counters lack " + name + ".");
+        Require(listener.Values["gc-committed-peak"] >= 123 && listener.Values["terminal-replay"] == 5, "The memory counters report wrong values.");
+        Require(OperatingSystem.IsMacOS() ? listener.Values["footprint"] > 0 && listener.Values["footprint-peak"] >= listener.Values["footprint"] : double.IsNaN(listener.Values["footprint"]),
+            "The footprint counter is wrong for this system.");
+        MemoryCounters.TerminalReplayBytes = null;
+    }
+
+    private sealed class CounterListener : System.Diagnostics.Tracing.EventListener
+    {
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<string, double> Values = new();
+        public readonly ManualResetEventSlim Seen = new();
+
+        protected override void OnEventSourceCreated(System.Diagnostics.Tracing.EventSource source)
+        {
+            if (source.Name == "Tereditor-Memory")
+                EnableEvents(source, System.Diagnostics.Tracing.EventLevel.LogAlways, System.Diagnostics.Tracing.EventKeywords.All, new Dictionary<string, string?> { ["EventCounterIntervalSec"] = "1" });
+        }
+
+        protected override void OnEventWritten(System.Diagnostics.Tracing.EventWrittenEventArgs data)
+        {
+            if (data.EventName != "EventCounters" || data.Payload is not [IDictionary<string, object?> payload] || payload["Name"] is not string name) return;
+            Values[name] = Convert.ToDouble(payload["Mean"], System.Globalization.CultureInfo.InvariantCulture);
+            if (Values.Count >= 16) Seen.Set();
+        }
     }
 
     private static void ScrollTooltips()

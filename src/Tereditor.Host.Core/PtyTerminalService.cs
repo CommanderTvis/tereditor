@@ -746,6 +746,14 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         return token;
     }
 
+    /// <summary>Bytes the running sessions hold in replay and resume buffers, for memory diagnostics.</summary>
+    public long RetainedReplayBytes()
+    {
+        HostedTerminal[] running;
+        lock (gate) running = [.. sessions.Values];
+        return running.Sum(terminal => terminal.RetainedBytes);
+    }
+
     public async ValueTask DisposeAsync()
     {
         KeyValuePair<string, HostedTerminal>[] all;

@@ -83,6 +83,7 @@ internal sealed class IdleMemoryTrim
             {
                 process.Refresh();
                 var committed = GC.GetGCMemoryInfo().TotalCommittedBytes;
+                MemoryCounters.Sample(committed);
                 if (!trim.ShouldTrim(launched.Elapsed, process.TotalProcessorTime, committed)) return;
                 var before = GC.GetTotalMemory(false);
                 GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
