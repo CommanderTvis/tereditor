@@ -380,3 +380,10 @@ example). Tested with Headscale 0.29.5, Caddy 2.10 and the real browser node (wa
 `https://commandertvis.github.io` (with COOP/COEP and the Pages service worker): node reached Running and dialed a peer over Headscale's DERP; other origins stay blocked.
 Found: the node dials `wss://host/ts2021` on port 443 only; the blocked case shows no error in the app. Not verified: the
 full page, public certs, Tailscale's DERP map, nginx, a host-served page origin.
+
+## 2026-12-01 — Download panels hide buttons that cannot act
+
+Agent source panels (Pi, omp, Claude Code and others on `AgentSettingsPage`) and Runtimes rows now hide Download/Update when
+the pinned copy is downloaded and Remove download when nothing is downloaded. While an agent download runs, Cancel takes
+the place of both and focus moves to it. Runtimes keeps its dimmed "Downloading…" button with Cancel beside it. Focused
+check `AgentUiChecks.ManagedButtons` (in `--pi`), `RuntimesUiChecks` updated. Not verified: macOS, the running app.
