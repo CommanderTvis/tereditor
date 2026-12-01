@@ -49,6 +49,7 @@ internal static class EpubChecks
     {
         Conversion(epub3: true);
         Conversion(epub3: false);
+        MeasureCatchesStalls();
         EndToEnd(Path.Combine(root, "epub-local"), remote: false);
         EndToEnd(Path.Combine(root, "epub-remote"), remote: true);
     }
@@ -221,15 +222,15 @@ internal static class EpubChecks
             app.Open("large.epub", keep: true);
             Viewer(window, legacy);
         });
-        Require(stall < StallBudget, $"Opening a large book stalls the UI thread for {stall.TotalMilliseconds:0} ms (budget {StallBudget.TotalMilliseconds:0} ms).");
+        Require(stall.Work < StallBudget, $"Opening a large book stalls the UI thread for {stall}.");
         var large = window.GetLogicalDescendants().OfType<EpubViewer>().Single(viewer => viewer.IsEffectivelyVisible);
         var sweep = Measure(() =>
         {
             app.Click(Named<Avalonia.Controls.Primitives.ToggleButton>(large, "EpubPagedMode"));
             E2eWorkspace.Until(() => large.PaginationComplete);
         });
-        Require(sweep < StallBudget, $"Paginating a large book stalls the UI thread for {sweep.TotalMilliseconds:0} ms (budget {StallBudget.TotalMilliseconds:0} ms).");
-        Console.WriteLine($"PASS EPUB large book ({(remote ? "remote" : "local")}): longest UI-thread stall {stall.TotalMilliseconds:0} ms opening, {sweep.TotalMilliseconds:0} ms paginating {large.PageCount} pages");
+        Require(sweep.Work < StallBudget, $"Paginating a large book stalls the UI thread for {sweep}.");
+        Console.WriteLine($"PASS EPUB large book ({(remote ? "remote" : "local")}): longest UI-thread stall {stall} opening, {sweep} paginating {large.PageCount} pages");
         Reattach(app, large);
         SetEnabled(app, false);
         E2eWorkspace.Until(() => !window.GetLogicalDescendants().OfType<EpubViewer>().Any());
@@ -367,26 +368,70 @@ internal static class EpubChecks
         }
     }
 
-    private static TimeSpan Measure(Action action)
+    /// <summary>
+    /// How long the UI thread holds the timer back while the action runs. <see cref="Stall.Work"/> is the longest wait
+    /// between two timer runs less the garbage collector's pauses inside it. A blocking collection stops every thread:
+    /// it is the process's pause, not a job the viewer queued, and a loaded machine stretches it. Under CPU load one
+    /// 231 ms gen1 pause used 78 ms of the UI thread's CPU time and alone took a 305 ms wait past the budget.
+    /// </summary>
+    private static Stall Measure(Action action)
     {
-        var longest = TimeSpan.Zero;
+        var longest = default(Stall);
         var last = Stopwatch.StartNew();
+        var paused = GC.GetTotalPauseDuration();
+        var collections = GC.CollectionCount(0);
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(10), DispatcherPriority.Normal, (_, _) =>
         {
-            if (last.Elapsed > longest) longest = last.Elapsed;
+            var wait = last.Elapsed;
+            var pause = GC.GetTotalPauseDuration() - paused;
+            var count = GC.CollectionCount(0) - collections;
+            if (wait - pause > longest.Work) longest = longest with { Work = wait - pause };
+            if (wait > longest.Wait) longest = longest with { Wait = wait, Paused = pause, Collections = count };
+            paused += pause;
+            collections += count;
             last.Restart();
         });
         timer.Start();
         try
         {
             E2eWorkspace.Settle(100);
-            longest = TimeSpan.Zero;
+            longest = default;
+            paused = GC.GetTotalPauseDuration();
+            collections = GC.CollectionCount(0);
             last.Restart();
             action();
             E2eWorkspace.Settle(300);
         }
         finally { timer.Stop(); }
         return longest;
+    }
+
+    /// <summary>
+    /// The UI thread's longest own work between two timer runs, and the longest wait with the collector's pauses inside
+    /// it, which may be another wait.
+    /// </summary>
+    private readonly record struct Stall(TimeSpan Work, TimeSpan Wait, TimeSpan Paused, int Collections)
+    {
+        public override string ToString() =>
+            $"{Work.TotalMilliseconds:0} ms (budget {StallBudget.TotalMilliseconds:0} ms; longest wait {Wait.TotalMilliseconds:0} ms, {Paused.TotalMilliseconds:0} ms of it in {Collections} garbage collections)";
+    }
+
+    // The probe still fails for a real stall: a job that holds the UI thread for 400 ms of its own work, not counting
+    // collector pauses, measures at least that long.
+    private static void MeasureCatchesStalls()
+    {
+        var hold = TimeSpan.FromMilliseconds(400);
+        var stall = Measure(() =>
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                var start = Stopwatch.GetTimestamp();
+                var paused = GC.GetTotalPauseDuration();
+                while (Stopwatch.GetElapsedTime(start) - (GC.GetTotalPauseDuration() - paused) < hold) { }
+            });
+        });
+        Require(stall.Work >= hold && stall.Work > StallBudget, $"A 400 ms job on the UI thread measures as a stall of {stall}.");
+        Console.WriteLine($"PASS EPUB stall probe: a 400 ms job on the UI thread measures {stall}");
     }
 
     private static T Named<T>(Control root, string name) where T : Control => root.GetLogicalDescendants().OfType<T>().First(control => control.Name == name);

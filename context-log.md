@@ -316,3 +316,11 @@ Avalonia is 12.3.999-cibuild0101752-alpha (main at 332fa6959d) from Avalonia's n
 commits show #23047 (bc32fa7, #23038's fix), #22973 and #22968 in it, and all 15 mapped package ids exist at that version.
 The list scroll workaround stays gone; `--drawn-trees` (`TreeEditsKeepRows`) guards #23038. Not verified: macOS, Metal,
 Windows, Android, CI.
+
+## 2026-11-30 — EPUB large-book stall check counts only the UI thread's work
+
+The one-off `epub-reader` failure (312 ms opening a large book) was a blocking gen0/gen1 garbage collection on the
+UI thread, stretched by a loaded machine; no viewer job was slow. The stall probe now subtracts collector pauses
+from each wait, reports the longest wait and its pause, and first proves it catches a 400 ms UI-thread job
+([EPUB spec](src/Tereditor.Plugins.Epub/SPEC.md)). Reproduced on Linux with 12 CPU burners (3 of 3 failed before,
+passed after); an injected 400 ms stall in the viewer still fails. Not verified: macOS, Windows, CI.

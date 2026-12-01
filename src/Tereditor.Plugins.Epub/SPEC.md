@@ -104,5 +104,10 @@ TOC jumps; in-book link; external link URL; images and cover rendering; theme te
 contrast in dark and light themes; Find across chapters with stepping and selection; paged mode page count,
 Next/Previous and arrow keys, chapters starting pages, no line cut at a page's bottom edge, a TOC jump, a resize
 that keeps the location, Find turning pages; the EPUB 2 TOC; and a 6,000-paragraph book opening and paginating
-with no UI-thread stall over 250 ms. The resize assertions wait for a finished pagination instead of a fixed
-settle time. It runs against the embedded host and a remote host.
+with no UI-thread stall over 250 ms. A stall is the UI thread's own work: the longest wait between runs of a
+10 ms timer less the garbage collector's pauses inside it. A blocking collection stops every thread and a loaded
+machine stretches it, so it is reported (longest wait and its pause) but not asserted. Opening the large book costs
+one or two 60 to 150 ms gen0/gen1 collections that promote 25 to 50 MB of new controls; under CPU saturation one took
+a 305 ms wait while using 78 ms of UI-thread CPU. A probe job that holds the UI thread for 400 ms must measure at
+least that, so the check still fails for a real stall. The resize assertions wait for a finished pagination instead
+of a fixed settle time. It runs against the embedded host and a remote host.
