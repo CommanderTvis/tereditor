@@ -52,7 +52,7 @@ internal sealed partial class BrowserTailscaleView : UserControl
         logout = this.FindControl<Button>("TailscaleLogout")!;
         retry = this.FindControl<Button>("TailscaleRetry")!;
         picker = this.FindControl<ContentControl>("TailscalePicker")!;
-        controlServer = this.FindControl<ContentControl>("TailscaleControlServer")!;
+        controlServer = this.FindControl<ContentControl>("TailscaleControlServerHost")!;
         controlServer.Content = new TailscaleControlServerView(BrowserTailscaleNetwork.SavedControlServer(), ApplyControlServerAsync);
         download.Click += (_, _) => _ = module.DownloadAsync();
         cancelDownload.Click += (_, _) => module.Cancel();
