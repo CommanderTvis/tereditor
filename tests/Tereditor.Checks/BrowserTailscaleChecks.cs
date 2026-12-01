@@ -191,7 +191,7 @@ internal static class BrowserTailscaleChecks
         }
         finally { Directory.Delete(Path.GetDirectoryName(path)!, true); }
         Require(TailscaleControlServer.Label == "(experimental, untested)" && Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(server).EndsWith(TailscaleControlServer.Label, StringComparison.Ordinal) &&
-            Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(null).Length == 0, "Every Headscale choice is labelled (experimental, untested).");
+            Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(null).Length == 0, "Every Headscale choice is labeled (experimental, untested).");
     }
 
     /// <summary>
