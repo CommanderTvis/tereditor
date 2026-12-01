@@ -330,8 +330,10 @@ internal static class ClaudeChatE2E
             // A tool call with a nested subagent shows nested.
             view.Input.Text = "run an agent";
             Await(view.Submit());
+            // The host sends a turn's items and then its header as separate pushes, and a flush of the view can apply the items before
+            // the header arrives: the previous turn's idle header then still shows. So the wait includes the header's task.
             E2eWorkspace.Until(() => view.Transcript.Row("toolu_task") is { Item: ChatToolItem { State: ChatToolState.Done } } &&
-                view.Transcript.Children("toolu_task").Count >= 2 && view.Transcript.Header is { Status: ChatStatus.Idle });
+                view.Transcript.Children("toolu_task").Count >= 2 && view.Transcript.Header is { Status: ChatStatus.Idle, Tasks: [{ TaskId: "task-1" }] });
             Require(view.Transcript.Rows.All(row => row.Item.ParentId is null) && view.Transcript.Row("toolu_task")!.Depth == 0 &&
                 view.Transcript.Header!.Tasks is [{ Kind: ChatTaskKind.Subagent, Status: ChatTaskStatus.Done }], "The subagent's items stay out of the main list and the task strip tracks it.");
 
