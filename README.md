@@ -1,6 +1,6 @@
 # tereditor
 
-**Like an IDE, but for terminal coding agents.**
+**Know your harness. See what your coding agent sees.**
 
 Keeps your CLI. Adds what's missing.
 
