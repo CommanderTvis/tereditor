@@ -340,3 +340,13 @@ buttons stay 32 px ([panels spec](src/Tereditor.UI/Panels/SPEC.md)). `--about` o
 is under 48 px, clipped by an ancestor, or another dialog button is not 32 px; before the fix it failed at 48x32. Pointer
 press on the top edge and Enter open the bubble. Full merge-lane suite on the tip (three shards, 296 cases) passed on
 Linux. Not verified: macOS rendering and the running app. Search found no other dialog control with content over 32 px.
+
+## 2026-12-01 — Headscale control server (experimental, untested)
+
+Android and the browser can use a Headscale server; desktop and host use the installed CLI, signed in by the user
+([Tailscale spec](src/Tereditor.Plugins.Tailscale/SPEC.md#headscale-experimental-untested)). https only; with a server
+set, only its own sign-in pages open; an identity is never reused across servers. Checked on Linux: build, `--tailscale`,
+`--android`, `tailscale.mjs`, browser build, opt-in `--headscale` (passed), full suite in four shards (spelling failed
+only on the session's own job brief, which is not part of the tree). Not checked: Android build (its
+task accepts the SDK license), a real browser or phone against Headscale; `/key` sends no CORS headers, so the browser
+node likely needs a proxy.
