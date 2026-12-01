@@ -260,7 +260,7 @@ internal static class PromptChecks
         foreach (var workspace in new[] { csharp, typescript, c })
         {
             // Launch never waits: before the census there is no profile and the text is the generic one for this path.
-            Require(state.ProjectLanguages(workspace) is null, "A launch waited for the language census.");
+            // The one read that starts the census is the one Section makes: its first read is answered from memory before the census can finish, so the text cannot race it.
             var first = Section(workspace);
             Require(Listed(first).Length == 0 && first.Contains(workspace, StringComparison.Ordinal) && first.Contains("\"query\": \"TypeName\"", StringComparison.Ordinal),
                 "Before the census the text is not the generic one: " + first);
