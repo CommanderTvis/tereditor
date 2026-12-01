@@ -27,7 +27,8 @@ internal static class BrowserTailscaleChecks
         Manifest();
         await Download();
         Peers();
-        Console.WriteLine("PASS Browser Tailscale: manifest, cache versioning, lazy download, cancel, failure and retry, peer resolution");
+        ControlServer();
+        Console.WriteLine("PASS Browser Tailscale: manifest, cache versioning, lazy download, cancel, failure and retry, peer resolution, control server validation and sign-in filter");
     }
 
     private static void Manifest()
@@ -129,6 +130,68 @@ internal static class BrowserTailscaleChecks
         Require(Refused(() => TailscalePeers.Resolve(peers, "odd")), "A peer without a tailnet address is refused.");
         Require(TailscalePeers.LoginUrl("https://login.tailscale.com/a/123") is not null && TailscalePeers.LoginUrl("http://login.tailscale.com/a") is null &&
             TailscalePeers.LoginUrl("https://tailscale.com.evil.example/a") is null, "Only HTTPS Tailscale sign-in pages open.");
+    }
+
+    /// <summary>The control server choice (experimental, untested): what is accepted, and which sign-in pages open with it.</summary>
+    private static void ControlServer()
+    {
+        static Uri? Accepted(string? text) => TailscaleControlServer.TryParse(text, out var server, out var problem)
+            ? server : problem is { Length: > 0 } ? null : throw new InvalidOperationException("A refusal must say why.");
+        Require(TailscaleControlServer.TryParse(null, out var none, out _) && none is null && TailscaleControlServer.TryParse("  ", out none, out _) && none is null,
+            "Empty means Tailscale's own server.");
+        Require(Accepted("https://Headscale.Example.com/")?.ToString() == "https://headscale.example.com/" &&
+            TailscaleControlServer.Text(Accepted(" https://headscale.example.com ")) == "https://headscale.example.com" &&
+            TailscaleControlServer.Text(Accepted("https://headscale.example.com:8443")) == "https://headscale.example.com:8443" &&
+            TailscaleControlServer.Text(Accepted("https://headscale.example.com:443")) == "https://headscale.example.com",
+            "An https origin is accepted and normalized to scheme, lowercase host and port.");
+        Require(TailscaleControlServer.Text(Accepted("https://bücher.example")) == "https://xn--bcher-kva.example", "Unicode hosts are kept in their punycode form.");
+        Require(Accepted("https://[fd7a:115c:a1e0::1]:8080") is not null && Accepted("https://100.64.0.1") is not null, "Numeric hosts are accepted.");
+        foreach (var refused in new[]
+        {
+            "http://headscale.example.com", "ftp://headscale.example.com", "headscale.example.com", "//headscale.example.com", "javascript:alert(1)",
+            "https://user:pass@headscale.example.com", "https://user@headscale.example.com", "https://headscale.example.com/path", "https://headscale.example.com/?a=1",
+            "https://headscale.example.com/#x", "https://headscale.example.com?", "https://evil.example\\@headscale.example.com", "https://headscale.example.com.",
+            "https://head scale.example.com", "https://headscale.example\n.com", "https://headscale.example.com\t/x", "https://" + new string('a', 600) + ".example", "file:///etc/passwd", "https://",
+        })
+            Require(Accepted(refused) is null, "A control server address must be a plain https origin: " + refused);
+        Require(!TailscaleControlServer.TryParse("http://headscale.example.com", out _, out var http) && http!.StartsWith("Use an https:// address.", StringComparison.Ordinal),
+            "Plain http is refused with a plain message.");
+
+        // Without a control server: exactly today's filter.
+        Require(TailscalePeers.LoginUrl("https://login.tailscale.com/a/1", null) is not null && TailscalePeers.LoginUrl("https://headscale.example.com/register/1", null) is null,
+            "Without a control server only Tailscale's pages open.");
+        var server = Accepted("https://headscale.example.com")!;
+        Require(TailscalePeers.LoginUrl("https://headscale.example.com/register/abc", server) is not null &&
+            TailscalePeers.LoginUrl("https://HEADSCALE.example.com/oidc/register/abc", server) is not null &&
+            TailscalePeers.LoginUrl("https://headscale.example.com:443/register/abc", server) is not null, "The control server's own sign-in pages open.");
+        foreach (var refused in new[]
+        {
+            "https://login.tailscale.com/a/1", "http://headscale.example.com/register/abc", "https://headscale.example.com:8443/register/abc",
+            "https://headscale.example.com.evil.example/register", "https://evilheadscale.example.com/register", "https://sub.headscale.example.com/register",
+            "https://example.com/register", "https://headscale.example.com@evil.example/register", "https://user@headscale.example.com/register",
+            "https://evil.example\\@headscale.example.com/register", "https://evil.example\\.headscale.example.com/register", "https://headscale.example.com./register",
+            "https://xn--headscale-xyz.example.com/register", "https://hеadscale.example.com/register", "javascript://headscale.example.com/%0aalert(1)",
+            "data:text/html,https://headscale.example.com", "/register/abc", "", "https://evil.example/https://headscale.example.com/register",
+        })
+            Require(TailscalePeers.LoginUrl(refused, server) is null, "With a control server only its own https host and port open: " + refused);
+        var custom = Accepted("https://headscale.example.com:8443")!;
+        Require(TailscalePeers.LoginUrl("https://headscale.example.com:8443/register/1", custom) is not null && TailscalePeers.LoginUrl("https://headscale.example.com/register/1", custom) is null,
+            "The port is part of the control server.");
+
+        var path = Path.Combine(Path.GetTempPath(), "tereditor-control-" + Guid.NewGuid().ToString("N"), TailscaleControlServer.FileName);
+        try
+        {
+            Require(TailscaleControlServer.Load(path) is null, "No saved choice means Tailscale's own server.");
+            TailscaleControlServer.Save(path, server);
+            Require(TailscaleControlServer.Load(path)?.ToString() == server.ToString(), "The saved choice reads back.");
+            File.WriteAllText(path, "http://headscale.example.com");
+            Require(TailscaleControlServer.Load(path) is null, "An invalid saved choice falls back to Tailscale's own server.");
+            TailscaleControlServer.Save(path, null);
+            Require(!File.Exists(path), "Choosing Tailscale's own server removes the file.");
+        }
+        finally { Directory.Delete(Path.GetDirectoryName(path)!, true); }
+        Require(TailscaleControlServer.Label == "(experimental, untested)" && Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(server).EndsWith(TailscaleControlServer.Label, StringComparison.Ordinal) &&
+            Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView.Summary(null).Length == 0, "Every Headscale choice is labelled (experimental, untested).");
     }
 
     /// <summary>

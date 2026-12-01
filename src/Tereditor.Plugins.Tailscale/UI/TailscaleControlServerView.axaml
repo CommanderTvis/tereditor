@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="using:Tereditor.Plugins.UI.Kit" x:Class="Tereditor.Plugins.Tailscale.UI.TailscaleControlServerView">
+  <UserControl.Styles>
+    <Style Selector="Button">
+      <Setter Property="MinHeight" Value="40" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+      <Setter Property="Padding" Value="12,8" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="8">
+    <TextBlock x:Name="ControlServerSummary" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" IsVisible="False" />
+    <Button x:Name="ControlServerEdit" HorizontalAlignment="Stretch" />
+    <StackPanel x:Name="ControlServerEditor" Spacing="8" IsVisible="False">
+      <TextBlock x:Name="ControlServerHeading" FontWeight="SemiBold" />
+      <TextBlock Text="Enter the address of your own Headscale server. Leave it empty to use Tailscale's own server. Changing it signs this device out and forgets its pairing." TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
+      <TextBox x:Name="ControlServerUrl" PlaceholderText="https://headscale.example.com" />
+      <TextBlock x:Name="ControlServerError" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Danger}" IsVisible="False" />
+      <Button x:Name="ControlServerSave" Content="Save" Classes="primary" HorizontalAlignment="Stretch" />
+      <Button x:Name="ControlServerCancel" Content="Cancel" HorizontalAlignment="Stretch" />
+    </StackPanel>
+  </StackPanel>
+</UserControl>

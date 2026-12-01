@@ -166,9 +166,17 @@ public static class TailscalePeers
         return new UriBuilder("http", ip.ToString(), TailscaleContract.DiscoveryPort).Uri;
     }
 
-    /// <summary>Only HTTPS Tailscale sign-in pages are opened.</summary>
-    public static Uri? LoginUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
-        uri.UserInfo.Length == 0 && (uri.Host == "tailscale.com" || uri.Host.EndsWith(".tailscale.com", StringComparison.OrdinalIgnoreCase)) ? uri : null;
+    /// <summary>
+    /// The sign-in page to open, or null. Without a control server only HTTPS Tailscale pages qualify. With one, only
+    /// pages on its own https host and port qualify, and Tailscale's pages no longer do. Pass the server the running node
+    /// was started with, never what is typed in a field.
+    /// </summary>
+    public static Uri? LoginUrl(string? value, Uri? controlServer = null)
+    {
+        if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo.Length != 0) return null;
+        if (controlServer is not null) return TailscaleControlServer.Owns(controlServer, uri) ? uri : null;
+        return uri.Host == "tailscale.com" || uri.Host.EndsWith(".tailscale.com", StringComparison.OrdinalIgnoreCase) ? uri : null;
+    }
 }
 
 /// <summary>Source-generated JSON metadata for the manifest, read with case-insensitive names.</summary>

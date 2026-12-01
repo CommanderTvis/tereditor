@@ -46,9 +46,16 @@ public static class TailscaleCli
         if (!status.TryGetProperty("Peer", out var peers) || peers.ValueKind != JsonValueKind.Object) return [];
         return peers.EnumerateObject().Select(peer => peer.Value)
             .Where(peer => peer.TryGetProperty("Online", out var online) && online.ValueKind == JsonValueKind.True)
-            .Select(peer => new TailscalePeer(peer.GetProperty("DNSName").GetString()?.TrimEnd('.') ?? peer.GetProperty("HostName").GetString() ?? "",
+            .Select(peer => new TailscalePeer(Name(peer),
                 peer.GetProperty("TailscaleIPs").EnumerateArray().Select(ip => ip.GetString()!).FirstOrDefault(ip => IPAddress.TryParse(ip, out var address) && address.AddressFamily == AddressFamily.InterNetwork && IsTailnetAddress(address)) ?? ""))
             .Where(peer => peer.Name.Length > 0 && peer.Address.Length > 0).OrderBy(peer => peer.Name, StringComparer.OrdinalIgnoreCase).Take(256).ToArray();
+    }
+
+    /// <summary>The peer's MagicDNS name, or its host name when the control server sent none.</summary>
+    private static string Name(JsonElement peer)
+    {
+        var name = peer.TryGetProperty("DNSName", out var dns) ? dns.GetString()?.TrimEnd('.') : null;
+        return string.IsNullOrEmpty(name) ? peer.TryGetProperty("HostName", out var host) ? host.GetString() ?? "" : "" : name;
     }
 
     public static async Task<IReadOnlyList<TailscalePeer>> PeersAsync(CancellationToken cancellationToken)
