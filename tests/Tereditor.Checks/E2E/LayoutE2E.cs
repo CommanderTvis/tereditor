@@ -79,13 +79,22 @@ internal static class LayoutE2E
         using var app = new E2eWorkspace(directory, prepare: _ => WorkspaceTabsE2E.Git(directory, "init", "-q", "-b", "main"));
         var files = app.Find<Button>("Tab_files");
         app.Click(files, mouseButton: MouseButton.Right); Until(() => files.ContextMenu!.IsOpen);
-        var entries = files.ContextMenu!.Items.OfType<MenuItem>().Select(item => (string)item.Header!).Where(header => header != "Close group").ToArray();
-        Require(entries.SequenceEqual(["Close", "Move left", "Move right", "Move to pane", "Split"]) &&
+        // A move shows only where it can act: Move left needs a tab before this one, Move right one after it.
+        var side = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == "files"));
+        var sideOrder = app.Window.Layout.Tabs(side.Id).Select(tab => tab.Id).ToList();
+        var at = sideOrder.IndexOf("files");
+        var moves = new List<string>();
+        if (at > 0) moves.Add("Move left");
+        if (at < sideOrder.Count - 1) moves.Add("Move right");
+        var entries = files.ContextMenu!.Items.OfType<MenuItem>()
+            .Where(item => item.Header is string header && header != "Close group" && (!header.StartsWith("Move ", StringComparison.Ordinal) || item.IsVisible))
+            .Select(item => (string)item.Header!).ToArray();
+        Require(entries.SequenceEqual(["Close", .. moves, "Move to pane", "Split"]) &&
             files.ContextMenu.Items.OfType<MenuItem>().First().Icon is not null &&
             app.SplitItem(files, "Above") is not null && app.SplitItem(files, "Left") is not null &&
             ((MenuItem)files.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Split"))).Items.OfType<MenuItem>()
                 .Select(item => (string)item.Header!).Take(2).SequenceEqual(["Above", "Below"]),
-            "A side tab menu must read Close, Move left, Move right, Move to pane, Split (Above, Below, Left, Right), with Close group only where it can act.");
+            "A side tab menu must read Close, then only the moves it can act on (Move left, Move right), Move to pane, Split (Above, Below, Left, Right), with Close group only where it can act.");
         foreach (var title in new[] { "Above", "Below" })
             Require(app.SplitItem(files, title).IsEnabled,
                 "Side tabs must offer enabled above and below split actions.");

@@ -738,6 +738,41 @@ internal static class DockInputChecks
             "Main column menus must offer no split actions.");
         window.Layout.Close(centerGroup, "probe");
         Dispatcher.UIThread.RunJobs();
+        // Move up and Move down show only where they can act, read each time the menu opens: first, middle, last and only tab.
+        // Each menu lists its visible rows, a separator as "|"; no separator may lead, end or double.
+        string[] VisibleRows(string id)
+        {
+            var button = Find<Button>("Tab_" + id);
+            var point = Bounds(button).Center;
+            window.MouseDown(point, MouseButton.Right); window.MouseUp(point, MouseButton.Right);
+            Dispatcher.UIThread.RunJobs();
+            var menu = button.ContextMenu!;
+            Require(menu.IsOpen, $"Right-click did not open the tab menu of {id}.");
+            var rows = menu.Items.OfType<Control>().Where(item => item.IsVisible)
+                .Select(item => item is Separator ? "|" : item is MenuItem menuItem ? (menuItem.Header as string ?? "?") : "?").ToArray();
+            menu.Close(); Dispatcher.UIThread.RunJobs();
+            Require(rows.Length > 0 && rows[0] == "Close" && rows[^1] != "|" && rows.Where((row, index) => index > 0 && row == "|" && rows[index - 1] == "|").Count() == 0 && rows[0] != "|",
+                $"{id}: the menu must open with Close, end without a separator, and never double one: {string.Join(" | ", rows)}");
+            return rows;
+        }
+        foreach (var tab in window.Layout.Tabs(centerGroup).ToArray()) window.Layout.Close(centerGroup, tab.Id);
+        foreach (var id in new[] { "move-first", "move-middle", "move-last" })
+            window.Layout.Open(new DockTab(id, id, "source", "hello.txt"), true, centerGroup);
+        Dispatcher.UIThread.RunJobs();
+        var firstRows = VisibleRows("move-first");
+        Require(firstRows.Contains("Move down") && !firstRows.Contains("Move up"), $"A first tab offers only Move down: {string.Join(" | ", firstRows)}");
+        var middleRows = VisibleRows("move-middle");
+        Require(middleRows.Contains("Move up") && middleRows.Contains("Move down"), $"A middle tab offers Move up and Move down: {string.Join(" | ", middleRows)}");
+        var lastRows = VisibleRows("move-last");
+        Require(lastRows.Contains("Move up") && !lastRows.Contains("Move down"), $"A last tab offers only Move up: {string.Join(" | ", lastRows)}");
+        Require(lastRows.Contains("|") && firstRows.Contains("|"), "Group with rows stay after a separator for a tab that has group candidates.");
+        window.Layout.Close(centerGroup, "move-middle"); window.Layout.Close(centerGroup, "move-last");
+        Dispatcher.UIThread.RunJobs();
+        var onlyRows = VisibleRows("move-first");
+        Require(!onlyRows.Any(row => row.StartsWith("Move ", StringComparison.Ordinal)) && !onlyRows.Contains("|"),
+            $"An only tab offers no move and no separator: {string.Join(" | ", onlyRows)}");
+        window.Layout.Close(centerGroup, "move-first");
+        Dispatcher.UIThread.RunJobs();
         var focusStart = window.Layout.State.Groups.First(group => group.Region == "left").Id;
         Find<Grid>("GroupHeader_" + focusStart).Focus();
         Require(window.Layout.View.FocusedGroup == focusStart, "Keyboard focus did not update pane attention.");
