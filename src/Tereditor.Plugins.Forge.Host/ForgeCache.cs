@@ -3,27 +3,27 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Tereditor.Plugins.GitHub.Host;
+namespace Tereditor.Plugins.Forge.Host;
 
-internal sealed record GitHubCacheEntry(string Key, string Payload, string Revision, DateTimeOffset FetchedAt);
+internal sealed record ForgeCacheEntry(string Key, string Payload, string Revision, DateTimeOffset FetchedAt);
 
-internal sealed record GitHubCacheFile(int Version, string Account, string Repo, string Group, List<GitHubCacheEntry> Entries);
+internal sealed record ForgeCacheFile(int Version, string Account, string Repo, string Group, List<ForgeCacheEntry> Entries);
 
-[JsonSerializable(typeof(GitHubCacheFile))]
-internal sealed partial class GitHubCacheJson : JsonSerializerContext;
+[JsonSerializable(typeof(ForgeCacheFile))]
+internal sealed partial class ForgeCacheJson : JsonSerializerContext;
 
-/// <summary>A saved answer: the parsed contract record as JSON, its revision and when gh returned it.</summary>
-public sealed record GitHubCacheHit(string Payload, string Revision, DateTimeOffset FetchedAt);
+/// <summary>A saved answer: the parsed contract record as JSON, its revision and when the forge returned it.</summary>
+public sealed record ForgeCacheHit(string Payload, string Revision, DateTimeOffset FetchedAt);
 
 /// <summary>
-/// The local copy of GitHub answers, so a tab can show the last answer at once. One small JSON file per gh login, repository and
+/// The local copy of a forge's answers, so a tab can show the last answer at once. One small JSON file per forge account, repository and
 /// kind of view, under the plugin's own state directory. A file holds at most <c>maxEntries</c> requests (oldest fetch goes first),
 /// nothing older than <c>maxAge</c>, and all files together stay under <c>maxBytes</c> (oldest entries go first). Files are written
 /// atomically with owner-only permissions. A file that does not parse or has another format version is deleted, never migrated.
 /// </summary>
-public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEntries = 200, long maxBytes = 20L << 20, TimeSpan? maxAge = null, Func<DateTimeOffset>? clock = null)
+public sealed class ForgeCache(string directory, Func<bool> enabled, int maxEntries = 200, long maxBytes = 20L << 20, TimeSpan? maxAge = null, Func<DateTimeOffset>? clock = null)
 {
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
     private readonly TimeSpan age = maxAge ?? TimeSpan.FromDays(30);
     private readonly Func<DateTimeOffset> now = clock ?? (() => DateTimeOffset.UtcNow);
     private readonly object gate = new();
@@ -31,7 +31,7 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
 
     public bool Enabled => enabled();
 
-    public Task<GitHubCacheHit?> ReadAsync(string account, string repo, string group, string key) => Task.Run(() => Read(account, repo, group, key));
+    public Task<ForgeCacheHit?> ReadAsync(string account, string repo, string group, string key) => Task.Run(() => Read(account, repo, group, key));
 
     public Task WriteAsync(string account, string repo, string group, string key, string payload, string revision) =>
         Task.Run(() => Write(account, repo, group, key, payload, revision));
@@ -51,7 +51,7 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
     private static string Name(string account, string repo, string group) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(account.ToLowerInvariant() + "\0" + repo.ToLowerInvariant() + "\0" + group)))[..32].ToLowerInvariant() + ".json";
 
-    private GitHubCacheHit? Read(string account, string repo, string group, string key)
+    private ForgeCacheHit? Read(string account, string repo, string group, string key)
     {
         lock (gate)
         {
@@ -82,12 +82,12 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
         }
     }
 
-    private GitHubCacheFile? Load(string path, string account, string repo, string group)
+    private ForgeCacheFile? Load(string path, string account, string repo, string group)
     {
         if (!File.Exists(path)) return null;
         try
         {
-            var file = JsonSerializer.Deserialize(File.ReadAllBytes(path), GitHubCacheJson.Default.GitHubCacheFile);
+            var file = JsonSerializer.Deserialize(File.ReadAllBytes(path), ForgeCacheJson.Default.ForgeCacheFile);
             if (file is { Version: FormatVersion, Entries: not null } && file.Account == account.ToLowerInvariant() && file.Repo == repo.ToLowerInvariant() && file.Group == group) return file;
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException) { }
@@ -95,7 +95,7 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
         return null;
     }
 
-    private void Save(string path, GitHubCacheFile file)
+    private void Save(string path, ForgeCacheFile file)
     {
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -103,7 +103,7 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
             var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Options = FileOptions.WriteThrough };
             if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
             using (var stream = new FileStream(temp, options))
-                stream.Write(JsonSerializer.SerializeToUtf8Bytes(file, GitHubCacheJson.Default.GitHubCacheFile));
+                stream.Write(JsonSerializer.SerializeToUtf8Bytes(file, ForgeCacheJson.Default.ForgeCacheFile));
             File.Move(temp, path, true);
         }
         finally { TryDelete(temp); }
@@ -128,17 +128,17 @@ public sealed class GitHubCache(string directory, Func<bool> enabled, int maxEnt
     {
         var paths = Directory.EnumerateFiles(directory, "*.json").ToList();
         if (paths.Sum(p => new FileInfo(p).Length) <= maxBytes) return;
-        var files = new Dictionary<string, GitHubCacheFile>();
+        var files = new Dictionary<string, ForgeCacheFile>();
         foreach (var path in paths)
         {
             try
             {
-                if (JsonSerializer.Deserialize(File.ReadAllBytes(path), GitHubCacheJson.Default.GitHubCacheFile) is { Version: FormatVersion, Entries: not null } file) files[path] = file;
+                if (JsonSerializer.Deserialize(File.ReadAllBytes(path), ForgeCacheJson.Default.ForgeCacheFile) is { Version: FormatVersion, Entries: not null } file) files[path] = file;
                 else TryDelete(path);
             }
             catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException) { TryDelete(path); }
         }
-        static long Weight(GitHubCacheEntry e) => e.Payload.Length + e.Key.Length + e.Revision.Length + 96;
+        static long Weight(ForgeCacheEntry e) => e.Payload.Length + e.Key.Length + e.Revision.Length + 96;
         var oldest = files.SelectMany(f => f.Value.Entries.Select(e => (File: f.Key, Entry: e))).OrderBy(x => x.Entry.FetchedAt).ToList();
         var total = oldest.Sum(x => Weight(x.Entry));
         var touched = new HashSet<string>();

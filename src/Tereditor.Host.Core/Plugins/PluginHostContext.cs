@@ -275,6 +275,21 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
         catch (Exception error) when (error is not OperationCanceledException) { Log.Warn("commit checks failed: " + error.Message); return []; }
     }
 
+    public async ValueTask<IReadOnlyList<RepoHostRemote>> RepoHostRemotesAsync(string directory, CancellationToken cancellationToken = default)
+    {
+        var names = await GitAsync(directory, ["remote"], cancellationToken: cancellationToken);
+        if (!names.Ok) return [];
+        var remotes = new List<RepoHostRemote>();
+        foreach (var name in names.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (name.StartsWith('-')) continue;
+            var url = await GitAsync(directory, ["remote", "get-url", name], cancellationToken: cancellationToken);
+            if (!url.Ok || url.Out.Trim() is not { Length: > 0 } address) continue;
+            remotes.Add(new(name, address, runtime.RepoHostFor(address)?.PluginId ?? ""));
+        }
+        return remotes;
+    }
+
     public async ValueTask<string?> BunPathAsync(string workspace, CancellationToken cancellationToken = default) =>
         await ResolveRuntimeAsync(RuntimeKind.Bun, workspace, cancellationToken) is { Available: true } bun ? bun.Command : null;
 

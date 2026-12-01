@@ -326,7 +326,7 @@ internal sealed class GitHubActionsTab : Border
 
     private Control Dropdown(ForgeFilter filter)
     {
-        var value = filter.Key == "workflow" ? filter.Value : filters.GetValueOrDefault(filter.Key, "");
+        var value = filter.Key == "group" ? filter.Value : filters.GetValueOrDefault(filter.Key, "");
         var button = new Button
         {
             Name = "GitHubChip" + filter.Label,
@@ -351,19 +351,19 @@ internal sealed class GitHubActionsTab : Border
     // Sidebar
 
     private bool Selected(string id) => id.Length == 0
-        ? !filters.ContainsKey("workflow")
-        : workflows.FirstOrDefault(w => w.Id == filters.GetValueOrDefault("workflow", "\0") || w.Name == filters.GetValueOrDefault("workflow", "\0")) is { } known && known.Id == id;
+        ? !filters.ContainsKey("group")
+        : workflows.FirstOrDefault(w => w.Id == filters.GetValueOrDefault("group", "\0") || w.Name == filters.GetValueOrDefault("group", "\0")) is { } known && known.Id == id;
 
     private void BuildSidebar()
     {
         sidebarItems.Children.Clear();
-        sidebarItems.Children.Add(SideItem("All workflows", "GitHubWorkflowAll", GitHubIcons.PlayCircle, Selected(""), false, () => Choose("workflow", "")));
+        sidebarItems.Children.Add(SideItem("All workflows", "GitHubWorkflowAll", GitHubIcons.PlayCircle, Selected(""), false, () => Choose("group", "")));
         sidebarItems.Children.Add(new Border { Height = 1, Background = Ui.BorderBrush, Margin = new Thickness(0, 8) });
         var label = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 4) };
         label.Children.Add(Ui.Icon(GitHubIcons.NodeTree, Ui.Muted, 16)); label.Children.Add(Ui.Text("Workflows", Ui.Muted, 13));
         sidebarItems.Children.Add(label);
         foreach (var workflow in workflows)
-            sidebarItems.Children.Add(SideItem(workflow.Name, "GitHubWorkflow" + workflow.Id, null, Selected(workflow.Id), workflow.State != "active", () => Choose("workflow", workflow.Id)));
+            sidebarItems.Children.Add(SideItem(workflow.Name, "GitHubWorkflow" + workflow.Id, null, Selected(workflow.Id), workflow.State != "active", () => Choose("group", workflow.Id)));
 
         var management = new StackPanel { Name = "GitHubManagementItems", IsVisible = managementOpen };
         foreach (var (name, path) in new[] { ("Caches", "/actions/caches"), ("Runners", "/actions/runners"), ("Usage metrics", "/actions/metrics/usage") })

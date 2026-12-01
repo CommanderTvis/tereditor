@@ -21,7 +21,7 @@ public sealed partial class GitHubBrowser
             if (Offline) return new(false, "GitHub is switched off for this session.");
             var body = p.Body.Trim();
             if (p.Action == "comment" && body.Length == 0) return new(false, "Write a comment first.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             if (discussion)
             {
                 using var found = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { discussion(number: $number) { id } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("number", p.Number));
@@ -65,7 +65,7 @@ public sealed partial class GitHubBrowser
             if (Offline) return new(false, "GitHub is switched off for this session.");
             var title = p.Title.Trim();
             if (title.Length == 0) return new(false, "Write a title first.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             if (repo.NewIssueBlocked is { } blocked) return new(false, blocked);
             // GitHub drops labels and assignees without a word unless the account has push access, so they are sent only when it has.
             var labels = repo.CanPush ? Clean(p.Labels) : [];
@@ -76,7 +76,7 @@ public sealed partial class GitHubBrowser
             var result = await run("gh", directory, args, CreateTimeout, GhEnvironment, ct);
             if (result.ExitCode != 0) return new(false, WriteProblem(result.Error, "repo"));
             // gh answered with success: the issue exists, whatever is made of the answer below.
-            await ForgetIssueListsAsync(directory);
+            await ForgetIssueListsAsync(directory, p.Remote);
             try
             {
                 using var json = JsonDocument.Parse(result.Output);
@@ -114,12 +114,12 @@ public sealed partial class GitHubBrowser
     }
 
     /// <summary>People GitHub lists as assignable here (the first 100), for the New issue form.</summary>
-    public async Task<ForgeAssignees> AssigneesAsync(string directory, CancellationToken ct)
+    public async Task<ForgeAssignees> AssigneesAsync(string directory, ForgeAssigneesParams p, CancellationToken ct)
     {
         try
         {
             if (Offline) return new([], "GitHub is switched off for this session.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             var result = await run("gh", directory, ["api", $"repos/{repo.Slug}/assignees?per_page=100"], Query, GhEnvironment, ct);
             if (result.ExitCode != 0) return new([], Trim(result.Error, "gh could not list the people who can be assigned."));
             using var json = JsonDocument.Parse(result.Output);
@@ -129,13 +129,11 @@ public sealed partial class GitHubBrowser
     }
 
     /// <summary>Drops the saved copies of this repository's issue lists and the list requests still running, so the next read goes to GitHub.</summary>
-    private async Task ForgetIssueListsAsync(string directory)
+    private async Task ForgetIssueListsAsync(string directory, string remote)
     {
-        foreach (var key in flights.Keys.Where(k => k.Contains("|list:issues|", StringComparison.Ordinal))) flights.TryRemove(key, out _);
-        if (cache is null) return;
         try
         {
-            if (await ScopeAsync(directory, CancellationToken.None) is { } scope) await cache.ForgetAsync(scope.Login, scope.Slug, "list:issues");
+            await answers.ForgetAsync(cache is null ? null : await ScopeAsync(directory, remote, CancellationToken.None), "list:issues");
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
@@ -155,7 +153,7 @@ public sealed partial class GitHubBrowser
             if (Offline) return new([], 0, "", "GitHub is switched off for this session.");
             if (!long.TryParse(p.JobId, CultureInfo.InvariantCulture, out var id)) return new([], 0, "", "Not a job id: " + p.JobId);
             if (logs.TryGetValue(p.JobId, out var cached)) return cached;
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             using var job = await RestAsync(directory, $"repos/{repo.Slug}/actions/jobs/{id}", ct);
             var url = Text(job.RootElement, "html_url");
             if (Text(job.RootElement, "status") != "completed") return new([], 0, url, "This job is still running. Its log is available when it finishes. This tab keeps refreshing.", true);

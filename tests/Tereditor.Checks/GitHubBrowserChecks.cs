@@ -232,7 +232,7 @@ internal static partial class GitHubBrowserChecks
         var blind = await browser.CreateIssueAsync("/read", new("w", "Fix it", "Body", ["bug"], ["ann"]), default);
         Require(blind.Ok && Posts() == posts + 1 && !calls.Last().Contains("labels[]", StringComparison.Ordinal) && !calls.Last().Contains("assignees[]", StringComparison.Ordinal)
             && blind.Note == "Not applied: label bug and assignee ann. Your account needs write access to set them. Set them on GitHub.", "Without push access nothing is sent and the issue says so: " + blind.Note);
-        var people = await browser.AssigneesAsync("/w", default);
+        var people = await browser.AssigneesAsync("/w", new("w"), default);
         Require(people.Problem is null && people.People.Select(p => p.Login).SequenceEqual(["ann", "bob"]) && calls.Last() == "api repos/o/r/assignees?per_page=100", "The people who can be assigned come from GitHub");
     }
 
@@ -518,11 +518,11 @@ internal static partial class GitHubBrowserChecks
 
         var runs = await browser.ViewAsync("/w", new("w", "runs", "", [new("status", "failure")]), default);
         Require(runs.Problem is null && runs.Rows.Count == 0 && runs.Runs[0] is { State: "failure", Duration: "1m 4s", Group: "CI", Number: 4, Event: "push", Actor: "ann", Sha: "abcdef1234", Branch: "main", GroupPath: ".github/workflows/ci.yml" }, "A run carries state, workflow, trigger, branch and duration");
-        Require(runs.Summary == "2,500 workflow runs" && runs.Total == 2500 && runs.HasMore && runs.Filters.Select(x => x.Key).SequenceEqual(["workflow", "event", "status", "branch", "actor"]) && runs.Filters[2].Value == "failure", "Runs offer the workflow, event, status, branch and actor filters");
+        Require(runs.Summary == "2,500 workflow runs" && runs.Total == 2500 && runs.HasMore && runs.Filters.Select(x => x.Key).SequenceEqual(["group", "event", "status", "branch", "actor"]) && runs.Filters[2].Value == "failure", "Runs offer the workflow, event, status, branch and actor filters");
         Require(runs.Groups.Select(w => w.Name).SequenceEqual(["CI", "Nightly"]) && runs.Groups[1].State == "disabled_manually" && runs.RepoUrl == "https://github.com/o/r", "Runs list the repository's workflows by name");
-        var filtered = await browser.ViewAsync("/w", new("w", "runs", "", [new("workflow", "CI"), new("q", "other"), new("branch", "main")]), default);
+        var filtered = await browser.ViewAsync("/w", new("w", "runs", "", [new("group", "CI"), new("q", "other"), new("branch", "main")]), default);
         Require(filtered.Title == "CI" && filtered.Subtitle == "Showing runs from CI" && filtered.Runs.Count == 1 && filtered.Runs[0].Id == "8" && calls.Any(call => call.Contains("repos/o/r/actions/workflows/5/runs?per_page=30&page=1&branch=main", StringComparison.Ordinal)), "A workflow filter reads that workflow's runs and keeps the other qualifiers");
-        var none = await browser.ViewAsync("/w", new("w", "runs", "", [new("workflow", "5"), new("q", "nomatch")]), default);
+        var none = await browser.ViewAsync("/w", new("w", "runs", "", [new("group", "5"), new("q", "nomatch")]), default);
         Require(none.Runs.Count == 0, "Free text is matched against the page that came back");
         var next = await browser.ViewAsync("/w", new("w", "runs", "", [], 30) { Page = 2 }, default);
         Require(calls.Any(call => call.Contains("repos/o/r/actions/runs?per_page=30&page=2", StringComparison.Ordinal)) && next.Groups.Count == 0, "A later page asks for its page and skips the workflow list");

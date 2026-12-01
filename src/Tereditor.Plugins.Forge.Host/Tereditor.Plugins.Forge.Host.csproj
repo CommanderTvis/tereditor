@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Host code that forge plugins share (the saved copy of answers, avatar images). It is not a plugin and names no forge. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+    <ProjectReference Include="../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Forge/Tereditor.Plugins.Forge.csproj" />
+  </ItemGroup>
+</Project>

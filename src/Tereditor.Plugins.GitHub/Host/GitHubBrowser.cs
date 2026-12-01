@@ -13,8 +13,10 @@ namespace Tereditor.Plugins.GitHub.Host;
 /// and a conversation with its timeline. It keeps only a revision (a hash of the last answer) per view, so a caller that
 /// polls gets <c>Unchanged</c> instead of the same payload again.
 /// </summary>
-public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = null, GitHubAvatarStore? avatars = null)
+public sealed partial class GitHubBrowser(ToolRunner run, ForgeCache? cache = null, ForgeAvatarStore? avatars = null)
 {
+    private readonly ForgeAnswers answers = new(cache);
+
     private static readonly TimeSpan Query = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan RepoTtl = TimeSpan.FromMinutes(10);
     private const int TimelinePages = 5;
@@ -38,7 +40,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         try
         {
             if (Offline) return Empty("", "GitHub is switched off for this session.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             var kind = p.Kind == ForgeMethods.Changes ? "pr" : "issue";
             var user = p.Query.Trim();
             var baseQuery = $"repo:{repo.Slug} is:{kind} {StateQualifiers().Replace(user, "").Trim()}".Trim();
@@ -69,7 +71,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         try
         {
             if (Offline) return Failed(p, "GitHub is switched off for this session.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             var nodes = new List<JsonElement>();
             var documents = new List<JsonDocument>();
             string? after = null;
@@ -111,7 +113,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         catch (Exception error) when (IsExpected(error)) { return Failed(p, Describe(error)); }
     }
 
-    public async Task<ForgeInfo> InfoAsync(string directory, int pollSeconds, CancellationToken ct)
+    public async Task<ForgeInfo> InfoAsync(string directory, string remote, int pollSeconds, CancellationToken ct)
     {
         var account = "";
         var signedIn = false;
@@ -127,21 +129,30 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         if (!signedIn) return new(false, account, "", "", false, pollSeconds, CachedRevisions);
         try
         {
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, remote, ct);
             return new(true, account, repo.Slug, repo.Url, repo.Discussions, pollSeconds, CachedRevisions);
         }
         catch (Exception error) when (IsExpected(error)) { return new(true, account, "", "", false, pollSeconds, CachedRevisions, Describe(error)); }
     }
 
-    private async Task<RepoFacts> RepoAsync(string directory, CancellationToken ct)
+    /// <summary>
+    /// The repository of a remote. For origin (empty), gh's own choice for the folder, as before; for another remote, the github.com repository
+    /// its URL names, so gh never falls back to its default repository.
+    /// </summary>
+    private async Task<RepoFacts> RepoAsync(string directory, string remote, CancellationToken ct)
     {
-        if (repos.TryGetValue(directory, out var cached) && Environment.TickCount64 - cached.At < RepoTtl.TotalMilliseconds) return cached.Facts;
-        var result = await run("gh", directory, ["repo", "view", "--json", "owner,name,url,hasDiscussionsEnabled,hasIssuesEnabled,isArchived,viewerPermission"], Query, GhEnvironment, ct);
+        var key = directory + "\0" + remote;
+        if (repos.TryGetValue(key, out var cached) && Environment.TickCount64 - cached.At < RepoTtl.TotalMilliseconds) return cached.Facts;
+        List<string> args = ["repo", "view"];
+        if (remote.Length > 0 && remote != "origin")
+            args.Add(await RemoteSlugAsync(directory, remote, ct) ?? throw new IOException("The remote " + remote + " is not a GitHub repository."));
+        args.AddRange(["--json", "owner,name,url,hasDiscussionsEnabled,hasIssuesEnabled,isArchived,viewerPermission"]);
+        var result = await run("gh", directory, args, Query, GhEnvironment, ct);
         if (result.ExitCode != 0) throw new IOException(Trim(result.Error, "This folder has no GitHub repository, or gh is not signed in."));
         using var json = JsonDocument.Parse(result.Output);
         var root = json.RootElement;
         var facts = new RepoFacts(Text(root.GetProperty("owner"), "login"), Text(root, "name"), Text(root, "url"), Bool(root, "hasDiscussionsEnabled"), NewIssueBlocked(root), Text(root, "viewerPermission") is "ADMIN" or "MAINTAIN" or "WRITE");
-        repos[directory] = (facts, Environment.TickCount64);
+        repos[key] = (facts, Environment.TickCount64);
         return facts;
     }
 

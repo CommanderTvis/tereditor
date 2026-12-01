@@ -5,7 +5,11 @@ using Tereditor.Plugins.Forge;
 
 namespace Tereditor.Plugins.GitHub;
 
-public sealed record GitHubContributorsParams(string WorkspaceId, string? Revision = null);
+public sealed record GitHubContributorsParams(string WorkspaceId, string? Revision = null)
+{
+    /// <summary>The git remote whose repository is meant; empty means <c>origin</c>.</summary>
+    public string Remote { get; init; } = "";
+}
 
 /// <summary>One author's weekly numbers, aligned with <see cref="GitHubContributors.Weeks"/>.</summary>
 public sealed record GitHubContributor(string Login, string AvatarUrl, string Url, IReadOnlyList<int> Commits, IReadOnlyList<int> Additions, IReadOnlyList<int> Deletions);

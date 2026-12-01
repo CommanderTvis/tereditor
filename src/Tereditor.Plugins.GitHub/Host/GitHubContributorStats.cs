@@ -14,7 +14,7 @@ public sealed partial class GitHubBrowser
         try
         {
             if (Offline) return ContributorProblem("GitHub is switched off for this session.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             if (!contributorCache.TryGetValue(repo.Slug, out var cached))
             {
                 var branch = "";

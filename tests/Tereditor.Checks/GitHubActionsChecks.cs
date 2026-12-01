@@ -87,10 +87,10 @@ internal static partial class GitHubActionsChecks
             var revision = $"v{version}-{p.Page}-{string.Join(',', p.Filters.Select(f => f.Key + f.Value))}";
             if (p.Revision == revision) return Task.FromResult(new ForgeView(true, revision, "", "", "none", [], [], [], false) { Total = Count });
             var runs = Enumerable.Range((p.Page - 1) * p.Limit, p.Limit).Where(i => i < Count).Select(i => Make(i, i == 9 && version > 0 ? " changed" : "")).ToList();
-            var workflow = p.Filters.FirstOrDefault(f => f.Key == "workflow")?.Value ?? "";
+            var workflow = p.Filters.FirstOrDefault(f => f.Key == "group")?.Value ?? "";
             ForgeRunGroup[] known = [new("5", "CI", ".github/workflows/ci.yml", "active"), new("6", "Dependabot Updates", "dynamic/dependabot/dependabot-updates", "active"), new("7", "Slow checks", ".github/workflows/slow.yml", "disabled_manually")];
             return Task.FromResult(new ForgeView(false, revision, known.FirstOrDefault(w => w.Id == workflow)?.Name ?? "All workflows", workflow.Length > 0 ? "Showing runs from CI" : "Showing runs from all workflows", "none", [], [],
-                [new("workflow", "Workflow", [.. known.Select(w => w.Name)], known.FirstOrDefault(w => w.Id == workflow)?.Name ?? ""), new("event", "Event", ["push"], ""), new("status", "Status", ["failure"], ""), new("branch", "Branch", ["main"], ""), new("actor", "Actor", ["ann"], "")],
+                [new("group", "Workflow", [.. known.Select(w => w.Name)], known.FirstOrDefault(w => w.Id == workflow)?.Name ?? ""), new("event", "Event", ["push"], ""), new("status", "Status", ["failure"], ""), new("branch", "Branch", ["main"], ""), new("actor", "Actor", ["ann"], "")],
                 p.Page * p.Limit < Count, Count.ToString("N0") + " workflow runs")
             { Runs = runs, Groups = p.Page == 1 ? known : [], RepoUrl = "https://github.com/o/r", Total = Count });
         }
@@ -165,8 +165,8 @@ internal static partial class GitHubActionsChecks
         Pump(() => again.IsCompleted, "a second poll");
         Require(events.Count == 1, "A poll with nothing new changes no row");
 
-        tab.Choose("workflow", "5");
-        Pump(() => requests.Any(r => r.Filters.Any(f => f is { Key: "workflow", Value: "5" })) && tab.RunCount > 0 && tab.RunCount <= GitHubActionsTab.PageSize, "the filtered list");
+        tab.Choose("group", "5");
+        Pump(() => requests.Any(r => r.Filters.Any(f => f is { Key: "group", Value: "5" })) && tab.RunCount > 0 && tab.RunCount <= GitHubActionsTab.PageSize, "the filtered list");
         Layout(window);
         Require(Text(tab).Contains("Showing runs from CI", StringComparison.Ordinal) && Named(tab, "GitHubWorkflow5") is Border { Background: var picked } && ReferenceEquals(picked, Ui.Selected), "Choosing a workflow filters the list and selects it in the sidebar");
         tab.SetSidebar(false); Layout(window);

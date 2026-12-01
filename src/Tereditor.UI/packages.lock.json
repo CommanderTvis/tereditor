@@ -744,6 +744,13 @@
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
+      "tereditor.plugins.forge.host": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Forge": "[1.0.0, )"
+        }
+      },
       "tereditor.plugins.github": {
         "type": "Project",
         "dependencies": {
@@ -755,6 +762,7 @@
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Forge.Host": "[1.0.0, )",
           "Tereditor.Plugins.GitHub": "[1.0.0, )"
         }
       },

@@ -62,12 +62,12 @@ internal static partial class GitHubBrowserChecks
         var project = Path.Combine(root, "project");
         Directory.CreateDirectory(project);
         string Cache(string name) => Path.Combine(root, name);
-        static GitHubBrowser Browser(Gh gh, GitHubCache? cache) => new(gh.Run, cache);
+        static GitHubBrowser Browser(Gh gh, ForgeCache? cache) => new(gh.Run, cache);
 
         // First request without a saved copy calls gh once, answers live and stores.
         var dir = Cache("main");
         var gh = new Gh();
-        var cache = new GitHubCache(dir, () => true);
+        var cache = new ForgeCache(dir, () => true);
         var first = await Browser(gh, cache).ListAsync(project, ListOf(), default);
         Require(first.Cached is null && first.Items.Count == 1 && !first.Unchanged, "The first request is live");
         Require(gh.Lists == 1, "The first request calls gh once");
@@ -77,7 +77,7 @@ internal static partial class GitHubBrowserChecks
 
         // A new browser (a restart) answers from the saved copy before gh finishes, then the fresh answer replaces it.
         gh = new Gh { Gate = new(TaskCreationOptions.RunContinuationsAsynchronously), Extra = ExtraItem };
-        var browser = Browser(gh, new GitHubCache(dir, () => true));
+        var browser = Browser(gh, new ForgeCache(dir, () => true));
         var cached = await Within(browser.ListAsync(project, ListOf(), default), "The saved copy comes back while gh is still running");
         Require(cached.Cached is { Refreshing: true, Reason: null } && cached.Items.Count == 1 && cached.Revision == first.Revision, "The saved copy is marked as refreshing: " + cached.Cached);
         Require(!gh.Gate.Task.IsCompleted, "The saved copy came back before the gh call completed");
@@ -88,18 +88,18 @@ internal static partial class GitHubBrowserChecks
         var fresh = await Within(again, "The fresh answer arrives");
         Require(gh.Lists == 1, "The refresh and the second ask share one gh call, not " + gh.Lists);
         Require(fresh.Cached is null && !fresh.Unchanged && fresh.Items.Count == 2 && fresh.Revision != cached.Revision, "The fresh answer replaces the saved copy");
-        var stored = await new GitHubCache(dir, () => true).ReadAsync("ann", "o/r", "list:issues", "is:open|25");
+        var stored = await new ForgeCache(dir, () => true).ReadAsync("ann", "o/r", "list:issues", "is:open|25");
         Require(stored is not null && stored.Revision == fresh.Revision && stored.Payload.Contains("\"New\"", StringComparison.Ordinal), "The file holds the fresh answer");
 
         // An unchanged revision does not carry the payload again.
         gh = new Gh { Extra = ExtraItem };
-        browser = Browser(gh, new GitHubCache(dir, () => true));
+        browser = Browser(gh, new ForgeCache(dir, () => true));
         var same = await browser.ListAsync(project, ListOf(fresh.Revision), default);
         Require(same.Unchanged && same.Items.Count == 0 && same.Cached is null, "An unchanged revision answers without items and without a cache note");
 
         // gh fails: the saved copy stays with the reason, on the first look and on the next ask.
         gh = new Gh { Failing = true };
-        browser = Browser(gh, new GitHubCache(dir, () => true));
+        browser = Browser(gh, new ForgeCache(dir, () => true));
         var open = await Within(browser.ListAsync(project, ListOf(), default), "A failing gh still opens the saved copy");
         Require(open.Cached is { Refreshing: true } && open.Items.Count == 2, "The saved copy opens while gh is failing");
         var failed = await Within(browser.ListAsync(project, ListOf(open.Revision), default), "A failing gh answers");
@@ -109,7 +109,7 @@ internal static partial class GitHubBrowserChecks
 
         // Another gh account does not see this one's copy.
         gh = new Gh { Login = "eve", Gate = new(TaskCreationOptions.RunContinuationsAsynchronously) };
-        var eve = Browser(gh, new GitHubCache(dir, () => true)).ListAsync(project, ListOf(), default);
+        var eve = Browser(gh, new ForgeCache(dir, () => true)).ListAsync(project, ListOf(), default);
         await Task.Delay(100);
         Require(!eve.IsCompleted && gh.Started == 1, "Another account waits for gh and gets no saved copy");
         gh.Gate.SetResult();
@@ -119,7 +119,7 @@ internal static partial class GitHubBrowserChecks
         // The cache switched off reads and writes nothing.
         var off = Cache("off");
         gh = new Gh();
-        browser = Browser(gh, new GitHubCache(off, () => false));
+        browser = Browser(gh, new ForgeCache(off, () => false));
         await browser.ListAsync(project, ListOf(), default);
         var secondOff = await browser.ListAsync(project, ListOf(), default);
         Require(secondOff.Cached is null && gh.Lists == 2 && !Directory.Exists(off), "With the cache off every request calls gh and nothing is written");
@@ -127,29 +127,29 @@ internal static partial class GitHubBrowserChecks
         // A conversation round-trips too.
         var detailDir = Cache("detail");
         gh = new Gh();
-        browser = Browser(gh, new GitHubCache(detailDir, () => true));
+        browser = Browser(gh, new ForgeCache(detailDir, () => true));
         var detail = await browser.DetailAsync(project, new("w", "changes", 7), default);
         gh = new Gh { Failing = true };
-        var savedDetail = await Within(Browser(gh, new GitHubCache(detailDir, () => true)).DetailAsync(project, new("w", "changes", 7), default), "The saved conversation opens");
+        var savedDetail = await Within(Browser(gh, new ForgeCache(detailDir, () => true)).DetailAsync(project, new("w", "changes", 7), default), "The saved conversation opens");
         Require(savedDetail.Cached is { Refreshing: true } && savedDetail.Timeline.Count == detail.Timeline.Count && savedDetail.Title == detail.Title && savedDetail.Revision == detail.Revision, "The saved conversation matches the live one");
 
         // A file that does not parse is ignored and removed; another format version is dropped.
         var file = Directory.GetFiles(dir, "*.json")[0];
         await File.WriteAllTextAsync(file, "{ not json");
-        Require(await new GitHubCache(dir, () => true).ReadAsync("ann", "o/r", "list:issues", "is:open|25") is null && !File.Exists(file), "A corrupted file is ignored and removed");
-        await new GitHubCache(dir, () => true).WriteAsync("ann", "o/r", "list:issues", "k", "{}", "r");
+        Require(await new ForgeCache(dir, () => true).ReadAsync("ann", "o/r", "list:issues", "is:open|25") is null && !File.Exists(file), "A corrupted file is ignored and removed");
+        await new ForgeCache(dir, () => true).WriteAsync("ann", "o/r", "list:issues", "k", "{}", "r");
         file = Directory.GetFiles(dir, "*.json").First(f => File.ReadAllText(f).Contains("\"ann\"", StringComparison.Ordinal));
-        await File.WriteAllTextAsync(file, (await File.ReadAllTextAsync(file)).Replace($"\"Version\":{GitHubCache.FormatVersion}", "\"Version\":99", StringComparison.Ordinal));
-        Require(await new GitHubCache(dir, () => true).ReadAsync("ann", "o/r", "list:issues", "k") is null && !File.Exists(file), "Another format version is dropped");
+        await File.WriteAllTextAsync(file, (await File.ReadAllTextAsync(file)).Replace($"\"Version\":{ForgeCache.FormatVersion}", "\"Version\":99", StringComparison.Ordinal));
+        Require(await new ForgeCache(dir, () => true).ReadAsync("ann", "o/r", "list:issues", "k") is null && !File.Exists(file), "Another format version is dropped");
 
         // Bounds: entries per file, age and total size, oldest first.
         var now = DateTimeOffset.UtcNow;
-        var bounded = new GitHubCache(Cache("bounds"), () => true, 3, 1 << 30, TimeSpan.FromDays(30), () => now);
+        var bounded = new ForgeCache(Cache("bounds"), () => true, 3, 1 << 30, TimeSpan.FromDays(30), () => now);
         for (var i = 0; i < 5; i++) { now = now.AddMinutes(1); await bounded.WriteAsync("ann", "o/r", "g", "k" + i, "{}", "r"); }
         Require(await bounded.ReadAsync("ann", "o/r", "g", "k0") is null && await bounded.ReadAsync("ann", "o/r", "g", "k1") is null && await bounded.ReadAsync("ann", "o/r", "g", "k4") is not null, "At most three requests stay, the oldest go first");
         now = now.AddDays(31);
         Require(await bounded.ReadAsync("ann", "o/r", "g", "k4") is null, "An entry older than 30 days is dropped");
-        var capped = new GitHubCache(Cache("capped"), () => true, 200, 6000, TimeSpan.FromDays(30), () => now);
+        var capped = new ForgeCache(Cache("capped"), () => true, 200, 6000, TimeSpan.FromDays(30), () => now);
         var big = "\"" + new string('x', 2000) + "\"";
         for (var i = 0; i < 6; i++) { now = now.AddMinutes(1); await capped.WriteAsync("ann", "o/r", "g" + i, "k", big, "r"); }
         Require(await capped.SizeAsync() <= 6000 + 400, "The total size stays under the cap: " + await capped.SizeAsync());
@@ -157,7 +157,7 @@ internal static partial class GitHubBrowserChecks
 
         // A new issue makes the saved issue lists out of date: the next list read is live, not the saved copy (and not a list call that was already running).
         var created = new Gh();
-        var createBrowser = Browser(created, new GitHubCache(Cache("create"), () => true));
+        var createBrowser = Browser(created, new ForgeCache(Cache("create"), () => true));
         var beforeCreate = await createBrowser.ListAsync(project, ListOf(), default);
         Require(beforeCreate.Items.Count == 1 && created.Lists == 1, "The list is read and saved before the issue is made");
         created.Extra = ExtraItem;

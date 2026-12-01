@@ -33,6 +33,7 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Using Include="Tereditor.Plugins.UI.Kit" />
     <Using Include="Tereditor.Plugins.Forge" />
+    <Using Include="Tereditor.Plugins.Forge.Host" />
     <Using Include="Tereditor.Plugins.UI.Kit.Editor" />
     <Using Include="Tereditor.Plugins.UI.Kit.Markdown" />
     <Using Include="Tereditor.Plugins.UI.Kit.Visualization" />

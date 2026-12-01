@@ -33,17 +33,17 @@ internal static partial class GitHubBrowserChecks
 
         // One fetch for an address however it is spelled; the saved copy answers after a restart.
         var dir = Path.Combine(root, "main");
-        var store = new GitHubAvatarStore(dir, () => true, Fetch);
+        var store = new ForgeAvatarStore(dir, () => true, GitHubAvatarUrl.Normalize, Fetch);
         var first = await Within(store.GetAsync(AvatarUrl, default), "The first avatar arrives");
         var again = await Within(store.GetAsync("https://avatars.githubusercontent.com/u/1?v=5&s=460", default), "The same avatar again arrives");
         Require(first is { Length: 200 } && again is { Length: 200 } && Requests() == 1, "A second ask for the same avatar, with other query parts, makes no request: " + Requests());
         Require(requested[0].Query == "?s=80" && requested[0].Host == "avatars.githubusercontent.com", "The request is the 80 pixel variant without volatile query parts: " + requested[0]);
         Require(Directory.GetFiles(dir, "*.img").Length == 1, "The image is saved on disk");
-        var restarted = new GitHubAvatarStore(dir, () => true, Fetch);
+        var restarted = new ForgeAvatarStore(dir, () => true, GitHubAvatarUrl.Normalize, Fetch);
         Require(await Within(restarted.GetAsync(AvatarUrl, default), "The saved avatar arrives") is { Length: 200 } && Requests() == 1, "A new host instance reads the avatar from disk without a request");
         Require(await store.GetAsync("http://avatars.githubusercontent.com/u/1", default) is null && await store.GetAsync("https://example.com/a.png", default) is null && await store.GetAsync("", default) is null && Requests() == 1,
             "Only https addresses on githubusercontent.com are fetched");
-        var junk = new GitHubAvatarStore(Path.Combine(root, "junk"), () => true, (_, _) => Task.FromResult<byte[]?>("<html>not an image at all</html>"u8.ToArray()));
+        var junk = new ForgeAvatarStore(Path.Combine(root, "junk"), () => true, GitHubAvatarUrl.Normalize, (_, _) => Task.FromResult<byte[]?>("<html>not an image at all</html>"u8.ToArray()));
         Require(await junk.GetAsync(AvatarUrl, default) is null && !Directory.Exists(Path.Combine(root, "junk")), "Bytes that are no image are neither served nor saved");
         if (!OperatingSystem.IsWindows())
         {
@@ -55,14 +55,14 @@ internal static partial class GitHubBrowserChecks
         // Many asks at once share one request.
         var gate = new TaskCompletionSource();
         var slow = 0;
-        var shared = new GitHubAvatarStore(Path.Combine(root, "shared"), () => true, async (_, _) => { Interlocked.Increment(ref slow); await gate.Task; return FakeImage(); });
+        var shared = new ForgeAvatarStore(Path.Combine(root, "shared"), () => true, GitHubAvatarUrl.Normalize, async (_, _) => { Interlocked.Increment(ref slow); await gate.Task; return FakeImage(); });
         var asks = Enumerable.Range(0, 10).Select(_ => shared.GetAsync(AvatarUrl, default)).ToList();
         gate.SetResult();
         await Within(Task.WhenAll(asks), "Shared asks finish");
         Require(Volatile.Read(ref slow) == 1, "Ten asks at the same time make one request: " + slow);
 
         // Bounds: entries, then bytes; the least recently used goes first.
-        var bounded = new GitHubAvatarStore(Path.Combine(root, "bounded"), () => true, Fetch, maxEntries: 3);
+        var bounded = new ForgeAvatarStore(Path.Combine(root, "bounded"), () => true, GitHubAvatarUrl.Normalize, Fetch, maxEntries: 3);
         var start = DateTime.UtcNow.AddHours(-1);
         for (var i = 0; i < 5; i++)
         {
@@ -77,17 +77,17 @@ internal static partial class GitHubBrowserChecks
         Require(Requests() == before, "The newest avatar is still saved");
         await Within(bounded.GetAsync("https://avatars.githubusercontent.com/u/100", default), "The oldest avatar arrives again");
         Require(Requests() == before + 1, "The oldest avatar was evicted and is fetched again");
-        var capped = new GitHubAvatarStore(Path.Combine(root, "capped"), () => true, Fetch, maxBytes: 450);
+        var capped = new ForgeAvatarStore(Path.Combine(root, "capped"), () => true, GitHubAvatarUrl.Normalize, Fetch, maxBytes: 450);
         for (var i = 0; i < 5; i++) await Within(capped.GetAsync("https://avatars.githubusercontent.com/u/" + (200 + i), default), "A capped avatar arrives");
         Require(await capped.SizeAsync() <= 450, "The total size stays under the cap: " + await capped.SizeAsync());
 
         // The cache switch: nothing is saved while it is off.
-        var off = new GitHubAvatarStore(Path.Combine(root, "off"), () => false, Fetch);
+        var off = new ForgeAvatarStore(Path.Combine(root, "off"), () => false, GitHubAvatarUrl.Normalize, Fetch);
         Require(await Within(off.GetAsync(AvatarUrl, default), "An avatar arrives with the cache off") is { Length: 200 } && !Directory.Exists(Path.Combine(root, "off")), "With the cache off the avatar is served and not saved");
 
         // Clear cache (the browser's size and clear) covers the avatars.
         var cacheDir = Path.Combine(root, "browser");
-        var browser = new GitHubBrowser(new Gh().Run, new GitHubCache(cacheDir, () => true), new GitHubAvatarStore(Path.Combine(cacheDir, "avatars"), () => true, Fetch));
+        var browser = new GitHubBrowser(new Gh().Run, new ForgeCache(cacheDir, () => true), new ForgeAvatarStore(Path.Combine(cacheDir, "avatars"), () => true, GitHubAvatarUrl.Normalize, Fetch));
         await Within(browser.AvatarAsync(AvatarUrl, default), "The browser serves an avatar");
         var size = await browser.CacheSizeAsync();
         Require(size >= 200, "The cache size counts the avatars: " + size);

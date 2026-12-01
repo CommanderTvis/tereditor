@@ -498,6 +498,18 @@ public interface IPluginHostContext
     ValueTask<IReadOnlyList<CommitChecks>> CommitChecksAsync(string directory, IReadOnlyList<string> shas, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lists the checkout's git remotes, each with the repo hosting provider (H24) that owns it: the routing <c>origin</c> gets, applied to
+    /// every remote (the first active provider by plugin id whose <see cref="RepoHostProvider.Recognizes"/> accepts the URL). A remote no
+    /// provider recognizes has an empty provider. It runs git locally and asks no forge; it answers an empty list outside a repository.
+    /// </summary>
+    /// <param name="directory">Any checkout of the repository.</param>
+    /// <param name="cancellationToken">Cancels the lookup.</param>
+    /// <returns>The remotes in git's order.</returns>
+    [PluginPermission("repo.host")]
+    ValueTask<IReadOnlyList<RepoHostRemote>> RepoHostRemotesAsync(string directory, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult<IReadOnlyList<RepoHostRemote>>([]);
+
+    /// <summary>
     /// Runs a provider's command-line tool with the host's bounded runner (H24): no console, prompts off, the process
     /// group killed on expiry. A non-zero exit is a result.
     /// </summary>

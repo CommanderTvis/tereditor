@@ -17,21 +17,28 @@ public sealed class GitHubHost : PluginHostModule
             var status = await provider.SignInAsync(cancellationToken);
             return new ForgeSignIn(status.Connected, status.Detail);
         });
-        var cache = context.StateDirectory is { } state ? new GitHubCache(Path.Combine(state, "cache"), () => context.Settings<ForgeSettings>().KeepCache) : null;
-        var avatars = context.StateDirectory is { } root ? new GitHubAvatarStore(Path.Combine(root, "cache", "avatars"), () => context.Settings<ForgeSettings>().KeepCache) : null;
+        var cache = context.StateDirectory is { } state ? new ForgeCache(Path.Combine(state, "cache"), () => context.Settings<ForgeSettings>().KeepCache) : null;
+        var avatars = context.StateDirectory is { } root ? new ForgeAvatarStore(Path.Combine(root, "cache", "avatars"), () => context.Settings<ForgeSettings>().KeepCache, GitHubAvatarUrl.Normalize) : null;
         var browser = new GitHubBrowser(context.RunToolAsync, cache, avatars);
         async ValueTask<string> Directory(string workspaceId, CancellationToken cancellationToken) =>
             (await context.WorkspaceAsync(workspaceId, cancellationToken))?.Path ?? throw new InvalidOperationException("Unknown workspace: " + workspaceId);
+        // The remotes the host routed to this plugin (H24 recognition), each with its repository and web host.
+        context.Method(ForgeMethods.Remotes, async (p, _, ct) =>
+        {
+            var routed = await context.RepoHostRemotesAsync(await Directory(p.WorkspaceId, ct), ct);
+            return new ForgeRemotes([.. routed.Where(r => r.Provider == GitHubContract.Id && GitHubBrowser.Slug(r.Url) is not null && GitHubBrowser.RemoteName(r.Name) is not null)
+                .Select(r => new ForgeRemote(r.Name, GitHubBrowser.Slug(r.Url)!, "github.com"))]);
+        });
         context.Method(ForgeMethods.List, async (p, _, ct) => await browser.ListAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.Detail, async (p, _, ct) => await browser.DetailAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.View, async (p, _, ct) => await browser.ViewAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(GitHubContract.ContributorStats, async (p, _, ct) => await browser.ContributorsAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.Post, async (p, _, ct) => await browser.PostAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.CreateIssue, async (p, _, ct) => await browser.CreateIssueAsync(await Directory(p.WorkspaceId, ct), p, ct));
-        context.Method(ForgeMethods.Assignees, async (p, _, ct) => await browser.AssigneesAsync(await Directory(p.WorkspaceId, ct), ct));
+        context.Method(ForgeMethods.Assignees, async (p, _, ct) => await browser.AssigneesAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.Log, async (p, _, ct) => await browser.LogAsync(await Directory(p.WorkspaceId, ct), p, ct));
         context.Method(ForgeMethods.Info, async (p, _, ct) =>
-            await browser.InfoAsync(await Directory(p.WorkspaceId, ct), Math.Clamp(context.Settings<ForgeSettings>().PollSeconds, 15, 600), ct));
+            await browser.InfoAsync(await Directory(p.WorkspaceId, ct), p.Remote, Math.Clamp(context.Settings<ForgeSettings>().PollSeconds, 15, 600), ct));
         context.Method(ForgeMethods.Cache, async (p, _, _) => new ForgeCacheSize(p.Clear ? await browser.ClearCacheAsync() : await browser.CacheSizeAsync()));
         context.Method(ForgeMethods.Avatar, async (p, _, ct) => new ForgeAvatarData(await browser.AvatarAsync(p.Url, ct)));
         context.Method(ForgeMethods.HasCommit, async (p, _, ct) => await browser.HasCommitAsync(await Directory(p.WorkspaceId, ct), p.Sha, ct));

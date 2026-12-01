@@ -16,7 +16,7 @@ public sealed partial class GitHubBrowser
         try
         {
             if (Offline) return Problem("GitHub is switched off for this session.");
-            var repo = await RepoAsync(directory, ct);
+            var repo = await RepoAsync(directory, p.Remote, ct);
             var filters = p.Filters.Where(f => f.Value.Length > 0).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.Last().Value);
             var limit = Math.Clamp(p.Limit, 1, 100);
             var view = (p.Kind, p.Id.Length > 0) switch
@@ -101,7 +101,7 @@ public sealed partial class GitHubBrowser
     private async Task<ForgeView> RunsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, int page, CancellationToken ct)
     {
         var workflows = page == 1 ? await WorkflowsAsync(directory, repo, ct) : [];
-        var wanted = filters.GetValueOrDefault("workflow", "");
+        var wanted = filters.GetValueOrDefault("group", "");
         var workflow = wanted.Length == 0 ? null : workflows.FirstOrDefault(w => w.Id == wanted || w.Name == wanted || w.Path == wanted);
         var scope = workflow is not null ? workflow.Id : wanted;
         var path = new StringBuilder(scope.Length > 0 ? $"repos/{repo.Slug}/actions/workflows/{Enc(scope)}/runs?" : $"repos/{repo.Slug}/actions/runs?").Append("per_page=").Append(limit).Append("&page=").Append(page);
@@ -120,12 +120,18 @@ public sealed partial class GitHubBrowser
             return new ForgeRun(run.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), Text(run, "display_title"), state, Text(run, "name"),
                 run.TryGetProperty("workflow_id", out var wid) && wid.ValueKind == JsonValueKind.Number ? wid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", file,
                 run.GetProperty("run_number").GetInt32(), Text(run, "event"), actor, Text(run, "head_sha"), Text(run, "head_branch"), started,
-                state is "success" or "failure" or "cancelled" or "skipped" ? Duration(started, Text(run, "updated_at")) : "", Text(run, "html_url"));
+                state is "success" or "failure" or "cancelled" or "skipped" ? Duration(started, Text(run, "updated_at")) : "", Text(run, "html_url"))
+            {
+                Trigger = Text(run, "event") switch { "schedule" => "schedule", "workflow_dispatch" => "manual", "push" => "push", "pull_request" or "pull_request_target" => "change", _ => "" },
+                ActorUrl = actor.Length > 0 ? "https://github.com/" + Uri.EscapeDataString(actor) : "",
+                CommitUrl = Text(run, "head_sha") is { Length: > 0 } sha && repo.Url.Length > 0 ? repo.Url + "/commit/" + sha : "",
+                FileUrl = file.Split('@')[0] is { Length: > 0 } source && !source.StartsWith("dynamic/", StringComparison.Ordinal) && repo.Url.Length > 0 ? repo.Url + "/blob/HEAD/" + source : "",
+            };
         }).Where(r => text.Length == 0 || new[] { r.Title, r.Group, r.Branch, r.Actor }.Any(v => v.Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
         var total = root.GetProperty("total_count").GetInt32();
         IReadOnlyList<ForgeFilter> chips =
         [
-            new("workflow", "Workflow", [.. workflows.Select(w => w.Name)], workflow?.Name ?? ""),
+            new("group", "Workflow", [.. workflows.Select(w => w.Name)], workflow?.Name ?? ""),
             new("event", "Event", Events, filters.GetValueOrDefault("event", "")),
             new("status", "Status", Statuses, filters.GetValueOrDefault("status", "")),
             new("branch", "Branch", Distinct(runs.Select(r => Text(r, "head_branch")), filters.GetValueOrDefault("branch", "")), filters.GetValueOrDefault("branch", "")),
@@ -139,6 +145,8 @@ public sealed partial class GitHubBrowser
             Runs = items,
             Groups = workflows,
             RepoUrl = repo.Url,
+            Links = repo.Url.Length == 0 ? [] : [new("Caches", repo.Url + "/actions/caches"), new("Runners", repo.Url + "/actions/runners"), new("Usage metrics", repo.Url + "/actions/metrics/usage")],
+            NewGroupUrl = repo.Url.Length == 0 ? "" : repo.Url + "/actions/new",
             Total = total
         };
     }

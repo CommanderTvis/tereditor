@@ -1,12 +1,13 @@
-namespace Tereditor.Plugins.GitHub.Host;
+namespace Tereditor.Plugins.Forge.Host;
 
 /// <summary>
-/// Avatar images on disk, so a list shows its avatars at once, also offline and after a restart. One small file per normalized address
-/// (<see cref="GitHubAvatarUrl"/>); at most <c>maxEntries</c> files and <c>maxBytes</c> together, least recently used first. Files are written
+/// Avatar images on disk, so a list shows its avatars at once, also offline and after a restart. One small file per address as the forge
+/// normalizes it (<c>normalize</c>, which also refuses hosts the forge does not serve avatars from); the store itself accepts only public https
+/// addresses on the default port without user info, whatever the forge answers; at most <c>maxEntries</c> files and <c>maxBytes</c> together, least recently used first. Files are written
 /// atomically with owner-only permissions. The host fetches (public https only, no credentials, 256 KB at most); the UI never does.
 /// Asks for the same address while it is being fetched share one request. With the cache switched off an image is fetched and not saved.
 /// </summary>
-public sealed class GitHubAvatarStore(string directory, Func<bool> enabled, Func<Uri, CancellationToken, Task<byte[]?>>? fetch = null, int maxEntries = 500, long maxBytes = 8L << 20)
+public sealed class ForgeAvatarStore(string directory, Func<bool> enabled, Func<string, Uri?> normalize, Func<Uri, CancellationToken, Task<byte[]?>>? fetch = null, int maxEntries = 500, long maxBytes = 8L << 20)
 {
     public const int MaxImageBytes = 256 * 1024;
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -17,7 +18,7 @@ public sealed class GitHubAvatarStore(string directory, Func<bool> enabled, Func
 
     public Task<byte[]?> GetAsync(string url, CancellationToken ct)
     {
-        if (GitHubAvatarUrl.Normalize(url) is not { } uri) return Task.FromResult<byte[]?>(null);
+        if (Allowed(url) is not { } uri) return Task.FromResult<byte[]?>(null);
         var key = uri.AbsoluteUri;
         Task<byte[]?> flight;
         lock (flights)
@@ -29,6 +30,15 @@ public sealed class GitHubAvatarStore(string directory, Func<bool> enabled, Func
             }
         }
         return flight.WaitAsync(ct);
+    }
+
+    /// <summary>The forge's form of the address, only when it is public https on the default port without user info.</summary>
+    internal Uri? Allowed(string url)
+    {
+        Uri? uri;
+        try { uri = normalize(url); }
+        catch (Exception error) when (error is UriFormatException or ArgumentException) { return null; }
+        return uri is { IsAbsoluteUri: true, IsDefaultPort: true } && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 && !uri.IsLoopback ? uri : null;
     }
 
     /// <summary>Bytes the saved images take on disk.</summary>

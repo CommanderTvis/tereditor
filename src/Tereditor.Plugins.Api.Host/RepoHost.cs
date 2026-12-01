@@ -90,6 +90,12 @@ public abstract class RepoHostProvider
         ValueTask.FromResult<IReadOnlyList<CommitChecks>>([]);
 }
 
+/// <summary>One git remote of a checkout and the provider that owns it (H24).</summary>
+/// <param name="Name">The remote's name, such as <c>origin</c>.</param>
+/// <param name="Url">The remote's URL as git reports it.</param>
+/// <param name="Provider">The owning provider's plugin id, empty when no active provider recognizes the URL.</param>
+public sealed record RepoHostRemote(string Name, string Url, string Provider);
+
 /// <summary>One commit's checks in the provider-neutral model, for the Git Graph.</summary>
 /// <param name="Sha">The full commit id the checks belong to.</param>
 /// <param name="State"><c>success</c>, <c>failure</c>, <c>pending</c> or <c>neutral</c> (cancelled, skipped or unknown); a commit without checks is left out.</param>
