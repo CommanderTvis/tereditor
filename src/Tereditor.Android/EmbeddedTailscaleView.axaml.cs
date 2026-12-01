@@ -17,6 +17,7 @@ internal sealed partial class EmbeddedTailscaleView : UserControl
     private readonly Button logout;
     private readonly Button retry;
     private readonly ContentControl picker;
+    private readonly ContentControl controlServer;
     private CancellationTokenSource? lifetime;
     private bool signingIn;
     private bool mountedPicker;
@@ -36,10 +37,11 @@ internal sealed partial class EmbeddedTailscaleView : UserControl
         logout = this.FindControl<Button>("EmbeddedLogout")!;
         retry = this.FindControl<Button>("EmbeddedRetry")!;
         picker = this.FindControl<ContentControl>("EmbeddedPicker")!;
+        controlServer = this.FindControl<ContentControl>("EmbeddedControlServer")!;
         login.Click += (_, _) => _ = LoginAsync();
         logout.Click += (_, _) => _ = LogoutAsync();
         retry.Click += (_, _) => Restart();
-        AttachedToVisualTree += (_, _) => Restart();
+        AttachedToVisualTree += (_, _) => { _ = MountControlServerAsync(); Restart(); };
         DetachedFromVisualTree += (_, _) => { lifetime?.Cancel(); lifetime?.Dispose(); lifetime = null; };
     }
 
@@ -63,12 +65,15 @@ internal sealed partial class EmbeddedTailscaleView : UserControl
                 if (!busy)
                 {
                     login.IsVisible = !current.Online;
+                    if (!signingIn) login.Content = SignInText();
                     logout.IsVisible = current.State != "NeedsLogin";
                     status.Text = current.Online ? "" : current.State switch
                     {
                         "Running" => "No network connection. Turn on Wi-Fi or mobile data to reconnect.",
                         "NeedsMachineAuth" => "Your tailnet administrator must approve this device before it can connect.",
-                        "NeedsLogin" => signingIn ? "Finish signing in in your browser, then return here." : "",
+                        "NeedsLogin" => !signingIn ? "" : Refused(current.AuthUrl) ? RefusedText() : network.ControlServer is null
+                            ? "Finish signing in in your browser, then return here."
+                            : "Finish signing in in your browser, then return here. Your server's administrator may need to approve this device.",
                         _ => "Connecting to Tailscale…"
                     };
                     status.IsVisible = status.Text.Length > 0;
@@ -84,7 +89,7 @@ internal sealed partial class EmbeddedTailscaleView : UserControl
                         picker.Content = null;
                         mountedPicker = false;
                     }
-                    if (signingIn && !current.Online && EmbeddedTailscaleNetwork.LoginUrl(current.AuthUrl) is { } url && openedUrl != url.AbsoluteUri)
+                    if (signingIn && !current.Online && network.LoginUrl(current.AuthUrl) is { } url && openedUrl != url.AbsoluteUri)
                         await OpenLoginAsync(url);
                 }
                 await Task.Delay(TimeSpan.FromSeconds(1), token);
@@ -107,8 +112,9 @@ internal sealed partial class EmbeddedTailscaleView : UserControl
             signingIn = true;
             var next = await network.LoginAsync(current.Token);
             if (current.IsCancellationRequested) return;
-            if (EmbeddedTailscaleNetwork.LoginUrl(next.AuthUrl) is { } url) await OpenLoginAsync(url);
-            else status.Text = "Preparing sign-in. Your browser will open when Tailscale is ready.";
+            if (network.LoginUrl(next.AuthUrl) is { } url) await OpenLoginAsync(url);
+            else status.Text = Refused(next.AuthUrl) ? RefusedText() : "Preparing sign-in. Your browser will open when Tailscale is ready.";
+            status.IsVisible = true;
         }
         catch (Exception error) when (Expected(error)) { if (!current.IsCancellationRequested) status.Text = error.Message; }
         finally { busy = false; login.IsEnabled = true; }
@@ -135,23 +141,72 @@ internal sealed partial class EmbeddedTailscaleView : UserControl
         try
         {
             await network.LogoutAsync(current.Token);
-            await Task.Run(() =>
-            {
-                var saved = TailscaleClient.Load(pairingPath);
-                var directory = Path.GetDirectoryName(pairingPath)!;
-                if (HostEndpoint.Load(directory) is { } endpoint && saved?.Token == endpoint.Token)
-                    (endpoint with { Token = "" }).Save(directory);
-                if (saved is not null) TailscaleClient.Forget(pairingPath, saved.Token);
-            });
+            await ForgetPairingAsync();
             SignedOut?.Invoke();
             signingIn = false;
             openedUrl = null;
-            login.Content = "Sign in to Tailscale";
+            login.Content = SignInText();
             status.Text = "";
         }
         catch (Exception error) when (Expected(error)) { if (!current.IsCancellationRequested) status.Text = error.Message; }
         finally { busy = false; logout.IsEnabled = true; }
     }
+
+    /// <summary>Forgets the tereditor pairing secret and the remembered endpoint token that came from it.</summary>
+    private async Task ForgetPairingAsync() => await Task.Run(() =>
+    {
+        var saved = TailscaleClient.Load(pairingPath);
+        var directory = Path.GetDirectoryName(pairingPath)!;
+        if (HostEndpoint.Load(directory) is { } endpoint && saved?.Token == endpoint.Token)
+            (endpoint with { Token = "" }).Save(directory);
+        if (saved is not null) TailscaleClient.Forget(pairingPath, saved.Token);
+    });
+
+    private async Task MountControlServerAsync()
+    {
+        if (controlServer.Content is not null) return;
+        var saved = await network.SavedControlServerAsync();
+        if (controlServer.Content is null) controlServer.Content = new TailscaleControlServerView(saved, ApplyControlServerAsync);
+    }
+
+    /// <summary>
+    /// A new control server means a new device: the node signs out where it can, its identity and this pairing are
+    /// forgotten, and the screen starts again against the new server.
+    /// </summary>
+    private async Task<string?> ApplyControlServerAsync(Uri? server)
+    {
+        if (busy) return "Wait for the current step to finish, then try again.";
+        busy = true;
+        lifetime?.Cancel();
+        picker.Content = null;
+        mountedPicker = false;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            if (!await network.ChangeControlServerAsync(server, timeout.Token)) return null;
+            await ForgetPairingAsync();
+            SignedOut?.Invoke();
+            signingIn = false;
+            openedUrl = null;
+            login.Content = SignInText();
+            return null;
+        }
+        catch (Exception error) when (Expected(error)) { return "Could not change the control server: " + error.Message; }
+        finally
+        {
+            busy = false;
+            Restart();
+        }
+    }
+
+    private string SignInText() => network.ControlServer is null ? "Sign in to Tailscale" : "Sign in to your control server";
+
+    /// <summary>A sign-in page was offered but is not one this node may open.</summary>
+    private bool Refused(string? authUrl) => !string.IsNullOrEmpty(authUrl) && network.LoginUrl(authUrl) is null;
+
+    private string RefusedText() => network.ControlServer is null
+        ? "Tailscale offered a sign-in page outside tailscale.com, so tereditor did not open it."
+        : "Your control server offered a sign-in page on another address, so tereditor did not open it. Enter the address the server itself uses.";
 
     private static bool Expected(Exception error) => error is IOException or HttpRequestException or OperationCanceledException or
         UnauthorizedAccessException or System.Text.Json.JsonException or ObjectDisposedException;

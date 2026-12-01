@@ -26,6 +26,8 @@ internal static class EmbeddedTailscaleChecks
             {
                 using var request = JsonDocument.Parse(input);
                 Require(request.RootElement.GetProperty("stateDirectory").GetString() == Path.Combine(root, "tailscale-node"), "The native node must use private persistent state.");
+                Require(request.RootElement.EnumerateObject().Select(property => property.Name).SequenceEqual(["stateDirectory", "hostname"]),
+                    "Without a control server the node starts with exactly today's options: " + input);
                 running = true;
             }
             if (operation == "logout") online = false;
@@ -115,10 +117,70 @@ internal static class EmbeddedTailscaleChecks
         await firstActivity.DisposeAsync();
         Require((await replacementActivity.RefreshAsync(timeout.Token)).Online,
             "Disposing a previous activity must not stop the replacement activity's native singleton.");
-        Require(EmbeddedTailscaleNetwork.LoginUrl("https://login.tailscale.com/a/test") is not null &&
-            EmbeddedTailscaleNetwork.LoginUrl("http://login.tailscale.com/a/test") is null &&
-            EmbeddedTailscaleNetwork.LoginUrl("https://tailscale.com.attacker.test/") is null,
+        Require(replacementActivity.LoginUrl("https://login.tailscale.com/a/test") is not null &&
+            replacementActivity.LoginUrl("http://login.tailscale.com/a/test") is null &&
+            replacementActivity.LoginUrl("https://tailscale.com.attacker.test/") is null,
             "Only HTTPS Tailscale authentication pages may launch in the browser.");
-        Console.WriteLine("PASS embedded Tailscale: persistent node lifecycle, private netmap discovery and authenticated SOCKS HTTP routing without system VPN/DNS");
+        Require(!File.Exists(Path.Combine(root, TailscaleControlServer.FileName)) && !File.Exists(Path.Combine(root, "tailscale-node", TailscaleControlServer.MarkerName)),
+            "Tailscale's own server writes no control server file or marker.");
+        await ControlServer(Path.Combine(root, "control-server"), timeout.Token);
+        Console.WriteLine("PASS embedded Tailscale: persistent node lifecycle, private netmap discovery, authenticated SOCKS HTTP routing without system VPN/DNS, one identity per control server");
+    }
+
+    /// <summary>
+    /// The control server choice (experimental, untested): the chosen server reaches the node, sign-in pages are checked
+    /// against the server the node runs with, and an identity is never reused with another server.
+    /// </summary>
+    private static async Task ControlServer(string root, CancellationToken token)
+    {
+        static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
+        var state = Path.Combine(root, "tailscale-node");
+        var identity = Path.Combine(state, "tailscaled.state");
+        var setting = Path.Combine(root, TailscaleControlServer.FileName);
+        var operations = new List<string>();
+        var starts = new List<string?>();
+        var running = false;
+        string Native(string operation, string input)
+        {
+            operations.Add(operation);
+            if (operation == "start")
+            {
+                using var request = JsonDocument.Parse(input);
+                starts.Add(request.RootElement.TryGetProperty("controlUrl", out var control) ? control.GetString() : null);
+                Require(!request.RootElement.TryGetProperty("authKey", out _), "The app never sends an auth key.");
+                // A real node keeps its identity in its state directory; a fresh one is created only when none is there.
+                if (!File.Exists(identity)) File.WriteAllText(identity, "node-" + starts.Count);
+                running = true;
+            }
+            if (operation == "stop") running = false;
+            return JsonSerializer.Serialize(new { state = running ? "NeedsLogin" : "Stopped", online = false, authUrl = "", peers = Array.Empty<object>() });
+        }
+        await using var network = new EmbeddedTailscaleNetwork(state, Native);
+        await network.StartAsync(token);
+        Require(starts.SequenceEqual([null]) && network.ControlServer is null && File.ReadAllText(identity) == "node-1", "The default node starts on Tailscale's server.");
+        Require(!await network.ChangeControlServerAsync(null, token), "Choosing the same server changes nothing.");
+
+        TailscaleControlServer.TryParse("https://headscale.example.com", out var headscale, out _);
+        operations.Clear();
+        Require(await network.ChangeControlServerAsync(headscale, token), "A new control server is a change.");
+        Require(operations.SequenceEqual(["logout", "stop"]), "Changing the server signs the old node out, then stops it: " + string.Join(",", operations));
+        Require(!Directory.Exists(state) && TailscaleControlServer.Load(setting)?.ToString() == headscale!.ToString(), "The old identity is deleted and the choice saved.");
+        await network.StartAsync(token);
+        Require(starts.SequenceEqual([null, "https://headscale.example.com"]) && File.ReadAllText(identity) == "node-2", "The node joins the new server as a new device.");
+        Require(File.ReadAllText(Path.Combine(state, TailscaleControlServer.MarkerName)).Trim() == "https://headscale.example.com", "The identity records its server.");
+        Require(network.ControlServer?.ToString() == headscale!.ToString() &&
+            network.LoginUrl("https://headscale.example.com/register/abc") is not null && network.LoginUrl("https://login.tailscale.com/a/1") is null &&
+            network.LoginUrl("https://headscale.example.com.evil.example/register/abc") is null, "Sign-in pages are checked against the server the node runs with.");
+
+        // A choice changed behind the node's back (or a crash between steps) still never reuses an identity.
+        await network.DisposeAsync();
+        TailscaleControlServer.Save(setting, null);
+        await using var restarted = new EmbeddedTailscaleNetwork(state, Native);
+        await restarted.StartAsync(token);
+        Require(starts[^1] is null && File.ReadAllText(identity) == "node-3" && !File.Exists(Path.Combine(state, TailscaleControlServer.MarkerName)),
+            "An identity whose marker names another server is deleted before the node starts.");
+        await using var again = new EmbeddedTailscaleNetwork(state, Native);
+        await again.StartAsync(token);
+        Require(File.ReadAllText(identity) == "node-3", "The same server keeps its identity across restarts.");
     }
 }

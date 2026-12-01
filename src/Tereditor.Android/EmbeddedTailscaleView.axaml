@@ -3,6 +3,7 @@
   <StackPanel Spacing="12">
     <TextBlock Text="Tailscale" FontSize="20" />
     <TextBlock Text="Sign in once, then pick a host running tereditor's Tailscale plugin." TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
+    <ContentControl x:Name="EmbeddedControlServer" />
     <TextBlock x:Name="EmbeddedStatus" Text="Starting Tailscale…" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
     <Button x:Name="EmbeddedLogin" Content="Sign in to Tailscale" MinHeight="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" />
     <Button x:Name="EmbeddedRetry" Content="Retry" MinHeight="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" />

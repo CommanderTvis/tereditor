@@ -330,7 +330,8 @@ changes; updates notify the existing native monitor. Offline snapshots are empty
 HTTP handlers over this proxy; ordinary sockets are never assumed to route through the embedded node.
 The approved endpoint's disposable RPC route is registered before creating adapters and removed after
 closing them. Proxy credentials are never persisted, displayed or logged. Browser login URLs are restricted
-to HTTPS Tailscale domains. The node stays alive across connect-screen/workbench changes and backgrounding;
+to HTTPS Tailscale domains, or with a control server (Headscale, experimental, untested) to its exact https host and
+port; the choice, its marker and identity separation are in the [Tailscale spec](../Tereditor.Plugins.Tailscale/SPEC.md#headscale-experimental-untested). The node stays alive across connect-screen/workbench changes and backgrounding;
 activity/session disposal stops it while retaining identity. Sign-out revokes login and clears matching
 pairing and endpoint tokens. Cancellation stops UI polling and pairing, without revoking node identity. Launching a remembered Tailscale connection bootstraps again to obtain the
 host's current port. Manual entry and QR scanning remain available. Desktop picker window source and XAML

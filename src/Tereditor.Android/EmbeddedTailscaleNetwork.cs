@@ -16,6 +16,7 @@ internal sealed class EmbeddedTailscaleNetwork : ITailscaleClientNetwork, IAsync
     private readonly Func<string>? networkSnapshot;
     private readonly SemaphoreSlim gate = new(1, 1);
     private readonly string stateDirectory;
+    private readonly string controlServerPath;
     private volatile EmbeddedTailscaleStatus? status;
     private long statusUpdated;
     private bool started;
@@ -24,6 +25,7 @@ internal sealed class EmbeddedTailscaleNetwork : ITailscaleClientNetwork, IAsync
     internal EmbeddedTailscaleNetwork(string stateDirectory, Func<string, string, string>? native = null, Func<string>? networkSnapshot = null)
     {
         this.stateDirectory = stateDirectory;
+        controlServerPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(stateDirectory))!, TailscaleControlServer.FileName);
         this.native = native ?? NativeCall;
         this.networkSnapshot = networkSnapshot;
     }
@@ -36,11 +38,82 @@ internal sealed class EmbeddedTailscaleNetwork : ITailscaleClientNetwork, IAsync
             ObjectDisposedException.ThrowIf(disposed, this);
             if (!started)
             {
-                Directory.CreateDirectory(stateDirectory);
-                status = await CallAsync("start", new JsonObject { ["stateDirectory"] = stateDirectory, ["hostname"] = "tereditor-android" }.ToJsonString(), cancellationToken);
+                var server = await Task.Run(PrepareState, cancellationToken);
+                var options = new JsonObject { ["stateDirectory"] = stateDirectory, ["hostname"] = "tereditor-android" };
+                // Tailscale's own server is the native default: the start options stay exactly as they were without a choice.
+                if (server is not null) options["controlUrl"] = TailscaleControlServer.Text(server);
+                status = await CallAsync("start", options.ToJsonString(), cancellationToken);
+                ControlServer = server;
                 started = true;
             }
             return status!;
+        }
+        finally { gate.Release(); }
+    }
+
+    /// <summary>The control server the running node was started with; null is Tailscale's own. Sign-in pages are checked against it.</summary>
+    internal Uri? ControlServer { get; private set; }
+
+    /// <summary>The saved control server choice, read off the caller's thread.</summary>
+    internal Task<Uri?> SavedControlServerAsync() => Task.Run(() => TailscaleControlServer.Load(controlServerPath));
+
+    /// <summary>
+    /// Reads the saved control server and makes sure the stored identity belongs to it. An identity is never reused with
+    /// another server: when the marker kept with it names a different one, the node state is deleted first. No marker
+    /// means Tailscale's own server, so that path only reads.
+    /// </summary>
+    private Uri? PrepareState()
+    {
+        var server = TailscaleControlServer.Load(controlServerPath);
+        var marker = Path.Combine(stateDirectory, TailscaleControlServer.MarkerName);
+        var stored = File.Exists(marker) ? File.ReadAllText(marker).Trim() : "";
+        if (stored != TailscaleControlServer.Text(server)) DeleteState();
+        Directory.CreateDirectory(stateDirectory);
+        if (server is not null && stored != TailscaleControlServer.Text(server)) File.WriteAllText(marker, TailscaleControlServer.Text(server) + "\n");
+        return server;
+    }
+
+    private void DeleteState()
+    {
+        if (Directory.Exists(stateDirectory)) Directory.Delete(stateDirectory, recursive: true);
+    }
+
+    /// <summary>
+    /// Switches to another control server: signs the running node out of the old one where it can, stops it, deletes its
+    /// identity and saves the choice. The next start joins the new server as a new device. Returns false when nothing changed.
+    /// </summary>
+    internal async Task<bool> ChangeControlServerAsync(Uri? server, CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (TailscaleControlServer.Text(await SavedControlServerAsync()) == TailscaleControlServer.Text(server)) return false;
+            if (started)
+            {
+                // Best effort: an unreachable old server must not keep its identity in use. The identity is deleted below either way.
+                try { await CallAsync("logout", "{}", cancellationToken); }
+                catch (IOException) { }
+                await NativeGate.WaitAsync(CancellationToken.None);
+                try
+                {
+                    if (nativeOwner == this)
+                    {
+                        try { await Task.Run(() => native("stop", "{}")); }
+                        finally { nativeOwner = null; }
+                    }
+                }
+                finally { NativeGate.Release(); }
+                started = false;
+                status = null;
+                ControlServer = null;
+            }
+            await Task.Run(() =>
+            {
+                DeleteState();
+                TailscaleControlServer.Save(controlServerPath, server);
+            }, CancellationToken.None);
+            return true;
         }
         finally { gate.Release(); }
     }
@@ -155,8 +228,8 @@ internal sealed class EmbeddedTailscaleNetwork : ITailscaleClientNetwork, IAsync
         return new UriBuilder("http", peer.Address, TailscaleContract.DiscoveryPort).Uri;
     }
 
-    internal static Uri? LoginUrl(string? value) => Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Scheme == "https" &&
-        uri.UserInfo.Length == 0 && (uri.Host == "tailscale.com" || uri.Host.EndsWith(".tailscale.com", StringComparison.OrdinalIgnoreCase)) ? uri : null;
+    /// <summary>The sign-in page this node may open: the shared filter, checked against the server the node was started with.</summary>
+    internal Uri? LoginUrl(string? value) => TailscalePeers.LoginUrl(value, ControlServer);
 
     public async ValueTask DisposeAsync()
     {

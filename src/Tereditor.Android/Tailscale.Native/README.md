@@ -13,7 +13,9 @@ C ABI: `char *sr_ts_call(char *operation, char *inputJson)` and
 requests have a five-second deadline.
 
 `start` also accepts optional `controlUrl` and `authKey` for a self-hosted control server and unattended
-enrolment; the app leaves both empty. `cmd/tsforward` is a test-only tailnet node used by the
+enrolment. The app sends `controlUrl` only when the user chose a control server (Headscale, experimental,
+untested) and never sends `authKey`. (The comment in `main.go` predates this; it is left as is so the shipped
+library's inputs do not change.) `cmd/tsforward` is a test-only tailnet node used by the
 `--headscale` check (`dotnet run --file scripts/build-headscale-test.cs`).
 
 Operations: `start`, `status`, `login`, `logout`, `stop`. Start accepts
