@@ -210,7 +210,7 @@ public sealed partial class WorkbenchWindow
         Add("Rename…", "FileNodeRename", () => _ = RenamePathAsync(at, file));
         Add("Move…", "FileNodeMove", () => _ = TransferPathAsync(at, file, false));
         Add("Copy…", "FileNodeCopy", () => _ = TransferPathAsync(at, file, true));
-        Add(file.IsDirectory ? "Delete folder…" : "Delete file…", "FileNodeDelete", () => _ = TrashPathAsync(at, file), ActionIcon.Delete);
+        Add("Move to Trash…", "FileNodeDelete", () => _ = TrashPathAsync(at, file), ActionIcon.Delete);
         ProjectFileActions(menu, file);
         var offered = FileActionItems(new(workspaceRoot, file.Path, file.IsDirectory));
         if (offered.Count > 0)
@@ -293,9 +293,8 @@ public sealed partial class WorkbenchWindow
     private async Task TrashPathAsync(ActionTarget at, ProjectFile file)
     {
         var name = Path.GetFileName(file.Path);
-        var kind = file.IsDirectory ? "Delete folder" : "Delete file";
-        if (!await Dialogs.Confirm(this, $"Delete {name}?",
-            $"{name} moves to the {(OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash")}, where it can be restored.", kind, "FileNodeDeleteConfirm", at.Removed)) return;
+        if (!await Dialogs.Confirm(this, $"Move {name} to Trash?",
+            $"{name} moves to the Trash, where it can be restored. On Windows, the Trash is the Recycle Bin.", "Move to Trash", "FileNodeDeleteConfirm", at.Removed)) return;
         await FileActionAsync(at, new("trash", file.Path));
     }
 

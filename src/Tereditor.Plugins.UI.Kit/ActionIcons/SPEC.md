@@ -34,7 +34,7 @@ show its own variant of "Delete".
 
 | Meaning | Icon | Used by |
 | --- | --- | --- |
-| Delete | `trash` | Files tree: Delete file…, Delete folder…; workspace menu: Remove worktree… |
+| Delete | `trash` | Files tree: Move to Trash…; workspace menu: Remove worktree… |
 | NewFile | `fileAdd` | Files tree: New file |
 | NewFolder | `folderAdd` | Files tree: New folder; add-project menu: Create project… |
 | CopyPath | `route` (Remix route-line, the way from the project root) | Files tree: Copy relative path |

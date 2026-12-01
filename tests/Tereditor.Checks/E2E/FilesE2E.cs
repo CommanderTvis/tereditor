@@ -303,8 +303,8 @@ internal static class FilesE2E
     private static void RowMenu(E2eWorkspace app, string workspace)
     {
         var menu = OpenMenu(app, "README.md");
-        Require(Entry(menu, "FileNodeReveal").IsVisible && Entry(menu, "FileNodeCopyPath").IsVisible && Equals(Entry(menu, "FileNodeDelete").Header, "Delete file…"),
-            "A file row's own menu offers reveal, copy relative path and delete.");
+        Require(Entry(menu, "FileNodeReveal").IsVisible && Entry(menu, "FileNodeCopyPath").IsVisible && Equals(Entry(menu, "FileNodeDelete").Header, "Move to Trash…"),
+            "A file row's own menu offers reveal, copy relative path and Move to Trash.");
         // Items that open a dialog end with an ellipsis; items that finish at once do not.
         foreach (var (name, popup) in new[] { ("FileNodeNewFile", true), ("FileNodeNewFolder", true), ("FileNodeRename", true), ("FileNodeMove", true), ("FileNodeCopy", true),
             ("FileNodeDelete", true), ("FileNodeCopyRelativePath", false), ("FileNodeCopyPath", false) })
@@ -397,7 +397,7 @@ internal static class FilesE2E
         app.Open("gone-soon.txt");
         Choose(app, "gone-soon.txt", "FileNodeDelete");
         var confirm = Dialog(app);
-        Require(confirm.Title == "Delete gone-soon.txt?", "Deleting a file asks first.");
+        Require(confirm.Title == "Move gone-soon.txt to Trash?", "Moving a file to the Trash asks first.");
         app.Click(Named<Button>(confirm, "FileNodeDeleteConfirm"));
         Until(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any() && !File.Exists(disposable));
         Until(() => !app.Find<DrawnTree>("FilesTree").Rows.Any(node => node.Tag is ProjectFile { Path: "gone-soon.txt" }));

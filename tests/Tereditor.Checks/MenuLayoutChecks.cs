@@ -240,7 +240,7 @@ internal static class MenuLayoutChecks
         ("tab with Group with", () => { var menu = Menu(("Close", ActionIcon.Close)); DockSurface.AddGroupWith(menu, [new("GroupWith_a", "A", () => { }), new("GroupWith_b", "B", () => { })]); return menu; }),
         ("header View", () => { var menu = Menu(("Files", ActionIcon.Check), ("Changes", ActionIcon.Check)); menu.Items.Add(new Separator()); menu.Items.Add(Ui.Menu("Reset layout", () => { })); return menu; }),
         ("branch", () => Menu(("Check out", ActionIcon.Check), ("Copy name", ActionIcon.CopyPath), ("Delete branch", ActionIcon.Delete))),
-        ("file tree", () => Menu(("New file…", ActionIcon.NewFile), ("Rename…", ActionIcon.EnterPath), ("Copy relative path", ActionIcon.CopyPath), ("Delete file", ActionIcon.Delete))),
+        ("file tree", () => Menu(("New file…", ActionIcon.NewFile), ("Rename…", ActionIcon.EnterPath), ("Copy relative path", ActionIcon.CopyPath), ("Move to Trash…", ActionIcon.Delete))),
         ("settings theme choice", () => { var menu = new ContextMenu { MinWidth = 280 }; foreach (var label in new[] { "tereditor Light", "Solarized Light", "GitHub Light" }) menu.Items.Add(Ui.Menu(label, () => { })); return menu; }),
         ("long labels", () => { var menu = Menu(("Open build definition for the selected project in the workspace", ActionIcon.EnterPath)); for (var i = 0; i < 40; i++) menu.Items.Add(Ui.Menu("Commit " + i, () => { })); return menu; }),
     ];
@@ -487,7 +487,7 @@ internal static class MenuLayoutChecks
             menu.Items.Add(Ui.IconMenu("New file…", () => { }, ActionIcon.NewFile));
             menu.Items.Add(Ui.Menu("Rename…", () => { }));
             menu.Items.Add(new Separator());
-            menu.Items.Add(Ui.IconMenu("Delete file", () => { }, ActionIcon.Delete));
+            menu.Items.Add(Ui.IconMenu("Move to Trash…", () => { }, ActionIcon.Delete));
             if (plugin)
             {
                 menu.Items.Add(new Separator());

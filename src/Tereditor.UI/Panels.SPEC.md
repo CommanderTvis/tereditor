@@ -299,13 +299,13 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
   pane, expands the file's parents (a compact chain's row opens as one) and selects the file's node. It works on any host
   because the tree is host-driven.
 - Each row has its own context menu, with no icon on any row (plugin-contributed actions and the language-service entry included), so every label starts at the same edge: New file…, New folder…, separator, Reveal in Finder (Show in Explorer
-  on Windows, Show in file manager elsewhere; omitted for a remote host), Copy relative path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Delete file… / Delete
-  folder…. New creates inside a folder row and beside a file row (a compact chain's row stands for its
+  on Windows, Show in file manager elsewhere; omitted for a remote host), Copy relative path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Move to Trash… (files and
+  folders alike). New creates inside a folder row and beside a file row (a compact chain's row stands for its
   deepest folder); a typed `a/b.md` is a path. Rename selects the stem, so typing keeps the extension.
   One name dialog (`Dialogs.PathName`) takes the name: a name already listed in the destination shows an
   inline collision as it is typed and cannot be confirmed; the dialog stays open while the host acts and
   shows a later rejection beside the input. A created file opens as a kept tab and a created child expands
-  its folder. Delete asks first, then moves the entry to the OS trash. Every action is
+  its folder. Move to Trash… asks first ("Move {name} to Trash?"), then moves the entry to the OS trash; the host never falls back to a permanent delete, so a host with no trash refuses and keeps the file. Every action is
   `IProjectServices.ApplyFileActionAsync`; the tree re-lists after it, and the local watcher does too.
   An action goes to the workspace whose row was asked, even if the window switches while its dialog is open;
   removing that workspace closes the dialog ([UI spec](SPEC.md), Workspace sessions).

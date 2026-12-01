@@ -43,7 +43,7 @@ keep the system title bar (or `=client` to force the integrated header). The var
 - Terminals draw with Skia.
 - Away notifications use `notify-send` when it is installed. Clicking one does not bring the app back.
 - Show in file manager opens your file manager on the entry, and is hidden when you are connected to a remote host.
-  Delete moves files to the trash.
+  Move to Trash moves files to the trash.
 - New workspaces copy configured ignored paths with reflinks where the file system supports them (btrfs, XFS), and with
   a plain copy elsewhere.
 
