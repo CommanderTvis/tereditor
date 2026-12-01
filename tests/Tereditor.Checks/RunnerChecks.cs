@@ -46,6 +46,27 @@ internal static class RunnerChecks
         }
     : null;
 
+    // The sentinel and KillTree signal a whole group only for a process outside the owner's group. A snapshot taken while the owner
+    // dies no longer lists it, so its group reads as 0; every process left in the runner's own group then counted as a separate group
+    // and kill(-group) took the runner itself (one --runner run ended with SIGKILL and no output). The runner's group is never one.
+    private static void OwnGroupSpared()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var self = ProcessTree.Snapshot().Single(process => process.Pid == Environment.ProcessId);
+        var plain = new ProcessTree.Entry(int.MaxValue - 1, int.MaxValue - 2, self.Group, false);
+        var lane = new ProcessTree.Entry(int.MaxValue - 3, int.MaxValue - 2, int.MaxValue - 3, false);
+        foreach (var owner in new[] { 0, self.Group, int.MaxValue - 5 })
+        {
+            var targets = ProcessTree.Targets.Of([plain, lane], owner);
+            Require(!targets.Groups.Contains(self.Group) && targets.Pids.Contains(plain.Pid),
+                $"With the owner's group read as {owner}, the runner's own group {self.Group} must not be signaled whole: groups {string.Join(',', targets.Groups)}.");
+        }
+        Require(ProcessTree.Targets.Of([plain, lane], self.Group).Groups.SequenceEqual([lane.Group]), "A lane's own group is still signaled whole.");
+        // A root that is gone from the snapshot leaves no owner group: its children are signaled one by one.
+        var orphans = ProcessTree.Descendants([plain, lane], int.MaxValue - 2);
+        Require(!orphans.Groups.Contains(self.Group) && orphans.Pids.Contains(plain.Pid), "A gone root's children in the runner's group are signaled one by one.");
+    }
+
     // A case that never returns, with a child process below it, as the hung claude-chat-e2e was: only the watchdog ends it.
     private static void HangForWatchdog()
     {
@@ -57,6 +78,7 @@ internal static class RunnerChecks
 
     internal static void Run(string root)
     {
+        OwnGroupSpared();
         CheckSelection();
         CheckOptions();
         CheckLanes(Path.Combine(root, "runner"));

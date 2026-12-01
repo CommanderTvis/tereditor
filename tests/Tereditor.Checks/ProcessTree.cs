@@ -19,6 +19,7 @@ internal static class ProcessTree
     [DllImport("libc", EntryPoint = "signal")] private static extern nint SetHandler(int signal, nint handler);
     [DllImport("libc", EntryPoint = "setpgid")] private static extern int SetProcessGroup(int pid, int group);
     [DllImport("libc", EntryPoint = "getppid")] private static extern int ParentId();
+    [DllImport("libc", EntryPoint = "getpgrp")] private static extern int OwnGroup();
 
     /// <summary>A process of the snapshot; <paramref name="Start"/> tells a reused pid from the process that was seen.</summary>
     internal readonly record struct Entry(int Pid, int Parent, int Group, bool Zombie, string Start = "");
@@ -28,10 +29,15 @@ internal static class ProcessTree
     {
         internal bool Alive(IEnumerable<Entry> processes) => processes.Any(Contains);
 
-        /// <summary>Groups other than <paramref name="own"/> are signaled whole; the rest one process at a time.</summary>
+        /// <summary>
+        /// Groups other than <paramref name="own"/> are signaled whole; the rest one process at a time. An owner whose group is not known
+        /// (0: it was gone from the snapshot) has no other groups, and the caller's own group is never signaled whole: kill(-group) on it
+        /// would end the caller too.
+        /// </summary>
         internal static Targets Of(IReadOnlyList<Entry> found, int own)
         {
-            bool Separate(Entry process) => process.Group > 1 && process.Group != own;
+            var caller = OperatingSystem.IsWindows() ? 0 : OwnGroup();
+            bool Separate(Entry process) => own > 1 && process.Group > 1 && process.Group != own && process.Group != caller;
             return new([.. found.Where(Separate).Select(process => process.Group).Distinct()], [.. found.Where(process => !Separate(process)).Select(process => process.Pid)]);
         }
 
@@ -175,7 +181,8 @@ internal static class ProcessTree
             if (Volatile.Read(ref closed) || ParentId() != owner) break;
             var asked = Volatile.Read(ref requests);
             var processes = Snapshot();
-            ownGroup = processes.FirstOrDefault(process => process.Pid == owner).Group;
+            // A snapshot taken while the owner dies no longer lists it; its group stays the one last seen.
+            if (processes.FirstOrDefault(process => process.Pid == owner) is { Pid: > 0 } seen) ownGroup = seen.Group;
             foreach (var process in Below(processes, owner).Where(process => process.Pid != self)) tracked[process.Pid] = process;
             for (; asked > 0; asked--) { Interlocked.Decrement(ref requests); Console.Out.WriteLine("ok"); Console.Out.Flush(); }
         }
