@@ -90,6 +90,9 @@ No real omp run backs them; the checks use a fixture `omp`.
   revival and runs it only on Resume (Host Plugins.SPEC, Terminals); the hook's `Fresh` command starts in the same
   folder without `-r`. Sessions in these
   folders do not appear in omp's own session picker. Windows launches keep omp's default store.
+- The Context tab draws these files with the shared Agent UI list (`AgentContextList`), as Claude Code does: offers for missing files as flat rows
+  above the heading, the heading with the summed estimate (files omp skips add nothing), then a row per file with its scope chip (`import` for an
+  import, nested under its importer), the path link and a token estimate (bytes / 4, said so in the tooltip) or "shadowed" or "cycle".
 - Context files (host, off the UI thread): per scope and directory depth the highest-priority provider with a file
   wins (native `.omp/AGENTS.md`/`AGENTS.md`, claude `.claude/CLAUDE.md`, agents `.agent(s)/AGENTS.md`, gemini
   `.gemini/GEMINI.md`, github `.github/copilot-instructions.md`; ancestors walk agents then `AGENTS.md`; user scope

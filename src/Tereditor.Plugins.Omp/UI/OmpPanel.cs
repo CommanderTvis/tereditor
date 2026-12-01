@@ -2,6 +2,7 @@ using System.Globalization;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
@@ -24,7 +25,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
     private readonly StackPanel missing, signIn, rows;
     private readonly ContentControl install, provider;
     private readonly Button importSignIn;
-    private readonly WrapPanel offers;
+    private readonly StackPanel offers;
     private bool installed, importing;
     // What the rows and offers last drawn were built from: an identical snapshot (every refresh, settings change and
     // re-attach asks again) leaves the controls, and the reader's place among them, alone.
@@ -55,7 +56,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         importSignIn = frame.FindControl<Button>("OmpImportSignIn")!;
         signInResult = frame.FindControl<TextBlock>("OmpSignInResult")!;
         rows = frame.FindControl<StackPanel>("OmpContextRows")!;
-        offers = frame.FindControl<WrapPanel>("OmpOffers")!;
+        offers = frame.FindControl<StackPanel>("OmpOffers")!;
         var link = Ui.WebLink("Install from omp.sh", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(OmpLaunch.InstallUrl)));
         link.Name = "OmpInstall";
         install.Content = link;
@@ -179,27 +180,71 @@ internal sealed partial class OmpPanel : AgentConfigPane
         if (nextOffers != offersKey) ShowOffers(snapshot, nextOffers);
     }
 
+    private static readonly AgentContextNames ContextNames = new()
+    {
+        Size = "OmpContextSize",
+        Name = "OmpContextName",
+        Title = "OmpContextTitle",
+        Scope = "OmpContextScope",
+        Source = "OmpContextSource",
+        Connector = "OmpContextConnector",
+        Stem = "OmpContextStem",
+        Total = "OmpContextTotal",
+        Heading = "OmpContextHeading"
+    };
+
+    // What each file the pane offers is for, in a line.
+    private static string OfferWords(OmpContextTarget target) => target switch
+    {
+        OmpContextTarget.Agents => "Shared instructions for everyone on this project. Commit it and it stays with the repo.",
+        OmpContextTarget.Rules => "Rules for omp in this project.",
+        _ => "Text added to omp's system prompt in this project."
+    };
+
     private void ShowRows(OmpContextSnapshot snapshot, string key)
     {
         rowsKey = key;
         rows.Children.Clear();
-        if (snapshot.Files.Count == 0) rows.Children.Add(Ui.Note("omp reads no context files here yet.", Ui.Hint, 12));
-        foreach (var file in snapshot.Files)
+        // omp's own count is bytes / 4: a file it skips (shadowed, or already imported) adds nothing.
+        var total = snapshot.Files.Where(file => !file.Shadowed && !file.Cycle).Sum(file => file.Tokens);
+        var amount = new TokenAmount(TokenAmount.Abbreviate(total), total, Ui.TextBrush, " in new session") { Name = "OmpContextTotalSize", VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(amount, "An estimate from the file sizes, not omp's own count");
+        // As in Claude Code, a workspace with no file shows the note alone, with no heading.
+        if (snapshot.Files.Count == 0) rows.Children.Add(AgentContextList.Empty("No instruction files reach this workspace.", "OmpContextNone"));
+        else rows.Children.Add(AgentContextList.Heading(amount, ContextNames));
+        for (var index = 0; index < snapshot.Files.Count; index++)
         {
-            var row = new DockPanel { Name = "OmpContextRow", Tag = file.Path, Margin = new Thickness(file.Depth * 16, 0, 0, 0) };
-            var tokens = Ui.Text(file.Shadowed ? "shadowed" : file.Cycle ? "cycle" : "~" + file.Tokens.ToString("N0", CultureInfo.CurrentCulture) + " tok", Ui.Hint, 12);
-            tokens.Name = "OmpContextTokens";
-            SetDock(tokens, Dock.Right);
-            row.Children.Add(tokens);
-            var scope = ScopedSetting.ScopeChip(file.Depth > 0 ? "import" : file.Scope.ToString().ToLowerInvariant(), "OmpContextScope");
-            scope.Margin = new Thickness(0, 0, 6, 0);
-            SetDock(scope, Dock.Left);
-            row.Children.Add(scope);
-            var source = ScopedSetting.SourcePath(file.Path, path => OpenFile(context, path), "OmpContextSource");
-            source.Opacity = file.Shadowed || file.Cycle ? 0.6 : 1;
-            ToolTip.SetTip(source, file.Path + (file.Depth > 0 ? "" : $" ({file.Provider})"));
-            row.Children.Add(source);
-            rows.Children.Add(row);
+            var file = snapshot.Files[index];
+            var nextDepth = index + 1 < snapshot.Files.Count ? snapshot.Files[index + 1].Depth : 0;
+            Control size;
+            if (file.Shadowed || file.Cycle)
+            {
+                size = Ui.Text(file.Shadowed ? "shadowed" : "cycle", Ui.Hint, 11);
+                size.Name = "OmpContextTokens";
+                size.VerticalAlignment = VerticalAlignment.Center;
+                ToolTip.SetTip(size, file.Shadowed ? "Another file at the same level wins, so omp does not read this one" : "Already imported higher up, so omp skips it");
+            }
+            else
+            {
+                size = new TokenAmount(TokenAmount.Abbreviate(file.Tokens), file.Tokens, Ui.Muted) { Name = "OmpContextTokens", VerticalAlignment = VerticalAlignment.Center };
+                ToolTip.SetTip(size, "An estimate from the file size");
+            }
+            rows.Children.Add(AgentContextList.FileRow(new AgentContextFile
+            {
+                Label = file.Label,
+                Path = file.Path,
+                Scope = file.Depth > 0 ? "import" : file.Scope.ToString().ToLowerInvariant(),
+                Open = path => OpenFile(context, path),
+                Size = size,
+                Depth = Math.Min(file.Depth, 4),
+                HasChildren = nextDepth > file.Depth,
+                LastChild = nextDepth < file.Depth,
+                PathTip = file.Path + (file.Depth > 0 ? "" : $" ({file.Provider})"),
+                Dimmed = file.Shadowed || file.Cycle,
+                RowName = "OmpContextRow",
+                RowTag = file.Path,
+                Names = ContextNames
+            }));
         }
     }
 
@@ -208,12 +253,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         offersKey = key;
         offers.Children.Clear();
         foreach (var offer in snapshot.Offers)
-        {
-            var button = Ui.Button(offer.Label, () => _ = CreateAsync(offer.Target), "add");
-            button.Name = "OmpOffer_" + offer.Target.ToString().ToLowerInvariant();
-            button.Margin = new Thickness(0, 0, 8, 8);
-            offers.Children.Add(button);
-        }
+            offers.Children.Add(AgentContextList.Offer("OmpOffer_" + offer.Target.ToString().ToLowerInvariant(), offer.Label, OfferWords(offer.Target), () => _ = CreateAsync(offer.Target)));
     }
 
     private async Task CreateAsync(OmpContextTarget target)

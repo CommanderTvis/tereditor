@@ -9,10 +9,9 @@
   <TextBlock x:Name="OmpError" DockPanel.Dock="Top" Margin="8,4" IsVisible="False" FontSize="13" Foreground="{x:Static kit:Ui.Danger}" />
   <Panel>
     <ScrollViewer x:Name="OmpContextTab" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Margin="8,4" Spacing="8">
-        <TextBlock Text="Context files" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" />
-        <StackPanel x:Name="OmpContextRows" Spacing="2" />
-        <WrapPanel x:Name="OmpOffers" Orientation="Horizontal" />
+      <StackPanel>
+        <StackPanel x:Name="OmpOffers" />
+        <StackPanel x:Name="OmpContextRows" />
       </StackPanel>
     </ScrollViewer>
     <StackPanel x:Name="OmpSettingsTab" Margin="8,4" Spacing="4" IsVisible="False">

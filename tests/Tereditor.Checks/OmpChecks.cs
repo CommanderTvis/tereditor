@@ -17,6 +17,7 @@ using Tereditor.Host.Client;
 using Tereditor.Host.Protocol;
 using Tereditor.Host.Remote;
 using Tereditor.Plugins.Agent.Host;
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Omp;
@@ -421,9 +422,9 @@ internal static class OmpChecks
             AgentPaneChecks.Tab(app, "context");
             E2eWorkspace.Until(() => Find<Control>(panel, "OmpContextRow").Count >= 3);
             var rows = Find<Control>(panel, "OmpContextRow");
-            Require(rows.Any(row => row.Margin.Left == 16 && Equals(row.Tag, Path.Combine(workspace, "docs", "more.md"))) &&
-                rows.Any(row => row.Margin.Left == 32 && Find<TextBlock>(row, "OmpContextTokens").Single().Text == "cycle"), "imports are nested rows and the cycle is marked");
-            Require(rows.First(row => Equals(row.Tag, Path.Combine(workspace, "AGENTS.md"))) is var agents && Find<TextBlock>(agents, "OmpContextTokens").Single().Text!.EndsWith("tok", StringComparison.Ordinal),
+            Require(rows.Any(row => Find<Control>(row, "OmpContextConnector").Count == 1 && Equals(row.Tag, Path.Combine(workspace, "docs", "more.md"))) &&
+                rows.Any(row => Find<Control>(row, "OmpContextConnector").Count == 1 && row.GetLogicalDescendants().OfType<Grid>().Count(guide => guide.Width == 5) == 2 && Find<TextBlock>(row, "OmpContextTokens").Single().Text == "cycle"), "imports are nested rows and the cycle is marked");
+            Require(rows.First(row => Equals(row.Tag, Path.Combine(workspace, "AGENTS.md"))) is var agents && Find<Control>(agents, "OmpContextTokens").OfType<TokenAmount>().Single().Text.Contains("tok", StringComparison.Ordinal),
                 "a file shows its token estimate");
             // In the real pane only the path's text is the link. The fixture's temporary path fills the row, so a short label stands in.
             var source = Find<Button>(agents, "OmpContextSource").Single();
