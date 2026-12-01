@@ -354,3 +354,11 @@ node likely needs a proxy.
 ## 2026-12-01 — Menu labels: ellipsis, Copy relative path, Move to Trash
 
 Menu items that open a popup end with "…" (rule in AGENTS.md, User-facing text): tab and terminal Rename…, Open project…, Start work…, Close project…, Remove from tereditor…, About tereditor…, the three terminal Attach items, Claude's Turn on…/off… edits, Move to Trash…. Resume, Fork and Teleport launcher items lost theirs (the CLI's own picker, no app popup). Files, tab and change-row "Copy path" is now Copy relative path. The Files menu item "Delete file/folder" is Move to Trash… (the host only trashes, never deletes for good). Checked on Linux x64: build, format, `--about`, `--menu-layout`, `--dock-input`, `--files`, `--changes`, full suite in three shards, browser build. Not verified: macOS, Windows, Android, packaging; the macOS-only Files trash check did not run.
+
+## 2026-12-01 — Tab menu: move items shown only where they can act
+
+Tab menus hide Move up/down (and Move left/right) when the tab cannot move that way, instead of showing them disabled; a
+first, middle, last or lone tab shows only the moves that work. Visibility is read again each time the menu opens, and
+separators show only between two visible entries. Docking SPEC and `--dock-input` (first, middle, last, only; no doubled or
+edge separator) and the side-tab case in `LayoutE2E` cover it. Other disabled items left as they were (Split Above/Below,
+Left/Right at the side limit, Keep open off a non-preview tab). Not verified: macOS, the running app, a screenshot.
