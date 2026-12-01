@@ -31,7 +31,7 @@ internal static partial class TailscaleInterop
     [JSImport("startDownload", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task StartDownload(string manifest);
     [JSImport("downloaded", "tailscale")] internal static partial double Downloaded();
     [JSImport("cancelDownload", "tailscale")] internal static partial void CancelDownload();
-    [JSImport("start", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Start(string manifest, string hostname);
+    [JSImport("start", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Start(string manifest, string hostname, string controlURL);
     [JSImport("status", "tailscale")] internal static partial string Status();
     [JSImport("login", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Login();
     [JSImport("logout", "tailscale")][return: JSMarshalAs<JSType.Promise<JSType.Void>>] internal static partial Task Logout();
@@ -79,9 +79,29 @@ internal sealed class BrowserTailscaleNetwork : ITailscaleClientNetwork
     internal static BrowserTailscaleStore Store { get; } = new();
     internal static TailscaleWasmModule Module { get; } = new(Store);
 
-    internal Task StartAsync(CancellationToken cancellationToken) => Module.Manifest is { } manifest
-        ? TailscaleInterop.Call(() => TailscaleInterop.Start(BrowserTailscaleStore.Json(manifest), "tereditor-browser")).WaitAsync(cancellationToken)
-        : throw new IOException("Download Tailscale first.");
+    /// <summary>The local storage key of the control server choice (experimental, untested); absent means Tailscale's own.</summary>
+    internal const string ControlServerKey = TailscaleControlServer.FileName;
+
+    /// <summary>The saved control server; call on the dispatcher, where local storage is read.</summary>
+    internal static Uri? SavedControlServer() =>
+        TailscaleControlServer.TryParse(BrowserInterop.Load(ControlServerKey), out var server, out _) ? server : null;
+
+    /// <summary>Whether this tab's node has started; it keeps its control server until the page reloads.</summary>
+    internal bool Started { get; private set; }
+
+    /// <summary>The control server this tab's node was started with; sign-in pages are checked against it, never against the field.</summary>
+    internal Uri? ControlServer { get; private set; }
+
+    internal async Task StartAsync(Uri? controlServer, CancellationToken cancellationToken)
+    {
+        if (Module.Manifest is not { } manifest) throw new IOException("Download Tailscale first.");
+        await TailscaleInterop.Call(() => TailscaleInterop.Start(BrowserTailscaleStore.Json(manifest), "tereditor-browser", TailscaleControlServer.Text(controlServer))).WaitAsync(cancellationToken);
+        if (!Started) ControlServer = controlServer;
+        Started = true;
+    }
+
+    /// <summary>The sign-in page this node may open: the shared filter, checked against the server the node was started with.</summary>
+    internal Uri? LoginUrl(string? value) => TailscalePeers.LoginUrl(value, ControlServer);
 
     internal async Task<BrowserTailscaleStatus> StatusAsync(CancellationToken cancellationToken) =>
         JsonSerializer.Deserialize(await TailscaleInterop.CallSync(TailscaleInterop.Status).WaitAsync(cancellationToken), BrowserJson.CaseInsensitive.BrowserTailscaleStatus)

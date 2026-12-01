@@ -14,6 +14,7 @@ export function createStateStore(backend) {
     getState: key => values.get(key) ?? '',
     setState(key, value) { values.set(key, value); queue(() => backend.put(key, value)); },
     async wipe() { values.clear(); await queue(() => backend.clear()); },
+    get size() { return values.size; },
     flushed: () => pending,
   };
 }
@@ -125,11 +126,30 @@ export async function startDownload(json) {
   } finally { if (download === current) download = undefined; }
 }
 
+// The control server an identity belongs to is kept beside it. Without a control server nothing is written, so the
+// default path stays as it was; an identity is never reused with another server.
+export const controlMarker = 'tereditor-control-server';
+export async function claimIdentity(stateStore, controlURL) {
+  const stored = stateStore.getState(controlMarker);
+  if (stored !== controlURL && stateStore.size > 0) await stateStore.wipe();
+  if (controlURL && stored !== controlURL) stateStore.setState(controlMarker, controlURL);
+}
+// The node's options: controlURL only when a control server is chosen, so Tailscale's own server gets today's options.
+export function nodeOptions(stateStorage, hostname, controlURL) {
+  return controlURL ? { stateStorage, hostname, controlURL } : { stateStorage, hostname };
+}
+
 let node;
 let store;
 let starting;
-export function start(json, hostname) { return starting ??= startNode(parse(json), hostname).catch(error => { starting = undefined; throw error; }); }
-async function startNode(manifest, hostname) {
+let startedControl;
+export function start(json, hostname, controlURL = '') {
+  // A tab runs one node for its whole life: another control server needs a fresh page.
+  if (startedControl !== undefined && startedControl !== controlURL) return Promise.reject(new Error('Reload this page to use the new control server.'));
+  startedControl = controlURL;
+  return starting ??= startNode(parse(json), hostname, controlURL).catch(error => { starting = undefined; startedControl = undefined; throw error; });
+}
+async function startNode(manifest, hostname, controlURL) {
   // One tab owns the identity: two nodes with one key would replace each other on the tailnet.
   if (navigator.locks) {
     const held = await new Promise(resolve => navigator.locks.request(lockName, { ifAvailable: true }, lock => {
@@ -145,10 +165,11 @@ async function startNode(manifest, hostname) {
   }
   store = createStateStore(indexedDbBackend(indexedDB));
   await store.load();
+  await claimIdentity(store, controlURL);
   const go = new globalThis.Go();
   const { instance } = await WebAssembly.instantiate(bytes, go.importObject);
   go.run(instance).catch(error => console.error('Tailscale stopped:', error));
-  const created = globalThis.tereditorTailscale({ stateStorage: store, hostname });
+  const created = globalThis.tereditorTailscale(nodeOptions(store, hostname, controlURL));
   if (created instanceof Error) throw created;
   node = created;
   node.start();
@@ -159,6 +180,8 @@ export function login() { return running().login(); }
 export async function logout() {
   await running().logout();
   await store.wipe();
+  // The node keeps running against the same server, so whatever it stores next still belongs to it.
+  if (startedControl) store.setState(controlMarker, startedControl);
 }
 export function dial(address, timeout) { return running().dial(address, timeout); }
 export async function read(id) {

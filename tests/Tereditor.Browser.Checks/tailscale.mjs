@@ -30,6 +30,30 @@ await reloaded.wipe();
 assert.equal(persisted.size, 0, 'Sign-out wipes the persisted identity.');
 assert.equal(reloaded.getState('profile'), '', 'Sign-out wipes the in-memory identity.');
 
+// Control server (experimental, untested): an identity belongs to one control server and is never reused with another.
+const defaultStore = tailscale.createStateStore(backend);
+await defaultStore.load();
+defaultStore.setState('_machinekey', 'tailscale');
+await tailscale.claimIdentity(defaultStore, '');
+await defaultStore.flushed();
+assert.deepEqual([...persisted], [['_machinekey', 'tailscale']], "Tailscale's own server keeps its identity and writes no marker.");
+assert.deepEqual(tailscale.nodeOptions(defaultStore, 'tereditor-browser', ''), { stateStorage: defaultStore, hostname: 'tereditor-browser' },
+  "Without a control server the node gets exactly today's options.");
+await tailscale.claimIdentity(defaultStore, 'https://headscale.example.com');
+await defaultStore.flushed();
+assert.deepEqual([...persisted], [[tailscale.controlMarker, 'https://headscale.example.com']], 'A new control server starts from a wiped identity.');
+assert.deepEqual(tailscale.nodeOptions(defaultStore, 'tereditor-browser', 'https://headscale.example.com'),
+  { stateStorage: defaultStore, hostname: 'tereditor-browser', controlURL: 'https://headscale.example.com' }, 'The chosen control server reaches the node.');
+defaultStore.setState('_machinekey', 'headscale');
+await tailscale.claimIdentity(defaultStore, 'https://headscale.example.com');
+assert.equal(defaultStore.getState('_machinekey'), 'headscale', 'The same control server keeps its identity.');
+await tailscale.claimIdentity(defaultStore, 'https://other.example.com');
+assert.equal(defaultStore.getState('_machinekey'), '', 'Another control server never reuses the identity.');
+await tailscale.claimIdentity(defaultStore, '');
+await defaultStore.flushed();
+assert.equal(defaultStore.size, 0, "Going back to Tailscale's own server wipes the Headscale identity.");
+assert.equal(persisted.size, 0, 'The wipe reaches IndexedDB.');
+
 // Download: a fake same-origin fetch and Cache Storage.
 const manifest = { build: '1.104.1-abc', cacheName: 'tereditor-tailscale-1.104.1-abc', module: 'tailscale/m.wasm', exec: 'tailscale/wasm_exec.js', size: 6 };
 function fakeCaches() {
@@ -76,4 +100,4 @@ assert.equal(await tailscale.isCachedIn(caches, manifest), false, 'A truncated d
 await assert.rejects(tailscale.downloadInto({ fetch: fakeFetch([], { status: 404 }), caches, manifest, onProgress: () => {} }), /404/);
 
 assert.deepEqual(tailscale.fromBase64(tailscale.toBase64(new Uint8Array([0, 255, 128, 7]))), new Uint8Array([0, 255, 128, 7]), 'Stream bytes survive the base64 bridge.');
-console.log('PASS tailscale.js: IndexedDB state persistence and wipe, lazy download, progress, cancel, truncation and cache versioning');
+console.log('PASS tailscale.js: IndexedDB state persistence and wipe, one identity per control server, lazy download, progress, cancel, truncation and cache versioning');

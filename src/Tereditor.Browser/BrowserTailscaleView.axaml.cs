@@ -28,6 +28,7 @@ internal sealed partial class BrowserTailscaleView : UserControl
     private readonly Button logout;
     private readonly Button retry;
     private readonly ContentControl picker;
+    private readonly ContentControl controlServer;
     private CancellationTokenSource? lifetime;
     private bool signingIn;
     private bool mountedPicker;
@@ -51,6 +52,8 @@ internal sealed partial class BrowserTailscaleView : UserControl
         logout = this.FindControl<Button>("TailscaleLogout")!;
         retry = this.FindControl<Button>("TailscaleRetry")!;
         picker = this.FindControl<ContentControl>("TailscalePicker")!;
+        controlServer = this.FindControl<ContentControl>("TailscaleControlServer")!;
+        controlServer.Content = new TailscaleControlServerView(BrowserTailscaleNetwork.SavedControlServer(), ApplyControlServerAsync);
         download.Click += (_, _) => _ = module.DownloadAsync();
         cancelDownload.Click += (_, _) => module.Cancel();
         login.Click += (_, _) => _ = LoginAsync();
@@ -115,7 +118,7 @@ internal sealed partial class BrowserTailscaleView : UserControl
         try
         {
             await RestorePairingAsync();
-            await network.StartAsync(token);
+            await network.StartAsync(BrowserTailscaleNetwork.SavedControlServer(), token);
             await WatchAsync(token);
         }
         catch (OperationCanceledException) { }
@@ -138,11 +141,14 @@ internal sealed partial class BrowserTailscaleView : UserControl
             if (!busy)
             {
                 login.IsVisible = !current.Online && current.State is "NeedsLogin" or "NoState" or "Stopped";
+                if (!signingIn) login.Content = SignInText();
                 logout.IsVisible = current.State is not ("NeedsLogin" or "NoState");
                 Show(current.Online ? "" : current.Error is { Length: > 0 } failure ? "Tailscale could not start: " + failure : current.State switch
                 {
                     "NeedsMachineAuth" => "Your tailnet administrator must approve this device before it can connect.",
-                    "NeedsLogin" => signingIn ? "Finish signing in in the Tailscale tab, then return here." : "",
+                    "NeedsLogin" => !signingIn ? "" : Refused(current.AuthUrl) ? RefusedText() : network.ControlServer is null
+                        ? "Finish signing in in the Tailscale tab, then return here."
+                        : "Finish signing in in the new tab, then return here. Your server's administrator may need to approve this device.",
                     _ => "Connecting to Tailscale…"
                 });
                 if (current.Online && !mountedPicker)
@@ -158,7 +164,7 @@ internal sealed partial class BrowserTailscaleView : UserControl
                     picker.Content = null;
                     mountedPicker = false;
                 }
-                if (signingIn && !current.Online && TailscalePeers.LoginUrl(current.AuthUrl) is { } url && openedUrl != url.AbsoluteUri) Open(url);
+                if (signingIn && !current.Online && network.LoginUrl(current.AuthUrl) is { } url && openedUrl != url.AbsoluteUri) Open(url);
             }
             await Task.Delay(TimeSpan.FromSeconds(1), token);
         }
@@ -174,14 +180,14 @@ internal sealed partial class BrowserTailscaleView : UserControl
     {
         if (busy || lifetime is not { } current) return;
         // A sign-in page already known opens straight from the click, so pop-up blockers see the gesture.
-        if (TailscalePeers.LoginUrl(authUrl) is { } known) { Open(known); return; }
+        if (network.LoginUrl(authUrl) is { } known) { Open(known); return; }
         busy = true;
         login.IsEnabled = false;
         try
         {
             signingIn = true;
             await network.LoginAsync(current.Token);
-            Show("Preparing sign-in. Tailscale opens in a new tab when it is ready.");
+            Show(network.ControlServer is null ? "Preparing sign-in. Tailscale opens in a new tab when it is ready." : "Preparing sign-in. Your control server opens in a new tab when it is ready.");
         }
         catch (Exception error) when (Expected(error)) { if (!current.IsCancellationRequested) Show(error.Message); }
         finally { busy = false; login.IsEnabled = true; }
@@ -210,12 +216,60 @@ internal sealed partial class BrowserTailscaleView : UserControl
             signingIn = false;
             openedUrl = null;
             authUrl = null;
-            login.Content = "Sign in to Tailscale";
+            login.Content = SignInText();
             Show("");
         }
         catch (Exception error) when (Expected(error)) { if (!current.IsCancellationRequested) Show(error.Message); }
         finally { busy = false; logout.IsEnabled = true; }
     }
+
+    /// <summary>
+    /// A new control server means a new device. A node that already runs in this tab signs out (which wipes its identity)
+    /// and the page must reload, since a tab runs one node for its life; otherwise the node starts against the new server.
+    /// The pairing is forgotten either way, and the identity marker makes sure nothing is reused.
+    /// </summary>
+    private async Task<string?> ApplyControlServerAsync(Uri? server)
+    {
+        if (busy) return "Wait for the current step to finish, then try again.";
+        if (TailscaleControlServer.Text(BrowserTailscaleNetwork.SavedControlServer()) == TailscaleControlServer.Text(server)) return null;
+        busy = true;
+        try
+        {
+            lifetime?.Cancel();
+            picker.Content = null;
+            mountedPicker = false;
+            if (network.Started)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+                // Best effort: an unreachable old server must not block the change; the identity is wiped on the next start anyway.
+                try { await network.LogoutAsync(timeout.Token); }
+                catch (Exception error) when (Expected(error)) { }
+            }
+            await ForgetPairingAsync();
+            BrowserInterop.Save(BrowserTailscaleNetwork.ControlServerKey, TailscaleControlServer.Text(server));
+            SignedOut?.Invoke();
+            signingIn = false;
+            openedUrl = null;
+            authUrl = null;
+            return null;
+        }
+        catch (Exception error) when (Expected(error)) { return "Could not change the control server: " + error.Message; }
+        finally
+        {
+            busy = false;
+            if (network.Started) { login.IsVisible = logout.IsVisible = false; Show("Reload this page to use the new control server."); }
+            else Restart();
+        }
+    }
+
+    private string SignInText() => network.ControlServer is null ? "Sign in to Tailscale" : "Sign in to your control server";
+
+    /// <summary>A sign-in page was offered but is not one this node may open.</summary>
+    private bool Refused(string? url) => !string.IsNullOrEmpty(url) && network.LoginUrl(url) is null;
+
+    private string RefusedText() => network.ControlServer is null
+        ? "Tailscale offered a sign-in page outside tailscale.com, so tereditor did not open it."
+        : "Your control server offered a sign-in page on another address, so tereditor did not open it. Enter the address the server itself uses.";
 
     /// <summary>Forgets this browser's tereditor pairing secret (memory file system and localStorage).</summary>
     internal static async Task ForgetPairingAsync()
