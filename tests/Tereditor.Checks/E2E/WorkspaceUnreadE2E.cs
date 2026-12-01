@@ -52,7 +52,7 @@ internal static class WorkspaceUnreadE2E
         Require(entries[0].Name == "WorkspaceCopyPath" && entries[0].Header is "Copy absolute path" && entries[1].Name == "WorkspaceCopyLink" && entries[2].Name == "WorkspaceOpenIn",
             "The workspace menu opens with Copy absolute path, Copy link, then Open in.");
         var removal = entries.SingleOrDefault(item => item.Name == "WorkspaceRemove");
-        Require(removal is null || removal.Header is "Remove worktree…" or "Remove from tereditor", "Removal is not the workspace menu's last item.");
+        Require(removal is null || removal.Header is "Remove worktree…" or "Remove from tereditor…", "Removal is not the workspace menu's last item.");
         Require(entries.Where(item => item.Icon is not null).Select(item => item.Name).Order()
             .SequenceEqual(new[] { "WorkspaceCopyPath", "WorkspaceRemove" }.Where(name => entries.Any(item => item.Name == name)).Order()),
             "Only Copy absolute path and Remove worktree carry icons in the workspace menu.");

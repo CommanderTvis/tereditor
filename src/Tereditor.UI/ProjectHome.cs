@@ -227,7 +227,7 @@ public sealed partial class WorkbenchWindow
         var create = Ui.IconMenu("Create project…", CreateProject, ActionIcon.NewFolder);
         create.Name = "CreateProjectMenu";
         menu.Items.Add(create);
-        menu.Items.Add(Ui.IconMenu("Open project", () => _ = PickProjectAsync(), ActionIcon.OpenFolder));
+        menu.Items.Add(Ui.IconMenu("Open project…", () => _ = PickProjectAsync(), ActionIcon.OpenFolder));
         menu.Items.Add(Ui.Menu(remote ? "Enter host path…" : "Enter path…", () => _ = EnterHostPathAsync(null)));
         var clone = Ui.IconMenu("Clone repository…", CloneProject, ActionIcon.Clone);
         clone.Name = "CloneProjectMenu";
@@ -277,12 +277,12 @@ public sealed partial class WorkbenchWindow
     private ContextMenu ProjectActions(string project)
     {
         var menu = new ContextMenu { Name = "ProjectActions" };
-        var create = Ui.IconMenu("Start work", () => _ = CreateWorkspaceForAsync(project), ActionIcon.Add);
+        var create = Ui.IconMenu("Start work…", () => _ = CreateWorkspaceForAsync(project), ActionIcon.Add);
         create.Name = "ProjectMenuCreateWorkspace";
         // Copying neither selects the project nor activates a workspace.
         var copy = Ui.IconMenu("Copy absolute path", () => _ = CopyTextAsync(project), ActionIcon.CopyAbsolutePath);
         copy.Name = "ProjectMenuCopyPath";
-        var close = Ui.IconMenu("Close project", () => _ = CloseProjectAsync(project), ActionIcon.Close);
+        var close = Ui.IconMenu("Close project…", () => _ = CloseProjectAsync(project), ActionIcon.Close);
         close.Name = "ProjectMenuClose";
         var existing = Ui.IconMenu("Open existing worktree…", () => _ = OpenExistingWorktreeAsync(project), ActionIcon.OpenWorktree);
         existing.Name = "ProjectMenuOpenExisting";
@@ -657,7 +657,7 @@ public sealed partial class WorkbenchWindow
             menu.Items.Add(rename);
         }
         menu.Items.Add(new Separator());
-        var remove = Ui.IconMenu(worktree.Kind == WorkspaceKinds.External ? "Remove from tereditor" : RemoveWorktreeHeader, () => _ = RemoveWorkspaceAsync(worktree),
+        var remove = Ui.IconMenu(worktree.Kind == WorkspaceKinds.External ? "Remove from tereditor…" : RemoveWorktreeHeader, () => _ = RemoveWorkspaceAsync(worktree),
             ActionIcon.Delete, !WorktreeLocked(worktree.Path));
         remove.Name = "WorkspaceRemove";
         menu.Items.Add(remove);

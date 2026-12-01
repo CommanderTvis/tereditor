@@ -30,6 +30,7 @@ C# solution (`Tereditor.slnx`): Avalonia workbench over a transport-independent 
 
 - Anything a user reads in the app (toasts, labels, errors, settings text, README and docs prose) uses simple grammar: short sentences, plain words, active voice.
 - Use American English (AmE) spelling everywhere: color, behavior, favorite, center, gray, canceled, customize, organization. Code identifiers, settings keys and wire fields keep whatever they already are.
+- Menu items (context menus, plugin-contributed items included) end with an ellipsis (`…`, one character) when their action opens a popup before it can finish: a dialog, prompt, confirmation, modal or floating card asking for input, or a system file or folder picker. Judge by what the handler does. No ellipsis when the action finishes at once, opens a document, pane or window, opens a web link, renames inline, opens a submenu, or shows a popup only sometimes. The same command keeps the same label in every menu.
 - Use em dashes and semicolons sparingly. Prefer a full stop or a colon. Do not join a notification title and its message with a dash.
 
 ## Build, format, check

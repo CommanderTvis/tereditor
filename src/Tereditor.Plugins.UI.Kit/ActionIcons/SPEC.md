@@ -27,14 +27,14 @@ show its own variant of "Delete".
 - Plugin identity glyphs (the Claude mark on "Mention ... in Claude Code", agent launcher marks) say who
   acts, not what happens; they come from the plugin (`PluginIcons`) and are outside this registry.
 - Every continue action of every agent uses Continue and every resume action uses Resume. "Resume as a new session",
-  "Teleport a session here…" and "Fork a session…" show no icon. omp has no launcher menu with such entries.
+  "Teleport a session here" and "Fork a session" show no icon. omp has no launcher menu with such entries.
 - A state mark such as the checked theme uses Check.
 
 ## Table
 
 | Meaning | Icon | Used by |
 | --- | --- | --- |
-| Delete | `trash` | Files tree: Delete file, Delete folder; workspace menu: Remove worktree… |
+| Delete | `trash` | Files tree: Delete file…, Delete folder…; workspace menu: Remove worktree… |
 | NewFile | `fileAdd` | Files tree: New file |
 | NewFolder | `folderAdd` | Files tree: New folder; add-project menu: Create project… |
 | CopyPath | `route` (Remix route-line, the way from the project root) | Files tree: Copy path |
@@ -45,7 +45,7 @@ show its own variant of "Delete".
 | Branch | `gitBranch` | Worktree workspaces in the switcher |
 | Check | `check` | Selected theme in Settings |
 | Continue | `play` | Agent launcher menus: Continue the last conversation (Claude Code), Continue the last session (Codex) |
-| Resume | `history` | Agent launcher menus: Resume a session… (Claude Code, Codex) |
+| Resume | `history` | Agent launcher menus: Resume a session (Claude Code, Codex) |
 | EnterPath | `inputCursor` | Rename items in the project, workspace and Files menus (the Add-project menu's Enter path… has no icon) |
 | Clone | `gitFork` | Add-project menu: Clone repository… |
 | CopyAbsolutePath | `mapPin` (Remix map-pin-line, a fixed location) | Files tree: Copy absolute path; project and workspace menus: Copy absolute path |

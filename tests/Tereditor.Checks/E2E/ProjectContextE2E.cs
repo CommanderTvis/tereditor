@@ -71,9 +71,9 @@ internal static class ProjectContextE2E
         var menuOrigin = Menu(fixture).TranslatePoint(default, app.Window)!.Value;
         Require(Math.Abs(menuOrigin.X - pointer.X) < 8 && Math.Abs(menuOrigin.Y - pointer.Y) < 8, $"The project menu opens at the pointer ({menuOrigin} vs {pointer}).");
         var parts = Menu(fixture).Items.Cast<object>().ToArray();
-        Require(parts.Length == 7 && parts[0] is MenuItem { Header: "Copy absolute path", Icon: not null } && parts[1] is MenuItem { Header: "Start work", Icon: not null } &&
+        Require(parts.Length == 7 && parts[0] is MenuItem { Header: "Copy absolute path", Icon: not null } && parts[1] is MenuItem { Header: "Start work…", Icon: not null } &&
             parts[2] is MenuItem { Header: "Open existing worktree…", Icon: not null } && parts[3] is MenuItem { Header: "Pin", Icon: not null } && parts[4] is Separator &&
-            parts[5] is MenuItem { Header: "Rename…", Icon: null } && parts[6] is MenuItem { Header: "Close project", Icon: not null },
+            parts[5] is MenuItem { Header: "Rename…", Icon: null } && parts[6] is MenuItem { Header: "Close project…", Icon: not null },
             "Project actions stay compact: Copy absolute path, Start work, Open existing worktree, Pin, separator, Rename, Close project.");
         MenuIconAudit.Audit("project row menu", Menu(fixture));
         Press(Entry(fixture, "ProjectMenuCopyPath"), Avalonia.Input.Key.Down);
@@ -112,7 +112,7 @@ internal static class ProjectContextE2E
         Until(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any() && Name(fixture).IsFocused);
 
         var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
-        AddProject(app, "Open project", second);
+        AddProject(app, "Open project…", second);
         Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == second && HasWelcome(app) && WelcomeTitle(app) == "second-project");
 
         void CloseChoice(string project)
@@ -191,7 +191,7 @@ internal static class ProjectContextE2E
 
         // tereditor regression: a project whose folder was deleted leaves the rail on the next re-sync (window activation), unasked.
         var deleted = IsolatedGit.Repository(Path.Combine(directory, "deleted-project"));
-        AddProject(app, "Open project", deleted);
+        AddProject(app, "Open project…", deleted);
         Until(() => app.Window.ProjectRoot == deleted && Listed(app, deleted));
         Directory.Delete(deleted, recursive: true);
         app.Window.Activate();

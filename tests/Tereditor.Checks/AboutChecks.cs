@@ -100,7 +100,7 @@ internal static class AboutChecks
         var settings = 0;
         var menu = ApplicationMenu.AppMenu(() => { }, () => settings++);
         var headers = menu.Items.OfType<NativeMenuItem>().Where(item => item is not NativeMenuItemSeparator).Select(item => item.Header ?? "").ToList();
-        Require(headers.SequenceEqual(["About tereditor", "Settings…"]) && menu.Items[1] is NativeMenuItemSeparator, "The application menu must hold About tereditor, then Settings.");
+        Require(headers.SequenceEqual(["About tereditor…", "Settings…"]) && menu.Items[1] is NativeMenuItemSeparator, "The application menu must hold About tereditor, then Settings.");
         var preferences = menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Settings…");
         Require(preferences.Gesture is { } chord && chord.Equals(WindowShortcuts.Settings.Gesture), "Settings shows the window's Settings chord.");
         var gear = ApplicationMenu.Gear(16, 2);

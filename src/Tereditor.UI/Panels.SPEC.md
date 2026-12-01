@@ -52,8 +52,8 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 - The whole row is one rounded highlight: hover highlights it, and the selected project at Project Home stays
   highlighted.
 - Right-click opens the project context menu at the row without selecting or navigating; with the name
-  focused, the Context Menu key or Shift+F10 opens the same menu. The menu is Copy absolute path, Start work, Open existing worktree…, separator,
-  Rename…, Close project; Open existing worktree… and Rename… are plain text, the others carry icons. Rename (ThinkRail #764) opens the name dialog on the shown name and
+  focused, the Context Menu key or Shift+F10 opens the same menu. The menu is Copy absolute path, Start work…, Open existing worktree…, Pin, separator,
+  Rename…, Close project…; Open existing worktree… and Rename… are plain text, the others carry icons. Rename (ThinkRail #764) opens the name dialog on the shown name and
   sends `HostStateChange.RenameProject`; every window follows the broadcast, restyling the row's text in place.
   Upstream renames inline in the row; tereditor uses its name dialog, which also refuses leading or trailing spaces. Create is exactly the `+` flow (opening the project's home first if
   needed).
@@ -183,7 +183,7 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   failed set (tab) plus the host's agent records and tab titles (name). A chat tab (Claude Code, Pi, ACP) wears the same spinner while a turn runs and a warning dot while it waits for the user, from the host's chat activity push, with its chat view closed too (Chat SPEC "Tab activity"). A failed mark clears when the agent reports
   another result for that tab, when the agent record goes (closed or reset terminal), and when the workspace is read
   (seen in a focused window, or Mark as read).
-- A terminal tab's context menu (the Projects tab list, including terminals of other workspaces, and the tab strip) lists Close (with its icon) first, then Rename,
+- A terminal tab's context menu (the Projects tab list, including terminals of other workspaces, and the tab strip) lists Close (with its icon) first, then Rename…,
   then the items enabled plugins contribute (Plugin API W26). An agent terminal whose host record has a session
   id offers Copy session ID (Claude Code and Codex): it copies the bare id with the window clipboard and shows a
   "Copied session ID" toast. It is hidden, not disabled, while no id is known. The items come from the host's published
@@ -299,8 +299,8 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
   pane, expands the file's parents (a compact chain's row opens as one) and selects the file's node. It works on any host
   because the tree is host-driven.
 - Each row has its own context menu, with no icon on any row (plugin-contributed actions and the language-service entry included), so every label starts at the same edge: New file…, New folder…, separator, Reveal in Finder (Show in Explorer
-  on Windows, Show in file manager elsewhere; omitted for a remote host), Copy path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Delete file / Delete
-  folder. New creates inside a folder row and beside a file row (a compact chain's row stands for its
+  on Windows, Show in file manager elsewhere; omitted for a remote host), Copy path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Delete file… / Delete
+  folder…. New creates inside a folder row and beside a file row (a compact chain's row stands for its
   deepest folder); a typed `a/b.md` is a path. Rename selects the stem, so typing keeps the extension.
   One name dialog (`Dialogs.PathName`) takes the name: a name already listed in the destination shows an
   inline collision as it is typed and cannot be confirmed; the dialog stays open while the host acts and

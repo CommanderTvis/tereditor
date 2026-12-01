@@ -58,7 +58,7 @@ internal static class ShellChecks
 
         var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
         WorkspaceFixture.Git(second, "branch", "only-in-second");
-        WorkspaceFixture.AddProject(app, "Open project", second);
+        WorkspaceFixture.AddProject(app, "Open project…", second);
         Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == second && app.Window.WorkspaceMounted);
         WorkspaceFixture.GoProjectHome(app, first);
         Until(() => app.Window.ProjectRoot == first);

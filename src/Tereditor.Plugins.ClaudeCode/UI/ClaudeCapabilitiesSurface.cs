@@ -284,7 +284,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
     internal IReadOnlyList<ClaudeCapabilityAction> Actions(ClaudeCapability item)
     {
         var actions = new List<ClaudeCapabilityAction>();
-        if (ToggleFor(item) is { } toggle) actions.Add(new("ClaudeCapabilityToggle", item.Enabled ? "Turn off" : "Turn on", () => pane.Review(toggle)));
+        if (ToggleFor(item) is { } toggle) actions.Add(new("ClaudeCapabilityToggle", item.Enabled ? "Turn off…" : "Turn on…", () => pane.Review(toggle)));
         var writable = WritableScope(item);
         if (item.Kind == ClaudeCapabilityKind.Marketplace && writable is { } ownScope)
         {

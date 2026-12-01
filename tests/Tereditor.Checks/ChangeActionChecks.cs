@@ -155,7 +155,7 @@ internal static class ChangeActionChecks
         using var app = WorkspaceFixture.OpenFixtureProject(directory);
         var project = app.Window.ProjectRoot;
         var missing = Path.Combine(directory, "no-such-folder");
-        WorkspaceFixture.AddProject(app, "Open project", missing);
+        WorkspaceFixture.AddProject(app, "Open project…", missing);
         var notice = WorkspaceFixture.Dialog(app, "NoticeDialog");
         Require(Part<TextBlock>(notice, "DialogHeading").Text == "Couldn't open project" && Part<TextBlock>(notice, "DialogExplanation").Text is { Length: > 0 } &&
             notice.GetLogicalDescendants().OfType<Button>().Select(button => button.Name).SequenceEqual(["NoticeDismiss"]),

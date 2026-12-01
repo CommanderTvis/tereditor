@@ -43,7 +43,7 @@ public static class ApplicationMenu
     /// </summary>
     public static NativeMenu AppMenu(Action about, Action settings) =>
     [
-        Item("About " + AboutInfo.Name, Key.None, KeyModifiers.None, about),
+        Item("About " + AboutInfo.Name + "…", Key.None, KeyModifiers.None, about),
         new NativeMenuItemSeparator(),
         Follow(WithIcon(Item("Settings…", WindowShortcuts.Settings.Gesture, settings), SettingsIcon), WindowShortcuts.Settings, null),
     ];

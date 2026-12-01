@@ -29,7 +29,7 @@ internal static class SpecsPanelE2E
         var open = app.Find<Button>("WelcomeCta");
         app.Click(open);
         Until(() => open.ContextMenu!.IsOpen);
-        app.Click(open.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Open project")), freshGesture: false);
+        app.Click(open.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Open project…")), freshGesture: false);
         Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == bare && HasWelcome(app));
         Until(() => Buttons(app).Any(button => button.Name == "WelcomeCta" && button.IsEffectivelyVisible));
         Button[] Actions() => Buttons(app).Where(button => button.Name == "WelcomeAction").ToArray();

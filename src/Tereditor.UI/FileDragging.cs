@@ -175,11 +175,11 @@ public sealed partial class WorkbenchWindow
             attach.Margin = new Thickness(8, 2);
             // Only a running Claude Code or Codex session that this client holds takes attachments.
             void Refresh() => attach.IsVisible = Ready() && Receiver() is not null;
-            var upload = Ui.Menu(OperatingSystem.IsAndroid() ? "Upload file from phone" : "Upload file from this device", () => _ = AttachPickedAsync());
+            var upload = Ui.Menu(OperatingSystem.IsAndroid() ? "Upload file from phone…" : "Upload file from this device…", () => _ = AttachPickedAsync());
             upload.Name = "TerminalAttachUpload";
-            hostPath = Ui.Menu("Choose path from host", () => _ = AttachPathAsync(workspace => ChooseHostPathAsync(workspace)));
+            hostPath = Ui.Menu("Choose path from host…", () => _ = AttachPathAsync(workspace => ChooseHostPathAsync(workspace)));
             hostPath.Name = "TerminalAttachHostPath";
-            var workspaceFile = Ui.Menu("Choose file from workspace", () => _ = AttachPathAsync(async workspace =>
+            var workspaceFile = Ui.Menu("Choose file from workspace…", () => _ = AttachPathAsync(async workspace =>
                 await (PickWorkspaceFile ?? ChooseWorkspaceFileAsync)() is { Length: > 0 } relative ? Path.Combine(workspace, relative) : null));
             workspaceFile.Name = "TerminalAttachWorkspace";
             menu = new ContextMenu { Name = "TerminalAttachMenu", Placement = PlacementMode.BottomEdgeAlignedLeft, PlacementTarget = attach, Items = { upload, hostPath, workspaceFile } };

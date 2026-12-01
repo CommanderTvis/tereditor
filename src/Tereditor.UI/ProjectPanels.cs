@@ -210,7 +210,7 @@ public sealed partial class WorkbenchWindow
         Add("Rename…", "FileNodeRename", () => _ = RenamePathAsync(at, file));
         Add("Move…", "FileNodeMove", () => _ = TransferPathAsync(at, file, false));
         Add("Copy…", "FileNodeCopy", () => _ = TransferPathAsync(at, file, true));
-        Add(file.IsDirectory ? "Delete folder" : "Delete file", "FileNodeDelete", () => _ = TrashPathAsync(at, file), ActionIcon.Delete);
+        Add(file.IsDirectory ? "Delete folder…" : "Delete file…", "FileNodeDelete", () => _ = TrashPathAsync(at, file), ActionIcon.Delete);
         ProjectFileActions(menu, file);
         var offered = FileActionItems(new(workspaceRoot, file.Path, file.IsDirectory));
         if (offered.Count > 0)

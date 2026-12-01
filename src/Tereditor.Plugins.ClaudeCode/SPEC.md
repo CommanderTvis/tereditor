@@ -465,7 +465,7 @@ that declares it, through the same viewer as other capability files. A disabled 
 Plugin files are readable through the pane but never written from it.
 
 A skill row's source link opens its `SKILL.md` (the skill itself is a folder; opening the folder as a file failed with
-"Could not find file"). Its menu, after "Turn off", has "Open SKILL.md" and "Open <file>" for the folder's first ten
+"Could not find file"). Its menu, after "Turn off…", has "Open SKILL.md" and "Open <file>" for the folder's first ten
 other files (`ClaudeSkillFile.Files`: relative paths, links left out, at most 200 and four folders down; the host lets
 the pane open them), the move entries below, the file manager entry and "Delete skill…". A subagent row of the user or
 the project has the file manager entry and "Delete subagent…". The file manager entry is named as the platform names it
@@ -485,7 +485,7 @@ nothing outside the skill is touched. `ClaudeContextChecks.EntryFiles` and `Clau
 with fixture folders.
 
 A skill row's menu offers "Move to project…" on a user skill (only when a project is open) and "Move to user…" on a
-project skill, after "Turn off". Skills here are folders in `~/.claude/skills` or `<project>/.claude/skills`; skills
+project skill, after "Turn off…". Skills here are folders in `~/.claude/skills` or `<project>/.claude/skills`; skills
 from plugins or managed settings are not listed as folders and cannot be moved. The pane asks the host (`skillMovePlan`)
 for the two full paths and a refusal reason, shows both in a confirmation, and on "Move it" calls `skillMove`; then it
 reads the configuration again, so the row shows its new scope chip. The host does all file work and never overwrites:
@@ -835,7 +835,7 @@ A pick in the question panel repaints in place: the option marks (fixed-size, sa
 
 ### Past conversations
 
-The flyout lists the host's sessions newest first under Today, Yesterday, Previous 7 days and Older (local calendar days), one fixed-height line each: the title ellipsized, small markers (`this chat`, `open in another tab`, and `chat` when a tereditor chat started the session), and a quiet right-aligned time (`5m ago`, `3h ago`, `Yesterday`, `3d ago`, then `Sep 25` or `Sep 25, 2025`) with the full local date and time in the tooltip. It is bounded like the command menu and virtualized. One session has one child: `ChatSessionInfo.ChatId` names the chat of the workspace that runs a session, choosing such a session focuses that tab, choosing this chat's own does nothing, and `chatOpen` refuses a resume of a session another chat of the workspace runs (`That conversation is already open in another tab (chat <id>).`). `ChatSessionInfo.StartedIn` is `chat` when the host has a chat record for the session; it cannot say where any other session began, so a terminal session carries no label. The host derives each title from the session's first real prompt as one line: whitespace collapses, `<command-name>` wrappers read as the command with its arguments, `<local-command-…>` output and the local-command caveat are skipped, and 120 characters at most. The launcher's Resume a session… (`--resume`, with or without `--fork-session`) opens this same list (`ChatView.BuildSessionList`, search box, buckets, rows) anchored on the launcher control instead of a plain menu.
+The flyout lists the host's sessions newest first under Today, Yesterday, Previous 7 days and Older (local calendar days), one fixed-height line each: the title ellipsized, small markers (`this chat`, `open in another tab`, and `chat` when a tereditor chat started the session), and a quiet right-aligned time (`5m ago`, `3h ago`, `Yesterday`, `3d ago`, then `Sep 25` or `Sep 25, 2025`) with the full local date and time in the tooltip. It is bounded like the command menu and virtualized. One session has one child: `ChatSessionInfo.ChatId` names the chat of the workspace that runs a session, choosing such a session focuses that tab, choosing this chat's own does nothing, and `chatOpen` refuses a resume of a session another chat of the workspace runs (`That conversation is already open in another tab (chat <id>).`). `ChatSessionInfo.StartedIn` is `chat` when the host has a chat record for the session; it cannot say where any other session began, so a terminal session carries no label. The host derives each title from the session's first real prompt as one line: whitespace collapses, `<command-name>` wrappers read as the command with its arguments, `<local-command-…>` output and the local-command caveat are skipped, and 120 characters at most. The launcher's Resume a session (`--resume`, with or without `--fork-session`) opens this same list (`ChatView.BuildSessionList`, search box, buckets, rows) anchored on the launcher control instead of a plain menu.
 
 ### Hover and focus in the drawn list
 

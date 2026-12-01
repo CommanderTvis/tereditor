@@ -214,6 +214,8 @@ internal static class FileDropChecks
             Require(menu.Name == "TerminalAttachMenu" && menu.Items.OfType<MenuItem>().Select(item => item.Name).SequenceEqual(["TerminalAttachUpload", "TerminalAttachHostPath", "TerminalAttachWorkspace"]),
                 "The Attach menu offers exactly upload, host path and workspace file.");
             MenuItem Item(string name) => menu.Items.OfType<MenuItem>().Single(item => item.Name == name);
+            Require(menu.Items.OfType<MenuItem>().All(item => item.Header is string label && label.EndsWith('…')),
+                "Every Attach item opens a picker or a browser, so each label ends with an ellipsis.");
             Item("TerminalAttachUpload").RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Until(() => attached.Count == 1);
             Require(picks == 1 && attached[0] != source && File.ReadAllBytes(attached[0]).SequenceEqual(bytes) && backend.Writes.Count == 0,

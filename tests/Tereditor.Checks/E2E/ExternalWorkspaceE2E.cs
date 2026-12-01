@@ -29,7 +29,7 @@ internal static class ExternalWorkspaceE2E
         var listed = new System.Collections.Concurrent.ConcurrentQueue<(string Project, bool Recorded)>();
         app.Host.Listing = project => listed.Enqueue((project, !state!.Holding));
         state!.Hold();
-        AddProject(app, "Open project", second);
+        AddProject(app, "Open project…", second);
         // The Git read starts with the listing, so the branch shows only after the window had its chance to ask.
         Until(() => app.Window.ProjectRoot == second && app.Window.WorkspaceMounted && app.Find<TextBlock>("BranchLabel").Text == "main");
         Settle();
@@ -105,7 +105,7 @@ internal static class ExternalWorkspaceE2E
 
         var menu = OpenWorkspaceMenu(app, outside);
         Require(MenuEntry(menu, "WorkspaceReveal") is { IsVisible: true } && MenuEntry(menu, "WorkspaceRename") is null &&
-            Equals(MenuEntry(menu, "WorkspaceRemove")!.Header, "Remove from tereditor"), "An external row can be revealed and removed from tereditor, never renamed.");
+            Equals(MenuEntry(menu, "WorkspaceRemove")!.Header, "Remove from tereditor…"), "An external row can be revealed and removed from tereditor, never renamed.");
         Choose(app, menu, "WorkspaceRemove");
         var confirm = Dialog(app);
         Require(confirm.Title == "Remove outside from tereditor?" && Text(confirm).Contains("stay untouched", StringComparison.Ordinal),
@@ -126,7 +126,7 @@ internal static class ExternalWorkspaceE2E
         var first = app.Root;
         var workspace = CreateWorkspaceViaDialog(app);
         var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
-        AddProject(app, "Open project", second);
+        AddProject(app, "Open project…", second);
         Until(() => app.Window.WorkspaceMounted && app.Window.ProjectRoot == second);
         Until(() => app.State!.Current.WorkspacesOf(second).Any());
         Require(ItemText(app, workspace, "WorkspaceBranch") == Path.GetFileName(workspace) && ItemText(app, first, "WorkspaceName") == "Default" &&

@@ -707,14 +707,14 @@ public sealed partial class DockSurface
         if (tab.Kind == "terminal" && RenameTerminal is not null)
         {
             var workspace = Session.State.ActiveWorkspace;
-            var rename = Ui.Menu("Rename", () => RenameTerminal(workspace, Current()));
+            var rename = Ui.Menu("Rename…", () => RenameTerminal(workspace, Current()));
             rename.Name = "TerminalRename";
             menu.Items.Add(rename);
         }
         if (tab.Kind == "plugin" && RenameDocument is not null && CanRenameDocument?.Invoke(tab) == true)
         {
             var workspace = Session.State.ActiveWorkspace;
-            var rename = Ui.Menu("Rename", () => RenameDocument(workspace, tab));
+            var rename = Ui.Menu("Rename…", () => RenameDocument(workspace, tab));
             rename.Name = "DocumentRename";
             menu.Items.Add(rename);
         }

@@ -157,7 +157,7 @@ internal static class NewWorkspaceE2E
 
     private static Window OpenPickedProjectWorkspaceDialog(E2eWorkspace app, string repo)
     {
-        AddProject(app, "Open project", repo);
+        AddProject(app, "Open project…", repo);
         Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == repo && Buttons(app).Any(button => button.Name == "ProjectName"));
         return OpenNewWorkspaceDialog(app);
     }

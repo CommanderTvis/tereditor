@@ -260,7 +260,7 @@ flip at a screen edge) are not verified: headless checks cannot model them.
 
 On macOS the native menu bar is installed before the first window opens. Every item is only a second way into
 something the window already does, and calls what that primary path calls; a command with no primary path gets no
-item. The application menu holds About tereditor and Settings… (⌘,, the window's Preferences chord, acting only when
+item. Menu items that open a popup end with an ellipsis (rule in AGENTS.md, User-facing text). The application menu holds About tereditor… and Settings… (⌘,, the window's Preferences chord, acting only when
 a workbench window is key) and keeps the platform's own items (Services, Hide, Hide Others, Show All, Quit).
 
 A workbench window gets:
@@ -687,7 +687,7 @@ and Copy details (version and runtime lines as plain text). Clicking the frog sh
 telemetry or UI-thread I/O; Third-party notices looks for the shipped `THIRD-PARTY-NOTICES.md` on a worker and falls back to the
 repository copy. The version is the assembly informational version: the packaging tasks pass `TereditorBuildStamp`
 (`YYYYMMDD-<short commit>`, as the nightly names its builds), giving `0.2.0+<stamp>`; a local build reads `dev`.
-On macOS the application menu's first item is "About tereditor", followed by Settings…, set from `App.Initialize` (`ApplicationMenu.SetApplicationMenu`):
+On macOS the application menu's first item is "About tereditor…", followed by Settings…, set from `App.Initialize` (`ApplicationMenu.SetApplicationMenu`):
 Avalonia fills an application menu that is still unset when the platform builds the menu bar with its own "About Avalonia".
 Settings… carries the system SF Symbol `gearshape` (`SystemSymbol.Render`: the Objective-C runtime asks AppKit at run time, macOS 11 and later, renders 16 pt at 3x as black on transparent so the menu tints it like the system rows; no symbol data ships and no native build is needed). Without the symbol (older macOS, a failure) the drawn outline gear is used (`ApplicationMenu.MenuIcon`); off macOS there is no icon.
 Elsewhere About is Settings › About. The dialog closes with Escape or the close chord. Checks: `--about`.

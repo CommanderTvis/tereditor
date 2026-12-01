@@ -309,9 +309,9 @@ internal static class ClaudeContextChecks
         Require(ClaudeConfigPanel.RowActions(rows[0], none).Count == 0 && ClaudeConfigPanel.RowActions(rows.Single(row => row.Key == "skills"), none).Count == 0 &&
             builtIn.Count > 0 && builtIn.All(tool => tool.Tokens < 0) && !builtIn.Any(tool => tool.Label is "EndConversation" or "ToolSearch"),
             "The system prompt and the group rows have no actions; built-in tools list one row each, with no size /context does not give.");
-        Require(dataviz.Edit?.Edit is SkillEdit { Name: "dataviz", Enabled: false } && dataviz.Label == "Turn off this skill" &&
+        Require(dataviz.Edit?.Edit is SkillEdit { Name: "dataviz", Enabled: false } && dataviz.Label == "Turn off this skill…" &&
             reviewing.Single().Edit?.Edit is DenyToolEdit { Rule: "Skill(example:review)", Denied: true } &&
-            docs.Edit?.Edit is DenyToolEdit { Rule: "mcp__docs__*", Denied: true } && docs.Label == "Turn off this MCP server" &&
+            docs.Edit?.Edit is DenyToolEdit { Rule: "mcp__docs__*", Denied: true } && docs.Label == "Turn off this MCP server…" &&
             docsTool.Edit?.Edit is DenyToolEdit { Rule: "mcp__docs__update", Denied: true } &&
             ClaudeConfigPanel.RowActions(builtIn.Single(tool => tool.Label == "WebSearch"), none).Single().Edit?.Edit is DenyToolEdit { Rule: "WebSearch", Denied: true },
             "A skill goes through skillOverrides, a plugin skill through a Skill() deny rule and no file edit, an MCP server or tool and a built-in tool through permissions.deny.");
@@ -587,7 +587,7 @@ internal static class ClaudeContextChecks
             var offLine = (DockPanel)off;
             ClaudeConfigPanel.AttachRowActions(offLine, ClaudeConfigPanel.RowActions(tool, Rules(ClaudeConfigScope.User, "WebSearch")), _ => { });
             E2eWorkspace.Settle();
-            Require(offLine.ContextMenu!.Items.OfType<MenuItem>().Select(item => (string?)item.Header).SequenceEqual(["Turn tool back on"]) &&
+            Require(offLine.ContextMenu!.Items.OfType<MenuItem>().Select(item => (string?)item.Header).SequenceEqual(["Turn tool back on…"]) &&
                 offLine.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "ClaudeContextDenied").Text == "Denied" && off.Bounds.Height == allowed.Bounds.Height,
                 "A denied tool row offers Turn tool back on in its menu, keeps its Denied label and its height.");
         }
@@ -619,7 +619,7 @@ internal static class ClaudeContextChecks
             rows.Single(row => row.Key == "mcp-tools").Children.Select(server => server.Label).SequenceEqual(["docs", "notes"]),
             "A skill denied by skillOverrides stays listed in Skills, after the ones that load, and adds no tokens.");
         var back = ClaudeConfigPanel.RowActions(dataviz!, overridden).Single();
-        Require(back is { Label: "Turn skill back on", Off: true, Edit.Edit: SkillEdit { Name: "dataviz", Enabled: true }, Edit.Scope: ClaudeWritableScope.Local },
+        Require(back is { Label: "Turn skill back on…", Off: true, Edit.Edit: SkillEdit { Name: "dataviz", Enabled: true }, Edit.Scope: ClaudeWritableScope.Local },
             "Its menu turns it back on by removing the override, in the file that holds it.");
         Require(ClaudeConfigPanel.DeniedTip(dataviz!, overridden)?.Contains("skillOverrides \"dataviz\": \"off\" in local settings", StringComparison.Ordinal) == true,
             "Its Denied label names the entry and the file.");
@@ -690,7 +690,7 @@ internal static class ClaudeContextChecks
         var findBack = ClaudeConfigPanel.RowActions(mcp.Children.Single(server => server.Label == "notes").Children[0], mcpDenials).Single();
         Require(docsBack.Edit is { Edit: DenyToolEdit { Rule: "mcp__docs", Denied: false }, Scope: ClaudeWritableScope.Project } &&
             myBack.Edit is { Edit: McpEdit { Server: "my.server", Allowed: true }, Scope: ClaudeWritableScope.User } &&
-            findBack is { Label: "Turn MCP tool back on", Edit: { Edit: DenyToolEdit { Rule: "mcp__notes__find", Denied: false }, Scope: ClaudeWritableScope.Project } },
+            findBack is { Label: "Turn MCP tool back on…", Edit: { Edit: DenyToolEdit { Rule: "mcp__notes__find", Denied: false }, Scope: ClaudeWritableScope.Project } },
             "Each MCP row's way back removes the one rule or server entry that denies it.");
         Require(ClaudeDenials.ServerRuleMatches("mcp__*", "docs") && ClaudeDenials.ServerRuleMatches("mcp__my_server__*", "my.server") &&
             !ClaudeDenials.ServerRuleMatches("mcp__docs__read", "docs") && !ClaudeDenials.ServerRuleMatches("mcp__doc", "docs") &&
@@ -913,7 +913,7 @@ internal static class ClaudeContextChecks
         string[] Names(ClaudeCapability item) => [.. surface.Actions(item).Select(action => action.Name)];
         Require(Names(capabilities[0]).SequenceEqual(["ClaudeMarketplaceUpdate", "ClaudeMarketplaceRemove"]) &&
             Names(capabilities[2]).SequenceEqual(["ClaudeCapabilityToggle", "ClaudeCapabilityMove_user", "ClaudeCapabilityMove_local", "ClaudeCapabilityUninstall"]) &&
-            surface.Actions(capabilities[3]).First().Label == "Turn on" && surface.Actions(capabilities[2]).First().Label == "Turn off",
+            surface.Actions(capabilities[3]).First().Label == "Turn on…" && surface.Actions(capabilities[2]).First().Label == "Turn off…",
             "Marketplace rows offer update and remove; plugin rows offer switch, move and uninstall as before.");
         surface.Actions(capabilities[2])[3].Run();
         Require(host.Calls.SequenceEqual(["uninstall ts-lsp@claude-code-plugins"]), "A menu entry reaches the pane.");

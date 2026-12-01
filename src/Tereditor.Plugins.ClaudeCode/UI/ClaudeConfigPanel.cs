@@ -560,11 +560,11 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         List<RowAction> Back(string noun, string name, IReadOnlyList<ClaudeDenial> found) =>
         [
             .. found.Select(denial => ClaudeDenials.Removal(denial) is { } removal
-                ? new RowAction(found.Count == 1 && IsExact(denial, name) ? $"Turn {noun} back on" : $"Turn back on: remove {ClaudeDenials.Describe(denial)}",
+                ? new RowAction(found.Count == 1 && IsExact(denial, name) ? $"Turn {noun} back on…" : $"Turn back on: remove {ClaudeDenials.Describe(denial)}…",
                     new(removal, $"Turn \"{name}\" back on", RestartNote) { Scope = ClaudeDenials.WritableScope(denial) }, Off: true)
                 : new RowAction($"Denied by {ClaudeDenials.Describe(denial)}: open it", null, Off: true) { Where = denial.Origin })
         ];
-        RowAction Off(string noun, ClaudeEdit edit, string name) => new($"Turn off this {noun}", new(edit, $"Turn off \"{name}\"", RestartNote));
+        RowAction Off(string noun, ClaudeEdit edit, string name) => new($"Turn off this {noun}…", new(edit, $"Turn off \"{name}\"", RestartNote));
         if (entry.Key.StartsWith("skills/", StringComparison.Ordinal))
         {
             var name = entry.Key["skills/".Length..];

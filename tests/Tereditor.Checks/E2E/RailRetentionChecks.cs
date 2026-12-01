@@ -159,7 +159,7 @@ internal static class RailRetentionChecks
         Until(Badged);
         // Opening another project and coming back to this one's workspace restyles the rail; nothing is rebuilt.
         var other = IsolatedGit.Repository(Path.Combine(Path.GetDirectoryName(app.Root)!, "rail-retention-other"));
-        AddProject(app, "Open project", other);
+        AddProject(app, "Open project…", other);
         Until(() => app.Window.ProjectRoot == other && Controls(app).OfType<Grid>().Any(item => item.Name == "WorkspaceItem" && Equals(item.Tag, other)));
         Settle(500);
         Require(Badged(), "Another project's change totals must not blank this project's workspace badges.");

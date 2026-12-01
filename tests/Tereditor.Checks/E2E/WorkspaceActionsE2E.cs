@@ -77,7 +77,7 @@ internal static class WorkspaceActionsE2E
 
         // With another project open, this one's workspaces still copy their path; renaming and removal stay with their project.
         var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
-        AddProject(app, "Open project", second);
+        AddProject(app, "Open project…", second);
         Until(() => app.Window.ProjectRoot == second);
         var foreign = OpenWorkspaceMenu(app, workspace);
         Require(MenuEntry(foreign, "WorkspaceRename") is null or { IsVisible: false } && MenuEntry(foreign, "WorkspaceRemove") is null or { IsVisible: false },

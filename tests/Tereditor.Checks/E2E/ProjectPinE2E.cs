@@ -20,10 +20,10 @@ internal static class ProjectPinE2E
         using var app = OpenFixtureProject(directory);
         var first = app.Root;
         var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
-        AddProject(app, "Open project", second);
+        AddProject(app, "Open project…", second);
         Until(() => Rows(app).Contains(second));
         var third = IsolatedGit.Repository(Path.Combine(directory, "third-project-with-a-deliberately-very-long-name-that-must-be-trimmed"));
-        AddProject(app, "Open project", third);
+        AddProject(app, "Open project…", third);
         Until(() => Rows(app).Contains(third));
         // The host lists the newest project first; the rail must keep whatever order it has below the pins.
         var host = Rows(app);

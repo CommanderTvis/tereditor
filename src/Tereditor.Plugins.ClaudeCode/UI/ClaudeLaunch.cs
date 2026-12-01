@@ -55,9 +55,9 @@ internal static partial class ClaudeLaunch
     [
         [
             new("continue", "Continue the last conversation", "--continue", Icon: ActionIcon.Continue),
-            new("resume", "Resume a session…", "--resume", Icon: ActionIcon.Resume),
+            new("resume", "Resume a session", "--resume", Icon: ActionIcon.Resume),
             new("resume-fork", "Resume as a new session", "--resume --fork-session"),
-            new("teleport", "Teleport a session here…", "--teleport")
+            new("teleport", "Teleport a session here", "--teleport")
         ],
         [.. Models.Select(model => new ClaudeLaunchPreset("model-" + model.Id, model.Label, "--model " + model.Id, model.Id))]
     ];

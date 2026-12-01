@@ -233,7 +233,7 @@ internal static class ClaudeChatE2E
 
         // The project's own menu in the rail: Start work.
         var row = app.Window.GetVisualDescendants().OfType<Grid>().First(item => item.Name == "ProjectRow" && Equals(item.Tag, projectRoot));
-        app.ContextAction(row, "Start work");
+        app.ContextAction(row, "Start work…");
         Begin(WorkspaceFixture.Dialog(app, "NewWorkspaceDialog"), "from the project menu", enter: false);
         Started("from the project menu", 3);
 

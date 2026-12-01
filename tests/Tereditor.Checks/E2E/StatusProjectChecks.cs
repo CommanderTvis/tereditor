@@ -42,7 +42,7 @@ internal static class StatusProjectChecks
         WorkspaceFixture.Git(tiny, "checkout", "-b", "a");
         foreach (var project in new[] { long_, plain, tiny })
         {
-            AddProject(app, "Open project", project);
+            AddProject(app, "Open project…", project);
             Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == project && app.Window.WorkspaceMounted);
         }
         GoProjectHome(app, first);

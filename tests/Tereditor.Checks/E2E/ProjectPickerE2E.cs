@@ -30,7 +30,7 @@ internal static class ProjectPickerE2E
         foreach (var (path, message) in new[] { (Path.Combine(root, "projects-unusable-absent"), "No such folder: "), (file, "Not a folder: ") })
         {
             app.Window.FolderPicker = () => Task.FromResult<string?>(path);
-            AddProject(app, "Open project");
+            AddProject(app, "Open project…");
             var notice = Dialog(app);
             Require(Equals(notice.Tag, "NoticeDialog") && notice.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "DialogExplanation" && text.Text == message + path) &&
                 !app.Find<TextBlock>("WorkspaceError").IsVisible, "An unusable path must be refused in the notice dialog: " + message);
@@ -46,7 +46,7 @@ internal static class ProjectPickerE2E
         using var app = new E2eWorkspace(Path.Combine(root, "projects-picker-welcome"), openFiles: false);
         var repo = IsolatedGit.Repository(Path.Combine(root, "projects-picker-repo"));
         app.Window.FolderPicker = () => Task.FromResult<string?>(repo);
-        AddProject(app, "Open project");
+        AddProject(app, "Open project…");
         WaitForProject(app, "projects-picker-repo");
         Console.WriteLine("PASS upstream projects.spec.ts: opens a git repo as a project via the directory picker");
     }
@@ -77,7 +77,7 @@ internal static class ProjectPickerE2E
         var repo = IsolatedGit.Repository(Path.Combine(root, "projects-failure-repo"));
         const string failure = "Deterministic picker failure from the e2e host";
         app.Window.FolderPicker = () => Task.FromException<string?>(new InvalidOperationException(failure));
-        AddProject(app, "Open project");
+        AddProject(app, "Open project…");
         var dialog = Dialog(app);
         Require(Named<TextBlock>(dialog, "OpenProjectPickerError").Text!.Contains(failure, StringComparison.Ordinal),
             "A failed picker must fall back to host-path entry and show its error.");
@@ -96,7 +96,7 @@ internal static class ProjectPickerE2E
         var reply = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var asked = false;
         app.Window.FolderPicker = () => { asked = true; return reply.Task; };
-        AddProject(app, "Open project");
+        AddProject(app, "Open project…");
         Until(() => asked);
         AddProject(app, "Enter path…");
         var dialog = Dialog(app);
@@ -118,7 +118,7 @@ internal static class ProjectPickerE2E
         Directory.CreateDirectory(plain);
         File.WriteAllText(Path.Combine(plain, "notes.txt"), "not a repository yet\n");
         app.Window.FolderPicker = () => Task.FromResult<string?>(plain);
-        AddProject(app, "Open project");
+        AddProject(app, "Open project…");
         WaitForProject(app, "projects-init-plain");
         Settle(500);
         Require(!Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any() && !Directory.Exists(Path.Combine(plain, ".git")),
@@ -133,7 +133,7 @@ internal static class ProjectPickerE2E
         using var app = new E2eWorkspace(Path.Combine(root, "projects-activation-first"), openFiles: false);
         var second = IsolatedGit.Repository(Path.Combine(root, "projects-activation-second"));
         app.Window.FolderPicker = () => Task.FromResult<string?>(second);
-        AddProject(app, "Open project");
+        AddProject(app, "Open project…");
         WaitForProject(app, "projects-activation-second");
         Require(Expanded(app, "projects-activation-first") && Expanded(app, "projects-activation-second"),
             "Both projects must start expanded.");
@@ -203,7 +203,7 @@ internal static class ProjectPickerE2E
         app.Click(app.Find<Button>("AddProjectMenu"));
         Until(() => app.Find<Button>("AddProjectMenu").ContextMenu!.IsOpen);
         var entries = app.Find<Button>("AddProjectMenu").ContextMenu!.Items.OfType<MenuItem>().ToArray();
-        Require(entries.Where(entry => entry.Header is "Create project…" or "Open project" or "Clone repository…").All(entry => entry.Icon is not null) &&
+        Require(entries.Where(entry => entry.Header is "Create project…" or "Open project…" or "Clone repository…").All(entry => entry.Icon is not null) &&
             entries.Where(entry => entry.Header is "Enter path…" or "Enter host path…").All(entry => entry.Icon is null) &&
             entries.Count(entry => entry.Icon is not null) == 3, "Create, Open and Clone carry icons; Enter path and the Recent entries have none.");
         app.Click(app.Find<Button>("AddProjectMenu").ContextMenu!.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, item) || Equals(entry.Tag, item)), freshGesture: false);

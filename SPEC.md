@@ -299,7 +299,7 @@ persist restored selection. Opening or clicking a project shows its Project Home
 (no workspace selected) with Create workspace and Work in project folder; with no
 project the Welcome offers Open project. A missing restored workspace falls back to
 its Project Home, a missing project to the Welcome. Project rows have a context menu
-(right-click, Shift+F10, Menu key): Create workspace and Close project, which asks
+(right-click, Shift+F10, Menu key): Create workspace and Close project…, which asks
 for confirmation and moves the project to Add project → Recents without touching
 the repository. Mod+N or Mod+Alt+N opens the Start work dialog: a new worktree
 at `<project>-worktrees/workspace-N` from a searchable base branch grouped by Local

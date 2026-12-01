@@ -35,7 +35,7 @@ internal static class WelcomeE2E
         Require(!Buttons(app).Any(button => button.Name == "ProjectName"), "No projects may be imported on a fresh start.");
         app.Click(cta);
         Until(() => cta.ContextMenu!.IsOpen);
-        Require(cta.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Open project") && item.IsVisible),
+        Require(cta.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Open project…") && item.IsVisible),
             "The Welcome call to action must offer Open project.");
         CloseMenu(cta.ContextMenu);
         Console.WriteLine("PASS upstream welcome.spec.ts: opens a clean ThinkRail with no projects imported");
@@ -75,7 +75,7 @@ internal static class WelcomeE2E
         var cta = app.Find<Button>("WelcomeCta");
         app.Click(cta);
         Until(() => cta.ContextMenu!.IsOpen);
-        app.Click(cta.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Open project")), freshGesture: false);
+        app.Click(cta.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Open project…")), freshGesture: false);
         Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == plain && HasWelcome(app));
         Settle(500);
         Require(!Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any() && !Directory.Exists(Path.Combine(plain, ".git")), "A plain folder opens without git init.");
@@ -88,7 +88,7 @@ internal static class WelcomeE2E
         var row = Controls(app).OfType<Grid>().Single(control => control.Name == "ProjectRow" && Equals(control.Tag, plain));
         Require(!row.ContextMenu!.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Create workspace")),
             "A plain folder's project menu must not advertise Git workspace creation.");
-        app.ContextAction(row, "Start work");
+        app.ContextAction(row, "Start work…");
         var menuDialog = Dialog(app, "NewWorkspaceDialog");
         Require(Named<Avalonia.Controls.Primitives.ToggleButton>(menuDialog, "WsTargetDefault").IsChecked == true,
             "The project context menu must open the same folder-mode Start work dialog.");

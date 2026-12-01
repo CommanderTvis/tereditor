@@ -80,7 +80,7 @@ internal static class VerticalTabsE2E
                 var button = app.Window.WorkspaceRoot == workspace ? app.Find<Button>("Tab_" + terminal.Id.Replace(':', '_')) :
                     app.Window.GetLogicalDescendants().OfType<ContentControl>().Single(host => host.Name == "WorkspaceTabs" && Equals(host.Tag, workspace))
                         .GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "WorkspaceTabPreview" && Equals(button.Tag, terminal.Id));
-                app.ContextAction(button, "Rename");
+                app.ContextAction(button, "Rename…");
                 Until(() => Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Any(window => window.Title == "Rename terminal"));
                 return Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Single(window => window.Title == "Rename terminal");
             }

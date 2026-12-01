@@ -303,8 +303,12 @@ internal static class FilesE2E
     private static void RowMenu(E2eWorkspace app, string workspace)
     {
         var menu = OpenMenu(app, "README.md");
-        Require(Entry(menu, "FileNodeReveal").IsVisible && Entry(menu, "FileNodeCopyPath").IsVisible && Equals(Entry(menu, "FileNodeDelete").Header, "Delete file"),
+        Require(Entry(menu, "FileNodeReveal").IsVisible && Entry(menu, "FileNodeCopyPath").IsVisible && Equals(Entry(menu, "FileNodeDelete").Header, "Delete file…"),
             "A file row's own menu offers reveal, copy path and delete.");
+        // Items that open a dialog end with an ellipsis; items that finish at once do not.
+        foreach (var (name, popup) in new[] { ("FileNodeNewFile", true), ("FileNodeNewFolder", true), ("FileNodeRename", true), ("FileNodeMove", true), ("FileNodeCopy", true),
+            ("FileNodeDelete", true), ("FileNodeCopyRelativePath", false), ("FileNodeCopyPath", false) })
+            Require(Entry(menu, name).Header is string header && header.EndsWith('…') == popup, $"The file menu's {name} item {(popup ? "ends" : "does not end")} with an ellipsis.");
         Avalonia.Controls.TopLevel.GetTopLevel(Entry(menu, "FileNodeReveal"))!
             .KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
         Until(() => !menu.IsOpen);

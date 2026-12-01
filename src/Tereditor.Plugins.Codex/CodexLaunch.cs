@@ -153,8 +153,8 @@ public static partial class CodexLaunch
         {
             [
                 new("resume-last", "Continue the last session") { Subcommand = "resume --last" },
-                new("resume", "Resume a session…") { Subcommand = "resume" },
-                new("fork", "Fork a session…") { Subcommand = "fork" }
+                new("resume", "Resume a session") { Subcommand = "resume" },
+                new("fork", "Fork a session") { Subcommand = "fork" }
             ],
             [.. (enumValues("sandbox_mode") ?? []).Select(mode => new CodexLaunchPreset($"sandbox-{mode}", $"Sandbox: {mode}") { Args = $"-s {mode}" })],
             [new("full-auto", "Workspace write (approval on request)") { Args = "--sandbox workspace-write --ask-for-approval on-request" }],

@@ -89,7 +89,7 @@ internal static class DefaultWorkspaceE2E
         menu = OpenWorkspaceMenu(app, workspace);
         Require(MenuEntry(menu, "WorkspaceRemove") is { IsEnabled: true }, "A worktree workspace can be removed.");
         CloseMenu(menu);
-        AddProject(app, "Open project", app.Root);
+        AddProject(app, "Open project…", app.Root);
         Until(() => app.Window.AtProjectHome && HasWelcome(app));
         Require(Controls(app).OfType<Grid>().Count(item => item.Name == "WorkspaceItem" && Equals(item.Tag, app.Root)) == 1,
             "Reopening the project must keep one Default row.");
