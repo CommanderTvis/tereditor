@@ -37,7 +37,6 @@
     <Style Selector="Button.choice:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{x:Static kit:Ui.Surface}" />
       <Setter Property="BorderBrush" Value="{x:Static kit:Ui.BorderBrush}" />
-      <Setter Property="Opacity" Value="0.6" />
     </Style>
     <Style Selector="Button.footer">
       <Setter Property="Height" Value="36" />
@@ -96,13 +95,13 @@
   <Border x:Name="OnboardingCard" CornerRadius="12" BorderThickness="1" ClipToBounds="True"
           Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}">
     <Grid RowDefinitions="Auto,*,Auto">
-      <StackPanel x:Name="OnboardingTop" Margin="40,28,40,0" Spacing="18">
-        <StackPanel Orientation="Horizontal" Spacing="10">
+      <StackPanel x:Name="OnboardingTop" Margin="40,24,40,0" Spacing="16">
+        <StackPanel Orientation="Horizontal" Spacing="8">
           <ContentControl x:Name="OnboardingFrog" Width="28" Height="28" VerticalAlignment="Center" />
           <TextBlock Text="tereditor" Classes="tr-heading-sm" VerticalAlignment="Center" />
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="16">
-          <StackPanel x:Name="OnboardingProgress" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <StackPanel x:Name="OnboardingProgress" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Border Classes="step" />
             <Border Classes="step" />
             <Border Classes="step" />
@@ -110,16 +109,16 @@
           </StackPanel>
           <TextBlock x:Name="OnboardingStepCount" Classes="tr-text-metadata muted" VerticalAlignment="Center" />
         </StackPanel>
-        <StackPanel Spacing="6">
+        <StackPanel Spacing="8">
           <TextBlock x:Name="OnboardingEyebrow" Classes="tr-text-eyebrow muted" />
-          <TextBlock x:Name="OnboardingHeading" FontSize="28" FontWeight="SemiBold" LineHeight="34" TextWrapping="Wrap"
+          <TextBlock x:Name="OnboardingHeading" Classes="tr-heading-xl" TextWrapping="Wrap"
                      AutomationProperties.HeadingLevel="1" />
           <TextBlock x:Name="OnboardingExplainer" Classes="tr-text-reading muted" TextWrapping="Wrap" />
         </StackPanel>
       </StackPanel>
 
-      <ScrollViewer x:Name="OnboardingBody" Grid.Row="1" Margin="0,20,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <Panel x:Name="OnboardingSteps" Margin="40,0,40,20">
+      <ScrollViewer x:Name="OnboardingBody" Grid.Row="1" Margin="0,24,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Panel x:Name="OnboardingSteps" Margin="40,0,40,24">
 
           <!-- Step 1: where new agents open. -->
           <StackPanel x:Name="StepAgentsOpen" Spacing="16">
@@ -133,7 +132,7 @@
                         <Border Classes="badge" HorizontalAlignment="Right">
                           <TextBlock Text="Add retry to fetchUser" FontSize="12" />
                         </Border>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                           <ContentControl x:Name="ChatPreviewFileIcon" VerticalAlignment="Center" />
                           <TextBlock Text="Edited" FontSize="12" Classes="muted" />
                           <TextBlock Text="api.ts" FontSize="12" />
@@ -142,10 +141,10 @@
                         </StackPanel>
                         <Border CornerRadius="4" ClipToBounds="True">
                           <StackPanel>
-                            <Border Background="{x:Static kit:Ui.DangerWash}" Padding="6,1">
+                            <Border Background="{x:Static kit:Ui.DangerWash}" Padding="8,2">
                               <TextBlock Text="12 − return fetch(url)" Classes="mono" TextTrimming="CharacterEllipsis" />
                             </Border>
-                            <Border Background="{x:Static kit:Ui.SuccessWash}" Padding="6,1">
+                            <Border Background="{x:Static kit:Ui.SuccessWash}" Padding="8,2">
                               <TextBlock Text="12 + return withRetry(fetch, url)" Classes="mono" TextTrimming="CharacterEllipsis" />
                             </Border>
                           </StackPanel>
@@ -154,7 +153,7 @@
                       </StackPanel>
                     </Border>
                   </Border>
-                  <StackPanel Grid.Row="1" Margin="20,16,20,20" Spacing="6">
+                  <StackPanel Grid.Row="1" Margin="24,16,24,24" Spacing="8">
                     <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
                       <ContentControl x:Name="ModeChatIcon" VerticalAlignment="Center" Margin="0,0,8,0" />
                       <TextBlock Grid.Column="1" Text="Chat" Classes="tr-heading-sm" VerticalAlignment="Center" />
@@ -173,23 +172,23 @@
                 <Grid RowDefinitions="Auto,*">
                   <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" CornerRadius="9,9,0,0" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
                     <Border Background="{x:Static kit:Ui.Terminal}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Height="148">
-                      <StackPanel Spacing="3">
+                      <StackPanel Spacing="4">
                         <TextBlock Text="› claude" Classes="mono muted" />
                         <TextBlock Text="&gt; add retry to fetchUser" Classes="mono" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                           <TextBlock Text="●" Classes="mono" Foreground="{x:Static kit:Ui.Success}" />
                           <TextBlock Text="Update(src/api.ts)" Classes="mono" />
                         </StackPanel>
                         <TextBlock Text="  12 − return fetch(url)" Classes="mono" Foreground="{x:Static kit:Ui.Danger}" TextTrimming="CharacterEllipsis" />
                         <TextBlock Text="  12 + return withRetry(fetch, url)" Classes="mono" Foreground="{x:Static kit:Ui.Success}" TextTrimming="CharacterEllipsis" />
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                           <TextBlock Text="●" Classes="mono" Foreground="{x:Static kit:Ui.Success}" />
                           <TextBlock Text="Done. Retries capped at 3." Classes="mono" TextTrimming="CharacterEllipsis" />
                         </StackPanel>
                       </StackPanel>
                     </Border>
                   </Border>
-                  <StackPanel Grid.Row="1" Margin="20,16,20,20" Spacing="6">
+                  <StackPanel Grid.Row="1" Margin="24,16,24,24" Spacing="8">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                       <ContentControl x:Name="ModeTerminalIcon" VerticalAlignment="Center" Margin="0,0,8,0" />
                       <TextBlock Grid.Column="1" Text="Terminal" Classes="tr-heading-sm" VerticalAlignment="Center" />
@@ -202,7 +201,7 @@
               </Button>
             </Grid>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <ContentControl x:Name="ModeLaterIcon" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <ContentControl x:Name="ModeLaterIcon" VerticalAlignment="Top" Margin="0,2,0,0" />
               <TextBlock x:Name="ModeLater" TextWrapping="Wrap" Classes="muted" />
             </StackPanel>
           </StackPanel>
@@ -211,8 +210,8 @@
           <StackPanel x:Name="StepDefaultAgent" Spacing="12" IsVisible="False">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <TextBlock Text="Agents open in" Classes="muted" VerticalAlignment="Center" />
-              <Border BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="10,3">
-                <StackPanel Orientation="Horizontal" Spacing="6">
+              <Border BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="12,4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
                   <ContentControl x:Name="OpenInIcon" VerticalAlignment="Center" />
                   <TextBlock x:Name="OpenInLabel" VerticalAlignment="Center" />
                 </StackPanel>
@@ -274,15 +273,15 @@
           <Button x:Name="OnboardingLater" Classes="later" Content="Set up later" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
             <Button x:Name="OnboardingBack" Classes="footer outline" AutomationProperties.Name="Back">
-              <StackPanel Orientation="Horizontal" Spacing="6">
+              <StackPanel Orientation="Horizontal" Spacing="8">
                 <ContentControl x:Name="OnboardingBackIcon" VerticalAlignment="Center" />
                 <TextBlock Text="Back" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
             <Button x:Name="OnboardingContinue" Classes="footer primary">
-              <StackPanel Orientation="Horizontal" Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock x:Name="OnboardingContinueLabel" Text="Continue" VerticalAlignment="Center" Foreground="{x:Static kit:Ui.OnPrimary}" />
-                <Border x:Name="OnboardingContinueHint" BorderBrush="{x:Static kit:Ui.OnPrimary}" BorderThickness="1" CornerRadius="4" Padding="5,0" Opacity="0.7" VerticalAlignment="Center">
+                <Border x:Name="OnboardingContinueHint" BorderBrush="{x:Static kit:Ui.OnPrimary}" BorderThickness="1" CornerRadius="4" Padding="4,0" VerticalAlignment="Center">
                   <TextBlock x:Name="OnboardingContinueChord" FontSize="11" Foreground="{x:Static kit:Ui.OnPrimary}" />
                 </Border>
               </StackPanel>

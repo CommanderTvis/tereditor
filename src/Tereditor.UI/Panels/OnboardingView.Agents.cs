@@ -127,7 +127,7 @@ internal sealed partial class OnboardingView
             : remote ? ("Not checked on this host", Ui.Hint) : ("Checking…", Ui.Hint);
         var detail = blocked is { } need ? $"Needs {state.Current.Plugins.FirstOrDefault(other => other.Id == need.Id)?.Label ?? need.Id}, which {need.Why}."
             : off ? "Picking it turns on its plugin when you continue." : null;
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(14, 12) };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12) };
         var badge = new Border { Width = 32, Height = 32, CornerRadius = new(8), Background = Ui.ChipFill, Child = PluginIcons.ResolveSettings(entry), VerticalAlignment = VerticalAlignment.Center };
         if (badge.Child is Control icon) { icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center; }
         Ui.Place(row, badge);

@@ -243,12 +243,10 @@ internal sealed partial class OnboardingView : UserControl
         narrow = next;
         IsInitializedLayout = true;
         Classes.Set("narrow", narrow);
-        var side = narrow ? 20 : 40;
-        this.FindControl<StackPanel>("OnboardingTop")!.Margin = new Thickness(side, narrow ? 20 : 28, side, 0);
-        this.FindControl<Panel>("OnboardingSteps")!.Margin = new Thickness(side, 0, side, 20);
+        var side = narrow ? 24 : 40;
+        this.FindControl<StackPanel>("OnboardingTop")!.Margin = new Thickness(side, 24, side, 0);
+        this.FindControl<Panel>("OnboardingSteps")!.Margin = new Thickness(side, 0, side, 24);
         this.FindControl<Border>("OnboardingFooter")!.Margin = new Thickness(side, 0);
-        this.FindControl<TextBlock>("OnboardingHeading")!.FontSize = narrow ? 22 : 28;
-        this.FindControl<TextBlock>("OnboardingHeading")!.LineHeight = narrow ? 28 : 34;
         // Side by side when there is room; stacked in a narrow window.
         var cards = this.FindControl<Grid>("ModeCards")!;
         cards.ColumnDefinitions = narrow ? new ColumnDefinitions("*") : new ColumnDefinitions("*,16,*");

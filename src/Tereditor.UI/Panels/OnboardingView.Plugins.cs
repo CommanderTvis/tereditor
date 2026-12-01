@@ -226,7 +226,7 @@ internal sealed partial class OnboardingView
         var row = new Grid { Name = "PluginRow_" + entry.Id, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(0, compact ? 2 : 4) };
         var icon = PluginIcons.ResolveSettings(entry);
         icon.VerticalAlignment = VerticalAlignment.Top;
-        icon.Margin = new Thickness(0, 2, 10, 0);
+        icon.Margin = new Thickness(0, 2, 8, 0);
         Ui.Place(row, icon);
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
