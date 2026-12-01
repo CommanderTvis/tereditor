@@ -313,7 +313,7 @@
         <TextBlock x:Name="PaneDirectionDetail" Classes="settings-description" />
         <Border Classes="settings-row">
           <StackPanel Spacing="4">
-            <CheckBox x:Name="PreviewTabs" Content="Preview files before keeping them" />
+            <CheckBox x:Name="PreviewTabs" Content="Preview tabs" />
             <TextBlock Text="A single click opens a file in the group's reusable preview tab and a double click keeps it. Off, every open keeps its own tab. This preference belongs to this app." Classes="settings-description" />
           </StackPanel>
         </Border>

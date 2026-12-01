@@ -324,3 +324,11 @@ UI thread, stretched by a loaded machine; no viewer job was slow. The stall prob
 from each wait, reports the longest wait and its pause, and first proves it catches a 400 ms UI-thread job
 ([EPUB spec](src/Tereditor.Plugins.Epub/SPEC.md)). Reproduced on Linux with 12 CPU burners (3 of 3 failed before,
 passed after); an injected 400 ms stall in the viewer still fails. Not verified: macOS, Windows, CI.
+
+## 2026-12-01 — Settings: "Preview tabs" label
+
+The Layout switch "Preview files before keeping them" is now labeled "Preview tabs" (XAML `Content`, Layout spec
+wording). The name, the explanation under it and the setting are unchanged. Settings has no text search; the only
+search box is Keymap's. The Layout section summary still reads "Panes, file previews". Checked on Linux: `scripts/mise run build`
+(0 warnings, 0 errors), `scripts/mise run format` (verify), and gate cases `PreviewTabsE2E`, `LayoutSettingsE2E`
+and `settings-navigation` (passed, exit 0). Not verified: macOS, the running app, a screenshot.

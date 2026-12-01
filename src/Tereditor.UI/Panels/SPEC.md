@@ -241,7 +241,7 @@ could not save this change: …” inline and re-renders from host state.
   Invalid drafts stay local with a range error; Escape restores the host value; Enter saves when valid. A
   broadcast updates an untouched field and the switch in place, but keeps an edited draft.
 - Layout holds the side group limit (window-local), the direction of tabs shown together and the app-local “Preview
-  files before keeping them” switch, on by default, which controls the preview slot: off, every file or spec open keeps
+  tabs” switch, on by default, which controls the preview slot: off, every file or spec open keeps
   its own tab and no open waits out the double-click window. It offers no other layout and no reset
   ([Default layout](../Docking/SPEC.md#default-layout)).
 - Layout offers no tab-mode or bottom-zone settings: tabs always live in Projects. In a window without a top bar the left side is not customizable, so the group limit reads "Right side groups".
