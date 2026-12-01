@@ -741,25 +741,44 @@ public sealed partial class DockSurface
         }
         // Removing a group merges its tabs into a neighbour rather than closing them, so the entry shows only where it can act.
         if (RemoveGroupMenuItem(group).IsEnabled) menu.Items.Add(Ui.Menu("Close group", () => RemoveGroup(group.Id)));
-        var members = Session.Tabs(group.Id);
-        var position = members.ToList().FindIndex(item => item.Id == tab.Id);
         var vertical = group.Region == "center";
         var pane = group.Region == "center" ? Session.PaneFor(group.Id, tab.Id) : null;
-        if (pane is not null)
+        // Each move shows only where it can act. The menu is built once per strip render and reused, so every open reads the
+        // tab's place again (ShowMoves, ShowSeparators).
+        var up = pane is not null ? pane.Direction == "vertical" : vertical;
+        var (back, forward) = up ? ("up", "down") : ("left", "right");
+        // Inside a pane the strip order and the split order are one order: the menu moves the member, and only a
+        // placement outside the run takes a tab out.
+        var suffix = pane is not null ? " in this group" : "";
+        var previous = Ui.Menu($"Move {back}{suffix}", () => StepTab(-1));
+        var next = Ui.Menu($"Move {forward}{suffix}", () => StepTab(1));
+        menu.Items.Add(previous);
+        menu.Items.Add(next);
+        void StepTab(int step)
         {
-            // Inside a pane the strip order and the split order are one order: the menu moves the member, and only a
-            // placement outside the run takes a tab out.
-            var member = pane.TabIds.IndexOf(tab.Id);
-            var (back, forward) = pane.Direction == "vertical" ? ("up", "down") : ("left", "right");
-            if (member > 0) menu.Items.Add(Ui.Menu($"Move {back} in this group", () => Session.ReorderPaneMember(group.Id, tab.Id, -1)));
-            if (member < pane.TabIds.Count - 1) menu.Items.Add(Ui.Menu($"Move {forward} in this group", () => Session.ReorderPaneMember(group.Id, tab.Id, 1)));
+            if (pane is not null) Session.ReorderPaneMember(group.Id, tab.Id, step);
+            else Session.Move(tab.Id, group.Id, group.Id, Session.Tabs(group.Id).ToList().FindIndex(item => item.Id == tab.Id) + (step < 0 ? -1 : 2));
         }
-        else
+        void ShowMoves()
         {
-            var (back, forward) = vertical ? ("up", "down") : ("left", "right");
-            menu.Items.Add(Ui.Menu($"Move {back}", () => Session.Move(tab.Id, group.Id, group.Id, position - 1), position > 0));
-            menu.Items.Add(Ui.Menu($"Move {forward}", () => Session.Move(tab.Id, group.Id, group.Id, position + 2), position < members.Count - 1));
+            if (pane is not null)
+            {
+                var live = Session.PaneFor(group.Id, tab.Id);
+                var member = live?.TabIds.IndexOf(tab.Id) ?? -1;
+                var count = live?.TabIds.Count ?? 0;
+                previous.IsVisible = member > 0;
+                next.IsVisible = member >= 0 && member < count - 1;
+            }
+            else
+            {
+                var at = Session.Tabs(group.Id).ToList().FindIndex(item => item.Id == tab.Id);
+                var count = Session.Tabs(group.Id).Count;
+                previous.IsVisible = at > 0;
+                next.IsVisible = at >= 0 && at < count - 1;
+            }
         }
+        ShowMoves();
+        menu.Opening += (_, _) => ShowMoves();
         // Making a pane is a vertical-strip gesture; managing one works in either orientation.
         if (group.Region == "center" && !tab.IsTool && (vertical || pane is not null))
         {
@@ -816,7 +835,31 @@ public sealed partial class DockSurface
                 splitMenu.Items.Add(create);
             }
         if (splitMenu.Items.Count > 0) menu.Items.Add(splitMenu);
+        // Last, so every entry above has settled its visibility first: a separator shows only between two visible entries.
+        ShowSeparators(menu);
+        menu.Opening += (_, _) => ShowSeparators(menu);
         return menu;
+    }
+
+    // Separators between entries that may hide: one shows only when a visible entry comes before it and another after it,
+    // so a menu never opens with, ends with or doubles one.
+    private static void ShowSeparators(ItemsControl menu)
+    {
+        Separator? pending = null;
+        var entryBefore = false;
+        foreach (var item in menu.Items)
+        {
+            if (item is Separator separator)
+            {
+                separator.IsVisible = false;
+                if (entryBefore) pending = separator;
+            }
+            else if (item is Control { IsVisible: true })
+            {
+                if (pending is not null) { pending.IsVisible = true; pending = null; }
+                entryBefore = true;
+            }
+        }
     }
 
     // "Move to right pane (Changes, Review)": at most three names, then +N; "(empty)" when it has none.

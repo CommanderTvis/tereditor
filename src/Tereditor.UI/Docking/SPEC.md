@@ -315,7 +315,7 @@ their session without a body
 until shown. New terminal from a group lands in that group and reveals its region; from a tool pane it lands in a new tool-free pane directly below.
 
 Tab menus list Close (with the Close icon), Close group (only where removing the group can act; it merges the group's tabs into a
-neighbor rather than closing them), Move left/right (up/down in the main column), Move to pane and, last, Split. Split offers
+neighbor rather than closing them), Move left/right (up/down in the main column) with each move shown only where it can act (a first tab shows only the forward move, a last tab only the back move, a lone tab neither; read again each time the menu opens), Move to pane and, last, Split. A separator shows only between two visible entries, so none leads, ends or doubles. Split offers
 Above and Below (side regions), and Left and Right (tool and terminal tabs; a new group at the bottom of that side region,
 disabled with `— limited to N` at the side limit). The four corner entries are gone; drag and drop reaches those corners.
 
@@ -438,7 +438,7 @@ Ambiguous basenames show their folder on a dimmed second line.
   left keeps working (it dissolves below two members). A tab group that is full, and the tab's own, are not offered.
   Tab groups exist only in the center strip, so "Group with" never lists side regions; "Move to pane" is a different thing
   (another dock pane, for tools and terminals) and the center has only one pane to move a document to.
-  Managing one works in either orientation ("Move up/left in this group", "Stack this group" / "Put this
+  Managing one works in either orientation ("Move up/left in this group", shown only where it can act, "Stack this group" / "Put this
   group in columns", "Ungroup"). Selecting any member shows the whole pane; its dividers commit weights when a drag ends.
 - Each center group's strip renders nested under the
   active workspace's row in Projects and the center keeps only its editor. Plain directories place

@@ -183,7 +183,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--pane-retarget` | The omp, Claude Code, Codex (each through its Agent pane chip) and Language panes stay one instance over 21 switches across worktrees and projects, show only the current workspace's content (equal to their first visit on return) and add no handlers to the shared events; a focused Claude session, shown or hidden, is the one its Context tab names. |
 | `--workspace-switch` | Workspace-switch profile on a realistic project: click to mounted, first frame and usable content, cold and switching back; fails if a switch issues more than one host call before mounting. |
 | `--files-modes` | Files All \| Changed: Git marks, ignored dimming, remembered expanded folders across switches and reloads (local Git fixture). |
-| `--dock-input` | Dock pointer and keyboard input, tab menus including file-path copies. |
+| `--dock-input` | Dock pointer and keyboard input, tab menus including file-path copies, and the move items shown by a tab's place (first, middle, last, only) with no doubled or edge separator. |
 | `--change-actions`, `--review` | Toast and diff revert/undo; Review panel. |
 | `--review-toolbar` | The changes review's toolbar (one aligned row, width sweep, More menu) and file outline (jumps in a 300-file virtualized review, scrolling, keyboard, drawer), then dark and light renders printed as `RENDER` paths. `--review-toolbar <label>` renders only. |
 | `--review-plugin` | Review plugin: legacy tool id migration, layouts, off removes the tool, Review pane retention. |
