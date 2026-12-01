@@ -436,3 +436,10 @@ packaging are CI-only.
 Claude Code, Codex, omp and Pi draw offers, heading and file rows with Agent UI `AgentContextList` (Claude's look unchanged);
 omp lost its bordered buttons and "Context files" heading; Pi's instruction rows use it. ACP has no file list. Added `--agent-context`.
 Checked: build, focused modes, format, browser build, full suite (see report). Not checked: macOS, Metal, packaging.
+
+## 2026-12-01 — Browser says when a Headscale server blocks the page
+
+With a control server set, the browser Tailscale screen runs its own `GET /key` fetch (bounded, cancelable, one request to
+the entered server) and, after it failed, says the page could not reach the server, which may need to allow the page's
+exact origin (port 443 note, docs link). Default server unchanged. Android not changed and probably as silent (unchecked).
+Checks: `tailscale-control.mjs` (headless Chromium, fake servers), `--tailscale`. Not checked: the full page with a real node.
