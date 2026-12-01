@@ -194,3 +194,77 @@ const Tereditor.Plugins.Agent.UI.AgentConfirm.AcceptName = "AgentConfirmAccept" 
 const Tereditor.Plugins.Agent.UI.AgentConfirm.CancelName = "AgentConfirmCancel" -> string!
 static Tereditor.Plugins.Agent.UI.AgentConfirm.ShowAsync(Avalonia.Controls.Window! owner, string! title, string! explanation, System.Collections.Generic.IReadOnlyList<(string! Label, string! Value)>! facts, string! action, string! tag) -> System.Threading.Tasks.Task<bool>!
 Tereditor.Plugins.Agent.UI.AgentConfirm
+Tereditor.Plugins.Agent.UI.AgentContextFile
+Tereditor.Plugins.Agent.UI.AgentContextFile.AgentContextFile() -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Badges.get -> System.Collections.Generic.IReadOnlyList<Avalonia.Controls.Control!>!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Badges.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Below.get -> System.Collections.Generic.IReadOnlyList<Avalonia.Controls.Control!>!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Below.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Depth.get -> int
+Tereditor.Plugins.Agent.UI.AgentContextFile.Depth.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Dimmed.get -> bool
+Tereditor.Plugins.Agent.UI.AgentContextFile.Dimmed.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.HasChildren.get -> bool
+Tereditor.Plugins.Agent.UI.AgentContextFile.HasChildren.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Icon.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Icon.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Label.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Label.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.LastChild.get -> bool
+Tereditor.Plugins.Agent.UI.AgentContextFile.LastChild.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.NameTip.get -> string?
+Tereditor.Plugins.Agent.UI.AgentContextFile.NameTip.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Names.get -> Tereditor.Plugins.Agent.UI.AgentContextNames!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Names.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Open.get -> System.Action<string!>!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Open.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Path.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Path.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.PathTip.get -> string?
+Tereditor.Plugins.Agent.UI.AgentContextFile.PathTip.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.RowName.get -> string?
+Tereditor.Plugins.Agent.UI.AgentContextFile.RowName.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.RowTag.get -> object?
+Tereditor.Plugins.Agent.UI.AgentContextFile.RowTag.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Scope.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextFile.Scope.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextFile.Size.get -> Avalonia.Controls.Control?
+Tereditor.Plugins.Agent.UI.AgentContextFile.Size.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextLabel
+Tereditor.Plugins.Agent.UI.AgentContextLabel.AgentContextLabel() -> void
+Tereditor.Plugins.Agent.UI.AgentContextLabel.Text.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextList
+Tereditor.Plugins.Agent.UI.AgentContextNames
+Tereditor.Plugins.Agent.UI.AgentContextNames.AgentContextNames() -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Connector.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Connector.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Heading.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Heading.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Name.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Name.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Scope.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Scope.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Size.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Size.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Source.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Source.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Stem.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Stem.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Title.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Title.init -> void
+Tereditor.Plugins.Agent.UI.AgentContextNames.Total.get -> string!
+Tereditor.Plugins.Agent.UI.AgentContextNames.Total.init -> void
+Tereditor.Plugins.Agent.UI.AgentTree
+const Tereditor.Plugins.Agent.UI.AgentContextList.HeadingClass = "agent-context-heading" -> string!
+const Tereditor.Plugins.Agent.UI.AgentContextList.OfferClass = "agent-context-offer" -> string!
+const Tereditor.Plugins.Agent.UI.AgentContextList.RowClass = "agent-context-row" -> string!
+static Tereditor.Plugins.Agent.UI.AgentContextList.Empty(string! text, string? name = null) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.AgentContextList.FileRow(Tereditor.Plugins.Agent.UI.AgentContextFile! file) -> Avalonia.Controls.DockPanel!
+static Tereditor.Plugins.Agent.UI.AgentContextList.Heading(Avalonia.Controls.Control? total, Tereditor.Plugins.Agent.UI.AgentContextNames? names = null) -> Avalonia.Controls.Border!
+static Tereditor.Plugins.Agent.UI.AgentContextList.Offer(string! name, string! title, string! description, System.Action! run) -> Avalonia.Controls.Button!
+static Tereditor.Plugins.Agent.UI.AgentContextList.SizeColumn(Avalonia.Controls.Control! size, string! name = "ContextSize") -> Avalonia.Controls.Border!
+static Tereditor.Plugins.Agent.UI.AgentContextList.Title(string! label, string! titleName = "ContextTitle", string! nameName = "ContextName", bool denied = false) -> Avalonia.Controls.WrapPanel!
+static Tereditor.Plugins.Agent.UI.AgentContextNames.For(string! prefix) -> Tereditor.Plugins.Agent.UI.AgentContextNames!
+static Tereditor.Plugins.Agent.UI.AgentTree.Glyph(Avalonia.Controls.Control! icon, bool hasChildren, string! stemName = "ContextStem") -> Avalonia.Controls.Grid!
+static Tereditor.Plugins.Agent.UI.AgentTree.Guides(int depth, bool last, string! connectorName = "ContextConnector", System.Collections.Generic.IReadOnlyList<bool>? endedAbove = null) -> System.Collections.Generic.IEnumerable<Avalonia.Controls.Control!>!
+static Tereditor.Plugins.Agent.UI.TokenAmount.Abbreviate(long tokens) -> string!

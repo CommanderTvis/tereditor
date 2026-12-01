@@ -3,21 +3,21 @@ using Avalonia.Controls;
 
 using Tereditor.Plugins.UI.Kit;
 
-namespace Tereditor.Plugins.ClaudeCode.UI;
+namespace Tereditor.Plugins.Agent.UI;
 
 /// <summary>
-/// The Context surface's header label: "CONTEXT" where the row offers room for it, "CTX" where it does not. Both
+/// The Context list's heading label: "CONTEXT" where the row offers room for it, "CTX" where it does not. Both
 /// spellings are measured and only the one that fits the offered width is drawn, so the choice follows the layout
-/// (the dock gives the label what the token summary leaves) without changing any property during layout.
+/// without changing any property during layout.
 /// </summary>
-internal sealed class ClaudeContextLabel : Panel
+public sealed class AgentContextLabel : Panel
 {
     private readonly TextBlock full = Part("CONTEXT");
     private readonly TextBlock narrow = Part("CTX");
     private bool isNarrow;
 
     /// <summary>Creates the label.</summary>
-    public ClaudeContextLabel()
+    public AgentContextLabel()
     {
         Children.Add(full);
         Children.Add(narrow);

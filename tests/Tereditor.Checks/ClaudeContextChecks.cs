@@ -395,7 +395,7 @@ internal static class ClaudeContextChecks
         {
             host.Width = width;
             E2eWorkspace.Settle();
-            var label = host.GetLogicalDescendants().OfType<ClaudeContextLabel>().Single();
+            var label = host.GetLogicalDescendants().OfType<AgentContextLabel>().Single();
             var amount = host.GetLogicalDescendants().OfType<TokenAmount>().Single();
             return (label.Text, amount.Text, amount.Bounds.Width < amount.DesiredSize.Width, ToolTip.GetTip(label), Avalonia.Automation.AutomationProperties.GetName(label));
         }
@@ -403,7 +403,7 @@ internal static class ClaudeContextChecks
         var summary = new TokenAmount("22.5k", 22_500, Avalonia.Media.Brushes.Gray, " in new session");
         DockPanel.SetDock(summary, Avalonia.Controls.Dock.Right);
         heading.Children.Add(summary);
-        heading.Children.Add(new ClaudeContextLabel());
+        heading.Children.Add(new AgentContextLabel());
         var headingHost = new Window { Width = 520, Height = 60, Content = heading };
         headingHost.Show();
         try

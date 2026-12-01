@@ -419,44 +419,13 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         return child;
     }
 
-    private static Button Offer(string name, string title, string description, Action open)
-    {
-        var content = new StackPanel { Spacing = 2 };
-        content.Children.Add(Ui.Text(title, Ui.TextBrush, 13));
-        content.Children.Add(ClaudeParts.Wrapped(description));
-        var button = new Button
-        {
-            Name = name,
-            Content = content,
-            Background = Brushes.Transparent,
-            BorderBrush = Ui.BorderBrush,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            CornerRadius = new CornerRadius(0),
-            Padding = new Thickness(8, 4),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left
-        };
-        button.Click += (_, _) => open();
-        return button;
-    }
+    private static Button Offer(string name, string title, string description, Action open) => AgentContextList.Offer(name, title, description, open);
 
     // The size column docks right and is measured first, so the left column only gets what is left: the name ellipsizes
     // within it and the badge wraps below the name instead of running under the size.
-    private static Border SizeColumn(Control size)
-    {
-        var column = new Border { Name = "ClaudeContextSize", Child = size, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-        SetDock(column, Dock.Right);
-        return column;
-    }
+    private static Border SizeColumn(Control size) => AgentContextList.SizeColumn(size, "ClaudeContextSize");
 
-    private static WrapPanel Title(string label, bool denied = false)
-    {
-        var name = Ui.Text(label, denied ? Ui.Hint : Ui.TextBrush, 13);
-        name.Name = "ClaudeContextName";
-        if (denied) name.TextDecorations = TextDecorations.Strikethrough;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        return new WrapPanel { Name = "ClaudeContextTitle", Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 2, Children = { name } };
-    }
+    private static WrapPanel Title(string label, bool denied = false) => AgentContextList.Title(label, "ClaudeContextTitle", "ClaudeContextName", denied);
 
     // Tokens as /context counts them; nothing else, since only tokens take up the window.
     // "1 token", "23.2k tokens", or "tok"/"toks" when the row is narrow.
@@ -879,6 +848,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         return all;
     }
 
+    private static readonly AgentContextNames ClaudeNames = AgentContextNames.For("Claude");
+
     private Control ContextSurface(IReadOnlyList<ClaudeContextLayer> layers)
     {
         (usageView.Parent as Panel)?.Children.Remove(usageView);
@@ -915,13 +886,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             ? systemTokens - (appendedRow is not null ? appended ?? 0 : 0) : (long?)null;
         rowDenials = ClaudeDenials.From(snapshot);
         var baseline = breakdown is null ? [] : ContextRows(breakdown, claudePrompt, snapshot, reached);
-        var total = new DockPanel { Name = "ClaudeContextTotal", Margin = new Thickness(8, 4) };
         var sum = memoryTokens.Values.Sum() + (appendedRow is not null ? appended ?? 0 : 0) + baseline.Sum(row => row.Tokens);
-        var amount = measured is null ? Unmeasured() : Measure(sum, Ui.TextBrush, " in new session");
-        SetDock(amount, Dock.Right);
-        total.Children.Add(amount);
-        total.Children.Add(new ClaudeContextLabel { Name = "ClaudeContextHeading" });
-        list.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = total });
+        list.Children.Add(AgentContextList.Heading(measured is null ? Unmeasured() : Measure(sum, Ui.TextBrush, " in new session"), ClaudeNames));
         // The appended prompt is drawn as tereditor's instructions entry below, not as a file row.
         var files = layers.Where(layer => !ReferenceEquals(layer, appendedRow)).ToList();
         layers = files;
@@ -940,30 +906,32 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             }
             var depth = Math.Min(layer.Depth ?? 0, 4);
             var nextDepth = index + 1 < layers.Count ? layers[index + 1].Depth ?? 0 : 0;
-            var row = new DockPanel { Name = "ClaudeContextLayer", Tag = layer.Kind };
-            foreach (var guide in ClaudeTree.Guides(depth, last: nextDepth < (layer.Depth ?? 0))) row.Children.Add(guide);
-            var line = new DockPanel { Margin = new Thickness(8, 4) };
-            var size = measured is null ? Unmeasured()
-                : memoryTokens.TryGetValue(layer.Path, out var tokens) ? Measure(tokens, Ui.Muted)
-                : layer.Lazy == true ? ClaudeParts.Code("—", Ui.Hint) : NotLoaded();
-            line.Children.Add(SizeColumn(size));
-            line.Children.Add(ClaudeTree.Glyph(Ui.Icon("fileText", Ui.Hint, 14), nextDepth > (layer.Depth ?? 0)));
-            var column = new StackPanel();
-            var title = Title(layer.Label);
-            title.Children.Add(ClaudeParts.ScopeChip(layer.Origin.Scope.Name()));
+            var badges = new List<Control>();
             if (layer.Kind == ClaudeContextKind.Rules)
             {
-                ToolTip.SetTip(title.Children[0], layer.Label);
-                if (layer.Lazy == false) title.Children.Add(Ui.Text("ALWAYS", Ui.Hint, 10));
+                if (layer.Lazy == false) badges.Add(Ui.Text("ALWAYS", Ui.Hint, 10));
                 // A subfolder rule whose paths are ignored still waits for its folder.
-                else if (layer.Lazy == true && (layer.Note is null || layer.PathGlobs is null)) title.Children.Add(Ui.Text("ON DEMAND", Ui.Hint, 10));
+                else if (layer.Lazy == true && (layer.Note is null || layer.PathGlobs is null)) badges.Add(Ui.Text("ON DEMAND", Ui.Hint, 10));
             }
-            column.Children.Add(title);
-            column.Children.Add(ClaudeParts.SourceButton(layer.Path, null, OpenSource));
-            if (RuleLine(layer) is { } when) column.Children.Add(when);
-            line.Children.Add(column);
-            row.Children.Add(line);
-            list.Children.Add(row);
+            list.Children.Add(AgentContextList.FileRow(new AgentContextFile
+            {
+                Label = layer.Label,
+                Path = layer.Path,
+                Scope = layer.Origin.Scope.Name(),
+                Open = path => OpenSource(path, null),
+                Size = measured is null ? Unmeasured()
+                    : memoryTokens.TryGetValue(layer.Path, out var tokens) ? Measure(tokens, Ui.Muted)
+                    : layer.Lazy == true ? ClaudeParts.Code("—", Ui.Hint) : NotLoaded(),
+                Depth = depth,
+                HasChildren = nextDepth > (layer.Depth ?? 0),
+                LastChild = nextDepth < (layer.Depth ?? 0),
+                NameTip = layer.Kind == ClaudeContextKind.Rules ? layer.Label : null,
+                Badges = badges,
+                Below = RuleLine(layer) is { } when ? [when] : [],
+                RowName = "ClaudeContextLayer",
+                RowTag = layer.Kind,
+                Names = ClaudeNames
+            }));
         }
         // Files /context loaded that the resolver does not list (nested instructions, rules, imports) join with its label.
         var listed = layers.Select(layer => layer.Path).ToHashSet(StringComparer.Ordinal);

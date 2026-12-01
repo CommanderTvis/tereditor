@@ -30,11 +30,7 @@ internal sealed partial class ClaudeContextUsageView : UserControl
     }
 
     /// <summary>"15.1k", "1m" or "640", as Claude Code abbreviates token counts.</summary>
-    public static string Tokens(long tokens)
-    {
-        static string Trim(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
-        return tokens < 1_000 ? tokens.ToString(CultureInfo.InvariantCulture) : tokens < 1_000_000 ? Trim(tokens / 1_000.0) + "k" : Trim(tokens / 1_000_000.0) + "m";
-    }
+    public static string Tokens(long tokens) => Tereditor.Plugins.Agent.UI.TokenAmount.Abbreviate(tokens);
 
     /// <summary>Renders the same answer again so "Measured … ago" follows the clock.</summary>
     public void Retick()

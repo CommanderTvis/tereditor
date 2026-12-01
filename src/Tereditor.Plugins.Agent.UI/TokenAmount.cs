@@ -38,6 +38,13 @@ public sealed class TokenAmount : Panel
     /// <summary>The text currently drawn.</summary>
     public string Text => (IsNarrow ? narrow : full).Text ?? "";
 
+    /// <summary>"15.1k", "1m" or "640": a token count as Claude Code abbreviates it.</summary>
+    public static string Abbreviate(long tokens)
+    {
+        static string Trim(double value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        return tokens < 1_000 ? tokens.ToString(System.Globalization.CultureInfo.InvariantCulture) : tokens < 1_000_000 ? Trim(tokens / 1_000.0) + "k" : Trim(tokens / 1_000_000.0) + "m";
+    }
+
     /// <summary>"token" or "tokens", or "tok" or "toks" when <paramref name="abbreviated"/>.</summary>
     public static string Unit(long tokens, bool abbreviated) => (abbreviated ? "tok" : "token") + (tokens == 1 ? "" : "s");
 
