@@ -372,3 +372,11 @@ and authors blueprints. Settings › Plugins and the guide share `PluginSwitches
 stores (`HostStateStore.FreshOnboardingDone`). Checked: build, format, `--onboarding` (renders), `--shell`, `--agent-pane`,
 `--plugins-settings`, `--unified-chrome`, `--about`, `--state`, `--rpc-codec`, `--persisted-json`, `--plugin-crossing`.
 Not checked: macOS and Windows (notification permission, System Settings link), a real Claude Code or Pi start after the choice.
+
+## 2026-12-01 — Headscale for the browser page: allow the origin on the server
+
+docs/tailscale.md now tells a Headscale owner to add `Access-Control-Allow-Origin: <page origin>` to `GET /key` only (Caddy
+example). Tested with Headscale 0.29.5, Caddy 2.10 and the real browser node (wasm) in Chromium 158 from
+`https://commandertvis.github.io` (with COOP/COEP and the Pages service worker): node reached Running and dialed a peer over Headscale's DERP; other origins stay blocked.
+Found: the node dials `wss://host/ts2021` on port 443 only; the blocked case shows no error in the app. Not verified: the
+full page, public certs, Tailscale's DERP map, nginx, a host-served page origin.
