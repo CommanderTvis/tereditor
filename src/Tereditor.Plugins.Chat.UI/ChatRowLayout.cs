@@ -66,6 +66,9 @@ internal sealed class ChatRowLayout : IDisposable
     // A prompt's blocks sit inside its bubble: each fragment is narrowed by this much on both sides, and a clipped prompt draws them through plansClip.
     private double inset;
     private Rect? plansClip;
+    // A thinking block reads as Markdown in the quiet style: muted italic body, small headings, upright code. Its blocks sit shift pixels in from the left.
+    private bool quiet;
+    private double shift;
 
     private sealed class BlockPlan(Markdown.Piece piece, double top, double height, bool caret, IReadOnlyList<string> texts)
     {
@@ -590,6 +593,7 @@ internal sealed class ChatRowLayout : IDisposable
 
     private IReadOnlyList<Markdown.Piece> Blocks(string text, bool streaming)
     {
+        // A streaming reply ends in a caret; a streaming thinking block has none, and its last block closes dangling markers instead.
         var pieces = Markdown.Parse(text);
         for (var index = 0; index < pieces.Count; index++)
         {
@@ -603,7 +607,7 @@ internal sealed class ChatRowLayout : IDisposable
 
     private ChatRowLayout Fragment(Markdown.Piece piece, bool caret)
     {
-        var fragment = new ChatRowLayout(left + inset, left + inner - inset + rightPad, known, rightPad);
+        var fragment = new ChatRowLayout(left + inset + shift, left + inner - inset + rightPad, known, rightPad) { quiet = quiet };
         fragment.Piece(piece, caret);
         Interlocked.Increment(ref live);
         Interlocked.Add(ref liveTexts, fragment.texts.Count);
@@ -633,40 +637,44 @@ internal sealed class ChatRowLayout : IDisposable
                 y += Gap;
                 break;
             case Markdown.Kind.Item:
-                var shift = piece.Level * Indent + 16;
-                var marker = Make(piece.Marker, Ui.Muted, Ui.FontSize, 40, maxLines: 1);
+                var bullet = piece.Level * Indent + 16;
+                var marker = Make(piece.Marker, Ui.Muted, BodySize, 40, maxLines: 1, italic: quiet);
                 Place(marker, left + piece.Level * Indent, y, selectable: false);
-                Rich(piece.Text, Ui.TextBrush, Ui.FontSize, shift, caret);
+                Rich(piece.Text, Body, BodySize, bullet, caret);
                 y += 2;
                 break;
             case Markdown.Kind.Quote:
                 var top = y;
-                Rich(piece.Text, Ui.Muted, Ui.FontSize, 12, caret);
+                Rich(piece.Text, Ui.Muted, BodySize, 12, caret);
                 fills.Add(new(new Rect(left, top, 3, y - top), Ui.BorderBrush, 1, null));
                 y += Gap;
                 break;
             case Markdown.Kind.Heading:
-                Rich(piece.Text, Ui.TextBrush, Ui.FontSize + Math.Max(0, 4 - piece.Level), 0, caret, bold: true);
+                Rich(piece.Text, Body, quiet ? BodySize : Ui.FontSize + Math.Max(0, 4 - piece.Level), 0, caret, bold: true);
                 y += Gap;
                 break;
             default:
-                Rich(piece.Text, Ui.TextBrush, Ui.FontSize, 0, caret);
+                Rich(piece.Text, Body, BodySize, 0, caret);
                 y += Gap;
                 break;
         }
     }
 
+    private IBrush Body => quiet ? Ui.Muted : Ui.TextBrush;
+    private double BodySize => quiet ? 12 : Ui.FontSize;
+
     // Inline Markdown as one layout: emphasis, code and links are style runs over it, and each link keeps the rectangles it covers as click targets.
     private void Rich(string markdown, IBrush ink, double size, double indent, bool caret, bool bold = false)
     {
-        var (plain, spans, links) = Markdown.Inline(markdown, ink, Ui.Accent, size, known);
-        var layout = Make(plain.Length == 0 ? " " : plain, ink, size, inner - indent, bold: bold, spans: spans);
+        // In the quiet style the caret flag means "last block of a streaming text": no caret, but markers still open at its end close there.
+        var (plain, spans, links) = Markdown.Inline(markdown, ink, Ui.Accent, size, known, italicBody: quiet, openEnd: quiet && caret);
+        var layout = Make(plain.Length == 0 ? " " : plain, ink, size, inner - indent, bold: bold, italic: quiet, spans: spans);
         var origin = new Point(left + indent, y);
         texts.Add(new(origin, layout, false));
         foreach (var (start, length, url) in links)
             foreach (var rect in layout.HitTestTextRange(start, length))
                 hits.Add(new(new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.Width, rect.Height), ChatHitKind.Link, url));
-        if (caret)
+        if (caret && !quiet)
         {
             var end = layout.HitTestTextPosition(plain.Length);
             fills.Add(new(new Rect(origin.X + end.Right + 2, origin.Y + end.Y + 2, 7, Math.Max(10, end.Height - 4)), Ui.Accent, 1, null));
@@ -729,7 +737,7 @@ internal sealed class ChatRowLayout : IDisposable
             var line = step switch
             {
                 ChatToolItem tool => $"{tool.Name}  {tool.Summary}",
-                ChatThinkingItem thinking => "Thinking  " + thinking.Text.ReplaceLineEndings(" "),
+                ChatThinkingItem thinking => "Thinking  " + Markdown.Inline(thinking.Text.ReplaceLineEndings(" "), Ui.Muted, Ui.Accent, 11).Plain,
                 _ => ""
             };
             if (step is ChatThinkingItem) nest = 0;
@@ -748,7 +756,11 @@ internal sealed class ChatRowLayout : IDisposable
         var bounds = Place(head, left + (empty ? 0 : 14), y + 2);
         if (!empty) hits.Add(new(new Rect(left, y, inner, 22), ChatHitKind.Toggle));
         y += Math.Max(22, bounds.Height + 4);
-        if (open && !empty) Block(thinking.Text, Ui.Muted, 12, indent: 14, italic: true);
+        if (!open || empty) return;
+        quiet = true;
+        shift = 14;
+        var pieces = Blocks(thinking.Text, thinking.Streaming);
+        if (pieces.Count > 0) trimmed = TrailingGap(pieces[^1]);
     }
 
     private static string InputText(JsonElement input, string name) =>
@@ -1291,7 +1303,7 @@ internal static class Markdown
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "mailto";
 
     public static (string Plain, IReadOnlyList<ValueSpan<TextRunProperties>> Spans, IReadOnlyList<(int Start, int Length, string Url)> Links) Inline(
-        string text, IBrush ink, IBrush accent, double size, Func<string, bool>? known = null)
+        string text, IBrush ink, IBrush accent, double size, Func<string, bool>? known = null, bool italicBody = false, bool openEnd = false)
     {
         var plain = new StringBuilder();
         var spans = new List<ValueSpan<TextRunProperties>>();
@@ -1311,7 +1323,7 @@ internal static class Markdown
             var inner = literal.ToString();
             literal.Clear();
             if (!bold && !italic && !strike && !link) { plain.Append(inner); return; }
-            var face = new Typeface(Ui.InterfaceFont, italic ? FontStyle.Italic : FontStyle.Normal, bold ? FontWeight.Bold : italic ? Ui.InterfaceWeight : FontWeight.Normal);
+            var face = new Typeface(Ui.InterfaceFont, italic || italicBody ? FontStyle.Italic : FontStyle.Normal, bold ? FontWeight.Bold : italic ? Ui.InterfaceWeight : FontWeight.Normal);
             Run(inner, face, size, link ? accent : ink, Decorations(strike, link));
         }
         TextDecorationCollection? Decorations(bool strike, bool link, bool extraUnderline = false)
@@ -1323,14 +1335,16 @@ internal static class Markdown
             return collection;
         }
         // The closing marker at or after from, skipping code spans so a marker inside backticks does not end the emphasis.
-        static int Close(string value, int from, string marker)
+        // With openEnd (the last block of a streaming text) a marker still open at the end closes there, so half-typed bold does not show its asterisks.
+        int Close(string value, int from, string marker)
         {
+            var missing = openEnd && value.Length > from ? value.Length : -1;
             for (var at = from; at < value.Length; at++)
             {
-                if (value[at] == '`') { if (value.IndexOf('`', at + 1) is var tick and > 0) { at = tick; continue; } return -1; }
+                if (value[at] == '`') { if (value.IndexOf('`', at + 1) is var tick and > 0) { at = tick; continue; } return missing; }
                 if (string.CompareOrdinal(value, at, marker, 0, marker.Length) == 0) return at;
             }
-            return -1;
+            return missing;
         }
         void Scan(string value, bool bold, bool italic, bool strike, bool link)
         {

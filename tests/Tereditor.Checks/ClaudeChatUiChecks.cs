@@ -309,6 +309,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(HoverAffordance), HoverAffordance);
         T(nameof(UserMarkdown), UserMarkdown);
         T(nameof(InlineStylesCompose), InlineStylesCompose);
+        T(nameof(ThinkingMarkdown), ThinkingMarkdown);
         T(nameof(UserBubbleDrawsText), UserBubbleDrawsText);
         T(nameof(SelectedThoughtRow), SelectedThoughtRow);
         T(nameof(SelectionFrameInsets), SelectionFrameInsets);
@@ -3073,6 +3074,73 @@ internal static partial class ClaudeChatUiChecks
             var copied = layout.SelectableText();
             Require(!copied.Contains('`') && !copied.Contains("**") && (copied.Contains("docs/TASKS.md") || copied.Contains("head")), $"Copied text has no markers (got '{copied}').");
         }
+    }
+
+    // A thinking block reads as Markdown in its quiet style: bold is bold and shows no asterisks, a code block and a link keep their shape, an unclosed marker
+    // closes while the block streams, and the same holds when the block is loaded from history. Copy returns the text as shown, without markers.
+    private static void ThinkingMarkdown()
+    {
+        const string Text = "**Preparing line counts**\n\nI will run `wc -l` and read [the docs](https://example.com/docs) or [a file](file:///etc/passwd).\n\n```bash\nwc -l src/*.cs\n```\n\n- first *step*\n- second step";
+        var (flat, spans, links) = Markdown.Inline("**Preparing line counts** and `code`", Ui.Muted, Ui.Accent, 12, italicBody: true);
+        var head = spans.First(span => span.Start == 0).Value;
+        var code = spans.First(span => span.Start == flat.IndexOf("code", StringComparison.Ordinal)).Value;
+        Require(flat == "Preparing line counts and code" && head.Typeface.Weight == FontWeight.Bold && head.Typeface.Style == FontStyle.Italic && code.Typeface.Style == FontStyle.Normal && code.Typeface.FontFamily.Name == new Typeface(Ui.CodeFont).FontFamily.Name,
+            $"Thinking bold is bold italic, its code is upright monospace, no marker shows (got '{flat}').");
+        var (_, _, unsafeLinks) = Markdown.Inline("[a file](file:///etc/passwd) [b](javascript:alert(1))", Ui.Muted, Ui.Accent, 12, italicBody: true);
+        Require(unsafeLinks.Count == 0 && links.Count == 0, "Thinking links follow the reply's safety rules: a file or script address is text.");
+        foreach (var streaming in new[] { true, false })
+        {
+            var label = streaming ? "streaming" : "loaded";
+            using var layout = ChatRowLayout.Build(new ChatRow(new ChatThinkingItem("t", 1, Text) { Streaming = streaming, DurationMs = streaming ? null : 4600 }, 0, 1, true, null), 420, true);
+            layout.Realize(0, layout.Height);
+            var shown = layout.SelectableText();
+            Require(!shown.Contains("**") && !shown.Contains('`') && shown.Contains("Preparing line counts") && shown.Contains("wc -l src/*.cs") && shown.Contains("the docs") && shown.Contains("first step"),
+                $"A {label} thinking block shows Markdown without markers; copy returns that text (got '{shown}').");
+            var stops = layout.TabStops(true);
+            Require(stops.Any(hit => hit.Kind == ChatHitKind.Link && hit.Arg == "https://example.com/docs"), $"The {label} block keeps the safe link clickable.");
+            Require(!stops.Any(hit => hit.Kind == ChatHitKind.Link && hit.Arg!.StartsWith("file:///", StringComparison.Ordinal)), $"The {label} block does not link an unsafe address.");
+        }
+        foreach (var streaming in new[] { true, false })
+        {
+            using var layout = ChatRowLayout.Build(new ChatRow(new ChatThinkingItem("t", 1, "**Preparing line") { Streaming = streaming }, 0, 1, true, null), 420, true);
+            layout.Realize(0, layout.Height);
+            var shown = layout.SelectableText();
+            Require(streaming ? shown.Contains("Preparing line") && !shown.Contains('*') : shown.Contains("**Preparing line"), $"An unclosed marker looks sensible ({(streaming ? "streaming closes it" : "loaded text stays as written")}): '{shown}'.");
+        }
+        using (var folded = ChatRowLayout.Build(new ChatRow(new ChatThinkingItem("t", 1, Text) { DurationMs = 4600 }, 0, 1, false, null), 420, true))
+        using (var open = ChatRowLayout.Build(new ChatRow(new ChatThinkingItem("t", 1, Text) { DurationMs = 4600 }, 0, 1, true, null), 420, true))
+            Require(open.Height > folded.Height + 60 && folded.Height < 40, "The block still folds to its summary and opens to the Markdown.");
+        var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) };
+        chat.Snapshot.Add(Item(new ChatUserItem("u", 1, "count the lines") { Uuid = "uuid-1" }));
+        chat.Snapshot.Add(Item(new ChatThinkingItem("think", 2, Text) { DurationMs = 4600 }));
+        chat.Snapshot.Add(Item(new ChatAssistantItem("a", 3, "Done: **12** lines.")));
+        var app = Application.Current!;
+        var previous = app.RequestedThemeVariant;
+        var theme = Ui.Theme;
+        try
+        {
+            foreach (var name in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(name));
+                app.RequestedThemeVariant = name == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+                var window = new Window { Width = 520, Height = 520, Content = view, Background = Ui.Surface };
+                window.Show();
+                try
+                {
+                    Frame(window); Frame(window);
+                    var origin = view.List.TranslatePoint(new Point(0, 0), window)!.Value;
+                    var click = new Point(origin.X + 30, origin.Y + view.List.RowTop("think") + 10);
+                    window.MouseDown(click, MouseButton.Left); window.MouseUp(click, MouseButton.Left); Frame(window);
+                    window.MouseMove(new Point(origin.X + 2, origin.Y - 4)); Frame(window);
+                    Require(view.List.VisibleRows().First(row => row.Row.Id == "think").Height > 100, $"A click opens the thinking block in the {name} theme.");
+                    using var shot = window.CaptureRenderedFrame()!;
+                    shot.Save(CheckRoot.Artifact("chat-thinking-markdown", name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                }
+                finally { window.Close(); }
+            }
+        }
+        finally { Ui.Apply(theme); app.RequestedThemeVariant = previous; }
     }
 
     // Highlights cover glyphs only: inside a text line's box, inside the clip the text draws in, never in a gap, and clipped text is not copied.
