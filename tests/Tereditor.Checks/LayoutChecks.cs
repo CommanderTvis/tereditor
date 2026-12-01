@@ -69,7 +69,7 @@ internal static class LayoutChecks
         var left = session.State.Groups.Single(group => group.Region == "left");
         var right = session.State.Groups.Single(group => group.Region == "right");
         Require(session.State.Center.IsLeaf && session.State.Groups.Count == 3 && left.Tools.Select(tab => tab.Id).SequenceEqual(["projects"]) &&
-            right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool, "agent"]),
+            right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool, "agent", "forge"]),
             "The default layout is Projects on the left, one center group and one right pane.");
         Require(session.State is { LeftVisible: true, RightVisible: true, LeftWidth: .18, RightWidth: .28, SideLimit: 6 } && !right.Folded &&
             session.Selected(right.Id)?.Id == "files", "The default layout shows both sides, with Files in the right pane.");

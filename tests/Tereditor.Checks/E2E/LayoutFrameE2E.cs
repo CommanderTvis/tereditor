@@ -48,10 +48,12 @@ internal static class LayoutFrameE2E
             "A side tool pane's header must be one 32-pixel row without a tab list.");
         foreach (var tool in DockState.ToolNames.Append(DockState.SpecsTool).Append(DockState.ReviewTool))
         {
-            if (tool == "lsp")
+            if (tool is "lsp" or "forge")
             {
+                // Neither is in this saved layout; restoring it is how an older layout reaches it.
                 app.Window.Layout.RestoreTool(tool);
-                Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "LspPanel"));
+                var restored = tool == "lsp" ? "LspPanel" : "ForgePane";
+                Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == restored));
             }
             var entry = app.Find<Button>("Tab_" + tool.Replace(':', '_'));
             Require(!entry.GetLogicalAncestors().OfType<Grid>().First().GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "CloseTab"),

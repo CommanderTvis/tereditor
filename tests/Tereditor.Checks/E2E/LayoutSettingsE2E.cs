@@ -40,7 +40,7 @@ internal static class LayoutSettingsE2E
         using var app = new E2eWorkspace(Path.Combine(root, "layout-settings-default"), openFiles: false, defaultLayout: true);
         var layout = app.Window.Layout.State;
         var right = layout.Groups.Single(group => group.Region == "right");
-        Require(right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool, "agent"]) &&
+        Require(right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool, "agent", "forge"]) &&
             app.Window.Layout.Selected(right.Id)?.Id == "files", "A new window shows one right pane, on Files.");
         Require(layout.Groups.Single(group => group.Region == "left").Tools.Select(tab => tab.Id).SequenceEqual(["projects"]) &&
             layout.Groups.Select(group => group.Region).Order().SequenceEqual(["center", "left", "right"]) && layout.LeftVisible && layout.RightVisible,

@@ -29,7 +29,7 @@ internal sealed class ForgePane : DockPanel
     private readonly PluginRegistry registry;
     private readonly Func<string> workspace;
     private readonly Func<string, Func<Control>, Control> mount;
-    private readonly WrapPanel choices = new() { Name = "ForgeChoices", Margin = new Thickness(8, 6, 8, 0), IsVisible = false };
+    private readonly WrapPanel choices = new() { Name = "ForgeChoices", Margin = new Thickness(8, 4, 8, 0), IsVisible = false };
     private readonly ContentControl body = new() { Name = "ForgeBody", HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     // The choice the user made per workspace, kept for the session only.
     private readonly Dictionary<string, string> chosen = [];

@@ -128,6 +128,19 @@ internal static class BoundaryChecks
                 rules[Checks] = [.. rules[Checks], Chat, ChatUi];
             }
         }
+        // The Forge projects are shared by forge plugins, as the chat ones are by chat plugins: the neutral contract, the host code
+        // (cache, avatars) and the shared screens. They name no forge and reach no plugin.
+        const string Forge = "Tereditor.Plugins.Forge", ForgeHost = Forge + ".Host", ForgeUi = Forge + ".UI";
+        rules[Forge] = [Api];
+        rules[ForgeHost] = [Api, ApiHost, Forge];
+        rules[ForgeUi] = [Api, ApiUi, Kit, Scintilla, Forge];
+        rules["Tereditor.ForgeFixture.UI"] = [Api, ApiUi, Kit, Scintilla, Forge, ForgeUi];
+        rules["Tereditor.Plugins.GitHub"] = [.. rules["Tereditor.Plugins.GitHub"], Forge];
+        rules["Tereditor.Plugins.GitHub.Host"] = [.. rules["Tereditor.Plugins.GitHub.Host"], Forge, ForgeHost];
+        rules["Tereditor.Plugins.GitHub.UI"] = [.. rules["Tereditor.Plugins.GitHub.UI"], Forge, ForgeUi];
+        rules[Core] = [.. rules[Core], Forge, ForgeHost];
+        foreach (var client in new[] { UI, Android, Browser }) rules[client] = [.. rules[client], Forge, ForgeUi];
+        rules[Checks] = [.. rules[Checks], Forge, ForgeHost, ForgeUi, "Tereditor.ForgeFixture.UI"];
         // The OpenAI plugin depends on Model providers: it reads its contract and fills its page.
         rules["Tereditor.Plugins.OpenAi"] = [.. rules["Tereditor.Plugins.OpenAi"], "Tereditor.Plugins.Providers"];
         rules["Tereditor.Plugins.OpenAi.UI"] = [.. rules["Tereditor.Plugins.OpenAi.UI"], "Tereditor.Plugins.Providers"];

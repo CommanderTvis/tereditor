@@ -95,7 +95,7 @@
         "DefaultProjectPanes": null,
         "ProjectPanes": {},
         "Center": {
-          "GroupId": "60a3d7f9772e4b10bf935f5453840537",
+          "GroupId": "90ebf578bd8544a2baedbf7a123325d1",
           "Axis": "horizontal",
           "Ratio": 0.5,
           "First": null,
@@ -104,14 +104,14 @@
         },
         "Groups": [
           {
-            "Id": "60a3d7f9772e4b10bf935f5453840537",
+            "Id": "90ebf578bd8544a2baedbf7a123325d1",
             "Region": "center",
             "Tools": [],
             "Folded": false,
             "Weight": 1
           },
           {
-            "Id": "bc6737c8b38545ec9c5175cc828a421e",
+            "Id": "e0f0ba9540134589a3e5396cc9b66a55",
             "Region": "left",
             "Tools": [
               {
@@ -129,7 +129,7 @@
             "Weight": 1
           },
           {
-            "Id": "2e5eee1a4d644678b7af6a09ea0befae",
+            "Id": "dd4256b294304e60ab40bc4dae81a93c",
             "Region": "right",
             "Tools": [
               {
@@ -165,6 +165,16 @@
               {
                 "Id": "agent",
                 "Title": "Agent",
+                "Kind": "tool",
+                "Path": "",
+                "Preview": false,
+                "Scope": "",
+                "Comparison": "",
+                "IsTool": true
+              },
+              {
+                "Id": "forge",
+                "Title": "Forge",
                 "Kind": "tool",
                 "Path": "",
                 "Preview": false,
