@@ -102,7 +102,7 @@ internal static class MenuLayoutChecks
         window.Show();
         var menu = new ContextMenu();
         menu.Items.Add(Ui.IconMenu("Close", () => { }, ActionIcon.Close));
-        menu.Items.Add(Ui.IconMenu("Copy path", () => { }, ActionIcon.CopyPath));
+        menu.Items.Add(Ui.IconMenu("Copy relative path", () => { }, ActionIcon.CopyPath));
         menu.Items.Add(Ui.IconMenu("Copy absolute path", () => { }, ActionIcon.CopyAbsolutePath));
         menu.Items.Add(Ui.Menu("Close group", () => { }));
         var split = new MenuItem { Header = "Split" };
@@ -126,7 +126,7 @@ internal static class MenuLayoutChecks
         var textX = items.Take(3).Select(item => item.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text == (string)item.Header!)
             .TranslatePoint(default, menu)!.Value.X).ToArray();
         Require(items[1].Icon is not null && items[2].Icon is not null && textX.All(x => Math.Abs(x - textX[0]) < 0.5),
-            $"Copy path rows must carry icons and align their text with Close (x={string.Join(", ", textX.Select(x => x.ToString("0.#")))}).");
+            $"Copy relative path rows must carry icons and align their text with Close (x={string.Join(", ", textX.Select(x => x.ToString("0.#")))}).");
         var closeIcon = icon.TranslatePoint(new Point(icon.Bounds.Width, 0), menu)!.Value.X;
         var edgeGap = iconX - menu.BorderThickness.Left;
         var textGap = textX[0] - closeIcon;
@@ -136,10 +136,10 @@ internal static class MenuLayoutChecks
         Require(chevronRight <= menu.Bounds.Width - menu.Padding.Right, $"Split chevron ends at x={chevronRight:0.#}, past the menu's padded edge {menu.Bounds.Width - menu.Padding.Right:0.#}.");
         IconsInside("tab menu", menu);
         menu.Close();
-        // The Git panel's change menu: plain rows around one Copy path row with the same icon as the tab menu.
+        // The Git panel's change menu: plain rows around one Copy relative path row with the same icon as the tab menu.
         var changeMenu = new ContextMenu();
         changeMenu.Items.Add(Ui.Menu("View", () => { }));
-        changeMenu.Items.Add(Ui.IconMenu("Copy path", () => { }, ActionIcon.CopyPath));
+        changeMenu.Items.Add(Ui.IconMenu("Copy relative path", () => { }, ActionIcon.CopyPath));
         changeMenu.Items.Add(Ui.Menu("Stage file", () => { }));
         anchor.ContextMenu = changeMenu;
         changeMenu.Open(anchor);
@@ -149,7 +149,7 @@ internal static class MenuLayoutChecks
         var changeItems = changeMenu.Items.OfType<MenuItem>().ToArray();
         var changeWidest = changeItems.Max(item => item.DesiredSize.Width);
         Require(changeItems[1].Icon is not null && changeMenu.Bounds.Width - changeMenu.Padding.Left - changeMenu.Padding.Right >= changeWidest - 0.5,
-            "The change menu's Copy path row must carry an icon and fit inside the menu padding.");
+            "The change menu's Copy relative path row must carry an icon and fit inside the menu padding.");
         changeMenu.Close();
         window.Close();
         Console.WriteLine("PASS menu layout: mixed icon, plain and submenu rows fit inside the menu padding");
@@ -235,12 +235,12 @@ internal static class MenuLayoutChecks
     private static (string Name, Func<ContextMenu> Build)[] SweptMenus() =>
     [
         ("project row", () => Menu(("Copy absolute path", ActionIcon.CopyAbsolutePath), ("Start work", ActionIcon.Add), ("Open existing worktree", ActionIcon.OpenWorktree), ("Rename", ActionIcon.EnterPath), ("Close project", ActionIcon.Close))),
-        ("workspace row", () => Menu(("Rename", ActionIcon.EnterPath), ("Copy path", ActionIcon.CopyPath), ("Delete workspace", ActionIcon.Delete))),
-        ("tab", () => { var menu = Menu(("Close", ActionIcon.Close), ("Copy path", ActionIcon.CopyPath), ("Copy absolute path", ActionIcon.CopyAbsolutePath)); menu.Items.Add(Ui.Menu("Close group", () => { })); var split = new MenuItem { Header = "Split" }; split.Items.Add(Ui.Menu("Right", () => { })); menu.Items.Add(split); return menu; }),
+        ("workspace row", () => Menu(("Rename", ActionIcon.EnterPath), ("Copy absolute path", ActionIcon.CopyAbsolutePath), ("Delete workspace", ActionIcon.Delete))),
+        ("tab", () => { var menu = Menu(("Close", ActionIcon.Close), ("Copy relative path", ActionIcon.CopyPath), ("Copy absolute path", ActionIcon.CopyAbsolutePath)); menu.Items.Add(Ui.Menu("Close group", () => { })); var split = new MenuItem { Header = "Split" }; split.Items.Add(Ui.Menu("Right", () => { })); menu.Items.Add(split); return menu; }),
         ("tab with Group with", () => { var menu = Menu(("Close", ActionIcon.Close)); DockSurface.AddGroupWith(menu, [new("GroupWith_a", "A", () => { }), new("GroupWith_b", "B", () => { })]); return menu; }),
         ("header View", () => { var menu = Menu(("Files", ActionIcon.Check), ("Changes", ActionIcon.Check)); menu.Items.Add(new Separator()); menu.Items.Add(Ui.Menu("Reset layout", () => { })); return menu; }),
         ("branch", () => Menu(("Check out", ActionIcon.Check), ("Copy name", ActionIcon.CopyPath), ("Delete branch", ActionIcon.Delete))),
-        ("file tree", () => Menu(("New file…", ActionIcon.NewFile), ("Rename…", ActionIcon.EnterPath), ("Copy path", ActionIcon.CopyPath), ("Delete file", ActionIcon.Delete))),
+        ("file tree", () => Menu(("New file…", ActionIcon.NewFile), ("Rename…", ActionIcon.EnterPath), ("Copy relative path", ActionIcon.CopyPath), ("Delete file", ActionIcon.Delete))),
         ("settings theme choice", () => { var menu = new ContextMenu { MinWidth = 280 }; foreach (var label in new[] { "tereditor Light", "Solarized Light", "GitHub Light" }) menu.Items.Add(Ui.Menu(label, () => { })); return menu; }),
         ("long labels", () => { var menu = Menu(("Open build definition for the selected project in the workspace", ActionIcon.EnterPath)); for (var i = 0; i < 40; i++) menu.Items.Add(Ui.Menu("Commit " + i, () => { })); return menu; }),
     ];

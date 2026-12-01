@@ -722,9 +722,9 @@ public sealed partial class DockSurface
         if (!tab.IsTool && tab.Kind != "terminal" && tab.Path.Length > 0 && WorkspaceRoot?.Invoke() is { Length: > 0 } root
             && !(Uri.TryCreate(tab.Path, UriKind.Absolute, out var uri) && !uri.IsFile))
         {
-            // Same labels as the Files tree: Copy path is workspace-relative, Copy absolute path is the host's path.
+            // Same labels as the Files tree: Copy relative path is workspace-relative, Copy absolute path is the host's path.
             var rooted = Path.IsPathRooted(tab.Path);
-            var copyRelative = Ui.IconMenu("Copy path", () => _ = CopyTextAsync(geometry, rooted ? Path.GetRelativePath(root, tab.Path) : tab.Path), ActionIcon.CopyPath);
+            var copyRelative = Ui.IconMenu("Copy relative path", () => _ = CopyTextAsync(geometry, rooted ? Path.GetRelativePath(root, tab.Path) : tab.Path), ActionIcon.CopyPath);
             copyRelative.Name = "TabCopyRelativePath";
             var copyAbsolute = Ui.IconMenu("Copy absolute path", () => _ = CopyTextAsync(geometry, rooted ? tab.Path : Path.Combine(root, tab.Path)), ActionIcon.CopyAbsolutePath);
             copyAbsolute.Name = "TabCopyPath";

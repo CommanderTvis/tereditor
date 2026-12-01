@@ -21,7 +21,7 @@ show its own variant of "Delete".
   `Assets/Icons` (the Remix set, sources in `Assets/Icons/sources.json`); a glyph that is missing is added there in the
   same format (24x24 filled path). It is never chosen inline at the menu.
 - Actions that copy a different form of the same object keep distinct meanings, so neighboring rows never show the same
-  glyph: Copy path (relative to the project root) uses CopyPath, Copy absolute path uses CopyAbsolutePath.
+  glyph: Copy relative path (relative to the project root) uses CopyPath, Copy absolute path uses CopyAbsolutePath.
 - Menus may show icons on some rows only. Avalonia's menu shares one icon column across the rows of a menu, so rows
   without an icon keep their labels on the same edge as rows with one. Menu icons are 14 px, tinted by the menu item.
 - Plugin identity glyphs (the Claude mark on "Mention ... in Claude Code", agent launcher marks) say who
@@ -37,7 +37,7 @@ show its own variant of "Delete".
 | Delete | `trash` | Files tree: Delete file…, Delete folder…; workspace menu: Remove worktree… |
 | NewFile | `fileAdd` | Files tree: New file |
 | NewFolder | `folderAdd` | Files tree: New folder; add-project menu: Create project… |
-| CopyPath | `route` (Remix route-line, the way from the project root) | Files tree: Copy path |
+| CopyPath | `route` (Remix route-line, the way from the project root) | Files tree: Copy relative path |
 | Add | `add` | Scope menus: Add project, New workspace; project menu: Start work |
 | Close | `close` | Project menu: Close project; dock tab menu: Close |
 | OpenFolder | `folderOpen` | Add-project menu: Open project; external workspaces in the switcher |

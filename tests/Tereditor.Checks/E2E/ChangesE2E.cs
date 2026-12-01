@@ -78,10 +78,10 @@ internal static class ChangesE2E
         app.Click(actions); Until(() => row.ContextMenu!.IsOpen);
         Require(app.Tabs.All(tab => tab.Kind != "diff") && actions.Opacity == 1,
             "The action trigger must reveal its menu without opening a diff and stay visible while open.");
-        app.Click(row.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Copy path")), freshGesture: false);
+        app.Click(row.ContextMenu!.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Copy relative path")), freshGesture: false);
         var copied = app.Window.Clipboard!.TryGetTextAsync();
         Until(() => copied.IsCompleted);
-        Require(copied.GetAwaiter().GetResult() == "docs/notes.md", "Copy path must write the repository-relative path to the clipboard.");
+        Require(copied.GetAwaiter().GetResult() == "docs/notes.md", "Copy relative path must write the repository-relative path to the clipboard.");
         app.Click(row, mouseButton: MouseButton.Right); Until(() => row.ContextMenu.IsOpen);
         app.Click(row.ContextMenu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "View")), freshGesture: false);
         Until(() => app.Tabs.Any(tab => tab.Kind == "changes") &&
@@ -98,7 +98,7 @@ internal static class ChangesE2E
         var folder = app.Window.GetLogicalDescendants().OfType<TreeViewItem>().Single(node => Equals(node.Tag, "docs"));
         app.Click((Control)folder.Header!, mouseButton: MouseButton.Right);
         Require(!file.ContextMenu.IsOpen, "Folder context input must not open a file action menu.");
-        Console.WriteLine("PASS upstream changes.spec.ts: A change row's action menu opens from the ⌄ button and from right-click; Copy path writes the relative path");
+        Console.WriteLine("PASS upstream changes.spec.ts: A change row's action menu opens from the ⌄ button and from right-click; Copy relative path writes the relative path");
     }
 
     private static void ProbeFailure(string root, string source)

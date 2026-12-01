@@ -865,7 +865,7 @@ only when the folder is itself the root of a project a provider reported (the pr
 subfolder, even inside a project, offers neither. A file row keeps the nearest enclosing root of each provider. The lookup reads
 the in-memory project snapshot Files already refreshes off the UI thread (`ProjectsAt`), so opening the menu does no I/O.
 
-The Files tree menu shows icons on exactly New file, New folder, Copy path, Copy absolute path, Delete and plugin file actions that
+The Files tree menu shows icons on exactly New file, New folder, Copy relative path, Copy absolute path, Delete and plugin file actions that
 bring their own mark (the Claude mention). The icons come from the [menu action icon registry](../Tereditor.Plugins.UI.Kit/ActionIcons/SPEC.md); the
 other rows have none, and the menu's shared icon column keeps all labels aligned.
 

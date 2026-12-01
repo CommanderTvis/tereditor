@@ -299,7 +299,7 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
   pane, expands the file's parents (a compact chain's row opens as one) and selects the file's node. It works on any host
   because the tree is host-driven.
 - Each row has its own context menu, with no icon on any row (plugin-contributed actions and the language-service entry included), so every label starts at the same edge: New file…, New folder…, separator, Reveal in Finder (Show in Explorer
-  on Windows, Show in file manager elsewhere; omitted for a remote host), Copy path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Delete file… / Delete
+  on Windows, Show in file manager elsewhere; omitted for a remote host), Copy relative path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Delete file… / Delete
   folder…. New creates inside a folder row and beside a file row (a compact chain's row stands for its
   deepest folder); a typed `a/b.md` is a path. Rename selects the stem, so typing keeps the extension.
   One name dialog (`Dialogs.PathName`) takes the name: a name already listed in the destination shows an
@@ -430,7 +430,7 @@ scroll position and expansion. A loaded snapshot stays visible while its replace
   rows so counts align.
 - Every file row, in both views, is wrapped in one frame that owns the whole highlight (hover, active diff,
   menu open), including the trailing menu slot. A hover- or focus-revealed chevron and right-click open the
-  same menu: View, Open as tab, Jump to file, Copy path, and Stage file / Unstage file where the scope allows it. Folder rows get no
+  same menu: View, Open as tab, Jump to file, Copy relative path, and Stage file / Unstage file where the scope allows it. Folder rows get no
   menu.
 - Jump to file opens the current workspace's file as a kept document tab, regardless of the selected
   comparison or commit. It uses normal file navigation, including its missing-file error handling.

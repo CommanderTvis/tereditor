@@ -67,7 +67,7 @@ internal static class WorkspaceActionsE2E
         var copied = app.Window.Clipboard!.TryGetTextAsync();
         Until(() => copied.IsCompleted);
         Require(copied.Result == workspace && Path.IsPathFullyQualified(copied.Result) && copied.Result.Contains("/worktrees/sample-project-", StringComparison.Ordinal),
-            "Copy path must copy the worktree's absolute path.");
+            "Copy absolute path must copy the worktree's absolute path.");
         Console.WriteLine("PASS upstream workspace-actions.spec.ts: Copy path copies the worktree's absolute path to the clipboard");
         Choose(app, OpenWorkspaceMenu(app, workspace), "WorkspaceCopyName");
         var name = app.Window.Clipboard!.TryGetTextAsync();

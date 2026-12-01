@@ -319,7 +319,7 @@ neighbor rather than closing them), Move left/right (up/down in the main column)
 Above and Below (side regions), and Left and Right (tool and terminal tabs; a new group at the bottom of that side region,
 disabled with `— limited to N` at the side limit). The four corner entries are gone; drag and drop reaches those corners.
 
-File-backed tab menus (editor, Markdown, PDF, image, diff) offer Copy path (workspace-relative) and Copy absolute path, matching
+File-backed tab menus (editor, Markdown, PDF, image, diff) offer Copy relative path (workspace-relative) and Copy absolute path, matching
 the Files tree; terminal and tool tabs offer neither. They copy the host-side path through the window clipboard.
 Right after them a file inside the workspace root also offers Show in directory (no icon): it shows the Files pane
 (restoring or unfolding it as needed), lists and expands the file's parent folders, and selects and scrolls the file's

@@ -304,7 +304,7 @@ internal static class FilesE2E
     {
         var menu = OpenMenu(app, "README.md");
         Require(Entry(menu, "FileNodeReveal").IsVisible && Entry(menu, "FileNodeCopyPath").IsVisible && Equals(Entry(menu, "FileNodeDelete").Header, "Delete file…"),
-            "A file row's own menu offers reveal, copy path and delete.");
+            "A file row's own menu offers reveal, copy relative path and delete.");
         // Items that open a dialog end with an ellipsis; items that finish at once do not.
         foreach (var (name, popup) in new[] { ("FileNodeNewFile", true), ("FileNodeNewFolder", true), ("FileNodeRename", true), ("FileNodeMove", true), ("FileNodeCopy", true),
             ("FileNodeDelete", true), ("FileNodeCopyRelativePath", false), ("FileNodeCopyPath", false) })
