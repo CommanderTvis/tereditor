@@ -2943,6 +2943,22 @@ internal static class ClaudeCodeChecks
             "\n{\"type\":\"file-history-snapshot\"}\n");
         Require(InterruptWatch.InterruptedSince(path, stamp.AddSeconds(-1)) && !InterruptWatch.InterruptedSince(path, stamp.AddSeconds(1)),
             "Interrupt detection ignores bookkeeping and rejects an older turn's marker.");
+        // The poll runs every second per running tab: a long transcript (its tail starts mid-line) and the empty piece after
+        // the final newline must not cost a thrown exception each time.
+        File.WriteAllText(path, string.Concat(Enumerable.Repeat(Turn("long", 1, 1), 2000)) +
+            JsonSerializer.Serialize(new { type = "user", timestamp = stamp, message = new { content = "[Request interrupted by user]" } }) + "\n");
+        var thrown = 0;
+        var thread = Environment.CurrentManagedThreadId;
+        // The event is process-wide: count only this thread's exceptions, so other work running meanwhile cannot fail the check.
+        void Count(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
+        {
+            if (e.Exception is JsonException && Environment.CurrentManagedThreadId == thread) thrown++;
+        }
+        AppDomain.CurrentDomain.FirstChanceException += Count;
+        bool interrupted;
+        try { interrupted = InterruptWatch.InterruptedSince(path, stamp.AddSeconds(-1)); }
+        finally { AppDomain.CurrentDomain.FirstChanceException -= Count; }
+        Require(interrupted && thrown == 0, $"Interrupt polling reads a long transcript's tail without exceptions ({thrown} thrown).");
         var store = new ClaudeCodeStore();
         store.Apply(new("workspace", "tab", new("stop") { Model = "sonnet", Todos = [new("Task", AgentTodoStatus.Pending)] }, ClaudeCodeStatus.Done) { Usage = new(10, 3, 0, 0) });
         store.Apply(new("workspace", "tab", new("model_switch") { Model = "opus" }));

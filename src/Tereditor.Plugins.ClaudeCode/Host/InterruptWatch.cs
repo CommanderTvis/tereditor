@@ -26,7 +26,8 @@ internal sealed class InterruptWatch(Func<string, DateTimeOffset, bool>? probe =
     private readonly IPollTimer timer = timer ?? SystemPollTimer.Instance;
     private IDisposable? running;
 
-    private static string? ReadTail(string path)
+    // The tail's lines, without the first one when the read starts mid-line.
+    private static string[]? ReadTail(string path)
     {
         try
         {
@@ -35,7 +36,8 @@ internal sealed class InterruptWatch(Func<string, DateTimeOffset, bool>? probe =
             stream.Seek(-length, SeekOrigin.End);
             var buffer = new byte[length];
             stream.ReadExactly(buffer);
-            return Encoding.UTF8.GetString(buffer);
+            var lines = Encoding.UTF8.GetString(buffer).Split('\n');
+            return length < stream.Length ? lines[1..] : lines;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
@@ -52,12 +54,15 @@ internal sealed class InterruptWatch(Func<string, DateTimeOffset, bool>? probe =
     /// <summary>Whether the conversation's last turn on disk is the user's interrupt, written at <paramref name="since"/> or later.</summary>
     public static bool InterruptedSince(string path, DateTimeOffset since)
     {
-        if (ReadTail(path) is not { } tail) return false;
-        var lines = tail.Split('\n');
+        if (ReadTail(path) is not { } lines) return false;
         for (var index = lines.Length - 1; index >= 0; index--)
         {
+            // Every transcript line is an object. Skipping the rest (the empty piece after the final newline, a line being
+            // written) keeps this once-a-second poll from throwing and catching an exception per running tab.
+            var line = lines[index].AsSpan().Trim();
+            if (line.Length < 2 || line[0] != '{' || line[^1] != '}') continue;
             JsonElement entry;
-            try { entry = JsonElement.Parse(lines[index]); }
+            try { entry = JsonElement.Parse(line); }
             catch (JsonException) { continue; }
             if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String ||
                 type.GetString() is not ("user" or "assistant")) continue;

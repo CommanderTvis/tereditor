@@ -632,7 +632,10 @@ facts-only pushes never ask, an interrupted run settles idle and so stays silent
 dropped when the terminal's status has moved on before it is shown. Whether it is shown is core's
 decision: only while no tereditor window is focused and the host's notification setting is on.
 Interrupts fire no CLI hook, so the host polls the transcript's last conversation turn, ignoring
-bookkeeping and rejecting markers older than the current running turn.
+bookkeeping and rejecting markers older than the current running turn. The poll (once a second per
+running tab, the last 16 KB) parses only whole object lines: the empty piece after the final newline and
+a line cut by the tail are skipped, so it throws no exception (the Mac counters showed 2 a second with two
+agent tabs; `--memory-workload`: 240 to 0 per minute for two tabs, 15.4 to 9.4 MB allocated).
 
 Token usage is read from the hook's transcript path, incrementally over complete lines. Streaming
 blocks with one message id count once at the last usage; subagent transcripts contribute too.
