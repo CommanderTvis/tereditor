@@ -36,6 +36,7 @@ internal sealed class ForgePane : DockPanel
     // One content control per plugin, retargeted across workspaces and remotes while the plugin allows it.
     private readonly Dictionary<string, (Control Content, Control Host, string Workspace, string Remote)> contents = [];
     private IReadOnlyList<ForgeChoice> found = [];
+    private string? failure;
     private string askedKey = "";
     private string foundFor = "";
     private int generation;
@@ -71,7 +72,7 @@ internal sealed class ForgePane : DockPanel
         asking?.Cancel();
         var mine = ++generation;
         if (foundFor != current) { found = []; choices.IsVisible = false; Message("Looking for this project's forge…"); }
-        if (current.Length == 0 || providers.Count == 0) { found = []; foundFor = current; Show(current); return; }
+        if (current.Length == 0 || providers.Count == 0) { found = []; failure = null; foundFor = current; Show(current); return; }
         if (!this.IsAttachedToVisualTree()) { askedKey = ""; return; }
         var cancel = asking = new CancellationTokenSource(Deadline);
         _ = AskAsync(current, providers, mine, cancel.Token);
@@ -82,23 +83,24 @@ internal sealed class ForgePane : DockPanel
         // Each provider asks its host half; none of it runs on the UI thread, and one that fails or is slow costs only its own remotes.
         var answers = await Task.WhenAll(providers.Select(row => Task.Run(async () =>
         {
+            var name = registry.Entry(row.PluginId)?.Label ?? registry.Manifests.GetValueOrDefault(row.PluginId)?.Label ?? row.PluginId;
             try
             {
                 var remotes = await row.Value.Forge!.Remotes(current, token);
-                var name = registry.Entry(row.PluginId)?.Label ?? registry.Manifests.GetValueOrDefault(row.PluginId)?.Label ?? row.PluginId;
-                return remotes.Select(remote => new ForgeChoice(row.PluginId, name, remote)).ToArray();
+                return (Choices: remotes.Select(remote => new ForgeChoice(row.PluginId, name, remote)).ToArray(), Error: (string?)null);
             }
             catch (Exception error) when (error is not OutOfMemoryException)
             {
                 if (!token.IsCancellationRequested) Console.Error.WriteLine($"Forge pane: {row.PluginId} could not list remotes: {error.Message}");
-                return [];
+                return ([], name + ": " + (error is OperationCanceledException ? "it did not answer in time." : error.Message));
             }
         }, CancellationToken.None)));
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             // A late answer for another workspace, or one a newer question replaced, is dropped.
             if (mine != generation || current != workspace()) return;
-            found = [.. answers.SelectMany(list => list).OrderBy(choice => choice.Remote.Name == "origin" ? 0 : 1).ThenBy(choice => choice.Remote.Name, StringComparer.Ordinal).ThenBy(choice => choice.PluginId, StringComparer.Ordinal)];
+            failure = answers.Select(answer => answer.Error).FirstOrDefault(error => error is not null);
+            found = [.. answers.SelectMany(answer => answer.Choices).OrderBy(choice => choice.Remote.Name == "origin" ? 0 : 1).ThenBy(choice => choice.Remote.Name, StringComparer.Ordinal).ThenBy(choice => choice.PluginId, StringComparer.Ordinal)];
             foundFor = current;
             Show(current);
         });
@@ -111,6 +113,17 @@ internal sealed class ForgePane : DockPanel
         if (current.Length == 0) { Message("Open a project to see its forge."); return; }
         if (Providers().Count == 0) { Message("No forge plugin is on. Turn one on in Settings, Plugins."); return; }
         if (foundFor != current) return;
+        if (found.Count == 0 && failure is not null)
+        {
+            // A failed question is not an empty answer: say what failed and offer to ask again.
+            var retry = Ui.Button("Retry", () => Sync(force: true));
+            retry.Name = "ForgeRetry";
+            retry.HorizontalAlignment = HorizontalAlignment.Left;
+            retry.Margin = new Thickness(12, 0);
+            var line = Line("Couldn't ask the forge plugins about this project. " + failure);
+            body.Content = new StackPanel { Children = { line, retry } };
+            return;
+        }
         if (found.Count == 0)
         {
             Message("No forge serves this project. None of its git remotes is on a host that a forge plugin knows.");
@@ -159,14 +172,16 @@ internal sealed class ForgePane : DockPanel
         foreach (var gone in contents.Keys.Where(id => !live.Contains(id)).ToArray()) contents.Remove(gone);
     }
 
-    private void Message(string text)
+    private void Message(string text) => body.Content = Line(text);
+
+    private static TextBlock Line(string text)
     {
         var line = Ui.Text(text, Ui.Muted, 13);
         line.Name = "ForgeMessage";
         line.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         line.TextTrimming = Avalonia.Media.TextTrimming.None;
         line.Margin = new Thickness(12);
-        body.Content = line;
+        return line;
     }
 
     private static bool Safe(Func<bool> call)

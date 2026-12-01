@@ -34,7 +34,8 @@ None of them is a plugin. Host projects stay free of UI code.
   workspace's remotes it serves. Each provider's host half answers through `ForgeMethods.Remotes`, which reads the host's own routing
   (`RepoHostRemotesAsync`, H24): every remote's URL goes through the same `Recognizes` step `origin` already used, first active
   provider by plugin id. So a remote belongs to at most one forge, and the pane never guesses from a URL itself.
-- The questions run off the UI thread, all providers at once, with a 15 second deadline. A workspace change or a plugin change
+- The questions run off the UI thread, all providers at once, with a 15 second deadline. A provider that fails or times out does not
+  read as "no forge": with nothing found, the pane says which failed and offers Retry. A workspace change or a plugin change
   cancels them, and an answer for a workspace no longer shown is dropped.
 - One served remote: its forge shows. Several: a row of choices (`remote · Forge`), origin first, then by name. The choice is kept per
   workspace for the session only, in memory. None: "No forge serves this project. None of its git remotes is on a host that a forge
@@ -81,8 +82,8 @@ A forge is one plugin with a host half and a UI half. GitLab would look like thi
 1. Contract. Declare your plugin contract with `ForgeSettings`, `ForgeMethods.All` and `ForgeMethods.Json` (and your own methods and
    JSON context for tabs only you have). Set a document scheme.
 2. Host half.
-   - Register a `RepoHostProvider` (H24) whose `Recognizes` accepts your remotes. This also gives you the Review panel's pull request
-     part, if you want one.
+   - Register a `RepoHostProvider` (H24) whose `Recognizes` accepts your remotes. Its lookup and actions feed the branch status; the
+     Review panel's section that draws them (`ReviewSection`) is still each provider's own control (GitHub's is not shared yet).
    - Answer every `ForgeMethods` method. `remotes`: call `RepoHostRemotesAsync`, keep the remotes whose provider is your plugin id,
      and give each its repository name and web host. The other methods take a workspace id and a remote (empty means origin): map
      your service's answers onto the records. Use the shared kinds `issues`, `changes`, `runs` and the shared states.

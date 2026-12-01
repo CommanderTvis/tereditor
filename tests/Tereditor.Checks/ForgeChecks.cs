@@ -12,6 +12,7 @@ using Avalonia.Threading;
 
 using Tereditor.ForgeFixture.UI;
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.GitHub.UI;
 using Tereditor.UI.Panels;
@@ -109,6 +110,8 @@ internal static class ForgeChecks
     internal static void Run(string root)
     {
         SharedPartsNameNoForge();
+        // Off the UI thread: no dispatcher is pumped while this waits.
+        Task.Run(GitHubRemotes).GetAwaiter().GetResult();
         var context = DispatchProxy.Create<IPluginUIContext, ForgeFakeContext>();
         var fake = (ForgeFakeContext)(object)context;
         new TanukiUI().Activate(context);
@@ -134,12 +137,55 @@ internal static class ForgeChecks
                 var text = File.ReadAllText(file).Replace("https://github.com/avaloniaui", "", StringComparison.Ordinal);
                 Require(!text.Contains("github", StringComparison.OrdinalIgnoreCase), "A shared Forge file names GitHub: " + file);
                 Require(!System.Text.RegularExpressions.Regex.IsMatch(text, "\"gh\"|\\bgh (api|auth|repo|pr)\\b"), "A shared Forge file runs gh: " + file);
+                // Words a person reads come from the forge (ForgeWords), never from a literal in the shared code; comments may give examples.
+                foreach (var line in text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)))
+                    foreach (System.Text.RegularExpressions.Match literal in System.Text.RegularExpressions.Regex.Matches(line, "\"(?:[^\"\\\\]|\\\\.)*\""))
+                        Require(!Forbidden.Any(bad => literal.Value.Contains(bad, StringComparison.Ordinal)), "A shared Forge file spells another forge's word: " + literal.Value + " in " + file);
             }
         }
         var fixture = File.ReadAllText(Path.Combine(repo, "tests", "Tereditor.ForgeFixture.UI", "Tereditor.ForgeFixture.UI.csproj"));
         var references = System.Text.RegularExpressions.Regex.Matches(fixture, "Include=\"[^\"]*/([A-Za-z.]+)\\.csproj\"").Select(m => m.Groups[1].Value).ToList();
         Require(references.Order().SequenceEqual(["Tereditor.Plugins.Api", "Tereditor.Plugins.Api.UI", "Tereditor.Plugins.Forge", "Tereditor.Plugins.Forge.UI"]) && !fixture.Contains("InternalsVisibleTo", StringComparison.Ordinal),
             "The fixture forge references only the public plugin API and the shared Forge projects: " + string.Join(", ", references));
+    }
+
+    /// <summary>
+    /// GitHub's host half on several remotes: origin keeps gh's own repository choice, another github.com remote names its repository on every
+    /// <c>gh repo view</c>, a remote on another host is not GitHub's, and a remote name that could read as an option never reaches git.
+    /// </summary>
+    private static async Task GitHubRemotes()
+    {
+        var calls = new ConcurrentQueue<string>();
+        var browser = new Tereditor.Plugins.GitHub.Host.GitHubBrowser((tool, _, args, _, _, _) =>
+        {
+            calls.Enqueue(tool + " " + string.Join(' ', args));
+            if (tool == "git" && args is ["remote", "get-url", var name])
+                return ValueTask.FromResult(name switch
+                {
+                    "origin" => new RepoHostToolResult(0, "git@github.com:O/R.git\n", ""),
+                    "upstream" => new RepoHostToolResult(0, "https://github.com/Up/Repo.git\n", ""),
+                    "lab" => new RepoHostToolResult(0, "https://gitlab.com/x/y.git\n", ""),
+                    _ => new RepoHostToolResult(2, "", "error: No such remote")
+                });
+            if (args is ["auth", "status", ..]) return ValueTask.FromResult(new RepoHostToolResult(0, "github.com\n  Logged in to github.com account ann\n", ""));
+            if (args is ["repo", "view", ..])
+            {
+                var slug = args[2] == "--json" ? "o/r" : args[2];
+                var parts = slug.Split('/');
+                return ValueTask.FromResult(new RepoHostToolResult(0, $$"""{"owner":{"login":"{{parts[0]}}"},"name":"{{parts[1]}}","url":"https://github.com/{{slug}}","hasDiscussionsEnabled":false,"hasIssuesEnabled":true,"isArchived":false,"viewerPermission":"READ"}""", ""));
+            }
+            return ValueTask.FromResult(new RepoHostToolResult(1, "", "unexpected"));
+        });
+        var origin = await browser.InfoAsync("/w", "", 60, default);
+        Require(origin.Repo == "o/r" && calls.Any(call => call.StartsWith("gh repo view --json", StringComparison.Ordinal)), "Origin keeps gh's own repository choice: " + origin.Repo);
+        var upstream = await browser.InfoAsync("/w", "upstream", 60, default);
+        Require(upstream.Repo == "up/repo" && calls.Any(call => call.StartsWith("gh repo view up/repo --json", StringComparison.Ordinal)), "Another GitHub remote names its repository to gh: " + upstream.Repo + " " + string.Join(" | ", calls));
+        var lab = await browser.InfoAsync("/w", "lab", 60, default);
+        Require(lab.Repo.Length == 0 && lab.Problem is { } why && why.Contains("not a GitHub repository", StringComparison.Ordinal), "A remote on another host is not GitHub's: " + lab.Problem);
+        var hostile = await browser.InfoAsync("/w", "--upload-pack=touch", 60, default);
+        Require(hostile.Repo.Length == 0 && !calls.Any(call => call.Contains("--upload-pack", StringComparison.Ordinal)), "A remote name that reads as an option never reaches git or gh");
+        Require(Tereditor.Plugins.GitHub.Host.GitHubBrowser.RemoteName("") == "origin" && Tereditor.Plugins.GitHub.Host.GitHubBrowser.RemoteName("a/../b") is null && Tereditor.Plugins.GitHub.Host.GitHubBrowser.RemoteName("fork-2") == "fork-2", "Remote names are checked before use");
+        Require(Tereditor.Plugins.GitHub.Host.GitHubBrowser.Slug("https://gitlab.com/x/y.git") is null && Tereditor.Plugins.GitHub.Host.GitHubBrowser.Slug("ssh://git@github.com/A/B.git") == "a/b", "Only github.com remotes have a GitHub repository");
     }
 
     /// <summary>The link, avatar and Markdown rules a forge declares, and the shared https and host gate on top of them.</summary>
@@ -203,6 +249,8 @@ internal static class ForgeChecks
         var found = Words(root).Where(word => Forbidden.Any(bad => word.Contains(bad, StringComparison.Ordinal))).ToList();
         Require(found.Count == 0, what + " shows another forge's words: " + string.Join(" | ", found));
     }
+
+    private static string ForgeTextOf(Control pane) => Named(pane, "ForgeMessage") is TextBlock { Text: { } text } ? text : "";
 
     private static Control Document(ForgeFakeContext fake, string id) => fake.Documents!.Create(new PluginDocumentProps("w", id, id));
 
@@ -317,8 +365,26 @@ internal static class ForgeChecks
         Thread.Sleep(50); Frame(window);
         Require(pane.Found.All(choice => choice.Remote.Name != "late"), "A late answer for a workspace no longer shown is dropped");
 
+        // A failed question is not "no forge": the pane says what failed and asks again on Retry.
+        var fail = true;
+        registry.SetActive("broken", true);
+        registry.AddRepoHostUi("broken", new(_ => new Border())
+        {
+            Forge = new((workspace, token) => fail ? throw new IOException("the host is not reachable")
+                : ValueTask.FromResult<IReadOnlyList<RepoHostForgeRemote>>([new("origin", "team/fixed")]), (_, remote) => new TextBlock { Name = "BrokenForge_" + remote })
+        });
+        current = "/broken";
+        pane.Sync();
+        Pump(() => Named(pane, "ForgeRetry") is Button, "the Retry of a failed question");
+        Require(ForgeTextOf(pane).StartsWith("Couldn't ask the forge plugins about this project. Broken", StringComparison.OrdinalIgnoreCase) || ForgeTextOf(pane).Contains("the host is not reachable", StringComparison.Ordinal),
+            "A failed question says what failed instead of no forge: " + ForgeTextOf(pane));
+        fail = false;
+        ((Button)Named(pane, "ForgeRetry")!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Pump(() => Named(pane, "BrokenForge_origin") is not null, "the answer after Retry");
+
         registry.SetActive(TanukiUI.Id, false);
         registry.SetActive("other", false);
+        registry.SetActive("broken", false);
         pane.Sync();
         Frame(window);
         Require(Named(pane, "ForgeMessage") is TextBlock { Text: { } off } && off.StartsWith("No forge plugin is on", StringComparison.Ordinal), "With every forge plugin off the pane says so");
