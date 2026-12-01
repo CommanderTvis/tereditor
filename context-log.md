@@ -454,3 +454,11 @@ counters in builds with EventSource (scripts/README.md). Headless numbers come f
 verified: every macOS and GPU number, the counters' Skia probe and `task_info` read, the trim pause on the Mac's heap. Found
 but not changed: each window renders through a full-size offscreen layer (about 21 MB at 2880x1840), Skia's cache limit is
 Avalonia's 28 MB default, and every clipped scroll view draws an opacity mask layer.
+
+## 2026-12-01 — ACP sign-in window and the Claude start race check
+
+ACP: a chat's sign-in mark now ends in the same step that makes the chat ready, so a message sent right after Ready (card
+sign-in, Try again, Settings) is no longer refused with "Wait for the sign-in to finish" while the default mode is set; a
+prompt that waited still goes first, once ([ACP](src/Tereditor.Plugins.Acp/SPEC.md)). `claude-reopen-during-start` let the
+usage poller take the park meant for the chat's start, so an unparked start's child counted as a second process; only the
+chat's launch parks now. No product double start found. Checks: `--acp`, `--threading-races`, full suite. Not checked: macOS.
