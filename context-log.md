@@ -404,3 +404,21 @@ An opened thinking block now reads as Markdown (bold, italics, code, lists, code
 quiet muted italic style, for every agent on the shared chat view (Claude Code, Pi, ACP: all send `ChatThinkingItem`). It
 reuses the reply's blocks and scanner; streaming closes a dangling marker in the last block, no caret. Copy now returns the
 shown text without markers. Check `ThinkingMarkdown` (also renders `chat-thinking-markdown/light|dark.png`). Spec: Chat SPEC.
+
+## 2026-12-01 — claude-chat-e2e hang: checks never block the UI thread on a state write
+
+CI run 46640513751 hung 26 min in claude-chat-e2e after `TEREDITOR_TREE`. Most likely cause, reproduced by holding the
+window's `OpenProject` change in the store's gate: the case blocked the dispatcher on `HostStateStore.ChangeAsync(...).GetResult()`,
+whose continuation needs that dispatcher. Product callers hop off the dispatcher, so the app is not affected. 42 check sites
+now use `StateWrites.Wait`; `state-change-waits` proves the deadlock and scans for the pattern. A gate watchdog fails a
+case past 10 min (slow 15, `TEREDITOR_CHECKS_CASE_LIMIT`) with the managed stacks of its processes. Linux: build, format,
+full suite in 3 shards (one `workbench` double-click failure under load, passed alone). macOS and Windows dump reading unchecked.
+
+## 2026-12-01 — Rebased onto f5c02330; double clicks and process cleanup proven and fixed
+
+On main f5c02330 the state-wait scan finds no new site (the onboarding checks pump while they wait). The preview-tab
+double clicks in `workbench` are stamped (`E2eWorkspace.StampedClick`): a pause of one double-tap time between the presses
+reproduced the shard-2 failure. The checks' process cleanup no longer signals the runner's own group: the sentinel read a
+dying owner's group as 0 and `kill(-group)` took the runner (`--runner` proves the computation). Product kills were checked
+and use held child pids only. Open: `blueprint-ui` hangs after the remote host connection drops under 8 CPU hogs (1 of 3);
+`PdfPreviewChecks-Run` not reproduced (2 loaded runs). Linux: build, format, focused modes, full suite 306/306 in 3 shards.
