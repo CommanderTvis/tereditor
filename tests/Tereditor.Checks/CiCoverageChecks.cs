@@ -152,6 +152,7 @@ internal static partial class CiCoverageChecks
         ["--native-prompts"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),
         ["--native-scroll"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),
         ["--native-skia"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),
+        ["--memory-workload"] = new Exempt("Measurement of managed allocations on a headless workload (docs/develop/agent-reference.md: \"Measurement\"); asserts only that it could measure"),
         ["--native-surface-memory"] = new Exempt("Measurement of IOSurface memory in a real window (docs/develop/agent-reference.md: \"Measurement\"); asserts only that it could measure"),
         ["--native-terminal"] = new Job("slow.yml", "check -- --native-terminal"),
         ["--native-terminal-links"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),

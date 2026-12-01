@@ -1317,6 +1317,11 @@ internal static class Program
             FontFallbackChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--memory-workload"]))
+        {
+            MemoryWorkloadMeasure.Run(root).GetAwaiter().GetResult();
+            return;
+        }
         if (args.SequenceEqual(["--gc-settings"]))
         {
             GcSettingsChecks.Run(root);

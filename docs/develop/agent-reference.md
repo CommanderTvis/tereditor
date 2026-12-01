@@ -160,6 +160,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--ghostty-skia` | Skia input, pixel, PTY and renderer Settings. |
 | `--native-texture` | GPU texture composition, input and local/remote renderer switching in a real macOS window. |
 | `--native-frame-pump` | Benchmark: Metal frame-notification cost with two streaming terminals, one hidden, in-process and through an embedded host (`TEREDITOR_FRAME_PUMP_SECONDS`, default 20). |
+| `--memory-workload` | Measurement: a headless workload over the managed paths behind the desktop footprint (first and repeated read of a 40 MB agent transcript's usage, two agent tabs' interrupt polls for a minute, a terminal host restoring 40 stored 1 MB screens, the idle trim's compaction on a heap shaped like the Mac's); prints allocated and retained MB, exceptions and the pause, and asserts only that it could measure. |
 | `--native-surface-memory` | Measurement: this process's IOSurface, graphics and footprint MB with 8 Metal terminals visible, 7 hidden, 7 detached and 7 disposed, at two window sizes; prints a table and asserts only that it could measure. |
 | `--sync` | Multi-window and multi-client translations. |
 | `--shared-terminals` | Two-client terminal sharing, watching, take-over. |
