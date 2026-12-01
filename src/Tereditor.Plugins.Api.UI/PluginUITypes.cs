@@ -41,7 +41,14 @@ public delegate void PluginDisposer();
 /// <param name="MarkdownLineWidthBounded">Whether the Markdown column is capped.</param>
 /// <param name="PluginPaths">Extra roots scanned for external plugins.</param>
 public sealed record PluginAppSettings(string ThemeId, bool IsLightTheme, int FileLineWidth, bool FileLineWidthBounded,
-    int MarkdownLineWidth, bool MarkdownLineWidthBounded, IReadOnlyList<string> PluginPaths);
+    int MarkdownLineWidth, bool MarkdownLineWidthBounded, IReadOnlyList<string> PluginPaths)
+{
+    /// <summary>
+    /// The plugin id of the agent the user picked as their default (for example <c>claude-code</c> or <c>codex</c>), or empty for none. A
+    /// plugin that has to pick an agent by itself starts this one when it can.
+    /// </summary>
+    public string DefaultAgent { get; init; } = "";
+}
 
 /// <summary>One terminal tab a workspace has open in the app.</summary>
 /// <param name="TabKey">The tab's layout id.</param>

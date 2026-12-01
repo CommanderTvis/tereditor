@@ -74,6 +74,7 @@ public sealed partial class WorkbenchWindow
         finally { restoring = false; }
         restorePending = !WorkspaceMounted && !cleanWelcome;
         if (StartLink is { } link && !restorePending) { StartLink = null; await NavigateAsync(link); }
+        WatchOnboardingOffer();
     }
 
     public Task OpenProjectHomeAsync(string project) => OpenWorkspaceAsync(project, true, home: true);
@@ -412,7 +413,8 @@ public sealed partial class WorkbenchWindow
             }
             if (request != projectRequest) return;
             var projects = workbench.CanOpenWindows ? state.Current.Projects : [project];
-            var dialog = new NewWorkspaceDialog(projects.Contains(project) ? projects : [project], project, catalog, profile.Data.CollapsedRemotes, SaveProfile, Plugins.LauncherList, hasGit);
+            var preferred = Plugins.Launchers.FirstOrDefault(row => row.PluginId == state.Current.Settings.DefaultAgent && state.Current.Settings.DefaultAgent.Length > 0)?.Value.Id;
+            var dialog = new NewWorkspaceDialog(projects.Contains(project) ? projects : [project], project, catalog, profile.Data.CollapsedRemotes, SaveProfile, Plugins.LauncherList, hasGit, preferred);
             dialog.LoadProject = async picked =>
             {
                 try

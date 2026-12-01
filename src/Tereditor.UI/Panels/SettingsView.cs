@@ -301,7 +301,7 @@ public sealed partial class SettingsView : UserControl
             "Terminal" => TerminalSettings(),
             "Notifications" => NotificationSettings(),
             "Host" => ServingSettings(),
-            "About" => new AboutFields { Margin = new(24) },
+            "About" => AboutPage(),
             "Plugins" => new PluginsSettings(state, window.Workbench.Plugins, window),
             _ when name.StartsWith("plugin:", StringComparison.Ordinal) => PluginSection(name),
             _ => Appearance()
@@ -1169,6 +1169,18 @@ public sealed partial class SettingsView : UserControl
             foreach (var open in window.Workbench.Windows) open.UpdateSecureInput();
         };
         return panel;
+    }
+
+    /// <summary>About, with the way back into the first-run guide on every platform, including those without a Help menu.</summary>
+    private Control AboutPage()
+    {
+        var page = new StackPanel { Margin = new(24), Spacing = 24 };
+        page.Children.Add(new AboutFields());
+        var guide = Ui.Button("Open the setup guide", window.ShowOnboarding, "rocket");
+        guide.Name = "AboutSetupGuide";
+        guide.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        page.Children.Add(guide);
+        return page;
     }
 
     private Control NotificationSettings()

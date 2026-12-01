@@ -1540,6 +1540,13 @@ internal static class Program
             PluginJsonChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--onboarding"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            OnboardingChecks.Run(Path.Combine(root, "onboarding"));
+            return;
+        }
         if (args.SequenceEqual(["--plugins-settings"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -1945,6 +1952,7 @@ internal static class Program
         Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("setting-words", SettingWordsChecks.Run);
         Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.CheckBoxIndicators(); ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); });
+        Gate.Case("onboarding", () => OnboardingChecks.Run(Path.Combine(root, "onboarding")));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

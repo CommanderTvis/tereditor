@@ -44,6 +44,7 @@ public sealed class NewWorkspaceDialog
     private TextBlock? projectLabel;
     private readonly bool hasGit;
     private readonly IReadOnlyList<AgentLauncher> launchers;
+    private readonly string? preferredLauncher;
     private AgentLauncher? launcher;
 
     public Tereditor.Plugins.UI.Kit.DialogWindow Window { get; }
@@ -52,13 +53,15 @@ public sealed class NewWorkspaceDialog
     /// <summary>Returns a project's branch catalogue, or null when it cannot be used; the dialog then keeps its project.</summary>
     public Func<string, Task<BranchCatalog?>>? LoadProject { get; set; }
 
-    public NewWorkspaceDialog(IReadOnlyList<string> projects, string project, BranchCatalog catalog, HashSet<string> collapsedRemotes, Action saveCollapsed, IReadOnlyList<AgentLauncher>? launchers = null, bool hasGit = true)
+    /// <param name="preferredLauncher">The launcher of the user's default agent (host setting <c>default-agent</c>); it starts selected when available, else Nothing is.</param>
+    public NewWorkspaceDialog(IReadOnlyList<string> projects, string project, BranchCatalog catalog, HashSet<string> collapsedRemotes, Action saveCollapsed, IReadOnlyList<AgentLauncher>? launchers = null, bool hasGit = true, string? preferredLauncher = null)
     {
         this.catalog = catalog;
         Project = project;
         this.hasGit = hasGit; inFolder = !hasGit;
         this.collapsedRemotes = collapsedRemotes; this.saveCollapsed = saveCollapsed;
         this.launchers = launchers ?? [];
+        this.preferredLauncher = preferredLauncher;
         selected = ExistingBase(catalog);
         Window = Dialogs.Create("Start work", 560);
         Window.Tag = "NewWorkspaceDialog";
@@ -236,7 +239,7 @@ public sealed class NewWorkspaceDialog
         shell.Click += (_, _) => Select(null, true);
         buttons.Add((shell, null)); choices.Children.Insert(1, shell);
         panel.Children.Add(choices);
-        Select(null);
+        Select(buttons.FirstOrDefault(entry => entry.Launcher is { } candidate && candidate.Id == preferredLauncher && entry.Button.IsEnabled).Launcher);
         return panel;
     }
 

@@ -95,8 +95,11 @@ project action works from Project Home. Sources are An idea, This project and A
 document. Changing sources retains the idea text and selected document. Canceling
 the document picker preserves any previous selection. Remote document selection asks
 for a file on the host, with file-specific title, explanation and confirm action.
-The author selector offers registered `claude` and `codex` launchers; Claude Code is
-the default when both are available, and Codex is selected when it is the only launcher.
+The author selector offers registered `claude` and `codex` launchers. It starts on the
+user's default agent (host setting `default-agent`, read as `PluginAppSettings.DefaultAgent`)
+when that is Claude Code or Codex; otherwise Claude Code is the default when both are
+available, and Codex is selected when it is the only launcher. A fresh authoring session with no
+recorded agent starts the default agent the same way, when its launcher is available.
 The selected agent chip comes from its launcher's label and icon factory. It is absent
 when no launcher is registered and updates its disabled state
 and reason when the launcher invalidates. Removing and restoring a launcher mounts a

@@ -1,0 +1,55 @@
+using Avalonia.Controls;
+
+using Tereditor.Host.Abstractions;
+using Tereditor.Plugins.Api;
+using Tereditor.UI.Plugins;
+using Tereditor.UI.State;
+
+namespace Tereditor.UI.Panels;
+
+/// <summary>
+/// Turning plugins on and off through the host, shared by Settings › Plugins and the first-run guide so both follow one rule set.
+/// Disabling is one change (the host turns dependents off with it). Enabling is refused with a reason when a dependency in the chain
+/// is missing, refused or failed; otherwise it asks first when disabled dependencies must come along, then turns everything on in one
+/// change. Nothing changes locally: the switches follow the host's next snapshot.
+/// </summary>
+internal static class PluginSwitches
+{
+    /// <summary>Turns <paramref name="entries"/> on. Returns the problem to show, or null when they are on or the user declined.</summary>
+    public static async Task<string?> EnableAsync(SharedState state, Window owner, IReadOnlyList<PluginRosterEntry> entries)
+    {
+        var roster = state.Current.Plugins;
+        var wanted = entries.Where(entry => entry.Status == PluginStatus.Disabled).ToList();
+        if (wanted.Count == 0) return null;
+        foreach (var entry in wanted)
+            if (PluginRegistry.Unavailable(entry.Id, roster) is { } blocked)
+                return $"Can't turn on {entry.Label}: it needs {Label(blocked.Id, roster)}, which {blocked.Why}.";
+        var ids = wanted.Select(entry => entry.Id).ToHashSet(StringComparer.Ordinal);
+        var dependencies = wanted.SelectMany(entry => PluginRegistry.ToEnable(entry.Id, roster)).Where(id => !ids.Contains(id)).Distinct().ToList();
+        var subject = string.Join(", ", wanted.Select(entry => entry.Label));
+        if (dependencies.Count > 0)
+        {
+            var names = string.Join(", ", dependencies.Select(id => Label(id, roster)));
+            if (!await Dialogs.Confirm(owner, $"Also turn on {names}?", $"{subject} {(wanted.Count == 1 ? "depends" : "depend")} on {names}, currently off.", "Enable", "PluginEnableDependencies"))
+                return null;
+        }
+        return await Change(state, $"Couldn't enable {subject}", [.. ids.Concat(dependencies).Select(id => HostStateChange.PluginEnabled(id, true))]);
+    }
+
+    /// <summary>Turns <paramref name="entries"/> off; the host turns off what depends on them. Returns the problem to show, or null.</summary>
+    public static Task<string?> DisableAsync(SharedState state, IReadOnlyList<PluginRosterEntry> entries)
+    {
+        var wanted = entries.Where(entry => entry.Status != PluginStatus.Disabled).ToList();
+        return wanted.Count == 0 ? Task.FromResult<string?>(null)
+            : Change(state, $"Couldn't disable {string.Join(", ", wanted.Select(entry => entry.Label))}", [.. wanted.Select(entry => HostStateChange.PluginEnabled(entry.Id, false))]);
+    }
+
+    // The embedded host runs Core on the caller's thread until its first real wait, so the change starts off the UI thread.
+    private static async Task<string?> Change(SharedState state, string failure, HostStateChange[] changes)
+    {
+        try { await Task.Run(() => state.ChangeAsync(changes)); return null; }
+        catch (Exception problem) when (problem is not OperationCanceledException) { return failure + ": " + problem.Message; }
+    }
+
+    private static string Label(string id, IReadOnlyList<PluginRosterEntry> roster) => roster.FirstOrDefault(entry => entry.Id == id)?.Label ?? id;
+}

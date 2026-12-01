@@ -45,7 +45,8 @@ internal static class PluginProjection
             window is { WorkspaceMounted: true } && window.ProjectRoot.Length > 0 ? window.ProjectRoot : null,
             window?.ActiveEditor(),
             new(preferences.Theme, Ui.Theme?.IsLight == true, preferences.FileLineWidth, preferences.FileLineWidthBounded,
-                preferences.MarkdownLineWidth, preferences.MarkdownLineWidthBounded, state.PluginPaths),
+                preferences.MarkdownLineWidth, preferences.MarkdownLineWidthBounded, state.PluginPaths)
+            { DefaultAgent = state.Settings.DefaultAgent },
             terminals.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<TerminalTabInfo>)pair.Value),
             shown.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value),
             workbench.WorkspaceRevisions,

@@ -51,9 +51,20 @@ internal sealed class BlueprintOpener(IPluginUIContext context, BlueprintStore s
 
     internal static string LauncherId(BlueprintAgentId agentId) => agentId == BlueprintAgentId.Codex ? "codex" : "claude";
 
-    private BlueprintAgentId DefaultAgent() => context.Launchers().Any(launcher => launcher.Id == "claude" && launcher.Availability().Available)
+    /// <summary>The user's default agent when it can author a blueprint and is available; otherwise Claude Code if available, then Codex, then Claude Code.</summary>
+    private BlueprintAgentId DefaultAgent() => Preferred(context.Host().AppSettings.DefaultAgent) is { } preferred &&
+        context.Launchers().Any(launcher => launcher.Id == LauncherId(preferred) && launcher.Availability().Available) ? preferred
+        : context.Launchers().Any(launcher => launcher.Id == "claude" && launcher.Availability().Available)
         ? BlueprintAgentId.Claude : context.Launchers().Any(launcher => launcher.Id == "codex" && launcher.Availability().Available)
             ? BlueprintAgentId.Codex : BlueprintAgentId.Claude;
+
+    /// <summary>The blueprint author for a default agent's plugin id, or null for an agent that cannot author one.</summary>
+    internal static BlueprintAgentId? Preferred(string pluginId) => pluginId switch
+    {
+        "claude-code" => BlueprintAgentId.Claude,
+        "codex" => BlueprintAgentId.Codex,
+        _ => null
+    };
 
     public async Task Start(string workspace, BlueprintSource source, BlueprintAgentId agentId = BlueprintAgentId.Claude)
     {

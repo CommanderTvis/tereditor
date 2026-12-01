@@ -1,0 +1,294 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+             x:Class="Tereditor.UI.Panels.OnboardingView"
+             Focusable="True"
+             Foreground="{x:Static kit:Ui.TextBrush}"
+             FontFamily="{x:Static kit:Ui.InterfaceFont}" FontSize="14"
+             AutomationProperties.Name="Set up tereditor">
+  <!-- The first-run guide: a large card over the workbench, four steps, Set up later on the left, Back and Continue on the right. -->
+  <UserControl.Styles>
+    <Style Selector="Button.choice">
+      <Setter Property="Background" Value="{x:Static kit:Ui.Surface}" />
+      <Setter Property="BorderBrush" Value="{x:Static kit:Ui.BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="VerticalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="VerticalContentAlignment" Value="Stretch" />
+      <Setter Property="ClipToBounds" Value="True" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.choice:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.choice:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static kit:Ui.Surface}" />
+      <Setter Property="BorderBrush" Value="{x:Static kit:Ui.ControlBorderActive}" />
+    </Style>
+    <Style Selector="Button.choice.selected /template/ ContentPresenter#PART_ContentPresenter, Button.choice.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.choice.selected:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static kit:Ui.PrimarySubtle}" />
+      <Setter Property="BorderBrush" Value="{x:Static kit:Ui.Accent}" />
+    </Style>
+    <Style Selector="Button.choice:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="BorderBrush" Value="{x:Static kit:Ui.Accent}" />
+    </Style>
+    <Style Selector="Button.choice:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{x:Static kit:Ui.Surface}" />
+      <Setter Property="BorderBrush" Value="{x:Static kit:Ui.BorderBrush}" />
+      <Setter Property="Opacity" Value="0.6" />
+    </Style>
+    <Style Selector="Button.footer">
+      <Setter Property="Height" Value="36" />
+      <Setter Property="MinWidth" Value="88" />
+      <Setter Property="Padding" Value="16,0" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="HorizontalContentAlignment" Value="Center" />
+      <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.footer.outline">
+      <Setter Property="Background" Value="{x:Static kit:Ui.ControlFill}" />
+      <Setter Property="BorderBrush" Value="{x:Static kit:Ui.BorderBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Button.later">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Height" Value="36" />
+      <Setter Property="Padding" Value="8,0" />
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
+    </Style>
+    <Style Selector="Button.later:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.later:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.TextBrush}" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="Background" Value="{x:Static kit:Ui.ChipFill}" />
+      <Setter Property="CornerRadius" Value="10" />
+      <Setter Property="Padding" Value="8,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
+    </Style>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.Hint}" />
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="{x:Static kit:Ui.CodeFont}" />
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Border.step">
+      <Setter Property="Height" Value="3" />
+      <Setter Property="Width" Value="28" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Background" Value="{x:Static kit:Ui.BorderBrush}" />
+    </Style>
+    <Style Selector="Border.step.done">
+      <Setter Property="Background" Value="{x:Static kit:Ui.Muted}" />
+    </Style>
+    <Style Selector="Border.step.current">
+      <Setter Property="Width" Value="44" />
+      <Setter Property="Background" Value="{x:Static kit:Ui.Accent}" />
+    </Style>
+  </UserControl.Styles>
+  <Border x:Name="OnboardingCard" CornerRadius="12" BorderThickness="1" ClipToBounds="True"
+          Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}">
+    <Grid RowDefinitions="Auto,*,Auto">
+      <StackPanel x:Name="OnboardingTop" Margin="40,28,40,0" Spacing="18">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <ContentControl x:Name="OnboardingFrog" Width="28" Height="28" VerticalAlignment="Center" />
+          <TextBlock Text="tereditor" Classes="tr-heading-sm" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <StackPanel x:Name="OnboardingProgress" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <Border Classes="step" />
+            <Border Classes="step" />
+            <Border Classes="step" />
+            <Border Classes="step" />
+          </StackPanel>
+          <TextBlock x:Name="OnboardingStepCount" Classes="tr-text-metadata muted" VerticalAlignment="Center" />
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock x:Name="OnboardingEyebrow" Classes="tr-text-eyebrow muted" />
+          <TextBlock x:Name="OnboardingHeading" FontSize="28" FontWeight="SemiBold" LineHeight="34" TextWrapping="Wrap"
+                     AutomationProperties.HeadingLevel="1" />
+          <TextBlock x:Name="OnboardingExplainer" Classes="tr-text-reading muted" TextWrapping="Wrap" />
+        </StackPanel>
+      </StackPanel>
+
+      <ScrollViewer x:Name="OnboardingBody" Grid.Row="1" Margin="0,20,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <Panel x:Name="OnboardingSteps" Margin="40,0,40,20">
+
+          <!-- Step 1: where new agents open. -->
+          <StackPanel x:Name="StepAgentsOpen" Spacing="16">
+            <Grid x:Name="ModeCards" ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto,Auto">
+              <Button x:Name="ModeChat" Classes="choice" Grid.Column="0"
+                      AutomationProperties.Name="Chat, recommended. Agents reply in a chat, with rendered messages and diffs.">
+                <Grid RowDefinitions="Auto,*">
+                  <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
+                    <Border Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Height="148">
+                      <StackPanel Spacing="8">
+                        <Border Classes="badge" HorizontalAlignment="Right">
+                          <TextBlock Text="Add retry to fetchUser" FontSize="12" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <ContentControl x:Name="ChatPreviewFileIcon" VerticalAlignment="Center" />
+                          <TextBlock Text="Edited" FontSize="12" Classes="muted" />
+                          <TextBlock Text="api.ts" FontSize="12" />
+                          <TextBlock Text="+1" FontSize="12" Foreground="{x:Static kit:Ui.Success}" />
+                          <TextBlock Text="−1" FontSize="12" Foreground="{x:Static kit:Ui.Danger}" />
+                        </StackPanel>
+                        <Border CornerRadius="4" ClipToBounds="True">
+                          <StackPanel>
+                            <Border Background="{x:Static kit:Ui.DangerWash}" Padding="6,1">
+                              <TextBlock Text="12 − return fetch(url)" Classes="mono" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                            <Border Background="{x:Static kit:Ui.SuccessWash}" Padding="6,1">
+                              <TextBlock Text="12 + return withRetry(fetch, url)" Classes="mono" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                          </StackPanel>
+                        </Border>
+                        <TextBlock Text="Failed requests now retry up to 3 times." FontSize="12" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Border>
+                  </Border>
+                  <StackPanel Grid.Row="1" Margin="20,16,20,20" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                      <ContentControl x:Name="ModeChatIcon" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="1" Text="Chat" Classes="tr-heading-sm" VerticalAlignment="Center" />
+                      <Border Grid.Column="2" Classes="badge" Margin="8,0,0,0">
+                        <TextBlock Text="Recommended" FontSize="12" />
+                      </Border>
+                      <ContentControl x:Name="ModeChatMark" Grid.Column="4" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="Agents reply in a chat, with rendered messages and diffs." TextWrapping="Wrap" Classes="muted" />
+                    <TextBlock x:Name="ModeChatNote" TextWrapping="Wrap" FontSize="12" Classes="hint" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+              <Button x:Name="ModeTerminal" Classes="choice" Grid.Column="2"
+                      AutomationProperties.Name="Terminal. Each agent's own command line, exactly as it ships.">
+                <Grid RowDefinitions="Auto,*">
+                  <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
+                    <Border Background="{x:Static kit:Ui.Terminal}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Height="148">
+                      <StackPanel Spacing="3">
+                        <TextBlock Text="› claude" Classes="mono muted" />
+                        <TextBlock Text="&gt; add retry to fetchUser" Classes="mono" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="●" Classes="mono" Foreground="{x:Static kit:Ui.Success}" />
+                          <TextBlock Text="Update(src/api.ts)" Classes="mono" />
+                        </StackPanel>
+                        <TextBlock Text="  12 − return fetch(url)" Classes="mono" Foreground="{x:Static kit:Ui.Danger}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="  12 + return withRetry(fetch, url)" Classes="mono" Foreground="{x:Static kit:Ui.Success}" TextTrimming="CharacterEllipsis" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="●" Classes="mono" Foreground="{x:Static kit:Ui.Success}" />
+                          <TextBlock Text="Done. Retries capped at 3." Classes="mono" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                      </StackPanel>
+                    </Border>
+                  </Border>
+                  <StackPanel Grid.Row="1" Margin="20,16,20,20" Spacing="6">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                      <ContentControl x:Name="ModeTerminalIcon" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <TextBlock Grid.Column="1" Text="Terminal" Classes="tr-heading-sm" VerticalAlignment="Center" />
+                      <ContentControl x:Name="ModeTerminalMark" Grid.Column="3" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="Each agent's own command line, exactly as it ships." TextWrapping="Wrap" Classes="muted" />
+                    <TextBlock x:Name="ModeTerminalNote" TextWrapping="Wrap" FontSize="12" Classes="hint" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <ContentControl x:Name="ModeLaterIcon" VerticalAlignment="Top" Margin="0,1,0,0" />
+              <TextBlock x:Name="ModeLater" TextWrapping="Wrap" Classes="muted" />
+            </StackPanel>
+          </StackPanel>
+
+          <!-- Step 2: the default agent. The cards are built from the plugin roster. -->
+          <StackPanel x:Name="StepDefaultAgent" Spacing="12" IsVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Agents open in" Classes="muted" VerticalAlignment="Center" />
+              <Border BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="10,3">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <ContentControl x:Name="OpenInIcon" VerticalAlignment="Center" />
+                  <TextBlock x:Name="OpenInLabel" VerticalAlignment="Center" />
+                </StackPanel>
+              </Border>
+            </StackPanel>
+            <StackPanel x:Name="AgentGroups" Spacing="16" />
+            <TextBlock x:Name="AgentDetectionNote" TextWrapping="Wrap" FontSize="12" Classes="hint" />
+            <TextBlock x:Name="AgentLater" TextWrapping="Wrap" Classes="muted" />
+          </StackPanel>
+
+          <!-- Step 3: plugins by category. The rows are built from the plugin roster. -->
+          <StackPanel x:Name="StepPlugins" Spacing="12" IsVisible="False">
+            <WrapPanel x:Name="PluginJumps" Orientation="Horizontal" />
+            <StackPanel x:Name="PluginGroups" Spacing="16" />
+          </StackPanel>
+
+          <!-- Step 4: notifications. -->
+          <StackPanel x:Name="StepNotifications" Spacing="16" IsVisible="False">
+            <Border BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16" Background="{x:Static kit:Ui.Surface}">
+              <Grid x:Name="AllowRow" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                <ContentControl x:Name="AllowIcon" VerticalAlignment="Top" Margin="0,2,12,0" />
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                  <TextBlock x:Name="AllowTitle" Text="Allow notifications for tereditor" FontWeight="SemiBold" TextWrapping="Wrap" />
+                  <TextBlock x:Name="AllowExplainer" TextWrapping="Wrap" FontSize="12" Classes="muted" />
+                </StackPanel>
+                <StackPanel x:Name="AllowActions" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <Button x:Name="NotificationsAllow" Classes="footer outline" />
+                  <Button x:Name="NotificationsSystemSettings" Classes="footer outline" />
+                </StackPanel>
+              </Grid>
+            </Border>
+            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="When an agent needs you" FontWeight="SemiBold" />
+                <TextBlock Text="An agent waits for your answer or finishes while you are in another app." TextWrapping="Wrap" FontSize="12" Classes="muted" />
+              </StackPanel>
+              <kit:Switch x:Name="OnboardingNotifications" Grid.Column="1" Label="Notify me when an agent needs me" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="2">
+                <TextBlock Text="When a terminal program asks" FontWeight="SemiBold" />
+                <TextBlock Text="A program in a terminal sends a desktop notification, as it would in Ghostty." TextWrapping="Wrap" FontSize="12" Classes="muted" />
+              </StackPanel>
+              <kit:Switch x:Name="OnboardingTerminalNotifications" Grid.Column="1" Label="Let terminal programs notify me" VerticalAlignment="Center" Margin="12,0,0,0" />
+            </Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="NotificationsTest" Classes="footer outline" />
+            </StackPanel>
+            <TextBlock x:Name="NotificationsStatus" TextWrapping="Wrap" FontSize="12" Classes="muted" IsVisible="False" />
+            <TextBlock Text="Change these any time in Settings › Notifications and Settings › Terminal." TextWrapping="Wrap" Classes="muted" />
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+
+      <Border x:Name="OnboardingFooter" Grid.Row="2" Margin="40,0" Padding="0,16,0,24" BorderThickness="0,1,0,0" BorderBrush="{x:Static kit:Ui.BorderBrush}">
+        <StackPanel Spacing="12">
+        <TextBlock x:Name="OnboardingError" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Danger}" IsVisible="False" />
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Button x:Name="OnboardingLater" Classes="later" Content="Set up later" />
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+            <Button x:Name="OnboardingBack" Classes="footer outline" AutomationProperties.Name="Back">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ContentControl x:Name="OnboardingBackIcon" VerticalAlignment="Center" />
+                <TextBlock Text="Back" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button x:Name="OnboardingContinue" Classes="footer primary">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock x:Name="OnboardingContinueLabel" Text="Continue" VerticalAlignment="Center" Foreground="{x:Static kit:Ui.OnPrimary}" />
+                <Border x:Name="OnboardingContinueHint" BorderBrush="{x:Static kit:Ui.OnPrimary}" BorderThickness="1" CornerRadius="4" Padding="5,0" Opacity="0.7" VerticalAlignment="Center">
+                  <TextBlock x:Name="OnboardingContinueChord" FontSize="11" Foreground="{x:Static kit:Ui.OnPrimary}" />
+                </Border>
+              </StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Border>
+</UserControl>

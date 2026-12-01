@@ -141,7 +141,9 @@ public sealed partial class WorkbenchWindow
         if (next.Settings != previous.Settings)
         {
             // The shared chip set only shows or hides chips in place (HostStateChanged); it must not rebuild the panes.
-            if (next.Settings with { FileTypeIconsEnabled = previous.Settings.FileTypeIconsEnabled, FileTypeIconStyle = previous.Settings.FileTypeIconStyle, AgentIconsColored = previous.Settings.AgentIconsColored, WindowDecorations = previous.Settings.WindowDecorations, EditorSoftWrap = previous.Settings.EditorSoftWrap, DiffSoftWrap = previous.Settings.DiffSoftWrap, TerminalHiddenChips = previous.Settings.TerminalHiddenChips } != previous.Settings) RefreshAppearance();
+            if (next.Settings with { FileTypeIconsEnabled = previous.Settings.FileTypeIconsEnabled, FileTypeIconStyle = previous.Settings.FileTypeIconStyle, AgentIconsColored = previous.Settings.AgentIconsColored, WindowDecorations = previous.Settings.WindowDecorations, EditorSoftWrap = previous.Settings.EditorSoftWrap, DiffSoftWrap = previous.Settings.DiffSoftWrap, TerminalHiddenChips = previous.Settings.TerminalHiddenChips, OnboardingDone = previous.Settings.OnboardingDone, DefaultAgent = previous.Settings.DefaultAgent } != previous.Settings) RefreshAppearance();
+            // A new default agent only reorders the Agent pane's chips.
+            if (next.Settings.DefaultAgent != previous.Settings.DefaultAgent) SyncAgentPane();
             // Open agent icons redraw themselves on this event; no view is rebuilt.
             Ui.ApplyAgentIcons(next.Settings.AgentIconsColored);
             if (next.Settings.EditorSoftWrap != previous.Settings.EditorSoftWrap || next.Settings.DiffSoftWrap != previous.Settings.DiffSoftWrap) ApplySoftWrap();

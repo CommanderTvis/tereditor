@@ -205,30 +205,13 @@ public sealed class PluginsSettings : StackPanel
 
     /// <summary>
     /// Disabling is immediate (the host cascades dependents off); enabling is refused with a notice when a dependency in the
-    /// chain is missing, refused or failed, and otherwise asks first when disabled dependencies must come along.
+    /// chain is missing, refused or failed, and otherwise asks first when disabled dependencies must come along (<see cref="PluginSwitches"/>).
     /// </summary>
     public async Task Toggle(PluginRosterEntry entry)
     {
-        var roster = state.Current.Plugins;
-        if (entry.Status != PluginStatus.Disabled)
-        {
-            await Run($"Couldn't disable {entry.Label}", () => state.ChangeAsync(HostStateChange.PluginEnabled(entry.Id, false)));
-            return;
-        }
-        if (PluginRegistry.Unavailable(entry.Id, roster) is { } blocked)
-        {
-            error.Text = $"Can't turn on {entry.Label}: it needs {Label(blocked.Id, roster)}, which {blocked.Why}.";
-            error.IsVisible = true;
-            return;
-        }
-        var dependencies = PluginRegistry.ToEnable(entry.Id, roster);
-        if (dependencies.Count > 0)
-        {
-            var names = string.Join(", ", dependencies.Select(id => Label(id, roster)));
-            if (!await Dialogs.Confirm(owner, $"Also turn on {names}?", $"{entry.Label} depends on {names}, currently off.", "Enable", "PluginEnableDependencies"))
-                return;
-        }
-        await Run($"Couldn't enable {entry.Label}", () => state.ChangeAsync([.. new[] { entry.Id }.Concat(dependencies).Select(id => HostStateChange.PluginEnabled(id, true))]));
+        var problem = entry.Status != PluginStatus.Disabled ? await PluginSwitches.DisableAsync(state, [entry]) : await PluginSwitches.EnableAsync(state, owner, [entry]);
+        error.Text = problem;
+        error.IsVisible = problem is not null;
     }
 
     private Control PathsEditor()

@@ -1231,3 +1231,5 @@ Tereditor.Plugins.Api.UI.AgentSubAgent.Id.init -> void
 Tereditor.Plugins.Api.UI.AgentSubAgent.Label.get -> string!
 Tereditor.Plugins.Api.UI.AgentSubAgent.Label.init -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.AgentPane(Tereditor.Plugins.Api.UI.AgentPaneRegistration! registration) -> void
+Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.get -> string!
+Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.init -> void

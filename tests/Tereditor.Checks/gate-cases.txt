@@ -302,3 +302,4 @@ acp-sign-in-ui
 terminal-focus
 setting-words
 review-toolbar
+onboarding

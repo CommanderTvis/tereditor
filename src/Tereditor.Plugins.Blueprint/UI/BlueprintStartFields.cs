@@ -21,6 +21,8 @@ internal sealed partial class BlueprintStartFields : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         this.context = context; this.project = project;
+        // The start form opens on the user's default agent when it can author a blueprint.
+        AgentId = BlueprintOpener.Preferred(context.Host().AppSettings.DefaultAgent) ?? BlueprintAgentId.Claude;
         this.FindControl<ComboBox>("AgentChoice")!.SelectionChanged += (_, _) =>
         {
             if (updatingLaunchers) return;

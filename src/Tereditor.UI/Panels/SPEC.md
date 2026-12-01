@@ -144,7 +144,8 @@ expressions, a case toggle, a glob filter and replace.
   project's Default workspace, creating nothing.
 - A “Start in a terminal with” row offers Nothing, Terminal and each registered agent launcher (W9),
   using the launcher's icon factory for plugin assets. An unavailable launcher is disabled with its reason
-  as the tooltip. The chosen launcher's command is typed into a new
+  as the tooltip. The row starts on the user's default agent (host setting `default-agent`) when its
+  launcher is registered and available, otherwise on Nothing. The chosen launcher's command is typed into a new
   terminal of the workspace once it opens, with the optional starting prompt.
 - A multiline prompt above the launcher row uses “What do you want to work on?” and a 160-pixel
   minimum height, matching the fork's prompt surface. It is disabled with Nothing selected and

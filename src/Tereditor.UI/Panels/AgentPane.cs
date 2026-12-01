@@ -74,9 +74,12 @@ internal sealed class AgentPane : DockPanel
     private string? appliedSub;
     private string pickerKey = "";
 
-    public AgentPane(PluginRegistry registry, Func<string> workspace, Func<(string Key, TabRef Tab)?> focused, Func<string, Func<Control>, Control> mount)
+    private readonly Func<string> defaultAgent;
+
+    /// <param name="defaultAgent">The plugin id of the user's default agent (host setting <c>default-agent</c>); its chip comes first.</param>
+    public AgentPane(PluginRegistry registry, Func<string> workspace, Func<(string Key, TabRef Tab)?> focused, Func<string, Func<Control>, Control> mount, Func<string>? defaultAgent = null)
     {
-        this.registry = registry; this.workspace = workspace; this.focused = focused; this.mount = mount;
+        this.registry = registry; this.workspace = workspace; this.focused = focused; this.mount = mount; this.defaultAgent = defaultAgent ?? (() => "");
         Name = "AgentPane";
         Background = Ui.Sidebar;
         SetDock(chips, Dock.Top); Children.Add(chips);
@@ -106,13 +109,18 @@ internal sealed class AgentPane : DockPanel
         }
     }
 
-    /// <summary>The chips offered now, in the fixed order of the agents: Claude Code, Codex, Pi, omp, ACP, then any other.</summary>
+    /// <summary>
+    /// The chips offered now: the user's default agent first, then the fixed order of the agents: Claude Code, Codex, Pi, omp, ACP, then any other.
+    /// With no chip chosen, the first is shown, so the default agent's pane opens first.
+    /// </summary>
     internal IReadOnlyList<(string Key, PluginRow<AgentPaneRegistration> Row)> Offered()
     {
         string[] order = ["claude-code", "codex", "pi", "omp", "acp"];
+        var preferred = defaultAgent();
         return [.. registry.AgentPanes
             .Where(row => registry.Active.Contains(row.PluginId) && Safely(() => row.Value.Usable?.Invoke() ?? true))
-            .OrderBy(row => Array.IndexOf(order, row.PluginId) is var at and >= 0 ? at : order.Length)
+            .OrderBy(row => row.PluginId == preferred ? 0 : 1)
+            .ThenBy(row => Array.IndexOf(order, row.PluginId) is var at and >= 0 ? at : order.Length)
             .Select(row => (row.PluginId + ":" + row.Value.Id, row))];
     }
 

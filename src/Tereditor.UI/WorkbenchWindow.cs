@@ -449,6 +449,9 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             var about = Ui.Menu("About " + AboutInfo.Name + "…", () => Dialogs.About(this));
             about.Name = "AboutMenu";
             menu.Items.Add(about);
+            var setup = Ui.Menu("Set up tereditor…", ShowOnboarding);
+            setup.Name = "OnboardingMenu";
+            menu.Items.Add(setup);
         }
     }
 

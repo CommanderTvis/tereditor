@@ -114,6 +114,13 @@ internal static class AgentPaneChecks
         Dispatcher.UIThread.RunJobs();
         Require(Chips(pane).SequenceEqual(["claude", "codex", "acp"]), "Chips follow the fixed order: " + string.Join(",", Chips(pane)));
         Require(Checked(pane) == "claude", "Without a focused agent tab the first chip shows.");
+        var preferred = new AgentPane(registry, () => "/other", () => null, (_, create) => new ContentControl { Content = create() }, () => "codex");
+        var preferredWindow = new Window { Content = preferred, Width = 400, Height = 600 };
+        preferredWindow.Show();
+        Dispatcher.UIThread.RunJobs();
+        Require(Chips(preferred).SequenceEqual(["codex", "claude", "acp"]) && Checked(preferred) == "codex",
+            "The default agent's chip comes first and shows while no chip is chosen: " + string.Join(",", Chips(preferred)));
+        preferredWindow.Close();
         Require(pane.GetLogicalDescendants().OfType<ToggleButton>().Count(control => control.Name?.StartsWith("AgentTab_", StringComparison.Ordinal) == true) == 4, "The four tabs are always there.");
         Click(pane, "AgentTab_account");
         Require(shownTabs.Last() == "claude:Account", "Choosing a tab shows it in the agent's content.");

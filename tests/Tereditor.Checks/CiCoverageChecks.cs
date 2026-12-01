@@ -174,6 +174,7 @@ internal static partial class CiCoverageChecks
         ["--plugin-surface-remote"] = Cases("plugin-surface-remote"),
         ["--plugins"] = Cases("plugin-host", "plugin-json", "spec-dialect", "review-plugin", "blueprint", "claude-code", "DiscordChecks-RunHostAsync", "workspace-watch", "BranchGraphChecks-RunHostAsync", "processes", "VisualizeChecks-Host", "FileIconsChecks-Host", "codex-host", "plugin-ui", "ProcessesPaneChecks", "file-actions", "plugin-watch", "spec-dialect-ui", "review-plugin-ui", "blueprint-ui", "claude-code-ui", "claude-code-launcher", "DiscordChecks-RunUi", "PdfPreviewChecks-Run", "epub-reader", "BranchGraphChecks-RunUi", "visualize-ui", "FileIconsChecks-UiChecks", "codex-ui", "away-notifications"),
         ["--plugins-settings"] = Cases("plugins-settings"),
+        ["--onboarding"] = Cases("onboarding"),
         ["--process"] = Cases("process"),
         ["--processes"] = Cases("processes", "ProcessesPaneChecks", "processes-settings-ui"),
         ["--project-close"] = Cases("terminal-hosts", "ProjectContextE2E", "ProjectPinE2E"),

@@ -119,6 +119,9 @@ public static class ApplicationMenu
         return [new NativeMenuItem("Edit") { Menu = edit }, new NativeMenuItem("Window") { Menu = windows }];
     }
 
+    /// <summary>The menu item that opens the first-run guide again.</summary>
+    internal const string OnboardingMenuHeader = "Set Up tereditor…";
+
     private static NativeMenu WorkbenchMenus(WorkbenchWindow window, AppCommands commands)
     {
         NativeMenuItem Shortcut(string header, WindowShortcut shortcut) => Follow(Item(header, shortcut.Gesture, () => { if (window.CanRun(shortcut)) window.Run(shortcut); }), shortcut, window);
@@ -182,7 +185,11 @@ public static class ApplicationMenu
             Item("Bring All to Front", Key.None, KeyModifiers.None, () => BringAllToFront(window)),
         ];
         // The secondary way into About's Report an issue link.
-        NativeMenu help = [Item("Report an Issue…", Key.None, KeyModifiers.None, () => Panels.AboutFields.ReportIssue(window))];
+        NativeMenu help =
+        [
+            Item(OnboardingMenuHeader, Key.None, KeyModifiers.None, window.ShowOnboarding),
+            Item("Report an Issue…", Key.None, KeyModifiers.None, () => Panels.AboutFields.ReportIssue(window))
+        ];
         return
         [
             new NativeMenuItem("File") { Menu = file }, new NativeMenuItem("Edit") { Menu = edit }, new NativeMenuItem("View") { Menu = view },

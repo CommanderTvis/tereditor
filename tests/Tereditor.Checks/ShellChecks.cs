@@ -330,7 +330,12 @@ internal static class ShellChecks
         Require(!Tereditor.UI.Terminal.SecureInput.Shared.Manual && !Tereditor.UI.Terminal.SecureInput.Shared.Enabled, "Picking it again turns it off.");
         Require(Headers(view).SequenceEqual(["Zoom In", "Zoom Out", "Actual Size"]), "View: " + string.Join(", ", Headers(view)));
         Require(Headers(windows).SequenceEqual(["Minimize", "Zoom", "-", "Host Settings…", "Connect to a Tailscale Host…", "-", "Bring All to Front"]), "Window: " + string.Join(", ", Headers(windows)));
-        Require(Headers(help).SequenceEqual(["Report an Issue…"]), "Help: " + string.Join(", ", Headers(help)));
+        Require(Headers(help).SequenceEqual([ApplicationMenu.OnboardingMenuHeader, "Report an Issue…"]), "Help: " + string.Join(", ", Headers(help)));
+        // Help opens the first-run guide again, above the workbench; Set up later closes it.
+        Pick(help, ApplicationMenu.OnboardingMenuHeader);
+        Require(window.OpenOnboarding is { Step: 0 }, "Help › Set Up tereditor… opens the first-run guide on its first step.");
+        window.OpenOnboarding!.SetUpLater();
+        Require(window.OpenOnboarding is null, "Set up later closes the guide.");
         // Help: About's Report an issue path (`--about` clicks the link through the same launch).
         var launched = new List<(TopLevel Top, Uri Uri)>();
         var launch = Tereditor.UI.Panels.LanguageProviderLinks.Launch;
