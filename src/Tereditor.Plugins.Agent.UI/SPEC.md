@@ -71,6 +71,14 @@ the module owns no session, account or terminal state.
   toggle re-reads the file, and a file with diagnostics disables the checkboxes. It shows the project file's path, that running sessions keep their instructions, and a note while earlier hand
   edits are kept aside. It has no text editing. A re-read updates each section's row in place, keyed by section id (checkbox, title, size, text), so an open
   disclosure and the reader's place survive a settings change; the list is laid out again only when the set or grouping of sections changes.
+- `AgentContextList` (with `AgentContextFile`, `AgentContextNames`, `AgentContextLabel` and `AgentTree`) is the Context tab's list for every agent, drawn as Claude Code's
+  tab draws it: files the agent can create first, each a flat full-width row (title, one line of words, a rule under it, no bordered button);
+  then the heading row (CONTEXT, CTX where narrow, the agent's total docked right, a rule under it); then a row per file: the size docked right,
+  a glyph (a stem and tree guides for a file an `@`-import hangs under), the name that ellipsizes with its scope chip after it, and the path under it,
+  which is the only link (hand cursor on the text, click opens the file; the whole path in the tooltip). The agent supplies the size control (a
+  token count, bytes, "not loaded", or none), badges and lines under the path, and the names of the parts for its tests. A workspace with no file shows
+  one note and no heading. Rows have no hover fill and no row menu: Claude Code's row menus belong to its tool and skill rows, not its files. What an
+  agent has no data for is left out (Pi has no size and no offers; ACP has no file list). `--agent-context` checks that each agent uses it.
 - `TokenAmount` draws a token count as "1 token"/"N tokens", or "tok"/"toks" when offered less than its
   narrow width; it measures both and draws the one that fits, changing no property during layout.
 - `ManualLaunchNotice` is a compiled terminal notice explaining intentionally absent launcher

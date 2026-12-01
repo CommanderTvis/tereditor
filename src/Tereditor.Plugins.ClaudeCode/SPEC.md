@@ -331,6 +331,8 @@ specs require no spec workflow or unsolicited spec creation.
 
 ### Context usage
 
+The Context tab's offers, heading and file rows are the shared Agent UI list (`AgentContextList`), which Codex, omp and Pi draw too.
+
 The Context surface's context table is the one place for baseline costs, in tokens only (no sizes on disk). The refresh button shares the row of the "Context of Claude in tab …" title, at its right end; the title wraps to its left in a narrow pane. On the other tabs, which have no such title, the button floats at the right end of the tab's first row (for Capabilities, the "WHAT CLAUDE CAN REACH" heading row) and takes no row of its own.
 Its rows are everything a fresh session started like the tab's pays for, as `/context` counts it: the memory and
 instruction files the resolver lists (a file `/context` does not list says "not loaded", an on-demand rule shows a
