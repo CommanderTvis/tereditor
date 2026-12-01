@@ -30,7 +30,7 @@ A gate case marked `slow: true` runs outside the merge gate (`ci.yml` takes `--l
 mode; it does not prove that the listed cases run every line of the mode, so extend the case when you extend the mode.
 
 Exempt on purpose: modes that open a real window and take focus (`--native-*`, run by hand on macOS or from the dispatch-only
-`slow.yml`), benchmarks and measurements (`--rendering-bench`, `--native-frame-pump`, `--native-surface-memory`), wall-clock
+`slow.yml`), benchmarks and measurements (`--rendering-bench`, `--native-frame-pump`, `--native-surface-memory`, `--memory-workload`), wall-clock
 budgets that a shared runner stretches (`--switch-latency`, `--workspace-create-stall`), modes that need tools or artifacts no
 job provides (`--lsp-real`, `--lsp-real-csharp`, `--native-fsevents`, `--android-package`, `--headscale`), and the fixture
 children and flags that are not modes.

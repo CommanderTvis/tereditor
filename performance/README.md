@@ -104,6 +104,8 @@ The runner does not enforce CPU affinity, desktop quiescence or thermal isolatio
 
 ## Memory settings
 
+The macOS footprint by category, its levers and the next Mac measurement: [memory-budget.md](memory-budget.md).
+
 The desktop app and the standalone host import `DesktopGc.props`, so every packaged NativeAOT binary is compiled with
 `System.GC.ConserveMemory=5` (the Server and hard-limit settings stay off; Android and Browser do not import it;
 `System.Runtime.TieredPGO=false` only mattered to the JIT builds). `check:packaged` fails when a packaged macOS or Linux binary
