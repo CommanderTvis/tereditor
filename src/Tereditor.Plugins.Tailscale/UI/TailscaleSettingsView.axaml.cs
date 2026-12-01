@@ -46,6 +46,7 @@ internal sealed partial class TailscaleSettingsView : UserControl
         approved = this.FindControl<ItemsControl>("PairingApproved")!;
         pendingHeading = this.FindControl<TextBlock>("PairingPendingHeading")!;
         approvedHeading = this.FindControl<TextBlock>("PairingApprovedHeading")!;
+        this.FindControl<TextBlock>("PairingHeadscale")!.Text = HeadscaleNote;
         approved.ItemTemplate = new FuncDataTemplate<TailscaleApprovalRow>((row, _) => RememberedRow(row!));
         poll.Tick += (_, _) => { if (previous is { } current && TailscaleContract.IsUnavailable(current)) Refresh(); };
         AttachedToVisualTree += (_, e) =>
@@ -65,6 +66,10 @@ internal sealed partial class TailscaleSettingsView : UserControl
             subscription = null;
         };
     }
+
+    /// <summary>How to use Headscale with the installed Tailscale. tereditor never signs it in or changes it.</summary>
+    internal const string HeadscaleNote = "Headscale " + TailscaleControlServer.Label + ": sign this computer's Tailscale in to your Headscale server yourself, " +
+        "for example with tailscale login --login-server https://headscale.example.com. tereditor uses whichever network Tailscale is signed in to.";
 
     private readonly DispatcherTimer poll = new() { Interval = PollInterval };
     private Window? activatedWindow;
@@ -91,7 +96,7 @@ internal sealed partial class TailscaleSettingsView : UserControl
         });
     }
 
-    private TailscaleApprovalRow Row(TailscaleDevice device) => new(device.Name + " · " + device.User, device.Code, device.Note,
+    private TailscaleApprovalRow Row(TailscaleDevice device) => new(device.User.Length > 0 ? device.Name + " · " + device.User : device.Name, device.Code, device.Note,
         new PairingCommand(() => _ = DecideAsync(device.Id, true)), new PairingCommand(() => _ = DecideAsync(device.Id, false)),
         new PairingCommand(() => _ = RevokeAsync(device.Id)));
 

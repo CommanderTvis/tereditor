@@ -11,6 +11,7 @@
   <StackPanel Spacing="12">
     <TextBlock Text="Tailscale pairing" FontWeight="SemiBold" Foreground="{x:Static kit:Ui.TextBrush}" />
     <TextBlock Text="Clients can find this host on your tailnet. Approve a new device only when its pairing code matches the code on that device." TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
+    <TextBlock x:Name="PairingHeadscale" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
     <TextBlock x:Name="PairingStatus" Text="Checking…" TextWrapping="Wrap" />
     <TextBlock x:Name="PairingName" TextWrapping="Wrap" />
     <TextBlock x:Name="PairingPendingHeading" Text="Waiting for approval" FontWeight="SemiBold" IsVisible="False" />

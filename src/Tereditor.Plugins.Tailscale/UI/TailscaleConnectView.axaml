@@ -21,7 +21,7 @@
     </ComboBox>
     <TextBlock x:Name="TailscaleHostLabel" Text="Tailscale host name" />
     <Button x:Name="TailscaleManual" Content="Enter a host name" HorizontalAlignment="Stretch" IsVisible="False" />
-    <TextBox x:Name="TailscaleHost" PlaceholderText="my-computer or my-computer.tailnet.ts.net" />
+    <TextBox x:Name="TailscaleHost" PlaceholderText="my-computer or its full MagicDNS name" />
     <TextBlock x:Name="TailscaleProgress" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
     <Button x:Name="TailscalePair" Content="Pair and connect" Classes="primary" HorizontalAlignment="Stretch" />
     <Button x:Name="TailscaleCancel" Content="Cancel" HorizontalAlignment="Stretch" IsVisible="False" />

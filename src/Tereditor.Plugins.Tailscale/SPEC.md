@@ -38,6 +38,40 @@ peer addresses so choosing a host never depends on system DNS. Pairing and setti
 heights with horizontally and vertically centered text. No tailnet API key, central registry,
 Tailscale Serve configuration, DNS changes or installation of another VPN is needed.
 
+## Headscale (experimental, untested)
+
+Every user-facing Headscale choice and note carries the words "(experimental, untested)"
+(`TailscaleControlServer.Label`), whatever the checks show. Nodes that tereditor runs itself (Android, browser) take an
+optional control server; empty means Tailscale's own server and leaves start options, stored state and the sign-in
+filter exactly as before. The choice is made on the Tailscale screen before connecting (`TailscaleControlServerView`)
+and kept with the client: `tailscale-control-server` beside Android's node directory, the `tailscale-control-server`
+local storage key in the browser. `TailscaleControlServer.TryParse` accepts only an https origin (no user info, path,
+query, fragment, whitespace, backslash or trailing-dot host) and normalizes it to scheme, lowercase punycode host and
+port; plain http is refused with a plain message, since the browser page cannot reach a plain-http server from https and
+sign-in must not travel in clear. No auth key is offered or stored: sign-in uses the browser, as with Tailscale.
+
+A node identity belongs to one control server. A marker (`tereditor-control-server`) is kept with the identity only
+for a custom server; at start, an identity whose marker names another server, or a custom server with an unmarked
+identity, is deleted before the node starts, so an identity is never reused. Changing the server signs the running node
+out where the old server answers (best effort), stops it, deletes its identity, forgets the tereditor pairing and the
+endpoint token, and saves the choice. Android starts again at once; a browser tab runs one node for its life, so a change
+after start asks for a reload. The sign-in filter (`TailscalePeers.LoginUrl`) uses the server the running node was started
+with, never the field: with a control server only https pages on its exact host and port open (hosts compared in punycode,
+user info refused) and Tailscale's pages no longer do; navigation and redirects after opening are the system browser's.
+A refused page shows a plain message instead of waiting. Observed against Headscale 0.29.5 (session of 2026-12-01, a
+tsnet node without an auth key): the sign-in page is `<server_url>/register/<id>` and asks an administrator to run
+`headscale auth register`; `/ts2021` accepts a WebSocket upgrade from a foreign origin, but `/key` sends no
+`Access-Control-Allow-Origin`, so the browser node likely cannot fetch the server key without a proxy adding it. The browser module and Android library are unchanged: they
+already took `controlURL`/`controlUrl`.
+
+Where tereditor uses the installed CLI (desktop picker, host), the user signs that Tailscale in to Headscale
+(`tailscale login --login-server ...`); tereditor never runs a sign-in or changes it. Settings › Tailscale and the desktop
+picker say so. The CLI fields used (`BackendState`, `Self`/peer `TailscaleIPs`, `DNSName`, `HostName`, `Online`, whois
+`Node.StableID`/`Name` and `UserProfile.LoginName`) are client-side; a peer without `DNSName` falls back to `HostName`
+and an empty user shows no empty parentheses. Address checks still accept only `100.64.0.0/10` and
+`fd7a:115c:a1e0::/48`, Headscale's defaults; other Headscale prefixes are not supported. The "-N" name-suffix rule only
+explains requests, so a different Headscale renaming scheme only loses the "Known device" note.
+
 ## Pairing and authentication
 
 Bootstrap verifies the request's real source address through `tailscale whois --json`; forwarded headers
@@ -160,6 +194,11 @@ WebSocket handler routing, reconnect and disposal. The native bridge has isolate
 operation and proxy lifetimes. Desktop and Android device-to-device operation requires manual verification.
 `--tailscale` also checks the browser node's manifest, cache versioning, download state machine and stream-dialed
 pairing and RPC; real browser sign-in and pairing over a tailnet require manual verification.
+
+`--tailscale` also checks control server validation, the sign-in filter with look-alike hosts, user info, backslash,
+port and scheme tricks, and the unchanged default; `--android` checks the start options with and without a control
+server, sign-out and stop before the identity is deleted, and marker-based separation; `tailscale.mjs` (browser task)
+checks the same separation for IndexedDB state and the unchanged default node options.
 
 `--headscale` (opt-in, slow; see the checks module spec) joins a real host and a real embedded-library
 client to a throwaway Headscale tailnet as distinct nodes and verifies discovery, pairing, authenticated

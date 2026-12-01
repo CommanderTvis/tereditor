@@ -55,6 +55,7 @@ public sealed partial class TailscaleConnectView : UserControl
             this.FindControl<TextBlock>("TailscaleTitle")!.IsVisible = false;
             this.FindControl<TextBlock>("TailscaleHint")!.IsVisible = false;
         }
+        else this.FindControl<TextBlock>("TailscaleHint")!.Text += " For Headscale " + TailscaleControlServer.Label + ", sign this computer's Tailscale in to it first.";
         hosts.SelectionChanged += (_, _) => { if (!selecting && hosts.SelectedItem is TailscalePeer peer) host.Text = peer.Address; };
         DetachedFromVisualTree += (_, _) => attempt?.Cancel();
         AttachedToVisualTree += (_, _) => _ = RestoreAsync();
