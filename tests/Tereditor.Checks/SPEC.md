@@ -220,8 +220,8 @@ how to add, remove and merge cases.
   and shards keep going independently. Focused modes ignore it. `-- --runner` proves it with a fixture of
   failing, throwing and passing cases.
 - A case that runs far past its normal time is hung, and a watchdog on its own thread (`Gate.Watchdog.cs`) fails
-  it. The bound is 10 minutes for a merge case and 30 for a slow one (the slowest merge case takes about two
-  minutes in CI); `TEREDITOR_CHECKS_CASE_LIMIT=<seconds>` overrides it. At the bound the watchdog starts the
+  it. The bound is 10 minutes for a merge case and 15 for a slow one (the slowest merge case takes about two
+  minutes in CI; the slow lane's job has 45 minutes for all its cases); `TEREDITOR_CHECKS_CASE_LIMIT=<seconds>` overrides it. At the bound the watchdog starts the
   checks binary as `--stacks <pid>`. That helper names the runner and every process below it with its command
   line, and prints the managed stacks of each .NET one from a dump its own runtime writes (DiagnosticsClient
   and ClrMD, with the runtime's own data access library; no symbol server). The headline `HUNG <case>` and the
@@ -234,7 +234,8 @@ how to add, remove and merge cases.
   and bounds the wait at 60 seconds. It never blocks the UI thread on the store's `ChangeAsync` itself: when
   another change holds the store's gate, such as the window's own project record right after a workspace
   mounts, the awaited change can only resume on the dispatcher the caller is blocking, and the case hangs
-  with no output (claude-chat-e2e did, for 26 minutes in CI). `state-change-waits` proves that with a real
+  with no output. That is the most likely cause of a 26 minute claude-chat-e2e hang in CI: holding the
+  project record's change in the gate for a few seconds reproduces it exactly. `state-change-waits` proves that with a real
   store and fails on any such wait in the checks' sources, unless a `// Not on the dispatcher: <reason>`
   comment stands before it.
 - `--case a,b` runs named cases alone and `--list-cases` prints the selection; neither touches the record.

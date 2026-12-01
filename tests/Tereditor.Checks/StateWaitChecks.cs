@@ -12,8 +12,9 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// <c>--state-change-waits</c>: why a check must not block the UI thread on a host state change, and that none does.
-/// claude-chat-e2e once hung CI for 26 minutes this way: right after its workspace mounted, the window's own
+/// This is most likely how claude-chat-e2e hung CI for 26 minutes: right after its workspace mounted, the window's own
 /// project record held the store's gate while the case blocked the dispatcher on its change to the Claude Code settings.
+/// Holding that record's change in the gate for a few seconds reproduces the hang exactly.
 /// </summary>
 internal static class StateWaitChecks
 {

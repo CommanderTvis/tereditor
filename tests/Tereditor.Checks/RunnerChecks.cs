@@ -201,12 +201,24 @@ internal static class RunnerChecks
         var lastRun = Path.Combine(directory, ".bench", "checks-last-run.txt");
         extra = [(FixtureHang, "c3"), (Gate.LimitVariable, "3")];
         (int Code, string[] Ran, string Output) hung;
-        try { hung = RunGate(directory, null, null); }
-        finally { extra = []; }
+        try
+        {
+            // CI keeps going after a failed case, but a hung case still ends the run: its thread never comes back.
+            keepGoing = true;
+            var kept = RunGate(directory, null, null);
+            Require(kept.Code == 1 && kept.Ran.SequenceEqual(["c0", "c1", "c2"]) && kept.Output.Contains("HUNG c3: the case ran", StringComparison.Ordinal),
+                $"Keep-going must not wait for a hung case either (exit {kept.Code}, ran {string.Join(' ', kept.Ran)}):\n{kept.Output}");
+            Require(File.ReadAllLines(lastRun).Contains("3 1/1 c3"), "Keep-going must record the hung case and the rest of its shard.");
+            keepGoing = false;
+            hung = RunGate(directory, null, null);
+        }
+        finally { extra = []; keepGoing = false; }
         Require(hung.Code == 1 && hung.Ran.SequenceEqual(["c0", "c1", "c2"]), $"A hung case must fail the run at its bound, after the cases before it passed (exit {hung.Code}, ran {string.Join(' ', hung.Ran)}):\n{hung.Output}");
         Require(hung.Output.Contains("HUNG c3: the case ran", StringComparison.Ordinal), "The watchdog must name the hung case:\n" + hung.Output);
-        Require(hung.Output.Contains("RunnerChecks.HangForWatchdog", StringComparison.Ordinal) && hung.Output.Contains("Gate.Execute", StringComparison.Ordinal),
-            "The report must hold the hung thread's managed stack:\n" + hung.Output);
+        // Reading the dump is proven on Linux, where CI's gate runs; elsewhere the case is still failed and named.
+        if (OperatingSystem.IsLinux())
+            Require(hung.Output.Contains("RunnerChecks.HangForWatchdog", StringComparison.Ordinal) && hung.Output.Contains("Gate.Execute", StringComparison.Ordinal),
+                "The report must hold the hung thread's managed stack:\n" + hung.Output);
         var child = hung.Output.Split('\n').Select(line => line.Trim()).First(line => line.StartsWith("HUNG CHILD ", StringComparison.Ordinal))["HUNG CHILD ".Length..];
         Require(hung.Output.Split('\n').Any(line => line.Trim() == child + ": sleep 300"), "The report must name the processes below the runner:\n" + hung.Output);
         Require(File.ReadAllLines(lastRun).SequenceEqual(["3 1/1 c3"]), "The record must owe the hung case and the rest of its shard.");

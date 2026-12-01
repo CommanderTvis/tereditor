@@ -17,14 +17,15 @@ internal sealed class CaseHungException(string message) : Exception(message);
 /// </summary>
 internal static partial class Gate
 {
-    /// <summary>Seconds a case may run before it counts as hung; unset, a merge case gets 10 minutes and a slow case 30.</summary>
+    /// <summary>Seconds a case may run before it counts as hung; unset, a merge case gets 10 minutes and a slow case 15.</summary>
     internal const string LimitVariable = "TEREDITOR_CHECKS_CASE_LIMIT";
 
     /// <summary>The helper mode that prints the stacks of a process tree: <c>--stacks &lt;pid&gt;</c>.</summary>
     internal const string StacksArgument = "--stacks";
 
-    // The slowest merge case takes about two minutes on a CI runner; five times that is still inside the job's limit.
-    private static readonly TimeSpan MergeLimit = TimeSpan.FromMinutes(10), SlowLimit = TimeSpan.FromMinutes(30);
+    // The slowest merge case takes about two minutes on a CI runner; five times that is still inside the job's 45 minutes.
+    // The slow lane runs all its cases in one job of 45 minutes (nightly.yml), so a slow case past 15 leaves the rest no room.
+    private static readonly TimeSpan MergeLimit = TimeSpan.FromMinutes(10), SlowLimit = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan StacksLimit = TimeSpan.FromMinutes(3);
 
     private static readonly object watched = new();
