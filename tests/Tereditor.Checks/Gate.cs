@@ -66,7 +66,7 @@ internal enum CaseLane { Merge, Slow }
 /// Names the gate's cases and decides which of them this process runs. Code outside a case is shared
 /// setup and runs in every lane; a case runs in exactly one.
 /// </summary>
-internal static class Gate
+internal static partial class Gate
 {
     private static readonly HashSet<string> seen = [];
     private static readonly List<string> passed = [];
@@ -77,7 +77,7 @@ internal static class Gate
     private static int skipped;
     private static bool keepGoing;
     private static int? orderSeed;
-    private static readonly List<(int Ordinal, string Name, Action Body)> deferred = [];
+    private static readonly List<(int Ordinal, string Name, Action Body, bool Slow)> deferred = [];
     private static readonly List<CaseResult> results = [];
     private static readonly List<CaseFailure> failures = [];
     private static readonly List<CaseTiming> timings = [];
@@ -116,8 +116,8 @@ internal static class Gate
         if (!selection.Selects(name, index, slow)) { skipped++; return; }
         if (listing) { Console.WriteLine("CASE " + name); return; }
         // With a seed the cases are only collected here (shared setup between them has run by then) and RunDeferred runs them shuffled.
-        if (orderSeed is not null) { deferred.Add((index, name, body)); return; }
-        Execute(index, name, body);
+        if (orderSeed is not null) { deferred.Add((index, name, body, slow)); return; }
+        Execute(index, name, body, slow);
     }
 
     /// <summary>Runs the cases a seeded run collected, in the seed's order.</summary>
@@ -128,7 +128,14 @@ internal static class Gate
         deferred.Clear();
         new Random(seed).Shuffle(order);
         Console.WriteLine($"ORDER seed {seed}: {string.Join(' ', order.Select(entry => entry.Name))}");
-        foreach (var (index, name, body) in order) Execute(index, name, body);
+        foreach (var (index, name, body, slow) in order) Execute(index, name, body, slow);
+    }
+
+    private static void Execute(int index, string name, Action body, bool slow)
+    {
+        Watch(index, name, slow);
+        try { Execute(index, name, body); }
+        finally { Unwatch(); }
     }
 
     private static void Execute(int index, string name, Action body)

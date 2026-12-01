@@ -84,6 +84,7 @@ internal static class Runner
         if (args is ["--check-root-child", var childMode]) return CheckRootChecks.Child(childMode);
         if (args.SequenceEqual(["--tree-fixture"])) return RunnerChecks.TreeFixture();
         if (args.SequenceEqual(["--tree-fixture-leaf"])) return RunnerChecks.TreeFixtureLeaf();
+        if (args is [Gate.StacksArgument, var stuck]) return Gate.PrintStacks(int.Parse(stuck, CultureInfo.InvariantCulture));
         RunnerOptions options;
         try { options = RunnerOptions.Parse(args, Environment.GetEnvironmentVariable(JobShardVariable)); }
         catch (ArgumentException error) { Console.Error.WriteLine(error.Message); return 2; }
@@ -107,13 +108,7 @@ internal static class Runner
         var gate = options.Rest.Length == 0 && !options.List;
         var began = DateTimeOffset.UtcNow;
         if (options.Seed is { } seed) Console.WriteLine("ORDER SEED " + seed.ToString(CultureInfo.InvariantCulture));
-        try
-        {
-            if (RunnerChecks.FixtureGate is { } fixture) fixture(); else Program.Checks(options.Rest);
-            Gate.RunDeferred();
-            if (RunnerChecks.FixtureGate is null && !options.List) ProcessTree.ReportSurvivors();
-        }
-        catch (Exception error)
+        void Abort(Exception error)
         {
             Console.Error.WriteLine(error);
             Evidence();
@@ -123,6 +118,15 @@ internal static class Runner
             if (gate) Record(Gate.Remaining, options.Cases is null && options.Seed is null);
             Environment.Exit(1);
         }
+        // A hung case cannot throw: the watchdog reports it on its own thread, as a failure of that case, and ends the run.
+        Gate.Hung = Abort;
+        try
+        {
+            if (RunnerChecks.FixtureGate is { } fixture) fixture(); else Program.Checks(options.Rest);
+            Gate.RunDeferred();
+            if (RunnerChecks.FixtureGate is null && !options.List) ProcessTree.ReportSurvivors();
+        }
+        catch (Exception error) { Abort(error); }
         if (gate && Gate.KeepGoing && !options.List)
             CiReport.Publish(Gate.Failures, Gate.Timings, Gate.Passed.Count, Gate.Skipped, ShardLabel(), true);
         if (gate) Record(Gate.Failed, options.Cases is null && options.Seed is null);
@@ -133,7 +137,7 @@ internal static class Runner
 
     /// <summary>The modes that exist only to be started by a check: each ends with its parent, however the parent ends.</summary>
     private static bool IsFixture(string[] args) => args.Any(argument => argument.StartsWith("--fake-", StringComparison.Ordinal) ||
-        argument.StartsWith("--tree-fixture", StringComparison.Ordinal) || argument is "--check-root-child" or "--terminal-relay" or FontFallbackChecks.ChildArgument);
+        argument.StartsWith("--tree-fixture", StringComparison.Ordinal) || argument is "--check-root-child" or "--terminal-relay" or Gate.StacksArgument or FontFallbackChecks.ChildArgument);
 
     // Fixture gates fail on purpose; only a real run keeps its fixtures as evidence.
     private static void Evidence() { if (RunnerChecks.FixtureGate is null) CheckRoot.MarkFailed(); }

@@ -15,6 +15,8 @@
     <!-- The isolation generator as a library, so the crossing checks can run its rules on in-memory snippets. -->
     <ProjectReference Include="../../src/Tereditor.Plugins.Isolation.Generator/Tereditor.Plugins.Isolation.Generator.csproj" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.Diagnostics.NETCore.Client" />
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" />
     <!-- The plugin runner, framework-dependent, in plugin-runner/ of the build output only; a RID publish leaves it out. -->
     <ProjectReference Include="../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" OutputItemType="PluginRunnerOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <!-- The outsider fixture, an external plugin the checks install from disk: plugin-fixture/outsider-ui/ of the build output only. -->

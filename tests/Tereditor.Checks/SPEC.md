@@ -219,6 +219,17 @@ how to add, remove and merge cases.
   `--last-failed` reruns only those, and exits 1. Cases do not depend on each other, so none is skipped. Lanes
   and shards keep going independently. Focused modes ignore it. `-- --runner` proves it with a fixture of
   failing, throwing and passing cases.
+- A case that runs far past its normal time is hung, and a watchdog on its own thread (`Gate.Watchdog.cs`) fails
+  it. The bound is 10 minutes for a merge case and 30 for a slow one (the slowest merge case takes about two
+  minutes in CI); `TEREDITOR_CHECKS_CASE_LIMIT=<seconds>` overrides it. At the bound the watchdog starts the
+  checks binary as `--stacks <pid>`. That helper names the runner and every process below it with its command
+  line, and prints the managed stacks of each .NET one from a dump its own runtime writes (DiagnosticsClient
+  and ClrMD, with the runtime's own data access library; no symbol server). The headline `HUNG <case>` and the
+  stacks go to stderr and to `hung-<case>-<pid>.txt` in the result directory (`TEREDITOR_CHECKS_RESULTS`, which
+  CI uploads), else the check root. The case is then failed as a thrown one is (result file, `::error`, the
+  record owes it and the rest of its shard), and the run exits 1. The sentinel kills what the case left. The
+  watchdog adds evidence only: it does not retry, skip or rerun anything. `-- --runner` proves it with a fixture
+  case that blocks its thread with a child `sleep` below it.
 - `--case a,b` runs named cases alone and `--list-cases` prints the selection; neither touches the record.
 - A case fails when it leaves a window open that it opened (`OpenWindows.cs`); the gate then closes or hides
   it, so later cases do not pay for it. A window left behind keeps its timers and animations, and every later

@@ -8,7 +8,7 @@ namespace Tereditor.Checks;
 /// <summary>Checks of the runner itself: case selection, lanes, the repair loop, the idle-sleep assertion and interrupt cleanup.</summary>
 internal static class RunnerChecks
 {
-    internal const string FixtureCases = "TEREDITOR_CHECKS_FIXTURE_CASES", FixtureFailure = "TEREDITOR_CHECKS_FIXTURE_FAIL";
+    internal const string FixtureCases = "TEREDITOR_CHECKS_FIXTURE_CASES", FixtureFailure = "TEREDITOR_CHECKS_FIXTURE_FAIL", FixtureHang = "TEREDITOR_CHECKS_FIXTURE_HANG";
 
     private static void Require(bool value, string message)
     {
@@ -39,11 +39,21 @@ internal static class RunnerChecks
                         if (name == failures[^1]) throw new NotSupportedException("Fixture case threw: " + name);
                         throw new InvalidOperationException("Fixture case failed: " + name);
                     }
+                    if (Environment.GetEnvironmentVariable(FixtureHang) == name) HangForWatchdog();
                     Console.WriteLine("RAN " + name);
                 });
             }
         }
     : null;
+
+    // A case that never returns, with a child process below it, as the hung claude-chat-e2e was: only the watchdog ends it.
+    private static void HangForWatchdog()
+    {
+        using var child = Process.Start(new ProcessStartInfo("sleep", "300"))!;
+        Console.WriteLine("HUNG CHILD " + child.Id.ToString(CultureInfo.InvariantCulture));
+        using var never = new ManualResetEventSlim();
+        never.Wait();
+    }
 
     internal static void Run(string root)
     {
@@ -54,7 +64,8 @@ internal static class RunnerChecks
         Interrupt();
         KilledRunner();
         Packaged(Path.Combine(root, "packaged"));
-        Console.WriteLine("PASS runner: shard composition, lanes, last-failed repair, idle-sleep assertion, interrupt cleanup and packaged-file identity");
+        HungCase(Path.Combine(root, "hung"));
+        Console.WriteLine("PASS runner: shard composition, lanes, last-failed repair, idle-sleep assertion, interrupt cleanup, the hung-case watchdog and packaged-file identity");
     }
 
     private static void Packaged(string directory)
@@ -179,6 +190,32 @@ internal static class RunnerChecks
 
     private static bool keepGoing;
 
+    private static (string Name, string Value)[] extra = [];
+
+    // A case stuck on its own thread is failed by the watchdog at its bound, with the stacks of the runner and the names of
+    // the processes below it, and the record owes that case and the rest of its shard. The child it left is reaped.
+    private static void HungCase(string directory)
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Directory.CreateDirectory(directory);
+        var lastRun = Path.Combine(directory, ".bench", "checks-last-run.txt");
+        extra = [(FixtureHang, "c3"), (Gate.LimitVariable, "3")];
+        (int Code, string[] Ran, string Output) hung;
+        try { hung = RunGate(directory, null, null); }
+        finally { extra = []; }
+        Require(hung.Code == 1 && hung.Ran.SequenceEqual(["c0", "c1", "c2"]), $"A hung case must fail the run at its bound, after the cases before it passed (exit {hung.Code}, ran {string.Join(' ', hung.Ran)}):\n{hung.Output}");
+        Require(hung.Output.Contains("HUNG c3: the case ran", StringComparison.Ordinal), "The watchdog must name the hung case:\n" + hung.Output);
+        Require(hung.Output.Contains("RunnerChecks.HangForWatchdog", StringComparison.Ordinal) && hung.Output.Contains("Gate.Execute", StringComparison.Ordinal),
+            "The report must hold the hung thread's managed stack:\n" + hung.Output);
+        var child = hung.Output.Split('\n').Select(line => line.Trim()).First(line => line.StartsWith("HUNG CHILD ", StringComparison.Ordinal))["HUNG CHILD ".Length..];
+        Require(hung.Output.Split('\n').Any(line => line.Trim() == child + ": sleep 300"), "The report must name the processes below the runner:\n" + hung.Output);
+        Require(File.ReadAllLines(lastRun).SequenceEqual(["3 1/1 c3"]), "The record must owe the hung case and the rest of its shard.");
+        bool Alive() => Output("ps", "-o", "stat=", "-p", child).Split('\n').Any(line => line.Trim().Length > 0 && !line.Trim().StartsWith('Z'));
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (DateTime.UtcNow < deadline && Alive()) Thread.Sleep(100);
+        Require(!Alive(), "The hung case's child must not outlive the run.");
+    }
+
     private static (int Code, string[] Ran, string Output) RunGate(string directory, string? failing, string? job, params string[] args)
     {
         var start = Self(args);
@@ -186,6 +223,8 @@ internal static class RunnerChecks
         start.RedirectStandardOutput = true; start.RedirectStandardError = true;
         start.Environment[FixtureCases] = "10";
         if (keepGoing) start.Environment[Runner.KeepGoingVariable] = "1"; else start.Environment.Remove(Runner.KeepGoingVariable);
+        start.Environment.Remove(FixtureHang); start.Environment.Remove(Gate.LimitVariable);
+        foreach (var (name, value) in extra) start.Environment[name] = value;
         if (failing is null) start.Environment.Remove(FixtureFailure); else start.Environment[FixtureFailure] = failing;
         if (job is null) start.Environment.Remove(Runner.JobShardVariable); else start.Environment[Runner.JobShardVariable] = job;
         start.Environment.Remove(Runner.OwnerVariable);
