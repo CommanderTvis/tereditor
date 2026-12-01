@@ -190,3 +190,7 @@ override Tereditor.Plugins.Agent.UI.EffortLevel.GetHashCode() -> int
 override Tereditor.Plugins.Agent.UI.EffortLevel.ToString() -> string!
 static Tereditor.Plugins.Agent.UI.EffortLevel.operator !=(Tereditor.Plugins.Agent.UI.EffortLevel? left, Tereditor.Plugins.Agent.UI.EffortLevel? right) -> bool
 static Tereditor.Plugins.Agent.UI.EffortLevel.operator ==(Tereditor.Plugins.Agent.UI.EffortLevel? left, Tereditor.Plugins.Agent.UI.EffortLevel? right) -> bool
+const Tereditor.Plugins.Agent.UI.AgentConfirm.AcceptName = "AgentConfirmAccept" -> string!
+const Tereditor.Plugins.Agent.UI.AgentConfirm.CancelName = "AgentConfirmCancel" -> string!
+static Tereditor.Plugins.Agent.UI.AgentConfirm.ShowAsync(Avalonia.Controls.Window! owner, string! title, string! explanation, System.Collections.Generic.IReadOnlyList<(string! Label, string! Value)>! facts, string! action, string! tag) -> System.Threading.Tasks.Task<bool>!
+Tereditor.Plugins.Agent.UI.AgentConfirm
