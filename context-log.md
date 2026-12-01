@@ -422,3 +422,12 @@ reproduced the shard-2 failure. The checks' process cleanup no longer signals th
 dying owner's group as 0 and `kill(-group)` took the runner (`--runner` proves the computation). Product kills were checked
 and use held child pids only. Open: `blueprint-ui` hangs after the remote host connection drops under 8 CPU hogs (1 of 3);
 `PdfPreviewChecks-Run` not reproduced (2 loaded runs). Linux: build, format, focused modes, full suite 306/306 in 3 shards.
+
+## 2026-12-01 — Forge pane replaces the GitHub pane
+
+One core tool `forge` shows every forge that serves a workspace's remotes (W28 `RepoHostUIRegistration.Forge`, H24
+`RepoHostRemotesAsync`); shared screens and host code live in `Tereditor.Plugins.Forge*` and name no forge; GitHub
+(wire version 2) joins through them only ([Forge](src/Tereditor.Plugins.Forge/SPEC.md)). Document ids are now
+`changes` and `change:N`; GitLab is not built. Checks: build, format, `--forge` (fake forge, mutation-tested),
+`--github-browser`, `--github` and the plugin, pane and review modes, then the full suite on the tip. macOS, Metal and
+packaging are CI-only.
