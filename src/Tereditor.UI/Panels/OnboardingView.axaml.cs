@@ -107,10 +107,16 @@ internal sealed partial class OnboardingView : UserControl
         Closed?.Invoke();
     }
 
+    // Set up later closes the card at once; the flag's write must outlive the card, so it does not take the card's lifetime.
     private async Task MarkDoneAsync()
     {
         if (!state.Supports(HostProtocol.Onboarding) || state.Current.Settings.OnboardingDone) return;
-        await Share(HostStateChange.Setting("onboarding-done", "true"));
+        try { await Task.Run(() => state.ChangeAsync(HostStateChange.Setting("onboarding-done", "true"))); }
+        catch (Exception failure) when (failure is not OperationCanceledException)
+        {
+            if (!closed) ShowError("The host could not save this change: " + failure.Message);
+            else Console.Error.WriteLine("Could not save that the setup guide was done: " + failure.Message);
+        }
     }
 
     /// <summary>Mod+Enter continues from anywhere in the card, before a focused button takes Enter for itself.</summary>
@@ -283,11 +289,16 @@ internal sealed partial class OnboardingView : UserControl
 
     private void RenderModes()
     {
-        foreach (var (name, value) in new[] { ("ModeChat", Chat), ("ModeTerminal", Terminal) })
+        foreach (var (name, value, label) in new[]
+        {
+            ("ModeChat", Chat, "Chat, recommended. Agents reply in a chat, with rendered messages and diffs."),
+            ("ModeTerminal", Terminal, "Terminal. Each agent's own command line, exactly as it ships.")
+        })
         {
             var picked = mode == value;
             Button(name).Classes.Set("selected", picked);
             this.FindControl<ContentControl>(name + "Mark")!.Content = Mark(picked);
+            AutomationProperties.SetName(Button(name), label + (picked ? " Selected." : ""));
         }
     }
 
