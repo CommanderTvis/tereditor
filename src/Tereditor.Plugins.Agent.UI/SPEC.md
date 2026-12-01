@@ -27,6 +27,9 @@ the module owns no session, account or terminal state.
   and, when given, its documents.
   It also has the terminal-ownership test (`Runs`) and the workspace strip's start button (`StartButton`).
 - `EarlySupportBadge` is the compact tag of both panes and both settings pages.
+- `AgentConfirm.ShowAsync` is the confirmation an agent pane shows before it installs, uninstalls or deletes something (omp's
+  Capabilities tab): a title, a plain explanation, the exact facts (source, command, profile, path) in code type, then Cancel and the
+  action. Cancel has the focus; Escape, Cancel and closing answer no.
 - `PresentationChoice` is the Presentation setting of an agent that starts in a terminal tab or in the chat view (Claude Code, Pi): two
   `OptionCards`, Terminal ("Run the agent in a terminal tab.") then Chat with the plugin's own description, card ids `Terminal` and `Chat`.
   It raises the user's pick and saves nothing; `Show` never raises. Where the host has no terminal for the agent (`NoTerminal` with a reason),

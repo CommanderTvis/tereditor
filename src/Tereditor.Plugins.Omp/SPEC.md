@@ -10,7 +10,7 @@ parent: group-plugins-agents
 
 Basic ("Early support") integration of the omp coding agent (https://omp.sh). Disabled by default. The manifest
 declares `Support = early`, which Settings › Plugins shows as an "Early support" badge on the card; the Agent pane content and
-Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version, install link, sign-in import) and Settings (the code-intelligence and profile notes); Capabilities says omp has nothing there. Host and UI talk only through the plugin contract (wire version 1). omp comes from one of two
+Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version, install link, sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 2). omp comes from one of two
 sources (below): a pinned copy tereditor downloads and runs on Bun, or the `omp` the host finds on PATH (or the configured command).
 
 Facts below come from omp's docs: CLI https://omp.sh/docs/cli, context files https://omp.sh/docs/context-files,
@@ -127,6 +127,42 @@ No real omp run backs them; the checks use a fixture `omp`.
   terminal glyph stands in until the asset is read, and a failed read is never remembered: it is retried (six
   attempts, a growing delay) and on the next glyph built, so no launcher icon keeps the stand-in permanently.
 
+- Capabilities (extensions; facts read from omp 19.2.1's source, `cli/plugin-cli.ts`, `extensibility/plugins/loader.ts` and `manager.ts`,
+  `discovery/builtin.ts` and `helpers.ts`, pi-utils `dirs.ts`): the tab lists what omp would load for a launch in the workspace, read from files
+  on the host off the UI thread. Listing starts no process, runs no extension code and reaches no network.
+  - Profile: the one launches use. `tereditor` when the line gets `--profile tereditor` (MCP on, or a Model source), otherwise the one omp
+    takes from the host's environment (`OMP_PROFILE`, then `PI_PROFILE` only when `OMP_PROFILE` is unset; an invalid name is the default).
+    The tab names it ("Changes act on omp's "tereditor" profile…" or "…your default omp profile…") and the plugins folder. Each change
+    carries the profile the tab showed, and the host refuses it when launches now use another.
+  - Plugins: per plugins folder, `package.json` dependencies plus `omp-plugins.lock.json` plugins, each read from `node_modules/<name>`;
+    only packages with an `omp` (or `pi`) manifest load; a lock-only entry counts only as a link. Off when the lock file says
+    `enabled: false` or the project's `.omp/plugin-overrides.json` lists it in `disabled`. Folders: the profile's
+    `~/.omp[/profiles/<name>]/plugins` (`$PI_CONFIG_DIR` renames `.omp`; on Linux and macOS `$XDG_DATA_HOME/omp[/profiles/<name>]` once that
+    folder exists), and the project's `<dir>/.omp/plugins` of the nearest folder with `.omp`, else the Git root (a project plugin
+    shadows a user one of the same name). Marketplace plugins come from each folder's `installed_plugins.json` and are listed by their
+    `name@marketplace` id. Simplified against omp: discovery ceilings other than the home directory, legacy project folders and an
+    agent folder moved by `PI_CODING_AGENT_DIR` are not followed.
+  - Extension files: top-level `*.ts`/`*.js` files and folders (linked ones too) with an `index.ts`/`index.js` or a `package.json`
+    declaring extensions, in the profile's `agent/extensions` and the workspace's `.omp/extensions` (not when the workspace is the
+    home directory), plus the paths a `settings.json` `extensions` list names (listed only). `config.yml`'s list and the
+    `disabledExtensions` setting are not read; the tab says omp loads the files unless that setting turns them off.
+  - Changes run only on a click, on the host, one at a time (another is refused), canceled by the pane's Cancel (the process tree is
+    killed): `omp [--profile <p>] plugin install|uninstall|enable|disable <target>` with the command launches use (the managed copy's
+    program or the system command; refused while the managed omp is not downloaded), no shell, the target as one argument, stdin
+    closed, the workspace as working directory, `NO_COLOR=1`, never `--force`. Install is bounded at five minutes, the others at 60 s.
+    The pane shows omp's last twelve output lines (color codes removed) and the list read again.
+  - Install: the source the user types (npm package, `github:user/repo`, git URL, `name@marketplace`, or a folder, which omp links).
+    UI and host refuse an empty source, surrounding blanks, control characters, more than 500 characters, and a leading `-` (omp's
+    plugin parser drops such words, so `--force` would silently change the command). The confirmation ("Install this omp plugin?")
+    names the source, the exact command, the profile and the plugins folder, and says omp downloads the plugin or links the folder
+    and runs its code on this computer (Bun installs it, then omp loads its extensions to check them).
+  - Uninstall, enable and disable take only an id the host lists again at that moment; only the profile's own plugins (and user-scope
+    marketplace ones) offer them, enable and disable only with a lock entry. "Uninstall…" asks first; uninstalling a link removes only
+    the link (checked with the real omp). Enable and Disable edit omp's records and ask nothing.
+  - "Delete…" on a loose file asks first and names its path; the host deletes it only when it finds it again as a direct child of
+    one of the two extensions folders. A file is deleted for good (plugins have no trash route on the host), a link loses only the
+    link, a real folder is never deleted (its row says to remove it yourself).
+
 Settings › omp shows the Model source control from Model providers as its first setting, above everything else (Plugin API `UiSlots.ModelSourceView`): the agent's own provider (default) or a provider the user added that speaks an API omp takes. With a provider chosen, Model providers writes `models.yml` in the `tereditor` profile with the key as a `!command` for the `provider-key` helper, and the launch line gets `--profile tereditor` (once, with or without MCP, also with a custom command; an agent launch contribution read as a signal). The profile's setup wizard switch is prepared as for MCP. The key is never in the line, and omp's credential database is never written. With none chosen or the plugin off, the line is the one omp builds itself. With that plugin off the page shows one hint line and nothing else changes. omp does not depend on Model providers; its manifest declares `agentRouting` (Anthropic, OpenAI Responses and OpenAI Chat through its models file).
 
 ## Not yet
@@ -147,3 +183,14 @@ Early badge, version, notes, nested rows, an Add offer, the start action's argv,
 `omp` (data lands in the fixture profile, nothing else persisted, a failure shows a masked message) and the
 missing-binary state. The
 Settings › Plugins card badge is covered in `--plugins`.
+
+`--omp-extensions` (gate cases `omp-extensions-host`, `omp-extensions-ui`): against a fixture profile and a fake `omp` that logs its argv,
+no network: the rows (off by lock file and by project overrides, link, non-omp package and bad names left out, marketplace id, loose file,
+folder not deletable, link, project file, settings path), no omp started by listing, the profile choice and folders (environment order,
+XDG, project folder), install argv as one word with no shell, refused option-like and blank sources, a stale profile refused, omp's error
+without color codes, cancel kills the tree, the time bound, one change at a time, uninstall, enable and disable only for listed ids,
+deletion of a file or a link only; and end to end the profile line, the rows and labels, the refused option before any dialog,
+the install confirmation (its words; Cancel runs nothing), the error shown, Cancel of a running install, delete and uninstall
+confirmations, and Enable. It renders the tab empty and with items to `artifacts/omp-extensions/`. Checked once by hand against the
+real omp 19.2.1 in an isolated home: a folder install links it, the reader's row matches `omp plugin list --json`, disable shows as
+off, uninstall removes only the link.
