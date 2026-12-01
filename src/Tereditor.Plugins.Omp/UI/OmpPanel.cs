@@ -16,7 +16,7 @@ namespace Tereditor.Plugins.Omp.UI;
 /// code intelligence sessions use, the profile note, and the context files omp reads for the workspace with token
 /// estimates, imports nested under their importer, and offers to add missing files. All reads run on the host.
 /// </summary>
-internal sealed class OmpPanel : AgentConfigPane
+internal sealed partial class OmpPanel : AgentConfigPane
 {
     private readonly IPluginUIContext context;
     private readonly OmpPanelFrame frame = new();
@@ -60,6 +60,7 @@ internal sealed class OmpPanel : AgentConfigPane
         link.Name = "OmpInstall";
         install.Content = link;
         importSignIn.Click += (_, _) => _ = ImportSignInAsync();
+        InitExtensions();
         Children.Add(frame);
     }
 
@@ -82,6 +83,7 @@ internal sealed class OmpPanel : AgentConfigPane
         offers.Children.Clear();
         rowsKey = offersKey = null;
         error.IsVisible = false;
+        ForgetExtensions();
     }
 
     protected override void Reload()
@@ -91,6 +93,7 @@ internal sealed class OmpPanel : AgentConfigPane
         Notes(context.Settings<OmpSettings>());
         provider.Content = Account.Provider(AgentLaunchComposition.ProviderName(context.AgentLaunchContributions(OmpManifest.Id)) ?? "omp's own provider (built in)", "Omp");
         _ = Load();
+        LoadExtensions(current, owner);
 
         async Task Load()
         {

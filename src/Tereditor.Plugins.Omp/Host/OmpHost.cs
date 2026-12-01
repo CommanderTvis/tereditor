@@ -314,6 +314,45 @@ public sealed partial class OmpHost : PluginHostModule
             finally { importing.Release(); }
         });
 
+        // The Capabilities tab: read from files on the host; changes run omp with the profile launches use, one at a time.
+        var changes = new OmpExtensionChanges();
+        string ExtensionProfile() => OmpExtensions.Profile(UsesProfile(), Environment.GetEnvironmentVariables());
+        async Task<string> BlockedAsync(CancellationToken cancellationToken)
+        {
+            await RefreshAsync(cancellationToken);
+            // Listing starts no process, so a missing system omp shows up only when a change runs it.
+            return managedActive && managed.InstalledVersion().Length == 0 ? "omp is not downloaded yet. Download it in Settings, omp, to change extensions." : "";
+        }
+        context.Method(OmpContract.Extensions, async (p, _, ct) =>
+        {
+            var root = await RootOf(p.WorkspaceId, ct);
+            return await Task.Run(async () =>
+            {
+                var blocked = await BlockedAsync(ct);
+                return OmpExtensions.Read(root, HomeDirectory, ExtensionProfile(), Environment.GetEnvironmentVariables()) with { Blocked = blocked, Busy = changes.Busy };
+            }, ct);
+        });
+        context.Method(OmpContract.ChangeExtension, async (p, _, ct) =>
+        {
+            var root = await RootOf(p.WorkspaceId, ct);
+            return await Task.Run(async () =>
+            {
+                var profile = ExtensionProfile();
+                OmpExtensionsSnapshot Current() => OmpExtensions.Read(root, HomeDirectory, profile, Environment.GetEnvironmentVariables());
+                // Deleting a loose file needs no omp; the plugin verbs do.
+                if (p.Action != OmpExtensionActions.Delete && await BlockedAsync(ct) is { Length: > 0 } blocked) return new OmpExtensionChangeResult(false, blocked) { Snapshot = Current() };
+                var home = Environment.GetEnvironmentVariable(HomeVariable) is { Length: > 0 } overridden ? overridden : null;
+                var result = await changes.RunAsync(p, profile, OmpLaunch.Executable(Command()), root, home, Current, ct);
+                context.Log.Info($"omp extensions: {p.Action} {(result.Ok ? "done" : "failed")}");
+                return result;
+            }, ct);
+        });
+        context.Method(OmpContract.CancelExtensionChange, (_, _, _) =>
+        {
+            changes.Cancel();
+            return ValueTask.FromResult(new OmpNoParams());
+        });
+
         context.TerminalEnvironment(_ =>
         {
             EnsureProfile();

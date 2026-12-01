@@ -38,6 +38,9 @@ public sealed class OmpUI : PluginUIModule
         });
     }
 
+    /// <summary>The Capabilities tab's sentence naming the profile its changes act on (empty for omp's default profile).</summary>
+    public static string ExtensionsProfileLine(string profile) => OmpPanel.ProfileLine(profile);
+
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
         OmpStatus? status = null;

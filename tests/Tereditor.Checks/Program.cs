@@ -1614,6 +1614,14 @@ internal static class Program
             OmpChecks.RunUi(Path.Combine(root, "omp-ui"));
             return;
         }
+        if (args.SequenceEqual(["--omp-extensions"]))
+        {
+            OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions")).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
+            return;
+        }
         if (args.SequenceEqual(["--runtimes-ui"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -1833,6 +1841,7 @@ internal static class Program
         Gate.Case("FileIconsChecks-Host", () => FileIconsChecks.Host(root).GetAwaiter().GetResult());
         Gate.Case("codex-host", () => CodexChecks.RunHost(root).GetAwaiter().GetResult());
         Gate.Case("omp-host", () => OmpChecks.RunHost(Path.Combine(root, "omp")).GetAwaiter().GetResult());
+        Gate.Case("omp-extensions-host", () => OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions")).GetAwaiter().GetResult());
         Gate.Case("providers", () => ProvidersChecks.Run(root));
         Gate.Case("cloud-platforms", () => CloudPlatformChecks.Run(Path.Combine(root, "cloud-platforms")));
         Gate.Case("acp", () => AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult());
@@ -1893,6 +1902,7 @@ internal static class Program
         Gate.Case("FileIconsChecks-UiChecks", () => FileIconsChecks.UiChecks(root));
         Gate.Case("codex-ui", () => E2E.CodexE2E.Run(root));
         Gate.Case("omp-ui", () => OmpChecks.RunUi(Path.Combine(root, "omp-ui")));
+        Gate.Case("omp-extensions-ui", () => OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui")));
         Gate.Case("away-notifications", () => AwayNotificationChecks.Run(root));
         Gate.Case("terminal-signals-ui", () => TerminalSignalUiChecks.Run(root));
         Gate.Case("plugin-watch", () => PluginWatchChecks.Run(root));

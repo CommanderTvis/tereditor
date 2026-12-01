@@ -81,6 +81,87 @@ public sealed record OmpCreateParams(string WorkspaceId, OmpContextTarget Target
 /// <summary>The outcome of copying the default omp profile's sign-in into tereditor's profile; the message carries no credentials.</summary>
 public sealed record OmpSignInResult(bool Success, string Message);
 
+/// <summary>The kinds of row the Capabilities tab lists.</summary>
+public static class OmpExtensionKinds
+{
+    /// <summary>A plugin package in a plugins folder (installed from npm or git, or a linked local folder).</summary>
+    public const string Plugin = "plugin";
+    /// <summary>A plugin installed from a marketplace (<c>name@marketplace</c>).</summary>
+    public const string Marketplace = "marketplace";
+    /// <summary>A loose file or folder in an <c>extensions</c> folder.</summary>
+    public const string File = "file";
+    /// <summary>A path named by the <c>extensions</c> list of a <c>settings.json</c>.</summary>
+    public const string Setting = "setting";
+}
+
+/// <summary>The sources <c>omp plugin install</c> takes, as one argument.</summary>
+public static class OmpExtensionSources
+{
+    /// <summary>
+    /// Whether a typed source can be passed to omp as one argument: not empty, at most 500 characters, no surrounding blanks, no control
+    /// characters, and not an option (omp's plugin parser drops any word that starts with '-').
+    /// </summary>
+    public static bool Valid(string source) =>
+        source.Length is > 0 and <= 500 && source == source.Trim() && source[0] != '-' && !source.Any(char.IsControl);
+}
+
+/// <summary>What a change of the Capabilities tab does.</summary>
+public static class OmpExtensionActions
+{
+    /// <summary><c>omp plugin install &lt;source&gt;</c>; the target is the source the user typed.</summary>
+    public const string Install = "install";
+    /// <summary><c>omp plugin uninstall &lt;id&gt;</c>.</summary>
+    public const string Uninstall = "uninstall";
+    /// <summary><c>omp plugin enable &lt;id&gt;</c>.</summary>
+    public const string Enable = "enable";
+    /// <summary><c>omp plugin disable &lt;id&gt;</c>.</summary>
+    public const string Disable = "disable";
+    /// <summary>Deletes a loose extension file, or only the link when it is one; the target is the row's id (its path).</summary>
+    public const string Delete = "delete";
+}
+
+/// <summary>
+/// One extension omp would load for the workspace. <paramref name="Id"/> is what the host acts on: the plugin name or
+/// marketplace id omp's CLI takes, or the path of a loose file.
+/// </summary>
+/// <param name="Scope">"user" (the profile) or "project" (the workspace).</param>
+public sealed record OmpExtensionItem(string Id, string Kind, string Scope, string Name, string Path)
+{
+    public string Version { get; init; } = "";
+    public string Description { get; init; } = "";
+    /// <summary>False when omp's own records turn it off (the plugin lock file, the project's overrides or the marketplace registry).</summary>
+    public bool Enabled { get; init; } = true;
+    /// <summary>Whether omp can turn it on or off with <c>omp plugin enable|disable</c>.</summary>
+    public bool CanToggle { get; init; }
+    /// <summary>Whether the tab offers to remove it: uninstall for a plugin, delete for a loose file or link.</summary>
+    public bool CanRemove { get; init; }
+    /// <summary>The row is a symbolic link (a linked local plugin folder or a linked extension); removing it removes the link only.</summary>
+    public bool Linked { get; init; }
+    /// <summary>A project plugin of the same name wins over this one.</summary>
+    public bool Shadowed { get; init; }
+}
+
+/// <summary>
+/// What the Capabilities tab shows: the extensions omp would load in the workspace, read from files on the host (no omp process runs),
+/// and the profile every change acts on. <paramref name="Profile"/> is the profile name, empty for omp's default profile.
+/// </summary>
+public sealed record OmpExtensionsSnapshot(string Profile, string PluginsDirectory, string UserExtensionsDirectory, string ProjectExtensionsDirectory, IReadOnlyList<OmpExtensionItem> Items)
+{
+    /// <summary>Why changes cannot run now (omp is not downloaded or not installed); empty when they can.</summary>
+    public string Blocked { get; init; } = "";
+    /// <summary>Whether a change is running on the host now.</summary>
+    public bool Busy { get; init; }
+}
+
+/// <summary>A change of the Capabilities tab. <paramref name="Profile"/> is the profile the tab showed; the host refuses the change when launches now use another.</summary>
+public sealed record OmpExtensionChangeParams(string WorkspaceId, string Action, string Target, string Profile);
+
+/// <summary>Whether the change succeeded and the last lines omp printed, with the extensions read again afterwards.</summary>
+public sealed record OmpExtensionChangeResult(bool Ok, string Output)
+{
+    public OmpExtensionsSnapshot? Snapshot { get; init; }
+}
+
 /// <summary>Where the omp that tereditor starts comes from.</summary>
 public static class OmpSources
 {
@@ -124,7 +205,7 @@ public sealed record OmpSettings
 
 public static class OmpContract
 {
-    public const int WireVersion = 1;
+    public const int WireVersion = 2;
 
     public static readonly PluginMethod<OmpNoParams, OmpStatus> Status = new("status");
     public static readonly PluginMethod<OmpWorkspaceParams, OmpContextSnapshot> Context = new("context");
@@ -141,8 +222,17 @@ public static class OmpContract
     /// <summary>Deletes the downloaded omp.</summary>
     public static readonly PluginMethod<OmpNoParams, OmpStatus> Remove = new("remove");
 
+    /// <summary>The extensions omp would load in the workspace and the profile changes act on, read from files on the host.</summary>
+    public static readonly PluginMethod<OmpWorkspaceParams, OmpExtensionsSnapshot> Extensions = new("extensions");
+
+    /// <summary>Installs, uninstalls, enables or disables a plugin with omp, or deletes a loose extension file. One change runs at a time.</summary>
+    public static readonly PluginMethod<OmpExtensionChangeParams, OmpExtensionChangeResult> ChangeExtension = new("changeExtension");
+
+    /// <summary>Stops the running change.</summary>
+    public static readonly PluginMethod<OmpNoParams, OmpNoParams> CancelExtensionChange = new("cancelExtensionChange");
+
     public static readonly PluginContract Contract = PluginContract.Create<OmpSettings>(OmpManifest.Id, WireVersion,
-        [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove], [], OmpJson.Default);
+        [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove, Extensions, ChangeExtension, CancelExtensionChange], [], OmpJson.Default);
 }
 
 [JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<OmpContextScope>), typeof(PluginJson.EnumConverter<OmpContextTarget>)])]
@@ -153,4 +243,7 @@ public static class OmpContract
 [JsonSerializable(typeof(OmpContextSnapshot))]
 [JsonSerializable(typeof(OmpCreateParams))]
 [JsonSerializable(typeof(OmpSignInResult))]
+[JsonSerializable(typeof(OmpExtensionsSnapshot))]
+[JsonSerializable(typeof(OmpExtensionChangeParams))]
+[JsonSerializable(typeof(OmpExtensionChangeResult))]
 internal sealed partial class OmpJson : JsonSerializerContext;
