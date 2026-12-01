@@ -108,7 +108,11 @@ The desktop app and the standalone host import `DesktopGc.props`, so every packa
 `System.GC.ConserveMemory=5` (the Server and hard-limit settings stay off; Android and Browser do not import it;
 `System.Runtime.TieredPGO=false` only mattered to the JIT builds). `check:packaged` fails when a packaged macOS or Linux binary
 lacks the setting (`--gc-settings` and `--packaged` check it). `IdleMemoryTrim` additionally runs one blocking, compacting
-`GC.Collect(2, Aggressive)` per idle period (30 s without input and under 5% of a core, never in the first 60 s).
+`GC.Collect(2, Aggressive)` per quiet period (30 s without input and under 5% of a core, never in the first 60 s). A busy
+app nobody uses (an agent terminal streaming output kept it above 5% of a core, so the trim never ran) trims after 2 minutes
+without input, then again only after 10 minutes and 64 MB of regrowth. On a heap shaped like the one the Mac counters showed
+(gen2 and LOH with about 50 MB free between live objects) `--memory-workload` measured committed 241 MB to 102 MB and a 102 ms
+pause on a Linux VM; the pause stalls a streaming terminal once, while nobody has touched the app for 2 minutes.
 
 Measured on an Apple-silicon Mac, Release, isolated profile, this checkout as the workspace:
 

@@ -4,7 +4,8 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// The desktop app and the standalone host ship with the memory settings measured in performance/README.md, Android and Browser
-/// do not take them, and the idle trim fires once per idle period, never during startup or while the process is busy.
+/// do not take them, and the idle trim fires once per quiet period, once per input-idle period while the process stays busy
+/// (again only after its interval and regrowth), and never during startup.
 /// </summary>
 internal static class GcSettingsChecks
 {
@@ -52,26 +53,61 @@ internal static class GcSettingsChecks
     {
         var trim = new IdleMemoryTrim();
         var cpu = TimeSpan.Zero;
+        long committed = 200L << 20;
         bool Tick(double seconds, double busy = 0)
         {
             cpu += TimeSpan.FromSeconds(busy);
-            return trim.ShouldTrim(TimeSpan.FromSeconds(seconds), cpu);
+            return trim.ShouldTrim(TimeSpan.FromSeconds(seconds), cpu, committed);
+        }
+        void Trimmed(double seconds, long after)
+        {
+            committed = after;
+            trim.Rebase(TimeSpan.FromSeconds(seconds), cpu, after);
         }
         Require(!Tick(5) && !Tick(40) && !Tick(59), "The trim fired during startup.");
         Require(Tick(65), "The trim did not fire after the startup grace and idle time.");
+        Trimmed(65, 120L << 20);
         Require(!Tick(70) && !Tick(300), "The trim fired twice in one idle period.");
         trim.Activity(TimeSpan.FromSeconds(310));
         Require(!Tick(320) && !Tick(335), "The trim fired before the idle time after input.");
         Require(Tick(345), "The trim did not fire after the next idle period.");
+        Trimmed(345, 120L << 20);
         Require(!Tick(350), "The trim fired twice after input.");
-        // A process using more than the busy share of a core (a terminal streaming output) is not idle, whatever the input says.
+        // Busy work after a trim, with no input since: no second trim while it runs, one once it has been quiet again.
         var seconds = 350.0;
-        for (var i = 0; i < 12; i++) Require(!Tick(seconds += 5, 5 * 0.5), "The trim fired while the process was busy.");
+        for (var i = 0; i < 12; i++) Require(!Tick(seconds += 5, 5 * 0.5), "The trim fired again while the process was busy.");
         Require(!Tick(seconds + 5), "The trim fired before the idle time after being busy.");
-        Require(Tick(seconds + 40), "The trim did not fire once the process was idle again.");
+        Require(Tick(seconds + 40), "The trim did not fire once the process was quiet again.");
         // The compaction's own CPU does not count as activity.
-        trim.Rebase(TimeSpan.FromSeconds(seconds + 41), cpu + TimeSpan.FromSeconds(1));
+        cpu += TimeSpan.FromSeconds(1);
+        Trimmed(seconds + 41, 120L << 20);
         Require(!Tick(seconds + 50, 0), "The trim fired again after its own compaction.");
+
+        // An agent terminal streams while nobody touches the app: busy, so the quiet rule never applies.
+        trim = new IdleMemoryTrim();
+        cpu = TimeSpan.Zero;
+        committed = 200L << 20;
+        trim.Activity(TimeSpan.FromSeconds(60));
+        seconds = 60;
+        bool Busy() => Tick(seconds += 5, 5 * 0.4);
+        while (seconds < 60 + IdleMemoryTrim.BusyIdleFor.TotalSeconds - 5) Require(!Busy(), "The busy trim fired before the input-idle time.");
+        var fired = false;
+        for (var i = 0; i < 3 && !fired; i++) fired = Busy();
+        Require(fired, "The busy trim did not fire after the input-idle time.");
+        Trimmed(seconds, 120L << 20);
+        var first = seconds;
+        // It repeats only after the interval and only when the heap has grown back by the threshold.
+        while (seconds < first + IdleMemoryTrim.BusyInterval.TotalSeconds + 60) Require(!Busy(), "The busy trim repeated without the heap growing.");
+        committed = (120L << 20) + IdleMemoryTrim.RegrowBytes - 1;
+        Require(!Busy(), "The busy trim repeated below the regrowth threshold.");
+        committed = (120L << 20) + IdleMemoryTrim.RegrowBytes;
+        Require(Busy(), "The busy trim did not repeat after the heap grew back.");
+        Trimmed(seconds, 125L << 20);
+        committed = 300L << 20;
+        Require(!Busy() && !Tick(seconds += 300, 300 * 0.4), "The busy trim repeated within its interval.");
+        // Input ends the input-idle period: the busy trim waits the full time again.
+        trim.Activity(TimeSpan.FromSeconds(seconds));
+        Require(!Busy() && !Busy(), "The busy trim fired right after input.");
     }
 
     private static void ScrollTooltips()
