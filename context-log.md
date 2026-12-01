@@ -443,3 +443,14 @@ With a control server set, the browser Tailscale screen runs its own `GET /key` 
 the entered server) and, after it failed, says the page could not reach the server, which may need to allow the page's
 exact origin (port 443 note, docs link). Default server unchanged. Android not changed and probably as silent (unchecked).
 Checks: `tailscale-control.mjs` (headless Chromium, fake servers), `--tailscale`. Not checked: the full page with a real node.
+
+## 2026-12-01 — Memory: cheaper agent sessions, a trim for busy apps, counters for the Mac
+
+The Mac footprint was 612 to 643 MB settled, 2.4 GB peak. Landed: interrupt polling stops throwing (240 exceptions a minute
+with two agent tabs, now 0); token usage streams a transcript (first read of 40 MB allocated 201 MB, now 0.8 MB); stored
+terminal screens load on attach (40 stored screens kept 40 MB, now 0); one string per chat tool output; the idle trim also runs
+after 2 minutes without input while the app is busy, then only after 10 minutes and 64 MB of regrowth; `Tereditor-Memory`
+counters in builds with EventSource (scripts/README.md). Headless numbers come from `--memory-workload` on Linux. Not
+verified: every macOS and GPU number, the counters' Skia probe and `task_info` read, the trim pause on the Mac's heap. Found
+but not changed: each window renders through a full-size offscreen layer (about 21 MB at 2880x1840), Skia's cache limit is
+Avalonia's 28 MB default, and every clipped scroll view draws an opacity mask layer.
