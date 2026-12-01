@@ -264,6 +264,7 @@ lsp-settings
 agent-session-ownership
 documents
 claude-code-launcher
+forge
 github-browser
 workspace-switch
 agent-pane

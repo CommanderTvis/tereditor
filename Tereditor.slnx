@@ -34,6 +34,7 @@
     <Project Path="src/Tereditor.Plugins.Env/UI/Tereditor.Plugins.Env.UI.csproj" />
     <Project Path="src/Tereditor.Plugins.Forge/Tereditor.Plugins.Forge.csproj" />
     <Project Path="src/Tereditor.Plugins.Forge.Host/Tereditor.Plugins.Forge.Host.csproj" />
+    <Project Path="src/Tereditor.Plugins.Forge.UI/Tereditor.Plugins.Forge.UI.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/Contract/Tereditor.Plugins.GitHub.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/Host/Tereditor.Plugins.GitHub.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/UI/Tereditor.Plugins.GitHub.UI.csproj" />
@@ -129,6 +130,7 @@
     <Project Path="tests/Tereditor.Checks/Tereditor.Checks.csproj" />
     <Project Path="tests/Tereditor.PluginFixture/Tereditor.PluginFixture.Host.csproj" />
     <Project Path="tests/Tereditor.PluginFixture.UI/Tereditor.PluginFixture.UI.csproj" />
+    <Project Path="tests/Tereditor.ForgeFixture.UI/Tereditor.ForgeFixture.UI.csproj" />
     <Project Path="tests/Tereditor.PluginFixture.Outsider/Tereditor.PluginFixture.Outsider.UI.csproj" />
     <Project Path="tests/Tereditor.PluginFixture.Outsider.Words/Tereditor.PluginFixture.Outsider.Words.csproj" />
   </Folder>

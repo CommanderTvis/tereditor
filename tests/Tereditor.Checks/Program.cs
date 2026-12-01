@@ -761,6 +761,12 @@ internal static class Program
             SettingWordsChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--forge"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            ForgeChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--github-browser"]))
         {
             GitHubBrowserChecks.Run().GetAwaiter().GetResult();
@@ -1921,6 +1927,7 @@ internal static class Program
         Gate.Case("agent-session-ownership", () => RunPumped(() => AgentSessionOwnershipChecks.Run(root)));
         Gate.Case("documents", () => ResourceChecks.RunDocuments(root));
         Gate.Case("claude-code-launcher", () => ClaudeCodeChecks.Launcher(root));
+        Gate.Case("forge", () => ForgeChecks.Run(root));
         Gate.Case("github-browser", () => { RunPumped(GitHubBrowserChecks.Run); GitHubBrowserChecks.RunUi(); GitHubBrowserChecks.RunTabIcon(root); GitHubBrowserChecks.RunTabMenu(root); });
         Gate.Case("workspace-switch", () => E2E.WorkspaceSwitchProfile.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("agent-pane", () => AgentPaneChecks.Run(root));

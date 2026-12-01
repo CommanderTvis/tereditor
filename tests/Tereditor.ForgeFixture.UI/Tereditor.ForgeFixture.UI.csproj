@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A check-only second forge, never shipped: it joins the Forge pane through the public extension points only (no internals of any project). -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
+    <ProjectReference Include="../../src/Tereditor.Plugins.Api.UI/Tereditor.Plugins.Api.UI.csproj" />
+    <ProjectReference Include="../../src/Tereditor.Plugins.Forge/Tereditor.Plugins.Forge.csproj" />
+    <ProjectReference Include="../../src/Tereditor.Plugins.Forge.UI/Tereditor.Plugins.Forge.UI.csproj" />
+    <PackageReference Include="Avalonia" />
+  </ItemGroup>
+</Project>

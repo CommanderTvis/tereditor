@@ -95,6 +95,7 @@ internal static partial class CiCoverageChecks
         ["--git-host"] = Cases("git-host", "ChangesScopeE2E"),
         ["--github"] = Cases("github"),
         ["--github-browser"] = Cases("github-browser"),
+        ["--forge"] = Cases("forge"),
         ["--github-tab-close"] = Cases("GitHubTabCloseE2E"),
         ["--gitless-panes"] = Cases("gitless-panes"),
         ["--headless"] = Cases("headless"),
