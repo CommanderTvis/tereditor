@@ -31,17 +31,33 @@ public static class CodexPanel
         Account
     }
 
-    private sealed record Offer(CodexInstructionsTarget Target, string Name, Func<CodexConfigSnapshot, bool> Missing);
+    private sealed record Offer(CodexInstructionsTarget Target, string Name, string Title, string Words, Func<CodexConfigSnapshot, bool> Missing);
 
     private static readonly Offer[] Offers =
     [
-        new(CodexInstructionsTarget.Project, "CodexOffer_project",
+        new(CodexInstructionsTarget.Project, "CodexOffer_project", "Add AGENTS.md",
+            "Shared instructions for everyone on this project. Commit it and it stays with the repo.",
             snapshot => snapshot.Instructions.All(file => file.Scope != CodexInstructionsScope.Project)),
-        new(CodexInstructionsTarget.ProjectOverride, "CodexOffer_project_override",
+        new(CodexInstructionsTarget.ProjectOverride, "CodexOffer_project_override", "Add AGENTS.override.md",
+            "Replaces AGENTS.md here without touching it, can be added to .gitignore for machine-local instructions.",
             snapshot => snapshot.Instructions.All(file => file.RelativePath != "AGENTS.override.md")),
-        new(CodexInstructionsTarget.Global, "CodexOffer_global",
+        new(CodexInstructionsTarget.Global, "CodexOffer_global", "Add ~/.codex/AGENTS.md",
+            "Your own instructions for every project Codex runs in.",
             snapshot => snapshot.Instructions.All(file => file.Scope != CodexInstructionsScope.Global))
     ];
+
+    private static readonly AgentContextNames CodexNames = new()
+    {
+        Size = "CodexContextSize",
+        Name = "CodexContextName",
+        Title = "CodexContextTitle",
+        Scope = "CodexInstructionsScope",
+        Source = "CodexInstructionsSource",
+        Connector = "CodexContextConnector",
+        Stem = "CodexContextStem",
+        Total = "CodexContextTotal",
+        Heading = "CodexContextHeading"
+    };
 
     private static string FormatSize(long bytes) =>
         bytes < 1024 ? Units.Pair(bytes, "B") : Units.Pair(Math.Round(bytes / 1024.0, MidpointRounding.AwayFromZero).ToString("N0", CultureInfo.CurrentCulture), "KB");
@@ -229,28 +245,29 @@ public static class CodexPanel
 
         Control ContextSurface(CodexConfigSnapshot current)
         {
-            var frame = new CodexContextFrame();
-            var offers = frame.FindControl<StackPanel>("Offers")!;
-            foreach (var offer in Offers)
-            {
-                var button = frame.FindControl<Button>(offer.Name)!;
-                if (!offer.Missing(current)) { offers.Children.Remove(button); continue; }
-                button.Click += (_, _) => _ = OfferAsync(offer.Target);
-            }
-            frame.FindControl<TextBlock>("ContextSize")!.Text = FormatSize(current.Instructions.Sum(file => file.Bytes));
-            var rows = frame.FindControl<StackPanel>("Instructions")!;
+            var frame = new StackPanel { Name = "CodexContext" };
+            foreach (var offer in Offers.Where(offer => offer.Missing(current)))
+                frame.Children.Add(AgentContextList.Offer(offer.Name, offer.Title, offer.Words, () => _ = OfferAsync(offer.Target)));
             // The launch file is tereditor's instructions: drawn as their entry below, not as a file row.
             var launch = current.Instructions.FirstOrDefault(file => file.Scope == CodexInstructionsScope.Launch);
-            foreach (var file in current.Instructions.Where(file => file.Scope != CodexInstructionsScope.Launch))
+            var files = current.Instructions.Where(file => file.Scope != CodexInstructionsScope.Launch).ToList();
+            var total = new TextBlock { Name = "ContextSize", Text = FormatSize(current.Instructions.Sum(file => file.Bytes)), FontFamily = Ui.CodeFont, FontSize = 12, Foreground = Ui.TextBrush };
+            frame.Children.Add(AgentContextList.Heading(total, CodexNames));
+            foreach (var file in files)
             {
-                var row = new CodexInstructionsRow { Tag = file.Path };
-                row.FindControl<ContentControl>("FileIcon")!.Content = Ui.Icon("fileText", Ui.Hint, 14);
-                row.FindControl<TextBlock>("FileName")!.Text = Path.GetFileName(file.Path);
-                row.FindControl<ContentControl>("Scope")!.Content = ScopedSetting.ScopeChip(file.Scope == CodexInstructionsScope.Global ? "user" : "project", "CodexInstructionsScope");
-                row.FindControl<ContentControl>("Source")!.Content = ScopedSetting.SourcePath(file.Path, _ => Open(file.RelativePath ?? file.Path), "CodexInstructionsSource");
-                row.FindControl<TextBlock>("CodexInstructionsSize")!.Text = FormatSize(file.Bytes);
-                rows.Children.Add(row);
+                frame.Children.Add(AgentContextList.FileRow(new AgentContextFile
+                {
+                    Label = Path.GetFileName(file.Path),
+                    Path = file.Path,
+                    Scope = file.Scope == CodexInstructionsScope.Global ? "user" : "project",
+                    Open = _ => Open(file.RelativePath ?? file.Path),
+                    Size = new TextBlock { Name = "CodexInstructionsSize", Text = FormatSize(file.Bytes), FontFamily = Ui.CodeFont, FontSize = 12, Foreground = Ui.Muted },
+                    RowName = "CodexInstructions",
+                    RowTag = file.Path,
+                    Names = CodexNames
+                }));
             }
+            var rows = frame;
             // tereditor's instructions: one entry sized by the launch file, expanding to the sections the project can turn off.
             if (launch is not null || context.Settings<CodexSettings>().AppendSystemPrompt)
             {

@@ -172,8 +172,8 @@ attachment and follows theme changes, including for glyphs created before a them
 Instruction-context template acceptance preserves the fork's three missing-file offers, the summed
 byte count, ordered instruction rows, user/project scope, full source-path tooltips and source links
 that open the reported relative path. Offer creation still opens project files and refreshes the
-snapshot. The static offers, total and instruction-row geometry belong in compiled XAML; C# supplies
-snapshot values and callbacks. Hidden offers are removed from the rendered list as in the fork.
+snapshot. The offers, heading and instruction rows are the shared Agent UI Context list (`AgentContextList`), so
+they look as Claude Code's do; C# supplies snapshot values and callbacks. Offers for files that exist are not drawn. Sizes stay bytes, since Codex reports no tokens.
 Capability templates preserve hook installation/trust messages and the install action, each configured
 MCP server's target, scope and source link, and the launcher's own MCP explanation. Static geometry
 and fixed copy belong in compiled XAML; installing hooks still refreshes the host snapshot.
