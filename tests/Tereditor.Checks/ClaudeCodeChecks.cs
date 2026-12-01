@@ -2938,6 +2938,12 @@ internal static class ClaudeCodeChecks
         Directory.CreateDirectory(subagents);
         File.WriteAllText(Path.Combine(subagents, "agent-one.jsonl"), Turn("child", 7, 6));
         Require(usage.Read(path) == new AgentTokenUsage(21, 11, 0, 0) { Context = 4 }, "Appended turns and subagent spending are included without recounting prior messages.");
+        // A long transcript is read in chunks: the first read never holds the file, its text and its lines at once.
+        var large = MemoryWorkloadMeasure.WriteTranscript(Path.Combine(directory, "large.jsonl"), 8 * 1024 * 1024);
+        var allocated = GC.GetAllocatedBytesForCurrentThread();
+        Require(new TranscriptUsage().Read(large).Output > 0, "A long transcript's usage was not read.");
+        allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+        Require(allocated < new FileInfo(large).Length / 2, $"Reading a long transcript's usage allocated {allocated >> 20} MB.");
         var stamp = DateTimeOffset.UtcNow;
         File.WriteAllText(path, JsonSerializer.Serialize(new { type = "user", timestamp = stamp, message = new { content = "[Request interrupted by user]" } }) +
             "\n{\"type\":\"file-history-snapshot\"}\n");

@@ -637,7 +637,9 @@ running tab, the last 16 KB) parses only whole object lines: the empty piece aft
 a line cut by the tail are skipped, so it throws no exception (the Mac counters showed 2 a second with two
 agent tabs; `--memory-workload`: 240 to 0 per minute for two tabs, 15.4 to 9.4 MB allocated).
 
-Token usage is read from the hook's transcript path, incrementally over complete lines. Streaming
+Token usage is read from the hook's transcript path, incrementally over complete lines, in 64 KB chunks
+parsed from UTF-8 (a longer line grows the buffer for that read only): the first read of a 40 MB transcript
+allocates 0.8 MB, not 201 MB as a whole-file read did (`--memory-workload`). Streaming
 blocks with one message id count once at the last usage; subagent transcripts contribute too.
 There is no estimated usage or subscription cost. Older hooks without a transcript path retain the
 fork's standard-directory fallback. That directory is `<CLAUDE_CONFIG_DIR or ~/.claude>/projects/<cwd

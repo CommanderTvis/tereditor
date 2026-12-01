@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 
 namespace Tereditor.Plugins.ClaudeCode.Host;
@@ -24,20 +23,6 @@ internal sealed class TranscriptUsage
     private static long Count(JsonElement usage, string name) =>
         usage.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var count) ? count : 0;
 
-    private static byte[]? ReadFrom(string path, long offset)
-    {
-        try
-        {
-            using var stream = File.OpenRead(path);
-            if (stream.Length <= offset) return [];
-            stream.Seek(offset, SeekOrigin.Begin);
-            var buffer = new byte[stream.Length - offset];
-            stream.ReadExactly(buffer);
-            return buffer;
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
-    }
-
     private static IEnumerable<string> SubagentTranscripts(string transcript)
     {
         var directory = Path.Combine(transcript.EndsWith(".jsonl", StringComparison.Ordinal) ? transcript[..^6] : transcript, "subagents");
@@ -45,32 +30,56 @@ internal sealed class TranscriptUsage
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
     }
 
-    // Complete lines only: a turn mid-write is picked up on the next read.
+    // Read in chunks, each complete line parsed from its UTF-8 bytes: a long transcript's first read never holds the whole
+    // file, its UTF-16 copy and its lines at once (a 40 MB transcript allocated 201 MB that way). A line longer than the chunk
+    // grows the buffer, which lives only for this read. Complete lines only: a turn mid-write is picked up on the next read.
+    internal const int ChunkBytes = 64 * 1024;
+
     private FileState Advance(string path)
     {
         if (!files.TryGetValue(path, out var state)) files[path] = state = new FileState();
-        if (ReadFrom(path, state.Offset) is not { } chunk) return state;
-        var complete = Array.LastIndexOf(chunk, (byte)'\n') + 1;
-        foreach (var line in Encoding.UTF8.GetString(chunk, 0, complete).Split('\n'))
+        try
         {
-            if (line.Length == 0) continue;
-            try
+            using var stream = File.OpenRead(path);
+            if (stream.Length <= state.Offset) return state;
+            stream.Seek(state.Offset, SeekOrigin.Begin);
+            var buffer = new byte[ChunkBytes];
+            var filled = 0;
+            while (true)
             {
-                using var document = JsonDocument.Parse(line);
-                var entry = document.RootElement;
-                if (entry.ValueKind != JsonValueKind.Object || !entry.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || type.GetString() != "assistant") continue;
-                if (!entry.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object) continue;
-                if (!message.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) continue;
-                if (!message.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) continue;
-                var counted = new AgentTokenUsage(Count(usage, "input_tokens"), Count(usage, "output_tokens"),
-                    Count(usage, "cache_read_input_tokens"), Count(usage, "cache_creation_input_tokens"));
-                state.ByMessage[id.GetString()!] = counted;
-                state.LastContext = counted.Input + counted.CacheRead + counted.CacheWrite;
+                if (filled == buffer.Length) Array.Resize(ref buffer, buffer.Length * 2);
+                var read = stream.Read(buffer, filled, buffer.Length - filled);
+                if (read == 0) break;
+                filled += read;
+                var start = 0;
+                for (int newline; (newline = Array.IndexOf(buffer, (byte)'\n', start, filled - start)) >= 0; start = newline + 1)
+                    Count(state, buffer.AsMemory(start, newline - start));
+                state.Offset += start;
+                buffer.AsSpan(start, filled - start).CopyTo(buffer);
+                filled -= start;
             }
-            catch (JsonException) { }
         }
-        state.Offset += complete;
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         return state;
+    }
+
+    private static void Count(FileState state, ReadOnlyMemory<byte> line)
+    {
+        if (line.Length < 2 || line.Span[0] != (byte)'{') return;
+        try
+        {
+            using var document = JsonDocument.Parse(line);
+            var entry = document.RootElement;
+            if (!entry.TryGetProperty("type", out var type) || type.ValueKind != JsonValueKind.String || !type.ValueEquals("assistant")) return;
+            if (!entry.TryGetProperty("message", out var message) || message.ValueKind != JsonValueKind.Object) return;
+            if (!message.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String) return;
+            if (!message.TryGetProperty("usage", out var usage) || usage.ValueKind != JsonValueKind.Object) return;
+            var counted = new AgentTokenUsage(Count(usage, "input_tokens"), Count(usage, "output_tokens"),
+                Count(usage, "cache_read_input_tokens"), Count(usage, "cache_creation_input_tokens"));
+            state.ByMessage[id.GetString()!] = counted;
+            state.LastContext = counted.Input + counted.CacheRead + counted.CacheWrite;
+        }
+        catch (JsonException) { }
     }
 
     /// <summary>The session's spending so far: its own transcript plus every subagent transcript beside it; <see cref="AgentTokenUsage.Context"/> is the main transcript's latest message alone.</summary>
