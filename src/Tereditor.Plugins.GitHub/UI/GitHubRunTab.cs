@@ -19,11 +19,11 @@ internal sealed class GitHubRunTab : Border
     private readonly IPluginUIContext? context;
     private readonly string workspace;
     private readonly string runId;
-    private readonly Func<GitHubViewParams, CancellationToken, Task<GitHubView>> loadView;
-    private readonly Func<string, CancellationToken, Task<GitHubLog>> loadLog;
+    private readonly Func<ForgeViewParams, CancellationToken, Task<ForgeView>> loadView;
+    private readonly Func<string, CancellationToken, Task<ForgeLog>> loadLog;
     private readonly Func<DateTimeOffset> now;
     private readonly GitHubRunState state = new();
-    private readonly Dictionary<string, GitHubLog> logs = [];
+    private readonly Dictionary<string, ForgeLog> logs = [];
     private readonly HashSet<string> loading = [];
     private readonly DispatcherTimer poll = new();
     private readonly TextBlock title = Ui.SelectableText("", Ui.TextBrush, 20);
@@ -34,7 +34,7 @@ internal sealed class GitHubRunTab : Border
     private readonly StackPanel stepsPanel = new() { Name = "GitHubSteps" };
     private readonly TextBlock jobTitle = Ui.Text("", Ui.TextBrush, 16);
     private readonly Border content = new();
-    private GitHubView? shown;
+    private ForgeView? shown;
     private string? revision;
     private string selectedJob = "";
     private int generation;
@@ -44,16 +44,16 @@ internal sealed class GitHubRunTab : Border
     /// <summary>Where avatar bytes come from: the host. Checks replace it.</summary>
     internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
 
-    public GitHubRunTab(IPluginUIContext? context, string workspace, string id, Func<GitHubViewParams, CancellationToken, Task<GitHubView>>? loadView = null,
-        Func<string, CancellationToken, Task<GitHubLog>>? loadLog = null, Func<DateTimeOffset>? now = null)
+    public GitHubRunTab(IPluginUIContext? context, string workspace, string id, Func<ForgeViewParams, CancellationToken, Task<ForgeView>>? loadView = null,
+        Func<string, CancellationToken, Task<ForgeLog>>? loadLog = null, Func<DateTimeOffset>? now = null)
     {
         this.context = context;
         this.workspace = workspace;
         AvatarSource = GitHubAvatars.Source(context);
         runId = id.Contains(':') ? id[(id.IndexOf(':') + 1)..] : id;
         this.now = now ?? (() => DateTimeOffset.UtcNow);
-        this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<GitHubView>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.View, request, token).AsTask());
-        this.loadLog = loadLog ?? ((job, token) => context is null ? Task.FromException<GitHubLog>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.Log, new GitHubLogParams(workspace, job), token).AsTask());
+        this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<ForgeView>(new InvalidOperationException("No host.")) : context.RequestAsync(ForgeMethods.View, request, token).AsTask());
+        this.loadLog = loadLog ?? ((job, token) => context is null ? Task.FromException<ForgeLog>(new InvalidOperationException("No host.")) : context.RequestAsync(ForgeMethods.Log, new ForgeLogParams(workspace, job), token).AsTask());
         Name = "GitHubRunTab";
         title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "GitHubRunTitle";
         subtitle.TextWrapping = TextWrapping.Wrap; subtitle.TextTrimming = TextTrimming.None;
@@ -83,7 +83,7 @@ internal sealed class GitHubRunTab : Border
         AttachedToVisualTree += (_, _) =>
         {
             lifetime = new();
-            poll.Interval = TimeSpan.FromSeconds(Math.Clamp(context?.Settings<GitHubSettings>().PollSeconds ?? 60, 15, 600));
+            poll.Interval = TimeSpan.FromSeconds(Math.Clamp(context?.Settings<ForgeSettings>().PollSeconds ?? 60, 15, 600));
             poll.Start(); Refresh();
         };
         DetachedFromVisualTree += (_, _) => { poll.Stop(); lifetime?.Cancel(); generation++; };
@@ -98,8 +98,8 @@ internal sealed class GitHubRunTab : Border
     {
         var mine = ++generation;
         var token = lifetime?.Token ?? CancellationToken.None;
-        GitHubView view;
-        try { view = await Task.Run(() => loadView(new GitHubViewParams(workspace, "runs", runId, [], 30, revision), token), token); }
+        ForgeView view;
+        try { view = await Task.Run(() => loadView(new ForgeViewParams(workspace, "runs", runId, [], 30, revision), token), token); }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { if (mine == generation) Show(error.Message); return; }
         if (mine != generation || token.IsCancellationRequested) return;
@@ -118,9 +118,9 @@ internal sealed class GitHubRunTab : Border
     }
 
     /// <summary>The jobs of the run, each with the step rows that follow it.</summary>
-    private List<(GitHubRow Job, List<GitHubRow> Steps)> Jobs()
+    private List<(ForgeRow Job, List<ForgeRow> Steps)> Jobs()
     {
-        var jobs = new List<(GitHubRow, List<GitHubRow>)>();
+        var jobs = new List<(ForgeRow, List<ForgeRow>)>();
         foreach (var row in shown?.Rows ?? [])
         {
             if (row.Indent == 0) jobs.Add((row, []));
@@ -129,7 +129,7 @@ internal sealed class GitHubRunTab : Border
         return jobs;
     }
 
-    internal void Apply(GitHubView view)
+    internal void Apply(ForgeView view)
     {
         shown = view;
         freshness.Url = GitHubWebLink.RepoUrl(view) is { Length: > 0 } repoUrl ? repoUrl + "/actions/runs/" + runId : "";
@@ -166,11 +166,11 @@ internal sealed class GitHubRunTab : Border
         }
     }
 
-    private string Key(GitHubRow job, GitHubRow step) => GitHubRunState.StepKey(runId, job.Id, StepNumber(step));
+    private string Key(ForgeRow job, ForgeRow step) => GitHubRunState.StepKey(runId, job.Id, StepNumber(step));
 
-    private static int StepNumber(GitHubRow step) => int.TryParse(step.Id[(step.Id.LastIndexOf('/') + 1)..], out var number) ? number : 0;
+    private static int StepNumber(ForgeRow step) => int.TryParse(step.Id[(step.Id.LastIndexOf('/') + 1)..], out var number) ? number : 0;
 
-    private Control JobRow(GitHubRow job)
+    private Control JobRow(ForgeRow job)
     {
         var row = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new Thickness(8, 8) };
         var icon = Ui.Icon(GitHubRuns.Glyph(job.State), GitHubRuns.Tone(job.State), 16);
@@ -193,7 +193,7 @@ internal sealed class GitHubRunTab : Border
     /// <summary>Shows the steps of a job.</summary>
     internal void Select(string jobId) { selectedJob = jobId; Render(); }
 
-    private Control StepBlock(GitHubRow job, GitHubRow step)
+    private Control StepBlock(ForgeRow job, ForgeRow step)
     {
         var key = Key(job, step);
         var open = state.StepOpen(key, step.State == "failure");
@@ -212,7 +212,7 @@ internal sealed class GitHubRunTab : Border
         return new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = block };
     }
 
-    private Control StepLog(GitHubRow job, GitHubRow step, string key)
+    private Control StepLog(ForgeRow job, ForgeRow step, string key)
     {
         var margin = new Thickness(40, 0, 0, 8);
         Control Note(string text) { var note = Ui.Text(text, Ui.Muted, 13); note.Margin = margin; note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.None; return note; }
@@ -230,7 +230,7 @@ internal sealed class GitHubRunTab : Border
         return view;
     }
 
-    private string NotReady(GitHubRow step)
+    private string NotReady(ForgeRow step)
     {
         var elapsed = step.State == "running" ? GitHubRuns.Elapsed(step.At, now()) : step.Right;
         return "Not ready yet. The log is available when the job finishes." + (elapsed.Length > 0 ? " Step time so far: " + elapsed + "." : "");
@@ -257,13 +257,13 @@ internal sealed class GitHubRunTab : Border
         Render();
     }
 
-    internal void ApplyLog(string jobId, GitHubLog log) { logs[jobId] = log; Render(); }
+    internal void ApplyLog(string jobId, ForgeLog log) { logs[jobId] = log; Render(); }
 
     private async Task EnsureLogAsync(string jobId)
     {
         if (!loading.Add(jobId)) return;
         var token = lifetime?.Token ?? CancellationToken.None;
-        GitHubLog log;
+        ForgeLog log;
         try { log = await Task.Run(() => loadLog(jobId, token), token); }
         catch (OperationCanceledException) { loading.Remove(jobId); return; }
         catch (Exception error) { log = new([], 0, "", error.Message); }

@@ -26,9 +26,9 @@ internal sealed class GitHubViewTab : Border
     private readonly DispatcherTimer poll = new();
     private readonly Dictionary<string, string> filters = [];
     private readonly GitHubLinker linker;
-    private readonly List<GitHubCard> pendingCards = [];
+    private readonly List<ForgeCard> pendingCards = [];
     private GitHubComposer? composer;
-    private GitHubView? shown;
+    private ForgeView? shown;
     private string repoSlug = "";
     private string itemId = "";
     private int limit = 30;
@@ -54,7 +54,7 @@ internal sealed class GitHubViewTab : Border
         Child = freshness;
         page.Show(null, Ui.Status("Loading…"));
         poll.Tick += (_, _) => Refresh();
-        AttachedToVisualTree += (_, _) => { lifetime = new(); poll.Interval = TimeSpan.FromSeconds(Math.Clamp(context.Settings<GitHubSettings>().PollSeconds, 15, 600)); poll.Start(); Refresh(); };
+        AttachedToVisualTree += (_, _) => { lifetime = new(); poll.Interval = TimeSpan.FromSeconds(Math.Clamp(context.Settings<ForgeSettings>().PollSeconds, 15, 600)); poll.Start(); Refresh(); };
         DetachedFromVisualTree += (_, _) => { poll.Stop(); lifetime?.Cancel(); generation++; };
     }
 
@@ -85,9 +85,9 @@ internal sealed class GitHubViewTab : Border
 
     private async Task LoadAsync(int mine, CancellationToken token)
     {
-        var request = new GitHubViewParams(workspace, kind, itemId, [.. filters.Select(f => new GitHubFilterValue(f.Key, f.Value))], limit, revision);
-        GitHubView view;
-        try { view = await Task.Run(async () => await context.RequestAsync(GitHubContract.View, request, token).AsTask(), token); }
+        var request = new ForgeViewParams(workspace, kind, itemId, [.. filters.Select(f => new ForgeFilterValue(f.Key, f.Value))], limit, revision);
+        ForgeView view;
+        try { view = await Task.Run(async () => await context.RequestAsync(ForgeMethods.View, request, token).AsTask(), token); }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { if (mine == generation) page.Show(null, Message(error.Message)); return; }
         if (mine != generation || token.IsCancellationRequested) return;
@@ -100,14 +100,14 @@ internal sealed class GitHubViewTab : Border
         Render(view);
     }
 
-    private static string RepoFrom(GitHubView view)
+    private static string RepoFrom(ForgeView view)
     {
         var url = view.Rows.Select(r => r.Url).Concat([view.Summary]).FirstOrDefault(u => u.StartsWith("https://github.com/", StringComparison.Ordinal)) ?? "";
         var parts = url.Split('/');
         return parts.Length > 4 ? parts[3] + "/" + parts[4] : "";
     }
 
-    internal void Render(GitHubView view)
+    internal void Render(ForgeView view)
     {
         var repoUrl = GitHubWebLink.RepoUrl(view);
         freshness.Url = repoUrl.Length == 0 ? "" : repoUrl + "/" + (kind == "discussions" && itemId.Length > 0 ? "discussions/" + itemId : kind == "runs" ? "actions" : kind);
@@ -117,7 +117,7 @@ internal sealed class GitHubViewTab : Border
         Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
     }
 
-    private void Posted(GitHubEvent? posted, string? state)
+    private void Posted(ForgeEvent? posted, string? state)
     {
         if (posted is not null) pendingCards.Add(new("", posted.Author, posted.At, "", posted.Body) { Id = posted.Id, AvatarUrl = posted.AvatarUrl });
         if (shown is not null) Render(shown);
@@ -125,7 +125,7 @@ internal sealed class GitHubViewTab : Border
         Refresh();
     }
 
-    private Control Build(GitHubView view, out Control top)
+    private Control Build(ForgeView view, out Control top)
     {
         var root = new StackPanel { Spacing = 12, Margin = new Thickness(24, 0, 24, 16), MaxWidth = 1012, Name = "GitHubView" };
         var header = new StackPanel { Spacing = 12, Margin = new Thickness(24, 16, 24, 12), MaxWidth = 1012 };
@@ -155,7 +155,7 @@ internal sealed class GitHubViewTab : Border
             if (view.Rows.Count == 0) frame.Children.Add(new Border { Padding = new Thickness(24), Child = Ui.Text("No results matched your search.") });
             root.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = frame });
         }
-        var remaining = GitHubPending.Remaining(pendingCards, view.Cards);
+        var remaining = ForgePending.Remaining(pendingCards, view.Cards);
         pendingCards.Clear(); pendingCards.AddRange(remaining);
         foreach (var card in view.Cards.Concat(pendingCards)) root.Children.Add(Card(card));
         if (kind == "discussions" && itemId.Length > 0 && view.Cards.Count > 0)
@@ -164,7 +164,7 @@ internal sealed class GitHubViewTab : Border
             if (composer is null || composerKey != number)
             {
                 composer = new GitHubComposer($"{workspace}|discussions|{number}", false, async (action, body) =>
-                    await Task.Run(async () => await context.RequestAsync(GitHubContract.Post, new GitHubPostParams(workspace, "discussions", int.Parse(number), action, body), lifetime?.Token ?? default).AsTask()),
+                    await Task.Run(async () => await context.RequestAsync(ForgeMethods.Post, new ForgePostParams(workspace, "discussions", int.Parse(number), action, body), lifetime?.Token ?? default).AsTask()),
                     Posted, linker);
                 composerKey = number;
             }
@@ -183,7 +183,7 @@ internal sealed class GitHubViewTab : Border
 
     private string composerKey = "";
 
-    private Control Chip(GitHubFilter filter)
+    private Control Chip(ForgeFilter filter)
     {
         var chipText = Ui.Text(filter.Label + (filter.Value.Length > 0 ? ": " + filter.Value : "") + " ▾", Ui.TextBrush, 13);
         var button = new Button { Name = "GitHubChip" + filter.Label, Content = chipText, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 8, 0) };
@@ -201,7 +201,7 @@ internal sealed class GitHubViewTab : Border
         limit = 30; revision = null; Refresh();
     }
 
-    private Control Row(GitHubRow row)
+    private Control Row(ForgeRow row)
     {
         var grid = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new Thickness(12 + row.Indent * 28, 8, 12, 8) };
         var icon = Ui.Icon(StateGlyph(row.State), GitHubTab.Muted(StateTone(row.State)), 16);
@@ -247,14 +247,14 @@ internal sealed class GitHubViewTab : Border
         return border;
     }
 
-    private async Task OpenTabAsync(GitHubRow row)
+    private async Task OpenTabAsync(ForgeRow row)
     {
         var run = kind == "runs";
         try { await context.OpenDocumentAsync(workspace, GitHubContract.Scheme, (run ? "run:" : "discussion:") + row.Id, (run ? "Run " : "Discussion #") + (run ? row.Title : row.Id)); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Notify(PluginNotificationKind.Error, "Couldn't open GitHub", error.Message); }
     }
 
-    private Control Card(GitHubCard card)
+    private Control Card(ForgeCard card)
     {
         var header = card.Title.Length > 0 ? card.Title : "";
         var body = card.Body.Length == 0 ? "No description provided." : card.Body;

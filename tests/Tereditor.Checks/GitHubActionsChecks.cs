@@ -53,7 +53,7 @@ internal static partial class GitHubActionsChecks
 
     private static string Text(Control root) => string.Concat(root.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Inlines is { Count: > 0 } ? string.Concat(t.Inlines.OfType<Run>().Select(r => r.Text)) : t.Text));
 
-    private static GitHubRun Make(int index, string suffix = "")
+    private static ForgeRun Make(int index, string suffix = "")
     {
         var id = (9000 - index).ToString();
         return index switch
@@ -80,19 +80,19 @@ internal static partial class GitHubActionsChecks
             "Color codes become runs in the theme's own colors");
 
         var version = 0;
-        var requests = new List<GitHubViewParams>();
-        Task<GitHubView> Load(GitHubViewParams p, CancellationToken token)
+        var requests = new List<ForgeViewParams>();
+        Task<ForgeView> Load(ForgeViewParams p, CancellationToken token)
         {
             requests.Add(p);
             var revision = $"v{version}-{p.Page}-{string.Join(',', p.Filters.Select(f => f.Key + f.Value))}";
-            if (p.Revision == revision) return Task.FromResult(new GitHubView(true, revision, "", "", "none", [], [], [], false) { Total = Count });
+            if (p.Revision == revision) return Task.FromResult(new ForgeView(true, revision, "", "", "none", [], [], [], false) { Total = Count });
             var runs = Enumerable.Range((p.Page - 1) * p.Limit, p.Limit).Where(i => i < Count).Select(i => Make(i, i == 9 && version > 0 ? " changed" : "")).ToList();
             var workflow = p.Filters.FirstOrDefault(f => f.Key == "workflow")?.Value ?? "";
-            GitHubWorkflow[] known = [new("5", "CI", ".github/workflows/ci.yml", "active"), new("6", "Dependabot Updates", "dynamic/dependabot/dependabot-updates", "active"), new("7", "Slow checks", ".github/workflows/slow.yml", "disabled_manually")];
-            return Task.FromResult(new GitHubView(false, revision, known.FirstOrDefault(w => w.Id == workflow)?.Name ?? "All workflows", workflow.Length > 0 ? "Showing runs from CI" : "Showing runs from all workflows", "none", [], [],
+            ForgeRunGroup[] known = [new("5", "CI", ".github/workflows/ci.yml", "active"), new("6", "Dependabot Updates", "dynamic/dependabot/dependabot-updates", "active"), new("7", "Slow checks", ".github/workflows/slow.yml", "disabled_manually")];
+            return Task.FromResult(new ForgeView(false, revision, known.FirstOrDefault(w => w.Id == workflow)?.Name ?? "All workflows", workflow.Length > 0 ? "Showing runs from CI" : "Showing runs from all workflows", "none", [], [],
                 [new("workflow", "Workflow", [.. known.Select(w => w.Name)], known.FirstOrDefault(w => w.Id == workflow)?.Name ?? ""), new("event", "Event", ["push"], ""), new("status", "Status", ["failure"], ""), new("branch", "Branch", ["main"], ""), new("actor", "Actor", ["ann"], "")],
                 p.Page * p.Limit < Count, Count.ToString("N0") + " workflow runs")
-            { Runs = runs, Workflows = p.Page == 1 ? known : [], RepoUrl = "https://github.com/o/r", Total = Count });
+            { Runs = runs, Groups = p.Page == 1 ? known : [], RepoUrl = "https://github.com/o/r", Total = Count });
         }
 
         var baseline = GC.GetAllocatedBytesForCurrentThread();
@@ -143,14 +143,14 @@ internal static partial class GitHubActionsChecks
         Require(requests.Max(r => r.Page) == GitHubActionsTab.MaxRuns / GitHubActionsTab.PageSize + 1 || requests.Max(r => r.Page) == GitHubActionsTab.MaxRuns / GitHubActionsTab.PageSize, "Pages are read one at a time as the list is scrolled");
         tab.Scroller.ScrollToEnd(); Layout(window);
         Require(header.TranslatePoint(new Point(0, 0), tab)!.Value.Y == top && Named(tab, "GitHubRunSearch")!.TranslatePoint(new Point(0, 0), tab)!.Value.Y == title, "The header, search and table header stay pinned after scrolling to the end");
-        Require(tab.Items[^1] is not GitHubRun && Text(tab).Contains("Showing the latest 500 runs", StringComparison.Ordinal), "The capped list says to refine the search");
+        Require(tab.Items[^1] is not ForgeRun && Text(tab).Contains("Showing the latest 500 runs", StringComparison.Ordinal), "The capped list says to refine the search");
         var live = LiveRows(tab);
         Require(live.Count is > 0 and < 60, "At the end of 500 runs only " + live.Count + " row controls are live (under 60)");
         var viewport = tab.Scroller.Viewport.Height;
         tab.Scroller.Offset = new Vector(0, (tab.Scroller.Extent.Height - viewport) / 2);
         Layout(window);
         live = LiveRows(tab);
-        var indexes = live.Select(row => tab.Items.ToList().FindIndex(item => item is GitHubRun run && "GitHubRun" + run.Id == row.Name)).ToList();
+        var indexes = live.Select(row => tab.Items.ToList().FindIndex(item => item is ForgeRun run && "GitHubRun" + run.Id == row.Name)).ToList();
         Require(live.Count is > 0 and < 60 && indexes.All(i => i >= 0), "In the middle only " + live.Count + " row controls are live (under 60)");
         Require(Math.Abs(indexes.Average() - tab.RunCount / 2.0) < 60, "The rows in view in the middle are the middle items (mean index " + indexes.Average() + ")");
         Require(live.All(row => Text(row).Contains("Run " + indexes[live.IndexOf(row)], StringComparison.Ordinal) || indexes[live.IndexOf(row)] < 4), "Each live row shows its own item");
@@ -160,7 +160,7 @@ internal static partial class GitHubActionsChecks
         version = 1;
         var poll = tab.PollAsync();
         Pump(() => poll.IsCompleted, "a poll");
-        Require(events.Count == 1 && events[0].Action == NotifyCollectionChangedAction.Replace && ((GitHubRun)events[0].NewItems![0]!).Title == "Run 9 changed", "A poll with one changed run replaces one row");
+        Require(events.Count == 1 && events[0].Action == NotifyCollectionChangedAction.Replace && ((ForgeRun)events[0].NewItems![0]!).Title == "Run 9 changed", "A poll with one changed run replaces one row");
         var again = tab.PollAsync();
         Pump(() => again.IsCompleted, "a second poll");
         Require(events.Count == 1, "A poll with nothing new changes no row");
@@ -178,9 +178,9 @@ internal static partial class GitHubActionsChecks
         RunPage();
     }
 
-    private static GitHubView RunView(string revision, string jobState)
+    private static ForgeView RunView(string revision, string jobState)
     {
-        GitHubRow[] rows =
+        ForgeRow[] rows =
         [
             new("1", "build", jobState, "", [], "2m 5s", "https://github.com/o/r/actions/runs/9/job/1", "2026-11-01T10:00:00Z"),
             new("1/1", "Set up job", "success", "", [], "1s", "", "2026-11-01T10:00:00Z", 1),
@@ -192,12 +192,12 @@ internal static partial class GitHubActionsChecks
         return new(false, revision, "Fix it #4", "CI · Commit abcdef1 pushed by ann", jobState == "running" ? "running" : "failure", rows, [], [], false, "https://github.com/o/r/actions/runs/9");
     }
 
-    private static GitHubLog BigLog(int lines)
+    private static ForgeLog BigLog(int lines)
     {
-        var setup = new GitHubLogStep(1, "Set up job", [new GitHubLogLine("10:00:00", "Runner started")], false, 0);
-        var build = new List<GitHubLogLine> { new("10:00:03", "Run make") { Header = true } };
-        build.AddRange(Enumerable.Range(0, lines).Select(i => new GitHubLogLine("10:00:04", i == lines - 1 ? "boom" : "\x1b[32mline " + i + "\x1b[0m") { Grouped = true, Error = i == lines - 1 }));
-        return new([setup, new GitHubLogStep(2, "Build", build, true, 0), new GitHubLogStep(3, "Post job", [], false, 0)], 0, "https://github.com/o/r/actions/runs/9/job/1");
+        var setup = new ForgeLogStep(1, "Set up job", [new ForgeLogLine("10:00:00", "Runner started")], false, 0);
+        var build = new List<ForgeLogLine> { new("10:00:03", "Run make") { Header = true } };
+        build.AddRange(Enumerable.Range(0, lines).Select(i => new ForgeLogLine("10:00:04", i == lines - 1 ? "boom" : "\x1b[32mline " + i + "\x1b[0m") { Grouped = true, Error = i == lines - 1 }));
+        return new([setup, new ForgeLogStep(2, "Build", build, true, 0), new ForgeLogStep(3, "Post job", [], false, 0)], 0, "https://github.com/o/r/actions/runs/9/job/1");
     }
 
     private static void RunPage()
@@ -207,7 +207,7 @@ internal static partial class GitHubActionsChecks
         var clock = DateTimeOffset.Parse("2026-11-01T10:00:20Z");
         var state = "failure";
         var tab = new GitHubRunTab(null, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)),
-            (job, token) => { logRequests.Add(job); return Task.FromResult(state == "running" ? new GitHubLog([], 0, "", "This job is still running.", true) : BigLog(100_000)); }, () => clock);
+            (job, token) => { logRequests.Add(job); return Task.FromResult(state == "running" ? new ForgeLog([], 0, "", "This job is still running.", true) : BigLog(100_000)); }, () => clock);
         var window = new Window { Width = 1100, Height = 700, Content = tab };
         window.Show();
         var load = tab.LoadAsync();
@@ -254,7 +254,7 @@ internal static partial class GitHubActionsChecks
 
         state = "running";
         revision++;
-        var running = new GitHubRunTab(null, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)), (job, token) => Task.FromResult(new GitHubLog([], 0, "", "This job is still running.", true)), () => clock);
+        var running = new GitHubRunTab(null, "w", "run:9", (p, token) => Task.FromResult(RunView("r" + revision, state)), (job, token) => Task.FromResult(new ForgeLog([], 0, "", "This job is still running.", true)), () => clock);
         var second = new Window { Width = 1100, Height = 700, Content = running };
         second.Show();
         var wait = running.LoadAsync();

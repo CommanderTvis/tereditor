@@ -48,7 +48,7 @@ internal static partial class GitHubBrowserChecks
 
     private const string ExtraItem = """,{"__typename":"Issue","number":8,"title":"New","state":"OPEN","url":"https://github.com/o/r/issues/8","createdAt":"2026-11-03T10:00:00Z","updatedAt":"2026-11-03T10:00:00Z","closedAt":null,"author":{"login":"bob"},"labels":{"nodes":[]},"comments":{"totalCount":0}}""";
 
-    private static GitHubListParams ListOf(string? revision = null, string query = "is:open") => new("w", "issues", query, 25, revision);
+    private static ForgeListParams ListOf(string? revision = null, string query = "is:open") => new("w", "issues", query, 25, revision);
 
     private static async Task<T> Within<T>(Task<T> task, string message)
     {
@@ -128,9 +128,9 @@ internal static partial class GitHubBrowserChecks
         var detailDir = Cache("detail");
         gh = new Gh();
         browser = Browser(gh, new GitHubCache(detailDir, () => true));
-        var detail = await browser.DetailAsync(project, new("w", "pulls", 7), default);
+        var detail = await browser.DetailAsync(project, new("w", "changes", 7), default);
         gh = new Gh { Failing = true };
-        var savedDetail = await Within(Browser(gh, new GitHubCache(detailDir, () => true)).DetailAsync(project, new("w", "pulls", 7), default), "The saved conversation opens");
+        var savedDetail = await Within(Browser(gh, new GitHubCache(detailDir, () => true)).DetailAsync(project, new("w", "changes", 7), default), "The saved conversation opens");
         Require(savedDetail.Cached is { Refreshing: true } && savedDetail.Timeline.Count == detail.Timeline.Count && savedDetail.Title == detail.Title && savedDetail.Revision == detail.Revision, "The saved conversation matches the live one");
 
         // A file that does not parse is ignored and removed; another format version is dropped.

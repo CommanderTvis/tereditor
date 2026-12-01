@@ -44,10 +44,10 @@ internal static class GitHubAvatars
 
     /// <summary>Where a tab's avatar bytes come from: the host, which fetches and saves them; null without a host, so circles keep initials.</summary>
     internal static Func<string, Task<byte[]?>>? Source(IPluginUIContext? context) => context is null ? null
-        : async url => (await context.RequestAsync(GitHubContract.Avatar, new GitHubAvatarQuery(url), CancellationToken.None)).Bytes;
+        : async url => (await context.RequestAsync(ForgeMethods.Avatar, new ForgeAvatarQuery(url), CancellationToken.None)).Bytes;
 
     /// <summary>Makes a menu entry show a person as GitHub's filter menus do: the picture, the login and the display name when known.</summary>
-    internal static void Show(MenuItem item, GitHubPerson person, Func<string, Task<byte[]?>>? fetch)
+    internal static void Show(MenuItem item, ForgePerson person, Func<string, Task<byte[]?>>? fetch)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(Avatar(person, fetch, 20));
@@ -59,7 +59,7 @@ internal static class GitHubAvatars
         AutomationProperties.SetName(item, person.Name.Length > 0 ? person.Login + ", " + person.Name : person.Login);
     }
 
-    internal static Control Stack(IReadOnlyList<GitHubPerson> people, Func<string, Task<byte[]?>>? fetch)
+    internal static Control Stack(IReadOnlyList<ForgePerson> people, Func<string, Task<byte[]?>>? fetch)
     {
         var stack = new StackPanel { Name = "GitHubAssignees", Orientation = Orientation.Horizontal, Spacing = -4, VerticalAlignment = VerticalAlignment.Center };
         foreach (var person in people.Take(Shown)) stack.Children.Add(Avatar(person, fetch));
@@ -74,7 +74,7 @@ internal static class GitHubAvatars
     }
 
     /// <summary>One circle: the initial, then the picture in its place, both at <paramref name="size"/>.</summary>
-    internal static Border Avatar(GitHubPerson person, Func<string, Task<byte[]?>>? fetch, double size = 24)
+    internal static Border Avatar(ForgePerson person, Func<string, Task<byte[]?>>? fetch, double size = 24)
     {
         var initial = Ui.Text(person.Login.Length > 0 ? person.Login[..1].ToUpperInvariant() : "·", Ui.TextBrush, 12);
         initial.HorizontalAlignment = HorizontalAlignment.Center;

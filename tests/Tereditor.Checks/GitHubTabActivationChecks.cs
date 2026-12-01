@@ -14,7 +14,7 @@ namespace Tereditor.Checks;
 /// <summary>A plugin UI context that answers GitHub detail requests from one canned conversation, by revision, and records them.</summary>
 public class GitHubFakeContext : DispatchProxy
 {
-    public GitHubDetail? Detail { get; set; }
+    public ForgeDetail? Detail { get; set; }
     public int Requests;
     public int Creates;
     public int Lists;
@@ -23,17 +23,17 @@ public class GitHubFakeContext : DispatchProxy
     {
         if (method is null) return null;
         if (method.Name == "Settings") return Activator.CreateInstance(method.GetGenericArguments()[0]);
-        if (method.Name == "RequestAsync" && args is [_, GitHubDetailParams query, ..])
+        if (method.Name == "RequestAsync" && args is [_, ForgeDetailParams query, ..])
         {
             Interlocked.Increment(ref Requests);
             var answer = query.Revision == Detail!.Revision ? Detail with { Unchanged = true } : Detail;
             return Activator.CreateInstance(method.ReturnType, answer);
         }
-        if (method.Name == "RequestAsync" && args is [_, GitHubListParams, ..]) Interlocked.Increment(ref Lists);
-        if (method.Name == "RequestAsync" && args is [_, GitHubCreateIssueParams create, ..])
+        if (method.Name == "RequestAsync" && args is [_, ForgeListParams, ..]) Interlocked.Increment(ref Lists);
+        if (method.Name == "RequestAsync" && args is [_, ForgeCreateIssueParams create, ..])
         {
             Interlocked.Increment(ref Creates);
-            return Activator.CreateInstance(method.ReturnType, new GitHubCreateIssueResult(true, null, new(12, create.Title, "open", false, "me", [], 0, "2026-11-05T10:00:00Z", "2026-11-05T10:00:00Z", null, "https://github.com/o/r/issues/12", "none", "none")));
+            return Activator.CreateInstance(method.ReturnType, new ForgeCreateIssueResult(true, null, new(12, create.Title, "open", false, "me", [], 0, "2026-11-05T10:00:00Z", "2026-11-05T10:00:00Z", null, "https://github.com/o/r/issues/12", "none", "none")));
         }
         return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
     }
@@ -50,7 +50,7 @@ internal static partial class GitHubBrowserChecks
             var open = Named(tab, GitHubWebLink.ButtonName) as Button;
             Require(open is { IsVisible: true } && (string?)open.Tag == url && ToolTip.GetTip(open) is string { Length: > 0 } && AutomationProperties.GetName(open) == "Open in browser", $"{what} offers Open in browser to {url}, got {open?.Tag} (visible {open?.IsVisible})");
         }
-        var timeline = new List<GitHubEvent> { new("comment", "bob", "2026-11-01T11:00:00Z", "Text", "") };
+        var timeline = new List<ForgeEvent> { new("comment", "bob", "2026-11-01T11:00:00Z", "Text", "") };
         foreach (var (kind, path) in new[] { (GitHubTab.Issues, "issues"), (GitHubTab.Pulls, "pull") })
         {
             var tab = new GitHubTab(null!, "w", kind);
@@ -59,7 +59,7 @@ internal static partial class GitHubBrowserChecks
             tab.RenderList(new(false, "r", "o/r", [], 0, 0, false));
             Has(tab, "https://github.com/o/r/" + (kind == GitHubTab.Pulls ? "pulls" : "issues"), "The " + kind + " list", kind);
         }
-        var rows = new List<GitHubRow> { new("1", "Row", "open", "meta", [], "right", "https://github.com/o/r/discussions/1") };
+        var rows = new List<ForgeRow> { new("1", "Row", "open", "meta", [], "right", "https://github.com/o/r/discussions/1") };
         foreach (var (id, path) in new[] { ("discussions", "discussions"), ("releases", "releases"), ("deployments", "deployments"), ("packages", "packages"), ("discussion:4", "discussions/4") })
         {
             var tab = new GitHubViewTab(null!, "w", id);

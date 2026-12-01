@@ -4,5 +4,6 @@
     <ProjectReference Include="../Contract/Tereditor.Plugins.GitHub.csproj" />
     <None Include="../assets/**" Link="plugins/github/assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
+    <Using Include="Tereditor.Plugins.Forge" />
   </ItemGroup>
 </Project>

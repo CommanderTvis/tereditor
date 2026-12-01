@@ -46,8 +46,8 @@ internal sealed class GitHubSettingsPage : StackPanel
     private async Task CheckAsync()
     {
         var token = lifetime?.Token ?? CancellationToken.None;
-        GitHubSignIn result;
-        try { result = await Task.Run(async () => await context.RequestAsync(GitHubContract.SignIn, new GitHubSignInQuery(), token).AsTask(), token); }
+        ForgeSignIn result;
+        try { result = await Task.Run(async () => await context.RequestAsync(ForgeMethods.SignIn, new ForgeSignInQuery(), token).AsTask(), token); }
         catch (OperationCanceledException) { return; }
         catch (Exception error) { result = new(false, error.Message); }
         if (token.IsCancellationRequested) return;

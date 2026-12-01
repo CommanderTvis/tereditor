@@ -18,7 +18,7 @@ namespace Tereditor.Checks;
 /// <summary>Headless: the New issue button and its gate, the form (draft, Create, Cancel, one send at a time, failures) and its pictures in both themes.</summary>
 internal static partial class GitHubBrowserChecks
 {
-    private static readonly GitHubItem NewItem = new(12, "Fix it", "open", false, "me", [], 0, "2026-11-05T10:00:00Z", "2026-11-05T10:00:00Z", null, "https://github.com/o/r/issues/12", "none", "none");
+    private static readonly ForgeItem NewItem = new(12, "Fix it", "open", false, "me", [], 0, "2026-11-05T10:00:00Z", "2026-11-05T10:00:00Z", null, "https://github.com/o/r/issues/12", "none", "none");
 
     private static void Click(Control root, string name)
     {
@@ -34,7 +34,7 @@ internal static partial class GitHubBrowserChecks
 
     private static void NewIssueUi()
     {
-        static GitHubItem Row(int number) => new(number, "Title " + number, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/" + number, "none", "none");
+        static ForgeItem Row(int number) => new(number, "Title " + number, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/" + number, "none", "none");
         // The button shows on the issue list only where creating can work; otherwise a plain note says why.
         var issues = new GitHubTab(null!, "w-gate", GitHubTab.Issues);
         issues.RenderList(new(false, "r", "o/r", [Row(1)], 1, 0, false));
@@ -62,8 +62,8 @@ internal static partial class GitHubBrowserChecks
         var again = new GitHubTab(quiet, "w-form", GitHubTab.Issues);
         Require(Named(again, "GitHubNewIssue") is GitHubNewIssue && ((TextBox)Named(again, "GitHubIssueTitle")!).Text == "Crash on save" && ((TextBox)Named(again, "GitHubIssueBody")!).Text == "Steps to reproduce", "A tab shown again keeps the form open with its draft");
         Click(again, "GitHubIssueCancel");
-        Require(GitHubDrafts.Get("w-form|new-issue|title") == "Crash on save" && !GitHubNewIssue.IsOpen("w-form"), "Cancel leaves the form and keeps the draft");
-        GitHubDrafts.Set("w-form|new-issue|title", ""); GitHubDrafts.Set("w-form|new-issue|body", "");
+        Require(ForgeDrafts.Get("w-form|new-issue|title") == "Crash on save" && !GitHubNewIssue.IsOpen("w-form"), "Cancel leaves the form and keeps the draft");
+        ForgeDrafts.Set("w-form|new-issue|title", ""); ForgeDrafts.Set("w-form|new-issue|body", "");
 
         FormSends();
         FormChoices();
@@ -76,9 +76,9 @@ internal static partial class GitHubBrowserChecks
     private static void FormSends()
     {
         var calls = new List<(string Title, string Body)>();
-        TaskCompletionSource<GitHubCreateIssueResult>? gate = null;
+        TaskCompletionSource<ForgeCreateIssueResult>? gate = null;
         CancellationToken seen = default;
-        GitHubItem? made = null;
+        ForgeItem? made = null;
         var left = 0;
         var answers = 0;
         var form = new GitHubNewIssue("w-send", null, (draft, ct) => { calls.Add((draft.Title, draft.Body)); seen = ct; gate = new(TaskCreationOptions.RunContinuationsAsynchronously); ct.Register(() => gate.TrySetCanceled(ct)); return gate.Task; }, result => { made = result.Item; answers++; }, () => left++);
@@ -99,7 +99,7 @@ internal static partial class GitHubBrowserChecks
         Settle(() => submit.IsEnabled, "the failed send");
         var status = form.GetLogicalDescendants().OfType<TextBlock>().First(t => t.Text == "gh: Validation Failed (HTTP 422)");
         Require(title.Text == "  Crash on save " && body.Text == "Steps" && made is null && !progress.IsVisible && ReferenceEquals(status.Foreground, Ui.Danger), "A failure keeps the draft and shows GitHub's reason");
-        Require(GitHubDrafts.Get("w-send|new-issue|title").Length > 0, "The failed send keeps the saved draft");
+        Require(ForgeDrafts.Get("w-send|new-issue|title").Length > 0, "The failed send keeps the saved draft");
         Require(twin.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "gh: Validation Failed (HTTP 422)") && ((Button)Named(twin, "GitHubIssueCreate")!).IsEnabled, "The second form hears the same answer");
         // Cancel while sending cancels the request, says the issue may exist, and keeps the draft.
         Click(form, "GitHubIssueCreate");
@@ -115,7 +115,7 @@ internal static partial class GitHubBrowserChecks
         gate!.SetResult(new(true, null, NewItem));
         Settle(() => made is not null, "the created issue");
         Require(answers == 1 && lateAnswers == 1 && twinAnswers == 0, "Every form that was showing a send hears its success once");
-        Require(made!.Number == 12 && (title.Text ?? "") == "" && GitHubDrafts.Get("w-send|new-issue|title") == "" && GitHubDrafts.Get("w-send|new-issue|body") == "" && !GitHubNewIssue.IsOpen("w-send") && !GitHubNewIssue.Sending("w-send"), "Success clears the draft and the form's open flag");
+        Require(made!.Number == 12 && (title.Text ?? "") == "" && ForgeDrafts.Get("w-send|new-issue|title") == "" && ForgeDrafts.Get("w-send|new-issue|body") == "" && !GitHubNewIssue.IsOpen("w-send") && !GitHubNewIssue.Sending("w-send"), "Success clears the draft and the form's open flag");
         // Cancel when idle leaves the form.
         Click(form, "GitHubIssueCancel");
         Require(left == 1, "Cancel with nothing sent leaves the form");
@@ -131,12 +131,12 @@ internal static partial class GitHubBrowserChecks
     private static void FormChoices()
     {
         var sent = new List<GitHubNewIssue.Draft>();
-        TaskCompletionSource<GitHubCreateIssueResult>? gate = null;
+        TaskCompletionSource<ForgeCreateIssueResult>? gate = null;
         var made = 0;
-        GitHubNewIssue Make(Func<CancellationToken, Task<GitHubAssignees>>? people = null) =>
+        GitHubNewIssue Make(Func<CancellationToken, Task<ForgeAssignees>>? people = null) =>
             new("w-pick", null, (draft, _) => { sent.Add(draft); gate = new(TaskCreationOptions.RunContinuationsAsynchronously); return gate.Task; }, _ => made++, () => { },
-                people ?? (_ => Task.FromResult(new GitHubAssignees([new("ann", ""), new("bob", "")]))));
-        GitHubLabel[] labels = [new("bug", "d73a4a"), new("help wanted", "008672")];
+                people ?? (_ => Task.FromResult(new ForgeAssignees([new("ann", ""), new("bob", "")]))));
+        ForgeLabel[] labels = [new("bug", "d73a4a"), new("help wanted", "008672")];
         var form = Make();
         Require(Named(form, "GitHubIssueExtras") is { IsVisible: false }, "Labels and assignees are hidden until the account is known to have push access");
         form.SetChoices(labels, false);
@@ -146,9 +146,9 @@ internal static partial class GitHubBrowserChecks
         Require(Named(form, "GitHubIssueExtras") is { IsVisible: true } && form.LabelList.Items.Count == 2 && form.PeopleList.Items.Count == 2, "With push access the form offers the repository's labels and the assignable people");
         Tick(form.LabelList, "bug"); Tick(form.LabelList, "help wanted"); Tick(form.PeopleList, "bob");
         Require(Named(form, "GitHubIssueChosen") is WrapPanel { Children.Count: 3 }, "What is chosen is shown as chips");
-        Require(GitHubDrafts.Get("w-pick|new-issue|labels").Split('\n').Order().SequenceEqual(["bug", "help wanted"]) && GitHubDrafts.Get("w-pick|new-issue|assignees") == "bob", "The choices are part of the draft");
+        Require(ForgeDrafts.Get("w-pick|new-issue|labels").Split('\n').Order().SequenceEqual(["bug", "help wanted"]) && ForgeDrafts.Get("w-pick|new-issue|assignees") == "bob", "The choices are part of the draft");
         form.LabelList.SelectedItems!.Remove(form.LabelList.Items.OfType<ListBoxItem>().First(i => (string?)i.Tag == "help wanted"));
-        Require(Named(form, "GitHubIssueChosen") is WrapPanel { Children.Count: 2 } && GitHubDrafts.Get("w-pick|new-issue|labels") == "bug", "Unticking a row takes it off the chips and the draft");
+        Require(Named(form, "GitHubIssueChosen") is WrapPanel { Children.Count: 2 } && ForgeDrafts.Get("w-pick|new-issue|labels") == "bug", "Unticking a row takes it off the chips and the draft");
         Require(sent.Count == 0, "Choosing sends nothing");
 
         // A form made later (a tab shown again) has the same choices, ticked, and Cancel keeps them.
@@ -156,21 +156,21 @@ internal static partial class GitHubBrowserChecks
         again.SetChoices(labels, true);
         Require(Named(again, "GitHubIssueChosen") is WrapPanel { Children.Count: 2 } && again.LabelList.SelectedItems!.Count == 1 && again.PeopleList.SelectedItems!.Count == 1, "A form shown again keeps the choices, chosen and ticked");
         Click(again, "GitHubIssueCancel");
-        Require(GitHubDrafts.Get("w-pick|new-issue|labels") == "bug" && GitHubDrafts.Get("w-pick|new-issue|assignees") == "bob", "Cancel keeps the choices");
+        Require(ForgeDrafts.Get("w-pick|new-issue|labels") == "bug" && ForgeDrafts.Get("w-pick|new-issue|assignees") == "bob", "Cancel keeps the choices");
 
         // Create sends them as lists; a failure keeps them; success clears them.
         Click(again, "GitHubIssueCreate");
         Require(sent.Count == 1 && sent[0].Labels.SequenceEqual(["bug"]) && sent[0].Assignees.SequenceEqual(["bob"]), "Create sends the title, the description and the choices");
         gate!.SetResult(new(false, "gh: Validation Failed (HTTP 422)"));
         Settle(() => ((Button)Named(again, "GitHubIssueCreate")!).IsEnabled, "the failed send");
-        Require(GitHubDrafts.Get("w-pick|new-issue|labels") == "bug" && Named(again, "GitHubIssueChosen") is WrapPanel { Children.Count: 2 }, "A failure keeps the choices");
+        Require(ForgeDrafts.Get("w-pick|new-issue|labels") == "bug" && Named(again, "GitHubIssueChosen") is WrapPanel { Children.Count: 2 }, "A failure keeps the choices");
         Click(again, "GitHubIssueCreate");
         gate!.SetResult(new(true, null, NewItem));
         Settle(() => made == 1, "the created issue");
-        Require(GitHubDrafts.Get("w-pick|new-issue|labels") == "" && GitHubDrafts.Get("w-pick|new-issue|assignees") == "" && Named(again, "GitHubIssueChosen") is WrapPanel { Children.Count: 0 } && again.LabelList.SelectedItems!.Count == 0, "Success clears the choices");
+        Require(ForgeDrafts.Get("w-pick|new-issue|labels") == "" && ForgeDrafts.Get("w-pick|new-issue|assignees") == "" && Named(again, "GitHubIssueChosen") is WrapPanel { Children.Count: 0 } && again.LabelList.SelectedItems!.Count == 0, "Success clears the choices");
 
         // Not allowed: whatever the draft holds is not sent.
-        GitHubDrafts.Set("w-pick|new-issue|labels", "bug");
+        ForgeDrafts.Set("w-pick|new-issue|labels", "bug");
         var plain = Make();
         plain.SetChoices(labels, false);
         ((TextBox)Named(plain, "GitHubIssueTitle")!).Text = "Crash";
@@ -178,7 +178,7 @@ internal static partial class GitHubBrowserChecks
         Require(sent.Count == 3 && sent[2].Labels.Count == 0 && sent[2].Assignees.Count == 0, "Without push access no label or assignee is sent");
         gate!.SetResult(new(false, "stop"));
         Settle(() => !GitHubNewIssue.Sending("w-pick"), "the last send");
-        GitHubDrafts.Set("w-pick|new-issue|labels", ""); GitHubDrafts.Set("w-pick|new-issue|title", "");
+        ForgeDrafts.Set("w-pick|new-issue|labels", ""); ForgeDrafts.Set("w-pick|new-issue|title", "");
     }
 
     /// <summary>A made issue opens in the tab, the list shows it until GitHub's search has it, and a poll never replaces the open form.</summary>
@@ -196,7 +196,7 @@ internal static partial class GitHubBrowserChecks
         noted.IssueCreated(new(true, null, NewItem) { Note = "Not applied: label bug. GitHub dropped them. Set them on GitHub." });
         Settle(() => Named(noted, "GitHubConversation") is not null, "the noted issue to open");
         Require(Named(noted, "GitHubCreatedNote") is TextBlock { Text: var noteText } && noteText!.StartsWith("Not applied: label bug", StringComparison.Ordinal), "A choice GitHub dropped is named on the new issue");
-        var stale = new GitHubList(false, "r1", "o/r", [new(3, "Old", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-01T10:00:00Z", null, "https://github.com/o/r/issues/3", "none", "none")], 1, 0, false);
+        var stale = new ForgeList(false, "r1", "o/r", [new(3, "Old", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-01T10:00:00Z", null, "https://github.com/o/r/issues/3", "none", "none")], 1, 0, false);
         var merged = tab.WithCreated(stale);
         Require(merged.Items.Select(i => i.Number).SequenceEqual([12, 3]) && merged.Open == 2, "A list that search has not caught up with shows the new issue first");
         var caught = tab.WithCreated(stale with { Items = [NewItem, .. stale.Items] });
@@ -239,8 +239,8 @@ internal static partial class GitHubBrowserChecks
                 open.RenderList(new(false, "r", "o/r", [new(1, "Crash on save", "open", false, "ann", [new("bug", "d73a4a")], 2, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none")], 1, 0, false));
                 var off = new GitHubTab(null!, "w-r2", GitHubTab.Issues);
                 off.RenderList(new(false, "r", "o/r", [], 0, 0, false) { NewIssueBlocked = "Issues are turned off for this repository. Turn them on in the repository settings on GitHub." });
-                GitHubDrafts.Set("w-r3|new-issue|title", "Crash on save");
-                GitHubDrafts.Set("w-r3|new-issue|body", "Open a file.\n\n- Press **Save**\n- The app closes");
+                ForgeDrafts.Set("w-r3|new-issue|title", "Crash on save");
+                ForgeDrafts.Set("w-r3|new-issue|body", "Open a file.\n\n- Press **Save**\n- The app closes");
                 GitHubNewIssue.SetOpen("w-r3", true);
                 var formed = new GitHubTab(null!, "w-r3", GitHubTab.Issues);
                 var window = Show(new Grid { ColumnDefinitions = new("*,*"), Width = 1500, Children = { Scroller(open), Wrap(Scroller(off), 1) } }, 1500, 520);
@@ -250,7 +250,7 @@ internal static partial class GitHubBrowserChecks
                 Save(window, "list-" + theme);
                 window.Close();
 
-                var failed = new GitHubNewIssue("w-r4", null, (_, _) => Task.FromResult(new GitHubCreateIssueResult(false, "gh: Validation Failed (HTTP 422)")), _ => { }, () => { });
+                var failed = new GitHubNewIssue("w-r4", null, (_, _) => Task.FromResult(new ForgeCreateIssueResult(false, "gh: Validation Failed (HTTP 422)")), _ => { }, () => { });
                 ((TextBox)Named(failed, "GitHubIssueTitle")!).Text = "Crash on save";
                 Click(failed, "GitHubIssueCreate");
                 Settle(() => !GitHubNewIssue.Sending("w-r4"), "the failed send");
@@ -261,7 +261,7 @@ internal static partial class GitHubBrowserChecks
                 Save(second, "form-" + theme);
                 second.Close();
                 GitHubNewIssue.SetOpen("w-r3", false);
-                var picks = new GitHubNewIssue("w-r5", null, (_, _) => Task.FromResult(new GitHubCreateIssueResult(false, "stop")), _ => { }, () => { }, _ => Task.FromResult(new GitHubAssignees([new("ann", ""), new("bob", "")])));
+                var picks = new GitHubNewIssue("w-r5", null, (_, _) => Task.FromResult(new ForgeCreateIssueResult(false, "stop")), _ => { }, () => { }, _ => Task.FromResult(new ForgeAssignees([new("ann", ""), new("bob", "")])));
                 ((TextBox)Named(picks, "GitHubIssueTitle")!).Text = "Crash on save";
                 picks.SetChoices([new("bug", "d73a4a"), new("help wanted", "008672"), new("good first issue", "7057ff")], true);
                 Tick(picks.LabelList, "bug"); Tick(picks.LabelList, "good first issue"); Tick(picks.PeopleList, "bob");
@@ -271,9 +271,9 @@ internal static partial class GitHubBrowserChecks
                 Frame(third);
                 Save(third, "choices-" + theme);
                 third.Close();
-                GitHubDrafts.Set("w-r5|new-issue|title", ""); GitHubDrafts.Set("w-r5|new-issue|labels", ""); GitHubDrafts.Set("w-r5|new-issue|assignees", "");
-                GitHubDrafts.Set("w-r3|new-issue|title", ""); GitHubDrafts.Set("w-r3|new-issue|body", "");
-                GitHubDrafts.Set("w-r4|new-issue|title", "");
+                ForgeDrafts.Set("w-r5|new-issue|title", ""); ForgeDrafts.Set("w-r5|new-issue|labels", ""); ForgeDrafts.Set("w-r5|new-issue|assignees", "");
+                ForgeDrafts.Set("w-r3|new-issue|title", ""); ForgeDrafts.Set("w-r3|new-issue|body", "");
+                ForgeDrafts.Set("w-r4|new-issue|title", "");
             }
         }
         finally { Ui.Apply(original); }

@@ -90,7 +90,7 @@ internal static partial class GitHubBrowserChecks
         var pane = new GitHubPane(null!, "w");
         Require(pane.Children.Count == 9, "The GitHub pane builds its nine buttons");
 
-        static GitHubItem Item(int number, string state, bool draft) => new(number, "Title " + number, state, draft, "ann", [new("bug", "d73a4a")], 2, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/pull/" + number, "passing", "APPROVED");
+        static ForgeItem Item(int number, string state, bool draft) => new(number, "Title " + number, state, draft, "ann", [new("bug", "d73a4a")], 2, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/pull/" + number, "passing", "APPROVED");
         foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
         {
             var tab = new GitHubTab(null!, "w", kind);
@@ -99,17 +99,17 @@ internal static partial class GitHubBrowserChecks
         }
 
         string[] eventKinds = ["comment", "review", "commit", "commit-ref", "demilestoned", "connected", "disconnected", "duplicate", "locked", "unlocked", "pinned", "unpinned", "transferred", "labeled", "unlabeled", "closed", "reopened", "merged", "assigned", "unassigned", "renamed", "milestoned", "referenced", "review-requested", "ready", "draft", "force-pushed", "branch-deleted", "SomethingNew"];
-        var timeline = eventKinds.Select(k => new GitHubEvent(k, "bob", "2026-11-01T11:00:00Z", "Text", "abc", "d73a4a", [new("b.txt", "Rename")])).ToList();
+        var timeline = eventKinds.Select(k => new ForgeEvent(k, "bob", "2026-11-01T11:00:00Z", "Text", "abc", "d73a4a", [new("b.txt", "Rename")])).ToList();
         foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
         {
             var tab = new GitHubTab(null!, "w", kind);
-            var pull = kind == GitHubTab.Pulls ? new GitHubPullFacts("main", "feature", 5, 2, 1, "APPROVED", "BLOCKED", "failing", [new("build", "failing"), new("ci", "passing"), new("lint", "pending")]) : null;
+            var pull = kind == GitHubTab.Pulls ? new ForgeChangeFacts("main", "feature", 5, 2, 1, "APPROVED", "BLOCKED", "failing", [new("build", "failing"), new("ci", "passing"), new("lint", "pending")]) : null;
             tab.RenderDetail(new(false, "r", "o/r", kind, 7, "Add b", "open", true, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/pull/7", "Body", [new("bug", "d73a4a")], ["bob"], "M1", timeline, true, pull));
             Require(Named(tab, "GitHubConversation") is Panel, "The " + kind + " conversation builds every timeline kind");
         }
 
         string[] states = ["success", "failure", "cancelled", "skipped", "running", "queued", "closed", "answered", "open", "none"];
-        var rows = states.Select(s => new GitHubRow("9", "Row " + s, s, "meta", [new("chip", "238636")], "right", "https://github.com/o/r/actions/runs/9", "2026-11-01T10:00:00Z")).ToList();
+        var rows = states.Select(s => new ForgeRow("9", "Row " + s, s, "meta", [new("chip", "238636")], "right", "https://github.com/o/r/actions/runs/9", "2026-11-01T10:00:00Z")).ToList();
         foreach (var kind in new[] { "runs", "discussions", "releases", "deployments", "packages" })
         {
             var tab = new GitHubViewTab(null!, "w", kind);
@@ -144,7 +144,7 @@ internal static partial class GitHubBrowserChecks
             Require(found is SelectableTextBlock, $"{name} is selectable text, got {found?.GetType().Name ?? "nothing"}");
             return (SelectableTextBlock)found!;
         }
-        var timeline = new List<GitHubEvent>();
+        var timeline = new List<ForgeEvent>();
         foreach (var kind in new[] { GitHubTab.Issues, GitHubTab.Pulls })
         {
             var tab = new GitHubTab(null!, "w", kind);
@@ -177,7 +177,7 @@ internal static partial class GitHubBrowserChecks
         Title(discussion, "GitHubViewTitle");
         Title(discussion, "GitHubCardHeading");
         Title(new GitHubRunTab(null, "w", "run:9"), "GitHubRunTitle");
-        Title(new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(new GitHubView(false, "r", "T", "S", "none", [], [], [], false))), "GitHubActionsTitle");
+        Title(new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(new ForgeView(false, "r", "T", "S", "none", [], [], [], false))), "GitHubActionsTitle");
         Console.WriteLine("PASS every GitHub detail header's title can be selected and copied");
     }
 
@@ -198,7 +198,7 @@ internal static partial class GitHubBrowserChecks
         Require(off.NewIssueBlocked is { } offWhy && offWhy.Contains("turned off", StringComparison.Ordinal), "A repository with issues off says so on the issue list: " + off.NewIssueBlocked);
         var archived = await browser.ListAsync("/archived", new("w", "issues", "is:open"), default);
         Require(archived.NewIssueBlocked is { } archivedWhy && archivedWhy.Contains("archived", StringComparison.Ordinal), "An archived repository says so on the issue list: " + archived.NewIssueBlocked);
-        Require((await browser.ListAsync("/off", new("w", "pulls", "is:open"), default)).NewIssueBlocked is null, "The pull request list has no new issue note");
+        Require((await browser.ListAsync("/off", new("w", "changes", "is:open"), default)).NewIssueBlocked is null, "The pull request list has no new issue note");
         Require((await browser.ListAsync("/w", new("w", "issues", "is:open"), default)).NewIssueBlocked is null, "A repository that can take issues, or a gh that does not say, shows the button");
         var refused = await browser.CreateIssueAsync("/off", new("w", "Fix it", ""), default);
         Require(!refused.Ok && refused.Problem!.Contains("turned off", StringComparison.Ordinal) && Posts() == before, "Creating where issues are off is refused before any call");
@@ -217,7 +217,7 @@ internal static partial class GitHubBrowserChecks
 
         // Labels and assignees: GitHub drops them without a word unless the account has push access.
         Require((await browser.ListAsync("/push", new("w", "issues", "is:open"), default)).NewIssueExtras, "An account with write access is offered labels and assignees");
-        Require(!(await browser.ListAsync("/read", new("w", "issues", "is:open"), default)).NewIssueExtras && !(await browser.ListAsync("/w", new("w", "issues", "is:open"), default)).NewIssueExtras && !(await browser.ListAsync("/push", new("w", "pulls", "is:open"), default)).NewIssueExtras,
+        Require(!(await browser.ListAsync("/read", new("w", "issues", "is:open"), default)).NewIssueExtras && !(await browser.ListAsync("/w", new("w", "issues", "is:open"), default)).NewIssueExtras && !(await browser.ListAsync("/push", new("w", "changes", "is:open"), default)).NewIssueExtras,
             "Read access, an unknown right and the pull request list are not offered labels or assignees");
         var chosen = await browser.CreateIssueAsync("/push", new("w", "Fix it", "Body", ["bug", " bug ", "help wanted"], ["ann"]), default);
         Require(calls.Last() == "api -X POST repos/o/r/issues -f title=Fix it -f body=Body -f labels[]=bug -f labels[]=help wanted -f assignees[]=ann", "Labels and assignees go as raw array fields, once each: " + calls.Last());
@@ -295,8 +295,8 @@ internal static partial class GitHubBrowserChecks
 
     private static void LinkHoverAndAvatars()
     {
-        var people = (int count) => (IReadOnlyList<GitHubPerson>)[.. Enumerable.Range(0, count).Select(i => new GitHubPerson("user" + i, ""))];
-        GitHubItem Make(int number, int assignees, string color) =>
+        var people = (int count) => (IReadOnlyList<ForgePerson>)[.. Enumerable.Range(0, count).Select(i => new ForgePerson("user" + i, ""))];
+        ForgeItem Make(int number, int assignees, string color) =>
             new(number, "Title " + number, "open", false, "ann", [new("l", color)], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/" + number, "none", "none") { Assignees = people(assignees) };
         var tab = new GitHubTab(null!, "w", GitHubTab.Issues);
         tab.RenderList(new(false, "r", "o/r", [Make(1, 2, "ffffff"), Make(2, 0, "000000"), Make(3, 4, "d73a4a")], 3, 0, false));
@@ -318,7 +318,7 @@ internal static partial class GitHubBrowserChecks
         var four = Named(window, "GitHubRow3")!.GetLogicalDescendants().OfType<Panel>().First(p => p.Name == "GitHubAssignees");
         Require(four.Children.Count == 4 && four.Children[3].GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "+1"), "Four assignees show three avatars and +1");
         Require(Named(window, "GitHubAvataruser0") is { } avatar && ToolTip.GetTip(avatar) as string == "user0", "An avatar's tooltip is the login");
-        static IBrush? Ink(GitHubLabel label) => ((TextBlock)((Border)GitHubTab.LabelChip(label)).Child!).Foreground;
+        static IBrush? Ink(ForgeLabel label) => ((TextBlock)((Border)GitHubTab.LabelChip(label)).Child!).Foreground;
         Require(ReferenceEquals(Ink(new("l", "ffffff")), Brushes.Black) && ReferenceEquals(Ink(new("l", "000000")), Brushes.White), "A light label has dark text and a dark label has light text");
         window.Close();
         Console.WriteLine("PASS GitHub row titles hover to accent and underline; assignee avatars and label chips render");
@@ -326,7 +326,7 @@ internal static partial class GitHubBrowserChecks
 
     private static void ComposerPadding()
     {
-        var composer = new GitHubComposer("padding-check", true, (_, _) => Task.FromResult(new GitHubPostResult(true, null)), (_, _) => { }, null);
+        var composer = new GitHubComposer("padding-check", true, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
         var window = Show(new StackPanel { Children = { new TextBlock { Text = "above" }, composer } }, 600, 400);
         double Left(Control c) => c.TranslatePoint(new Point(0, 0), composer)!.Value.X;
         double Top(Control c) => c.TranslatePoint(new Point(0, 0), composer)!.Value.Y;
@@ -361,7 +361,7 @@ internal static partial class GitHubBrowserChecks
 
     private static void PinnedHeader()
     {
-        var items = Enumerable.Range(1, 40).Select(i => new GitHubItem(i, "Title " + i, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "u", "none", "none")).ToList();
+        var items = Enumerable.Range(1, 40).Select(i => new ForgeItem(i, "Title " + i, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "u", "none", "none")).ToList();
         var tab = new GitHubTab(null!, "w", GitHubTab.Issues);
         tab.RenderList(new(false, "r", "o/r", items, 40, 0, false));
         var page = Scroller(tab);
@@ -475,7 +475,7 @@ internal static partial class GitHubBrowserChecks
             return ValueTask.FromResult(new RepoHostToolResult(1, "", "unexpected"));
         });
 
-        var list = await browser.ListAsync("/w", new("w", "pulls", "is:closed label:bug"), default);
+        var list = await browser.ListAsync("/w", new("w", "changes", "is:closed label:bug"), default);
         Require(list.Problem is null && list.Repo == "o/r" && list.Items.Count == 1 && list.HasMore, "A list reads the repository and its rows");
         Require(list is { Open: 4, Closed: 9 }, "A list carries the open and closed counts");
         var row = list.Items[0];
@@ -484,48 +484,48 @@ internal static partial class GitHubBrowserChecks
         Require(search.Contains("q=repo:o/r is:pr is:closed label:bug sort:created-desc", StringComparison.Ordinal), "The user's query is passed in GitHub's syntax after the repository and kind");
         Require(search.Contains("open=repo:o/r is:pr label:bug is:open", StringComparison.Ordinal) && search.Contains("closed=repo:o/r is:pr label:bug is:closed", StringComparison.Ordinal),
             "The counts drop the state qualifier and ask for each state");
-        var again = await browser.ListAsync("/w", new("w", "pulls", "is:closed label:bug", 25, list.Revision), default);
+        var again = await browser.ListAsync("/w", new("w", "changes", "is:closed label:bug", 25, list.Revision), default);
         Require(again.Unchanged && again.Items.Count == 0 && again.Revision == list.Revision, "An unchanged list answers Unchanged without rows");
 
-        var detail = await browser.DetailAsync("/w", new("w", "pulls", 7), default);
-        Require(detail.Problem is null && detail.Kind == "pulls" && detail.Draft && detail.Body == "Body text" && detail.Assignees.SequenceEqual(["bob"]), "A detail carries the header and body");
-        Require(detail.Pull is { BaseRef: "main", Mergeability: "blocked", Review: "required", Checks: "failing" } && detail.Pull.CheckRuns.Count == 2, "A pull request carries branches, merge state and check runs");
+        var detail = await browser.DetailAsync("/w", new("w", "changes", 7), default);
+        Require(detail.Problem is null && detail.Kind == "changes" && detail.Draft && detail.Body == "Body text" && detail.Assignees.SequenceEqual(["bob"]), "A detail carries the header and body");
+        Require(detail.Change is { BaseRef: "main", Mergeability: "blocked", Review: "required", Checks: "failing" } && detail.Change.CheckRuns.Count == 2, "A pull request carries branches, merge state and check runs");
         Require(detail.Timeline.Select(e => e.Kind).SequenceEqual(["commit", "comment", "review", "labeled", "commit-ref", "connected", "duplicate", "locked", "transferred", "commit", "comment", "review", "labeled", "commit-ref", "connected", "duplicate", "locked", "transferred"]), "Timeline pages are joined and unknown events are skipped");
         Require(detail.Timeline[2] is { Detail: "changes-requested", Comments: [{ Path: "b.txt" }] }, "A review keeps its inline comments");
         Require(detail.Timeline[4] is { Kind: "commit-ref", Author: "ann", Detail: "Fix the thing", Body: "Longer text\n\nmore", Ref: "o/other@5d1e2f3", Url: "https://github.com/o/other/commit/5d1e2f3aa" }, "A commit reference keeps headline, body, id with its repository and address");
         Require(detail.Timeline[4] is { Sha: "5d1e2f3aa0000000000000000000000000000000", Signature: "verified", AvatarUrl: "https://avatars.githubusercontent.com/u/1?s=48" }, "A commit reference keeps the full id, GitHub's signature verdict and the actor's avatar");
         const string face = "https://avatars.githubusercontent.com/u/1?s=48";
-        Require(row.AuthorPerson == new GitHubPerson("ann", face) { Name = "Ann Lee" }, "A list row carries its author's picture and name");
+        Require(row.AuthorPerson == new ForgePerson("ann", face) { Name = "Ann Lee" }, "A list row carries its author's picture and name");
         Require(detail.AuthorAvatarUrl == face && detail.Timeline.Take(4).All(e => e.AvatarUrl == face), "The description, commits, comments, reviews and events carry their person's picture");
         Require(detail.Timeline[5] is { Detail: "#9 Linked" } && detail.Timeline[6] is { Detail: "#3 Original" } && detail.Timeline[7] is { Detail: "too heated" } && detail.Timeline[8] is { Detail: "o/old" }, "Link, duplicate, lock and transfer events carry their detail");
         Require(!detail.Truncated, "Two pages are not truncated");
         var revision = detail.Revision;
         comment = "first";
         detailCalls = 0;
-        var same = await browser.DetailAsync("/w", new("w", "pulls", 7, revision), default);
+        var same = await browser.DetailAsync("/w", new("w", "changes", 7, revision), default);
         Require(same.Unchanged && same.Timeline.Count == 0, "An unchanged conversation answers Unchanged");
         comment = "second";
-        var moved = await browser.DetailAsync("/w", new("w", "pulls", 7, revision), default);
+        var moved = await browser.DetailAsync("/w", new("w", "changes", 7, revision), default);
         Require(!moved.Unchanged && moved.Timeline.Any(e => e.Body == "second") && moved.Revision != revision, "A new comment changes the revision and comes back in full");
         Require(browser.CachedRevisions == 2, "Only revisions are cached");
 
         timelineFails = true;
-        var halfLoaded = await browser.DetailAsync("/w", new("w", "pulls", 7), default);
+        var halfLoaded = await browser.DetailAsync("/w", new("w", "changes", 7), default);
         Require(halfLoaded.Problem is null && halfLoaded.Body == "Body text" && halfLoaded.Timeline.Count == 0 && halfLoaded.TimelineProblem!.Contains("ReviewRequestedEvent", StringComparison.Ordinal),
             "A timeline error keeps the header and body and reports the error");
         timelineFails = false;
         RequireTimelineSpreads();
 
         var runs = await browser.ViewAsync("/w", new("w", "runs", "", [new("status", "failure")]), default);
-        Require(runs.Problem is null && runs.Rows.Count == 0 && runs.Runs[0] is { State: "failure", Duration: "1m 4s", Workflow: "CI", Number: 4, Event: "push", Actor: "ann", Sha: "abcdef1234", Branch: "main", WorkflowPath: ".github/workflows/ci.yml" }, "A run carries state, workflow, trigger, branch and duration");
+        Require(runs.Problem is null && runs.Rows.Count == 0 && runs.Runs[0] is { State: "failure", Duration: "1m 4s", Group: "CI", Number: 4, Event: "push", Actor: "ann", Sha: "abcdef1234", Branch: "main", GroupPath: ".github/workflows/ci.yml" }, "A run carries state, workflow, trigger, branch and duration");
         Require(runs.Summary == "2,500 workflow runs" && runs.Total == 2500 && runs.HasMore && runs.Filters.Select(x => x.Key).SequenceEqual(["workflow", "event", "status", "branch", "actor"]) && runs.Filters[2].Value == "failure", "Runs offer the workflow, event, status, branch and actor filters");
-        Require(runs.Workflows.Select(w => w.Name).SequenceEqual(["CI", "Nightly"]) && runs.Workflows[1].State == "disabled_manually" && runs.RepoUrl == "https://github.com/o/r", "Runs list the repository's workflows by name");
+        Require(runs.Groups.Select(w => w.Name).SequenceEqual(["CI", "Nightly"]) && runs.Groups[1].State == "disabled_manually" && runs.RepoUrl == "https://github.com/o/r", "Runs list the repository's workflows by name");
         var filtered = await browser.ViewAsync("/w", new("w", "runs", "", [new("workflow", "CI"), new("q", "other"), new("branch", "main")]), default);
         Require(filtered.Title == "CI" && filtered.Subtitle == "Showing runs from CI" && filtered.Runs.Count == 1 && filtered.Runs[0].Id == "8" && calls.Any(call => call.Contains("repos/o/r/actions/workflows/5/runs?per_page=30&page=1&branch=main", StringComparison.Ordinal)), "A workflow filter reads that workflow's runs and keeps the other qualifiers");
         var none = await browser.ViewAsync("/w", new("w", "runs", "", [new("workflow", "5"), new("q", "nomatch")]), default);
         Require(none.Runs.Count == 0, "Free text is matched against the page that came back");
         var next = await browser.ViewAsync("/w", new("w", "runs", "", [], 30) { Page = 2 }, default);
-        Require(calls.Any(call => call.Contains("repos/o/r/actions/runs?per_page=30&page=2", StringComparison.Ordinal)) && next.Workflows.Count == 0, "A later page asks for its page and skips the workflow list");
+        Require(calls.Any(call => call.Contains("repos/o/r/actions/runs?per_page=30&page=2", StringComparison.Ordinal)) && next.Groups.Count == 0, "A later page asks for its page and skips the workflow list");
         Require(calls.Any(call => call.Contains("status=failure", StringComparison.Ordinal)), "A chosen status goes to the runs call");
         var runAgain = await browser.ViewAsync("/w", new("w", "runs", "", [new("status", "failure")], 30, runs.Revision), default);
         Require(runAgain.Unchanged && runAgain.Runs.Count == 0, "An unchanged runs list answers Unchanged");
@@ -533,36 +533,36 @@ internal static partial class GitHubBrowserChecks
         Require(run.State == "running" && run.Rows.Select(r => (r.Title, r.Indent)).SequenceEqual([("build", 0), ("Checkout", 1)]) && run.Rows[0].Right == "2m 5s" && run.Rows[1].Id == "1/1" && run.Rows[1].At == "2026-11-01T10:00:00Z", "A run lists its jobs with their steps, keyed by job and step number");
         var discussions = await browser.ViewAsync("/w", new("w", "discussions", "", [new("category", "Q&A")]), default);
         Require(discussions.Rows[0] is { State: "answered" } && discussions.Filters[0].Options.SequenceEqual(["Q&A"]) && calls.Any(call => call.Contains("category=C1", StringComparison.Ordinal)), "Discussions filter by category id");
-        Require(runs.Filters[4].People.SequenceEqual([new GitHubPerson("ann", face)]) && run.Actor == new GitHubPerson("ann", face), "The Actor filter and a run's page know the actor's picture");
-        Require(discussions.Rows[0].Person == new GitHubPerson("bob", face), "A discussion row carries its author's picture");
+        Require(runs.Filters[4].People.SequenceEqual([new ForgePerson("ann", face)]) && run.Actor == new ForgePerson("ann", face), "The Actor filter and a run's page know the actor's picture");
+        Require(discussions.Rows[0].Person == new ForgePerson("bob", face), "A discussion row carries its author's picture");
         var discussion = await browser.ViewAsync("/w", new("w", "discussions", "3", []), default);
         Require(discussion.Cards.Select(card => (card.Author, card.Badge, card.Note)).SequenceEqual([("bob", "", ""), ("ann", "Answer", ""), ("bob", "", "replied")]), "A discussion shows the question, the answer and replies");
         var releases = await browser.ViewAsync("/w", new("w", "releases", "", []), default);
         Require(releases.Cards[0] is { Badge: "Latest", Title: "Two" } && releases.Cards[0].Body.Contains("a.zip (2.0 MB)", StringComparison.Ordinal), "A release is a card with its notes and assets");
         var deployments = await browser.ViewAsync("/w", new("w", "deployments", "", []), default);
         Require(deployments.Rows[0] is { Title: "production", State: "success" }, "A deployment shows its environment and latest status");
-        Require(detail.Viewer == new GitHubPerson("me", face) && discussion.Viewer == new GitHubPerson("me", face), "A conversation and a discussion know who is signed in, for the comment box");
-        Require(discussion.Cards[0].AvatarUrl == face && releases.Cards[0].AvatarUrl == face && deployments.Rows[0].Person == new GitHubPerson("ann", face), "Discussion posts, releases and deployments carry their person's picture");
+        Require(detail.Viewer == new ForgePerson("me", face) && discussion.Viewer == new ForgePerson("me", face), "A conversation and a discussion know who is signed in, for the comment box");
+        Require(discussion.Cards[0].AvatarUrl == face && releases.Cards[0].AvatarUrl == face && deployments.Rows[0].Person == new ForgePerson("ann", face), "Discussion posts, releases and deployments carry their person's picture");
         var packages = await browser.ViewAsync("/w", new("w", "packages", "", []), default);
         Require(packages.Problem is not null && packages.Problem.Contains("read:packages", StringComparison.Ordinal), "A missing packages scope is reported, not guessed");
 
-        var ok = await browser.PostAsync("/w", new("w", "pulls", 7, "comment", " Thanks "), default);
+        var ok = await browser.PostAsync("/w", new("w", "changes", 7, "comment", " Thanks "), default);
         Require(ok.Ok && ok.Event is { Id: "555", Author: "me", Body: "Thanks", AvatarUrl: face } && calls.Last().Contains("body=Thanks", StringComparison.Ordinal), "A comment posts through gh api and comes back with its id");
-        Require(!(await browser.PostAsync("/w", new("w", "pulls", 7, "comment", "   "), default)).Ok, "An empty comment is refused before any call");
+        Require(!(await browser.PostAsync("/w", new("w", "changes", 7, "comment", "   "), default)).Ok, "An empty comment is refused before any call");
         var closed = await browser.PostAsync("/w", new("w", "issues", 7, "close", "Done"), default);
         Require(closed is { Ok: true, State: "closed" } && calls.Any(call => call.Contains("-X PATCH repos/o/r/issues/7 -f state=closed", StringComparison.Ordinal)), "Close posts the comment first, then sets the state");
         posting = true;
-        var denied = await browser.PostAsync("/w", new("w", "pulls", 7, "comment", "Hi"), default);
+        var denied = await browser.PostAsync("/w", new("w", "changes", 7, "comment", "Hi"), default);
         Require(!denied.Ok && denied.Event is null && denied.Problem!.Contains("gh auth refresh -s repo", StringComparison.Ordinal), "A missing write scope names the fix");
         posting = false;
         var reply = await browser.PostAsync("/w", new("w", "discussions", 3, "comment", "Hi"), default);
         Require(reply.Ok && reply.Event is { Id: "901" }, "A discussion comment goes through the GraphQL mutation");
         await CreateIssueHost(browser, calls, v => createFails = v, v => createSlow = v, v => createGarbled = v, v => dropExtras = v);
-        var timeline = new GitHubEvent[] { new("comment", "me", "t", "Thanks", "") { Id = "555" } };
-        Require(GitHubPending.Remaining([ok.Event!], timeline).Count == 0 && GitHubPending.Remaining([ok.Event!], []).Count == 1, "A posted comment is shown until the poll returns it, then once");
-        GitHubDrafts.Set("w|pulls|7", "half a thought");
-        Require(GitHubDrafts.Get("w|pulls|7") == "half a thought" && GitHubDrafts.Get("w|pulls|8") == "", "A draft is kept per tab across rebuilds");
-        Require(GitHubLinks.Parse("https://github.com/o/r/pull/12#issuecomment-1", "o/r") is ("pull:12", _) && GitHubLinks.Parse("https://github.com/o/r/actions/runs/99", "o/r") is ("run:99", _)
+        var timeline = new ForgeEvent[] { new("comment", "me", "t", "Thanks", "") { Id = "555" } };
+        Require(ForgePending.Remaining([ok.Event!], timeline).Count == 0 && ForgePending.Remaining([ok.Event!], []).Count == 1, "A posted comment is shown until the poll returns it, then once");
+        ForgeDrafts.Set("w|pulls|7", "half a thought");
+        Require(ForgeDrafts.Get("w|pulls|7") == "half a thought" && ForgeDrafts.Get("w|pulls|8") == "", "A draft is kept per tab across rebuilds");
+        Require(GitHubLinks.Parse("https://github.com/o/r/pull/12#issuecomment-1", "o/r") is ("change:12", _) && GitHubLinks.Parse("https://github.com/o/r/actions/runs/99", "o/r") is ("run:99", _)
             && GitHubLinks.Parse("https://github.com/o/r/discussions/4", "o/r") is ("discussion:4", _) && GitHubLinks.Parse("https://github.com/o/r/releases/tag/v1", "o/r") is ("releases", _), "Links to this repository map to tabs");
         Require(GitHubLinks.Parse("https://github.com/x/y/issues/1", "o/r") is null && GitHubLinks.Parse("http://github.com/o/r/issues/1", "o/r") is null && GitHubLinks.Parse("javascript:alert(1)", "o/r") is null, "Other repositories, http and other schemes are not ours to open");
         Require(GitHubLinks.Rewrite("See #12 and `#13` but not a#14\n```\n#15\n```", "o/r") == "See [#12](https://github.com/o/r/issues/12) and `#13` but not a#14\n```\n#15\n```", "Bare #N becomes a link outside code");

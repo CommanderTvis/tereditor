@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The provider-neutral Forge contract (records, shared method names) that every forge plugin and the shared Forge screens use. -->
+  <ItemGroup>
+    <ProjectReference Include="../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
+  </ItemGroup>
+</Project>

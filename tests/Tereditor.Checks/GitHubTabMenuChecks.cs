@@ -55,7 +55,7 @@ internal static partial class GitHubBrowserChecks
         Require(Names(Items("github", "issues")).Length == 0, "A GitHub tab that has not loaded its page offers no Open in browser");
         GitHubWebLink.Remember(GitHubWebLink.Key(workspace, "issues"), "https://github.com/o/r/issues");
         Require(Names(Items("github", "issues")).SequenceEqual(["DocumentMenu_github_OpenInBrowser"]), "A GitHub tab with its address offers Open in browser");
-        Require(Names(Items("github", "pulls")).Length == 0, "Another GitHub tab does not borrow the address");
+        Require(Names(Items("github", "changes")).Length == 0, "Another GitHub tab does not borrow the address");
         GitHubWebLink.Forget(workspace, "issues");
         Console.WriteLine("PASS plugin document tab menus: entries for the plugin's own scheme only, visible and enabled predicates, the action runs off the UI thread with the document's identity, GitHub offers Open in browser");
     }

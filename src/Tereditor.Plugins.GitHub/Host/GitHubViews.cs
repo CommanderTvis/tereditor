@@ -11,7 +11,7 @@ public sealed partial class GitHubBrowser
     private static readonly string[] Statuses = ["queued", "in_progress", "completed", "success", "failure", "cancelled", "skipped"];
     private static readonly string[] PackageTypes = ["container", "npm", "maven", "nuget", "rubygems"];
 
-    private async Task<GitHubView> FetchViewAsync(string directory, GitHubViewParams p, CancellationToken ct)
+    private async Task<ForgeView> FetchViewAsync(string directory, ForgeViewParams p, CancellationToken ct)
     {
         try
         {
@@ -32,13 +32,13 @@ public sealed partial class GitHubBrowser
             };
             if (view.Problem is not null) return view;
             var key = $"view|{repo.Slug}|{p.Kind}|{p.Id}|{string.Join(',', filters.OrderBy(f => f.Key).Select(f => f.Key + "=" + f.Value))}|{limit}|{p.Page}";
-            var revision = Revise(key, JsonSerializer.Serialize(view, GitHubJson.Default.GitHubView));
-            return p.Revision == revision ? view with { Unchanged = true, Revision = revision, Rows = [], Cards = [], Runs = [], Workflows = [] } : view with { Revision = revision };
+            var revision = Revise(key, JsonSerializer.Serialize(view, ForgeJson.Default.ForgeView));
+            return p.Revision == revision ? view with { Unchanged = true, Revision = revision, Rows = [], Cards = [], Runs = [], Groups = [] } : view with { Revision = revision };
         }
         catch (Exception error) when (IsExpected(error)) { return Problem(Describe(error)); }
     }
 
-    private static GitHubView Problem(string message) => new(false, "", "", "", "none", [], [], [], false, "", message);
+    private static ForgeView Problem(string message) => new(false, "", "", "", "none", [], [], [], false, "", message);
 
     private async Task<JsonDocument> RestAsync(string directory, string path, CancellationToken ct)
     {
@@ -82,13 +82,13 @@ public sealed partial class GitHubBrowser
 
     private static readonly string[] RunQualifiers = ["branch", "event", "actor", "status", "created", "head_sha"];
 
-    private async Task<IReadOnlyList<GitHubWorkflow>> WorkflowsAsync(string directory, RepoFacts repo, CancellationToken ct)
+    private async Task<IReadOnlyList<ForgeRunGroup>> WorkflowsAsync(string directory, RepoFacts repo, CancellationToken ct)
     {
         try
         {
             using var json = await RestAsync(directory, $"repos/{repo.Slug}/actions/workflows?per_page=100", ct);
             return [.. json.RootElement.GetProperty("workflows").EnumerateArray()
-                .Select(w => new GitHubWorkflow(w.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), Text(w, "name"), Text(w, "path"), Text(w, "state")))
+                .Select(w => new ForgeRunGroup(w.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), Text(w, "name"), Text(w, "path"), Text(w, "state")))
                 .OrderBy(w => w.Name, StringComparer.OrdinalIgnoreCase)];
         }
         catch (Exception error) when (IsExpected(error)) { return []; }
@@ -98,7 +98,7 @@ public sealed partial class GitHubBrowser
     /// The runs API filters by branch, event, actor, status, created and head_sha only; it has no title or free-text search, so the "q" filter
     /// is matched here against the title, workflow, branch and actor of the page that came back.
     /// </summary>
-    private async Task<GitHubView> RunsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, int page, CancellationToken ct)
+    private async Task<ForgeView> RunsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, int page, CancellationToken ct)
     {
         var workflows = page == 1 ? await WorkflowsAsync(directory, repo, ct) : [];
         var wanted = filters.GetValueOrDefault("workflow", "");
@@ -117,13 +117,13 @@ public sealed partial class GitHubBrowser
             var started = Text(run, "run_started_at") is { Length: > 0 } s ? s : Text(run, "created_at");
             var state = RunState(run);
             var file = Text(run, "path");
-            return new GitHubRun(run.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), Text(run, "display_title"), state, Text(run, "name"),
+            return new ForgeRun(run.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), Text(run, "display_title"), state, Text(run, "name"),
                 run.TryGetProperty("workflow_id", out var wid) && wid.ValueKind == JsonValueKind.Number ? wid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", file,
                 run.GetProperty("run_number").GetInt32(), Text(run, "event"), actor, Text(run, "head_sha"), Text(run, "head_branch"), started,
                 state is "success" or "failure" or "cancelled" or "skipped" ? Duration(started, Text(run, "updated_at")) : "", Text(run, "html_url"));
-        }).Where(r => text.Length == 0 || new[] { r.Title, r.Workflow, r.Branch, r.Actor }.Any(v => v.Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
+        }).Where(r => text.Length == 0 || new[] { r.Title, r.Group, r.Branch, r.Actor }.Any(v => v.Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
         var total = root.GetProperty("total_count").GetInt32();
-        IReadOnlyList<GitHubFilter> chips =
+        IReadOnlyList<ForgeFilter> chips =
         [
             new("workflow", "Workflow", [.. workflows.Select(w => w.Name)], workflow?.Name ?? ""),
             new("event", "Event", Events, filters.GetValueOrDefault("event", "")),
@@ -131,26 +131,26 @@ public sealed partial class GitHubBrowser
             new("branch", "Branch", Distinct(runs.Select(r => Text(r, "head_branch")), filters.GetValueOrDefault("branch", "")), filters.GetValueOrDefault("branch", "")),
             new("actor", "Actor", Distinct(runs.Select(r => r.TryGetProperty("actor", out var a) ? Text(a, "login") : ""), filters.GetValueOrDefault("actor", "")), filters.GetValueOrDefault("actor", ""))
             {
-                People = [.. runs.Select(r => Person(r, "actor")).OfType<GitHubPerson>().DistinctBy(p => p.Login)]
+                People = [.. runs.Select(r => Person(r, "actor")).OfType<ForgePerson>().DistinctBy(p => p.Login)]
             }
         ];
         return new(false, "", workflow?.Name ?? "All workflows", workflow is null ? "Showing runs from all workflows" : "Showing runs from " + workflow.Name, "none", [], [], chips, page * limit < total, total.ToString("N0", CultureInfo.InvariantCulture) + " workflow runs")
         {
             Runs = items,
-            Workflows = workflows,
+            Groups = workflows,
             RepoUrl = repo.Url,
             Total = total
         };
     }
 
-    private async Task<GitHubView> RunAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
+    private async Task<ForgeView> RunAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
     {
         if (!long.TryParse(id, CultureInfo.InvariantCulture, out var number)) return Problem("Not a run id: " + id);
         using var run = await RestAsync(directory, $"repos/{repo.Slug}/actions/runs/{number}", ct);
         using var jobs = await RestAsync(directory, $"repos/{repo.Slug}/actions/runs/{number}/jobs?per_page=100", ct);
         var r = run.RootElement;
         var actor = r.TryGetProperty("actor", out var a) && a.ValueKind == JsonValueKind.Object ? Text(a, "login") : "";
-        var rows = new List<GitHubRow>();
+        var rows = new List<ForgeRow>();
         foreach (var job in jobs.RootElement.GetProperty("jobs").EnumerateArray())
         {
             rows.Add(new(job.GetProperty("id").GetInt64().ToString(CultureInfo.InvariantCulture), Text(job, "name"), RunState(job), "", [], Duration(Text(job, "started_at"), Text(job, "completed_at")), Text(job, "html_url"), Text(job, "started_at")));
@@ -165,7 +165,7 @@ public sealed partial class GitHubBrowser
         { Actor = Person(r, "actor") };
     }
 
-    private async Task<GitHubView> DiscussionsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, CancellationToken ct)
+    private async Task<ForgeView> DiscussionsAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, int limit, CancellationToken ct)
     {
         if (!repo.Discussions) return Problem("Discussions are not turned on for this repository.");
         using var categories = await GraphQlAsync(directory, "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { discussionCategories(first: 25) { nodes { id name emoji } } } }", ct, ("owner", repo.Owner), ("name", repo.Name));
@@ -176,16 +176,16 @@ public sealed partial class GitHubBrowser
         if (!string.IsNullOrEmpty(categoryId)) variables.Add(("category", categoryId));
         using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $first: Int!, $category: ID) { repository(owner: $owner, name: $name) { discussions(first: $first, categoryId: $category, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount pageInfo { hasNextPage } nodes { number title url createdAt author { login avatarUrl(size: 48) } category { name emoji } comments { totalCount } answer { id } closed upvoteCount } } } }", ct, [.. variables]);
         var list = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("discussions");
-        var rows = list.GetProperty("nodes").EnumerateArray().Select(n => new GitHubRow(n.GetProperty("number").GetInt32().ToString(CultureInfo.InvariantCulture), Text(n, "title"),
+        var rows = list.GetProperty("nodes").EnumerateArray().Select(n => new ForgeRow(n.GetProperty("number").GetInt32().ToString(CultureInfo.InvariantCulture), Text(n, "title"),
             n.TryGetProperty("answer", out var answer) && answer.ValueKind == JsonValueKind.Object ? "answered" : Bool(n, "closed") ? "closed" : "open",
             $"#{n.GetProperty("number").GetInt32()} opened by {Author(n)} in {Text(n.GetProperty("category"), "emoji")} {Text(n.GetProperty("category"), "name")}".Replace("  ", " "),
             [], n.GetProperty("comments").GetProperty("totalCount").GetInt32() + " comments · " + n.GetProperty("upvoteCount").GetInt32() + " upvotes", Text(n, "url"), Text(n, "createdAt"))
         { Person = Person(n, "author") }).ToList();
-        GitHubFilter[] chips = [new("category", "Category", [.. found.Select(c => c.Name)], wanted)];
+        ForgeFilter[] chips = [new("category", "Category", [.. found.Select(c => c.Name)], wanted)];
         return new(false, "", "Discussions", "", "none", rows, [], chips, list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean(), list.GetProperty("totalCount").GetInt32() + " discussions");
     }
 
-    private async Task<GitHubView> DiscussionAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
+    private async Task<ForgeView> DiscussionAsync(string directory, RepoFacts repo, string id, CancellationToken ct)
     {
         if (!int.TryParse(id, CultureInfo.InvariantCulture, out var number)) return Problem("Not a discussion number: " + id);
         using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $number: Int!) { viewer { login avatarUrl(size: 48) } repository(owner: $owner, name: $name) { discussion(number: $number) { number title body url createdAt author { login avatarUrl(size: 48) } category { name emoji } closed answer { id } "
@@ -193,7 +193,7 @@ public sealed partial class GitHubBrowser
         var d = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("discussion");
         if (d.ValueKind != JsonValueKind.Object) return Problem("That discussion does not exist.");
         var answerId = d.TryGetProperty("answer", out var answer) && answer.ValueKind == JsonValueKind.Object ? Text(answer, "id") : "";
-        var cards = new List<GitHubCard> { new("", Author(d), Text(d, "createdAt"), "", Text(d, "body")) { AvatarUrl = AvatarOf(d, "author") } };
+        var cards = new List<ForgeCard> { new("", Author(d), Text(d, "createdAt"), "", Text(d, "body")) { AvatarUrl = AvatarOf(d, "author") } };
         foreach (var comment in d.GetProperty("comments").GetProperty("nodes").EnumerateArray())
         {
             cards.Add(new("", Author(comment), Text(comment, "createdAt"), "", Text(comment, "body"), Text(comment, "id") == answerId ? "Answer" : "") { Id = comment.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", AvatarUrl = AvatarOf(comment, "author") });
@@ -203,7 +203,7 @@ public sealed partial class GitHubBrowser
         { Viewer = Person(json.RootElement.GetProperty("data"), "viewer") };
     }
 
-    private async Task<GitHubView> ReleasesAsync(string directory, RepoFacts repo, int limit, CancellationToken ct)
+    private async Task<ForgeView> ReleasesAsync(string directory, RepoFacts repo, int limit, CancellationToken ct)
     {
         using var json = await RestAsync(directory, $"repos/{repo.Slug}/releases?per_page={limit}", ct);
         var items = json.RootElement.EnumerateArray().ToList();
@@ -218,14 +218,14 @@ public sealed partial class GitHubBrowser
             var tag = Text(r, "tag_name");
             var name = Text(r, "name") is { Length: > 0 } n ? n : tag;
             var badge = Bool(r, "draft") ? "Draft" : Bool(r, "prerelease") ? "Pre-release" : r.Equals(items.FirstOrDefault(i => !Bool(i, "draft") && !Bool(i, "prerelease"))) ? "Latest" : "";
-            return new GitHubCard(name, r.TryGetProperty("author", out var a) ? Text(a, "login") : "", Text(r, "published_at") is { Length: > 0 } p ? p : Text(r, "created_at"), "released this · " + tag, body.ToString(), badge, Text(r, "html_url")) { AvatarUrl = AvatarOf(r, "author") };
+            return new ForgeCard(name, r.TryGetProperty("author", out var a) ? Text(a, "login") : "", Text(r, "published_at") is { Length: > 0 } p ? p : Text(r, "created_at"), "released this · " + tag, body.ToString(), badge, Text(r, "html_url")) { AvatarUrl = AvatarOf(r, "author") };
         }).ToList();
         return new(false, "", "Releases", "", "none", [], cards, [], items.Count >= limit, items.Count + " releases");
     }
 
     private static string Size(long bytes) => bytes >= 1 << 20 ? (bytes / (double)(1 << 20)).ToString("0.0", CultureInfo.InvariantCulture) + " MB" : (bytes / 1024.0).ToString("0.0", CultureInfo.InvariantCulture) + " KB";
 
-    private async Task<GitHubView> DeploymentsAsync(string directory, RepoFacts repo, int limit, CancellationToken ct)
+    private async Task<ForgeView> DeploymentsAsync(string directory, RepoFacts repo, int limit, CancellationToken ct)
     {
         using var json = await GraphQlAsync(directory, "query($owner: String!, $name: String!, $first: Int!) { repository(owner: $owner, name: $name) { deployments(first: $first, orderBy: {field: CREATED_AT, direction: DESC}) { totalCount pageInfo { hasNextPage } nodes { id environment ref { name } commit { abbreviatedOid } creator { login avatarUrl(size: 48) } createdAt latestStatus { state } } } } }", ct, ("owner", repo.Owner), ("name", repo.Name), ("first", limit));
         var list = json.RootElement.GetProperty("data").GetProperty("repository").GetProperty("deployments");
@@ -235,13 +235,13 @@ public sealed partial class GitHubBrowser
             var state = status switch { "SUCCESS" or "ACTIVE" => "success", "FAILURE" or "ERROR" => "failure", "INACTIVE" => "skipped", "IN_PROGRESS" => "running", "QUEUED" or "PENDING" or "WAITING" => "queued", _ => "none" };
             var branch = n.TryGetProperty("ref", out var rf) && rf.ValueKind == JsonValueKind.Object ? Text(rf, "name") : "";
             var sha = n.TryGetProperty("commit", out var cm) && cm.ValueKind == JsonValueKind.Object ? Text(cm, "abbreviatedOid") : "";
-            return new GitHubRow(Text(n, "id"), Text(n, "environment"), state, $"{(n.TryGetProperty("creator", out var cr) ? Text(cr, "login") : "")} deployed {sha}", branch.Length > 0 ? [new(branch, "")] : [], status.Length > 0 ? status.ToLowerInvariant().Replace('_', ' ') : "no status", "", Text(n, "createdAt"))
+            return new ForgeRow(Text(n, "id"), Text(n, "environment"), state, $"{(n.TryGetProperty("creator", out var cr) ? Text(cr, "login") : "")} deployed {sha}", branch.Length > 0 ? [new(branch, "")] : [], status.Length > 0 ? status.ToLowerInvariant().Replace('_', ' ') : "no status", "", Text(n, "createdAt"))
             { Person = Person(n, "creator") };
         }).ToList();
         return new(false, "", "Deployments", "", "none", rows, [], [], list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean(), list.GetProperty("totalCount").GetInt32() + " deployments");
     }
 
-    private async Task<GitHubView> PackagesAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, CancellationToken ct)
+    private async Task<ForgeView> PackagesAsync(string directory, RepoFacts repo, Dictionary<string, string> filters, CancellationToken ct)
     {
         var type = filters.GetValueOrDefault("type", "container");
         JsonDocument? json = null;
@@ -259,7 +259,7 @@ public sealed partial class GitHubBrowser
         {
             var rows = json.RootElement.EnumerateArray()
                 .Where(p => p.TryGetProperty("repository", out var r) && r.ValueKind == JsonValueKind.Object && string.Equals(Text(r, "full_name"), repo.Slug, StringComparison.OrdinalIgnoreCase))
-                .Select(p => new GitHubRow(Text(p, "name"), Text(p, "name"), "none", Text(p, "visibility"), [new(type, "")], p.TryGetProperty("version_count", out var v) ? v.GetInt32() + " versions" : "", Text(p, "html_url"), Text(p, "updated_at"))).ToList();
+                .Select(p => new ForgeRow(Text(p, "name"), Text(p, "name"), "none", Text(p, "visibility"), [new(type, "")], p.TryGetProperty("version_count", out var v) ? v.GetInt32() + " versions" : "", Text(p, "html_url"), Text(p, "updated_at"))).ToList();
             return new(false, "", "Packages", "Packages of this repository, by type", "none", rows, [], [new("type", "Type", PackageTypes, type)], false, rows.Count + " packages");
         }
     }

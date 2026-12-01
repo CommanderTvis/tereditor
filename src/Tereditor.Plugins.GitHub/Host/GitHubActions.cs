@@ -10,12 +10,12 @@ public sealed partial class GitHubBrowser
 {
     private const int LogStepLines = 5000;
     private const int LogTotalLines = 20000;
-    private readonly ConcurrentDictionary<string, GitHubLog> logs = new();
+    private readonly ConcurrentDictionary<string, ForgeLog> logs = new();
 
-    public async Task<GitHubPostResult> PostAsync(string directory, GitHubPostParams p, CancellationToken ct)
+    public async Task<ForgePostResult> PostAsync(string directory, ForgePostParams p, CancellationToken ct)
     {
         var discussion = p.Kind == "discussions";
-        GitHubEvent? posted = null;
+        ForgeEvent? posted = null;
         try
         {
             if (Offline) return new(false, "GitHub is switched off for this session.");
@@ -58,7 +58,7 @@ public sealed partial class GitHubBrowser
     /// On success the saved issue lists and any list request already in flight are dropped, so the next list read is live. A timeout is an
     /// unknown outcome: the answer says so, because the issue may exist.
     /// </summary>
-    public async Task<GitHubCreateIssueResult> CreateIssueAsync(string directory, GitHubCreateIssueParams p, CancellationToken ct)
+    public async Task<ForgeCreateIssueResult> CreateIssueAsync(string directory, ForgeCreateIssueParams p, CancellationToken ct)
     {
         try
         {
@@ -81,9 +81,9 @@ public sealed partial class GitHubBrowser
             {
                 using var json = JsonDocument.Parse(result.Output);
                 var root = json.RootElement;
-                var applied = root.TryGetProperty("labels", out var made) && made.ValueKind == JsonValueKind.Array ? made.EnumerateArray().Select(l => new GitHubLabel(Text(l, "name"), Text(l, "color"))).ToList() : [];
-                var people = root.TryGetProperty("assignees", out var who) && who.ValueKind == JsonValueKind.Array ? who.EnumerateArray().Select(a => new GitHubPerson(Text(a, "login"), Text(a, "avatar_url"))).ToList() : [];
-                var item = new GitHubItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", applied, 0,
+                var applied = root.TryGetProperty("labels", out var made) && made.ValueKind == JsonValueKind.Array ? made.EnumerateArray().Select(l => new ForgeLabel(Text(l, "name"), Text(l, "color"))).ToList() : [];
+                var people = root.TryGetProperty("assignees", out var who) && who.ValueKind == JsonValueKind.Array ? who.EnumerateArray().Select(a => new ForgePerson(Text(a, "login"), Text(a, "avatar_url"))).ToList() : [];
+                var item = new ForgeItem(root.GetProperty("number").GetInt32(), Text(root, "title"), "open", false, root.TryGetProperty("user", out var user) ? Text(user, "login") : "", applied, 0,
                     Text(root, "created_at"), Text(root, "updated_at"), null, Text(root, "html_url"), "none", "none")
                 { AuthorPerson = Person(root, "user"), Assignees = people };
                 return new(true, null, item) { Note = NotApplied(p, labels, assignees, applied, people) };
@@ -100,7 +100,7 @@ public sealed partial class GitHubBrowser
     private static IReadOnlyList<string> Clean(IReadOnlyList<string>? names) => [.. (names ?? []).Select(n => n.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)];
 
     /// <summary>Says what the user chose and the issue does not have: choices the host did not send (no push access) and ones GitHub dropped.</summary>
-    private static string? NotApplied(GitHubCreateIssueParams p, IReadOnlyList<string> sentLabels, IReadOnlyList<string> sentAssignees, IReadOnlyList<GitHubLabel> labels, IReadOnlyList<GitHubPerson> people)
+    private static string? NotApplied(ForgeCreateIssueParams p, IReadOnlyList<string> sentLabels, IReadOnlyList<string> sentAssignees, IReadOnlyList<ForgeLabel> labels, IReadOnlyList<ForgePerson> people)
     {
         var wantedLabels = Clean(p.Labels); var wantedPeople = Clean(p.Assignees);
         var missingLabels = wantedLabels.Where(w => !labels.Any(l => string.Equals(l.Name, w, StringComparison.OrdinalIgnoreCase))).ToList();
@@ -114,7 +114,7 @@ public sealed partial class GitHubBrowser
     }
 
     /// <summary>People GitHub lists as assignable here (the first 100), for the New issue form.</summary>
-    public async Task<GitHubAssignees> AssigneesAsync(string directory, CancellationToken ct)
+    public async Task<ForgeAssignees> AssigneesAsync(string directory, CancellationToken ct)
     {
         try
         {
@@ -123,7 +123,7 @@ public sealed partial class GitHubBrowser
             var result = await run("gh", directory, ["api", $"repos/{repo.Slug}/assignees?per_page=100"], Query, GhEnvironment, ct);
             if (result.ExitCode != 0) return new([], Trim(result.Error, "gh could not list the people who can be assigned."));
             using var json = JsonDocument.Parse(result.Output);
-            return new([.. json.RootElement.EnumerateArray().Select(e => new GitHubPerson(Text(e, "login"), Text(e, "avatar_url"))).Where(p => p.Login.Length > 0)]);
+            return new([.. json.RootElement.EnumerateArray().Select(e => new ForgePerson(Text(e, "login"), Text(e, "avatar_url"))).Where(p => p.Login.Length > 0)]);
         }
         catch (Exception error) when (IsExpected(error)) { return new([], Describe(error)); }
     }
@@ -148,7 +148,7 @@ public sealed partial class GitHubBrowser
             : text;
     }
 
-    public async Task<GitHubLog> LogAsync(string directory, GitHubLogParams p, CancellationToken ct)
+    public async Task<ForgeLog> LogAsync(string directory, ForgeLogParams p, CancellationToken ct)
     {
         try
         {
@@ -181,7 +181,7 @@ public sealed partial class GitHubBrowser
         public string Name { get; } = name;
         public DateTimeOffset? Started { get; } = started;
         public bool Error { get; set; }
-        public List<GitHubLogLine> Lines { get; } = [];
+        public List<ForgeLogLine> Lines { get; } = [];
     }
 
     private static List<StepStart> StepStarts(JsonElement job)
@@ -196,7 +196,7 @@ public sealed partial class GitHubBrowser
     /// Splits a job log into its steps and keeps it bounded. A line belongs to the last step that started at or before the line's time
     /// (steps carry second precision, the log finer); lines with no time stay with the step before. Colour codes stay in the text.
     /// </summary>
-    public static GitHubLog ParseLog(string text, string url, IReadOnlyList<StepStart>? starts = null)
+    public static ForgeLog ParseLog(string text, string url, IReadOnlyList<StepStart>? starts = null)
     {
         var steps = (starts is { Count: > 0 } ? starts : [new StepStart(0, "", "")])
             .Select(s => new StepBuilder(s.Number, s.Name, DateTimeOffset.TryParse(s.Started, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t : null))
@@ -220,7 +220,7 @@ public sealed partial class GitHubBrowser
             var error = line.StartsWith("##[error]", StringComparison.Ordinal);
             if (error) { line = line["##[error]".Length..]; current.Error = true; }
             if (line.Length == 0 && time.Length == 0) continue;
-            current.Lines.Add(new GitHubLogLine(time, line) { Header = header, Grouped = inGroup && !header, Error = error });
+            current.Lines.Add(new ForgeLogLine(time, line) { Header = header, Grouped = inGroup && !header, Error = error });
         }
         var cut = 0;
         var kept = steps.OrderBy(s => s.Number).Select(s => (Step: s, Lines: s.Lines, Cut: 0)).ToList();
@@ -236,6 +236,6 @@ public sealed partial class GitHubBrowser
             kept[i] = (kept[i].Step, kept[i].Lines.GetRange(drop, kept[i].Lines.Count - drop), kept[i].Cut + drop);
             total -= drop; cut += drop;
         }
-        return new([.. kept.Select(s => new GitHubLogStep(s.Step.Number, s.Step.Name, s.Lines, s.Step.Error, s.Cut))], cut, url);
+        return new([.. kept.Select(s => new ForgeLogStep(s.Step.Number, s.Step.Name, s.Lines, s.Step.Error, s.Cut))], cut, url);
     }
 }

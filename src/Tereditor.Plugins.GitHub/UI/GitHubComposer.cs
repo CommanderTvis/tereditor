@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.GitHub.UI;
 /// <summary>
 /// The comment box at the end of a conversation, in GitHub's layout: the signed-in account's picture by "Add a comment", Write and
 /// Preview tabs, Comment, and Close or Reopen. Nothing is
-/// sent except by a click (or Ctrl/Cmd+Enter) on a button here. The draft lives in <see cref="GitHubDrafts"/>, so a refresh that
+/// sent except by a click (or Ctrl/Cmd+Enter) on a button here. The draft lives in <see cref="ForgeDrafts"/>, so a refresh that
 /// rebuilds the view keeps what was typed.
 /// </summary>
 internal sealed class GitHubComposer : Border
@@ -20,19 +20,19 @@ internal sealed class GitHubComposer : Border
     internal const double Inset = 12;
 
     private readonly string key;
-    private readonly Func<string, string, Task<GitHubPostResult>> post;
-    private readonly Action<GitHubEvent?, string?> posted;
+    private readonly Func<string, string, Task<ForgePostResult>> post;
+    private readonly Action<ForgeEvent?, string?> posted;
     private readonly GitHubMarkdownEditor editor;
     private TextBox box => editor.Box;
     private readonly Button comment;
     private readonly Button? state;
     private readonly TextBlock status = Ui.Text("", Ui.Muted, 12);
     private readonly StackPanel heading = new() { Name = "GitHubViewer", Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
-    private GitHubPerson? viewer;
+    private ForgePerson? viewer;
     private bool posting;
     private string current = "open";
 
-    public GitHubComposer(string key, bool canChangeState, Func<string, string, Task<GitHubPostResult>> post, Action<GitHubEvent?, string?> posted, GitHubLinker? linker)
+    public GitHubComposer(string key, bool canChangeState, Func<string, string, Task<ForgePostResult>> post, Action<ForgeEvent?, string?> posted, GitHubLinker? linker)
     {
         this.key = key; this.post = post; this.posted = posted;
         editor = new("GitHubCommentBox", "Leave a comment", 110, linker);
@@ -47,8 +47,8 @@ internal sealed class GitHubComposer : Border
         Child = body;
         Padding = new Thickness(Inset); Margin = new Thickness(0, 8, 0, 0);
         BorderBrush = Ui.BorderBrush; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(6); ClipToBounds = true;
-        box.Text = GitHubDrafts.Get(key);
-        box.TextChanged += (_, _) => { GitHubDrafts.Set(key, box.Text ?? ""); Update(); };
+        box.Text = ForgeDrafts.Get(key);
+        box.TextChanged += (_, _) => { ForgeDrafts.Set(key, box.Text ?? ""); Update(); };
         box.KeyDown += (_, e) =>
         {
             if (e.Key == Key.Enter && (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))) { e.Handled = true; _ = SubmitAsync("comment"); }
@@ -66,7 +66,7 @@ internal sealed class GitHubComposer : Border
     }
 
     /// <summary>Shows who will comment; without a signed-in account the box has no heading at all.</summary>
-    public void SetViewer(GitHubPerson? person, Func<string, Task<byte[]?>>? avatars)
+    public void SetViewer(ForgePerson? person, Func<string, Task<byte[]?>>? avatars)
     {
         if (person == viewer) return;
         viewer = person;
@@ -96,11 +96,11 @@ internal sealed class GitHubComposer : Border
         if (posting || action == "comment" && text.Trim().Length == 0) return;
         posting = true; Update();
         status.Foreground = Ui.Muted; status.Text = "Posting…";
-        GitHubPostResult result;
+        ForgePostResult result;
         try { result = await post(action, text); }
         catch (Exception error) when (error is not OperationCanceledException) { result = new(false, error.Message); }
         posting = false;
-        if (result.Event is not null) { box.Text = ""; GitHubDrafts.Set(key, ""); }
+        if (result.Event is not null) { box.Text = ""; ForgeDrafts.Set(key, ""); }
         if (result.Ok) status.Text = "";
         else { status.Foreground = Ui.Danger; status.Text = result.Problem ?? "gh could not post."; }
         Update();

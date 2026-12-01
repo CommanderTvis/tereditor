@@ -50,7 +50,7 @@ internal static class GitHubWebLink
     }
 
     /// <summary>The repository's address from an answer: its own, or the first github.com address in its rows or summary cut to owner and name.</summary>
-    internal static string RepoUrl(GitHubView view)
+    internal static string RepoUrl(ForgeView view)
     {
         if (view.RepoUrl.Length > 0) return view.RepoUrl;
         var url = view.Rows.Select(r => r.Url).Concat([view.Summary]).FirstOrDefault(u => u.StartsWith("https://github.com/", StringComparison.Ordinal)) ?? "";

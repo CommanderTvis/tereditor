@@ -33,13 +33,13 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
 
     private static bool Offline => Environment.GetEnvironmentVariable("TEREDITOR_GH_OFFLINE") == "1";
 
-    private async Task<GitHubList> FetchListAsync(string directory, GitHubListParams p, CancellationToken ct)
+    private async Task<ForgeList> FetchListAsync(string directory, ForgeListParams p, CancellationToken ct)
     {
         try
         {
             if (Offline) return Empty("", "GitHub is switched off for this session.");
             var repo = await RepoAsync(directory, ct);
-            var kind = p.Kind == "pulls" ? "pr" : "issue";
+            var kind = p.Kind == ForgeMethods.Changes ? "pr" : "issue";
             var user = p.Query.Trim();
             var baseQuery = $"repo:{repo.Slug} is:{kind} {StateQualifiers().Replace(user, "").Trim()}".Trim();
             var full = $"repo:{repo.Slug} is:{kind} {(user.Length == 0 ? "is:open" : user)}" + (user.Contains("sort:", StringComparison.Ordinal) ? "" : " sort:created-desc");
@@ -51,20 +51,20 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
             var items = list.GetProperty("nodes").EnumerateArray().Where(node => node.ValueKind == JsonValueKind.Object && node.TryGetProperty("number", out _))
                 .Select(Item).ToList();
             var key = $"list|{repo.Slug}|{kind}|{full}|{limit}";
-            var result = new GitHubList(false, "", repo.Slug, items, data.GetProperty("open").GetProperty("issueCount").GetInt32(),
+            var result = new ForgeList(false, "", repo.Slug, items, data.GetProperty("open").GetProperty("issueCount").GetInt32(),
                 data.GetProperty("closed").GetProperty("issueCount").GetInt32(), list.GetProperty("pageInfo").GetProperty("hasNextPage").GetBoolean())
             {
                 RepoLabels = data.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Object ? Labels(labels) : [],
                 NewIssueBlocked = kind == "issue" ? repo.NewIssueBlocked : null,
                 NewIssueExtras = kind == "issue" && repo.NewIssueBlocked is null && repo.CanPush
             };
-            var revision = Revise(key, JsonSerializer.Serialize(result, GitHubJson.Default.GitHubList));
+            var revision = Revise(key, JsonSerializer.Serialize(result, ForgeJson.Default.ForgeList));
             return p.Revision == revision ? result with { Unchanged = true, Revision = revision, Items = [] } : result with { Revision = revision };
         }
         catch (Exception error) when (IsExpected(error)) { return Empty("", Describe(error)); }
     }
 
-    private async Task<GitHubDetail> FetchDetailAsync(string directory, GitHubDetailParams p, CancellationToken ct)
+    private async Task<ForgeDetail> FetchDetailAsync(string directory, ForgeDetailParams p, CancellationToken ct)
     {
         try
         {
@@ -98,12 +98,12 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
                 }
                 catch (Exception error) when (IsExpected(error)) { timelineProblem = "The conversation could not be loaded. " + Describe(error); }
                 var author = Text(head.GetProperty("author"), "login");
-                var detail = new GitHubDetail(false, "", repo.Slug, pull ? "pulls" : "issues", p.Number, Text(head, "title"), State(head), pull && Bool(head, "isDraft"), author,
+                var detail = new ForgeDetail(false, "", repo.Slug, pull ? ForgeMethods.Changes : ForgeMethods.Issues, p.Number, Text(head, "title"), State(head), pull && Bool(head, "isDraft"), author,
                     Text(head, "createdAt"), Text(head, "url"), Text(head, "body"), Labels(head), Names(head, "assignees", "login"),
                     head.TryGetProperty("milestone", out var milestone) && milestone.ValueKind == JsonValueKind.Object ? Text(milestone, "title") : null,
-                    [.. nodes.Select(Event).OfType<GitHubEvent>()], truncated, pull ? Pull(head) : null)
+                    [.. nodes.Select(Event).OfType<ForgeEvent>()], truncated, pull ? Pull(head) : null)
                 { TimelineProblem = timelineProblem, People = People(head), AuthorAvatarUrl = AvatarOf(head, "author"), Viewer = Person(first.RootElement.GetProperty("data"), "viewer") };
-                var revision = Revise($"detail|{repo.Slug}|{p.Number}", JsonSerializer.Serialize(detail, GitHubJson.Default.GitHubDetail));
+                var revision = Revise($"detail|{repo.Slug}|{p.Number}", JsonSerializer.Serialize(detail, ForgeJson.Default.ForgeDetail));
                 return p.Revision == revision ? detail with { Unchanged = true, Revision = revision, Body = "", Timeline = [] } : detail with { Revision = revision };
             }
             finally { foreach (var document in documents) document.Dispose(); }
@@ -111,7 +111,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         catch (Exception error) when (IsExpected(error)) { return Failed(p, Describe(error)); }
     }
 
-    public async Task<GitHubInfo> InfoAsync(string directory, int pollSeconds, CancellationToken ct)
+    public async Task<ForgeInfo> InfoAsync(string directory, int pollSeconds, CancellationToken ct)
     {
         var account = "";
         var signedIn = false;
@@ -180,7 +180,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         return revision;
     }
 
-    private static GitHubItem Item(JsonElement node)
+    private static ForgeItem Item(JsonElement node)
     {
         var pull = Text(node, "__typename") == "PullRequest";
         return new(node.GetProperty("number").GetInt32(), Text(node, "title"), State(node), pull && Bool(node, "isDraft"), Author(node), Labels(node),
@@ -191,19 +191,19 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     }
 
     /// <summary>The person a node names, from GraphQL or REST; null when it names none.</summary>
-    private static GitHubPerson? Person(JsonElement node, string property) =>
+    private static ForgePerson? Person(JsonElement node, string property) =>
         node.ValueKind == JsonValueKind.Object && node.TryGetProperty(property, out var who) && who.ValueKind == JsonValueKind.Object && Text(who, "login") is { Length: > 0 } login
             ? new(login, Text(who, "avatarUrl") is { Length: > 0 } avatar ? avatar : Text(who, "avatar_url")) { Name = Text(who, "name") }
             : null;
 
     private static string AvatarOf(JsonElement node, string property) => Person(node, property)?.AvatarUrl ?? "";
 
-    private static IReadOnlyList<GitHubPerson> People(JsonElement node) =>
-        node.TryGetProperty("assignees", out var items) ? [.. items.GetProperty("nodes").EnumerateArray().Select(i => new GitHubPerson(Text(i, "login"), Text(i, "avatarUrl")))] : [];
+    private static IReadOnlyList<ForgePerson> People(JsonElement node) =>
+        node.TryGetProperty("assignees", out var items) ? [.. items.GetProperty("nodes").EnumerateArray().Select(i => new ForgePerson(Text(i, "login"), Text(i, "avatarUrl")))] : [];
 
-    private static GitHubPullFacts Pull(JsonElement node)
+    private static ForgeChangeFacts Pull(JsonElement node)
     {
-        var runs = new List<GitHubCheck>();
+        var runs = new List<ForgeCheck>();
         var rollup = Rollup(node);
         if (rollup.ValueKind == JsonValueKind.Object && rollup.TryGetProperty("contexts", out var contexts))
             foreach (var context in contexts.GetProperty("nodes").EnumerateArray())
@@ -240,12 +240,12 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     private static string Subject(JsonElement node, string name) =>
         node.TryGetProperty(name, out var s) && s.ValueKind == JsonValueKind.Object && s.TryGetProperty("number", out var n) ? "#" + n.GetInt32() + " " + Text(s, "title") : "";
 
-    private static GitHubEvent? Event(JsonElement node)
+    private static ForgeEvent? Event(JsonElement node)
     {
         var at = Text(node, "createdAt");
         var actor = node.TryGetProperty("actor", out var a) && a.ValueKind == JsonValueKind.Object ? Text(a, "login") : "";
         var avatar = AvatarOf(node, "actor");
-        GitHubEvent Simple(string kind, string detail = "", string color = "") => new(kind, actor, at, "", detail, color) { AvatarUrl = avatar };
+        ForgeEvent Simple(string kind, string detail = "", string color = "") => new(kind, actor, at, "", detail, color) { AvatarUrl = avatar };
         switch (Text(node, "__typename"))
         {
             case "IssueComment": return new("comment", Author(node), at, Text(node, "body"), Text(node, "authorAssociation")) { Id = node.TryGetProperty("databaseId", out var dbid) && dbid.ValueKind == JsonValueKind.Number ? dbid.GetInt64().ToString(CultureInfo.InvariantCulture) : "", AvatarUrl = AvatarOf(node, "author") };
@@ -289,7 +289,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
             case "HeadRefForcePushedEvent": return Simple("force-pushed");
             case "HeadRefDeletedEvent": return Simple("branch-deleted", Text(node, "headRefName"));
             case "PullRequestReview":
-                var comments = node.GetProperty("comments").GetProperty("nodes").EnumerateArray().Select(c => new GitHubReviewComment(Text(c, "path"), Text(c, "body"))).ToList();
+                var comments = node.GetProperty("comments").GetProperty("nodes").EnumerateArray().Select(c => new ForgeReviewComment(Text(c, "path"), Text(c, "body"))).ToList();
                 return new("review", Author(node), at, Text(node, "body"), Text(node, "state") switch
                 {
                     "APPROVED" => "approved",
@@ -317,7 +317,7 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
     };
 
     /// <summary>Whether this clone holds the commit, asked when its link is clicked: it opens in the app if so and on github.com if not.</summary>
-    public async Task<GitHubCommitFound> HasCommitAsync(string directory, string sha, CancellationToken ct)
+    public async Task<ForgeCommitFound> HasCommitAsync(string directory, string sha, CancellationToken ct)
     {
         if (!FullSha().IsMatch(sha)) return new(false);
         try { return new((await run("git", directory, ["cat-file", "-e", sha + "^{commit}"], TimeSpan.FromSeconds(5), GhEnvironment, ct)).ExitCode == 0); }
@@ -332,8 +332,8 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
 
     private static string State(JsonElement node) => Text(node, "state") switch { "OPEN" => "open", "MERGED" => "merged", _ => "closed" };
 
-    private static IReadOnlyList<GitHubLabel> Labels(JsonElement node) =>
-        node.TryGetProperty("labels", out var labels) ? [.. labels.GetProperty("nodes").EnumerateArray().Select(l => new GitHubLabel(Text(l, "name"), Text(l, "color")))] : [];
+    private static IReadOnlyList<ForgeLabel> Labels(JsonElement node) =>
+        node.TryGetProperty("labels", out var labels) ? [.. labels.GetProperty("nodes").EnumerateArray().Select(l => new ForgeLabel(Text(l, "name"), Text(l, "color")))] : [];
 
     private static IReadOnlyList<string> Names(JsonElement node, string list, string property) =>
         node.TryGetProperty(list, out var items) ? [.. items.GetProperty("nodes").EnumerateArray().Select(i => Text(i, property))] : [];
@@ -356,9 +356,9 @@ public sealed partial class GitHubBrowser(ToolRunner run, GitHubCache? cache = n
         _ => error.Message
     };
 
-    private static GitHubList Empty(string repo, string problem) => new(false, "", repo, [], 0, 0, false, problem);
+    private static ForgeList Empty(string repo, string problem) => new(false, "", repo, [], 0, 0, false, problem);
 
-    private static GitHubDetail Failed(GitHubDetailParams p, string problem) =>
+    private static ForgeDetail Failed(ForgeDetailParams p, string problem) =>
         new(false, "", "", p.Kind, p.Number, "", "open", false, "", "", "", "", [], [], null, [], false, null, problem);
 
     [GeneratedRegex("^([0-9a-f]{40}|[0-9a-f]{64})$")]

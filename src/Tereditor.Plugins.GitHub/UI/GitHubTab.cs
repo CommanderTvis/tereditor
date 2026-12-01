@@ -20,7 +20,7 @@ namespace Tereditor.Plugins.GitHub.UI;
 /// </summary>
 internal sealed class GitHubTab : Border
 {
-    public const string Issues = "issues", Pulls = "pulls", Settings = "settings";
+    public const string Issues = "issues", Pulls = "changes", Settings = "settings";
 
     internal static readonly IBrush Open = new SolidColorBrush(Color.Parse("#238636"));
     internal static readonly IBrush Done = new SolidColorBrush(Color.Parse("#8957e5"));
@@ -34,13 +34,13 @@ internal sealed class GitHubTab : Border
     private ScrollViewer scroll => page.Scroll;
     private readonly DispatcherTimer poll = new();
     private readonly TextBox queryBox = new() { Name = "GitHubQuery", PlaceholderText = "Search all issues", MinWidth = 280, Text = "is:open" };
-    private IReadOnlyList<GitHubPerson> authors = [];
-    private IReadOnlyList<GitHubLabel> repoLabels = [];
+    private IReadOnlyList<ForgePerson> authors = [];
+    private IReadOnlyList<ForgeLabel> repoLabels = [];
     private readonly GitHubLinker linker;
-    private readonly List<GitHubEvent> pending = [];
+    private readonly List<ForgeEvent> pending = [];
     private readonly HashSet<string> expandedCommits = [];
     private GitHubComposer? composer;
-    private GitHubDetail? shown;
+    private ForgeDetail? shown;
     private string repoSlug = "";
     private readonly string kind;
     private int? number;
@@ -54,10 +54,10 @@ internal sealed class GitHubTab : Border
     private string? createdNote;
     private int createdNoteFor;
     private bool composing;
-    private GitHubItem? created;
+    private ForgeItem? created;
     private DateTimeOffset createdAt;
 
-    internal static bool Handles(string id) => id is Issues or Pulls or Settings || id.StartsWith("issue:", StringComparison.Ordinal) || id.StartsWith("pull:", StringComparison.Ordinal);
+    internal static bool Handles(string id) => id is Issues or Pulls or Settings || id.StartsWith("issue:", StringComparison.Ordinal) || id.StartsWith("change:", StringComparison.Ordinal);
 
     /// <summary>Where avatar bytes come from: the host (it fetches and saves them). Checks replace it.</summary>
     internal Func<string, Task<byte[]?>>? AvatarSource { get; set; }
@@ -73,7 +73,7 @@ internal sealed class GitHubTab : Border
         Name = "GitHubTab";
         var parts = id.Split(':', 2);
         standalone = parts.Length == 2 && int.TryParse(parts[1], out _);
-        kind = parts[0] switch { "pull" or Pulls => Pulls, Settings => Settings, _ => Issues };
+        kind = parts[0] switch { "change" or Pulls => Pulls, Settings => Settings, _ => Issues };
         if (standalone) number = int.Parse(parts[1]);
         queryBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { limit = 25; revision = null; Refresh(); } };
         linker = new(() => repoSlug, HandleLink);
@@ -98,9 +98,9 @@ internal sealed class GitHubTab : Border
     private void ShowForm()
     {
         form ??= new GitHubNewIssue(workspace, linker,
-            (draft, ct) => Task.Run(async () => await context.RequestAsync(GitHubContract.CreateIssue, new GitHubCreateIssueParams(workspace, draft.Title, draft.Body, draft.Labels, draft.Assignees), ct).AsTask(), ct),
+            (draft, ct) => Task.Run(async () => await context.RequestAsync(ForgeMethods.CreateIssue, new ForgeCreateIssueParams(workspace, draft.Title, draft.Body, draft.Labels, draft.Assignees), ct).AsTask(), ct),
             IssueCreated, LeaveForm,
-            ct => Task.Run(async () => await context.RequestAsync(GitHubContract.Assignees, new GitHubAssigneesParams(workspace), ct).AsTask(), ct));
+            ct => Task.Run(async () => await context.RequestAsync(ForgeMethods.Assignees, new ForgeAssigneesParams(workspace), ct).AsTask(), ct));
         if (factsKnown) form.SetChoices(repoLabels, newIssueExtras);
         (form.Parent as Panel)?.Children.Remove(form);
         if (form.Parent is ContentControl holder) holder.Content = null;
@@ -114,7 +114,7 @@ internal sealed class GitHubTab : Border
     }
 
     /// <summary>GitHub made the issue: the form is done, the new issue opens, and the list shows it at once (search can lag) until a refresh returns it.</summary>
-    internal void IssueCreated(GitHubCreateIssueResult result)
+    internal void IssueCreated(ForgeCreateIssueResult result)
     {
         if (result.Item is not { } item)
         {
@@ -133,7 +133,7 @@ internal sealed class GitHubTab : Border
     }
 
     /// <summary>Adds the issue made from here to a list that does not hold it yet: GitHub's search can lag a moment behind a new issue. Dropped when the list has it or after two minutes.</summary>
-    internal GitHubList WithCreated(GitHubList list)
+    internal ForgeList WithCreated(ForgeList list)
     {
         if (created is not { } item) return list;
         if (list.Items.Any(i => i.Number == item.Number) || DateTimeOffset.UtcNow - createdAt > TimeSpan.FromMinutes(2)) { created = null; return list; }
@@ -146,7 +146,7 @@ internal sealed class GitHubTab : Border
     {
         if (GitHubLinks.Parse(url, repoSlug) is not { } target) return false;
         var parts = target.Id.Split(':', 2);
-        if (!standalone && !composing && parts.Length == 2 && (parts[0] == "issue" && kind == Issues || parts[0] == "pull" && kind == Pulls))
+        if (!standalone && !composing && parts.Length == 2 && (parts[0] == "issue" && kind == Issues || parts[0] == "change" && kind == Pulls))
         {
             number = int.Parse(parts[1]); revision = null; pending.Clear(); Refresh();
         }
@@ -160,7 +160,7 @@ internal sealed class GitHubTab : Border
         catch (Exception error) when (error is not OperationCanceledException) { context.Notify(PluginNotificationKind.Error, "Couldn't open GitHub", error.Message); }
     }
 
-    private void Interval() => poll.Interval = TimeSpan.FromSeconds(Math.Clamp(context.Settings<GitHubSettings>().PollSeconds, 15, 600));
+    private void Interval() => poll.Interval = TimeSpan.FromSeconds(Math.Clamp(context.Settings<ForgeSettings>().PollSeconds, 15, 600));
 
     private void Refresh()
     {
@@ -198,7 +198,7 @@ internal sealed class GitHubTab : Border
         try
         {
             var token = lifetime?.Token ?? CancellationToken.None;
-            var list = await Task.Run(async () => await context.RequestAsync(GitHubContract.List, new(workspace, kind, "is:open", 1, null), token).AsTask(), token);
+            var list = await Task.Run(async () => await context.RequestAsync(ForgeMethods.List, new(workspace, kind, "is:open", 1, null), token).AsTask(), token);
             if (list is { Problem: null }) { repoSlug = list.Repo; repoLabels = list.RepoLabels; newIssueExtras = list.NewIssueExtras; factsKnown = true; form?.SetChoices(repoLabels, newIssueExtras); }
         }
         catch (Exception error) when (error is not OutOfMemoryException) { }
@@ -209,7 +209,7 @@ internal sealed class GitHubTab : Border
     {
         var query = queryBox.Text ?? "";
         var current = revision;
-        var list = await CallAsync(async ct => await context.RequestAsync(GitHubContract.List, new(workspace, kind, query, limit, current), ct).AsTask(), mine, token);
+        var list = await CallAsync(async ct => await context.RequestAsync(ForgeMethods.List, new(workspace, kind, query, limit, current), ct).AsTask(), mine, token);
         if (list is null) return;
         freshness.Apply(list.Cached);
         if (list.Problem is not null) { Show(Message(list.Problem)); return; }
@@ -220,7 +220,7 @@ internal sealed class GitHubTab : Border
         RenderList(list);
     }
 
-    internal void RenderList(GitHubList list)
+    internal void RenderList(ForgeList list)
     {
         freshness.Url = list.Repo.Length > 0 ? $"https://github.com/{list.Repo}/{(kind == Pulls ? "pulls" : "issues")}" : "";
         var offset = scroll.Offset;
@@ -279,7 +279,7 @@ internal sealed class GitHubTab : Border
         Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
     }
 
-    private Control Chip(string label, string qualifier, IReadOnlyList<(string Label, string Value)> options, IReadOnlyList<GitHubPerson>? people = null)
+    private Control Chip(string label, string qualifier, IReadOnlyList<(string Label, string Value)> options, IReadOnlyList<ForgePerson>? people = null)
     {
         var current = System.Text.RegularExpressions.Regex.Match(queryBox.Text ?? "", "(^|\\s)" + qualifier + ":(\"[^\"]*\"|\\S+)");
         var chipText = Ui.Text(label + (current.Success ? ": " + current.Groups[2].Value.Trim('"') : "") + " ▾", Ui.TextBrush, 13);
@@ -320,7 +320,7 @@ internal sealed class GitHubTab : Border
         return button;
     }
 
-    private Control Row(GitHubItem item)
+    private Control Row(ForgeItem item)
     {
         var grid = new Grid { ColumnDefinitions = new("Auto,*,Auto"), Margin = new Thickness(12, 8) };
         grid.Children.Add(StateIcon(item.State, item.Draft, kind == Pulls));
@@ -357,17 +357,17 @@ internal sealed class GitHubTab : Border
         return row;
     }
 
-    private async Task OpenTabAsync(GitHubItem item)
+    private async Task OpenTabAsync(ForgeItem item)
     {
         var pull = kind == Pulls;
-        try { await context.OpenDocumentAsync(workspace, GitHubContract.Scheme, (pull ? "pull:" : "issue:") + item.Number, (pull ? "PR #" : "Issue #") + item.Number); }
+        try { await context.OpenDocumentAsync(workspace, GitHubContract.Scheme, (pull ? "change:" : "issue:") + item.Number, (pull ? "PR #" : "Issue #") + item.Number); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Notify(PluginNotificationKind.Error, "Couldn't open GitHub", error.Message); }
     }
 
     private async Task LoadDetailAsync(int n, int mine, CancellationToken token)
     {
         var current = revision;
-        var detail = await CallAsync(async ct => await context.RequestAsync(GitHubContract.Detail, new(workspace, kind, n, current), ct).AsTask(), mine, token);
+        var detail = await CallAsync(async ct => await context.RequestAsync(ForgeMethods.Detail, new(workspace, kind, n, current), ct).AsTask(), mine, token);
         if (detail is null) return;
         freshness.Apply(detail.Cached);
         if (detail.Problem is not null) { Show(Message(detail.Problem, back: !standalone)); return; }
@@ -378,11 +378,11 @@ internal sealed class GitHubTab : Border
         RenderDetail(detail);
     }
 
-    internal void RenderDetail(GitHubDetail detail)
+    internal void RenderDetail(ForgeDetail detail)
     {
         freshness.Url = detail.Url;
         var offset = scroll.Offset;
-        var remaining = GitHubPending.Remaining(pending, detail.Timeline);
+        var remaining = ForgePending.Remaining(pending, detail.Timeline);
         pending.Clear(); pending.AddRange(remaining);
         var root = new StackPanel { Spacing = 12, Margin = new Thickness(24, 16), MaxWidth = 1012, Name = "GitHubConversation" };
         if (!standalone)
@@ -407,7 +407,7 @@ internal sealed class GitHubTab : Border
             note.Name = "GitHubCreatedNote"; note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.None;
             root.Children.Add(note);
         }
-        if (detail.Pull is { } pull)
+        if (detail.Change is { } pull)
         {
             root.Children.Add(Ui.Text($"{detail.Author} wants to merge {detail.Timeline.Count(e => e.Kind == "commit")} commits into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}", Ui.Muted, 13));
             foreach (var check in pull.CheckRuns) root.Children.Add(Ui.Text((check.State == "passing" ? "✓ " : check.State == "failing" ? "✗ " : "● ") + check.Name, Muted(check.State), 12));
@@ -423,7 +423,7 @@ internal sealed class GitHubTab : Border
         }
         root.Children.Add(Card(detail.Author, detail.CreatedAt, "", detail.Body.Length == 0 ? "No description provided." : detail.Body, null, linker, Face(detail.Author, detail.AuthorAvatarUrl)));
         if (detail.TimelineProblem is { } timelineProblem) root.Children.Add(Message(timelineProblem));
-        GitHubEvent[] events = [.. detail.Timeline, .. pending];
+        ForgeEvent[] events = [.. detail.Timeline, .. pending];
         for (var i = 0; i < events.Length;)
         {
             if (events[i].Kind != "commit-ref") { root.Children.Add(Event(events[i++])); continue; }
@@ -438,7 +438,7 @@ internal sealed class GitHubTab : Border
         if (composer is null || composerNumber != id)
         {
             composer = new GitHubComposer($"{workspace}|{detail.Kind}|{id}", detail.State != "merged", async (action, body) =>
-                await Task.Run(async () => await context.RequestAsync(GitHubContract.Post, new GitHubPostParams(workspace, detail.Kind, id, action, body), lifetime?.Token ?? default).AsTask()),
+                await Task.Run(async () => await context.RequestAsync(ForgeMethods.Post, new ForgePostParams(workspace, detail.Kind, id, action, body), lifetime?.Token ?? default).AsTask()),
                 Posted, linker);
             composerNumber = id;
         }
@@ -453,9 +453,9 @@ internal sealed class GitHubTab : Border
     private int composerNumber;
 
     /// <summary>The account the comment box shows: none while gh cannot answer, since it may be signed out.</summary>
-    internal static GitHubPerson? Viewer(GitHubPerson? viewer, GitHubCacheNote? cached) => cached?.Reason is null ? viewer : null;
+    internal static ForgePerson? Viewer(ForgePerson? viewer, ForgeCacheNote? cached) => cached?.Reason is null ? viewer : null;
 
-    private void Posted(GitHubEvent? posted, string? state)
+    private void Posted(ForgeEvent? posted, string? state)
     {
         if (posted is not null) pending.Add(posted);
         if (shown is not null)
@@ -467,7 +467,7 @@ internal sealed class GitHubTab : Border
         Refresh();
     }
 
-    private Control Event(GitHubEvent e)
+    private Control Event(ForgeEvent e)
     {
         if (e.Kind == "comment") return Card(e.Author, e.At, e.Detail is "" or "NONE" ? "" : e.Detail.ToLowerInvariant(), e.Body, null, linker, Face(e.Author, e.AvatarUrl));
         if (e.Kind == "review")
@@ -514,20 +514,20 @@ internal sealed class GitHubTab : Border
         return line;
     }
 
-    private Control CommitReferences(IReadOnlyList<GitHubEvent> commits) =>
+    private Control CommitReferences(IReadOnlyList<ForgeEvent> commits) =>
         new GitHubCommitGroup(commits, kind == Pulls ? "pull request" : "issue", Face(commits[0].Author, commits[0].AvatarUrl)(),
             commit => _ = OpenCommitAsync(commit), expandedCommits);
 
     /// <summary>Makes a person's avatar, one control for each place it is shown.</summary>
     private Func<Control> Face(string login, string url) => () => GitHubAvatars.Avatar(new(login, url), AvatarSource, 20);
 
-    private async Task OpenCommitAsync(GitHubEvent commit)
+    private async Task OpenCommitAsync(ForgeEvent commit)
     {
         try
         {
             var local = false;
             if (commit.Sha.Length > 0)
-                try { local = (await Task.Run(async () => await context.RequestAsync(GitHubContract.HasCommit, new(workspace, commit.Sha), lifetime?.Token ?? default).AsTask())).Found; }
+                try { local = (await Task.Run(async () => await context.RequestAsync(ForgeMethods.HasCommit, new(workspace, commit.Sha), lifetime?.Token ?? default).AsTask())).Found; }
                 // A host that cannot answer leaves the github.com page, which every commit here has.
                 catch (Exception error) when (error is not OperationCanceledException) { }
             if (local) context.OpenCommitChanges(workspace, commit.Sha);
@@ -547,7 +547,7 @@ internal sealed class GitHubTab : Border
         _ => GitHubIcons.CheckboxBlankCircle
     };
 
-    internal static Control Card(string author, string at, string note, string body, IReadOnlyList<GitHubReviewComment>? inline, GitHubLinker? linker, Func<Control> avatar)
+    internal static Control Card(string author, string at, string note, string body, IReadOnlyList<ForgeReviewComment>? inline, GitHubLinker? linker, Func<Control> avatar)
     {
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(12, 8) };
         header.Children.Add(avatar());
@@ -572,13 +572,13 @@ internal sealed class GitHubTab : Border
 
     internal static Control Body(string text, GitHubLinker? linker = null) => GitHubMarkdown.Render(text, linker);
 
-    private static Control Badge(GitHubDetail detail)
+    private static Control Badge(ForgeDetail detail)
     {
         var (text, brush) = detail.State switch { "merged" => ("Merged", Done), "closed" => ("Closed", detail.Kind == Pulls ? Closed : Done), _ => (detail.Draft ? "Draft" : "Open", detail.Draft ? Neutral : Open) };
         return new Border { Background = brush, CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 3), Child = Ui.Text(text, Brushes.White, 13) };
     }
 
-    internal static Control LabelChip(GitHubLabel label)
+    internal static Control LabelChip(ForgeLabel label)
     {
         var color = label.Color.Length == 6 ? Color.Parse("#" + label.Color) : Colors.Gray;
         var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
@@ -629,7 +629,7 @@ internal sealed class GitHubTab : Border
 
     private async Task LoadSettingsAsync(int mine, CancellationToken token)
     {
-        var info = await CallAsync(async ct => await context.RequestAsync(GitHubContract.Info, new(workspace), ct).AsTask(), mine, token);
+        var info = await CallAsync(async ct => await context.RequestAsync(ForgeMethods.Info, new(workspace), ct).AsTask(), mine, token);
         if (info is null) return;
         var root = new StackPanel { Spacing = 8, Margin = new Thickness(24, 16), MaxWidth = 720, Name = "GitHubSettingsTab" };
         var title = Ui.Text("GitHub settings", Ui.TextBrush, 22); title.FontWeight = FontWeight.SemiBold;
@@ -642,7 +642,7 @@ internal sealed class GitHubTab : Border
         interval.ValueChanged += async (_, e) =>
         {
             if (e.NewValue is { } value && (int)value != info.PollSeconds)
-                try { await context.UpdateSettingsAsync(context.Settings<GitHubSettings>() with { PollSeconds = (int)value }); } catch (Exception error) when (error is not OperationCanceledException) { }
+                try { await context.UpdateSettingsAsync(context.Settings<ForgeSettings>() with { PollSeconds = (int)value }); } catch (Exception error) when (error is not OperationCanceledException) { }
         };
         root.Children.Add(interval);
         freshness.Url = "";

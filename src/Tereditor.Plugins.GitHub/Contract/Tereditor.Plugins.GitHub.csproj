@@ -1,1 +1,1 @@
-<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" /><ProjectReference Include="../../Tereditor.Plugins.Forge/Tereditor.Plugins.Forge.csproj" /></ItemGroup></Project>

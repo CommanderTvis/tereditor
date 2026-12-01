@@ -335,10 +335,17 @@
           "VersOne.Epub": "[3.3.6, )"
         }
       },
-      "tereditor.plugins.github": {
+      "tereditor.plugins.forge": {
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.github": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )",
+          "Tereditor.Plugins.Forge": "[1.0.0, )"
         }
       },
       "tereditor.plugins.github.host": {

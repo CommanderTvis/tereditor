@@ -30,7 +30,7 @@ internal sealed class GitHubRunState
 }
 
 /// <summary>One visible line of a step's log: its number in the step, its place in the step's lines and the line itself.</summary>
-internal sealed record GitHubLogRow(int Number, int Index, GitHubLogLine Line, bool GroupOpen);
+internal sealed record GitHubLogRow(int Number, int Index, ForgeLogLine Line, bool GroupOpen);
 
 /// <summary>
 /// One step's log as a virtualized list: the lines stay plain strings in the data, and only the rows in view exist as controls,
@@ -43,13 +43,13 @@ internal sealed class GitHubLogView : Border
     private const double ViewportHeight = 480;
     private const char Esc = '\x1b';
 
-    private readonly GitHubLogStep step;
+    private readonly ForgeLogStep step;
     private readonly string key;
     private readonly GitHubRunState state;
     private readonly ItemsControl items;
     private readonly ScrollViewer scroll;
 
-    public GitHubLogView(GitHubLogStep step, string key, GitHubRunState state)
+    public GitHubLogView(ForgeLogStep step, string key, GitHubRunState state)
     {
         this.step = step;
         this.key = key;
@@ -71,7 +71,7 @@ internal sealed class GitHubLogView : Border
 
     internal ScrollViewer Scroller => scroll;
 
-    internal static List<GitHubLogRow> Visible(GitHubLogStep step, string key, GitHubRunState state)
+    internal static List<GitHubLogRow> Visible(ForgeLogStep step, string key, GitHubRunState state)
     {
         var rows = new List<GitHubLogRow>();
         var lines = step.Lines;

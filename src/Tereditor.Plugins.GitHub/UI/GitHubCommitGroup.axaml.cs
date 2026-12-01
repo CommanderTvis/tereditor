@@ -19,7 +19,7 @@ internal sealed partial class GitHubCommitGroup : Grid
     /// <param name="avatar">The actor's picture.</param>
     /// <param name="open">Opens a commit; called by its subject and its id.</param>
     /// <param name="expanded">The ids of the commits whose message is open; the tab keeps it, so a redraw leaves them open.</param>
-    internal GitHubCommitGroup(IReadOnlyList<GitHubEvent> commits, string noun, Control avatar, Action<GitHubEvent> open, HashSet<string> expanded)
+    internal GitHubCommitGroup(IReadOnlyList<ForgeEvent> commits, string noun, Control avatar, Action<ForgeEvent> open, HashSet<string> expanded)
     {
         AvaloniaXamlLoader.Load(this);
         this.FindControl<ContentControl>("GitHubCommitGlyph")!.Content = Ui.Icon(GitHubIcons.GitCommit, Ui.Muted, 16);
@@ -33,7 +33,7 @@ internal sealed partial class GitHubCommitGroup : Grid
         foreach (var commit in commits) Add(rows, commit, open, expanded);
     }
 
-    private static void Add(Grid rows, GitHubEvent commit, Action<GitHubEvent> open, HashSet<string> expanded)
+    private static void Add(Grid rows, ForgeEvent commit, Action<ForgeEvent> open, HashSet<string> expanded)
     {
         var row = rows.RowDefinitions.Count;
         rows.RowDefinitions.Add(new(GridLength.Auto));
@@ -80,7 +80,7 @@ internal sealed partial class GitHubCommitGroup : Grid
     }
 
     /// <summary>A muted monospace text of a row; it is a link when the commit has a github.com page.</summary>
-    private static TextBlock Part(string text, string style, GitHubEvent commit, Action<GitHubEvent> open)
+    private static TextBlock Part(string text, string style, ForgeEvent commit, Action<ForgeEvent> open)
     {
         // The color is local: the hover link remembers it as the one to return to.
         var block = new TextBlock { Text = text, Foreground = Ui.Muted, Classes = { "commit-mono", style } };

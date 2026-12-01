@@ -44,7 +44,7 @@ internal sealed class GitHubFreshness : Grid
     }
 
     /// <summary>The line for an answer. A saved answer that is being refreshed asks again at once, after the caller has drawn it.</summary>
-    public void Apply(GitHubCacheNote? note)
+    public void Apply(ForgeCacheNote? note)
     {
         if (note is null) Show("", false);
         else if (note.Refreshing)

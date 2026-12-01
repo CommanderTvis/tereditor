@@ -115,8 +115,8 @@ internal static partial class GitHubBrowserChecks
         }
         var gate = new TaskCompletionSource();
         var requests = 0;
-        var person = new GitHubPerson("user0", AvatarUrl);
-        GitHubItem Make(int number) =>
+        var person = new ForgePerson("user0", AvatarUrl);
+        ForgeItem Make(int number) =>
             new(number, "Title " + number, "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/" + number, "none", "none") { Assignees = [person] };
         var tab = new GitHubTab(null!, "w", GitHubTab.Issues)
         {
@@ -206,13 +206,13 @@ internal static partial class GitHubBrowserChecks
         var asked = new HashSet<string>();
         Task<byte[]?> Source(string url) { lock (asked) asked.Add(url); return Task.FromResult<byte[]?>(null); }
         static string Face(string login) => "https://avatars.githubusercontent.com/in/" + login;
-        static GitHubPerson Person(string login, string name = "") => new(login, Face(login)) { Name = name };
+        static ForgePerson Person(string login, string name = "") => new(login, Face(login)) { Name = name };
         static int Circles(Control root, string login) => root.GetLogicalDescendants().OfType<Border>().Count(b => b.Name == "GitHubAvatar" + login);
         static string Texts(Control root) => string.Join('|', root.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text));
         static List<MenuItem> Entries(Control root, string chip) => [.. ((MenuFlyout)root.GetLogicalDescendants().OfType<Button>().First(b => b.Name == chip).Flyout!).Items.Cast<MenuItem>()];
 
         var list = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = Source };
-        GitHubItem Item(int number, GitHubPerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
+        ForgeItem Item(int number, ForgePerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
         list.RenderList(new(false, "r", "o/r", [Item(1, Person("ann", "Ann Lee")), Item(2, Person("dependabot")), Item(3, Person("ann", "Ann Lee"))], 3, 0, false));
         var window = Show(Scroller(list));
         var authors = Entries(window, "GitHubChipAuthor");
@@ -225,8 +225,8 @@ internal static partial class GitHubBrowserChecks
         window.Close();
 
         var tab = new GitHubTab(null!, "w", GitHubTab.Pulls) { AvatarSource = Source };
-        GitHubEvent Event(string kind, string who) => new(kind, who, at, "Text", "abc", "d73a4a") { AvatarUrl = Face(who) };
-        var review = new GitHubEvent("review", "rev", at, "Fix", "approved", "", [new("b.txt", "Rename")]) { AvatarUrl = Face("rev") };
+        ForgeEvent Event(string kind, string who) => new(kind, who, at, "Text", "abc", "d73a4a") { AvatarUrl = Face(who) };
+        var review = new ForgeEvent("review", "rev", at, "Fix", "approved", "", [new("b.txt", "Rename")]) { AvatarUrl = Face("rev") };
         tab.RenderDetail(new(false, "r", "o/r", GitHubTab.Pulls, 7, "Add b", "open", false, "ann", at, "https://github.com/o/r/pull/7", "Body", [], [], null,
             [Event("comment", "com"), review, Event("commit", "dev"), Event("labeled", "lab"), Event("closed", "ghost")], false, null)
         { AuthorAvatarUrl = Face("ann") });
@@ -237,7 +237,7 @@ internal static partial class GitHubBrowserChecks
             "Every circle holds its place before its picture arrives");
         window.Close();
 
-        var composer = new GitHubComposer("viewer-check", false, (_, _) => Task.FromResult(new GitHubPostResult(true, null)), (_, _) => { }, null);
+        var composer = new GitHubComposer("viewer-check", false, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
         window = Show(composer);
         var heading = (StackPanel)Named(composer, "GitHubViewer")!;
         Require(!heading.IsVisible && heading.Children.Count == 0, "With nobody signed in the comment box shows no picture");
@@ -258,7 +258,7 @@ internal static partial class GitHubBrowserChecks
 
         var previous = SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
-        var view = new GitHubView(false, "r", "All workflows", "Showing runs from all workflows", "none", [], [], [new("actor", "Actor", ["act", "gone"], "gone") { People = [Person("act")] }], false) { Total = 0 };
+        var view = new ForgeView(false, "r", "All workflows", "Showing runs from all workflows", "none", [], [], [new("actor", "Actor", ["act", "gone"], "gone") { People = [Person("act")] }], false) { Total = 0 };
         var actions = new GitHubActionsTab(null, "w", (_, _) => Task.FromResult(view)) { AvatarSource = Source };
         var loading = actions.ReloadAsync();
         for (var i = 0; i < 500 && !loading.IsCompleted; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
@@ -289,7 +289,7 @@ internal static partial class GitHubBrowserChecks
     private static void AvatarRenders()
     {
         const string at = "2026-11-01T10:00:00Z";
-        static GitHubPerson Person(string login, string name = "") => new(login, "https://avatars.githubusercontent.com/in/" + login) { Name = name };
+        static ForgePerson Person(string login, string name = "") => new(login, "https://avatars.githubusercontent.com/in/" + login) { Name = name };
         var original = Ui.Theme;
         try
         {
@@ -297,7 +297,7 @@ internal static partial class GitHubBrowserChecks
             {
                 Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
                 var list = new GitHubTab(null!, "w", GitHubTab.Issues) { AvatarSource = _ => Task.FromResult<byte[]?>(null) };
-                static GitHubItem Item(int number, GitHubPerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
+                static ForgeItem Item(int number, ForgePerson person) => new(number, "Title", "open", false, person.Login, [], 0, at, at, null, "https://github.com/o/r/issues/" + number, "none", "none") { AuthorPerson = person };
                 list.RenderList(new(false, "r", "o/r", [Item(1, Person("ann", "Ann (Annie) Lee")), Item(2, Person("dependabot"))], 2, 0, false));
                 var host = Show(Scroller(list));
                 // The flyout's own entries, moved into a panel so the picture shows them without opening a popup.
@@ -307,7 +307,7 @@ internal static partial class GitHubBrowserChecks
                 host.Close();
                 var menu = new StackPanel { Width = 300 };
                 foreach (var entry in entries) menu.Children.Add(entry);
-                var composer = new GitHubComposer("render-" + theme, false, (_, _) => Task.FromResult(new GitHubPostResult(true, null)), (_, _) => { }, null);
+                var composer = new GitHubComposer("render-" + theme, false, (_, _) => Task.FromResult(new ForgePostResult(true, null)), (_, _) => { }, null);
                 composer.SetViewer(Person("me"), _ => Task.FromResult<byte[]?>(null));
                 var root = new StackPanel { Spacing = 16, Margin = new Thickness(16), Children = { new Border { Background = Ui.Elevated, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Child = menu }, composer } };
                 var window = Show(root, 520, 420);

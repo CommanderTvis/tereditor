@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.GitHub.UI;
 /// <summary>
 /// The new issue form of the Issues tab, in GitHub's layout: a title, a description with Write and Preview, Cancel and Create. Nothing is
 /// sent except by a click on Create, which needs a title. The draft (title, description and that the form is open) lives in
-/// <see cref="GitHubDrafts"/> by workspace, so switching tabs, a refresh and a failed send keep it; it is cleared only when GitHub has made
+/// <see cref="ForgeDrafts"/> by workspace, so switching tabs, a refresh and a failed send keep it; it is cleared only when GitHub has made
 /// the issue. One send at a time per workspace, however often Create is clicked. Cancel leaves the form, or, while a send runs, cancels it.
 /// </summary>
 internal sealed class GitHubNewIssue : Border
@@ -24,20 +24,20 @@ internal sealed class GitHubNewIssue : Border
     /// <summary>A send that has not answered yet: what it will say and how to stop it. One per workspace, shared by every form of that workspace.</summary>
     private sealed record Send(Task<Outcome> Done, CancellationTokenSource Stop);
 
-    private readonly record struct Outcome(GitHubCreateIssueResult Result, bool Canceled);
+    private readonly record struct Outcome(ForgeCreateIssueResult Result, bool Canceled);
 
     private static readonly Dictionary<string, Send> InFlight = [];
 
     private readonly string workspace;
-    private readonly Func<Draft, CancellationToken, Task<GitHubCreateIssueResult>> create;
-    private readonly Func<CancellationToken, Task<GitHubAssignees>>? loadPeople;
+    private readonly Func<Draft, CancellationToken, Task<ForgeCreateIssueResult>> create;
+    private readonly Func<CancellationToken, Task<ForgeAssignees>>? loadPeople;
     private readonly HashSet<string> chosenLabels = new(StringComparer.OrdinalIgnoreCase), chosenPeople = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> labelColors = new(StringComparer.OrdinalIgnoreCase);
     private readonly StackPanel extras = new() { Name = "GitHubIssueExtras", Spacing = 6, IsVisible = false };
     private readonly WrapPanel chosen = new() { Name = "GitHubIssueChosen" };
     private readonly Button labelsButton, peopleButton;
     private bool syncing, peopleRequested;
-    private readonly Action<GitHubCreateIssueResult> created;
+    private readonly Action<ForgeCreateIssueResult> created;
     private readonly Action leave;
     private readonly TextBox title = new() { Name = "GitHubIssueTitle", PlaceholderText = "Title" };
     private readonly GitHubMarkdownEditor editor;
@@ -49,8 +49,8 @@ internal sealed class GitHubNewIssue : Border
     internal ListBox LabelList { get; } = new() { Name = "GitHubIssueLabelList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
     internal ListBox PeopleList { get; } = new() { Name = "GitHubIssuePeopleList", SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle, MaxHeight = 280, MinWidth = 240 };
 
-    public GitHubNewIssue(string workspace, GitHubLinker? linker, Func<Draft, CancellationToken, Task<GitHubCreateIssueResult>> create, Action<GitHubCreateIssueResult> created, Action leave,
-        Func<CancellationToken, Task<GitHubAssignees>>? loadPeople = null)
+    public GitHubNewIssue(string workspace, GitHubLinker? linker, Func<Draft, CancellationToken, Task<ForgeCreateIssueResult>> create, Action<ForgeCreateIssueResult> created, Action leave,
+        Func<CancellationToken, Task<ForgeAssignees>>? loadPeople = null)
     {
         this.workspace = workspace; this.create = create; this.created = created; this.leave = leave; this.loadPeople = loadPeople;
         Name = "GitHubNewIssue";
@@ -68,8 +68,8 @@ internal sealed class GitHubNewIssue : Border
         peopleButton = Ui.Button("Assignees ▾", () => { }); peopleButton.Name = "GitHubIssueAssignees"; peopleButton.Flyout = new Flyout { Content = PeopleList };
         var pickers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { labelsButton, peopleButton } };
         extras.Children.Add(pickers); extras.Children.Add(chosen);
-        foreach (var name in Split(GitHubDrafts.Get(LabelsKey(workspace)))) chosenLabels.Add(name);
-        foreach (var name in Split(GitHubDrafts.Get(PeopleKey(workspace)))) chosenPeople.Add(name);
+        foreach (var name in Split(ForgeDrafts.Get(LabelsKey(workspace)))) chosenLabels.Add(name);
+        foreach (var name in Split(ForgeDrafts.Get(PeopleKey(workspace)))) chosenPeople.Add(name);
         LabelList.SelectionChanged += (_, e) => Picked(LabelList, chosenLabels, LabelsKey(workspace));
         PeopleList.SelectionChanged += (_, e) => Picked(PeopleList, chosenPeople, PeopleKey(workspace));
         Child = new StackPanel { Spacing = 8, Children = { heading, titleLabel, title, extras, bodyLabel, editor, status, progress, buttons } };
@@ -77,11 +77,11 @@ internal sealed class GitHubNewIssue : Border
         Margin = new Thickness(24, 16);
         MaxWidth = 1012;
         HorizontalAlignment = HorizontalAlignment.Stretch;
-        title.Text = GitHubDrafts.Get(TitleKey(workspace));
-        editor.Text = GitHubDrafts.Get(BodyKey(workspace));
+        title.Text = ForgeDrafts.Get(TitleKey(workspace));
+        editor.Text = ForgeDrafts.Get(BodyKey(workspace));
         // The property itself, not TextChanged: that event can arrive after the next click, and Create must follow the title at once.
-        title.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) { GitHubDrafts.Set(TitleKey(workspace), title.Text ?? ""); Update(); } };
-        editor.Box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) GitHubDrafts.Set(BodyKey(workspace), editor.Text); };
+        title.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) { ForgeDrafts.Set(TitleKey(workspace), title.Text ?? ""); Update(); } };
+        editor.Box.PropertyChanged += (_, e) => { if (e.Property == TextBox.TextProperty) ForgeDrafts.Set(BodyKey(workspace), editor.Text); };
         // A send that a form of an earlier tab started is still running: this form shows it and takes its answer too.
         if (Current(workspace) is { } running) { status.Text = "Creating the issue…"; _ = FollowAsync(running); }
         Chosen();
@@ -96,9 +96,9 @@ internal sealed class GitHubNewIssue : Border
     private static string OpenKey(string workspace) => workspace + "|new-issue|open";
 
     /// <summary>Whether the form is open for this workspace (it stays open across tab switches).</summary>
-    public static bool IsOpen(string workspace) => GitHubDrafts.Get(OpenKey(workspace)).Length > 0;
+    public static bool IsOpen(string workspace) => ForgeDrafts.Get(OpenKey(workspace)).Length > 0;
 
-    public static void SetOpen(string workspace, bool open) => GitHubDrafts.Set(OpenKey(workspace), open ? "1" : "");
+    public static void SetOpen(string workspace, bool open) => ForgeDrafts.Set(OpenKey(workspace), open ? "1" : "");
 
     /// <summary>Whether a send for this workspace has not answered yet.</summary>
     public static bool Sending(string workspace) => Current(workspace) is not null;
@@ -156,7 +156,7 @@ internal sealed class GitHubNewIssue : Border
     }
 
     /// <summary>Tells the form the repository's labels and whether this account may set labels and assignees (push access). Without it the pickers stay hidden and nothing but text is sent.</summary>
-    public void SetChoices(IReadOnlyList<GitHubLabel> labels, bool allowed)
+    public void SetChoices(IReadOnlyList<ForgeLabel> labels, bool allowed)
     {
         labelColors.Clear();
         foreach (var label in labels) labelColors[label.Name] = label.Color;
@@ -173,7 +173,7 @@ internal sealed class GitHubNewIssue : Border
     {
         PeopleList.Items.Clear();
         PeopleList.Items.Add(new ListBoxItem { Content = Ui.Text("Loading…"), IsEnabled = false });
-        GitHubAssignees answer;
+        ForgeAssignees answer;
         try { answer = await loadPeople!(CancellationToken.None); }
         catch (Exception error) when (error is not OperationCanceledException) { answer = new([], error.Message); }
         syncing = true;
@@ -209,7 +209,7 @@ internal sealed class GitHubNewIssue : Border
             if (item.Tag is not string name) continue;
             if (list.SelectedItems!.Contains(item)) set.Add(name); else set.Remove(name);
         }
-        GitHubDrafts.Set(key, string.Join('\n', set));
+        ForgeDrafts.Set(key, string.Join('\n', set));
         Chosen();
     }
 
@@ -230,8 +230,8 @@ internal sealed class GitHubNewIssue : Border
         var (result, canceled) = await running.Done;
         if (result.Ok)
         {
-            GitHubDrafts.Set(TitleKey(workspace), ""); GitHubDrafts.Set(BodyKey(workspace), ""); SetOpen(workspace, false);
-            GitHubDrafts.Set(LabelsKey(workspace), ""); GitHubDrafts.Set(PeopleKey(workspace), "");
+            ForgeDrafts.Set(TitleKey(workspace), ""); ForgeDrafts.Set(BodyKey(workspace), ""); SetOpen(workspace, false);
+            ForgeDrafts.Set(LabelsKey(workspace), ""); ForgeDrafts.Set(PeopleKey(workspace), "");
             chosenLabels.Clear(); chosenPeople.Clear(); Sync(); Chosen();
             title.Text = ""; editor.Text = ""; status.Text = "";
             Update();

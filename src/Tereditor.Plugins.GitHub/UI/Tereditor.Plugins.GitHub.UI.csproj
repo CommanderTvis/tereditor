@@ -6,5 +6,6 @@
     <ProjectReference Include="../../Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
     <PackageReference Include="Avalonia" />
     <InternalsVisibleTo Include="Tereditor.Checks" />
+    <Using Include="Tereditor.Plugins.Forge" />
   </ItemGroup>
 </Project>

@@ -17,7 +17,7 @@ namespace Tereditor.Plugins.GitHub.UI;
 
 /// <summary>
 /// The Actions tab, laid out like GitHub's: a workflow sidebar with its own scroll, then a pinned header (title, subtitle, search) and
-/// table header (count, auto-refresh, filters) above a virtualized run list. The list holds light <see cref="GitHubRun"/> records
+/// table header (count, auto-refresh, filters) above a virtualized run list. The list holds light <see cref="ForgeRun"/> records
 /// only; a row exists as controls while it is in view. The host pages the data: the next page loads when the list scrolls near its end.
 /// A poll reads page one and changes only the rows whose run changed.
 /// </summary>
@@ -31,7 +31,7 @@ internal sealed class GitHubActionsTab : Border
 
     private readonly IPluginUIContext? context;
     private readonly string workspace;
-    private readonly Func<GitHubViewParams, CancellationToken, Task<GitHubView>> loadView;
+    private readonly Func<ForgeViewParams, CancellationToken, Task<ForgeView>> loadView;
     private readonly Func<DateTimeOffset> now;
     private readonly TimeZoneInfo zone;
     private readonly ObservableCollection<object> items = [];
@@ -49,7 +49,7 @@ internal sealed class GitHubActionsTab : Border
     private readonly TextBox search = new() { Name = "GitHubRunSearch", PlaceholderText = "Search runs" };
     private readonly TextBlock centre = Ui.Text("Loading…", Ui.Muted, 14);
     private readonly ScrollViewer sidebarScroll;
-    private IReadOnlyList<GitHubWorkflow> workflows = [];
+    private IReadOnlyList<ForgeRunGroup> workflows = [];
     private string repoUrl = "";
     private int total;
     private int pages;
@@ -62,7 +62,7 @@ internal sealed class GitHubActionsTab : Border
     private CancellationTokenSource? lifetime;
     private readonly GitHubFreshness freshness;
 
-    public GitHubActionsTab(IPluginUIContext? context, string workspace, Func<GitHubViewParams, CancellationToken, Task<GitHubView>>? loadView = null,
+    public GitHubActionsTab(IPluginUIContext? context, string workspace, Func<ForgeViewParams, CancellationToken, Task<ForgeView>>? loadView = null,
         Func<DateTimeOffset>? now = null, TimeZoneInfo? zone = null)
     {
         this.context = context;
@@ -70,7 +70,7 @@ internal sealed class GitHubActionsTab : Border
         AvatarSource = GitHubAvatars.Source(context);
         this.now = now ?? (() => DateTimeOffset.UtcNow);
         this.zone = zone ?? TimeZoneInfo.Local;
-        this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<GitHubView>(new InvalidOperationException("No host.")) : context.RequestAsync(GitHubContract.View, request, token).AsTask());
+        this.loadView = loadView ?? ((request, token) => context is null ? Task.FromException<ForgeView>(new InvalidOperationException("No host.")) : context.RequestAsync(ForgeMethods.View, request, token).AsTask());
         Name = "GitHubActionsTab";
         title.FontWeight = FontWeight.SemiBold; title.TextWrapping = TextWrapping.Wrap; title.Name = "GitHubActionsTitle";
         centre.HorizontalAlignment = HorizontalAlignment.Center; centre.VerticalAlignment = VerticalAlignment.Center; centre.Name = "GitHubRunsCentre";
@@ -96,7 +96,7 @@ internal sealed class GitHubActionsTab : Border
             Name = "GitHubRuns",
             ItemsSource = items,
             ItemsPanel = new FuncTemplate<Panel?>(() => new VirtualizingStackPanel()),
-            ItemTemplate = new FuncDataTemplate<object>((item, _) => item switch { GitHubRun run => RunRow(run), Footer footer => FooterRow(footer), _ => null })
+            ItemTemplate = new FuncDataTemplate<object>((item, _) => item switch { ForgeRun run => RunRow(run), Footer footer => FooterRow(footer), _ => null })
         };
         scroll.Content = list;
         scroll.ScrollChanged += (_, _) => MaybeMore();
@@ -124,11 +124,11 @@ internal sealed class GitHubActionsTab : Border
 
     internal ObservableCollection<object> Items => items;
 
-    internal int RunCount => items.Count(item => item is GitHubRun);
+    internal int RunCount => items.Count(item => item is ForgeRun);
 
     internal ScrollViewer Scroller => scroll;
 
-    internal Action<GitHubRun>? RunOpened { get; set; }
+    internal Action<ForgeRun>? RunOpened { get; set; }
 
     internal string Filter(string key) => filters.GetValueOrDefault(key, "");
 
@@ -156,8 +156,8 @@ internal sealed class GitHubActionsTab : Border
 
     // Loading
 
-    private GitHubViewParams Request(int page, string? known) =>
-        new(workspace, "runs", "", [.. filters.Select(f => new GitHubFilterValue(f.Key, f.Value))], PageSize, known) { Page = page };
+    private ForgeViewParams Request(int page, string? known) =>
+        new(workspace, "runs", "", [.. filters.Select(f => new ForgeFilterValue(f.Key, f.Value))], PageSize, known) { Page = page };
 
     /// <summary>Starts again from page one: after a filter, a workflow or a search changes.</summary>
     internal async Task ReloadAsync()
@@ -183,10 +183,10 @@ internal sealed class GitHubActionsTab : Border
         Dispatcher.UIThread.Post(MaybeMore, DispatcherPriority.Loaded);
     }
 
-    private async Task<GitHubView?> FetchAsync(int page, string? known, int mine)
+    private async Task<ForgeView?> FetchAsync(int page, string? known, int mine)
     {
         var token = lifetime?.Token ?? CancellationToken.None;
-        GitHubView view;
+        ForgeView view;
         try { view = await Task.Run(() => loadView(Request(page, known), token), token); }
         catch (OperationCanceledException) { return null; }
         catch (Exception error) { view = new(false, "", "", "", "none", [], [], [], false, "", error.Message); }
@@ -226,7 +226,7 @@ internal sealed class GitHubActionsTab : Border
         if (view is null) return;
         if (view.Problem is not null) { hasMore = false; SetFooter(); return; }
         pages++;
-        var seen = items.OfType<GitHubRun>().Select(run => run.Id).ToHashSet();
+        var seen = items.OfType<ForgeRun>().Select(run => run.Id).ToHashSet();
         var at = items.Count > 0 && items[^1] is Footer ? items.Count - 1 : items.Count;
         foreach (var run in view.Runs.Where(run => seen.Add(run.Id)).Take(MaxRuns - RunCount)) items.Insert(at++, run);
         hasMore = view.HasMore;
@@ -251,7 +251,7 @@ internal sealed class GitHubActionsTab : Border
         else if (want is not null) items.Add(want);
     }
 
-    private void Header(GitHubView view)
+    private void Header(ForgeView view)
     {
         total = view.Total;
         repoUrl = view.RepoUrl.Length > 0 ? view.RepoUrl : repoUrl;
@@ -259,25 +259,25 @@ internal sealed class GitHubActionsTab : Border
         title.Text = view.Title;
         subtitle.Text = view.Subtitle;
         count.Text = view.Summary;
-        if (view.Workflows.Count > 0 && !view.Workflows.SequenceEqual(workflows)) { workflows = view.Workflows; BuildSidebar(); }
+        if (view.Groups.Count > 0 && !view.Groups.SequenceEqual(workflows)) { workflows = view.Groups; BuildSidebar(); }
         chips.Children.Clear();
         foreach (var filter in view.Filters) chips.Children.Add(Dropdown(filter));
     }
 
     /// <summary>Applies a poll's page one: a run that did not change keeps its row, a changed one is replaced, a new one is inserted.</summary>
-    internal void MergeHead(IReadOnlyList<GitHubRun> fresh)
+    internal void MergeHead(IReadOnlyList<ForgeRun> fresh)
     {
         var k = 0;
         foreach (var run in fresh)
         {
-            if (k < items.Count && items[k] is GitHubRun at && at.Id == run.Id) { if (at != run) items[k] = run; k++; continue; }
+            if (k < items.Count && items[k] is ForgeRun at && at.Id == run.Id) { if (at != run) items[k] = run; k++; continue; }
             var later = -1;
             for (var i = k + 1; i < items.Count && later < 0; i++)
-                if (items[i] is GitHubRun candidate && candidate.Id == run.Id) later = i;
+                if (items[i] is ForgeRun candidate && candidate.Id == run.Id) later = i;
             if (later > 0)
             {
                 for (var drop = later - 1; drop >= k; drop--) items.RemoveAt(drop);
-                if (items[k] is GitHubRun same && same != run) items[k] = run;
+                if (items[k] is ForgeRun same && same != run) items[k] = run;
             }
             else items.Insert(k, run);
             k++;
@@ -324,7 +324,7 @@ internal sealed class GitHubActionsTab : Border
     private void SyncSearch() =>
         search.Text = string.Join(' ', Qualifiers.Where(filters.ContainsKey).Select(key => key + ":" + filters[key]).Concat(filters.TryGetValue("q", out var q) ? [q] : []));
 
-    private Control Dropdown(GitHubFilter filter)
+    private Control Dropdown(ForgeFilter filter)
     {
         var value = filter.Key == "workflow" ? filter.Value : filters.GetValueOrDefault(filter.Key, "");
         var button = new Button
@@ -407,20 +407,20 @@ internal sealed class GitHubActionsTab : Border
         return new Border { Name = "GitHubRunsFooter", Padding = new Thickness(12), Child = text };
     }
 
-    private Control RunRow(GitHubRun run)
+    private Control RunRow(ForgeRun run)
     {
         var grid = new Grid { ColumnDefinitions = new("Auto,*,160,200,Auto"), Margin = new Thickness(16, 12), Name = "GitHubRunGrid" };
         var icon = Ui.Icon(GitHubRuns.Glyph(run.State), GitHubRuns.Tone(run.State), 16);
         icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 2, 12, 0);
         grid.Children.Add(icon);
 
-        var heading = Ui.Text(run.Title.Length > 0 ? run.Title : run.Workflow, Ui.TextBrush, 16);
+        var heading = Ui.Text(run.Title.Length > 0 ? run.Title : run.Group, Ui.TextBrush, 16);
         heading.TextWrapping = TextWrapping.Wrap; heading.MaxLines = 2; heading.TextTrimming = TextTrimming.CharacterEllipsis; heading.Name = "GitHubRunTitle";
         heading.Cursor = new Cursor(StandardCursorType.Hand);
         heading.PointerEntered += (_, _) => { heading.TextDecorations = TextDecorations.Underline; heading.Foreground = Ui.Accent; };
         heading.PointerExited += (_, _) => { heading.TextDecorations = null; heading.Foreground = Ui.TextBrush; };
         var meta = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-        var workflow = Ui.Text(run.Workflow, Ui.Muted, 12); workflow.FontWeight = FontWeight.SemiBold;
+        var workflow = Ui.Text(run.Group, Ui.Muted, 12); workflow.FontWeight = FontWeight.SemiBold;
         meta.Children.Add(workflow);
         meta.Children.Add(Ui.Text(" #" + run.Number.ToString(CultureInfo.InvariantCulture) + ": ", Ui.Muted, 12));
         Trigger(meta, run);
@@ -446,7 +446,7 @@ internal sealed class GitHubActionsTab : Border
         }
         Grid.SetColumn(when, 3); grid.Children.Add(when);
 
-        var file = run.WorkflowPath.Split('@')[0];
+        var file = run.GroupPath.Split('@')[0];
         if (file.Length > 0 && !file.StartsWith("dynamic/", StringComparison.Ordinal) && repoUrl.Length > 0)
         {
             var more = new Button { Name = "GitHubRunMore", Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4), Content = Ui.Icon(GitHubIcons.MoreHorizontal, Ui.Muted, 16), VerticalAlignment = VerticalAlignment.Top };
@@ -461,7 +461,7 @@ internal sealed class GitHubActionsTab : Border
         return border;
     }
 
-    private void Trigger(Panel meta, GitHubRun run)
+    private void Trigger(Panel meta, ForgeRun run)
     {
         void Plain(string text) => meta.Children.Add(Ui.Text(text, Ui.Muted, 12));
         TextBlock Person() => GitHubRuns.Link(run.Actor, () => GitHubRuns.Open("https://github.com/" + run.Actor));
@@ -476,14 +476,14 @@ internal sealed class GitHubActionsTab : Border
         }
     }
 
-    private void OpenRun(GitHubRun run)
+    private void OpenRun(ForgeRun run)
     {
         RunOpened?.Invoke(run);
         if (context is null) return;
         _ = OpenAsync(run);
     }
 
-    private async Task OpenAsync(GitHubRun run)
+    private async Task OpenAsync(ForgeRun run)
     {
         try { await context!.OpenDocumentAsync(workspace, GitHubContract.Scheme, "run:" + run.Id, "Run " + run.Title); }
         catch (Exception error) when (error is not OperationCanceledException) { context!.Notify(PluginNotificationKind.Error, "Couldn't open GitHub", error.Message); }

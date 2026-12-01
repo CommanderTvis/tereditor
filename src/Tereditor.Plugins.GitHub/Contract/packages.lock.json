@@ -16,6 +16,12 @@
       },
       "tereditor.plugins.api": {
         "type": "Project"
+      },
+      "tereditor.plugins.forge": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
       }
     },
     "net11.0/linux-arm64": {},

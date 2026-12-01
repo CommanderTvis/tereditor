@@ -26,20 +26,20 @@ public sealed partial class GitHubBrowser
 
     private sealed record Fetched<T>(T Full, GitHubCacheHit? Saved);
 
-    private sealed record Codec<T>(Func<T, string?> Problem, Func<T, string> Revision, Func<T, bool> Cacheable, Func<T, string?, T> Trim, Func<T, GitHubCacheNote, T> Note,
+    private sealed record Codec<T>(Func<T, string?> Problem, Func<T, string> Revision, Func<T, bool> Cacheable, Func<T, string?, T> Trim, Func<T, ForgeCacheNote, T> Note,
         Func<T, string> Write, Func<string, T?> Read) where T : class;
 
-    private static readonly Codec<GitHubList> ListCodec = new(l => l.Problem, l => l.Revision, _ => true,
+    private static readonly Codec<ForgeList> ListCodec = new(l => l.Problem, l => l.Revision, _ => true,
         (l, have) => have == l.Revision ? l with { Unchanged = true, Items = [] } : l, (l, note) => l with { Cached = note },
-        l => JsonSerializer.Serialize(l, GitHubJson.Default.GitHubList), s => Parse(s, GitHubJson.Default.GitHubList));
+        l => JsonSerializer.Serialize(l, ForgeJson.Default.ForgeList), s => Parse(s, ForgeJson.Default.ForgeList));
 
-    private static readonly Codec<GitHubView> ViewCodec = new(v => v.Problem, v => v.Revision, _ => true,
-        (v, have) => have == v.Revision ? v with { Unchanged = true, Rows = [], Cards = [], Runs = [], Workflows = [] } : v, (v, note) => v with { Cached = note },
-        v => JsonSerializer.Serialize(v, GitHubJson.Default.GitHubView), s => Parse(s, GitHubJson.Default.GitHubView));
+    private static readonly Codec<ForgeView> ViewCodec = new(v => v.Problem, v => v.Revision, _ => true,
+        (v, have) => have == v.Revision ? v with { Unchanged = true, Rows = [], Cards = [], Runs = [], Groups = [] } : v, (v, note) => v with { Cached = note },
+        v => JsonSerializer.Serialize(v, ForgeJson.Default.ForgeView), s => Parse(s, ForgeJson.Default.ForgeView));
 
-    private static readonly Codec<GitHubDetail> DetailCodec = new(d => d.Problem, d => d.Revision, d => d.TimelineProblem is null,
+    private static readonly Codec<ForgeDetail> DetailCodec = new(d => d.Problem, d => d.Revision, d => d.TimelineProblem is null,
         (d, have) => have == d.Revision ? d with { Unchanged = true, Body = "", Timeline = [] } : d, (d, note) => d with { Cached = note },
-        d => JsonSerializer.Serialize(d, GitHubJson.Default.GitHubDetail), s => Parse(s, GitHubJson.Default.GitHubDetail));
+        d => JsonSerializer.Serialize(d, ForgeJson.Default.ForgeDetail), s => Parse(s, ForgeJson.Default.ForgeDetail));
 
     private static T? Parse<T>(string json, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> info) where T : class
     {
@@ -47,15 +47,15 @@ public sealed partial class GitHubBrowser
         catch (JsonException) { return null; }
     }
 
-    public Task<GitHubList> ListAsync(string directory, GitHubListParams p, CancellationToken ct) =>
+    public Task<ForgeList> ListAsync(string directory, ForgeListParams p, CancellationToken ct) =>
         ServeAsync(directory, "list:" + p.Kind, p.Query.Trim() + "|" + Math.Clamp(p.Limit, 1, 100).ToString(CultureInfo.InvariantCulture), p.Revision, ListCodec,
             token => FetchListAsync(directory, p with { Revision = null }, token), ct);
 
-    public Task<GitHubDetail> DetailAsync(string directory, GitHubDetailParams p, CancellationToken ct) =>
+    public Task<ForgeDetail> DetailAsync(string directory, ForgeDetailParams p, CancellationToken ct) =>
         ServeAsync(directory, "detail:" + p.Kind, p.Number.ToString(CultureInfo.InvariantCulture), p.Revision, DetailCodec,
             token => FetchDetailAsync(directory, p with { Revision = null }, token), ct);
 
-    public Task<GitHubView> ViewAsync(string directory, GitHubViewParams p, CancellationToken ct) =>
+    public Task<ForgeView> ViewAsync(string directory, ForgeViewParams p, CancellationToken ct) =>
         ServeAsync(directory, "view:" + p.Kind, p.Id + "|" + string.Join(',', p.Filters.Where(f => f.Value.Length > 0).GroupBy(f => f.Key).Select(g => g.Key + "=" + g.Last().Value).Order(StringComparer.Ordinal))
             + "|" + Math.Clamp(p.Limit, 1, 100).ToString(CultureInfo.InvariantCulture) + "|" + Math.Max(1, p.Page).ToString(CultureInfo.InvariantCulture), p.Revision, ViewCodec, token => FetchViewAsync(directory, p with { Revision = null }, token), ct);
 

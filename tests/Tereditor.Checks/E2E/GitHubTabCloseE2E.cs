@@ -16,7 +16,7 @@ namespace Tereditor.Checks.E2E;
 /// <summary>Closing any GitHub tab, by its button or the middle click, leaves the project and its workspace in the rail and the window working.</summary>
 internal static class GitHubTabCloseE2E
 {
-    private static readonly string[] Ids = ["issues", "pulls", "runs", "discussions", "contributors", "releases", "issue:7", "pull:7"];
+    private static readonly string[] Ids = ["issues", "changes", "runs", "discussions", "contributors", "releases", "issue:7", "pull:7"];
 
     /// <summary>
     /// Proves the UI thread keeps serving its queue: a probe posted at Background priority must run. A thread that never returns cannot
@@ -83,9 +83,9 @@ internal static class GitHubTabCloseE2E
                     // The tab's own first load (a message here: the fixture is no Git repository) must land before the lists
                     // below, or it replaces them.
                     Until(() => tab.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "GitHubMessage" or "GitHubRows"));
-                    var item = new GitHubItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none")
+                    var item = new ForgeItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none")
                     { Assignees = [new("ann", avatarUrl)] };
-                    var list = new GitHubList(false, "r", "o/r", [item], 1, 0, false);
+                    var list = new ForgeList(false, "r", "o/r", [item], 1, 0, false);
                     // A refreshed answer draws the page again; the search box lives on and must move to the new header.
                     ((GitHubTab)tab).RenderList(list);
                     ((GitHubTab)tab).RenderList(list with { Cached = new(true, "2026-11-01T10:00:00Z") });
@@ -113,7 +113,7 @@ internal static class GitHubTabCloseE2E
         Settle(400);
         var reopened = Controls(app).OfType<Border>().Single(control => control.Name == "GitHubTab");
         Until(() => reopened.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "GitHubMessage" or "GitHubRows"));
-        ((GitHubTab)reopened).RenderList(new(false, "r", "o/r", [new GitHubItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none") { Assignees = [new("ann", avatarUrl)] }], 1, 0, false));
+        ((GitHubTab)reopened).RenderList(new(false, "r", "o/r", [new ForgeItem(1, "Title", "open", false, "ann", [], 0, "2026-11-01T10:00:00Z", "2026-11-02T10:00:00Z", null, "https://github.com/o/r/issues/1", "none", "none") { Assignees = [new("ann", avatarUrl)] }], 1, 0, false));
         Until(() => reopened.GetLogicalDescendants().OfType<Image>().Any(image => ReferenceEquals(image.Source, avatar)));
         Settle(400);
         Require(!Disposed(avatar), "A reopened Issues tab must draw the cached avatar.");

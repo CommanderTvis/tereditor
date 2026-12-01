@@ -27,7 +27,7 @@ internal static partial class GitHubBrowserChecks
 
     private static string CommitSha(int number) => new((char)('0' + number), 40);
 
-    private static GitHubEvent Referenced(int number, string author, string subject, string body, string signature) =>
+    private static ForgeEvent Referenced(int number, string author, string subject, string body, string signature) =>
         new("commit-ref", author, "2026-11-01T11:00:00Z", body, subject)
         {
             Sha = CommitSha(number),
@@ -36,7 +36,7 @@ internal static partial class GitHubBrowserChecks
             Signature = signature
         };
 
-    private static GitHubDetail ReferencingDetail(string kind) => new(false, "r", "o/r", kind, 7, "Add b", "open", false, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/issues/7", "Body", [], [], null,
+    private static ForgeDetail ReferencingDetail(string kind) => new(false, "r", "o/r", kind, 7, "Add b", "open", false, "ann", "2026-11-01T10:00:00Z", "https://github.com/o/r/issues/7", "Body", [], [], null,
     [
         Referenced(1, "ann", "GitHub: browse issues and pull requests in tabs", "Tabs for both lists.", "verified"),
         Referenced(2, "ann", LongSubject, "Headers stay.\n\nCo-Authored-By: Someone <someone@example.com>", "verified"),
@@ -76,7 +76,7 @@ internal static partial class GitHubBrowserChecks
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
-            if (args is [_, GitHubCommitQuery query, _]) return new ValueTask<GitHubCommitFound>(new GitHubCommitFound(query.Sha == CommitSha(1)));
+            if (args is [_, ForgeCommitQuery query, _]) return new ValueTask<ForgeCommitFound>(new ForgeCommitFound(query.Sha == CommitSha(1)));
             if (method!.Name == nameof(IPluginUIContext.OpenCommitChanges)) lock (Opened) Opened.Add(args![0] + " " + args[1]);
             return null;
         }
@@ -180,7 +180,7 @@ internal static partial class GitHubBrowserChecks
             : default;
 
     /// <summary>Pictures of the entries in both themes, wide and narrow, to compare with github.com (kept with TEREDITOR_CHECKS_KEEP=1).</summary>
-    private static void CommitReferenceRenders(IPluginUIContext context, GitHubDetail detail)
+    private static void CommitReferenceRenders(IPluginUIContext context, ForgeDetail detail)
     {
         var original = Ui.Theme;
         try

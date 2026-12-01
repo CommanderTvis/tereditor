@@ -32,6 +32,7 @@
     <Project Path="src/Tereditor.Plugins.Env/Contract/Tereditor.Plugins.Env.csproj" />
     <Project Path="src/Tereditor.Plugins.Env/Host/Tereditor.Plugins.Env.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.Env/UI/Tereditor.Plugins.Env.UI.csproj" />
+    <Project Path="src/Tereditor.Plugins.Forge/Tereditor.Plugins.Forge.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/Contract/Tereditor.Plugins.GitHub.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/Host/Tereditor.Plugins.GitHub.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/UI/Tereditor.Plugins.GitHub.UI.csproj" />
