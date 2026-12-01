@@ -294,7 +294,7 @@ public sealed partial class WorkbenchWindow
     {
         var name = Path.GetFileName(file.Path);
         if (!await Dialogs.Confirm(this, $"Move {name} to Trash?",
-            $"{name} moves to the Trash, where it can be restored. On Windows, the Trash is the Recycle Bin.", "Move to Trash", "FileNodeDeleteConfirm", at.Removed)) return;
+            $"{name} moves to the {(OperatingSystem.IsWindows() ? "Recycle Bin" : "Trash")}, where it can be restored.", "Move to Trash", "FileNodeDeleteConfirm", at.Removed)) return;
         await FileActionAsync(at, new("trash", file.Path));
     }
 
