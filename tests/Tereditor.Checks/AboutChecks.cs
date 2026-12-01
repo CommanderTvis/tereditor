@@ -1,10 +1,13 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Tereditor.UI;
 using Tereditor.UI.Panels;
@@ -126,8 +129,80 @@ internal static class AboutChecks
         var window = Dialogs.About(null);
         Dispatcher.UIThread.RunJobs();
         Require(window.IsVisible && window.GetLogicalDescendants().OfType<AboutFields>().Any(), "The About dialog must show the About view.");
+        FrogInDialog(window);
         window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
         Dispatcher.UIThread.RunJobs();
         Require(!window.IsVisible, "Escape must close the About dialog.");
+    }
+
+    private const double Tolerance = 0.5;
+    private const double FrogSize = 48;
+    private const double DialogButtonHeight = 32;
+
+    // The frog in the real About dialog is the 48 pt logo inside a button the dialog styles 32 pt high. It must lay out whole, draw
+    // inside every clipping ancestor, leave the dialog's other buttons 32 high, and answer a press on its top edge and Enter.
+    // TEREDITOR_ABOUT_CAPTURE=<file.png> also saves the rendered dialog before the assertions, so a failing run keeps its picture.
+    private static void FrogInDialog(Window dialog)
+    {
+        Dispatcher.UIThread.RunJobs(); dialog.UpdateLayout();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var capture = Environment.GetEnvironmentVariable("TEREDITOR_ABOUT_CAPTURE");
+        if (!string.IsNullOrEmpty(capture))
+        {
+            using var frame = dialog.CaptureRenderedFrame() ?? throw new InvalidOperationException("The About dialog did not render.");
+            using var file = File.Create(capture);
+            frame.Save(file, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+
+        var frog = dialog.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "AboutFrog");
+        var logo = dialog.GetLogicalDescendants().OfType<ContentControl>().Single(content => content.Name == "AboutBrand").Content as Control;
+        Require(logo is not null, "The frog must carry its logo.");
+        Require(logo!.Bounds.Width >= FrogSize - Tolerance && logo.Bounds.Height >= FrogSize - Tolerance,
+            $"The frog's logo is laid out {logo.Bounds.Width:0.#}x{logo.Bounds.Height:0.#} in the About dialog, not {FrogSize}x{FrogSize}.");
+        Require(frog.Bounds.Width >= FrogSize - Tolerance && frog.Bounds.Height >= FrogSize - Tolerance,
+            $"The frog button is {frog.Bounds.Width:0.#}x{frog.Bounds.Height:0.#} in the About dialog, not at least {FrogSize}x{FrogSize}.");
+
+        // Every drawn part of the logo lies inside each ancestor that clips it. A cut shows as the logo spanning past its button.
+        Rect Place(Visual visual) => new(visual.TranslatePoint(default, dialog) ?? default, visual.Bounds.Size);
+        foreach (var part in logo.GetSelfAndVisualDescendants().Where(part => part.Bounds.Width > 0 && part.Bounds.Height > 0))
+        {
+            var box = Place(part);
+            foreach (var ancestor in part.GetVisualAncestors().TakeWhile(ancestor => ancestor != dialog))
+            {
+                if (ancestor is not Control { ClipToBounds: true } && ancestor is not ScrollContentPresenter) continue;
+                var clip = Place(ancestor);
+                Require(box.X >= clip.X - Tolerance && box.Y >= clip.Y - Tolerance && box.Right <= clip.Right + Tolerance && box.Bottom <= clip.Bottom + Tolerance,
+                    $"The frog's {part.GetType().Name} spans {box:0.#} in the About dialog, past {ancestor.GetType().Name} {(ancestor as Control)?.Name} which clips it to {clip:0.#}.");
+            }
+        }
+
+        var others = dialog.GetLogicalDescendants().OfType<Button>()
+            .Where(button => button != frog && button.GetLogicalAncestors().OfType<Border>().Any(border => border.Name == "DialogCard")).ToList();
+        Require(others.Count > 0 && others.All(button => Math.Abs(button.Bounds.Height - DialogButtonHeight) < Tolerance),
+            "The dialog's other buttons must stay 32 high: " + string.Join(", ", others.Select(button => $"{button.Name ?? button.Content?.ToString()}={button.Bounds.Height:0.#}")));
+
+        // A press on the frog's top edge, where the cut showed, reaches the frog and opens the bubble beside it; Enter does the same from the keyboard.
+        var place = Place(logo);
+        var point = new Point(place.Center.X, place.Y + 3);
+        Require(dialog.GetVisualAt(point) is { } hit && (hit == frog || hit.GetVisualAncestors().Contains(frog)), "A press on the frog's top edge must land on the frog.");
+        var speech = dialog.GetLogicalDescendants().OfType<Popup>().Single(popup => popup.Name == "AboutSpeech");
+        Require(speech.PlacementTarget == frog && !speech.IsOpen, "The bubble must start closed beside the frog.");
+        var spoken = AboutFields.SpeechDuration;
+        AboutFields.SpeechDuration = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            dialog.MouseDown(point, MouseButton.Left);
+            dialog.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Require(speech.IsOpen, "A press on the frog's top edge must show the tero-tero! bubble.");
+            Pump(400); Dispatcher.UIThread.RunJobs();
+            Require(!speech.IsOpen, "The bubble must close after its timeout.");
+            frog.Focus();
+            dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+            Dispatcher.UIThread.RunJobs();
+            Require(speech.IsOpen, "Enter on the focused frog must show the tero-tero! bubble.");
+            Pump(400); Dispatcher.UIThread.RunJobs();
+        }
+        finally { AboutFields.SpeechDuration = spoken; }
     }
 }

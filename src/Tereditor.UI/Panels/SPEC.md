@@ -53,7 +53,8 @@ agents merely by opening Settings. Static controls live in the compiled page tem
 - Heading, optional explanation, optional fields and right-aligned actions. An empty field area is hidden so
   it adds no gap. Standard dialogs use a 448px card.
 - Buttons are 32px tall; the confirming action is the solid primary (`primary` class: `PrimaryFill`,
-  `PrimaryFillHover` on hover, `OnPrimary` label), others are outlined in the text color.
+  `PrimaryFillHover` on hover, `OnPrimary` label), others are outlined in the text color. A button whose content is
+  taller (the About frog, 48px) sets its own height locally, so the content is not cut.
 - Every dialog is content in the window overlay, like Settings. Over a workbench window a `DialogWindow` is not an owned
   window but a layer of the window's own (`WorkbenchWindow.Present`, one `OverlayHost` per dialog, stacked above Settings
   and each other), so clicking the owner cannot re-order or re-create it, which is what made the owned Clone repository

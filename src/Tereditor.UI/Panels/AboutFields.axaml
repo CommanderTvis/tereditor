@@ -4,7 +4,8 @@
   <StackPanel Spacing="12">
     <StackPanel Orientation="Horizontal" Spacing="12">
       <Grid VerticalAlignment="Center">
-        <Button x:Name="AboutFrog" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.Name="tereditor logo">
+        <!-- The dialog styles buttons 32 high; the frog is a 48 pt logo, so it takes its own height. -->
+        <Button x:Name="AboutFrog" Height="NaN" Padding="0" Background="Transparent" BorderThickness="0" AutomationProperties.Name="tereditor logo">
           <ContentControl x:Name="AboutBrand" />
         </Button>
         <Popup x:Name="AboutSpeech" PlacementTarget="{Binding #AboutFrog}" Placement="Right" IsLightDismissEnabled="True">

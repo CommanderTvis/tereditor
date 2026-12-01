@@ -332,3 +332,11 @@ wording). The name, the explanation under it and the setting are unchanged. Sett
 search box is Keymap's. The Layout section summary still reads "Panes, file previews". Checked on Linux: `scripts/mise run build`
 (0 warnings, 0 errors), `scripts/mise run format` (verify), and gate cases `PreviewTabsE2E`, `LayoutSettingsE2E`
 and `settings-navigation` (passed, exit 0). Not verified: macOS, the running app, a screenshot.
+
+## 2026-12-01 — About frog is whole in its dialog
+
+The About dialog's 32 px button style cut the 48 px frog. The frog button now takes its logo's height; the other dialog
+buttons stay 32 px ([panels spec](src/Tereditor.UI/Panels/SPEC.md)). `--about` opens the real dialog and fails when the frog
+is under 48 px, clipped by an ancestor, or another dialog button is not 32 px; before the fix it failed at 48x32. Pointer
+press on the top edge and Enter open the bubble. Full merge-lane suite on the tip (three shards, 296 cases) passed on
+Linux. Not verified: macOS rendering and the running app. Search found no other dialog control with content over 32 px.
