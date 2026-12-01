@@ -215,7 +215,7 @@ internal sealed partial class OnboardingView
         else categorySwitches[category] = (new Switch { IsVisible = false }, count);
         panel.Children.Add(header);
         if (switchable.Count > 0 && switchable.Count < members.Count && members.Count > 1)
-            panel.Children.Add(new TextBlock { Text = "The category switch leaves plugins that act on their own when turned on as they are.", FontSize = 12, Classes = { "hint" }, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(new TextBlock { Text = "The category switch skips plugins that act as soon as they are on. Turn those on one at a time.", FontSize = 12, Classes = { "hint" }, TextWrapping = TextWrapping.Wrap });
         foreach (var entry in members.OrderBy(entry => entry.Label, StringComparer.OrdinalIgnoreCase).ThenBy(entry => entry.Id, StringComparer.Ordinal))
             panel.Children.Add(PluginRow(entry, compact));
         return compact ? panel : Section(panel);

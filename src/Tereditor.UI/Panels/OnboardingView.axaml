@@ -20,6 +20,8 @@
       <Setter Property="VerticalContentAlignment" Value="Stretch" />
       <Setter Property="ClipToBounds" Value="True" />
       <Setter Property="Cursor" Value="Hand" />
+      <!-- The accent border below marks keyboard focus; the system's rectangle would draw over the rounded card. -->
+      <Setter Property="FocusAdorner" Value="{x:Null}" />
     </Style>
     <Style Selector="Button.choice:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.choice:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{x:Static kit:Ui.Surface}" />
@@ -125,7 +127,7 @@
               <Button x:Name="ModeChat" Classes="choice" Grid.Column="0"
                       AutomationProperties.Name="Chat, recommended. Agents reply in a chat, with rendered messages and diffs.">
                 <Grid RowDefinitions="Auto,*">
-                  <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
+                  <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" CornerRadius="9,9,0,0" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
                     <Border Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Height="148">
                       <StackPanel Spacing="8">
                         <Border Classes="badge" HorizontalAlignment="Right">
@@ -169,7 +171,7 @@
               <Button x:Name="ModeTerminal" Classes="choice" Grid.Column="2"
                       AutomationProperties.Name="Terminal. Each agent's own command line, exactly as it ships.">
                 <Grid RowDefinitions="Auto,*">
-                  <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
+                  <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" CornerRadius="9,9,0,0" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
                     <Border Background="{x:Static kit:Ui.Terminal}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Height="148">
                       <StackPanel Spacing="3">
                         <TextBlock Text="› claude" Classes="mono muted" />

@@ -282,6 +282,37 @@ could not save this change: …” inline and re-renders from host state.
 - A plugin section shows the plugin's own control under its label; when the plugin leaves, an open section falls
   back to Plugins.
 
+## First-run guide
+
+`OnboardingView` is a large card in its own dialog layer over the workbench (and over Settings), with the frog and the tereditor
+name, a four-bar progress line with "n of 4", an eyebrow, a heading, one explaining line, Set up later on the left and Back and
+Continue (Finish on the last step) with the Mod+Enter hint on the right. Its static layout is compiled XAML; rows built from the
+plugin roster are C#.
+
+- When: a desktop window offers it once per run, after its startup routing ended and the dispatcher is idle, while the host's
+  `onboarding-done` setting is off (protocol 29). Only the first window offers it, never over Settings or a dialog, and never in a
+  phone layout, the browser or Android, where the guide's choices (local agents, desktop notifications) do not apply. A host below
+  protocol 29 cannot keep the flag, so it never offers it. Set up later, Escape and Finish set the flag. Help › Set Up tereditor…
+  (macOS), Set up tereditor… in the window menu (unified chrome) and Settings › About's Open the setup guide open it again on every
+  platform.
+- Step 1, where new agents open: Chat (recommended, preselected unless Claude Code's `mode` already says terminal) or Terminal, each
+  with a small preview drawn in the theme's colors. Continue writes Claude Code's `mode` and Pi's `presentation`; Codex and omp only
+  run in a terminal and ACP only in a chat, and the cards say so. Both settings stay changeable in their plugins' Settings pages.
+- Step 2, the default agent: agents grouped by whether they open in the chosen place (chat or terminal), with "Found on this
+  computer" or "Not found on PATH" (an enabled plugin's launcher answers first; otherwise, on a local host only, a PATH scan off the
+  UI thread that only checks files exist). Continue saves `default-agent` and turns the picked agent's plugin on only if the user
+  clicked its card, through `PluginSwitches` (dependencies are asked about, as in Settings). The default agent comes first in the
+  Agent pane, starts selected in New workspace, and authors blueprints when it is Claude Code or Codex.
+- Step 3, plugins: every plugin the host can run (refused and failed ones are left out), under its category in
+  `PluginCategories.Order`, with jump buttons, early-support badges, one switch each and a switch per category. The language
+  categories fold into one Languages section, closed until opened. Plugins that act as soon as they are on (Tailscale's pairing
+  listener, Discord's presence, Claude Code's account check, Codex's skills, omp's profile) say what turning them on does and are
+  skipped by category switches. Switches save at once through `PluginSwitches`, the path Settings › Plugins uses.
+- Step 4, notifications: the `notifications` and `terminal-notifications` settings, Allow (asks the system for permission and turns
+  notifications on), Send test notification, and Open System Settings on macOS only. The system is asked only on a click.
+- Narrow: below 680 pixels the choice cards stack, agent cards take one column and the margins shrink; the body scrolls inside the
+  card. `--onboarding` covers the flow and renders every step.
+
 ## Not built
 
 - A Settings redesign. The rail is not grouped into Agent, Interface and

@@ -96,7 +96,7 @@ internal sealed partial class OnboardingView
             : detectionDone ? "Found means the agent's command is on this computer's PATH. Nothing is downloaded or installed."
             : "Looking for installed agents…";
         this.FindControl<TextBlock>("AgentLater")!.Text =
-            "Your default agent comes first in the Agent pane, is selected when you create a workspace, and writes blueprints when it can. Change it any time from Help › Set up tereditor.";
+            "Your default agent comes first in the Agent pane, is selected when you create a workspace, and writes blueprints when it can. Change it any time from the setup guide in Settings › About.";
         if (refocus is not null && groups.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == refocus) is { } again)
             Dispatcher.UIThread.Post(() => again.Focus(Avalonia.Input.NavigationMethod.Tab), DispatcherPriority.Input);
     }

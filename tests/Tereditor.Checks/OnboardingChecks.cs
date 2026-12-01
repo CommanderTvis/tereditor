@@ -307,8 +307,10 @@ internal static class OnboardingChecks
     {
         foreach (var theme in new[] { "light", "dark" })
         {
-            Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
             using var rig = Open(Path.Combine(directory, theme));
+            // The window applies the host's theme, so a render's theme is a host setting.
+            _ = rig.Workbench.State.ChangeAsync(HostStateChange.Setting("theme-mode", "fixed"), HostStateChange.Setting("theme", theme));
+            E2eWorkspace.Until(() => rig.Workbench.State.Current.Settings.Theme == theme && Ui.Theme.IsLight == (theme == "light"));
             E2eWorkspace.Until(() => rig.Window.OpenOnboarding is not null);
             var view = rig.Window.OpenOnboarding!;
             E2eWorkspace.Settle(200);
