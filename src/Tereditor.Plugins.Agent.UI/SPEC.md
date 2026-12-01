@@ -39,7 +39,7 @@ the module owns no session, account or terminal state.
   keyboard, raises it once and the page saves through the host. omp and ACP agents have no level setting.
 - `AgentSettingsPage` with `AgentSourceSection` is the settings page of an agent that runs from a system
   command or a pinned download: the source as two option cards, the download's line, error,
-  progress with Cancel, Download or Update and Remove download, the command box, saving settings and text boxes, and asking the host
+  progress with Cancel, Download or Update and Remove download (a button that cannot act is hidden, not dimmed; focus moves to Cancel or the source cards if its button hides), the command box, saving settings and text boxes, and asking the host
   for the state on show, on a source change and each half second while a download runs. It asks for a download only on a click on
   Download. The plugin supplies its requests, its other settings and its words.
 

@@ -42,7 +42,6 @@ internal sealed partial class RuntimesSettingsView : StackPanel
         busy = true;
         using var source = new CancellationTokenSource();
         var part = doing is not null && parts.TryGetValue(kind, out var found) ? found : null;
-        var downloadWasEnabled = part?.Download.IsEnabled ?? false;
         var rendered = false;
         Task? poll = null;
         if (part is not null)
@@ -80,17 +79,17 @@ internal sealed partial class RuntimesSettingsView : StackPanel
         {
             source.Cancel();
             if (poll is not null) await poll;
-            if (part is not null && !rendered) Restore(part, kind, downloadWasEnabled);
+            if (part is not null && !rendered) Restore(part, kind);
             busy = false;
         }
     }
 
     // The host could not be asked again, so the row that was already on screen gets its controls back.
-    private void Restore(RowParts part, string kind, bool downloadWasEnabled)
+    private void Restore(RowParts part, string kind)
     {
         foreach (var other in parts.Values) other.Group.IsEnabled = true;
         ((TextBlock)part.Download.Content!).Text = "Download now";
-        part.Download.IsEnabled = downloadWasEnabled;
+        part.Download.IsEnabled = true;
         Idle(part);
         if (results.TryGetValue(kind, out var result)) Say(part, result.Text, result.Failed);
     }
@@ -214,11 +213,12 @@ internal sealed partial class RuntimesSettingsView : StackPanel
         var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
         var download = Ui.Button("Download now", () => _ = RunAsync(token => context.RequestAsync(RuntimesContract.Download, new RuntimeKindParams(row.Kind), token).AsTask(), "Downloading " + row.Name, row.Kind));
         download.Name = "RuntimesDownload";
-        download.IsEnabled = !row.Downloaded;
+        // A button that cannot act is not shown.
+        download.IsVisible = !row.Downloaded;
         var remove = Ui.Button("Remove download", () => _ = RunAsync(token => context.RequestAsync(RuntimesContract.Remove, new RuntimeKindParams(row.Kind), token).AsTask()));
         remove.Click += (_, _) => results.Remove(row.Kind);
         remove.Name = "RuntimesRemove";
-        remove.IsEnabled = row.Downloaded;
+        remove.IsVisible = row.Downloaded;
         actions.Children.Add(download);
         actions.Children.Add(remove);
         if (row.Pinned.Length > 0)

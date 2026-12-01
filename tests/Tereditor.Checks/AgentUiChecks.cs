@@ -85,6 +85,48 @@ internal static class AgentUiChecks
         }
     }
 
+    // A download button that cannot act is not shown: downloaded, not downloaded, update available and downloading.
+    internal static void ManagedButtons()
+    {
+        var settings = new PiSettings { Source = PiSources.Managed };
+        var host = new Fake<PiSettings>(settings, new PiStatus(false, "managed") { Source = PiSources.Managed, PinnedVersion = "1.0.0" });
+        PiStatus? status = null;
+        var page = new PiSettingsView(host.Context, () => status, read => status = read);
+        var window = new Window { Width = 600, Height = 1400, Content = new ScrollViewer { Content = page } };
+        window.Show();
+        try
+        {
+            void Pump() { for (var pass = 0; pass < 3; pass++) Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            Pump();
+            T Named<T>(string name) where T : Control => page.GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+            void Show(PiStatus next) { status = next; host.Change(settings); Pump(); }
+            var download = Named<Button>("ManagedDownload");
+            var remove = Named<Button>("ManagedRemove");
+            void Expect(string state, bool downloadShown, bool removeShown, string label)
+            {
+                Require(download.IsVisible == downloadShown && remove.IsVisible == removeShown && (!downloadShown || download.IsEnabled && download.Content as string == label) && (!removeShown || remove.IsEnabled),
+                    $"{state}: Download shown {download.IsVisible} (want {downloadShown}), Remove shown {remove.IsVisible} (want {removeShown}), every shown button works.");
+            }
+            Show(new PiStatus(false, "managed") { PinnedVersion = "1.0.0" });
+            Expect("not downloaded", true, false, "Download");
+            Show(new PiStatus(true, "managed") { PinnedVersion = "1.0.0", ManagedVersion = "1.0.0" });
+            Expect("downloaded", false, true, "Download");
+            Show(new PiStatus(true, "managed") { PinnedVersion = "1.1.0", ManagedVersion = "1.0.0" });
+            Expect("update available", true, true, "Update");
+            download.Focus();
+            Pump();
+            Show(new PiStatus(true, "managed") { PinnedVersion = "1.1.0", ManagedVersion = "1.0.0", Installing = true, Progress = "Downloading Pi…" });
+            Expect("downloading", false, false, "");
+            var cancel = Named<Button>("DownloadCancel");
+            Require(cancel.IsVisible && cancel.IsEnabled, "downloading: Cancel is in place of the buttons.");
+            Require(TopLevel.GetTopLevel(page)!.FocusManager!.GetFocusedElement() is not { } focused || focused == cancel || ((Control)focused).IsEffectivelyVisible,
+                "downloading: keyboard focus is not left on a hidden button.");
+            Show(new PiStatus(true, "managed") { PinnedVersion = "1.1.0", ManagedVersion = "1.1.0" });
+            Expect("downloaded again", false, true, "Download");
+        }
+        finally { window.Close(); }
+    }
+
     internal static void OmpSettings()
     {
         var host = new Fake<OmpSettings>(new(), new OmpStatus(false, "omp") { Source = OmpSources.Managed, PinnedVersion = "1.0.0" });

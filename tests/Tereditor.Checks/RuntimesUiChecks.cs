@@ -63,7 +63,7 @@ internal static class RuntimesUiChecks
             Until(() => view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Bun"), "the page shows the Bun row");
             Require(view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "uv"), "the page shows the uv row");
             // Not installed: Download now is on, Remove download is off, and the message says where it comes from.
-            Require(Find("RuntimesDownload")!.IsEnabled && !Find("RuntimesRemove")!.IsEnabled, "not installed: Download now on, Remove download off");
+            Require(Find("RuntimesDownload")!.IsVisible && Find("RuntimesDownload")!.IsEnabled && !Find("RuntimesRemove")!.IsVisible, "not installed: Download now shown, Remove download not shown");
             Require(view.GetVisualDescendants().OfType<TextBlock>().Any(text => (text.Text ?? "").Contains("Bun is not installed", StringComparison.Ordinal)), "not installed: the message is shown");
             Control Slot() { Settle(); return (Control)Named<ProgressBar>("RuntimesProgressBar")!.Parent!; }
             string Label() => ((TextBlock)Find("RuntimesDownload")!.Content!).Text ?? "";
@@ -108,7 +108,7 @@ internal static class RuntimesUiChecks
             Find("RuntimesDownload")!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Until(() => Label() == "Downloading…", "done: a download starts");
             pending.SetResult(state);
-            Until(() => Line() == "Bun is downloaded." && !Find("RuntimesDownload")!.IsEnabled && Find("RuntimesRemove")!.IsEnabled, "done: the row says so, Download now off, Remove download on: " + Line());
+            Until(() => Line() == "Bun is downloaded." && !Find("RuntimesDownload")!.IsVisible && Find("RuntimesRemove")!.IsVisible && Find("RuntimesRemove")!.IsEnabled, "done: the row says so, Download now not shown, Remove download shown: " + Line());
             Require(Named<TextBlock>("RuntimesProgressText")!.Foreground != Kit.Ui.Danger && Slot().Bounds.Height == slotHeight, "done: normal color and the same height");
             Require(view.GetVisualDescendants().OfType<TextBlock>().Any(text => (text.Text ?? "").Contains("225 MB", StringComparison.Ordinal)) && Named<TextBlock>("RuntimesAlso") is null && Find("RuntimesClearPin") is null,
                 "installed and in use: the size shows, no 'also downloaded' line");
@@ -136,7 +136,7 @@ internal static class RuntimesUiChecks
             state = new([Row("bun", "system", downloaded: true, bytes: 1, downloadedPath: "/cache/bun", problem: "The downloaded Bun failed its checksum check, so it is not used."), Row("uv", "system")]);
             again();
             Until(() => Named<TextBlock>("RuntimesDownloadProblem") is not null, "damaged: the row shows the error");
-            Require(Named<TextBlock>("RuntimesDownloadProblem")!.Foreground == Kit.Ui.Danger && Find("RuntimesRemove")!.IsEnabled && Named<TextBlock>("RuntimesAlsoDownloaded") is null && Texts().Contains("In use: the one found on your computer", StringComparison.Ordinal), "damaged: danger color, Remove download on, the computer's copy in use");
+            Require(Named<TextBlock>("RuntimesDownloadProblem")!.Foreground == Kit.Ui.Danger && Find("RuntimesRemove")!.IsVisible && Find("RuntimesRemove")!.IsEnabled && !Find("RuntimesDownload")!.IsVisible && Named<TextBlock>("RuntimesAlsoDownloaded") is null && Texts().Contains("In use: the one found on your computer", StringComparison.Ordinal), "damaged: danger color, Remove download on, the computer's copy in use");
         }
         finally { window.Close(); }
         Prompts();

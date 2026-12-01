@@ -136,8 +136,14 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
             }
             if (strip is not null) strip.Message = state!.Progress;
             download.Content = found.Length > 0 && !latest ? "Update" : "Download";
-            download.IsEnabled = !installing && !latest;
-            delete.IsEnabled = !installing && found.Length > 0;
+            // A button that cannot act is not shown. While a download runs, the strip's Cancel takes their place.
+            var hadFocus = download.IsFocused || delete.IsFocused;
+            download.IsVisible = !installing && !latest;
+            delete.IsVisible = !installing && found.Length > 0;
+            if (hadFocus && !download.IsVisible && !delete.IsVisible)
+                (strip?.Children.OfType<Button>().FirstOrDefault() ?? (Control)cards).Focus();
+            else if (download.IsFocused && !download.IsVisible) delete.Focus();
+            else if (delete.IsFocused && !delete.IsVisible) download.Focus();
             if (!command.IsFocused) command.Text = Saved(settings).Command;
             Render(settings);
             applying = false;
