@@ -453,7 +453,19 @@ internal sealed class E2eWorkspace : IDisposable
         return control;
     }
 
-    static ulong HeadlessTimestamp(TopLevel input) => (ulong)HeadlessMember(input.PlatformImpl!, "Timestamp")!;
+    /// <summary>
+    /// One click whose raw press and release carry the given timestamps. A check that does work between the two clicks of a double
+    /// click stamps them itself (first at <see cref="HeadlessTimestamp"/>, the second two milliseconds on), so a loaded runner cannot
+    /// stretch the pair past the double-tap time.
+    /// </summary>
+    internal static void StampedClick(TopLevel input, Point point, ulong pressed, MouseButton button = MouseButton.Left)
+    {
+        RawPointer(input, point, button, press: true, pressed);
+        RawPointer(input, point, button, press: false, pressed + 1);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    internal static ulong HeadlessTimestamp(TopLevel input) => (ulong)HeadlessMember(input.PlatformImpl!, "Timestamp")!;
 
     static object? HeadlessMember(object impl, string name) =>
         impl.GetType().GetProperty(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!.GetValue(impl);

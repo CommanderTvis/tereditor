@@ -404,9 +404,12 @@ internal static class UiChecks
             "Double right-clicking a preview must open its menu without keeping it.");
         Dispatcher.UIThread.RunJobs();
         Thread.Sleep(Application.Current!.PlatformSettings!.GetDoubleTapTime(PointerType.Mouse) + TimeSpan.FromMilliseconds(10));
-        window.MouseDown(tabPoint, MouseButton.Left); window.MouseUp(tabPoint, MouseButton.Left);
-        window.MouseDown(tabPoint, MouseButton.Left); window.MouseUp(tabPoint, MouseButton.Left);
-        Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+        // The double clicks below are stamped (E2eWorkspace.StampedClick): the first click's open runs on the UI thread, which a loaded
+        // runner stretched past the double-tap time once, so the second press counted as a new single click.
+        var stamped = E2E.E2eWorkspace.HeadlessTimestamp(window);
+        E2E.E2eWorkspace.StampedClick(window, tabPoint, stamped);
+        E2E.E2eWorkspace.StampedClick(window, tabPoint, stamped + 2);
+        window.UpdateLayout();
         Require(window.Layout.Selected(primary)?.Preview == false &&
             Find<Button>(window, "Tab_markdown_README.md").GetLogicalDescendants().OfType<TextBlock>()
                 .Single(text => text.Text == "README.md").FontStyle == FontStyle.Normal,
@@ -418,10 +421,11 @@ internal static class UiChecks
         Thread.Sleep(Application.Current!.PlatformSettings!.GetDoubleTapTime(PointerType.Mouse) + TimeSpan.FromMilliseconds(10));
         var inactivePreviewTab = Find<Button>(window, "Tab_markdown_README.md");
         tabPoint = Center(window, inactivePreviewTab);
-        window.MouseDown(tabPoint, MouseButton.Left); window.MouseUp(tabPoint, MouseButton.Left);
+        stamped = E2E.E2eWorkspace.HeadlessTimestamp(window);
+        E2E.E2eWorkspace.StampedClick(window, tabPoint, stamped);
         Require(ReferenceEquals(inactivePreviewTab, Find<Button>(window, "Tab_markdown_README.md")),
             "Selecting a tab replaced its input target before the second click.");
-        window.MouseDown(tabPoint, MouseButton.Left); window.MouseUp(tabPoint, MouseButton.Left);
+        E2E.E2eWorkspace.StampedClick(window, tabPoint, stamped + 2);
         Require(window.Layout.Selected(primary) is { Path: "README.md", Preview: false },
             "Double-clicking an inactive preview did not select and keep it.");
         window.Layout.Close(primary, window.Layout.Tabs(primary).Single(tab => tab.Path == "README.md").Id);
