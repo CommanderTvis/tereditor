@@ -387,3 +387,13 @@ Agent source panels (Pi, omp, Claude Code and others on `AgentSettingsPage`) and
 the pinned copy is downloaded and Remove download when nothing is downloaded. While an agent download runs, Cancel takes
 the place of both and focus moves to it. Runtimes keeps its dimmed "Downloading…" button with Cancel beside it. Focused
 check `AgentUiChecks.ManagedButtons` (in `--pi`), `RuntimesUiChecks` updated. Not verified: macOS, the running app.
+
+## 2026-12-01 — omp: Capabilities lists, adds and removes extensions
+
+The omp pane's Capabilities tab lists the plugins (lock file, project overrides, marketplace ids, links) and loose extension files
+omp would load, read from files on the host, and names the profile changes act on ([omp](src/Tereditor.Plugins.Omp/SPEC.md)).
+Install, uninstall, enable, disable and delete run on the host, one at a time, cancelable and bounded; install, uninstall and delete
+confirm first (`AgentConfirm` in [Agent UI](src/Tereditor.Plugins.Agent.UI/SPEC.md)). Wire version 2. Checked on Linux: build, format,
+`--omp-extensions` (new gate case), `--conformance`, browser build, the full suite in three lanes (a root-only race in `file-drop-ui`
+fixed). Hand trial with the real omp 19.2.1 in an isolated home: folder link, list parity, disable, uninstall keeps the folder.
+Not checked: macOS, Windows, a network install, the running app.
