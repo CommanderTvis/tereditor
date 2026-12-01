@@ -157,7 +157,7 @@ internal static partial class CiCoverageChecks
         ["--notifications"] = Cases("away-notifications"),
         ["--number-box-centering"] = Cases("number-box-centering"),
         ["--omp"] = Cases("omp-host", "omp-ui"),
-        ["--omp-extensions"] = Cases("omp-extensions-host", "omp-extensions-ui"),
+        ["--omp-extensions"] = Cases("omp-extensions"),
         ["--openai"] = Cases("openai"),
         ["--owned-processes"] = Cases("owned-processes"),
         ["--packaged"] = new Job("ci.yml", "check:packaged -- --packaged"),

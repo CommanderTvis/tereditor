@@ -184,7 +184,7 @@ Early badge, version, notes, nested rows, an Add offer, the start action's argv,
 missing-binary state. The
 Settings › Plugins card badge is covered in `--plugins`.
 
-`--omp-extensions` (gate cases `omp-extensions-host`, `omp-extensions-ui`): against a fixture profile and a fake `omp` that logs its argv,
+`--omp-extensions` (gate case `omp-extensions`): against a fixture profile and a fake `omp` that logs its argv,
 no network: the rows (off by lock file and by project overrides, link, non-omp package and bad names left out, marketplace id, loose file,
 folder not deletable, link, project file, settings path), no omp started by listing, the profile choice and folders (environment order,
 XDG, project folder), install argv as one word with no shell, refused option-like and blank sources, a stale profile refused, omp's error

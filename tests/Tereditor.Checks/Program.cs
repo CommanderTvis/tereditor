@@ -1841,7 +1841,6 @@ internal static class Program
         Gate.Case("FileIconsChecks-Host", () => FileIconsChecks.Host(root).GetAwaiter().GetResult());
         Gate.Case("codex-host", () => CodexChecks.RunHost(root).GetAwaiter().GetResult());
         Gate.Case("omp-host", () => OmpChecks.RunHost(Path.Combine(root, "omp")).GetAwaiter().GetResult());
-        Gate.Case("omp-extensions-host", () => OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions")).GetAwaiter().GetResult());
         Gate.Case("providers", () => ProvidersChecks.Run(root));
         Gate.Case("cloud-platforms", () => CloudPlatformChecks.Run(Path.Combine(root, "cloud-platforms")));
         Gate.Case("acp", () => AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult());
@@ -1902,7 +1901,6 @@ internal static class Program
         Gate.Case("FileIconsChecks-UiChecks", () => FileIconsChecks.UiChecks(root));
         Gate.Case("codex-ui", () => E2E.CodexE2E.Run(root));
         Gate.Case("omp-ui", () => OmpChecks.RunUi(Path.Combine(root, "omp-ui")));
-        Gate.Case("omp-extensions-ui", () => OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui")));
         Gate.Case("away-notifications", () => AwayNotificationChecks.Run(root));
         Gate.Case("terminal-signals-ui", () => TerminalSignalUiChecks.Run(root));
         Gate.Case("plugin-watch", () => PluginWatchChecks.Run(root));
@@ -1964,6 +1962,12 @@ internal static class Program
         Gate.Case("setting-words", SettingWordsChecks.Run);
         Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.CheckBoxIndicators(); ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); });
         Gate.Case("onboarding", () => OnboardingChecks.Run(Path.Combine(root, "onboarding")));
+        // The host half runs on the pool: after the headless setup an await on this thread would wait on a dispatcher nobody pumps.
+        Gate.Case("omp-extensions", () =>
+        {
+            Task.Run(() => OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions"))).GetAwaiter().GetResult();
+            OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
+        });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
