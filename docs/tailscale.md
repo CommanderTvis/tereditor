@@ -33,11 +33,59 @@ tested this with a real Headscale server yet.
   so pair it with the host again. In the browser, a change made after Tailscale started needs a page reload.
 - tereditor opens only sign-in pages on that exact address. The page may show a command for your server's
   administrator, who then approves the device.
-- In the browser, the page talks to your server from another site. Headscale does not allow that by itself, so the
-  browser may fail to connect unless a proxy in front of Headscale allows the tereditor page's address.
+- In the browser, the page talks to your server from another site. Headscale does not allow that by itself, so you
+  must allow the page's address on your server. See the next section.
 - On a desktop client and on the host, tereditor uses the installed Tailscale. Sign it in to Headscale yourself, for
   example with `tailscale login --login-server https://headscale.example.com`. tereditor never signs it in or changes it.
 - Keep Headscale's default address ranges (`100.64.0.0/10` and `fd7a:115c:a1e0::/48`). tereditor accepts only those.
+
+### Let the browser page reach your Headscale server
+
+The browser blocks the page from reading answers from your server unless the server names the page's origin. Headscale
+has no setting for this, so add one response header in the reverse proxy in front of it. Desktop, Android and the host
+need nothing.
+
+An origin is the scheme, host and port of the page, with no path. Allow the one you use, and only that one:
+
+- The published page at `https://commandertvis.github.io/tereditor/`: the origin is `https://commandertvis.github.io`.
+- A copy you host yourself: its own origin, such as `https://tereditor.example.com`.
+- A page that a standalone host serves: the origin in the browser's address bar, such as `http://localhost:54123`.
+  Nobody tested this one.
+
+Only one request needs the header: `GET /key`. Use the exact origin. Do not use `*`, and do not allow credentials.
+Do not add the header to other paths. The browser opens the control connection (`/ts2021`) and the relay (`/derp`) as
+WebSockets, which this rule does not cover, and Headscale already answers `/derp/probe` itself. A second header there
+makes the browser reject the answer.
+
+Example for Caddy, with Headscale listening on `127.0.0.1:8080`:
+
+```
+headscale.example.com {
+    @tereditor_key {
+        method GET
+        path /key
+        header Origin https://commandertvis.github.io
+    }
+    header /key Vary Origin
+    header @tereditor_key Access-Control-Allow-Origin https://commandertvis.github.io
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+The browser sends no preflight request for `/key`, so no `OPTIONS` rule is needed.
+
+Also check these:
+
+- Serve Headscale on the standard HTTPS port 443. The browser node always opens its control connection on port 443,
+  whatever port the address names, so a server on another port does not connect.
+- Your proxy must pass WebSocket upgrades. Caddy does this by default.
+- A server on a private or local address may make Chrome ask for Local network access first. Nobody tested this.
+
+If the page keeps showing the sign-in button and never opens a sign-in tab, the server may be blocking the page. The
+page shows no error for this. Open the browser's developer console and look for `blocked by CORS policy` on `/key`.
+
+The Caddy example above works in a lab test with the browser's Tailscale node. The full page, a public certificate,
+Tailscale's relays and other proxies such as nginx are not tested.
 
 ## Manage
 

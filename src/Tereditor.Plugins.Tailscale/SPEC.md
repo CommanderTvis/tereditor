@@ -61,8 +61,14 @@ user info refused) and Tailscale's pages no longer do; navigation and redirects 
 A refused page shows a plain message instead of waiting. Observed against Headscale 0.29.5 (session of 2026-12-01, a
 tsnet node without an auth key): the sign-in page is `<server_url>/register/<id>` and asks an administrator to run
 `headscale auth register`; `/ts2021` accepts a WebSocket upgrade from a foreign origin, but `/key` sends no
-`Access-Control-Allow-Origin`, so the browser node likely cannot fetch the server key without a proxy adding it. The browser module and Android library are unchanged: they
-already took `controlURL`/`controlUrl`.
+`Access-Control-Allow-Origin`. Observed in headless Chromium 158 (2026-12-01), the browser node's only CORS-governed
+requests are `GET /key?v=` (no preflight) and `HEAD /derp/probe` (Headscale already sends `*`); `/ts2021` and `/derp` are
+WebSockets, and for an https control URL the node always dials `wss://<host>/ts2021` on port 443, so a server on another
+port fails. Headscale has no CORS setting (no such name in the 0.29.5 binary). With a proxy that adds
+`Access-Control-Allow-Origin: <page origin>` to `GET /key` and nothing else, the node reaches Running and dials a peer, also
+under COOP/COEP with the Pages service worker (recipe in docs/tailscale.md); without it the node stays in `NeedsLogin` with
+no `authUrl` and no error, and the page shows no message (before the click) or "Finish signing in in the new tab" (after).
+The browser module and Android library are unchanged: they already took `controlURL`/`controlUrl`.
 
 Where tereditor uses the installed CLI (desktop picker, host), the user signs that Tailscale in to Headscale
 (`tailscale login --login-server ...`); tereditor never runs a sign-in or changes it. Settings › Tailscale and the desktop
