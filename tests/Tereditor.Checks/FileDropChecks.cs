@@ -235,7 +235,8 @@ internal static class FileDropChecks
             Press(Find("PathBrowserUp"));
             Until(() => Location().Text == outside);
             Press(Find("PathBrowserFolder", locked));
-            Until(() => Status().Text?.StartsWith("Couldn't open this folder", StringComparison.Ordinal) == true || OperatingSystem.IsWindows() || Environment.UserName == "root");
+            // Root reads the locked folder, so no error comes; the move into it must still have landed before the next look.
+            Until(() => Location().Text == locked && (Status().Text?.StartsWith("Couldn't open this folder", StringComparison.Ordinal) == true || OperatingSystem.IsWindows() || Environment.UserName == "root"));
             Require(Location().Text == locked && Find("PathBrowserUp").IsEnabled, "An unreadable host folder shows its error inline and Up still leads out.");
             Press(Find("PathBrowserHome"));
             Until(() => Location().Text == Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
