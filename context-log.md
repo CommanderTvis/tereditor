@@ -362,3 +362,13 @@ first, middle, last or lone tab shows only the moves that work. Visibility is re
 separators show only between two visible entries. Docking SPEC and `--dock-input` (first, middle, last, only; no doubled or
 edge separator) and the side-tab case in `LayoutE2E` cover it. Other disabled items left as they were (Split Above/Below,
 Left/Right at the side limit, Keep open off a non-preview tab). Not verified: macOS, the running app, a screenshot.
+
+## 2026-12-01 — First-run guide: agents, default agent, plugins, notifications
+
+A four-step guide over the workbench, offered once on desktop while the host's `onboarding-done` is off (protocol 29, with
+`default-agent`), reopened from Help, the window menu and Settings › About ([Panels](src/Tereditor.UI/Panels/SPEC.md#first-run-guide)).
+Step 1 writes Claude Code's `mode` and Pi's `presentation`; the default agent leads the Agent pane, starts selected in New workspace
+and authors blueprints. Settings › Plugins and the guide share `PluginSwitches`. The checks' harness marks the guide done for fresh
+stores (`HostStateStore.FreshOnboardingDone`). Checked: build, format, `--onboarding` (renders), `--shell`, `--agent-pane`,
+`--plugins-settings`, `--unified-chrome`, `--about`, `--state`, `--rpc-codec`, `--persisted-json`, `--plugin-crossing`.
+Not checked: macOS and Windows (notification permission, System Settings link), a real Claude Code or Pi start after the choice.
