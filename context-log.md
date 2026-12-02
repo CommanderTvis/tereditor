@@ -477,3 +477,13 @@ Each enabled ACP agent is now its own chip in the Agent pane (no ACP chip, no se
 rename and remove at once. A plus button (and the empty state) opens Settings › ACP. Checked on Linux: build, format, `--agent-pane`
 (runtime changes, focus incl. late agent, no duplicates, 180/260 px wrap, real ACP registration asks the host nothing but Account's
 sign-in check), `--plugin-crossing` (UI table pin updated). Not checked: macOS, Metal, packaging; the real app was not launched.
+
+## 2026-12-01 — omp terminal: the editor selection goes with each prompt
+
+omp terminals tereditor starts load `~/.tereditor/omp/ide/tereditor-ide.mjs` with `--extension`; on `before_agent_start` it reads the
+plugin's loopback route keyed to the terminal's token (`TEREDITOR_OMP_IDE_URL`) and adds the workspace's selection, or open file, as a
+user message; the tab shows the shared IDE context chip, on only after the extension's hello ([omp](src/Tereditor.Plugins.Omp/SPEC.md#ide-context)).
+Codex's editor tracking moved to Agent UI's `EditorContextTracker`; plugin routes may answer 204; omp wire version 3 (on main 947109a2). Checked on Linux:
+build, format, `--omp`, opt-in `--omp-real` (pinned omp 19.2.1 on Bun against a fake provider: the selection reached the request),
+the TUI by hand (hello at startup, selection in the request), `--codex`, `--terminals`, `--plugins`, full suite in four shards.
+Not checked: macOS, Windows (no extension there), Android, other omp versions.
