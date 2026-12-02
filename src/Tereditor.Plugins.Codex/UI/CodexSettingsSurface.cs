@@ -34,95 +34,104 @@ public static class CodexSettingsSurface
     private static readonly HashSet<string> Named = new([.. CodexConfigKeys.All.Select(pair => pair.Key.Split('.'))
         .Where(parts => parts.Length > 1 && parts[1].StartsWith('<')).Select(parts => parts[0]), "profiles"], StringComparer.Ordinal);
 
-    // Titles written by hand for the last segment of a key, only where a plain title says more than the key does (an
-    // abbreviation, a unit, jargon). A key with none shows its exact key. The reference's prose stays with OpenAI, so
-    // these come from the key's own meaning, not from a local description.
+    // Titles written by hand, by documented key, only where Codex's configuration reference describes the key and a plain
+    // title says more than the key does. The words come from that description. Every other key shows its exact key.
     internal static readonly Dictionary<string, string> Titles = new(StringComparer.Ordinal)
     {
-        ["notify"] = "Notification command",
-        ["file_opener"] = "Open file links in",
+        ["memories.max_unused_days"] = "Days a memory can sit unused",
+        ["memories.min_rate_limit_remaining_percent"] = "Rate limit needed for memories (percent)",
+        ["memories.min_rollout_idle_hours"] = "Idle hours before a thread makes memories",
+        ["model_auto_compact_token_limit"] = "Compaction threshold (tokens)",
+        ["model_auto_compact_token_limit_scope"] = "What the compaction threshold counts",
+        ["model_catalog_json"] = "Model catalog file",
+        ["model_instructions_file"] = "Instructions that replace the built-in ones",
+        ["model_providers.<id>.auth"] = "Token command",
+        ["model_providers.<id>.auth.args"] = "Token command arguments",
+        ["model_providers.<id>.auth.command"] = "Command that prints a token",
+        ["model_providers.<id>.auth.cwd"] = "Token command folder",
+        ["model_providers.<id>.auth.refresh_interval_ms"] = "Token refresh interval (milliseconds)",
+        ["model_providers.<id>.auth.timeout_ms"] = "Token command time limit (milliseconds)",
+        ["model_providers.<id>.base_url"] = "Provider API address",
+        ["model_providers.<id>.env_http_headers"] = "Headers from environment variables",
+        ["model_providers.<id>.env_key"] = "API key variable",
+        ["model_providers.<id>.env_key_instructions"] = "API key setup help",
+        ["model_providers.<id>.experimental_bearer_token"] = "Bearer token (discouraged)",
+        ["model_providers.<id>.http_headers"] = "Fixed request headers",
+        ["model_providers.<id>.name"] = "Provider display name",
+        ["model_providers.<id>.query_params"] = "Extra request parameters",
+        ["model_providers.<id>.request_max_retries"] = "HTTP retry count",
+        ["model_providers.<id>.requires_openai_auth"] = "Uses OpenAI sign-in",
+        ["model_providers.<id>.stream_idle_timeout_ms"] = "Stream idle timeout (milliseconds)",
+        ["model_providers.<id>.stream_max_retries"] = "Stream retry count",
+        ["model_providers.<id>.supports_websockets"] = "WebSocket support",
+        ["model_providers.<id>.wire_api"] = "Provider protocol",
+        ["model_providers.amazon-bedrock.aws.profile"] = "AWS profile for Bedrock",
+        ["model_providers.amazon-bedrock.aws.region"] = "AWS region for Bedrock",
+        ["model_verbosity"] = "GPT-5 verbosity override",
+        ["notice.hide_full_access_warning"] = "Full access warning seen",
+        ["notice.hide_rate_limit_model_nudge"] = "Rate limit reminder turned off",
+        ["notice.hide_world_writable_warning"] = "Windows writable-folders warning seen",
+        ["notice.model_migrations"] = "Model migrations seen",
+        ["notice.hide_gpt5_1_migration_prompt"] = "GPT-5.1 migration prompt seen",
+        ["notify"] = "Command run on notifications",
+        ["openai_base_url"] = "OpenAI provider address",
+        ["oss_provider"] = "Local provider for --oss",
+        ["otel.environment"] = "Telemetry environment tag",
+        ["otel.exporter"] = "Log exporter",
+        ["otel.exporter.<id>.endpoint"] = "Log exporter address",
+        ["otel.exporter.<id>.headers"] = "Log exporter headers",
+        ["otel.exporter.<id>.protocol"] = "Log exporter protocol",
+        ["otel.exporter.<id>.tls.ca-certificate"] = "Log exporter CA certificate file",
+        ["otel.exporter.<id>.tls.client-certificate"] = "Log exporter client certificate file",
+        ["otel.exporter.<id>.tls.client-private-key"] = "Log exporter client key file",
+        ["otel.trace_exporter.<id>.endpoint"] = "Trace exporter address",
+        ["otel.trace_exporter.<id>.headers"] = "Trace exporter headers",
+        ["otel.trace_exporter.<id>.protocol"] = "Trace exporter protocol",
+        ["otel.trace_exporter.<id>.tls.ca-certificate"] = "Trace exporter CA certificate file",
+        ["otel.trace_exporter.<id>.tls.client-certificate"] = "Trace exporter client certificate file",
+        ["otel.trace_exporter.<id>.tls.client-private-key"] = "Trace exporter client key file",
+        ["otel.log_user_prompt"] = "Export raw prompts",
+        ["permissions.<name>.description"] = "Profile description",
+        ["permissions.<name>.extends"] = "Parent profile",
+        ["permissions.<name>.filesystem"] = "Filesystem access",
+        ["permissions.<name>.filesystem.glob_scan_max_depth"] = "Deny-read glob depth limit",
+        ["permissions.<name>.network.allow_local_binding"] = "Allow local network access",
+        ["permissions.<name>.network.allow_upstream_proxy"] = "Chain through another proxy",
+        ["permissions.<name>.network.dangerously_allow_all_unix_sockets"] = "Allow any Unix socket (risky)",
+        ["permissions.<name>.network.dangerously_allow_non_loopback_proxy"] = "Allow proxy beyond localhost (risky)",
+        ["permissions.<name>.network.domains"] = "Domain rules",
+        ["permissions.<name>.network.enable_socks5"] = "Offer SOCKS5",
+        ["permissions.<name>.network.enable_socks5_udp"] = "UDP over SOCKS5",
+        ["permissions.<name>.network.enabled"] = "Network access for commands",
+        ["permissions.<name>.network.mode"] = "Proxy mode",
+        ["permissions.<name>.network.proxy_url"] = "HTTP proxy address",
+        ["permissions.<name>.network.socks_url"] = "SOCKS5 proxy address",
+        ["permissions.<name>.network.unix_sockets"] = "Allowed Unix sockets",
+        ["permissions.<name>.workspace_roots"] = "Extra workspace folders",
+        ["plan_mode_reasoning_effort"] = "Reasoning effort in Plan mode",
         ["project_doc_fallback_filenames"] = "Fallback instruction files",
         ["project_doc_max_bytes"] = "Instruction size limit (bytes)",
-        ["tui"] = "Terminal screen",
-        ["otel"] = "OpenTelemetry",
-        ["marketplaces"] = "Plugin marketplaces",
-        ["openai_base_url"] = "OpenAI API address",
-        ["chatgpt_base_url"] = "ChatGPT address",
-        ["oss_provider"] = "Local model provider",
-        ["model_auto_compact_token_limit"] = "Compaction limit (tokens)",
-        ["model_auto_compact_token_limit_scope"] = "Compaction limit scope",
-        ["mcp_elicitations"] = "MCP questions",
-        ["exclude_tmpdir_env_var"] = "Exclude the TMPDIR folder",
-        ["exclude_slash_tmp"] = "Exclude the /tmp folder",
-        ["bundle_ids"] = "macOS app IDs",
-        ["aumids"] = "Windows app IDs",
-        ["exes"] = "Windows programs",
-        ["log_dir"] = "Log folder",
-        ["sqlite_home"] = "Database folder",
-        ["max_context_tokens"] = "Context limit (tokens)",
-        ["destructive_enabled"] = "Allow destructive tools",
-        ["open_world_enabled"] = "Allow open-world tools",
-        ["default_tools_approval_mode"] = "Default tool approval",
-        ["approvals_reviewer"] = "Who reviews approvals",
-        ["discoverables"] = "Suggested tools",
-        ["limit_tokens"] = "Token limit",
-        ["reminder_interval_tokens"] = "Tokens between reminders",
-        ["sampling_token_weight"] = "Output token weight",
-        ["prefill_token_weight"] = "Input token weight",
-        ["async"] = "Run in background",
-        ["commandWindows"] = "Command on Windows",
-        ["additionalContextLimit"] = "Extra context limit",
-        ["mcp_optional_startup_grace_ms"] = "Optional MCP startup wait (milliseconds)",
-        ["env"] = "Environment variables",
-        ["env_vars"] = "Passed-through variables",
-        ["cwd"] = "Working folder",
-        ["bearer_token_env_var"] = "Token variable name",
-        ["env_http_headers"] = "Headers from variables",
-        ["startup_timeout_sec"] = "Startup timeout (seconds)",
-        ["startup_timeout_ms"] = "Startup timeout (milliseconds)",
-        ["tool_timeout_sec"] = "Tool timeout (seconds)",
-        ["output_token_limit"] = "Output limit (tokens)",
-        ["max_threads"] = "Agent limit",
-        ["max_concurrent_threads_per_session"] = "Concurrent agents per session",
-        ["max_raw_memories_for_consolidation"] = "Memories merged at once",
-        ["max_unused_days"] = "Forget after unused (days)",
-        ["max_rollout_age_days"] = "Oldest session used (days)",
-        ["max_rollouts_per_startup"] = "Sessions read per start",
-        ["min_rollout_idle_hours"] = "Session idle time needed (hours)",
-        ["min_rate_limit_remaining_percent"] = "Minimum rate limit left (percent)",
-        ["unified_exec"] = "Unified shell tool",
-        ["enable_socks5"] = "SOCKS5 proxy",
-        ["enable_socks5_udp"] = "SOCKS5 UDP",
-        ["env_key"] = "API key variable",
-        ["env_key_instructions"] = "API key help text",
-        ["requires_openai_auth"] = "Requires OpenAI sign-in",
-        ["wire_api"] = "API protocol",
-        ["query_params"] = "URL parameters",
-        ["request_max_retries"] = "Request retries",
-        ["stream_max_retries"] = "Stream retries",
-        ["stream_idle_timeout_ms"] = "Stream idle timeout (milliseconds)",
-        ["timeout_ms"] = "Timeout (milliseconds)",
-        ["refresh_interval_ms"] = "Refresh interval (milliseconds)",
-        ["ignore_default_excludes"] = "Skip default exclusions",
-        ["experimental_use_profile"] = "Use the shell profile",
-        ["tool_output_token_limit"] = "Tool output limit (tokens)",
-        ["background_terminal_max_timeout"] = "Background terminal time limit",
-        ["log_user_prompt"] = "Log your prompts",
-        ["resume_cwd"] = "Resume folder",
-        ["vim_mode_default"] = "Start in Vim mode",
-        ["ref"] = "Branch or tag",
-        ["sparse_paths"] = "Folders to check out",
-        ["disable_paste_burst"] = "Turn off paste detection",
-        ["windows_wsl_setup_acknowledged"] = "WSL setup notice seen",
-        ["cli_auth_credentials_store"] = "Where sign-in is stored",
-        ["mcp_oauth_credentials_store"] = "Where MCP sign-in is stored",
-        ["forced_login_method"] = "Required sign-in method",
-        ["forced_chatgpt_workspace_id"] = "Required ChatGPT workspace ID",
-        ["glob_scan_max_depth"] = "Pattern search depth",
-        ["supports_ssh"] = "Works over SSH"
+        ["project_root_markers"] = "Project root marker files",
+        ["projects.<path>.trust_level"] = "Trusted or untrusted",
+        ["review_model"] = "Model for /review",
+        ["sandbox_workspace_write.exclude_slash_tmp"] = "Exclude /tmp from writable folders",
+        ["sandbox_workspace_write.exclude_tmpdir_env_var"] = "Exclude TMPDIR from writable folders",
+        ["sandbox_workspace_write.network_access"] = "Network in the workspace-write sandbox",
+        ["sandbox_workspace_write.writable_roots"] = "Extra writable folders",
+        ["shell_environment_policy.exclude"] = "Excluded variables (legacy)",
+        ["shell_environment_policy.experimental_use_profile"] = "Use the shell profile",
+        ["shell_environment_policy.filters"] = "Variable filters",
+        ["shell_environment_policy.ignore_default_excludes"] = "Keep KEY, SECRET and TOKEN variables",
+        ["shell_environment_policy.include_only"] = "Allowed variables (legacy)",
+        ["shell_environment_policy.inherit"] = "Inherited environment",
+        ["shell_environment_policy.set"] = "Variables to set",
+        ["show_raw_agent_reasoning"] = "Show raw reasoning",
+        ["skills.config"] = "Skill on and off rules",
+        ["skills.config.<index>.path"] = "Skill file",
+        ["skills.max_context_tokens"] = "Skill catalog budget (tokens)"
     };
 
-    private static string? Words(string segment) => Titles.GetValueOrDefault(segment);
+    private static string? Words(CodexSetting setting) => Titles.GetValueOrDefault(DocumentedKey(setting));
 
     /// <summary>The documented key a set key is an instance of: <c>projects."/x".trust_level</c> is <c>projects.&lt;path&gt;.trust_level</c>, a profile's key the top-level one.</summary>
     internal static string DocumentedKey(CodexSetting setting)
@@ -142,15 +151,15 @@ public static class CodexSettingsSurface
     internal static (string? Group, string? Title, string? Detail, bool Code) Place(CodexSetting setting)
     {
         var path = setting.KeyPath;
-        if (path.Count == 1) return (null, Words(path[0]), null, false);
+        var written = Words(setting);
+        if (path.Count == 1) return (null, written, null, false);
         if (Named.Contains(path[0]) && path.Count > 2)
         {
             var name = path[0] == "projects" ? ScopedSetting.AbbreviateHomePath(path[1]) : path[1];
-            return (path[0], name, string.Join(" › ", path.Skip(2).Select(segment => Words(segment) ?? segment)), path[0] == "projects");
+            return (path[0], name, written ?? string.Join('.', path.Skip(2)), path[0] == "projects");
         }
         // A line with no written title is labeled with the rest of its exact key, in the code font.
-        var written = path.Skip(1).Select(Words).ToArray();
-        return written.All(title => title is not null) ? (path[0], string.Join(" › ", written), null, false) : (path[0], string.Join('.', path.Skip(1)), null, true);
+        return written is not null ? (path[0], written, null, false) : (path[0], string.Join('.', path.Skip(1)), null, true);
     }
 
     // Closed sets the reference types as plain strings.
@@ -260,7 +269,7 @@ public static class CodexSettingsSurface
         var placed = settings.Select(setting => (Setting: setting, Place: Place(setting))).ToArray();
         var blocks = placed.Where(item => item.Place.Group is null).Select(item => (Title: item.Place.Title, Key: item.Setting.Key, Group: (string?)null, Lines: new[] { item }))
             .Concat(placed.Where(item => item.Place.Group is not null).GroupBy(item => item.Place.Group!, StringComparer.Ordinal)
-                .Select(group => (Title: Words(group.Key), Key: group.Key, Group: (string?)group.Key, Lines: group.ToArray())))
+                .Select(group => (Title: (string?)null, Key: group.Key, Group: (string?)group.Key, Lines: group.ToArray())))
             .OrderBy(block => block.Title ?? block.Key, StringComparer.OrdinalIgnoreCase).ToArray();
 
         void Render()

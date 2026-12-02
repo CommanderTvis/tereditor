@@ -176,7 +176,7 @@ internal static class SettingWordsChecks
         foreach (var (key, title) in ClaudeSettingWords.WrittenTitles)
             if (Norm(Last(title)) == Norm(key.Split('.')[^1]) || Norm(Last(title)) == Norm(key.Replace(".", ""))) restating.Add("Claude " + key + " = " + title);
         foreach (var (key, title) in CodexSettingsSurface.Titles)
-            if (Norm(title) == Norm(key)) restating.Add("Codex " + key + " = " + title);
+            if (Norm(title) == Norm(key.Split('.')[^1])) restating.Add("Codex " + key + " = " + title);
         Require(restating.Count == 0, "A title must not restate its key: " + string.Join("; ", restating));
         // Every written title is used by some documented key, and no other key is given words.
         var claudeKeys = ClaudeSettingsReference.All.Select(setting => setting.Key).ToArray();
@@ -184,9 +184,11 @@ internal static class SettingWordsChecks
         var claudeBare = claudeKeys.Where(key => ClaudeSettingWords.Place(new(key, default, new(ClaudeConfigScope.User) { KeyPath = key.Split('.') }, [])).Title is null).ToArray();
         Require(claudeWritten > 0 && claudeWritten + claudeBare.Length == claudeKeys.Length && claudeBare.Contains("model") && claudeBare.Contains("theme"),
             "Documented Claude keys either have a written title or none: " + claudeWritten);
-        var codexKeys = CodexConfigKeys.All.Select(pair => pair.Key).Where(key => !key.Contains('<') && !key.Contains(' ')).ToArray();
-        var codexWritten = codexKeys.Count(key => CodexSettingsSurface.Titles.ContainsKey(key.Split('.')[^1]));
-        Require(codexWritten > 0 && CodexSettingsSurface.Titles.ContainsKey("model") == false, "Documented Codex keys either have a written title or none: " + codexWritten);
+        var codexKeys = CodexConfigKeys.All.Select(pair => pair.Key).ToArray();
+        var codexWritten = codexKeys.Count(CodexSettingsSurface.Titles.ContainsKey);
+        var strays = CodexSettingsSurface.Titles.Keys.Where(key => !codexKeys.Contains(key)).ToArray();
+        Require(codexWritten > 0 && strays.Length == 0 && !CodexSettingsSurface.Titles.ContainsKey("model") && !ClaudeSettingWords.WrittenTitles.ContainsKey("autoDreamEnabled"),
+            "Codex titles belong to documented keys only; a key without a description in the reference has none: " + string.Join(", ", strays) + ' ' + codexWritten);
         Console.WriteLine($"Written titles: Claude {claudeWritten} of {claudeKeys.Length} documented keys ({claudeKeys.Length - claudeWritten} show only the key), Codex {codexWritten} of {codexKeys.Length} ({codexKeys.Length - codexWritten} show only the key), Pi 0 (every key shows only the key)");
         // Search keeps finding a key by its exact key and by its written title.
         var byKey = All(ClaudeSurface(new Host { Query = "agentPushNotifEnabled" })).Where(control => control.Name == "ClaudeUnsetSetting").Select(control => (string)control.Tag!).ToArray();
@@ -392,7 +394,7 @@ internal static class SettingWordsChecks
     {
         var view = CodexSurface();
         var project = Line(view, "projects.\"" + Home + "/work/app\".trust_level");
-        Require(Texts(Group(view, "projects")).Contains("projects") && Texts(project).SequenceEqual(["~/work/app", "trust_level", "Trusted"]),
+        Require(Texts(Group(view, "projects")).Contains("projects") && Texts(project).SequenceEqual(["~/work/app", "Trusted or untrusted", "Trusted"]),
             "A project's trust reads as its folder, Trust and the value in words: " + string.Join("|", Texts(project)));
         Require(Texts(Line(view, "profiles.deep.model_reasoning_effort")).SequenceEqual(["deep", "model_reasoning_effort", "High"]) &&
             Texts(Line(view, "approval_policy")).Contains("On request") && Texts(Line(view, "features.hooks")).SequenceEqual(["hooks", "On"]) &&

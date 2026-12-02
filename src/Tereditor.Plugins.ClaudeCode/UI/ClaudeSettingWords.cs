@@ -53,7 +53,6 @@ internal static partial class ClaudeSettingWords
         // Titles written by hand from each key's description. A key whose plain title would only restate it has none: it shows its exact key.
         ["agentPushNotifEnabled"] = "Phone notifications from Claude",
         ["inputNeededNotifEnabled"] = "Phone alert when Claude needs you",
-        ["autoDreamEnabled"] = "Tidy memory in the background",
         ["allowAllClaudeAiMcps"] = "Claude.ai connectors with managed MCP",
         ["appendPlugins"] = "Organization mods run last",
         ["prependPlugins"] = "Organization mods run first",

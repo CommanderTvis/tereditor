@@ -186,9 +186,9 @@ user scope and external source links; capability checks cover installation, manu
 MCP targets/source links. Configuration value cells, row actions, the trust line, the no-match line, notices and the terminal
 accessory row (the model-and-effort chip, slots for the kit's usage/plan/IDE/attach chips) are
 compiled frames too; the kit's shared setting rows and chips stay kit-owned. The settings list reads as words like
-Claude Code's (`CodexSettingsSurface`): a top-level key is a row under its hand-written title (`CodexSettingsSurface.Titles`, by the key's last segment, only
-where it says more than the key: "Notification command", "Log folder"; no local description exists, so these come from
-the key's meaning) or, with none, under its exact key in the code font with no second line, a table (`features`, `tui`) or a named family (`profiles.<name>`, `projects.<path>`, every
+Claude Code's (`CodexSettingsSurface`): a top-level key is a row under its hand-written title (`CodexSettingsSurface.Titles`, by documented key, only where Codex's public
+configuration reference describes the key and a plain title says more than the key: "Command run on notifications";
+the words come from that description, never from a guess at the key's meaning) or, with none, under its exact key in the code font with no second line, a table (`features`, `tui`) or a named family (`profiles.<name>`, `projects.<path>`, every
 documented `<name>` table) is one block with a compact line per key (the profile's name, the project's folder with `~`,
 then the field), enum values read as words ("On request", "Workspace write", "Trusted"), booleans On and Off, lists one
 item per line, with no quotes or brackets. The exact key stays the row's tag, tooltip and Copy key, the filter matches
