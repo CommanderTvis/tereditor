@@ -533,3 +533,11 @@ Step 1 starts on what Claude Code does now: its stored `mode`, else its default,
 Pi is the default agent ([Panels](src/Tereditor.UI/Panels/SPEC.md)). Checks: `--onboarding` and `--shell` pass; browser build
 passes. The full suite on this tip ran once: 286 cases passed, `blueprint-ui` failed (remote Blueprint open, "Unknown
 workspace", while remote watches hit deadlines under three lanes). Not reproduced in four focused runs; cause not found.
+
+## 2026-12-01 — Start Blueprint in a project without Git
+
+The empty Default workspace of a folder known not to be a repository shows the project actions (Draft a blueprint)
+as cards under Open file, drops the empty `on` line and says only that files and terminals run in the folder.
+Project Home's Work in project folder card drops "changes" there too. A plain folder's rail row opens its Default
+workspace, never Project Home, which is why the card had to be there. Blueprint itself needs no Git. Checked:
+`--blueprint-no-git`, the full suite and the browser build. Not checked: macOS, Metal.
