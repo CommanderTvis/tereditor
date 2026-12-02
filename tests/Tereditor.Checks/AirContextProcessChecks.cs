@@ -144,7 +144,7 @@ internal static partial class AirContextChecks
             stop.CancelAfter(TimeSpan.FromMilliseconds(500));
             clock.Restart();
             var canceled = await Caught(() => runtime.SignInAsync(stop.Token));
-            Require(canceled is OperationCanceledException && clock.Elapsed < TimeSpan.FromSeconds(15), "A cancelled sign-in did not stop at once: " + canceled?.GetType().Name);
+            Require(canceled is OperationCanceledException && clock.Elapsed < TimeSpan.FromSeconds(15), "A canceled sign-in did not stop at once: " + canceled?.GetType().Name);
 
             await using var missing = new ContextRuntime(Path.Combine(workspace, "no-such-jbcontext"), workspace, logs.Enqueue, _ => Task.CompletedTask);
             var notFound = await Caught(() => missing.SignInAsync(token));

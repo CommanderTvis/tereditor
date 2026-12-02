@@ -290,7 +290,7 @@ internal static partial class AirContextChecks
                 var polled = System.Diagnostics.Stopwatch.StartNew();
                 E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Signed in", StringComparison.Ordinal) == true);
                 Require(polled.Elapsed < TimeSpan.FromSeconds(1) && !Find<Button>(settings, "ContextSignIn").IsVisible, "A sign-in made elsewhere was not noticed within a second.");
-                // Sign in here: the button runs the sign-in, the text goes away, and a cancelled run says so and keeps the account as it was.
+                // Sign in here: the button runs the sign-in, the text goes away, and a canceled run says so and keeps the account as it was.
                 Button(settings, "ContextLogout");
                 E2E.E2eWorkspace.Until(() => Find<Button>(settings, "ContextSignIn").IsVisible);
                 runtime.SignInHolds = true;
