@@ -123,7 +123,14 @@ internal sealed class ContextMcpConnection : IAsyncDisposable
             line.Append(character[0]);
             if (line.Length > 1_048_576) throw new IOException("JetBrains Context response exceeds the size limit.");
         }
-        try { return JsonNode.Parse(line.ToString()) as JsonObject ?? throw new JsonException(); }
+        try
+        {
+            var text = line.ToString();
+            var parsed = JsonNode.Parse(text) as JsonObject ?? throw new JsonException();
+            // A JSON line that is not a JSON-RPC message can still be the CLI's sign-in answer ({"type":"error","message":...}).
+            if (parsed["jsonrpc"] is null && ContextOutput.RequiresLogin(text)) throw ContextOutput.Login(text);
+            return parsed;
+        }
         catch (JsonException)
         {
             var text = line.ToString();

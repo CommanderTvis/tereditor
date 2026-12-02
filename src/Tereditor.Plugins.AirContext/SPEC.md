@@ -214,8 +214,9 @@ Expired sign-in. The CLI has no documented message or exit code for it; what is 
 watch-catalog hit 401; invalidating auth token and refreshing MCP auth", "auth refresh did not produce a client" and
 "HTTPStatusException$Unauthorized ... code 401: Token is expired", repeated, on standard error. What it prints on standard output
 or exits with while that happens was not observed. `ContextOutput.RequiresLogin` therefore matches the phrases (need to log in,
-not authenticated, token or session expired, Unauthorized, 401 near token or auth) in every place the CLI can speak: an MCP
-output line that is not JSON, a JSON-RPC error (also code 401), a tool result with `isError`, the exit of `index` and `status`
+not authenticated, token or session expired, Unauthorized, 401 near token or auth, and the workspace answer "could not be
+authenticated" / "no session would issue" / "jbcontext login", seen as a JSON line `{"type":"error","message":...}` on a failing exit, cut off or whole) in every place the CLI can speak: an MCP
+output line that is not JSON or is JSON without `jsonrpc`, a JSON-RPC error (also code 401), a tool result with `isError`, the exit of `index` and `status`
 (a failing exit is judged by standard output and error together, a successful one by standard output only), and the MCP
 error output. A request that is still waiting after the error output reported an expired token or a failed auth refresh ends
 after `ContextMcpConnection.AuthGrace` (10 seconds); an MCP that exits or sends bad JSON after such a line is also an expired

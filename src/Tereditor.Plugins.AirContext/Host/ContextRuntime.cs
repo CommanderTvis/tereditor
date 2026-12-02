@@ -13,9 +13,11 @@ internal static partial class ContextOutput
     private static partial Regex UrlQueries();
     // The CLI has no documented message for a missing or expired sign-in, so this matches the phrases seen in its own log and in the
     // spec: "need to log in", and the 401 retry lines ("Token is expired", "HTTPStatusException$Unauthorized", "did not produce a client").
-    [GeneratedRegex(@"(?i)need to log in|not (?:authenticated|logged in|signed in)|authentication (?:required|failed)|(?:sign|log) ?in (?:again|required)|please (?:sign|log) ?in|(?:token|session|credentials?|login|sign-?in)\s+(?:is |has |have |was )?(?:expired|invalid|revoked)|expired (?:token|session|login)|\bunauthori[sz]ed\b|auth(?:entication)? refresh did not produce|\b401\b[^\n]{0,80}(?:token|expired|auth)|(?:token|expired|auth)[^\n]{0,80}\b401\b")]
+    // "could not be authenticat" (a prefix, so a cut-off copy still matches), "no session would issue" and "jbcontext log(in)" are the
+    // workspace answer: "The selected workspace could not be authenticated: no session would issue a token ... Run `jbcontext login`".
+    [GeneratedRegex(@"(?i)need to log in|not (?:authenticated|logged in|signed in)|could not be authenticat|no session would issue|jbcontext (?:log ?in|login)|authentication (?:required|failed)|(?:sign|log) ?in (?:again|required)|please (?:sign|log) ?in|(?:token|session|credentials?|login|sign-?in)\s+(?:is |has |have |was )?(?:expired|invalid|revoked)|expired (?:token|session|login)|\bunauthori[sz]ed\b|auth(?:entication)? refresh did not produce|\b401\b[^\n]{0,80}(?:token|expired|auth)|(?:token|expired|auth)[^\n]{0,80}\b401\b")]
     private static partial Regex LoginPhrases();
-    [GeneratedRegex(@"(?i)expired|\b401\b|\bunauthori[sz]ed\b|refresh did not produce|invalid token|revoked")]
+    [GeneratedRegex(@"(?i)expired|\b401\b|\bunauthori[sz]ed\b|refresh did not produce|invalid token|revoked|could not be authenticat|no session would issue")]
     private static partial Regex ExpiredPhrases();
     [GeneratedRegex(@"[\p{C}\s]+")]
     private static partial Regex Blank();

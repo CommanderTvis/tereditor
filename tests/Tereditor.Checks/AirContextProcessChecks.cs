@@ -125,6 +125,11 @@ internal static partial class AirContextChecks
         static void Expired(Exception? error, string what) =>
             Require(error is ContextLoginRequiredException { Expired: true } && error.Message.Contains("expired", StringComparison.Ordinal) && error.Message.Contains("Sign in again", StringComparison.Ordinal),
                 what + " did not report an expired sign-in: " + (error?.GetType().Name ?? "no error") + " " + error?.Message);
+        // The workspace answer reads as the same plain expired sign-in, with no JSON and no workspace id.
+        static void ExpiredSaid(Exception? error, string what) =>
+            Require(error is ContextLoginRequiredException { Expired: true } && error.Message.StartsWith("Your JetBrains sign-in has expired. Sign in again", StringComparison.Ordinal)
+                && !error.Message.Contains("4b3c54e8", StringComparison.Ordinal) && !error.Message.Contains('{', StringComparison.Ordinal),
+                what + " did not read as the expired sign-in: " + (error?.GetType().Name ?? "no error") + " " + error?.Message);
         ContextMcpConnection.AuthGrace = TimeSpan.FromMilliseconds(300);
         try
         {
@@ -150,6 +155,14 @@ internal static partial class AirContextChecks
             Require(logs.All(line => !line.Contains("fixture-unknown-private", StringComparison.Ordinal) && !line.Contains("fixture-garbage-private", StringComparison.Ordinal)), "The sign-in failure logs leaked a secret.");
             await Scenario("json-401");
             Expired(await Fail(r => r.SearchAsync("q", ".", 2, token)), "a JSON-RPC error with code 401");
+            // The workspace's answer when its sign-in is gone (the wording the user saw), whole and cut off, on a failing exit and on MCP output.
+            await Scenario("workspace-unauthenticated-exit");
+            ExpiredSaid(await Fail(r => r.StatusAsync(token)), "status with the workspace answer on stderr");
+            ExpiredSaid(await Fail(r => r.IndexAsync(token)), "index with the workspace answer on stderr");
+            await Scenario("workspace-unauthenticated-cut-exit");
+            ExpiredSaid(await Fail(r => r.StatusAsync(token)), "status with the cut-off workspace answer on stderr");
+            await Scenario("workspace-unauthenticated-mcp");
+            ExpiredSaid(await Fail(r => r.SearchAsync("q", ".", 2, token)), "an MCP line with the workspace answer");
             // The same runtime must work after the sign-in is fixed: the failed connection is dropped and the next call starts a new one.
             await using var recovered = new ContextRuntime(executable, workspace, logs.Enqueue, _ => Task.CompletedTask);
             await Scenario("plain-expired");
@@ -162,6 +175,14 @@ internal static partial class AirContextChecks
     }
 
     internal const string FakeJbContextArgument = "--fake-jbcontext";
+
+    // The workspace answer as the CLI prints it, one JSON line; the cut copy stops where the Settings text was cut in the user's screenshot.
+    private static string WorkspaceUnauthenticated(bool cut)
+    {
+        const string whole = """{"type":"error","message":"The selected workspace could not be authenticated: no session would issue a token for workspace 4b3c54e8-1f2a-4d6e-9b7c-2a5e8f1d0c3b. Run `jbcontext login`, or choose another workspace."}""";
+        const string cutAt = """{"type":"error","message":"The selected workspace could not be authenticated: no session would issue a token for workspace 4b3c54e8-""";
+        return cut ? cutAt + "…" : whole;
+    }
 
     // A fake jbcontext for the native workflow: logs each argv to invocations.jsonl and its self-update switch to self-update.jsonl in
     // the working directory, then serves the index, status, logout, login and mcp modes. hold-index makes index never finish,
@@ -194,6 +215,12 @@ internal static partial class AirContextChecks
             Write(Console.Error, "boom Authorization: Bearer fixture-unknown-private\twith\ttabs " + new string('z', 400));
             return 3;
         }
+        if (mode is "index" or "status" && scenario is "workspace-unauthenticated-exit" or "workspace-unauthenticated-cut-exit")
+        {
+            Write(Console.Error, WorkspaceUnauthenticated(scenario == "workspace-unauthenticated-cut-exit"));
+            return 1;
+        }
+        if (mode == "mcp" && scenario == "workspace-unauthenticated-mcp") { Write(Console.Out, WorkspaceUnauthenticated(false)); return 1; }
         if (mode == "mcp" && scenario == "plain-expired") { Write(Console.Out, "Error: Token is expired (401)"); return 1; }
         if (mode == "mcp" && scenario == "json-401")
         {
