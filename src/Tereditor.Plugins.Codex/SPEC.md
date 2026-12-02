@@ -186,12 +186,13 @@ user scope and external source links; capability checks cover installation, manu
 MCP targets/source links. Configuration value cells, row actions, the trust line, the no-match line, notices and the terminal
 accessory row (the model-and-effort chip, slots for the kit's usage/plan/IDE/attach chips) are
 compiled frames too; the kit's shared setting rows and chips stay kit-owned. The settings list reads as words like
-Claude Code's (`CodexSettingsSurface`): a top-level key is a row under its plain title ("Reasoning effort", "Approval
-policy"; else the key's words), a table (`features`, `tui`) or a named family (`profiles.<name>`, `projects.<path>`, every
+Claude Code's (`CodexSettingsSurface`): a top-level key is a row under its hand-written title (`CodexSettingsSurface.Titles`, by the key's last segment, only
+where it says more than the key: "Notification command", "Log folder"; no local description exists, so these come from
+the key's meaning) or, with none, under its exact key in the code font with no second line, a table (`features`, `tui`) or a named family (`profiles.<name>`, `projects.<path>`, every
 documented `<name>` table) is one block with a compact line per key (the profile's name, the project's folder with `~`,
 then the field), enum values read as words ("On request", "Workspace write", "Trusted"), booleans On and Off, lists one
 item per line, with no quotes or brackets. The exact key stays the row's tag, tooltip and Copy key, the filter matches
-it as well as the words, and a key with no documented entry shows its exact key under its title (`--setting-words`). Settings observers restart on remount, with host changes both while detached and after
+it as well as the words, and a title never has the key's words (`--setting-words` fails on one). Settings observers restart on remount, with host changes both while detached and after
 reattachment covered by WebSocket RPC checks.
 The terminal-driving per-session model picker is retired for the same reasons as Claude Code's (screen-scraped, no
 authoritative live source). The row declares its kinds to the strip's gear menu under the shared agent ids (`model` for the model-and-effort chip, `usage`, `plan`, `ide`, `attach`), tagging the slots, so a kind hidden there is hidden here too. The terminal shows ONE model-and-effort chip (unlike Claude's two): `TerminalFacts.OpenerChip` in Agent.UI owns the look, the tooltips, the disabled-while-Running rule and the accessible name. It reads `gpt-5.5 · high` from what Codex last reported (the model; `CodexStatusPush.Effort`: the hook payload's `reasoning_effort`/`effort`, else the rollout turn context's effort; kept across sparse pushes), omits the effort while unknown, and reads `model` before Codex has reported anything, so it is always present. Its tooltip is "Change model and effort (/model)" plus the reported value. Codex has no separate effort command, so a click only opens Codex's own `/model` picker: `CodexTerminalCommands.SubmitAsync` types `/model`, then Enter separately, and

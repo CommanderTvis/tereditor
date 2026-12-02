@@ -34,39 +34,95 @@ public static class CodexSettingsSurface
     private static readonly HashSet<string> Named = new([.. CodexConfigKeys.All.Select(pair => pair.Key.Split('.'))
         .Where(parts => parts.Length > 1 && parts[1].StartsWith('<')).Select(parts => parts[0]), "profiles"], StringComparer.Ordinal);
 
-    private static readonly Dictionary<string, string> Titles = new(StringComparer.Ordinal)
+    // Titles written by hand for the last segment of a key, only where a plain title says more than the key does (an
+    // abbreviation, a unit, jargon). A key with none shows its exact key. The reference's prose stays with OpenAI, so
+    // these come from the key's own meaning, not from a local description.
+    internal static readonly Dictionary<string, string> Titles = new(StringComparer.Ordinal)
     {
-        ["model"] = "Model",
-        ["model_reasoning_effort"] = "Reasoning effort",
-        ["model_reasoning_summary"] = "Reasoning summary",
-        ["model_verbosity"] = "Verbosity",
-        ["approval_policy"] = "Approval policy",
-        ["sandbox_mode"] = "Sandbox",
+        ["notify"] = "Notification command",
+        ["file_opener"] = "Open file links in",
         ["project_doc_fallback_filenames"] = "Fallback instruction files",
         ["project_doc_max_bytes"] = "Instruction size limit (bytes)",
-        ["model_provider"] = "Model provider",
-        ["file_opener"] = "Open file links in",
-        ["notify"] = "Notify command",
-        ["trust_level"] = "Trust",
-        ["features"] = "Features",
-        ["projects"] = "Projects",
-        ["profiles"] = "Profiles",
-        ["model_providers"] = "Model providers",
-        ["shell_environment_policy"] = "Shell environment",
-        ["sandbox_workspace_write"] = "Workspace write sandbox",
         ["tui"] = "Terminal screen",
-        ["history"] = "History",
         ["otel"] = "OpenTelemetry",
-        ["tools"] = "Tools",
-        ["hooks"] = "Hooks",
-        ["plugins"] = "Plugins",
         ["marketplaces"] = "Plugin marketplaces",
-        ["apps"] = "Apps",
-        ["agents"] = "Agents",
-        ["permissions"] = "Permissions"
+        ["openai_base_url"] = "OpenAI API address",
+        ["chatgpt_base_url"] = "ChatGPT address",
+        ["oss_provider"] = "Local model provider",
+        ["model_auto_compact_token_limit"] = "Compaction limit (tokens)",
+        ["model_auto_compact_token_limit_scope"] = "Compaction limit scope",
+        ["mcp_elicitations"] = "MCP questions",
+        ["exclude_tmpdir_env_var"] = "Exclude the TMPDIR folder",
+        ["exclude_slash_tmp"] = "Exclude the /tmp folder",
+        ["bundle_ids"] = "macOS app IDs",
+        ["aumids"] = "Windows app IDs",
+        ["exes"] = "Windows programs",
+        ["log_dir"] = "Log folder",
+        ["sqlite_home"] = "Database folder",
+        ["max_context_tokens"] = "Context limit (tokens)",
+        ["destructive_enabled"] = "Allow destructive tools",
+        ["open_world_enabled"] = "Allow open-world tools",
+        ["default_tools_approval_mode"] = "Default tool approval",
+        ["approvals_reviewer"] = "Who reviews approvals",
+        ["discoverables"] = "Suggested tools",
+        ["limit_tokens"] = "Token limit",
+        ["reminder_interval_tokens"] = "Tokens between reminders",
+        ["sampling_token_weight"] = "Output token weight",
+        ["prefill_token_weight"] = "Input token weight",
+        ["async"] = "Run in background",
+        ["commandWindows"] = "Command on Windows",
+        ["additionalContextLimit"] = "Extra context limit",
+        ["mcp_optional_startup_grace_ms"] = "Optional MCP startup wait (milliseconds)",
+        ["env"] = "Environment variables",
+        ["env_vars"] = "Passed-through variables",
+        ["cwd"] = "Working folder",
+        ["bearer_token_env_var"] = "Token variable name",
+        ["env_http_headers"] = "Headers from variables",
+        ["startup_timeout_sec"] = "Startup timeout (seconds)",
+        ["startup_timeout_ms"] = "Startup timeout (milliseconds)",
+        ["tool_timeout_sec"] = "Tool timeout (seconds)",
+        ["output_token_limit"] = "Output limit (tokens)",
+        ["max_threads"] = "Agent limit",
+        ["max_concurrent_threads_per_session"] = "Concurrent agents per session",
+        ["max_raw_memories_for_consolidation"] = "Memories merged at once",
+        ["max_unused_days"] = "Forget after unused (days)",
+        ["max_rollout_age_days"] = "Oldest session used (days)",
+        ["max_rollouts_per_startup"] = "Sessions read per start",
+        ["min_rollout_idle_hours"] = "Session idle time needed (hours)",
+        ["min_rate_limit_remaining_percent"] = "Minimum rate limit left (percent)",
+        ["unified_exec"] = "Unified shell tool",
+        ["enable_socks5"] = "SOCKS5 proxy",
+        ["enable_socks5_udp"] = "SOCKS5 UDP",
+        ["env_key"] = "API key variable",
+        ["env_key_instructions"] = "API key help text",
+        ["requires_openai_auth"] = "Requires OpenAI sign-in",
+        ["wire_api"] = "API protocol",
+        ["query_params"] = "URL parameters",
+        ["request_max_retries"] = "Request retries",
+        ["stream_max_retries"] = "Stream retries",
+        ["stream_idle_timeout_ms"] = "Stream idle timeout (milliseconds)",
+        ["timeout_ms"] = "Timeout (milliseconds)",
+        ["refresh_interval_ms"] = "Refresh interval (milliseconds)",
+        ["ignore_default_excludes"] = "Skip default exclusions",
+        ["experimental_use_profile"] = "Use the shell profile",
+        ["tool_output_token_limit"] = "Tool output limit (tokens)",
+        ["background_terminal_max_timeout"] = "Background terminal time limit",
+        ["log_user_prompt"] = "Log your prompts",
+        ["resume_cwd"] = "Resume folder",
+        ["vim_mode_default"] = "Start in Vim mode",
+        ["ref"] = "Branch or tag",
+        ["sparse_paths"] = "Folders to check out",
+        ["disable_paste_burst"] = "Turn off paste detection",
+        ["windows_wsl_setup_acknowledged"] = "WSL setup notice seen",
+        ["cli_auth_credentials_store"] = "Where sign-in is stored",
+        ["mcp_oauth_credentials_store"] = "Where MCP sign-in is stored",
+        ["forced_login_method"] = "Required sign-in method",
+        ["forced_chatgpt_workspace_id"] = "Required ChatGPT workspace ID",
+        ["glob_scan_max_depth"] = "Pattern search depth",
+        ["supports_ssh"] = "Works over SSH"
     };
 
-    private static string Words(string segment) => Titles.GetValueOrDefault(segment) ?? SettingWords.Title(segment);
+    private static string? Words(string segment) => Titles.GetValueOrDefault(segment);
 
     /// <summary>The documented key a set key is an instance of: <c>projects."/x".trust_level</c> is <c>projects.&lt;path&gt;.trust_level</c>, a profile's key the top-level one.</summary>
     internal static string DocumentedKey(CodexSetting setting)
@@ -83,16 +139,18 @@ public static class CodexSettingsSurface
     }
 
     /// <summary>Where a key sits: its group (null alone), its title or line label, the field after the label, and whether the label is a path.</summary>
-    internal static (string? Group, string Title, string? Detail, bool Code) Place(CodexSetting setting)
+    internal static (string? Group, string? Title, string? Detail, bool Code) Place(CodexSetting setting)
     {
         var path = setting.KeyPath;
         if (path.Count == 1) return (null, Words(path[0]), null, false);
         if (Named.Contains(path[0]) && path.Count > 2)
         {
             var name = path[0] == "projects" ? ScopedSetting.AbbreviateHomePath(path[1]) : path[1];
-            return (path[0], name, string.Join(" › ", path.Skip(2).Select(Words)), path[0] == "projects");
+            return (path[0], name, string.Join(" › ", path.Skip(2).Select(segment => Words(segment) ?? segment)), path[0] == "projects");
         }
-        return (path[0], string.Join(" › ", path.Skip(1).Select(Words)), null, false);
+        // A line with no written title is labeled with the rest of its exact key, in the code font.
+        var written = path.Skip(1).Select(Words).ToArray();
+        return written.All(title => title is not null) ? (path[0], string.Join(" › ", written), null, false) : (path[0], string.Join('.', path.Skip(1)), null, true);
     }
 
     // Closed sets the reference types as plain strings.
@@ -178,7 +236,7 @@ public static class CodexSettingsSurface
             return actions;
         }
 
-        SettingEntry Entry(CodexSetting setting, (string? Group, string Title, string? Detail, bool Code) place) =>
+        SettingEntry Entry(CodexSetting setting, (string? Group, string? Title, string? Detail, bool Code) place) =>
             new(setting.Key, Value(setting), new(setting.Scope.ToString().ToLowerInvariant(), setting.Path))
             {
                 Title = place.Title,
@@ -190,7 +248,6 @@ public static class CodexSettingsSurface
                     JsonValueKind.Object => setting.Value.EnumerateObject().Any(),
                     _ => false
                 },
-                ShowKey = !CodexConfigKeys.All.Any(pair => pair.Key == DocumentedKey(setting)) && !Titles.ContainsKey(setting.KeyPath[^1]),
                 Shadowed = [.. setting.Shadowed.Select(shadow => new ScopedSettingShadow(shadow.Scope.ToString().ToLowerInvariant(), shadow.Path, SettingWords.Plain(shadow.Value, ValueWords(setting))))],
                 Actions = Actions(setting) is { } actions ? [actions] : [],
                 DocsUrl = CodexConfigDocs.DocsUrl(DocumentedKey(setting)),
@@ -201,10 +258,10 @@ public static class CodexSettingsSurface
             };
 
         var placed = settings.Select(setting => (Setting: setting, Place: Place(setting))).ToArray();
-        var blocks = placed.Where(item => item.Place.Group is null).Select(item => (Title: item.Place.Title, Group: (string?)null, Lines: new[] { item }))
+        var blocks = placed.Where(item => item.Place.Group is null).Select(item => (Title: item.Place.Title, Key: item.Setting.Key, Group: (string?)null, Lines: new[] { item }))
             .Concat(placed.Where(item => item.Place.Group is not null).GroupBy(item => item.Place.Group!, StringComparer.Ordinal)
-                .Select(group => (Title: Words(group.Key), Group: (string?)group.Key, Lines: group.ToArray())))
-            .OrderBy(block => block.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+                .Select(group => (Title: Words(group.Key), Key: group.Key, Group: (string?)group.Key, Lines: group.ToArray())))
+            .OrderBy(block => block.Title ?? block.Key, StringComparer.OrdinalIgnoreCase).ToArray();
 
         void Render()
         {
@@ -227,7 +284,6 @@ public static class CodexSettingsSurface
                 {
                     DocsUrl = docs,
                     DocsTitle = DocsTitle,
-                    ShowKey = !Titles.ContainsKey(group) && !CodexConfigKeys.All.Any(pair => pair.Key.StartsWith(group + ".", StringComparison.Ordinal)),
                     OnOpen = onOpen
                 }, [.. lines.Select(line => Entry(line.Setting, line.Place) is var entry && entry.DocsUrl == docs ? entry with { DocsUrl = null } : entry)], onCopy));
             }

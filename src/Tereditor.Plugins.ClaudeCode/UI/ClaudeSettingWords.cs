@@ -7,11 +7,10 @@ namespace Tereditor.Plugins.ClaudeCode.UI;
 
 /// <summary>Where a set key sits in the Settings tab: alone under its title, or as a line of a family block.</summary>
 /// <param name="Group">The family's key prefix, or null for a key shown on its own.</param>
-/// <param name="Title">The row's title, or the line's label (a model's name, a variable, a plugin).</param>
+/// <param name="Title">The row's hand-written title, or the line's label (a model's name, a variable, a plugin); null when nobody wrote one, and the heading is then the exact key.</param>
 /// <param name="Detail">The field of the label's thing that is set ("Effort"), shown muted after the label.</param>
 /// <param name="CodeTitle">The label is a name people type exactly (an environment variable), drawn in the code font.</param>
-/// <param name="Known">tereditor has words for the key; an unknown key also shows its exact key.</param>
-internal sealed record ClaudeSettingPlace(string? Group, string Title, string? Detail, bool CodeTitle, bool Known);
+internal sealed record ClaudeSettingPlace(string? Group, string? Title, string? Detail, bool CodeTitle);
 
 /// <summary>
 /// Plain words for Claude Code's settings keys and values. Keys arrive flattened (<c>modelSettings.claude-opus-5-5.effortLevel</c>)
@@ -29,82 +28,116 @@ internal static partial class ClaudeSettingWords
 
     private const string McpGroup = "mcp";
 
+    /// <summary>The titles written by hand, the only titles a row has; for the check that none restates its key.</summary>
+    internal static IReadOnlyDictionary<string, string> WrittenTitles => Titles;
+
     // Titles for keys whose generic words read badly or hide what the value means.
     private static readonly Dictionary<string, string> Titles = new(StringComparer.Ordinal)
     {
-        ["model"] = "Model",
-        ["advisorModel"] = "Advisor model",
-        ["effortLevel"] = "Effort",
         ["alwaysThinkingEnabled"] = "Extended thinking",
-        ["autoCompactEnabled"] = "Auto-compact",
-        ["autoCompactWindow"] = "Auto-compact window",
-        ["autoMemoryEnabled"] = "Auto memory",
-        ["autoMemoryDirectory"] = "Auto memory folder",
-        ["autoUpdatesChannel"] = "Update channel",
-        ["apiKeyHelper"] = "API key helper command",
-        ["awsAuthRefresh"] = "AWS sign-in refresh command",
-        ["awsCredentialExport"] = "AWS credential command",
         ["cleanupPeriodDays"] = "Keep transcripts (days)",
         ["includeCoAuthoredBy"] = "Co-Authored-By trailer",
-        ["includeGitInstructions"] = "Git instructions",
-        ["outputStyle"] = "Output style",
         ["forceLoginMethod"] = "Sign-in method",
-        ["fastMode"] = "Fast mode",
-        ["theme"] = "Theme",
         ["tui"] = "Screen mode",
         ["editorMode"] = "Editor keys",
         ["viewMode"] = "Transcript view",
-        ["verbose"] = "Verbose output",
         ["voiceEnabled"] = "Voice dictation",
-        ["respectGitignore"] = "Respect .gitignore",
-        ["spinnerTipsEnabled"] = "Spinner tips",
-        ["terminalProgressBarEnabled"] = "Terminal progress bar",
-        ["showTurnDuration"] = "Turn duration",
-        ["showThinkingSummaries"] = "Thinking summaries",
-        ["prefersReducedMotion"] = "Reduced motion",
         ["preferredNotifChannel"] = "Notifications",
         ["askUserQuestionTimeout"] = "Unanswered question timeout",
-        ["defaultShell"] = "Shell",
-        ["diffTool"] = "Diff viewer",
         ["teammateMode"] = "Teammate display",
-        ["disableAllHooks"] = "Turn off all hooks",
-        ["disableAutoMode"] = "Auto mode",
         ["skipDangerousModePermissionPrompt"] = "Skip the bypass mode warning",
-        ["useAutoModeDuringPlan"] = "Auto mode while planning",
-        ["fileCheckpointingEnabled"] = "File checkpoints",
         ["awaySummaryEnabled"] = "Session recap",
-        ["autoScrollEnabled"] = "Auto-scroll",
         ["bashOutputMaxChars"] = "Command output limit (characters)",
         ["availableModels"] = "Models people can pick",
         ["agent"] = "Start as agent",
+        // Titles written by hand from each key's description. A key whose plain title would only restate it has none: it shows its exact key.
+        ["agentPushNotifEnabled"] = "Phone notifications from Claude",
+        ["inputNeededNotifEnabled"] = "Phone alert when Claude needs you",
+        ["autoDreamEnabled"] = "Tidy memory in the background",
+        ["allowAllClaudeAiMcps"] = "Claude.ai connectors with managed MCP",
+        ["appendPlugins"] = "Organization mods run last",
+        ["prependPlugins"] = "Organization mods run first",
+        ["autoMode.classifyAllShell"] = "Check every shell command",
+        ["availableModelsMatch"] = "Match exact model versions",
+        ["axScreenReader"] = "Screen reader output",
+        ["bashEditDiffEnabled"] = "Record files Bash changes",
+        ["claudeMd"] = "Organization CLAUDE.md",
+        ["claudeMdExcludes"] = "Skipped CLAUDE.md files",
+        ["crossSessionInbound"] = "Messages from other sessions",
+        ["desktopSessionCleanupPeriodDays"] = "Keep desktop transcripts (days)",
+        ["dialogExpiry"] = "Dialog answer time limit",
+        ["disableDeepLinkRegistration"] = "Turn off claude-cli:// links",
+        ["emojiCompletionEnabled"] = "Emoji suggestions",
+        ["enforceAvailableModels"] = "Keep default model in allowlist",
+        ["fastModePerSessionOptIn"] = "Ask for fast mode each session",
+        ["footerLinksRegexes"] = "Footer link patterns",
+        ["forceLoginGatewayUrl"] = "Required sign-in gateway URL",
+        ["forceLoginOrgUUID"] = "Required organization ID",
+        ["forceRemoteSettingsRefresh"] = "Wait for managed settings at start",
+        ["gcpAuthRefresh"] = "Google Cloud sign-in command",
+        ["httpHookAllowedEnvVars"] = "Variables HTTP hooks may send",
+        ["idleCompaction"] = "Compact while you are away",
+        ["isolatePeerMachines"] = "Ask before messaging other machines",
+        ["managedSourcesBehavior"] = "How managed sources combine",
+        ["parentSettingsBehavior"] = "Host limits on managed settings",
+        ["maxEffortLevel"] = "Highest effort allowed",
+        ["maxProseWidth"] = "Reply text width limit",
+        ["minimumVersion"] = "Oldest version for updates",
+        ["otelHeadersHelper"] = "Telemetry headers command",
+        ["permissions.blockReadsOutsideWorkingDirectories"] = "Block reads outside project folders",
+        ["permissions.blockWritesOutsideWorkingDirectories"] = "Block writes outside project folders",
+        ["pluginConfigs"] = "Saved plugin options",
+        ["pluginSuggestionMarketplaces"] = "Marketplaces for plugin tips",
+        ["policyHelper.refreshIntervalMs"] = "Refresh interval (milliseconds)",
+        ["policyHelper.timeoutMs"] = "Wait time (milliseconds)",
+        ["processWrapper"] = "Launcher for background processes",
+        ["promptCacheTtl"] = "Prompt cache lifetime",
+        ["subagentPromptCacheTtl"] = "Subagent prompt cache lifetime",
+        ["prStatusFooterEnabled"] = "Pull request status badge",
+        ["prUrlTemplate"] = "Pull request link template",
+        ["remote.defaultEnvironmentId"] = "Default cloud environment",
+        ["respondToBashCommands"] = "Reply after ! commands",
+        ["sandbox.autoAllowBashIfSandboxed"] = "Skip prompts for sandboxed commands",
+        ["sandbox.bwrapPath"] = "Bubblewrap path",
+        ["sandbox.socatPath"] = "Proxy relay (socat) path",
+        ["sandbox.credentials.awsPairs"] = "Credentials › AWS key pairs",
+        ["sandbox.credentials.envVars"] = "Credentials › Environment variables",
+        ["sandbox.credentials.sigv4"] = "Credentials › AWS signed requests",
+        ["sandbox.credentials.allowPlaintextInject"] = "Credentials › Use on plain HTTP",
+        ["sandbox.enableWeakerNestedSandbox"] = "Weaker sandbox in containers",
+        ["sandbox.network.allowMachLookup"] = "Network › Allow macOS services",
+        ["sandbox.network.tlsTerminate"] = "Network › Read HTTPS traffic",
+        ["showClearContextOnPlanAccept"] = "Offer to clear context after a plan",
+        ["skillListingBudgetFraction"] = "Skill list context share",
+        ["skillListingMaxDescChars"] = "Skill description limit (characters)",
+        ["skipWebFetchPreflight"] = "Skip the web fetch host check",
+        ["sshConfigs"] = "Desktop SSH connections",
+        ["sshHostCommands"] = "SSH hosts from a command",
+        ["strictKnownMarketplaces"] = "Allowed plugin marketplaces",
+        ["strictPluginOnlyCustomization"] = "Plugins only",
+        ["syncClaudeAiPlugins"] = "Plugins from claude.ai",
+        ["syncClaudeAiSkills"] = "Skills from claude.ai",
+        ["taskOutputMaxChars"] = "Task output limit (characters)",
+        ["terminalTitleFromRename"] = "Tab title follows rename",
+        ["vimInsertModeRemaps"] = "Vim insert shortcuts",
+        ["wheelScrollAccelerationEnabled"] = "Fast mouse-wheel scrolling",
+        ["workflowKeywordTriggerEnabled"] = "Start workflows with a keyword",
+        ["workflowSizeGuideline"] = "Workflow agent count",
+        ["worktree.baseRef"] = "Branch start point",
+        ["worktree.bgIsolation"] = "Isolate background sessions",
+        ["worktree.sparsePaths"] = "Folders to check out",
+        ["worktree.symlinkDirectories"] = "Linked large folders",
+        ["wslInheritsWindowsSettings"] = "WSL uses Windows policy",
         // Families and their fields.
-        ["modelSettings"] = "Per-model settings",
         ["env"] = "Environment variables",
-        ["permissions"] = "Permissions",
-        ["hooks"] = "Hooks",
-        ["enabledPlugins"] = "Plugins",
         ["extraKnownMarketplaces"] = "Plugin marketplaces",
-        ["skillOverrides"] = "Skills",
-        ["sandbox"] = "Sandbox",
-        ["statusLine"] = "Status line",
-        ["attribution"] = "Attribution",
-        ["worktree"] = "Worktrees",
-        ["voice"] = "Voice",
-        ["spinnerVerbs"] = "Spinner verbs",
-        ["autoMode"] = "Auto mode rules",
         [McpGroup] = "MCP servers from .mcp.json",
-        ["permissions.allow"] = "Allow",
         ["permissions.ask"] = "Ask first",
-        ["permissions.deny"] = "Deny",
         ["permissions.defaultMode"] = "Starting mode",
         ["permissions.additionalDirectories"] = "Extra folders",
-        ["permissions.disableBypassPermissionsMode"] = "Bypass permissions mode",
+        ["permissions.disableBypassPermissionsMode"] = "Block bypass mode",
         ["attribution.commit"] = "Commit trailer",
         ["attribution.pr"] = "Pull request line",
-        ["attribution.sessionUrl"] = "Session link",
-        ["statusLine.type"] = "Kind",
-        ["statusLine.command"] = "Command",
-        ["statusLine.padding"] = "Padding",
         ["enableAllProjectMcpServers"] = "Approve every server",
         ["enabledMcpjsonServers"] = "Approved servers",
         ["disabledMcpjsonServers"] = "Rejected servers",
@@ -114,8 +147,6 @@ internal static partial class ClaudeSettingWords
 
     private static readonly Dictionary<string, string> ModelFields = new(StringComparer.Ordinal)
     {
-        ["effortLevel"] = "Effort",
-        ["autoCompactWindow"] = "Auto-compact window",
         ["maxEffortLevel"] = "Effort cap"
     };
 
@@ -167,28 +198,27 @@ internal static partial class ClaudeSettingWords
     {
         var path = PathOf(entry);
         var key = entry.Key;
-        if (path.Count == 1)
-            return McpKeys.Contains(key) ? new(McpGroup, Titles[key], null, false, true)
-                : new(null, Titles.GetValueOrDefault(key) ?? SettingWords.Title(key), null, false, Titles.ContainsKey(key) || ClaudeSettingsReference.Find(key) is not null);
+        if (path.Count == 1) return McpKeys.Contains(key) ? new(McpGroup, Titles[key], null, false) : new(null, Titles.GetValueOrDefault(key), null, false);
         var head = path[0];
         var rest = path.Skip(1).ToArray();
-        var known = ClaudeSettingsReference.Find(head) is not null;
+        // A line without a written title is labeled with the rest of its exact key, in the code font.
+        var tail = string.Join('.', rest);
         return head switch
         {
-            "modelSettings" => new(head, ModelName(rest[0]), rest.Length > 1 ? string.Join(" › ", rest.Skip(1).Select(field => ModelFields.GetValueOrDefault(field) ?? SettingWords.Title(field))) : null, false, true),
-            "env" when rest.Length == 1 => new(head, rest[0], null, true, true),
-            "hooks" when rest.Length == 1 => new(head, HookEvents.GetValueOrDefault(rest[0]) ?? SettingWords.Title(rest[0]), null, false, true),
+            "modelSettings" => new(head, ModelName(rest[0]), rest.Length > 1 ? string.Join(" › ", rest.Skip(1).Select(field => ModelFields.GetValueOrDefault(field) ?? field)) : null, false),
+            "env" when rest.Length == 1 => new(head, rest[0], null, true),
+            "hooks" when rest.Length == 1 => HookEvents.TryGetValue(rest[0], out var hook) ? new(head, hook, null, false) : new(head, rest[0], null, true),
             "enabledPlugins" when rest.Length == 1 => PluginPlace(rest[0]),
-            "skillOverrides" when rest.Length == 1 => new(head, rest[0], null, false, true),
-            "extraKnownMarketplaces" => new(head, rest[0], rest.Length > 1 ? MarketplaceField(rest.Skip(1).ToArray()) : null, false, true),
-            _ => new(head, Titles.GetValueOrDefault(key) ?? string.Join(" › ", rest.Select(SettingWords.Title)), null, false, known)
+            "skillOverrides" when rest.Length == 1 => new(head, rest[0], null, false),
+            "extraKnownMarketplaces" => new(head, rest[0], rest.Length > 1 ? MarketplaceField(rest.Skip(1).ToArray()) : null, false),
+            _ => Titles.TryGetValue(key, out var written) ? new(head, written, null, false) : new(head, tail, null, true)
         };
     }
 
     private static ClaudeSettingPlace PluginPlace(string id)
     {
         var at = id.LastIndexOf('@');
-        return at > 0 ? new("enabledPlugins", id[..at], "from " + id[(at + 1)..], false, true) : new("enabledPlugins", id, null, false, true);
+        return at > 0 ? new("enabledPlugins", id[..at], "from " + id[(at + 1)..], false) : new("enabledPlugins", id, null, false);
     }
 
     private static string MarketplaceField(string[] field) => string.Join(".", field) switch
@@ -198,11 +228,11 @@ internal static partial class ClaudeSettingWords
         "source.path" => "Folder",
         "source.url" => "Address",
         "source.ref" => "Branch or tag",
-        _ => string.Join(" › ", field.Select(SettingWords.Title))
+        _ => string.Join(".", field)
     };
 
     /// <summary>The family block's title for a group key.</summary>
-    public static string GroupTitle(string group) => Titles.GetValueOrDefault(group) ?? SettingWords.Title(group);
+    public static string? GroupTitle(string group) => Titles.GetValueOrDefault(group);
 
     /// <summary>What a family block says once: the reference's summary for the family, or for MCP approvals a sentence of its own.</summary>
     public static string? GroupDescription(string group) => group == McpGroup
@@ -212,7 +242,6 @@ internal static partial class ClaudeSettingWords
     public static string? GroupDocs(string group, IEnumerable<ClaudeSettingValue> lines) =>
         group == McpGroup ? lines.Select(line => ClaudeSettingsReference.Url(line.Key)).FirstOrDefault(url => url is not null) : ClaudeSettingsReference.Url(group);
 
-    public static bool KnownGroup(string group) => group == McpGroup || ClaudeSettingsReference.Find(group) is not null;
 
     /// <summary>
     /// How a text value reads: a model id as the model's name, a skill mode or marketplace source kind in words, a value
@@ -269,14 +298,16 @@ internal static partial class ClaudeSettingWords
     /// A model id or alias as people say it: <c>claude-fable-5-1</c> reads "Fable 5.1", <c>claude-3-5-sonnet-20241022</c>
     /// "Sonnet 3.5", <c>opus[1m]</c> "Opus (1M context)", <c>opusplan</c> "Opus plan mode". Anything else is returned as written.
     /// </summary>
+    private static string Capital(string word) => char.ToUpperInvariant(word[0]) + word[1..].ToLowerInvariant();
+
     public static string ModelName(string id)
     {
         if (id.EndsWith("[1m]", StringComparison.OrdinalIgnoreCase)) return ModelName(id[..^4]) + " (1M context)";
-        if (id is "fable" or "opus" or "sonnet" or "haiku" or "default" or "best") return SettingWords.Title(id);
+        if (id is "fable" or "opus" or "sonnet" or "haiku" or "default" or "best") return Capital(id);
         if (id == "opusplan") return "Opus plan mode";
         var match = ModelId().Match(id);
         if (!match.Success) return id;
-        var family = SettingWords.Title(match.Groups["family"].Value);
+        var family = Capital(match.Groups["family"].Value);
         var version = match.Groups["minor"].Success ? $"{match.Groups["major"].Value}.{match.Groups["minor"].Value}" : match.Groups["major"].Value;
         return $"{family} {version}";
     }

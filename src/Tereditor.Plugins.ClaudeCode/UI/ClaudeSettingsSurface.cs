@@ -30,17 +30,17 @@ internal static class ClaudeSettingsSurface
 {
     private const string DocsTitle = "What this setting does, in Claude Code's reference";
 
-    private sealed record Block(string Title, string? Group, IReadOnlyList<(ClaudeSettingValue Entry, ClaudeSettingPlace Place)> Lines);
+    private sealed record Block(string? Title, string Key, string? Group, IReadOnlyList<(ClaudeSettingValue Entry, ClaudeSettingPlace Place)> Lines);
 
     public static Control Create(IClaudeSettingsHost host, ClaudeConfigSnapshot current)
     {
         var view = new DockPanel();
         var rows = new StackPanel();
         var placed = current.Settings.Select(entry => (Entry: entry, Place: ClaudeSettingWords.Place(entry))).ToArray();
-        var blocks = placed.Where(item => item.Place.Group is null).Select(item => new Block(item.Place.Title, null, [item]))
+        var blocks = placed.Where(item => item.Place.Group is null).Select(item => new Block(item.Place.Title, item.Entry.Key, null, [item]))
             .Concat(placed.Where(item => item.Place.Group is not null).GroupBy(item => item.Place.Group!, StringComparer.Ordinal)
-                .Select(group => new Block(ClaudeSettingWords.GroupTitle(group.Key), group.Key, [.. group])))
-            .OrderBy(block => block.Title, StringComparer.OrdinalIgnoreCase).ToArray();
+                .Select(group => new Block(ClaudeSettingWords.GroupTitle(group.Key), group.Key, group.Key, [.. group])))
+            .OrderBy(block => block.Title ?? block.Key, StringComparer.OrdinalIgnoreCase).ToArray();
         void Fill()
         {
             rows.Children.Clear();
@@ -85,10 +85,11 @@ internal static class ClaudeSettingsSurface
     }
 
     /// <summary>A documented key's title in the unset list: its own title, under its family's for a key of a family ("Permissions › Deny").</summary>
-    internal static string UnsetTitle(string key)
+    internal static string? UnsetTitle(string key)
     {
         var place = ClaudeSettingWords.Place(new(key, default, new(ClaudeConfigScope.User) { KeyPath = key.Split('.') }, []));
-        return place.Group is { } group ? ClaudeSettingWords.GroupTitle(group) + " › " + place.Title : place.Title;
+        if (place.Title is null) return null;
+        return place.Group is { } group && ClaudeSettingWords.GroupTitle(group) is { } family ? family + " › " + place.Title : place.Title;
     }
 
     private static Control Row(IClaudeSettingsHost host, ClaudeSettingValue entry, ClaudeSettingPlace place, IReadOnlyList<string> knownKeys)
@@ -111,7 +112,6 @@ internal static class ClaudeSettingsSurface
             Description = ClaudeSettingWords.GroupDescription(group),
             DocsUrl = docs,
             DocsTitle = DocsTitle,
-            ShowKey = !ClaudeSettingWords.KnownGroup(group),
             // The header's file opens at the family's own key when the family is one object in it, else at its first key there.
             OnOpen = path =>
             {
@@ -156,7 +156,6 @@ internal static class ClaudeSettingsSurface
             Title = place.Title,
             Detail = place.Detail,
             CodeTitle = place.CodeTitle,
-            ShowKey = !place.Known,
             ValueBelow = entry.Value.ValueKind switch
             {
                 JsonValueKind.Array => entry.Value.GetArrayLength() > 1 || entry.Value.EnumerateArray().Any(item => item.ValueKind is JsonValueKind.Object or JsonValueKind.Array),
@@ -230,7 +229,9 @@ internal static class ClaudeSettingsSurface
         DockPanel.SetDock(action, Dock.Right);
         head.Children.Add(action);
         var docs = $"{ClaudeSettingsReference.DocsUrl}#{entry.Anchor}";
-        var title = Ui.Text(UnsetTitle(entry.Key), Ui.TextBrush, 13);
+        var written = UnsetTitle(entry.Key);
+        var title = Ui.Text(written ?? entry.Key, Ui.TextBrush, 13);
+        if (written is null) { title.FontFamily = Ui.CodeFont; title.FontSize = 12; }
         title.TextWrapping = TextWrapping.Wrap;
         title.TextTrimming = TextTrimming.None;
         var link = new Button
@@ -252,10 +253,14 @@ internal static class ClaudeSettingsSurface
         link.Click += (_, _) => TopLevel.GetTopLevel(link)?.Launcher.LaunchUriAsync(new Uri(docs));
         head.Children.Add(link);
         row.Children.Add(head);
-        var key = ClaudeParts.Code(entry.Key, Ui.Hint, 11);
-        key.Name = "ClaudeUnsetKey";
-        key.TextWrapping = TextWrapping.Wrap;
-        row.Children.Add(key);
+        // A heading that is the key already says it; a written title keeps the key under it.
+        if (written is not null)
+        {
+            var key = ClaudeParts.Code(entry.Key, Ui.Hint, 11);
+            key.Name = "ClaudeUnsetKey";
+            key.TextWrapping = TextWrapping.Wrap;
+            row.Children.Add(key);
+        }
         var summary = ClaudeParts.Wrapped(entry.Summary, Ui.Muted);
         summary.Name = "ClaudeUnsetSummary";
         row.Children.Add(summary);

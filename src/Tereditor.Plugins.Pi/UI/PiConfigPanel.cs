@@ -227,7 +227,9 @@ internal sealed class PiConfigPanel : AgentConfigPane
             ToolTip.SetTip(value, setting.Value);
             var column = new StackPanel();
             var title = new WrapPanel { ItemSpacing = 6 };
-            var name = Ui.Text(SettingWords.Title(setting.Key), Ui.TextBrush, 13);
+            // No hand-written titles for Pi's keys: the exact key is the heading.
+            var name = Ui.Text(setting.Key, Ui.TextBrush, 12);
+            name.FontFamily = Ui.CodeFont;
             ToolTip.SetTip(name, setting.Key);
             title.Children.Add(name);
             title.Children.Add(ScopedSetting.ScopeChip(setting.Scope, "PiScopeChip"));

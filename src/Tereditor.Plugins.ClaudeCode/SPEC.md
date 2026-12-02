@@ -524,8 +524,10 @@ unknown key has no link. The checks verify each anchor against the pinned headin
 
 The Settings tab reads as words, not JSON (`UI/ClaudeSettingsSurface.cs`, words in `UI/ClaudeSettingWords.cs`, drawn
 by the kit's `ScopedSetting.SettingRow` and `ScopedSetting.SettingGroup`). A key with no dot is a row of its own: a plain
-title ("Extended thinking", "Auto-compact window"; a curated table, else the key's words through `SettingWords.Title`)
-linked to its reference entry, the value beside it, the reference's one-line summary under it, then the default on a
+title ("Extended thinking", "Phone notifications from Claude") from `ClaudeSettingWords`' hand-written table, written from the
+key's description and only where it says more than the key (an abbreviation, a unit, jargon, a clearer purpose); a key
+with no written title shows its exact key in the code font as the heading, with no second line repeating it. Nothing
+turns a key's words into a title. The title is linked to its reference entry, the value beside it, the reference's one-line summary under it, then the default on a
 line of its own, then the file, scope chip and actions. The type stays with the unset keys. A key with a dot belongs to
 its family (its first key path segment, taken from the snapshot's key path so a plugin or model id with a dot stays one
 name) and the family is one block: its title ("Per-model settings", "Environment variables", "Permissions", "Hooks",
@@ -570,8 +572,7 @@ flags and the generated settings file's keys match this list. tereditor does not
 The Settings tab lists the set keys (with source, shadowed values and Remove) and, after them, the documented keys no
 file sets, under "Not set · documented by Claude Code": every match while the filter has text, behind a "Show N
 documented settings that are not set" button while it is empty. A key above or below a set one is not listed
-(`permissions` while `permissions.allow` is set). Each row shows the key's title (under its family's for a nested key,
-"Permissions › Deny"; the top-level MCP keys under "MCP servers from .mcp.json") linked to its entry, the exact key under it, its summary, its type (with the values of a closed
+(`permissions` while `permissions.allow` is set). Each row shows the key's written title (under its family's, when it has one, for a nested key; the top-level MCP keys under "MCP servers from .mcp.json"), or the exact key alone when it has none, linked to its entry, the exact key under a written title, its summary, its type (with the values of a closed
 set in words) and its default, and Set, which opens the value composer with the editor the type implies
 (boolean → `true`/`false`, number, text with value chips, list of text) and hands the value to the same scoped review.
 A documented key is offered only in the files the reference says Claude Code reads it from ("Any file" → user, project,

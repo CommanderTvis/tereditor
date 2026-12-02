@@ -127,6 +127,7 @@ internal static class SettingWordsChecks
         try
         {
             Words();
+            WrittenTitles();
             Claude();
             Codex();
             Pi();
@@ -144,9 +145,6 @@ internal static class SettingWordsChecks
     /// <summary>The word helpers: titles from identifiers, closed-set values, numbers, plain values and model names.</summary>
     private static void Words()
     {
-        Require(SettingWords.Title("alwaysThinkingEnabled") == "Always thinking enabled" && SettingWords.Title("allowedMcpServers") == "Allowed MCP servers" &&
-            SettingWords.Title("model_reasoning_effort") == "Model reasoning effort" && SettingWords.Title("PreToolUse") == "Pre tool use" && SettingWords.Title("allowAllClaudeAiMcps") == "Allow all Claude AI MCPs" &&
-            SettingWords.Title("~/work/app") == "~/work/app", "Identifiers read as sentence-case titles; anything else stays as written.");
         Require(SettingWords.Choice("acceptEdits") == "Accept edits" && SettingWords.Choice("xhigh") == "Extra high" && SettingWords.Choice("on-request") == "On request" &&
             SettingWords.Choice("dontAsk") == "Don't ask", "Closed-set values read as words.");
         Require(SettingWords.Plain(J("400000")) == "400,000" && SettingWords.Plain(J("true")) == "On" && SettingWords.Plain(J("false")) == "Off" &&
@@ -160,7 +158,51 @@ internal static class SettingWordsChecks
             ClaudeSettingWords.ModelName("my-proxy-model") == "my-proxy-model", "Model ids read as the model's name; an unknown id stays as written.");
     }
 
-    /// <summary>The documented keys no file sets read under the same titles, a family's key under its family's title.</summary>
+    /// <summary>Normalized words of a key or title: letters and digits only, lower case, a trailing "enabled" dropped.</summary>
+    private static string Norm(string text)
+    {
+        var plain = new string([.. text.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        return plain.EndsWith("enabled", StringComparison.Ordinal) && plain.Length > 7 ? plain[..^7] : plain;
+    }
+
+    /// <summary>
+    /// Titles are written by hand and none restates its key: no title has the key's words, and a key with no written title
+    /// shows its exact key. Counts the documented keys with a written title for each page.
+    /// </summary>
+    private static void WrittenTitles()
+    {
+        var restating = new List<string>();
+        static string Last(string title) => title[(title.LastIndexOf('›') + 1)..];
+        foreach (var (key, title) in ClaudeSettingWords.WrittenTitles)
+            if (Norm(Last(title)) == Norm(key.Split('.')[^1]) || Norm(Last(title)) == Norm(key.Replace(".", ""))) restating.Add("Claude " + key + " = " + title);
+        foreach (var (key, title) in CodexSettingsSurface.Titles)
+            if (Norm(title) == Norm(key)) restating.Add("Codex " + key + " = " + title);
+        Require(restating.Count == 0, "A title must not restate its key: " + string.Join("; ", restating));
+        // Every written title is used by some documented key, and no other key is given words.
+        var claudeKeys = ClaudeSettingsReference.All.Select(setting => setting.Key).ToArray();
+        var claudeWritten = claudeKeys.Count(key => ClaudeSettingWords.Place(new(key, default, new(ClaudeConfigScope.User) { KeyPath = key.Split('.') }, [])).Title is not null);
+        var claudeBare = claudeKeys.Where(key => ClaudeSettingWords.Place(new(key, default, new(ClaudeConfigScope.User) { KeyPath = key.Split('.') }, [])).Title is null).ToArray();
+        Require(claudeWritten > 0 && claudeWritten + claudeBare.Length == claudeKeys.Length && claudeBare.Contains("model") && claudeBare.Contains("theme"),
+            "Documented Claude keys either have a written title or none: " + claudeWritten);
+        var codexKeys = CodexConfigKeys.All.Select(pair => pair.Key).Where(key => !key.Contains('<') && !key.Contains(' ')).ToArray();
+        var codexWritten = codexKeys.Count(key => CodexSettingsSurface.Titles.ContainsKey(key.Split('.')[^1]));
+        Require(codexWritten > 0 && CodexSettingsSurface.Titles.ContainsKey("model") == false, "Documented Codex keys either have a written title or none: " + codexWritten);
+        Console.WriteLine($"Written titles: Claude {claudeWritten} of {claudeKeys.Length} documented keys ({claudeKeys.Length - claudeWritten} show only the key), Codex {codexWritten} of {codexKeys.Length} ({codexKeys.Length - codexWritten} show only the key), Pi 0 (every key shows only the key)");
+        // Search keeps finding a key by its exact key and by its written title.
+        var byKey = All(ClaudeSurface(new Host { Query = "agentPushNotifEnabled" })).Where(control => control.Name == "ClaudeUnsetSetting").Select(control => (string)control.Tag!).ToArray();
+        var byTitle = All(ClaudeSurface(new Host { Query = "phone notifications" })).Where(control => control.Name == "ClaudeUnsetSetting").Select(control => (string)control.Tag!).ToArray();
+        Require(byKey.Contains("agentPushNotifEnabled") && byTitle.Contains("agentPushNotifEnabled") && ClaudeSettingsSurface.UnsetTitle("agentPushNotifEnabled") == "Phone notifications from Claude",
+            "A written title and the exact key both find the row.");
+        // No row repeats its key under its heading, and a heading that is a title never says the key's words.
+        var view = ClaudeSurface(new Host());
+        foreach (var row in All(view).Where(control => control.Name is "ClaudeSetting"))
+        {
+            var key = (string)row.Tag!;
+            Require(Texts(row).Count(text => text == key) <= 1, key + " repeats its key under its heading.");
+        }
+    }
+
+    /// <summary>The documented keys no file sets read under the same titles, a family's key under its family's title; a key with no written title is its own heading.</summary>
     private static void Unset()
     {
         var view = ClaudeSurface(new Host { Query = "mcp" });
@@ -168,9 +210,9 @@ internal static class SettingWordsChecks
         string Title(string key) => All(rows[key]).OfType<Button>().Single(button => button.Name == "ClaudeSettingDocs").GetLogicalDescendants().OfType<TextBlock>().Single().Text!;
         Require(Title("allowedMcpServers") == "MCP servers from .mcp.json › Allowlist" && Title("enableAllProjectMcpServers") == "MCP servers from .mcp.json › Approve every server" &&
             Texts(rows["allowedMcpServers"]).Contains("allowedMcpServers") && !rows.ContainsKey("enabledMcpjsonServers") &&
-            UnsetTitleOf("permissions.ask") == "Permissions › Ask first" && UnsetTitleOf("cleanupPeriodDays") == "Keep transcripts (days)",
+            UnsetTitleOf("permissions.ask") == "Ask first" && UnsetTitleOf("cleanupPeriodDays") == "Keep transcripts (days)" && UnsetTitleOf("theme") is null,
             "An unset key reads under its family's title with its exact key under it; a set key is not listed again.");
-        static string UnsetTitleOf(string key) => ClaudeSettingsSurface.UnsetTitle(key);
+        static string? UnsetTitleOf(string key) => ClaudeSettingsSurface.UnsetTitle(key);
     }
 
     /// <summary>The right-click menu of a line opens with its three items, in the kit's menu look.</summary>
@@ -228,10 +270,10 @@ internal static class SettingWordsChecks
             [new("defaultThinkingLevel", Tereditor.Plugins.Pi.PiScopes.User, "\"medium\"", true), new("hideThinkingBlock", Tereditor.Plugins.Pi.PiScopes.User, "true", true),
                 new("enabledModels", Tereditor.Plugins.Pi.PiScopes.User, "[\"claude-*\",\"gpt-5", true)], [], false);
         var rows = All(config.SettingsSurface(snapshot)).Where(control => control.Name == "PiConfigSetting").ToDictionary(control => (string)control.Tag!);
-        Require(Texts(rows["defaultThinkingLevel"]).Take(2).SequenceEqual(["Default thinking level", "medium"]) && Texts(rows["hideThinkingBlock"]).Contains("On") &&
+        Require(Texts(rows["defaultThinkingLevel"]).Take(2).SequenceEqual(["defaultThinkingLevel", "medium"]) && Texts(rows["hideThinkingBlock"]).Contains("On") &&
             Texts(rows["enabledModels"]).Contains("[\"claude-*\",\"gpt-5") &&
             All(rows["defaultThinkingLevel"]).Any(control => ToolTip.GetTip(control) as string == "defaultThinkingLevel"),
-            "Pi's settings read as titles and words; a value the host cut short stays as sent; the exact key is the tip: " + string.Join("|", Texts(rows["defaultThinkingLevel"])));
+            "Pi's settings show their exact key as the heading and values in words; a value the host cut short stays as sent; the exact key is the tip: " + string.Join("|", Texts(rows["defaultThinkingLevel"])));
     }
 
     private static IEnumerable<Control> All(Control root) => root.GetLogicalDescendants().OfType<Control>();
@@ -264,23 +306,23 @@ internal static class SettingWordsChecks
         var models = Group(view, "modelSettings");
         var summary = ClaudeSettingsReference.NoteFor("modelSettings")!.Summary;
         Require(Texts(models).Count(text => text == summary) == 1 && Texts(models).Count(text => text == "~/.claude/settings.json") == 1 &&
-            Texts(models).Contains("Per-model settings") && All(models).Count(Chip) == 1,
+            Texts(models).Contains("modelSettings") && All(models).Count(Chip) == 1,
             "Per-model settings are one block: its explanation, file and scope once.");
         string[] keys = ["modelSettings.claude-fable-5-1.effortLevel", "modelSettings.claude-fable-5-2.effortLevel", "modelSettings.claude-fable-5.effortLevel",
             "modelSettings.claude-opus-5-5.autoCompactWindow", "modelSettings.claude-opus-5-5.effortLevel"];
         Require(All(models).Where(control => control.Name == "ClaudeSetting").Select(control => (string)control.Tag!).Order(StringComparer.Ordinal).SequenceEqual(keys),
             "Each per-model key is one line tagged with its exact key.");
         var fable = Line(models, "modelSettings.claude-fable-5-1.effortLevel");
-        Require(Texts(fable).SequenceEqual(["Fable 5.1", "Effort", "Low"]) && Texts(Line(models, "modelSettings.claude-opus-5-5.autoCompactWindow")).SequenceEqual(["Opus 5.5", "Auto-compact window", "300,000"]),
+        Require(Texts(fable).SequenceEqual(["Fable 5.1", "effortLevel", "Low"]) && Texts(Line(models, "modelSettings.claude-opus-5-5.autoCompactWindow")).SequenceEqual(["Opus 5.5", "autoCompactWindow", "300,000"]),
             "A per-model line reads as the model's name, the field and the value in words: " + string.Join("|", Texts(fable)));
         Require(Texts(view).All(text => !text.StartsWith('"') && !text.StartsWith('[') && !text.StartsWith('{') && !text.Contains(" = ", StringComparison.Ordinal)),
             "No value is shown with JSON quotes, brackets or braces, and no row reads key = value.");
         var shownKeys = Texts(view).Where(text => text.StartsWith("zz", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray();
-        Require(shownKeys.SequenceEqual(["zzFuture", "zzFuture.nested.depth", "zzFutureFlag", "zzFutureList", "zzNothing"]) &&
+        Require(shownKeys.SequenceEqual(["zzFuture", "zzFutureFlag", "zzFutureList", "zzNothing"]) &&
             !Texts(view).Any(text => text.StartsWith("modelSettings.", StringComparison.Ordinal) || text.StartsWith("permissions.", StringComparison.Ordinal)),
-            "Only keys tereditor has no words for show their exact key: " + string.Join(", ", shownKeys));
-        Require(Texts(Line(view, "zzFutureList")).Contains("Zz future list") && Texts(Line(view, "zzFutureList")).Count(text => text == "name") == 2 &&
-            Texts(Line(view, "zzNothing")).Contains("None") && Texts(Line(view, "zzFuture.nested.depth")).Contains("Nested › Depth"),
+            "A key with no written title is its own heading, once: " + string.Join(", ", shownKeys));
+        Require(Texts(Line(view, "zzFutureList")).Contains("zzFutureList") && Texts(Line(view, "zzFutureList")).Count(text => text == "name") == 2 &&
+            Texts(Line(view, "zzNothing")).Contains("None") && Texts(Line(view, "zzFuture.nested.depth")).Contains("nested.depth"),
             "An unknown key keeps all of its value: a list of maps as name and value pairs, nothing as None.");
 
         var env = Line(view, "env.NODE_OPTIONS");
@@ -333,8 +375,10 @@ internal static class SettingWordsChecks
         Require(Shown().SequenceEqual(["modelSettings.claude-opus-5-5.autoCompactWindow"]), "The exact key finds its line: " + string.Join(", ", Shown()));
         Type(filter, "fable 5.1");
         Require(Shown().SequenceEqual(["modelSettings.claude-fable-5-1.effortLevel"]), "A model's name finds its line.");
-        Type(filter, "per-model");
-        Require(Shown().Length == 5, "A block's title finds all of its lines.");
+        Type(filter, "modelSettings");
+        Require(Shown().Length == 5, "A block's key finds all of its lines.");
+        Type(filter, "hook");
+        Require(Shown().Contains("hooks.PreToolUse"), "A hook's words find it.");
         Type(filter, "Accept edits");
         Require(Shown().SequenceEqual(["permissions.defaultMode"]), "A value's words find its line.");
         Type(filter, "permissions.deny");
@@ -348,14 +392,14 @@ internal static class SettingWordsChecks
     {
         var view = CodexSurface();
         var project = Line(view, "projects.\"" + Home + "/work/app\".trust_level");
-        Require(Texts(Group(view, "projects")).Contains("Projects") && Texts(project).SequenceEqual(["~/work/app", "Trust", "Trusted"]),
+        Require(Texts(Group(view, "projects")).Contains("projects") && Texts(project).SequenceEqual(["~/work/app", "trust_level", "Trusted"]),
             "A project's trust reads as its folder, Trust and the value in words: " + string.Join("|", Texts(project)));
-        Require(Texts(Line(view, "profiles.deep.model_reasoning_effort")).SequenceEqual(["deep", "Reasoning effort", "High"]) &&
-            Texts(Line(view, "approval_policy")).Contains("On request") && Texts(Line(view, "features.hooks")).SequenceEqual(["Hooks", "On"]) &&
+        Require(Texts(Line(view, "profiles.deep.model_reasoning_effort")).SequenceEqual(["deep", "model_reasoning_effort", "High"]) &&
+            Texts(Line(view, "approval_policy")).Contains("On request") && Texts(Line(view, "features.hooks")).SequenceEqual(["hooks", "On"]) &&
             Texts(Line(view, "project_doc_fallback_filenames")).Any(text => text.Contains("AGENTS.md", StringComparison.Ordinal) && !text.Contains('"')),
             "Codex keys read as titles and words, a list with no brackets or quotes.");
-        Require(All(Line(view, "zz_future_flag")).OfType<TextBlock>().Any(text => text.Name == "CodexSettingKey" && text.Text == "zz_future_flag"),
-            "An unknown Codex key shows its exact key under its title.");
+        Require(All(Line(view, "zz_future_flag")).OfType<TextBlock>().Count(text => text.Text == "zz_future_flag") == 1 && !All(Line(view, "zz_future_flag")).OfType<TextBlock>().Any(text => text.Name == "CodexSettingKey"),
+            "A Codex key with no written title is its own heading, with no second line repeating it.");
         Require(All(Line(view, "features.hooks")).OfType<Button>().Single(button => button.Name == "CodexSettingChange").GetLogicalParent()?.GetType().Name == "CodexSettingValue",
             "Codex values still come from the compiled value frame.");
         var filter = All(view).OfType<TextBox>().Single(box => box.Name == "CodexSettingFilter");

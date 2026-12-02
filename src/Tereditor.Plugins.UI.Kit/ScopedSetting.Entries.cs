@@ -15,13 +15,13 @@ namespace Tereditor.Plugins.UI.Kit;
 /// </summary>
 public sealed record SettingEntry(string Key, Control Value, ScopedSettingSource Source)
 {
-    /// <summary>The plain title a standalone row shows, or the label a line in a group shows; null shows the exact key.</summary>
+    /// <summary>The title a standalone row shows, or the label a line in a group shows, written by hand from the setting's description; null shows the exact key as the heading, in the code font, with no key line under it.</summary>
     public string? Title { get; init; }
     /// <summary>A muted word after the label naming which field of the label's thing is set ("Effort" for a model).</summary>
     public string? Detail { get; init; }
     /// <summary>Draws the label in the code font: a name people type exactly, such as an environment variable.</summary>
     public bool CodeTitle { get; init; }
-    /// <summary>Shows the exact key under the title, for a key the pane has no words for.</summary>
+    /// <summary>Shows the exact key under a written title. Never with a null title: the heading is then the key.</summary>
     public bool ShowKey { get; init; }
     /// <summary>The value is several lines (a list, a map): it goes under the title at the row's full width, not beside it.</summary>
     public bool ValueBelow { get; init; }
@@ -43,12 +43,12 @@ public sealed record SettingEntry(string Key, Control Value, ScopedSettingSource
 
 /// <summary>A family of keys shown as one block: its title and explanation once, then a compact line per key.</summary>
 /// <param name="Key">The family's exact key prefix (<c>modelSettings</c>), the block's tag and tooltip.</param>
-public sealed record SettingGroupInfo(string Key, string Title)
+public sealed record SettingGroupInfo(string Key, string? Title)
 {
     public string? Description { get; init; }
     public string? DocsUrl { get; init; }
     public string? DocsTitle { get; init; }
-    /// <summary>Shows the exact prefix under the title, for a family the pane has no words for.</summary>
+    /// <summary>Shows the exact prefix under a written title, for a family whose title does not carry it.</summary>
     public bool ShowKey { get; init; }
     /// <summary>Opens the shared file at the family's key, when every line comes from one file.</summary>
     public Action<string>? OnOpen { get; init; }

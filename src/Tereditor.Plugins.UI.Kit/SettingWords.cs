@@ -5,13 +5,14 @@ using System.Text.RegularExpressions;
 namespace Tereditor.Plugins.UI.Kit;
 
 /// <summary>
-/// Plain words for configuration keys and values, for panes that show settings to people rather than JSON: a key segment
-/// becomes a sentence-case title, a closed-set value a word, a value plain text with no quotes or brackets. Display only:
-/// edits, copies and searches keep the exact key and value.
+/// Plain words for configuration values, for panes that show settings to people rather than JSON: a closed-set value a
+/// word, a value plain text with no quotes or brackets. Keys get no generated words: a setting has a title only when
+/// someone wrote it by hand, and otherwise shows its exact key. Display only: edits, copies and searches keep the exact
+/// key and value.
 /// </summary>
 public static partial class SettingWords
 {
-    // Words that keep their own spelling inside a title.
+    // Words that keep their own spelling inside a value's words.
     private static readonly Dictionary<string, string> Proper = new(StringComparer.OrdinalIgnoreCase)
     {
         ["mcp"] = "MCP",
@@ -82,15 +83,14 @@ public static partial class SettingWords
     [GeneratedRegex(@"[A-Z]+(?![a-z])\d*|[A-Z]?[a-z]+\d*|\d+[a-z]*")]
     private static partial Regex Word();
 
-    /// <summary>The words of an identifier written in camelCase, PascalCase, snake_case or kebab-case, in their source case.</summary>
-    public static IReadOnlyList<string> Words(string identifier) => [.. Word().Matches(identifier).Select(match => match.Value)];
+    private static IReadOnlyList<string> Words(string identifier) => [.. Word().Matches(identifier).Select(match => match.Value)];
 
     /// <summary>
-    /// A key segment as a sentence-case title: <c>alwaysThinkingEnabled</c> reads "Always thinking enabled",
-    /// <c>model_reasoning_effort</c> "Model reasoning effort", <c>allowedMcpServers</c> "Allowed MCP servers". Text with no
-    /// letters, or one that is not an identifier (a path, a file name, a name with spaces or an <c>@</c>), is returned as it is.
+    /// A value of a closed set, or a model family, as sentence-case words: <c>acceptEdits</c> reads "Accept edits". Never
+    /// for a setting's key: key titles are written by hand. Text that is not an identifier (a path, a name with spaces or an
+    /// <c>@</c>) is returned as it is.
     /// </summary>
-    public static string Title(string identifier)
+    internal static string Spell(string identifier)
     {
         if (identifier.Length == 0 || identifier.Any(char.IsWhiteSpace) || identifier.Contains('/') || identifier.Contains('@') || identifier.Contains('.')) return identifier;
         var words = Words(identifier);
@@ -111,7 +111,7 @@ public static partial class SettingWords
     /// <c>workspace-write</c> "Workspace write". Use it only for values of a documented closed set; free text (a command, a
     /// path, a model id, a name) keeps its exact spelling.
     /// </summary>
-    public static string Choice(string value) => Spelled.TryGetValue(value, out var spelled) ? spelled : Title(value);
+    public static string Choice(string value) => Spelled.TryGetValue(value, out var spelled) ? spelled : Spell(value);
 
     /// <summary>A number with thousands separators, as people write it: 400000 reads "400,000"; a fraction keeps its digits.</summary>
     public static string Number(JsonElement value) =>

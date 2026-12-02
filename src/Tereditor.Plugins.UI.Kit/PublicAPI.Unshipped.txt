@@ -825,7 +825,7 @@ Tereditor.Plugins.UI.Kit.SettingEntry.Words.get -> string?
 Tereditor.Plugins.UI.Kit.SettingEntry.Words.init -> void
 Tereditor.Plugins.UI.Kit.SettingGroupInfo
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.<Clone>$() -> Tereditor.Plugins.UI.Kit.SettingGroupInfo!
-Tereditor.Plugins.UI.Kit.SettingGroupInfo.Deconstruct(out string! Key, out string! Title) -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Deconstruct(out string! Key, out string? Title) -> void
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.Description.get -> string?
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.Description.init -> void
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.DocsTitle.get -> string?
@@ -837,10 +837,10 @@ Tereditor.Plugins.UI.Kit.SettingGroupInfo.Key.get -> string!
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.Key.init -> void
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.OnOpen.get -> System.Action<string!>?
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.OnOpen.init -> void
-Tereditor.Plugins.UI.Kit.SettingGroupInfo.SettingGroupInfo(string! Key, string! Title) -> void
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.SettingGroupInfo(string! Key, string? Title) -> void
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.ShowKey.get -> bool
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.ShowKey.init -> void
-Tereditor.Plugins.UI.Kit.SettingGroupInfo.Title.get -> string!
+Tereditor.Plugins.UI.Kit.SettingGroupInfo.Title.get -> string?
 Tereditor.Plugins.UI.Kit.SettingGroupInfo.Title.init -> void
 Tereditor.Plugins.UI.Kit.SettingWords
 override Tereditor.Plugins.UI.Kit.SettingEntry.Equals(object? obj) -> bool
@@ -861,7 +861,5 @@ static Tereditor.Plugins.UI.Kit.SettingWords.Choice(string! value) -> string!
 static Tereditor.Plugins.UI.Kit.SettingWords.Matches(string! query, params System.Collections.Generic.IEnumerable<string?>! texts) -> bool
 static Tereditor.Plugins.UI.Kit.SettingWords.Number(System.Text.Json.JsonElement value) -> string!
 static Tereditor.Plugins.UI.Kit.SettingWords.Plain(System.Text.Json.JsonElement value, System.Func<string!, string!>? words = null) -> string!
-static Tereditor.Plugins.UI.Kit.SettingWords.Title(string! identifier) -> string!
-static Tereditor.Plugins.UI.Kit.SettingWords.Words(string! identifier) -> System.Collections.Generic.IReadOnlyList<string!>!
 Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.get -> bool
 Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.init -> void
