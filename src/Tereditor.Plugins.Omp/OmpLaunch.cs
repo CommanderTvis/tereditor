@@ -21,6 +21,8 @@ public sealed record OmpLaunchOptions
     public bool Continue { get; init; }
     /// <summary>Resume this session file (<c>-r &lt;path&gt;</c>); wins over <see cref="Continue"/>.</summary>
     public string? ResumePath { get; init; }
+    /// <summary>Open omp's own session picker (a bare <c>-r</c>); <see cref="ResumePath"/> wins over it and it wins over <see cref="Continue"/>.</summary>
+    public bool Resume { get; init; }
     public string? SystemPrompt { get; init; }
     /// <summary>tereditor's IDE context extension (<see cref="OmpStatus.IdeExtension"/>), loaded with <c>--extension</c>; null or empty (and Windows) loads none.</summary>
     public string? IdeExtension { get; init; }
@@ -29,6 +31,13 @@ public sealed record OmpLaunchOptions
     /// <summary>Other plugins' launch contributions, applied to the executable word.</summary>
     public IReadOnlyList<AgentLaunchContribution> Contributions { get; init; } = [];
 }
+
+/// <summary>One entry of the launcher's right-click menu: how a start resumes an omp session.</summary>
+/// <param name="Id">Names the menu item (<c>OmpLaunch_&lt;id&gt;</c>).</param>
+/// <param name="Label">The menu text.</param>
+/// <param name="Continue">Start with <c>-c</c>: omp opens the newest session of this project.</param>
+/// <param name="Resume">Start with a bare <c>-r</c>: omp shows its own session picker in the terminal.</param>
+public sealed record OmpLaunchPreset(string Id, string Label, bool Continue = false, bool Resume = false);
 
 /// <summary>The launch line, shared by the launcher and the host's revive prefill. Flags are omp's documented ones (https://omp.sh/docs/cli).</summary>
 public static partial class OmpLaunch
@@ -53,6 +62,16 @@ public static partial class OmpLaunch
         "@default", "@smol", "@slow", "@plan",
         "anthropic/claude-sonnet-4-6", "anthropic/claude-opus-4-6:high", "anthropic/claude-haiku-4-5",
         "openai-codex/gpt-5.3-codex:high", "openai/gpt-5.4", "google/gemini-3-pro"
+    ];
+
+    /// <summary>
+    /// The launcher's right-click menu. omp 19.2.1 (<c>src/cli/flag-tables.ts</c>, <c>src/main.ts</c>): <c>-c</c> continues the newest session of the project; a bare
+    /// <c>-r</c> opens omp's picker in the terminal, so neither label opens an app popup and neither ends with an ellipsis.
+    /// </summary>
+    public static readonly IReadOnlyList<OmpLaunchPreset> Presets =
+    [
+        new("continue", "Continue the last session", Continue: true),
+        new("resume", "Resume a session", Resume: true)
     ];
 
     private static IEnumerable<string> WithoutProfile(IReadOnlyList<string> arguments)
@@ -84,7 +103,9 @@ public static partial class OmpLaunch
         // The per-launch session directory is expanded by the POSIX shell; Windows launches keep omp's default store.
         if (options.SessionDirectory is { Length: > 0 } directory) parts.AddRange(["--session-dir", ShellQuote(directory)]);
         else if (options.SessionId is { Length: > 0 } id && !options.Windows) parts.AddRange(["--session-dir", $"\"${SessionsVariable}/{id}\""]);
+        // A bare -r takes no value when the next word starts with "-" (omp's flag table), so the flags after it are safe.
         if (options.ResumePath is { Length: > 0 } resume) parts.AddRange(["-r", ShellQuote(resume)]);
+        else if (options.Resume) parts.Add("-r");
         else if (options.Continue) parts.Add("-c");
         if (options.Model is { Length: > 0 } model) parts.AddRange(["--model", ShellQuote(model)]);
         if (options.ApprovalMode is { Length: > 0 } approval) parts.AddRange(["--approval-mode", ShellQuote(approval)]);
@@ -94,7 +115,7 @@ public static partial class OmpLaunch
         // the POSIX quoting would reach omp as part of the path.
         if (options.IdeExtension is { Length: > 0 } extension && !options.Windows) parts.AddRange(["--extension", ShellQuote(extension)]);
         if (options.SystemPrompt is { Length: > 0 } system) parts.AddRange(["--append-system-prompt", ShellQuote(system)]);
-        var resuming = options.Continue || options.ResumePath is { Length: > 0 };
+        var resuming = options.Continue || options.Resume || options.ResumePath is { Length: > 0 };
         if (!resuming)
         {
             foreach (var image in options.Images) parts.Add(ShellQuote("@" + image));

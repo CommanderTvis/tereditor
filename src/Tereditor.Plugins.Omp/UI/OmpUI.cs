@@ -1,9 +1,12 @@
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Omp.UI;
 
@@ -13,8 +16,11 @@ namespace Tereditor.Plugins.Omp.UI;
 /// </summary>
 public sealed class OmpUI : PluginUIModule
 {
-    /// <summary>The launch line with this host's settings; every new launch gets its own session folder.</summary>
-    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, OmpStatus? status = null)
+    /// <summary>
+    /// The launch line with this host's settings; every new launch gets its own session folder. A resume <paramref name="preset"/> keeps omp's own
+    /// session store instead: a new folder holds nothing to continue or pick from.
+    /// </summary>
+    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, OmpStatus? status = null, OmpLaunchPreset? preset = null)
     {
         var settings = context.Settings<OmpSettings>();
         var resume = options.ResumeSessionId;
@@ -29,8 +35,9 @@ public sealed class OmpUI : PluginUIModule
             ApprovalMode = settings.ApprovalMode,
             Advisor = settings.Advisor,
             OwnCodeIntelligence = settings.OwnCodeIntelligence,
-            SessionId = resume ?? OmpLaunch.NewSessionId(),
-            Continue = resume is not null,
+            SessionId = preset is not null ? null : resume ?? OmpLaunch.NewSessionId(),
+            Continue = resume is not null || preset is { Continue: true },
+            Resume = preset is { Resume: true },
             SystemPrompt = options.SystemPrompt,
             IdeExtension = status?.IdeExtension,
             InitialPrompt = options.InitialPrompt,
@@ -96,12 +103,30 @@ public sealed class OmpUI : PluginUIModule
         });
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("omp-launch", (workspace, group) =>
         {
-            var button = AgentConfigPane.StartButton("NewOmp", "Start omp", "Start omp (early support)", new OmpGlyph(context, 16));
-            button.Click += async (_, _) =>
+            var button = AgentConfigPane.StartButton("NewOmp", "Start omp", "Start omp (early support; right-click for options)", new OmpGlyph(context, 16));
+            async Task Start(OmpLaunchPreset? preset)
             {
                 if (await Prepare() is not { } ready) return;
-                await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready), GroupId = group });
-            };
+                await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset), GroupId = group });
+            }
+            var menu = new ContextMenu { Name = "OmpLaunchMenu", Placement = PlacementMode.BottomEdgeAlignedLeft };
+            // A touch screen has no right click: a tap opens the options, and the plain start is the first of them.
+            if (OperatingSystem.IsAndroid())
+            {
+                button.Click += (_, _) => menu.Open(button);
+                var plain = new MenuItem { Name = "OmpLaunch_default", Header = "Start omp", Icon = new OmpGlyph(context, 14) };
+                plain.Click += (_, _) => _ = Start(null);
+                menu.Items.Add(plain);
+                menu.Items.Add(new Separator());
+            }
+            else button.Click += (_, _) => _ = Start(null);
+            foreach (var preset in OmpLaunch.Presets)
+            {
+                var item = new MenuItem { Name = "OmpLaunch_" + preset.Id, Header = preset.Label, Icon = ActionIcons.Create(preset.Resume ? ActionIcon.Resume : ActionIcon.Continue) };
+                item.Click += (_, _) => _ = Start(preset);
+                menu.Items.Add(item);
+            }
+            button.ContextMenu = menu;
             return button;
         }));
         context.WatchHost(host => string.Join("\n", host.Terminals.SelectMany(pair =>

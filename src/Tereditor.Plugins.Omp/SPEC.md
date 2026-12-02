@@ -51,6 +51,15 @@ No real omp run backs them; the checks use a fixture `omp`.
   `[TEREDITOR_UI_LAUNCH=omp] omp [--profile tereditor] [--session-dir <dir>] [-r <file> | -c] [--model <m>]
   [--approval-mode <mode>] [--advisor] [--no-lsp] [--extension <IDE context extension>] [--append-system-prompt <text>] [@image…] [prompt]`.
   Other plugins' launch contributions wrap the executable word as for the other agents.
+  Precedence of the resume words: `ResumePath` (`-r <file>`), then `Resume` (a bare `-r`), then `Continue` (`-c`); any of them drops the opening prompt and images.
+- Start action menu: a click starts omp as before. A right-click (a tap on Android, with "Start omp" first) opens a menu built from `OmpLaunch.Presets` with
+  the same icons as Claude's and Codex's: "Continue the last session" (`-c`: omp opens the newest session of the project) and "Resume a session" (a bare
+  `-r`: omp shows its own picker in the terminal, so there is no ellipsis; a bare `-r` never takes a following `-flag` as its value, checked in omp 19.2.1
+  `src/cli/flag-tables.ts` and `src/main.ts`). Both go through the same download check and `OmpUI.LaunchLine` as the click, for the managed and the system omp. They leave out
+  `--session-dir`: a fresh per-launch folder is empty, so `-c` would start a blank session and the picker would list nothing. omp's own store for the project
+  is searched instead; a tab started this way has no folder of its own, and its revive line continues in omp's store. Sessions that earlier
+  tabs kept in their own folders are not offered by these two items. A fuller palette would add: resume a tab's own session folder, resume as a new
+  session (`--fork`), a model per launch, the approval mode and `--advisor` per launch, and custom arguments, as Claude's menu has.
 - Settings: command (default `omp`), model, approval mode, advisor, "Give sessions tereditor's tools" (default on) and
   "Use omp's own code intelligence" (default off). Model and approval mode are free text with suggestions: the
   `--approval-mode` values `omp --help` lists (omp 18.12.6: `always-ask`, `always-ask-cached`, `write`, `yolo`), and
@@ -234,7 +243,7 @@ cancel, one shared download, earlier-pin replacement, version from disk, usabili
 imports, shadowing, ignored code/e-mail tokens and offers; the profile MCP file; the setup wizard switch (set once, not again, skipped when setupVersion > 0, failures and hangs tolerated); the version probe against a fixture
 `omp` and a missing one; zombie-safe detection; newest-session lookup; a governed launch run by a real shell against fake `omp` and `central` (proxy started, wire
 in omp's environment, arguments unchanged; none when direct; blocked without Central's Pi integration, which is only read); and end to end the
-Early badge, version, notes, nested rows, an Add offer, the start action's argv, the omp mark (not the terminal glyph) on the start action and an omp terminal tab, the sign-in import against a fixture
+Early badge, version, notes, nested rows, an Add offer, the start action's argv and its right-click Continue and Resume lines (a menu render in both themes), the omp mark (not the terminal glyph) on the start action and an omp terminal tab, the sign-in import against a fixture
 `omp` (data lands in the fixture profile, nothing else persisted, a failure shows a masked message) and the
 missing-binary state. IDE context (`OmpIdeChecks`): the `--extension` word and its quoting, the extension file written once and replaced
 whole, the message text (lines, one line, outside path, unmapped, open file, the cap, closing tags), and end to end the start action's

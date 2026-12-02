@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 
@@ -98,6 +99,13 @@ internal static class OmpChecks
         Require(resume == "omp --session-dir /s/abc -r /s/abc/x.jsonl --no-lsp", "a resume names the session file and drops the opening prompt: " + resume);
         Require(OmpLaunch.Line("omp", new() { Windows = true, SessionId = "0123456789abcdef0123456789abcdef", UiLaunch = true }) == "omp --profile tereditor --no-lsp",
             "Windows launches keep omp's own session store and no POSIX marker");
+        // The right-click presets: omp's -c continues, a bare -r opens omp's picker; neither names a fresh session folder, and a resume drops the opening prompt.
+        Require(OmpLaunch.Presets.Select(preset => preset.Label).SequenceEqual(["Continue the last session", "Resume a session"]), "the menu offers only the two resume items");
+        var presetLines = OmpLaunch.Presets.Select(preset => OmpLaunch.Line("omp", new() { Mcp = false, Continue = preset.Continue, Resume = preset.Resume, InitialPrompt = "ignored", Model = "@smol" })).ToArray();
+        Require(presetLines.SequenceEqual(["omp -c --model @smol --no-lsp", "omp -r --model @smol --no-lsp"]), "the preset lines: " + string.Join(" | ", presetLines));
+        Require(OmpLaunch.Line("omp", new() { Mcp = false, Resume = true, Continue = true }) == "omp -r --no-lsp" &&
+            OmpLaunch.Line("omp", new() { Mcp = false, Resume = true, ResumePath = "/s/x.jsonl" }) == "omp -r /s/x.jsonl --no-lsp", "a picked file wins over the picker, which wins over continue");
+        Require(OmpLaunch.Line(OmpLaunch.ManagedExecutable("/h/my omp/shim/bin/omp"), new() { Mcp = false, Continue = true }) == "'/h/my omp/shim/bin/omp' -c --no-lsp", "the managed program takes the same preset words");
         Require(OmpLaunch.ApprovalModes.SequenceEqual(["always-ask", "always-ask-cached", "write", "yolo"]) && OmpLaunch.ModelSuggestions.Contains("@smol"), "the documented values are suggested");
     }
 
@@ -492,6 +500,27 @@ internal static class OmpChecks
                 E2eWorkspace.Until(() => app.Workbench.PluginLoader.Registry.Active.Contains(OmpManifest.Id) == enabled);
             });
             if (real) OmpIdeChecks.Real(app, root, ideUrl, args);
+            // The right-click menu offers only the two resume items; each starts the same line the click builds, with omp's own session store.
+            var startButton = Find<Button>(app.Window, "NewOmp").First();
+            app.Click(startButton, mouseButton: Avalonia.Input.MouseButton.Right);
+            E2eWorkspace.Until(() => startButton.ContextMenu!.IsOpen);
+            var entries = startButton.ContextMenu!.Items.OfType<MenuItem>().ToArray();
+            Require(entries.Select(item => (item.Name, (string?)item.Header)).SequenceEqual([("OmpLaunch_continue", "Continue the last session"), ("OmpLaunch_resume", "Resume a session")]),
+                "the menu items: " + string.Join(", ", entries.Select(item => item.Header)));
+            ActionIconChecks.RequireLauncherMenu(startButton.ContextMenu, "omp", "OmpLaunch_continue", "OmpLaunch_resume");
+            RenderMenu(app, startButton);
+            foreach (var (item, expected) in new[] { ("OmpLaunch_continue", "-c"), ("OmpLaunch_resume", "-r") })
+            {
+                File.Delete(argv);
+                // A started terminal remounts the strip, so the button is found again.
+                startButton = Find<Button>(app.Window, "NewOmp").First(button => button.IsEffectivelyVisible);
+                if (!startButton.ContextMenu!.IsOpen) { app.Click(startButton, mouseButton: Avalonia.Input.MouseButton.Right); E2eWorkspace.Until(() => startButton.ContextMenu.IsOpen); }
+                app.Click(startButton.ContextMenu.Items.OfType<MenuItem>().Single(entry => entry.Name == item), freshGesture: false);
+                E2eWorkspace.Until(() => File.Exists(argv) && File.ReadAllText(argv).Contains("--no-lsp", StringComparison.Ordinal));
+                var resumed = File.ReadAllLines(argv);
+                Require(resumed.SequenceEqual(["--profile", "tereditor", expected, "--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]),
+                    item + " argv: " + string.Join(" ", resumed));
+            }
             // The Agent pane's chip wears the same mark.
             E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Any(chip => chip.Name == "AgentChip_omp" &&
                 chip.GetLogicalDescendants().OfType<Control>().Any(control => Equals(control.Tag, OmpManifest.Icon))));
@@ -523,6 +552,22 @@ internal static class OmpChecks
             terminals.Dispose();
             Task.Run(async () => { await server.StopAsync(); await server.DisposeAsync(); }).GetAwaiter().GetResult();
             Environment.SetEnvironmentVariable(OmpHost.HomeVariable, previousHome);
+        }
+    }
+
+    // The open menu in both themes, for review: one PNG each under the check root's artifacts.
+    private static void RenderMenu(E2eWorkspace app, Button button)
+    {
+        foreach (var theme in new[] { "light", "dark" })
+        {
+            _ = app.Workbench.State.ChangeAsync(HostStateChange.Setting("theme-mode", "fixed"), HostStateChange.Setting("theme", theme));
+            E2eWorkspace.Until(() => app.Workbench.State.Current.Settings.Theme == theme && Ui.Theme.IsLight == (theme == "light"));
+            if (!button.ContextMenu!.IsOpen) { app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right); E2eWorkspace.Until(() => button.ContextMenu.IsOpen); }
+            E2eWorkspace.Settle(200);
+            using var frame = app.Window.CaptureRenderedFrame();
+            var path = CheckRoot.Artifact("omp-launcher-menu", $"omp-launcher-menu-{theme}.png");
+            frame?.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            Console.WriteLine("RENDER " + path);
         }
     }
 
