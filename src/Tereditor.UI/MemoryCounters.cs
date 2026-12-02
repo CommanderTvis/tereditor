@@ -35,6 +35,7 @@ internal sealed class MemoryCounters : EventSource
     private static MemoryCounters? log;
     private static long peakCommitted, sampledPeakFootprint, graphicsAtPeak, committedAtPeak;
     private static long skiaBudgeted, skiaLimit, skiaOwned, ghosttyViews, ghosttyVisible, ghosttyTargets;
+    private static long maskedViews, maskedIcons, maskBytes, curtainOverlays;
     private static int probing;
     private DiagnosticCounter[]? counters;
 
@@ -85,6 +86,12 @@ internal sealed class MemoryCounters : EventSource
             new PollingCounter("ghostty-views", this, () => Volatile.Read(ref ghosttyViews)) { DisplayName = "Ghostty texture views" },
             new PollingCounter("ghostty-visible", this, () => Volatile.Read(ref ghosttyVisible)) { DisplayName = "Ghostty texture views shown" },
             Counter("terminal-replay", "Terminal replay and resume buffers", () => TerminalReplayBytes is { } read ? Mega(read()) : double.NaN),
+            Counter("mask-layers", "Opacity mask layers shown, upper bound (Skia scratch textures)", () => Mega(Volatile.Read(ref maskBytes))),
+            new PollingCounter("masked-scroll-views", this, () => Volatile.Read(ref maskedViews)) { DisplayName = "Scroll views with a curtain mask shown" },
+            new PollingCounter("curtain-overlays", this, () => Volatile.Read(ref curtainOverlays)) { DisplayName = "Scroll views with curtain overlays shown" },
+            new PollingCounter("masked-icons", this, () => Volatile.Read(ref maskedIcons)) { DisplayName = "Masked icons shown" },
+            Counter("skia-gpu-purged", "Skia GPU memory the last idle purge freed", () => Mega(SkiaGpuPurge.LastPurgedBytes)),
+            new PollingCounter("skia-gpu-purges", this, () => SkiaGpuPurge.Count) { DisplayName = "Idle GPU purges since launch" },
         ];
     }
 
@@ -97,8 +104,10 @@ internal sealed class MemoryCounters : EventSource
             Volatile.Write(ref probing, 0);
             if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
             long views = 0, visible = 0, targets = 0;
+            var masks = new MaskCount();
             foreach (var window in desktop.Windows)
             {
+                if (window.IsVisible) CountMasks(window, ref masks);
                 if (OverlayLayer.GetOverlayLayer(window) is { } overlay)
                 {
                     if (overlay.Children.OfType<SkiaProbe>().FirstOrDefault() is not { } probe) overlay.Children.Add(probe = new SkiaProbe());
@@ -109,7 +118,45 @@ internal sealed class MemoryCounters : EventSource
             Volatile.Write(ref ghosttyViews, views);
             Volatile.Write(ref ghosttyVisible, visible);
             Volatile.Write(ref ghosttyTargets, targets);
+            Volatile.Write(ref maskedViews, masks.Views);
+            Volatile.Write(ref maskedIcons, masks.Icons);
+            Volatile.Write(ref maskBytes, masks.Bytes);
+            Volatile.Write(ref curtainOverlays, masks.Overlays);
         }, DispatcherPriority.Background);
+    }
+
+    internal struct MaskCount
+    {
+        public long Views, Icons, Bytes, Overlays;
+    }
+
+    /// <summary>Counts the opacity masks a window shows and the scratch textures they take, as an upper bound: Skia gives each
+    /// mask a layer of its bounds in device pixels for the frame, rounded up as <see cref="ScratchSize"/> does, and keeps it in
+    /// its budgeted cache afterwards. Layers of the same size share a texture, so the real number is lower.</summary>
+    internal static void CountMasks(Window window, ref MaskCount count, double? scale = null)
+    {
+        var factor = scale ?? window.RenderScaling;
+        foreach (var visual in window.GetVisualDescendants())
+        {
+            if (!visual.IsEffectivelyVisible) continue;
+            if (Tereditor.Plugins.UI.Kit.QuietScroll.IsOverlay(visual)) count.Overlays++;
+            if (visual is not Visual { OpacityMask: not null } masked) continue;
+            var size = masked.Bounds.Size;
+            count.Bytes += (long)ScratchSize(size.Width * factor) * ScratchSize(size.Height * factor) * 4;
+            if (masked is Avalonia.Controls.Presenters.ScrollContentPresenter) count.Views++;
+            else count.Icons++;
+        }
+    }
+
+    /// <summary>Skia's approximate-fit size for a scratch texture side (GrResourceProvider::MakeApprox): the next power of two up
+    /// to 1024, then the next of 1.5 and 2 times a power of two; at least 16.</summary>
+    internal static int ScratchSize(double pixels)
+    {
+        var value = Math.Max(16, (int)Math.Ceiling(pixels));
+        var ceiling = (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)value);
+        if (ceiling == value || value <= 1024) return ceiling;
+        var middle = ceiling / 2 + ceiling / 4;
+        return value <= middle ? middle : ceiling;
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]

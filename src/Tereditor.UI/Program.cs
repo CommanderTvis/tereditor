@@ -23,6 +23,10 @@ internal static class Program
 #pragma warning disable AVALONIA_X11_CSD
         if (LinuxWindowChrome.Available) builder.With(new X11PlatformOptions { EnableDrawnDecorations = true });
 #pragma warning restore AVALONIA_X11_CSD
+        // Memory switches (scripts/README.md): unset, Avalonia keeps its own Skia GPU budget, so nothing is registered.
+        var memory = MemorySwitches.Current;
+        if (memory.SkiaGpuBytes is { } budget) builder.With(new SkiaOptions { MaxGpuResourceSizeBytes = budget });
+        memory.ApplyEarly();
         // The profile and embedded host need the asset loader, but none of native windowing or Skia.
         // Start them as soon as runtime platform services exist, overlapping the remaining UI bootstrap.
         if (!args.Contains("--tailscale", StringComparer.Ordinal) && builder.RuntimePlatformServicesInitializer is { } platform)

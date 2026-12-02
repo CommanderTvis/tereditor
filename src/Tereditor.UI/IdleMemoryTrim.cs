@@ -92,6 +92,7 @@ internal sealed class IdleMemoryTrim
                 Trace.WriteLine($"Idle memory trim: heap {before >> 20} MB -> {GC.GetTotalMemory(false) >> 20} MB, committed {committed >> 20} MB -> {after >> 20} MB");
                 process.Refresh();
                 trim.Rebase(launched.Elapsed, process.TotalProcessorTime, after);
+                if (MemorySwitches.Current.GpuPurgeSeconds is { } unused) SkiaGpuPurge.Request(TimeSpan.FromSeconds(unused));
             }
             catch (Exception error) { Trace.WriteLine("Idle memory trim: " + error.Message); }
         }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));

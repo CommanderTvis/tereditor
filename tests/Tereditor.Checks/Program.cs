@@ -66,6 +66,14 @@ internal static class Program
         File.WriteAllText(Path.Combine(root, "README.md"), "# Preview\n\nA **bold** paragraph with a [link](#preview).\n\n- [x] Done\n- [ ] Next\n\n| Name | Value |\n| --- | --- |\n| A | 1 |\n\n> [!NOTE]\n> A callout.\n\n\u0060\u0060\u0060cs\npublic class Example { }\n\u0060\u0060\u0060\n");
         File.WriteAllText(Path.Combine(root, "SPEC.md"), "---\nid: goal\ntitle: Project goal\ntype: product-goal\n---\n# Goal\n");
         File.WriteAllText(Path.Combine(root, "src", "SPEC.md"), "---\nid: architecture\ntitle: Architecture — components\nparent: goal\ntype: module-design\n---\n# Architecture\n");
+        if (args.SequenceEqual(["--memory-switches"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            try { MemorySwitchChecks.Run(root); }
+            finally { Directory.Delete(root, true); }
+            return;
+        }
         if (args is ["--rendering-bench", var surface])
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -1908,6 +1916,7 @@ internal static class Program
         Gate.Case("markdown-images", MarkdownImageChecks.Run);
         Gate.Case("markdown-html-tables", MarkdownHtmlTableChecks.Run);
         Gate.Case("drawn-rendering", DrawnRenderingChecks.Run);
+        Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
         Gate.Case("design", () => Design.DesignChecks.Run(write: false));
         Gate.Case("design-roles", () => { Design.RoleChecks.Run(); Design.OptionCardChecks.Run(); });
         Gate.Case("tailscale-ui", () => TailscaleChecks.RunUi(root));
