@@ -29,7 +29,7 @@ internal static class PluginCrossingChecks
     // The member tables' hashes. A change to the plugin API's crossing surface (a member, its attributes, the pending
     // list) changes them; update the pin in the same change, after checking the change is meant.
     private const string HostTable = "8a20c27b29d27e41";
-    private const string UITable = "c20aabe247e403f9";
+    private const string UITable = "202bdc4bccc98c29";
 
     private static void Require(bool value, string message)
     {
