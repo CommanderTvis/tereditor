@@ -55,14 +55,14 @@ internal static partial class TerminalHostChecks
     // An outer tereditor's per-terminal status URLs are not inherited; the inner host's own contribution and a user's configuration stay.
     private static void OuterIdentityIsStripped()
     {
-        string[] names = ["THINKRAIL_CODEX_STATUS_URL", "TEREDITOR_AGENT_STATUS_URL", "TEREDITOR_STATE_DIR"];
+        string[] names = ["THINKRAIL_CODEX_STATUS_URL", "TEREDITOR_AGENT_STATUS_URL", "TEREDITOR_OMP_IDE_URL", "TEREDITOR_STATE_DIR"];
         var saved = names.Select(Environment.GetEnvironmentVariable).ToArray();
         try
         {
             foreach (var name in names) Environment.SetEnvironmentVariable(name, "outer");
             var inherited = PtyTerminalService.ShellEnvironment().OfType<string>().ToArray();
-            Require(!inherited.Any(line => line.Contains("_STATUS_URL=", StringComparison.Ordinal)) && inherited.Contains("TEREDITOR_STATE_DIR=outer"),
-                "An outer terminal's status URLs must not reach an inner host's terminals, while configuration variables stay.");
+            Require(!inherited.Any(line => line.Contains("_STATUS_URL=", StringComparison.Ordinal) || line.Contains("_IDE_URL=", StringComparison.Ordinal)) && inherited.Contains("TEREDITOR_STATE_DIR=outer"),
+                "An outer terminal's status and IDE URLs must not reach an inner host's terminals, while configuration variables stay.");
             var own = PtyTerminalService.ShellEnvironment(null, new Dictionary<string, string> { ["TEREDITOR_AGENT_STATUS_URL"] = "inner" }).OfType<string>();
             Require(own.Contains("TEREDITOR_AGENT_STATUS_URL=inner"), "The inner host's own contribution is applied after the strip.");
             // The instrumented native build starts the app with allocator stack logging; no terminal or child may inherit it.

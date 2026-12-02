@@ -812,9 +812,9 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         "CLAUDE_CODE_SSE_PORT", "CLAUDE_PID", "CLAUDE_EFFORT"
     ];
 
-    // Plugins name per-terminal status endpoints TEREDITOR_*_STATUS_URL or THINKRAIL_*_STATUS_URL, so a plugin's variable is covered without listing it here.
+    // Plugins name per-terminal endpoints TEREDITOR_*_STATUS_URL or TEREDITOR_*_IDE_URL (or THINKRAIL_*), so a plugin's variable is covered without listing it here.
     internal static bool IsTerminalIdentityVariable(string name) =>
-        name.EndsWith("_STATUS_URL", StringComparison.Ordinal) &&
+        (name.EndsWith("_STATUS_URL", StringComparison.Ordinal) || name.EndsWith("_IDE_URL", StringComparison.Ordinal)) &&
         (name.StartsWith("TEREDITOR_", StringComparison.Ordinal) || name.StartsWith("THINKRAIL_", StringComparison.Ordinal));
 
     internal static string?[] ShellEnvironment(string? mcpUrl = null, IReadOnlyDictionary<string, string>? contributed = null, string shell = "") =>
