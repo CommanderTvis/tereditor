@@ -23,7 +23,7 @@ public sealed class PiUI : PluginUIModule
     /// MCP extension and a new session id, or the session to resume. The pinned Pi starts through the program the host wrote for it; while the host
     /// has not said where that is, the line only says so, since the system <c>pi</c> must never stand in for it.
     /// </summary>
-    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, PiStatus? status)
+    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, PiStatus? status, AgentLaunchPreset? preset = null)
     {
         var settings = context.Settings<PiSettings>();
         var windows = context.Host().HostPlatform == HostPlatform.Windows;
@@ -43,7 +43,9 @@ public sealed class PiUI : PluginUIModule
             Codemode = settings.Codemode,
             McpExtension = status?.McpExtension is { Length: > 0 } extension ? extension : null,
             ResumeSession = resume,
-            SessionId = resume is null ? PiLaunch.NewSessionId() : null,
+            Continue = resume is null && preset?.Id == AgentLaunchMenu.Continue.Id,
+            Pick = resume is null && preset?.Id == AgentLaunchMenu.Resume.Id,
+            SessionId = resume is null && preset is null ? PiLaunch.NewSessionId() : null,
             SystemPrompt = options.SystemPrompt,
             InitialPrompt = options.InitialPrompt,
             Images = options.Images,
@@ -55,13 +57,17 @@ public sealed class PiUI : PluginUIModule
     internal static LauncherAvailability Availability(IPluginUIContext context, PiStatus? status)
     {
         var settings = context.Settings<PiSettings>();
-        var missing = status is { Installed: false, Source: PiSources.System } ? "Pi is not installed; see https://github.com/earendil-works/pi" : null;
+        var missing = status is { Installed: false, Source: PiSources.System } ? "Pi is not installed; see " + PiLaunch.InstallUrl : null;
         if (!PiPresentations.InTerminal(settings, status)) return missing is null ? new(true, null, status?.Installed) : new(false, missing, false);
         if (settings.Source == PiSources.Managed && status is not { Source: PiSources.Managed, LaunchCommand.Length: > 0 }) return new(false, "Pi is still being checked.");
         var contributions = context.AgentLaunchContributions(PiManifest.Id);
         if (settings.Source == PiSources.Managed && PiLaunch.ManagedBlock(contributions) is { } blocked) return new(false, blocked, status?.Installed);
         return LauncherAvailability.Of(contributions, missing, status?.Installed);
     }
+
+    /// <summary>The start button's menu: continue and resume in a terminal; only continue in a chat, which resumes from its Past conversations list.</summary>
+    public static IReadOnlyList<AgentLaunchPreset> LaunchPresets(bool inTerminal) =>
+        inTerminal ? [AgentLaunchMenu.Continue, AgentLaunchMenu.Resume] : [AgentLaunchMenu.Continue];
 
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
@@ -103,6 +109,24 @@ public sealed class PiUI : PluginUIModule
         void OpenChat(string workspace, ChatOpenParams open, string? prompt = null, IReadOnlyList<string>? images = null) =>
             ChatDocuments.Open(context, PiChat.Agent, workspace, open.ChatId, "Pi", open, prompt, images ?? []);
         bool InTerminal() => PiPresentations.InTerminal(context.Settings<PiSettings>(), status);
+        async Task StartAsync(string workspace, string? group, AgentLaunchPreset? preset)
+        {
+            if (!InTerminal())
+            {
+                string? resume = null;
+                if (preset?.Id == AgentLaunchMenu.Continue.Id)
+                {
+                    // The host lists the workspace's sessions newest first; with none, the chat starts a new one.
+                    try { resume = (await Task.Run(async () => await context.RequestAsync(ChatContract.Sessions, new ChatSessionsParams(workspace)))).Sessions.FirstOrDefault()?.SessionId; }
+                    catch (Exception error) when (error is not OperationCanceledException) { }
+                    if (resume is null) context.Notify(PluginNotificationKind.Info, "Pi has no earlier session in this workspace, so a new one starts.");
+                }
+                OpenChat(workspace, new ChatOpenParams(workspace, ChatDocuments.NewId()) { ResumeSessionId = resume });
+                return;
+            }
+            if (await Prepare() is not { } ready) return;
+            await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset), GroupId = group });
+        }
 
         context.AgentPane(AgentConfigPane.Registration(context, PiManifest.Id, "Pi", PiManifest.Icon, workspace => new PiConfigPanel(context, workspace),
             () => status is not { Installed: false, Source: PiSources.System }, PiContract.DocumentScheme));
@@ -123,21 +147,13 @@ public sealed class PiUI : PluginUIModule
             },
             CreateIcon = (size, color) => PiGlyph.Create(size, color)
         });
-        // Like Claude's start button, Pi starts from the strip of a workspace's tabs: a chat, or a terminal in terminal mode.
+        // Like Claude's start button, Pi starts from the strip of a workspace's tabs: a chat, or a terminal in terminal mode. Its right-click menu
+        // continues the newest session (pi -c, or in a chat the newest session the host lists) or opens Pi's own session selector (pi -r), which a
+        // chat does not have: a chat resumes from its Past conversations list instead.
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("pi-chat", (workspace, group) =>
         {
             var button = AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi (early support)", PiGlyph.Create(16));
-            button.Click += async (_, _) =>
-            {
-                if (!InTerminal())
-                {
-                    var id = ChatDocuments.NewId();
-                    OpenChat(workspace, new ChatOpenParams(workspace, id));
-                    return;
-                }
-                if (await Prepare() is not { } ready) return;
-                await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready), GroupId = group });
-            };
+            AgentLaunchMenu.Attach(button, "PiLaunchMenu", "Start Pi", () => LaunchPresets(InTerminal()), preset => _ = StartAsync(workspace, group, preset));
             return button;
         }));
         context.WatchHost(host => string.Join("\n", host.Terminals.SelectMany(pair =>

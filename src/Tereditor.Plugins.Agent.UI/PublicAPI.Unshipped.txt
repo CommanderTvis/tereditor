@@ -290,3 +290,23 @@ Tereditor.Plugins.Agent.UI.EditorContextTracker
 Tereditor.Plugins.Agent.UI.EditorContextTracker.EditorContextTracker(Tereditor.Plugins.Api.UI.IPluginUIContext! context) -> void
 Tereditor.Plugins.Agent.UI.EditorContextTracker.Read(string! workspaceId) -> Tereditor.Plugins.Agent.UI.EditorContextSnapshot?
 static Tereditor.Plugins.Agent.UI.EditorContextTracker.AppFocused() -> bool
+Tereditor.Plugins.Agent.UI.AgentLaunchMenu
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.AgentLaunchPreset(string! Id, string! Label) -> void
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Deconstruct(out string! Id, out string! Label) -> void
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Equals(Tereditor.Plugins.Agent.UI.AgentLaunchPreset? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Icon.get -> Tereditor.Plugins.UI.Kit.ActionIcon?
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Icon.init -> void
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Id.get -> string!
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Id.init -> void
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Label.get -> string!
+Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Label.init -> void
+override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.Attach(Avalonia.Controls.Button! button, string! menuName, string! startLabel, System.Func<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentLaunchPreset!>!>! presets, System.Action<Tereditor.Plugins.Agent.UI.AgentLaunchPreset?>! start, bool? touch = null) -> Avalonia.Controls.ContextMenu!
+static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.Continue.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
+static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.Resume.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
+static Tereditor.Plugins.Agent.UI.AgentLaunchPreset.operator !=(Tereditor.Plugins.Agent.UI.AgentLaunchPreset? left, Tereditor.Plugins.Agent.UI.AgentLaunchPreset? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentLaunchPreset.operator ==(Tereditor.Plugins.Agent.UI.AgentLaunchPreset? left, Tereditor.Plugins.Agent.UI.AgentLaunchPreset? right) -> bool

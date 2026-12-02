@@ -32,6 +32,10 @@ public sealed record PiLaunchOptions
     public string? SessionId { get; init; }
     /// <summary>A session to resume by file path or id (<c>--session</c>); wins over <see cref="SessionId"/>.</summary>
     public string? ResumeSession { get; init; }
+    /// <summary>Continue the newest session of the working directory (<c>-c</c>); wins over <see cref="Pick"/> and <see cref="SessionId"/>.</summary>
+    public bool Continue { get; init; }
+    /// <summary>Open Pi's session selector (<c>-r</c>); wins over <see cref="SessionId"/>, which Pi does not take with it.</summary>
+    public bool Pick { get; init; }
     public string? SystemPrompt { get; init; }
     public string? InitialPrompt { get; init; }
     public IReadOnlyList<string> Images { get; init; } = [];
@@ -48,6 +52,9 @@ public static partial class PiLaunch
     /// <summary>A command-scoped marker distinguishing UI launches from a <c>pi</c> typed into a terminal.</summary>
     public const string UiLaunchPrefix = "TEREDITOR_UI_LAUNCH=pi";
 
+    /// <summary>Where Pi comes from, for the Account tab's install link.</summary>
+    public const string InstallUrl = "https://github.com/earendil-works/pi";
+
     public static string Executable(string command) => command.Trim() is { Length: > 0 } trimmed ? trimmed : "pi";
 
     public static string ShellQuote(string word) => SafeWord().IsMatch(word) ? word : "'" + word.Replace("'", "'\\''") + "'";
@@ -62,7 +69,7 @@ public static partial class PiLaunch
             : null;
 
     /// <summary>
-    /// <c>[TEREDITOR_UI_LAUNCH=pi] [VAR=value…] pi [contributed arguments] [--session &lt;file&gt; | --session-id &lt;id&gt;] [--model &lt;m&gt;]
+    /// <c>[TEREDITOR_UI_LAUNCH=pi] [VAR=value…] pi [contributed arguments] [--session &lt;file&gt; | -c | -r | --session-id &lt;id&gt;] [--model &lt;m&gt;]
     /// [--thinking &lt;level&gt;] [--tools +codemode] [-e &lt;extension&gt;] [--append-system-prompt &lt;text&gt;] [-- @image… prompt]</c>.
     /// The contributions follow <see cref="AgentLaunchComposition.Apply"/>: a custom command whose program is not named <c>pi</c> keeps its words.
     /// </summary>
@@ -75,7 +82,10 @@ public static partial class PiLaunch
         // A blocked contribution turns the line into one that says why; Pi's own words would only follow it as unused arguments.
         if (start != program && AgentLaunchComposition.Blocked(options.Contributions) is not null) return start;
         var parts = new List<string> { start };
+        // Pi refuses --session-id beside --session, -c or -r (docs/cli.md, Constraints), so a continued or picked session carries none.
         if (options.ResumeSession is { Length: > 0 } resume) parts.AddRange(["--session", ShellQuote(resume)]);
+        else if (options.Continue) parts.Add("-c");
+        else if (options.Pick) parts.Add("-r");
         else if (options.SessionId is { Length: > 0 } id) parts.AddRange(["--session-id", ShellQuote(id)]);
         if (options.Model is { Length: > 0 } model) parts.AddRange(["--model", ShellQuote(model)]);
         if (options.Thinking is { Length: > 0 } thinking) parts.AddRange(["--thinking", ShellQuote(thinking)]);
@@ -83,7 +93,8 @@ public static partial class PiLaunch
         if (options.McpExtension is { Length: > 0 } extension) parts.AddRange(["-e", ShellQuote(extension)]);
         if (options.SystemPrompt is { Length: > 0 } system) parts.AddRange(["--append-system-prompt", ShellQuote(system)]);
         // A resumed session continues where it stopped; an opening prompt belongs to a new one.
-        if (options.ResumeSession is not { Length: > 0 } && (options.Images.Count > 0 || options.InitialPrompt is { Length: > 0 }))
+        var resuming = options.ResumeSession is { Length: > 0 } || options.Continue || options.Pick;
+        if (!resuming && (options.Images.Count > 0 || options.InitialPrompt is { Length: > 0 }))
         {
             parts.Add("--");
             foreach (var image in options.Images) parts.Add(ShellQuote("@" + image));
