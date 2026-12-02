@@ -118,7 +118,7 @@ internal static class OmpExtensionsChecks
         Directory.CreateDirectory(root);
         Profiles(root);
         var home = Path.Combine(root, "home");
-        var workspace = Path.Combine(root, "workspace");
+        var workspace = Path.Combine(home, "workspace"); // under the fake home: omp stops there, so folders above the fixture never count
         Directory.CreateDirectory(Path.Combine(workspace, ".git"));
         Fixture(home, workspace);
         var fake = FakeOmp(Path.Combine(root, "fixture"), HostHang);
@@ -239,7 +239,12 @@ internal static class OmpExtensionsChecks
 
     private static void Profiles(string root)
     {
-        var home = Path.Combine(root, "profiles-home");
+        // The fake home sits in a folder that holds a real .omp, the way a runner's home can sit under a folder with one. omp stops
+        // at the home, so that folder must never count, and the repo lives below the home so the walk reaches the home first.
+        var above = Path.Combine(root, "above");
+        Directory.CreateDirectory(Path.Combine(above, ".omp", "plugins"));
+        var home = Path.Combine(above, "profiles-home");
+        Directory.CreateDirectory(home);
         Require(OmpExtensions.Profile(true, new Hashtable { ["OMP_PROFILE"] = "work" }) == "tereditor", "--profile tereditor wins over the environment");
         Require(OmpExtensions.Profile(false, new Hashtable()) == "", "no profile is the default profile");
         Require(OmpExtensions.Profile(false, new Hashtable { ["OMP_PROFILE"] = "work", ["PI_PROFILE"] = "old" }) == "work", "OMP_PROFILE is read first");
@@ -254,12 +259,18 @@ internal static class OmpExtensionsChecks
         Require(OmpExtensions.Paths(home, "", new Hashtable { ["XDG_DATA_HOME"] = xdg }).PluginsDirectory == Path.Combine(xdg, "omp", "plugins") &&
             OmpExtensions.Paths(home, "work", new Hashtable { ["XDG_DATA_HOME"] = xdg }).PluginsDirectory == Path.Combine(home, ".omp", "profiles", "work", "plugins"),
             "the default profile follows XDG; a named profile only once its own XDG folder exists");
-        var nested = Path.Combine(root, "repo", "sub");
-        Directory.CreateDirectory(Path.Combine(root, "repo", ".git"));
+        var repo = Path.Combine(home, "repo");
+        var nested = Path.Combine(repo, "sub");
+        Directory.CreateDirectory(Path.Combine(repo, ".git"));
         Directory.CreateDirectory(nested);
-        Require(OmpExtensions.ProjectPluginsDirectory(nested, home) == Path.Combine(root, "repo", ".omp", "plugins"), "the project plugins folder sits at the Git root");
+        Require(OmpExtensions.ProjectPluginsDirectory(nested, home) == Path.Combine(repo, ".omp", "plugins"), "the project plugins folder sits at the Git root");
         Directory.CreateDirectory(Path.Combine(nested, ".omp"));
         Require(OmpExtensions.ProjectPluginsDirectory(nested, home) == Path.Combine(nested, ".omp", "plugins"), "a nearer .omp folder wins");
+        // The home is the ceiling: the real .omp above it is never seen, even with no Git root in the way.
+        var loose = Path.Combine(home, "loose");
+        Directory.CreateDirectory(loose);
+        Require(OmpExtensions.ProjectPluginsDirectory(loose, home) is null, "a folder with no Git root under the home has no project plugins folder; the real .omp above the home is never read");
+        Require(OmpExtensions.ProjectPluginsDirectory(home, home) is null, "the home itself is not searched for a project folder");
     }
 
     internal static void RunUi(string root)
@@ -270,7 +281,7 @@ internal static class OmpExtensionsChecks
         Directory.CreateDirectory(home);
         var previousHome = Environment.GetEnvironmentVariable(OmpHost.HomeVariable);
         Environment.SetEnvironmentVariable(OmpHost.HomeVariable, home);
-        var workspace = Path.Combine(root, "workspace");
+        var workspace = Path.Combine(home, "workspace"); // under the fake home: omp stops there, so folders above the fixture never count
         Directory.CreateDirectory(Path.Combine(workspace, ".git"));
         var fake = FakeOmp(Path.Combine(root, "fixture"), 67);
         const string token = "omp-extensions-fixture";
