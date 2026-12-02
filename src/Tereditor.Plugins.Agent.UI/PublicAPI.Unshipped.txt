@@ -290,6 +290,42 @@ Tereditor.Plugins.Agent.UI.EditorContextTracker
 Tereditor.Plugins.Agent.UI.EditorContextTracker.EditorContextTracker(Tereditor.Plugins.Api.UI.IPluginUIContext! context) -> void
 Tereditor.Plugins.Agent.UI.EditorContextTracker.Read(string! workspaceId) -> Tereditor.Plugins.Agent.UI.EditorContextSnapshot?
 static Tereditor.Plugins.Agent.UI.EditorContextTracker.AppFocused() -> bool
+Tereditor.Plugins.Agent.UI.AgentCapabilities
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentCapabilityItem!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.AgentCapabilityItem() -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Chips.get -> System.Collections.Generic.IReadOnlyList<(string! Text, string! Name)>!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Chips.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Description.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Description.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Enabled.get -> bool
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Enabled.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Equals(Tereditor.Plugins.Agent.UI.AgentCapabilityItem? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Id.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Id.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Name.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Name.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.OpenPath.get -> System.Action<string!>?
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.OpenPath.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Path.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Path.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Remove.get -> (string! Label, System.Action! Run, bool Enabled)?
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Remove.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Scope.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Scope.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Toggle.get -> (string! Label, System.Action! Run, bool Enabled)?
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Toggle.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Version.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Version.init -> void
+Tereditor.Plugins.Agent.UI.AgentInstallForm
+Tereditor.Plugins.Agent.UI.AgentInstallForm.AddOption(Avalonia.Controls.Control! option) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallForm.AgentInstallForm(string! prefix, string! title, string! placeholder, string! accessibleName, string! hint) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallForm.CancelClicked -> System.Action?
+Tereditor.Plugins.Agent.UI.AgentInstallForm.InstallClicked -> System.Action?
+Tereditor.Plugins.Agent.UI.AgentInstallForm.SetState(bool changing, bool blocked) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallForm.ShowResult(string! text, bool ok) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallForm.Source.get -> string!
+Tereditor.Plugins.Agent.UI.AgentInstallForm.Source.set -> void
 Tereditor.Plugins.Agent.UI.AgentLaunchMenu
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
@@ -302,11 +338,23 @@ Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Id.get -> string!
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Id.init -> void
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Label.get -> string!
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Label.init -> void
+override Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentCapabilityItem.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ToString() -> string!
 override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Equals(object? obj) -> bool
 override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.GetHashCode() -> int
 override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Fill(Avalonia.Controls.Panel! host, System.Collections.Generic.IEnumerable<Tereditor.Plugins.Agent.UI.AgentCapabilityItem!>! items, string! prefix, string! empty) -> void
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Heading(string! title) -> Avalonia.Controls.TextBlock!
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Row(Tereditor.Plugins.Agent.UI.AgentCapabilityItem! item, string! prefix) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.AgentCapabilityItem.operator !=(Tereditor.Plugins.Agent.UI.AgentCapabilityItem? left, Tereditor.Plugins.Agent.UI.AgentCapabilityItem? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentCapabilityItem.operator ==(Tereditor.Plugins.Agent.UI.AgentCapabilityItem? left, Tereditor.Plugins.Agent.UI.AgentCapabilityItem? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.Attach(Avalonia.Controls.Button! button, string! menuName, string! startLabel, System.Func<System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentLaunchPreset!>!>! presets, System.Action<Tereditor.Plugins.Agent.UI.AgentLaunchPreset?>! start, bool? touch = null) -> Avalonia.Controls.ContextMenu!
 static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.Continue.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
 static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.Resume.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
 static Tereditor.Plugins.Agent.UI.AgentLaunchPreset.operator !=(Tereditor.Plugins.Agent.UI.AgentLaunchPreset? left, Tereditor.Plugins.Agent.UI.AgentLaunchPreset? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentLaunchPreset.operator ==(Tereditor.Plugins.Agent.UI.AgentLaunchPreset? left, Tereditor.Plugins.Agent.UI.AgentLaunchPreset? right) -> bool
+static Tereditor.Plugins.Agent.UI.Account.Version(string! version, bool managed) -> string!
+static Tereditor.Plugins.Agent.UI.Account.Missing(string! product, bool managed, bool installing, string! progress, string! error, string? detail) -> string!
+static Tereditor.Plugins.Agent.UI.Account.MissingNote(string! command, bool managed) -> string!
+const Tereditor.Plugins.Agent.UI.AgentCapabilities.RowClass = "agent-capability-row" -> string!

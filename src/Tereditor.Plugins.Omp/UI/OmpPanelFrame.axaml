@@ -40,19 +40,8 @@
           <TextBlock x:Name="OmpFilesNote" FontSize="12" Foreground="{x:Static kit:Ui.Hint}"
                      Text="omp loads these unless the disabledExtensions setting turns them off." />
         </StackPanel>
-        <StackPanel Spacing="6">
-          <TextBlock Text="ADD A PLUGIN" FontSize="10" Foreground="{x:Static kit:Ui.Hint}" />
-          <TextBox x:Name="OmpExtensionSource" FontSize="13" PlaceholderText="npm package, github:user/repo, git URL, name@marketplace or ./folder"
-                   AutomationProperties.Name="Plugin source" />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="OmpExtensionInstall" Content="Install…" AutomationProperties.Name="Install…" />
-            <Button x:Name="OmpExtensionCancel" Content="Cancel" IsVisible="False" AutomationProperties.Name="Cancel" />
-          </StackPanel>
-          <TextBlock x:Name="OmpExtensionHint" FontSize="12" Foreground="{x:Static kit:Ui.Hint}"
-                     Text="Installs with omp plugin install. A folder path is linked, relative to the workspace. Start a new omp session to load a change." />
-          <SelectableTextBlock x:Name="OmpExtensionResult" FontSize="12" TextWrapping="Wrap" FontFamily="{x:Static kit:Ui.CodeFont}"
-                               Foreground="{x:Static kit:Ui.Muted}" IsVisible="False" />
-        </StackPanel>
+        <!-- The shared add form (AgentInstallForm), built in OmpPanel.Extensions.cs. -->
+        <ContentControl x:Name="OmpExtensionAdd" HorizontalContentAlignment="Stretch" />
       </StackPanel>
     </ScrollViewer>
     <StackPanel x:Name="OmpAccountTab" Margin="8,4" Spacing="4" IsVisible="False">

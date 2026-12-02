@@ -13,9 +13,9 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Pi.UI;
 
 /// <summary>
-/// The Pi pane of a workspace, shaped like Claude Code's configuration pane: Context (what a new session loads), Settings (settings
-/// keys and packages), Capabilities (the open chat's commands) and Account (version, early-support badge and trust). It reads through the host and
-/// changes only packages, through `pi install` and `pi remove`.
+/// The Pi pane of a workspace, shaped like omp's: Context (what a new session loads), Settings (settings keys), Capabilities (packages, the open
+/// chat's commands and the form that adds a package) and Account (model provider, version and trust). It reads through the host and changes only
+/// packages, through `pi install` and `pi remove`, each after the shared confirmation (<see cref="AgentConfirm"/>).
 /// </summary>
 internal sealed class PiConfigPanel : AgentConfigPane
 {
@@ -28,11 +28,15 @@ internal sealed class PiConfigPanel : AgentConfigPane
     private Surface surface = Surface.Context;
     private PiConfigSnapshot? snapshot;
     private PiStatus? status;
-    private string error = "", result = "", packageSource = "";
-    private bool resultOk, packageLocal;
+    private string error = "";
+    private bool changing;
+    // Kept across renders: a chat's change redraws the tab while the user types or a change runs.
+    private readonly AgentInstallForm packageForm;
+    private readonly CheckBox packageLocal = new() { Name = "PiPackageLocal", Content = "Project settings" };
 
-    // Early support covers all of Pi, so the badge sits beside the title above every tab, as on omp's pane.
-    public PiConfigPanel(IPluginUIContext context, string workspaceId) : base(workspaceId, "Pi", "Pi", title: "Pi")
+    // Early support covers all of Pi, so the badge sits above every tab with its tip, as on omp's pane; the pane's agent picker names Pi.
+    public PiConfigPanel(IPluginUIContext context, string workspaceId)
+        : base(workspaceId, "Pi", "Pi", badgeTip: "Early support: chat, terminal, MCP, packages and context files work; deeper integration is still to come.")
     {
         this.context = context;
         Name = "PiConfigPanel";
@@ -44,6 +48,16 @@ internal sealed class PiConfigPanel : AgentConfigPane
         SetDock(notices, Dock.Top);
         Children.Add(notices);
         Children.Add(new ScrollViewer { Name = "PiConfigBody", Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        packageForm = new AgentInstallForm("PiPackage", "ADD A PACKAGE", "npm:@scope/package, git:github.com/user/repo or ./folder", "Package source",
+            "Installs with pi install. Without Project settings, the package goes to your user settings. Start a new Pi session to load a change.");
+        ToolTip.SetTip(packageLocal, "Adds -l: the package goes to the project's .pi/settings.json");
+        packageForm.AddOption(packageLocal);
+        packageForm.InstallClicked += () => _ = InstallAsync();
+        packageForm.CancelClicked += () => _ = Task.Run(async () =>
+        {
+            try { await context.RequestAsync(PiContract.CancelPackageChange, new PiNoParams()); }
+            catch (Exception failed) when (failed is not OperationCanceledException) { }
+        });
     }
 
     // A chat that opens, lists its commands or ends changes what the pane shows.
@@ -56,7 +70,8 @@ internal sealed class PiConfigPanel : AgentConfigPane
 
     protected override void Forget()
     {
-        snapshot = null; error = ""; result = "";
+        snapshot = null; error = "";
+        packageForm.ShowResult("", ok: true);
         Render();
     }
 
@@ -72,7 +87,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
             PiStatus? version = null;
             string failure = "";
             try { read = await context.RequestAsync(PiContract.Config, new PiConfigParams(id)); }
-            catch (Exception failed) when (failed is not OperationCanceledException) { failure = "Pi configuration could not be read: " + failed.Message; }
+            catch (Exception failed) when (failed is not OperationCanceledException) { failure = "Couldn't read Pi's configuration: " + failed.Message; }
             try { if (readVersion) version = await context.RequestAsync(PiContract.Status, new PiNoParams()); }
             catch (Exception failed) when (failed is not OperationCanceledException) { }
             Dispatcher.UIThread.Post(() =>
@@ -86,24 +101,67 @@ internal sealed class PiConfigPanel : AgentConfigPane
         });
     }
 
-    // Installs or removes a package, then reads the workspace again so the rows show the change.
-    private void ChangePackage(bool install, string source, bool local)
+    /// <summary>The command a package change runs, as the confirmation shows it.</summary>
+    public static string CommandLine(string verb, string source, bool local) => PiPackageSources.CommandLine(verb, source, local);
+
+    // Why changes cannot run from this host: a Pi inside the browser tab has no package manager to run.
+    private string Blocked() => status?.NoTerminal is { Length: > 0 } ? "Packages can be changed only from a Pi that runs on this computer." : "";
+
+    private string SettingsFile(PiConfigSnapshot current, bool local) =>
+        local ? System.IO.Path.Combine(current.Cwd, ".pi", "settings.json") : System.IO.Path.Combine(current.AgentDir, "settings.json");
+
+    // The source and the scope are read once, at the click: the confirmation names them and the host gets exactly those.
+    private async Task InstallAsync()
     {
+        if (changing || snapshot is not { } shown) return;
+        var source = packageForm.Source;
+        var local = packageLocal.IsChecked == true;
+        if (!PiPackageSources.Valid(source))
+        {
+            packageForm.ShowResult(source.Length == 0 ? "Type where the package comes from first."
+                : "Pi would read this as an option or cannot take it as one word. Type one source, such as npm:@scope/package, git:github.com/user/repo or a folder path, without blanks.", ok: false);
+            return;
+        }
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var confirmed = await AgentConfirm.ShowAsync(owner, "Install this Pi package?",
+            "Pi downloads the package, or reads the folder, and runs its code on this computer: npm or git installs it, then every new Pi session loads its extensions, skills and prompts. Install only packages you trust.",
+            [("Source", source), ("Runs", CommandLine("install", source, local)), ("Settings", SettingsFile(shown, local))],
+            "Install", "PiInstallDialog");
+        if (confirmed) Change(install: true, source, local, $"Installing {source}…");
+    }
+
+    private async Task RemoveAsync(PiConfigItem item)
+    {
+        if (changing || snapshot is not { } shown || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var local = item.Scope == PiScopes.Project;
+        var confirmed = await AgentConfirm.ShowAsync(owner, $"Remove {item.Name}?",
+            "Pi removes the package from the settings file. New Pi sessions no longer load it.",
+            [("Package", item.Name), ("Runs", CommandLine("remove", item.Name, local)), ("Settings", item.Path.Length > 0 ? item.Path : SettingsFile(shown, local))],
+            "Remove", "PiRemoveDialog");
+        if (confirmed) Change(install: false, item.Name, local, $"Removing {item.Name}…");
+    }
+
+    // Runs on the host, off the UI thread; the result applies only while the pane still shows the same workspace.
+    private void Change(bool install, string source, bool local, string progress)
+    {
+        if (changing) return;
+        changing = true;
+        packageForm.ShowResult(progress, ok: true);
+        Render();
         var id = WorkspaceId;
         _ = Task.Run(async () =>
         {
-            PiPackageResult? answer = null;
-            string failure = "";
+            PiPackageResult answer;
             try { answer = await context.RequestAsync(install ? PiContract.PackageInstall : PiContract.PackageRemove, new PiPackageParams(id, source, local)); }
-            catch (Exception failed) when (failed is not OperationCanceledException) { failure = failed.Message; }
+            catch (OperationCanceledException) { answer = new(false, "Canceled."); }
+            catch (Exception failed) { answer = new(false, "The host could not run the change: " + failed.Message); }
             Dispatcher.UIThread.Post(() =>
             {
                 // Not the read counter: a chat's change reads again while pi install runs.
-                if (id != WorkspaceId) return;
-                resultOk = answer?.Ok == true;
-                result = failure.Length > 0 ? failure
-                    : resultOk ? (install ? $"Installed {source}. Restart the chat to load it." : $"Removed {source}. Restart the chat to unload it.")
-                    : answer?.Output is { Length: > 0 } output ? output : "The change failed.";
+                changing = false;
+                if (id != WorkspaceId) { Render(); return; }
+                if (answer.Ok && install) packageForm.Source = "";
+                packageForm.ShowResult(answer.Ok ? answer.Output + "\nStart a new Pi session to load the change." : answer.Output, answer.Ok);
                 Load();
             });
         });
@@ -121,10 +179,10 @@ internal sealed class PiConfigPanel : AgentConfigPane
     {
         notices.Children.Clear();
         if (error.Length > 0) notices.Children.Add(Notice(error, Ui.Danger, "PiConfigError"));
-        if (result.Length > 0) notices.Children.Add(Notice(result, resultOk ? Ui.Muted : Ui.Danger, "PiConfigResult"));
+        packageForm.SetState(changing, Blocked().Length > 0);
         scopeBlock.IsVisible = surface == Surface.Context;
         body.Content = snapshot is null
-            ? Padded(Ui.Note(error.Length > 0 ? "Pi configuration could not be read." : "Reading configuration…", Ui.Muted, 13))
+            ? Padded(Ui.Note(error.Length > 0 ? "Couldn't read Pi's configuration." : "Reading Pi's configuration…", Ui.Muted, 13))
             : surface switch
             {
                 Surface.Context => ContextSurface(snapshot),
@@ -153,34 +211,10 @@ internal sealed class PiConfigPanel : AgentConfigPane
         return list;
     }
 
-    // Settings groups are 16 apart with 4 inside a group, as in Claude Code's Settings tab.
+    // Settings groups are 16 apart with 4 inside a group, as in Claude Code's Settings tab. Packages are on the Capabilities tab, as omp's plugins are.
     internal Control SettingsSurface(PiConfigSnapshot current)
     {
         var list = new StackPanel { Spacing = 16 };
-        var packages = Items(current, PiConfigKinds.Package).Select(PackageRow).ToList();
-        var block = new StackPanel { Name = "PiPackagesBlock", Spacing = 4 };
-        block.Children.Add(Section("PACKAGES", packages, "No packages are installed."));
-        var input = new TextBox { Name = "PiPackageSource", PlaceholderText = "npm:@scope/package or git:github.com/user/repo", Text = packageSource, MinWidth = 240 };
-        input.TextChanged += (_, _) => packageSource = input.Text ?? "";
-        var local = new CheckBox { Name = "PiPackageLocal", Content = "Project settings", IsChecked = packageLocal };
-        local.IsCheckedChanged += (_, _) => packageLocal = local.IsChecked == true;
-        var entry = new WrapPanel { ItemSpacing = 12, LineSpacing = 8 };
-        entry.Children.Add(input);
-        entry.Children.Add(local);
-        var install = ScopedSetting.RowAction("PiPackageInstall", "Install", () => ChangePackage(true, packageSource.Trim(), packageLocal));
-        install.HorizontalAlignment = HorizontalAlignment.Left;
-        var hint = Ui.Text("Installs with pi install. Without Project settings, the package goes to USER settings. Restart the chat after a change.", Ui.Hint, 12);
-        hint.Name = "PiPackageHint";
-        hint.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-        hint.TextTrimming = Avalonia.Media.TextTrimming.None;
-        var actions = new StackPanel { Spacing = 4 };
-        actions.Children.Add(install);
-        actions.Children.Add(hint);
-        var form = new StackPanel { Margin = new Thickness(8, 4), Spacing = 12 };
-        form.Children.Add(entry);
-        form.Children.Add(actions);
-        block.Children.Add(form);
-        list.Children.Add(block);
         var keys = current.Settings.Select(setting =>
         {
             var line = new DockPanel { Name = "PiConfigSetting", Tag = setting.Key, Margin = new Thickness(8, 4) };
@@ -192,47 +226,114 @@ internal sealed class PiConfigPanel : AgentConfigPane
             value.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
             ToolTip.SetTip(value, setting.Value);
             var column = new StackPanel();
-            var title = new WrapPanel();
+            var title = new WrapPanel { ItemSpacing = 6 };
             var name = Ui.Text(SettingWords.Title(setting.Key), Ui.TextBrush, 13);
             ToolTip.SetTip(name, setting.Key);
             title.Children.Add(name);
-            title.Children.Add(ScopedSetting.ScopeChip(PiScopes.Label(setting.Scope), "PiScopeChip"));
+            title.Children.Add(ScopedSetting.ScopeChip(setting.Scope, "PiScopeChip"));
             column.Children.Add(title);
             column.Children.Add(value);
             line.Children.Add(column);
             return (Control)line;
         }).ToList();
-        list.Children.Add(Section("SETTINGS", keys, "No settings are set."));
+        var section = Section("SETTINGS", keys, "No settings are set.");
+        // As on omp's Settings tab: where the rest is changed.
+        var elsewhere = Padded(Ui.Note("Change these with /settings in a Pi chat. tereditor's own Pi settings are in Settings, Pi.", Ui.Hint, 12));
+        elsewhere.Name = "PiSettingsElsewhere";
+        ((Panel)section).Children.Add(elsewhere);
+        list.Children.Add(section);
         return list;
     }
 
-    private Control CapabilitiesSurface(PiConfigSnapshot current)
+    // The same order and parts as omp's tab: the line naming where changes go, the packages, the open chat's commands, then the add form.
+    internal Control CapabilitiesSurface(PiConfigSnapshot current)
     {
-        if (!current.ChatOpen) return Padded(Ui.Note("Open a Pi chat in this workspace to list its commands.", Ui.Muted, 13));
-        var rows = current.Commands.OrderBy(command => command.Source, StringComparer.Ordinal).ThenBy(command => command.Name, StringComparer.Ordinal).Select(command =>
+        var list = new StackPanel { Name = "PiCapabilities", Margin = new Thickness(8, 4), Spacing = 8 };
+        var top = new StackPanel { Spacing = 2 };
+        var where = Ui.Note("Changes act on Pi's settings files, the ones tereditor starts Pi with.", Ui.Muted, 13);
+        where.Name = "PiPackagesWhere";
+        top.Children.Add(where);
+        var folder = Ui.Text("Agent folder: " + ScopedSetting.AbbreviateHomePath(current.AgentDir), Ui.Hint, 12);
+        folder.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        ToolTip.SetTip(folder, current.AgentDir);
+        top.Children.Add(folder);
+        list.Children.Add(top);
+        if (Blocked() is { Length: > 0 } blocked)
         {
-            var line = new DockPanel { Name = "PiCommand", Margin = new Thickness(8, 4) };
-            var column = new StackPanel();
-            var title = new WrapPanel();
+            var line = Ui.Note(blocked, Ui.Danger, 12);
+            line.Name = "PiPackagesBlocked";
+            list.Children.Add(line);
+        }
+        var packages = new StackPanel { Spacing = 2 };
+        packages.Children.Add(AgentCapabilities.Heading("PACKAGES"));
+        var rows = new StackPanel { Name = "PiPackageRows", Spacing = 2 };
+        AgentCapabilities.Fill(rows, Items(current, PiConfigKinds.Package).Select(Capability), "PiPackage", "No packages are installed.");
+        packages.Children.Add(rows);
+        list.Children.Add(packages);
+        var commands = new StackPanel { Spacing = 2 };
+        commands.Children.Add(AgentCapabilities.Heading("COMMANDS"));
+        if (!current.ChatOpen) commands.Children.Add(Ui.Note("Open a Pi chat in this workspace to list its commands.", Ui.Muted, 13));
+        else if (current.Commands.Count == 0) commands.Children.Add(Ui.Note("This Pi reports no commands.", Ui.Muted, 13));
+        foreach (var command in current.Commands.OrderBy(command => command.Source, StringComparer.Ordinal).ThenBy(command => command.Name, StringComparer.Ordinal))
+        {
+            var line = new StackPanel { Name = "PiCommand", Margin = new Thickness(0, 2) };
+            var title = new WrapPanel { ItemSpacing = 6 };
             title.Children.Add(Ui.Text("/" + command.Name, Ui.TextBrush, 13));
             if (command.Source.Length > 0) title.Children.Add(ScopedSetting.ScopeChip(command.Source, "PiSourceChip"));
-            column.Children.Add(title);
-            if (command.Description.Length > 0) column.Children.Add(Ui.Text(command.Description, Ui.Hint, 12));
-            line.Children.Add(column);
-            return (Control)line;
-        }).ToList();
-        return Section("COMMANDS", rows, "This Pi reports no commands.");
+            line.Children.Add(title);
+            if (command.Description.Length > 0) line.Children.Add(Ui.Note(command.Description, Ui.Hint, 12));
+            commands.Children.Add(line);
+        }
+        list.Children.Add(commands);
+        (packageForm.Parent as Panel)?.Children.Remove(packageForm);
+        list.Children.Add(packageForm);
+        return list;
     }
+
+    // A package of an untrusted project is listed but off: Pi does not load it until the project is trusted.
+    private AgentCapabilityItem Capability(PiConfigItem item) => new()
+    {
+        Id = item.Name,
+        Name = item.Name,
+        Scope = item.Scope,
+        Enabled = item.Loaded,
+        Path = item.Path,
+        OpenPath = path => OpenFile(context, path),
+        Description = item.Detail,
+        Remove = ("Remove…", () => _ = RemoveAsync(item), !changing && Blocked().Length == 0)
+    };
 
     // The chat header shows the model and thinking level, so this pane leaves them out.
     internal static Control AccountSurface(PiConfigSnapshot current, PiStatus? status)
     {
         var list = new StackPanel { Margin = new Thickness(8, 4), Spacing = 4 };
         if (current.Provider is { } provider) list.Children.Add(Account.Provider(provider, "Pi"));
-        var version = status?.Installed == true ? (status.Version is { Length: > 0 } found ? "Version " + found : "Version unknown") : status?.Detail ?? "Reading the version…";
-        var versionLine = Ui.Note(version, Ui.Hint, 12);
-        versionLine.Name = "PiVersion";
-        list.Children.Add(versionLine);
+        // The same version line and missing state as omp's Account tab.
+        var managed = status?.Source == PiSources.Managed;
+        var version = status is null ? "Reading the version…"
+            : status.Installed ? (status.Version is { Length: > 0 } found ? Account.Version(found, managed) : "Version unknown")
+            : null;
+        if (version is not null)
+        {
+            var versionLine = Ui.Note(version, Ui.Hint, 12);
+            versionLine.Name = "PiVersion";
+            list.Children.Add(versionLine);
+        }
+        else
+        {
+            var missing = new StackPanel { Name = "PiMissing", Spacing = 4 };
+            var text = Ui.Note(Account.Missing("Pi", managed, status!.Installing, status.Progress, status.Error, status.Detail), Ui.Danger, 13);
+            text.Name = "PiMissingText";
+            missing.Children.Add(text);
+            missing.Children.Add(Ui.Note(Account.MissingNote("pi", managed), Ui.Muted, 12));
+            if (!managed)
+            {
+                var link = Ui.WebLink("Install from GitHub", () => TopLevel.GetTopLevel(list)?.Launcher.LaunchUriAsync(new Uri(PiLaunch.InstallUrl)));
+                link.Name = "PiInstall";
+                missing.Children.Add(link);
+            }
+            list.Children.Add(missing);
+        }
         var trust = Ui.Note("Trust: " + current.Trust + " (set with /trust in Pi)", Ui.Hint, 12);
         trust.Name = "PiAccountTrust";
         list.Children.Add(trust);
@@ -261,7 +362,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
     {
         Label = item.Name,
         Path = item.Path,
-        Scope = PiScopes.Label(item.Scope),
+        Scope = item.Scope,
         Open = path => OpenFile(context, path),
         Icon = KindIcon(item.Kind),
         Dimmed = !item.Loaded,
@@ -270,22 +371,6 @@ internal sealed class PiConfigPanel : AgentConfigPane
         RowTag = item.Kind,
         Names = ContextNames
     });
-
-    private Control PackageRow(PiConfigItem item)
-    {
-        var line = new DockPanel { Name = "PiPackage", Tag = item.Scope, Margin = new Thickness(8, 4) };
-        var remove = ScopedSetting.RowAction("PiPackageRemove", "Remove", () => ChangePackage(false, item.Name, item.Scope == PiScopes.Project), danger: true);
-        DockPanel.SetDock(remove, Dock.Right);
-        line.Children.Add(remove);
-        var column = new StackPanel();
-        var title = new WrapPanel();
-        title.Children.Add(Ui.Text(item.Name, Ui.TextBrush, 13));
-        title.Children.Add(ScopedSetting.ScopeChip(PiScopes.Label(item.Scope), "PiScopeChip"));
-        column.Children.Add(title);
-        if (item.Detail.Length > 0) column.Children.Add(Ui.Text(item.Detail, Ui.Hint, 12));
-        line.Children.Add(column);
-        return line;
-    }
 
     private static Control Section(string title, IReadOnlyList<Control> rows, string empty)
     {

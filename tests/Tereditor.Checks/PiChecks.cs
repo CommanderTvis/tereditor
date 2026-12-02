@@ -33,23 +33,21 @@ internal static class PiChecks
         if (!condition) throw new InvalidOperationException("pi: " + message);
     }
 
-    // The Settings tab's packages block at a 260 px pane: the install hint is whole and wraps, and the block keeps the
-    // Settings spacing (16 between groups, 4 inside one) that Claude Code's Settings tab uses.
+    // The Capabilities tab's add form at a 260 px pane: the install hint is whole and wraps, and the tab keeps omp's spacing (8 between parts).
     internal static void PackagesLayout()
     {
-        const string hintText = "Installs with pi install. Without Project settings, the package goes to USER settings. Restart the chat after a change.";
+        const string hintText = "Installs with pi install. Without Project settings, the package goes to your user settings. Start a new Pi session to load a change.";
         var config = new PiConfigPanel(null!, "workspace");
         var snapshot = new PiConfigSnapshot("/work", "/agent", "trusted", "/agent/trust.json",
             [new PiConfigItem(PiConfigKinds.Package, PiScopes.User, "npm:@user/pkg", "/agent/settings.json", true, "")],
             [new PiConfigSetting("theme", PiScopes.User, "dark", true)], [], false);
-        var content = config.SettingsSurface(snapshot);
+        var content = config.CapabilitiesSurface(snapshot);
         var window = new Window { Width = 260, Height = 800, Content = new ScrollViewer { Content = content } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         var hint = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PiPackageHint");
-        var block = window.GetVisualDescendants().OfType<StackPanel>().Single(stack => stack.Name == "PiPackagesBlock");
-        var list = (StackPanel)block.Parent!;
+        var list = window.GetVisualDescendants().OfType<StackPanel>().Single(stack => stack.Name == "PiCapabilities");
         Require(hint.Text == hintText && hint.TextTrimming == TextTrimming.None && hint.TextWrapping == TextWrapping.Wrap,
             "The install hint keeps its whole text: no ellipsis, and it wraps.");
         Require(hint.Bounds.Width <= 260, "The install hint fits the 260 px pane.");
@@ -63,7 +61,10 @@ internal static class PiChecks
         var oneLine = wide.Bounds.Height;
         Require(hint.Bounds.Height > oneLine * 1.5, "At 260 px the install hint wraps to several lines.");
         probe.Close();
-        Require(list.Spacing == 16 && block.Spacing == 4, "Settings groups are 16 apart and sections 4 apart, as in Claude Code's Settings tab.");
+        Require(list.Spacing == 8, "The Capabilities parts are 8 apart, as on omp's tab.");
+        Require(window.GetVisualDescendants().OfType<Control>().Count(control => control.Name == "PiPackageRow") == 1 &&
+            !config.SettingsSurface(snapshot).GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "PiPackageRow" or "PiPackageSource"),
+            "Packages are listed and added on the Capabilities tab only, as omp's plugins are.");
         window.Close();
     }
 
@@ -508,11 +509,17 @@ internal static class PiChecks
         var texts = panel.GetVisualDescendants().OfType<TextBlock>().ToArray();
         Require(!texts.Any(text => (text.Text ?? "").StartsWith("Model", StringComparison.Ordinal) || (text.Text ?? "").StartsWith("Thinking", StringComparison.Ordinal)),
             "The Account tab has no model or thinking row; the chat header shows them.");
-        Require(texts.Single(text => text.Name == "PiVersion").Text == "Version 1.9.0", "The Account tab shows the Pi version.");
+        Require(texts.Single(text => text.Name == "PiVersion").Text == "v1.9.0", "The Account tab shows the Pi version as omp's does.");
+        var pinned = PiConfigPanel.AccountSurface(snapshot, new PiStatus(true, "managed") { Version = "1.7.0", Source = PiSources.Managed }).GetVisualDescendants().OfType<TextBlock>();
+        Require(pinned.Single(text => text.Name == "PiVersion").Text == "v1.7.0 (pinned, managed by tereditor)", "The pinned Pi's version says so, as omp's does.");
+        var absent = PiConfigPanel.AccountSurface(snapshot, new PiStatus(false, "pi") { Detail = "pi was not found." }).GetLogicalDescendants().OfType<Control>().ToArray();
+        Require(absent.OfType<TextBlock>().Single(text => text.Name == "PiMissingText").Text == "Pi is not installed. pi was not found." &&
+            absent.OfType<TextBlock>().Any(text => text.Text == "tereditor uses the pi on your PATH and does not install it.") && absent.Any(control => control.Name == "PiInstall"),
+            "A missing Pi reads as omp's missing state: the reason, where it comes from and the install link.");
         Require(!texts.Any(text => text.Text == "Early support"), "The Account tab no longer carries the early-support badge.");
         var pane = new PiConfigPanel(null!, "workspace");
         Require(pane.GetVisualDescendants().OfType<Border>().Count(border => border.Name == "PiEarlyBadge") == 1 && pane.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Early support"),
-            "The pane header shows the early-support badge beside the title, above every tab.");
+            "The pane header shows the early-support badge above every tab, as omp's does.");
         Require(texts.Single(text => text.Name == "PiAccountTrust").Text == "Trust: not decided (set with /trust in Pi)", "The Account tab shows the trust state and where to change it.");
     }
 
@@ -616,6 +623,46 @@ internal static class PiChecks
         Require(!failed.Ok && failed.Output.Contains("no such package", StringComparison.Ordinal), "A failed install reports pi's message and is not ok.");
         var blocked = await PiPackages.RunAsync(new PiSpawn(script, dir) { Blocked = "Blocked by the model source." }, PiPackages.Arguments("remove", "npm:@s/p", false), CancellationToken.None);
         Require(!blocked.Ok && blocked.Output == "Blocked by the model source.", "A blocked launch runs nothing and says why.");
+
+        // One change at a time through the agents' shared runner; Cancel and the time bound kill the process tree.
+        File.WriteAllText(script, """
+            #!/bin/sh
+            printf '%s\n' "$@" >> "$(dirname "$0")/calls.txt"
+            if [ "$2" = "hang-source" ]; then sleep 271; fi
+            echo "done $1 $2"
+            """);
+        var changes = new Tereditor.Plugins.Agent.Host.AgentChanges();
+        Task<PiPackageResult> Change(string source) => changes.RunAsync(cancel => PiPackages.RunAsync(new PiSpawn(script, dir), PiPackages.Arguments("install", source, false), cancel),
+            busy => new PiPackageResult(false, busy), canceled => new PiPackageResult(false, canceled), CancellationToken.None);
+        var hanging = Change("hang-source");
+        await Until(() => File.Exists(Path.Combine(dir, "calls.txt")) && File.ReadAllText(Path.Combine(dir, "calls.txt")).Contains("hang-source", StringComparison.Ordinal), "the hanging install started");
+        Require(changes.Busy && await Change("other") is { Ok: false, Output: "Another change is still running." }, "One package change runs at a time.");
+        Require(!File.ReadAllText(Path.Combine(dir, "calls.txt")).Contains("other", StringComparison.Ordinal), "A refused second change starts no Pi.");
+        changes.Cancel();
+        var canceled = await hanging;
+        Require(canceled is { Ok: false, Output: "Canceled." } && !changes.Busy, "Cancel stops a running install: " + canceled.Output);
+        Require(!SleepRuns("sleep 271"), "The canceled Pi's process tree is gone.");
+        var limit = PiPackages.Limit;
+        PiPackages.Limit = TimeSpan.FromSeconds(1);
+        try
+        {
+            var stopped = await Change("hang-source");
+            Require(!stopped.Ok && stopped.Output == "Pi ran past 1 second and was stopped.", "The time bound stops a hanging install: " + stopped.Output);
+        }
+        finally { PiPackages.Limit = limit; }
+        Require(!SleepRuns("sleep 271"), "The stopped Pi's process tree is gone.");
+    }
+
+    internal static bool SleepRuns(string line)
+    {
+        try
+        {
+            using var ps = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ps", ["-eo", "args"]) { RedirectStandardOutput = true })!;
+            var text = ps.StandardOutput.ReadToEnd();
+            ps.WaitForExit(5000);
+            return text.Split('\n').Any(row => row.Trim() == line);
+        }
+        catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
     // A Context row opens its file from its path link only.
@@ -737,10 +784,10 @@ internal static class PiChecks
 
             Wait(NoChat, "With no chat the Capabilities tab says to open one.");
             var hint = Hint()!;
-            var heading = panel.GetVisualDescendants().OfType<StackPanel>().Single(stack => stack.Name == "PiHeading");
+            var heading = Texts().Single(text => text.Text == "COMMANDS");
             var gap = hint.TranslatePoint(default, panel)!.Value.Y - heading.TranslatePoint(new Point(0, heading.Bounds.Height), panel)!.Value.Y;
             Require(hint.TextWrapping == TextWrapping.Wrap && hint.TextTrimming == TextTrimming.None && hint.Bounds.Height > 24, "The hint wraps instead of ending in an ellipsis.");
-            Require(gap is >= 0 and <= 16, $"The hint sits under the heading, not {gap} below it.");
+            Require(gap is >= 0 and <= 16, $"The hint sits under the COMMANDS heading, not {gap} below it.");
             var versions = Volatile.Read(ref versionReads);
 
             Call(ChatContract.Open, new ChatOpenParams(project, "chat-pane"));

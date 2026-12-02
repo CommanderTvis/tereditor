@@ -25,6 +25,24 @@ public static class Account
         return $"{provider} read this {age}, on {fetchedAt.ToLocalTime():G}.";
     }
 
+    /// <summary>The Account tab's version line for omp and Pi: "v1.2.3", with "(pinned, managed by tereditor)" for the copy tereditor downloads.</summary>
+    public static string Version(string version, bool managed) => "v" + version + (managed ? " (pinned, managed by tereditor)" : "");
+
+    /// <summary>
+    /// What the Account tab says while omp's or Pi's program is missing, red: the download's progress or error, that the pinned copy is not
+    /// downloaded, or that the command is not installed with the reason.
+    /// </summary>
+    public static string Missing(string product, bool managed, bool installing, string progress, string error, string? detail) =>
+        installing ? progress
+        : error.Length > 0 ? error
+        : managed ? $"{product} is not downloaded yet. Press Download in Settings, {product}."
+        : $"{product} is not installed. " + (detail ?? "");
+
+    /// <summary>The line under <see cref="Missing"/>: where the program comes from and that tereditor never installs a system copy.</summary>
+    public static string MissingNote(string command, bool managed) => managed
+        ? $"tereditor runs its own pinned copy of {command} on Bun and never touches your global packages."
+        : $"tereditor uses the {command} on your PATH and does not install it.";
+
     /// <summary>A window whose reset has already passed says so: the reading is old, not the window empty.</summary>
     public static string? ResetLabel(DateTimeOffset at)
     {

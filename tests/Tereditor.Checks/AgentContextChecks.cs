@@ -42,7 +42,7 @@ internal static class AgentContextChecks
     private const string Work = "/work/app";
     private const string Home = "/home/dev";
 
-    private sealed class Fixture
+    internal sealed class Fixture
     {
         internal List<string> Opened { get; } = [];
         internal List<string> Asked { get; } = [];

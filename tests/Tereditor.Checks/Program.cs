@@ -1678,6 +1678,14 @@ internal static class Program
             OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
             return;
         }
+        if (args.SequenceEqual(["--agent-consistency"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            PiPackageChecks.Run(Path.Combine(root, "pi-packages"));
+            AgentConsistencyChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--runtimes-ui"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2026,6 +2034,7 @@ internal static class Program
             Task.Run(() => OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions"))).GetAwaiter().GetResult();
             OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
         });
+        Gate.Case("agent-consistency", () => { PiPackageChecks.Run(Path.Combine(root, "pi-packages")); AgentConsistencyChecks.Run(); });
         Gate.Case("state-change-waits", () => StateWaitChecks.Run(root));
         Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");

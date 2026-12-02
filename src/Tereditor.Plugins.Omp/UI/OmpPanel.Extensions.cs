@@ -14,10 +14,8 @@ namespace Tereditor.Plugins.Omp.UI;
 internal sealed partial class OmpPanel
 {
     private TextBlock extensionsProfile = null!, extensionsFolder = null!, extensionsBlocked = null!;
-    private SelectableTextBlock extensionResult = null!;
     private StackPanel pluginRows = null!, fileRows = null!;
-    private TextBox extensionSource = null!;
-    private Button extensionInstall = null!, extensionCancel = null!;
+    private AgentInstallForm extensionForm = null!;
     private OmpExtensionsSnapshot? extensions;
     private string? extensionsKey;
     private bool changing;
@@ -36,14 +34,13 @@ internal sealed partial class OmpPanel
         extensionsProfile = frame.FindControl<TextBlock>("OmpExtensionsProfile")!;
         extensionsFolder = frame.FindControl<TextBlock>("OmpExtensionsFolder")!;
         extensionsBlocked = frame.FindControl<TextBlock>("OmpExtensionsBlocked")!;
-        extensionResult = frame.FindControl<SelectableTextBlock>("OmpExtensionResult")!;
         pluginRows = frame.FindControl<StackPanel>("OmpPluginRows")!;
         fileRows = frame.FindControl<StackPanel>("OmpFileRows")!;
-        extensionSource = frame.FindControl<TextBox>("OmpExtensionSource")!;
-        extensionInstall = frame.FindControl<Button>("OmpExtensionInstall")!;
-        extensionCancel = frame.FindControl<Button>("OmpExtensionCancel")!;
-        extensionInstall.Click += (_, _) => _ = InstallAsync();
-        extensionCancel.Click += (_, _) => _ = Task.Run(async () =>
+        extensionForm = new AgentInstallForm("OmpExtension", "ADD A PLUGIN", "npm package, github:user/repo, git URL, name@marketplace or ./folder", "Plugin source",
+            "Installs with omp plugin install. A folder path is linked, relative to the workspace. Start a new omp session to load a change.");
+        frame.FindControl<ContentControl>("OmpExtensionAdd")!.Content = extensionForm;
+        extensionForm.InstallClicked += () => _ = InstallAsync();
+        extensionForm.CancelClicked += () => _ = Task.Run(async () =>
         {
             try { await context.RequestAsync(OmpContract.CancelExtensionChange, new OmpNoParams()); }
             catch (Exception failed) when (failed is not OperationCanceledException) { }
@@ -56,7 +53,7 @@ internal sealed partial class OmpPanel
         extensionsKey = null;
         pluginRows.Children.Clear();
         fileRows.Children.Clear();
-        extensionResult.IsVisible = false;
+        extensionForm.ShowResult("", ok: true);
         extensionsProfile.Text = "Reading omp's extensions…";
         extensionsFolder.Text = null;
         UpdateExtensionButtons();
@@ -96,91 +93,48 @@ internal sealed partial class OmpPanel
         UpdateExtensionButtons();
     }
 
-    private void Rows(StackPanel host, IEnumerable<OmpExtensionItem> items, string empty)
-    {
-        host.Children.Clear();
-        foreach (var item in items) host.Children.Add(ExtensionRow(item));
-        if (host.Children.Count == 0)
-        {
-            var note = Ui.Note(empty, Ui.Muted, 13);
-            note.Name = "OmpExtensionsEmpty";
-            host.Children.Add(note);
-        }
-    }
+    private void Rows(StackPanel host, IEnumerable<OmpExtensionItem> items, string empty) =>
+        AgentCapabilities.Fill(host, items.Select(Capability), "OmpExtension", empty);
 
-    private Control ExtensionRow(OmpExtensionItem item)
+    private AgentCapabilityItem Capability(OmpExtensionItem item)
     {
-        var row = new DockPanel { Name = "OmpExtensionRow", Tag = item.Id, Margin = new Thickness(0, 2) };
-        var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 4, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
         var idle = !changing && extensions is { Blocked.Length: 0 };
-        if (item.CanToggle)
-        {
-            var toggle = ScopedSetting.RowAction("OmpExtensionToggle", item.Enabled ? "Disable" : "Enable",
-                () => Change(item.Enabled ? OmpExtensionActions.Disable : OmpExtensionActions.Enable, item.Id, item.Enabled ? $"Disabling {item.Name}…" : $"Enabling {item.Name}…"));
-            toggle.IsEnabled = idle;
-            actions.Children.Add(toggle);
-        }
-        if (item.CanRemove)
-        {
-            var file = item.Kind == OmpExtensionKinds.File;
-            var remove = ScopedSetting.RowAction("OmpExtensionRemove", file ? "Delete…" : "Uninstall…", () => _ = RemoveAsync(item), danger: true);
-            remove.IsEnabled = file ? !changing : idle;
-            actions.Children.Add(remove);
-        }
-        DockPanel.SetDock(actions, Dock.Right);
-        row.Children.Add(actions);
-        var column = new StackPanel { Spacing = 2 };
-        var title = new WrapPanel { ItemSpacing = 6 };
-        var name = Ui.Text(item.Name, item.Enabled ? Ui.TextBrush : Ui.Muted, 13);
-        name.Name = "OmpExtensionName";
-        title.Children.Add(name);
-        if (item.Version.Length > 0) title.Children.Add(Ui.Text(item.Version, Ui.Hint, 12));
-        title.Children.Add(ScopedSetting.ScopeChip(item.Scope, "OmpExtensionScope"));
-        if (!item.Enabled) title.Children.Add(ScopedSetting.ScopeChip("off", "OmpExtensionOff"));
-        if (item.Shadowed) title.Children.Add(ScopedSetting.ScopeChip("shadowed", "OmpExtensionShadowed"));
-        if (item.Linked) title.Children.Add(ScopedSetting.ScopeChip("link", "OmpExtensionLinked"));
-        column.Children.Add(title);
-        if (item.Kind == OmpExtensionKinds.File && (item.Path.EndsWith(".ts", StringComparison.Ordinal) || item.Path.EndsWith(".js", StringComparison.Ordinal)))
-            column.Children.Add(ScopedSetting.SourcePath(item.Path, path => OpenFile(context, path), "OmpExtensionPath"));
-        else
-        {
-            var path = Ui.Text(ScopedSetting.AbbreviateHomePath(item.Path), Ui.Hint, 12);
-            path.FontFamily = Ui.CodeFont;
-            path.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
-            path.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-            path.Name = "OmpExtensionPath";
-            ToolTip.SetTip(path, item.Path);
-            column.Children.Add(path);
-        }
+        var file = item.Kind == OmpExtensionKinds.File;
         var detail = item.Description;
         if (item.Kind == OmpExtensionKinds.Plugin && item.Scope == "project") detail = Join(detail, "Installed in the project; change it with omp in that project.");
-        if (item.Kind == OmpExtensionKinds.File && !item.CanRemove) detail = Join(detail, "A folder; remove it yourself if you no longer want it.");
-        if (detail.Length > 0) column.Children.Add(Ui.Note(detail, Ui.Hint, 12));
-        row.Children.Add(column);
-        return row;
+        if (file && !item.CanRemove) detail = Join(detail, "A folder; remove it yourself if you no longer want it.");
+        return new AgentCapabilityItem
+        {
+            Id = item.Id,
+            Name = item.Name,
+            Version = item.Version,
+            Scope = item.Scope,
+            Enabled = item.Enabled,
+            Chips = [.. item.Shadowed ? new[] { ("shadowed", "OmpExtensionShadowed") } : [], .. item.Linked ? new[] { ("link", "OmpExtensionLinked") } : []],
+            Path = item.Path,
+            // A script file opens in the editor; a folder or a package path is shown as text.
+            OpenPath = file && (item.Path.EndsWith(".ts", StringComparison.Ordinal) || item.Path.EndsWith(".js", StringComparison.Ordinal)) ? path => OpenFile(context, path) : null,
+            Description = detail,
+            Toggle = item.CanToggle
+                ? (item.Enabled ? "Disable" : "Enable", () => Change(item.Enabled ? OmpExtensionActions.Disable : OmpExtensionActions.Enable, item.Id, item.Enabled ? $"Disabling {item.Name}…" : $"Enabling {item.Name}…"), idle)
+                : null,
+            Remove = item.CanRemove ? (file ? "Delete…" : "Uninstall…", () => _ = RemoveAsync(item), file ? !changing : idle) : null
+        };
 
         static string Join(string first, string second) => first.Length > 0 ? first + " " + second : second;
     }
 
     private void UpdateExtensionButtons()
     {
-        var blocked = extensions is null || extensions.Blocked.Length > 0;
-        extensionInstall.IsEnabled = !changing && !blocked;
-        extensionCancel.IsVisible = changing;
-        extensionSource.IsEnabled = !changing;
+        extensionForm.SetState(changing, blocked: extensions is null || extensions.Blocked.Length > 0);
     }
 
-    private void ShowResult(string text, bool ok)
-    {
-        extensionResult.Text = text;
-        extensionResult.Foreground = ok ? Ui.Muted : Ui.Danger;
-        extensionResult.IsVisible = text.Length > 0;
-    }
+    private void ShowResult(string text, bool ok) => extensionForm.ShowResult(text, ok);
 
     private async Task InstallAsync()
     {
         if (changing || extensions is not { } shown) return;
-        var source = (extensionSource.Text ?? "").Trim();
+        var source = extensionForm.Source;
         if (!OmpExtensionSources.Valid(source))
         {
             ShowResult(source.Length == 0 ? "Type where the plugin comes from first."
@@ -234,7 +188,7 @@ internal sealed partial class OmpPanel
                 changing = false;
                 extensionsKey = null;
                 if (owner != WorkspaceId) { UpdateExtensionButtons(); return; }
-                if (result.Ok && action == OmpExtensionActions.Install) extensionSource.Text = "";
+                if (result.Ok && action == OmpExtensionActions.Install) extensionForm.Source = "";
                 ShowResult(result.Ok && action is OmpExtensionActions.Install or OmpExtensionActions.Uninstall
                     ? result.Output + "\nStart a new omp session to load the change." : result.Output, result.Ok);
                 if (result.Snapshot is { } snapshot) ShowExtensions(snapshot);
