@@ -102,7 +102,7 @@ public static class RuntimesPlugin
     public static readonly PluginManifest Manifest = new(Id, Name, "settings-3-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Environment,
-        Description = "Gives language servers and agents the Bun and uv they need to run packages, and a Temurin JDK 21 that runs the Java-based language servers. It uses your own install when there is one and downloads its own copy only when a plugin asks for it. Turning it off deletes everything it downloaded.",
+        Description = "Finds or downloads Bun, uv and a JDK for tools.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.Yes,
         UnavailableOn = [HostKind.PureWeb],

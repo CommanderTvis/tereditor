@@ -101,7 +101,7 @@ public static class ProcessesPlugin
     public static readonly PluginManifest Manifest = new(Id, "Processes", "node-tree", "0.1.0", PluginApi.Generation, ProcessesContract.WireVersion)
     {
         Category = PluginCategories.Agents,
-        Description = "Shows the language servers, agents and spawned agents tereditor runs, with CPU and memory, and stops the processes agents report as theirs.",
+        Description = "Shows CPU and memory of tereditor's processes.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.Processes.Host.dll",

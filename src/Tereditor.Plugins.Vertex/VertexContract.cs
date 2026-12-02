@@ -69,7 +69,7 @@ public static class VertexManifest
     {
         Category = PluginCategories.ModelProviders,
         DependsOn = [new(ProvidersManifest.Id, ProvidersContract.WireVersion)],
-        Description = "Adds Google Vertex AI to Model providers for Claude Code, with your own Google Cloud credentials.",
+        Description = "Adds Google Vertex AI as a provider for Claude Code.",
         Support = PluginSupportLevels.Early,
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,

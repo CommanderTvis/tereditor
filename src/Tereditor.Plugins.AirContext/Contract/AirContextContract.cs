@@ -46,7 +46,7 @@ public static class AirContextContract
         Category = PluginCategories.CodeIntelligence,
         // Runs Air Context's command line on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
-        Description = "Semantic code search through JetBrains Air Context; indexing is cloud processing that you enable per project.",
+        Description = "Cloud code search; you enable it per project.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.No,
         DependsOn = [new("code-intelligence", 1)],

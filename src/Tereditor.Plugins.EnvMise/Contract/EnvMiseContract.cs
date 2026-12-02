@@ -19,7 +19,7 @@ public static class EnvMiseContract
         Category = PluginCategories.Environment,
         // Runs mise on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
-        Description = "Gives every terminal and agent the tools and variables of the workspace's mise configuration, including a new worktree's.",
+        Description = "Gives terminals and agents your mise tools and variables.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         DependsOn = [new("env", 1)],

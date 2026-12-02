@@ -140,7 +140,7 @@ public static class AirGatewayContract
         // Runs Central's command line on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
         DependsOn = [new(ProvidersManifest.Id, ProvidersContract.WireVersion)],
-        Description = "Adds JetBrains (Air Gateway) to Model providers. An agent that chooses it (Claude Code, Codex or Pi) starts through JetBrains Air Gateway with the Central CLI, per launch.",
+        Description = "Adds JetBrains Air Gateway as a provider for agents.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.AirGateway.Host.dll",

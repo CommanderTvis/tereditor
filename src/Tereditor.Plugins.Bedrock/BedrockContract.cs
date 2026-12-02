@@ -68,7 +68,7 @@ public static class BedrockManifest
     {
         Category = PluginCategories.ModelProviders,
         DependsOn = [new(ProvidersManifest.Id, ProvidersContract.WireVersion)],
-        Description = "Adds Amazon Bedrock to Model providers for Claude Code, with your own AWS credentials.",
+        Description = "Adds Amazon Bedrock as a provider for Claude Code.",
         Support = PluginSupportLevels.Early,
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,

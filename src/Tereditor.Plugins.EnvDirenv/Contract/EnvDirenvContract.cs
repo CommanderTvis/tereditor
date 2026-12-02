@@ -19,7 +19,7 @@ public static class EnvDirenvContract
         Category = PluginCategories.Environment,
         // Runs direnv on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
-        Description = "Gives every terminal and agent the environment of the workspace's .envrc through direnv, including a new worktree's.",
+        Description = "Gives terminals and agents your .envrc environment.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         DependsOn = [new("env", 1)],

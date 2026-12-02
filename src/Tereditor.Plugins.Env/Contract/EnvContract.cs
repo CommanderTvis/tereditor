@@ -28,7 +28,7 @@ public static class EnvContract
     public static readonly PluginManifest Manifest = new(Id, "Environment", "stack-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Environment,
-        Description = "Orders and merges the workspace environment steps of the mise, direnv, Python, JavaScript and JVM plugins, and shows the environments applied to a workspace's terminals as chips under each terminal.",
+        Description = "Orders environment steps and shows them on terminals.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.Env.Host.dll",

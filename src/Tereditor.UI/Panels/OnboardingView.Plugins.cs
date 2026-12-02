@@ -234,7 +234,7 @@ internal sealed partial class OnboardingView
         if (entry.Support == PluginSupportLevels.Early) title.Children.Add(EarlyBadge());
         text.Children.Add(title);
         if (!compact && entry.Description is { Length: > 0 } description)
-            text.Children.Add(new TextBlock { Text = description, FontSize = 12, Classes = { "muted" }, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 });
+            text.Children.Add(new TextBlock { Text = description, FontSize = 12, Classes = { "muted" }, TextWrapping = TextWrapping.Wrap });
         if (ActsOnEnable.TryGetValue(entry.Id, out var note))
             text.Children.Add(new TextBlock { Name = "PluginNote_" + entry.Id, Text = note, FontSize = 12, Classes = { "hint" }, TextWrapping = TextWrapping.Wrap });
         Ui.Place(row, text, 0, 1);

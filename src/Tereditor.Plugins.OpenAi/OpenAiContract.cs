@@ -41,7 +41,7 @@ public static class OpenAiManifest
     {
         Category = PluginCategories.ModelProviders,
         DependsOn = [new(ProvidersManifest.Id, ProvidersContract.WireVersion)],
-        Description = "Adds OpenAI to Model providers: an API key for Codex, and a sign-in that runs Codex's own.",
+        Description = "Adds OpenAI as a provider for Codex.",
         Support = PluginSupportLevels.Early,
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,

@@ -58,6 +58,40 @@ internal static class OnboardingChecks
             DependsOn = dependsOn ?? []
         };
 
+    /// <summary>Plugins whose name already says what they do; their rows keep the manifest's own text, whatever its length.</summary>
+    private static readonly string[] SelfExplanatory = ["claude-code", "github", "discord", "tailscale", "codex", "pi", "omp"];
+
+    /// <summary>The builtin plugins as a roster, as the host lists them (all off).</summary>
+    private static PluginRosterEntry[] BuiltinRoster() =>
+    [
+        .. Tereditor.Host.Core.Plugins.BuiltinPlugins.All.Select(item => item.Manifest).Select(manifest =>
+            new PluginRosterEntry(manifest.Id, manifest.Label, manifest.Icon, manifest.Version, manifest.WireVersion, PluginOrigin.Builtin, PluginStatus.Disabled)
+            {
+                Description = manifest.Description,
+                Category = manifest.Category,
+                Support = manifest.Support,
+                DependsOn = [.. manifest.DependsOn.Select(dependency => dependency.Id)]
+            })
+    ];
+
+    /// <summary>
+    /// Step 3 shows each plugin's manifest description under its name. Every row outside the folded languages (which show none) is
+    /// either self-explanatory by name or has a short, non-empty description that no other row repeats.
+    /// </summary>
+    private static void DescriptionRows()
+    {
+        var rows = BuiltinRoster().Where(entry => !OnboardingView.IsLanguage(OnboardingView.CategoryOf(entry))).ToList();
+        Require(rows.Count > 20, "The builtin roster has the non-language plugins.");
+        foreach (var entry in rows)
+        {
+            var description = entry.Description ?? "";
+            if (SelfExplanatory.Contains(entry.Id)) continue;
+            Require(description.Length is > 0 and <= 60, $"{entry.Id}: the guide row needs a description of 1 to 60 characters, not {description.Length}.");
+        }
+        Require(rows.Where(entry => (entry.Description ?? "").Length > 0).GroupBy(entry => entry.Description).All(group => group.Count() == 1), "Two plugin rows share a description.");
+        Require(rows.All(entry => !string.IsNullOrWhiteSpace(entry.Description)), "A plugin row has an empty description.");
+    }
+
     private static PluginRosterEntry[] Roster() =>
     [
         Entry("claude-code", "Claude Code", PluginCategories.Agents),
@@ -86,6 +120,7 @@ internal static class OnboardingChecks
             Flow(Path.Combine(root, "flow"));
             Stored(Path.Combine(root, "stored"));
             Later(Path.Combine(root, "later"));
+            DescriptionRows();
             Renders(Path.Combine(root, "renders"));
         }
         finally
@@ -101,12 +136,12 @@ internal static class OnboardingChecks
         public void Dispose() { Window.Close(); Workbench.Dispose(); }
     }
 
-    private static Rig Open(string directory, ProfileStore? reuse = null, HostStateStore? store = null)
+    private static Rig Open(string directory, ProfileStore? reuse = null, HostStateStore? store = null, PluginRosterEntry[]? roster = null)
     {
         Directory.CreateDirectory(directory);
         var profile = reuse ?? new ProfileStore(Path.Combine(directory, "profile"));
         store ??= profile.OpenState();
-        var host = new FakePluginHost(new LocalStateAdapter(store), store.Current, Roster());
+        var host = new FakePluginHost(new LocalStateAdapter(store), store.Current, roster ?? Roster());
         var notifier = new RecordingNotifier();
         var workbench = new Workbench(profile, new SharedState(host, profile.Data.Preferences), E2eTerminals.Plain, false, () => new LocalProjectAdapter(new ProjectServices(directory, store)), host)
         { Notifier = notifier };
@@ -354,7 +389,7 @@ internal static class OnboardingChecks
     {
         foreach (var theme in new[] { "light", "dark" })
         {
-            using var rig = Open(Path.Combine(directory, theme));
+            using var rig = Open(Path.Combine(directory, theme), roster: BuiltinRoster());
             // The window applies the host's theme, so a render's theme is a host setting.
             _ = rig.Workbench.State.ChangeAsync(HostStateChange.Setting("theme-mode", "fixed"), HostStateChange.Setting("theme", theme));
             E2eWorkspace.Until(() => rig.Workbench.State.Current.Settings.Theme == theme && Ui.Theme.IsLight == (theme == "light"));

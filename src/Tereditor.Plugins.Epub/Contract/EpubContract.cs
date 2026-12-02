@@ -42,7 +42,7 @@ public static class EpubContract
     public static readonly PluginManifest Manifest = new(Id, "EPUB Reader", "book-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
-        Description = "Opens .epub books in a reader with a table of contents, scrolling and paginated modes, and search.",
+        Description = "Opens .epub books in a reader with search.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.Epub.Host.dll",

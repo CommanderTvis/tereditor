@@ -19,7 +19,7 @@ public static class EnvJvmContract
         Category = PluginCategories.Jvm,
         // Runs JDK tooling on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
-        Description = "Points JAVA_HOME and PATH at the JDK a workspace's .sdkmanrc or .java-version (jenv) chooses, in every terminal and agent.",
+        Description = "Sets JAVA_HOME to the JDK your project picks.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         DependsOn = [new("env", 1)],

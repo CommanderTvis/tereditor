@@ -31,7 +31,7 @@ public static class BlueprintContract
     public static readonly PluginManifest Manifest = new(Id, "Blueprint", "pencil-ruler-2", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
-        Description = "Authors interactive Blueprint specs and reacts to their edits.",
+        Description = "Turns a plan's decisions into editable controls.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.Yes,
         DependsOn = [new("spec-dialect", 1)],

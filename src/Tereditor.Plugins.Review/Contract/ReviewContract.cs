@@ -23,7 +23,7 @@ public static class ReviewPlugin
     public static readonly PluginManifest Manifest = new(Id, "Review", "discuss-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.VersionControl,
-        Description = "The Review tool window: a summary of the workspace's changes and the repo host's pull request review.",
+        Description = "Summarizes workspace changes and reviews pull requests.",
         EnabledByDefault = false,
         Headless = HeadlessSupport.No,
         Host = "Tereditor.Plugins.Review.Host.dll",

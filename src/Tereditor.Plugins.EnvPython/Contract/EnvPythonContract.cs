@@ -19,7 +19,7 @@ public static class EnvPythonContract
         Category = PluginCategories.Python,
         // Runs Python tooling on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
-        Description = "Activates the workspace's own .venv in every terminal and agent.",
+        Description = "Activates the workspace's .venv in terminals and agents.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         DependsOn = [new("env", 1)],
