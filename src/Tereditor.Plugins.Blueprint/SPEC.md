@@ -91,7 +91,7 @@ It also writes the Blueprint format specification (frontmatter, control syntax, 
 ## UI
 
 Two start actions open one dialog: a workspace action resolves its project, and a
-project action works from Project Home. Sources are An idea, This project and A
+project action works from Project Home and, for a folder that is not a Git repository, from the empty Default workspace (Blueprint needs no Git: starting it creates no repository, branch or worktree). Sources are An idea, This project and A
 document. Changing sources retains the idea text and selected document. Canceling
 the document picker preserves any previous selection. Remote document selection asks
 for a file on the host, with file-specific title, explanation and confirm action.
@@ -160,7 +160,7 @@ redirect, edits and confirms prose, toggles a checkbox, opens raw source and ver
 the companion's identity, then rewrites the file on disk as a terminal author would and
 waits for the mounted pane to show each rewrite through the host's watcher alone. Start-dialog coverage exercises remote document selection,
 source switching and cancellation, then Draft from Project Home into the Default
-workspace with launcher prompts, a recorded terminal author and a visible companion. It also
+workspace (`--blueprint-no-git` covers an empty folder, a folder with files and a repository without a commit) with launcher prompts, a recorded terminal author and a visible companion. It also
 refuses an outside document with the notification above, and a local check turns the real Claude
 Code plugin on and off with the dialog open to show its author chip appearing and leaving.
 Recovery coverage through the in-process host and a real WebSocket RPC host checks exact

@@ -202,7 +202,9 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   answer, later answers arrive after Markdown changes and refill the cards in place (also while they are not
   attached, so cards that come back are never left empty), and a host that cannot answer leaves the ordinary two cards. Upstream's card seeds an agent prompt; with AI excluded it
   opens the same Create workspace dialog, so specs are drafted on an isolated branch.
-- Active plugins' project-scoped actions (W10) follow the two actions on Project Home.
+- Active plugins' project-scoped actions (W10) follow the two actions on Project Home. In a folder known not to be a
+  repository, Work in project folder says only that files and terminals run in the folder (no "changes"), and
+  Create workspace stays hidden.
 - Welcome is the work-in-this-project surface once a project is shown; opening another project is the rail's
   `+`.
 
@@ -211,7 +213,12 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 When a center group has no document, the workbench shows a persistent receipt rather than a placeholder:
 `WORKSPACE READY`, the display name, `branch · from base`, and “Files, changes, and terminals are scoped to
 this workspace.”; for the Default workspace `DEFAULT WORKSPACE`, the project name, `on branch`, and a line
-saying work runs directly in the project folder. An Open file action reveals the Files tool. It is neither
+saying work runs directly in the project folder. The branch line is hidden while there is no branch name (a folder
+without Git, a repository with no named branch). Until the Git read lands, and for a folder known not to be a
+repository, the line reads “Files and terminals run directly in your project folder.” (no changes or worktrees),
+and the Default workspace also shows the active plugins' project-scoped actions (W10) as cards under Open file,
+so Blueprint's Draft a blueprint card starts work there as it does on Project Home; a repository keeps its own
+wording and no cards. An Open file action reveals the Files tool. It is neither
 one-time nor dismissible, so it also orients after the last tab closes. The branch line updates when the Git
 snapshot lands. Active plugins' workspace-scoped actions (W10) render beside Open file, which makes that row the
 workspace's start-actions row.

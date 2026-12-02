@@ -42,17 +42,46 @@ public sealed partial class WorkbenchWindow
     private string WorkspaceName(string path) => path == projectRoot || state.Current.Projects.Contains(path) ? "Default" :
         state.Current.WorkspaceLabels.GetValueOrDefault(path) ?? DirectoryName(path);
 
-    private string ReadyBranchText() => workspaceRoot == projectRoot ? "on " + branchLabel.Text :
+    // No branch, no line: a folder without Git, or a repository that has no named branch yet, has nothing to say here.
+    private string ReadyBranchText() => (branchLabel.Text ?? "").Length == 0 ? "" :
+        workspaceRoot == projectRoot ? "on " + branchLabel.Text :
         branchLabel.Text + (comparison.Length > 0 ? " · from " + comparison : "");
+
+    /// <summary>Whether the git read is done and found no repository here; until then the screen cannot say.</summary>
+    private bool KnownWithoutGit => !gitLoading && gitError is null && !git.IsRepository;
+
+    private TextBlock? readyNote;
+    private WrapPanel? readyActions;
+    private bool readyActionsWithoutGit;
+
+    private string ReadyNoteText() => workspaceRoot != projectRoot ? "Files, changes, and terminals are scoped to this workspace." :
+        !gitLoading && gitError is null && git.IsRepository ? "Files, changes, and worktrees run directly in your project folder."
+        : "Files and terminals run directly in your project folder.";
 
     /// <summary>"from main" is a word and a branch with nothing joining them; hovering says both things it means.</summary>
     private void UpdateReadyBranch()
     {
         if (readyBranch is null) return;
         readyBranch.Text = ReadyBranchText();
+        readyBranch.IsVisible = readyBranch.Text.Length > 0;
+        if (readyNote is not null) readyNote.Text = ReadyNoteText();
+        FillReadyActions();
         ToolTip.SetTip(readyBranch, workspaceRoot != projectRoot && comparison.Length > 0
             ? $"This workspace was cut from {comparison}, and its changes are measured against it."
             : null);
+    }
+
+    // A project without Git has no Project Home route the user would think to take, so the start actions plugins offer
+    // sit in its empty Default workspace too. They are not offered while the git read is out: it may find a repository.
+    private void FillReadyActions()
+    {
+        if (readyActions is null) return;
+        var show = workspaceRoot == projectRoot && KnownWithoutGit;
+        if (show && readyActionsWithoutGit && readyActions.Children.Count > 0) return;
+        readyActionsWithoutGit = show;
+        readyActions.Children.Clear();
+        if (show) AddProjectActions(readyActions);
+        readyActions.IsVisible = readyActions.Children.Count > 0;
     }
 
     private async Task StartAsync()
@@ -141,10 +170,12 @@ public sealed partial class WorkbenchWindow
 
     private WrapPanel? welcomeCards;
     private bool welcomeGitReady;
+    private bool welcomeGitKnown;
 
     private void FillWelcomeCards(WrapPanel buttons)
     {
         welcomeGitReady = !gitLoading && gitError is null && git.IsRepository;
+        welcomeGitKnown = !gitLoading && gitError is null;
         buttons.Children.Clear();
         if (!atHome)
         {
@@ -170,7 +201,7 @@ public sealed partial class WorkbenchWindow
             var create = new Panels.WelcomeCard("add", "Create workspace", $"An isolated worktree on its own branch ({Shortcut(Tereditor.Host.Abstractions.KeymapActions.NewWorkspace)}).", primary: hasSpecs)
             { Name = hasSpecs ? "WelcomeCta" : "WelcomeAction", IsVisible = welcomeGitReady };
             create.Click += (_, _) => _ = CreateWorkspaceDialogAsync();
-            var folder = new Panels.WelcomeCard("homeFill", "Work in project folder", "Changes and terminals run directly in your project folder — no isolation.",
+            var folder = new Panels.WelcomeCard("homeFill", "Work in project folder", KnownWithoutGit ? "Files and terminals run directly in your project folder." : "Changes and terminals run directly in your project folder — no isolation.",
                 primary: false)
             { Name = "WelcomeAction" };
             folder.Click += (_, _) => _ = OpenWorkspaceAsync(projectRoot, false);
@@ -210,7 +241,7 @@ public sealed partial class WorkbenchWindow
 
     private void UpdateProjectHomeActions()
     {
-        if (atHome && welcomeCards is { } cards && welcomeGitReady != (!gitLoading && gitError is null && git.IsRepository))
+        if (atHome && welcomeCards is { } cards && (welcomeGitReady != (!gitLoading && gitError is null && git.IsRepository) || welcomeGitKnown != (!gitLoading && gitError is null)))
             FillWelcomeCards(cards);
     }
 

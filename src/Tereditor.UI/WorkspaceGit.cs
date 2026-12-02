@@ -69,8 +69,8 @@ public sealed partial class WorkbenchWindow
             // A commit scope already read the catalogue to validate its commit; the other scopes leave it to the menu.
             if (commit is not null) scopeCommits = catalog;
             SetBranch(snapshot.IsRepository ? snapshot.Branch : "");
-            if (readyBranch is not null) readyBranch.Text = ReadyBranchText();
             gitLoading = false; gitError = null;
+            UpdateReadyBranch();
             RefreshGitPanels();
             startupMilestones?.Complete(request, "git");
             ReloadStaleGit(request);

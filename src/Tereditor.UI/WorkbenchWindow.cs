@@ -716,15 +716,18 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             empty.Children.Add(Ui.Text(isDefault ? projectLabel.Text ?? "" : WorkspaceName(workspaceRoot), Ui.TextBrush));
             readyBranch = Ui.Text("");
             readyBranch.Name = "WorkspaceReadyBranch";
-            UpdateReadyBranch();
             empty.Children.Add(readyBranch);
-            empty.Children.Add(Ui.Text(isDefault
-                ? "Files, changes, and worktrees run directly in your project folder."
-                : "Files, changes, and terminals are scoped to this workspace."));
+            readyNote = Ui.Text("");
+            readyNote.Name = "WorkspaceReadyNote";
+            empty.Children.Add(readyNote);
             foreach (var label in empty.Children.OfType<TextBlock>())
                 label.HorizontalAlignment = HorizontalAlignment.Center;
             var open = Ui.Button("Open file", () => RevealFiles(), "fileText"); open.HorizontalAlignment = HorizontalAlignment.Center;
             empty.Children.Add(open);
+            readyActions = new WrapPanel { Name = "WorkspaceReadyActions", Orientation = Orientation.Horizontal, ItemSpacing = 12, LineSpacing = 12, HorizontalAlignment = HorizontalAlignment.Center, IsVisible = false };
+            readyActionsWithoutGit = false;
+            empty.Children.Add(readyActions);
+            UpdateReadyBranch();
             if (isDefault && workbench.PlaygroundGuide)
                 empty.Children.Add(Panels.PlaygroundGuide.Create(CloneProject, () => ShowSettings(Tereditor.Plugins.Api.UI.UiPages.PluginSection("providers")), url => OpenLink(url)));
             return empty;
