@@ -226,6 +226,16 @@ tool replies. A failed MCP connection is dropped, so the next search or check st
 in; no restart. Output that is still unknown shows one redacted line of at most 200 characters ("did not return valid MCP JSON:
 ...", "exited with code N: ..."); the longer sanitized text goes to the workspace's Context logs.
 
+Sign in from the section. While the sign-in is missing or expired, a "Sign in" button shows under the account text (Settings › Code
+Intelligence) and in the workspace notice. It runs the CLI's own `login` on the host (`ContextRuntime.SignInAsync`): no shell, its
+input closed, bounded by `SignInTimeout` (2 minutes), stopped by Cancel; a CLI that is not there says "could not be found". The
+reply is the CLI's last output line, or its error, shown under the account text (`SignInOutput`); then the status is read again,
+so the expired text goes away by itself. The host operation is `signin` (an account operation, like `check`). Nothing runs at
+startup or without the click. The terminal "Sign in…" button is unchanged. While the account section is visible and the sign-in is
+still missing or expired, the status is read every `SignInPollInterval` (5 seconds) for at most 60 attempts, off the UI thread, so a
+sign-in made in a terminal clears the text by itself; a hidden section does not poll. Checks: `--context` (success, failure, timeout,
+cancel and not found, with a fake `jbcontext`) and `--context-ui` (the buttons, Cancel, and the text clearing within a second).
+
 Native 0.9.16.1161 help/config/MCP startup were inspected in a sandbox denying
 network and writes outside task scratch after confirming the user's existing artifact
 receipt and publisher checksum. The signed-out MCP startup requires login. No real
