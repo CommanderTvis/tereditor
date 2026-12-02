@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace Tereditor.Plugins.Agent.Host;
 
 /// <summary>One run of an agent's own command for a change the user confirmed (omp's <c>plugin install</c>, Pi's <c>install</c>).</summary>
-public sealed record AgentCommandStart(string Executable, IReadOnlyList<string> Arguments, string WorkingDirectory)
+internal sealed record AgentCommandStart(string Executable, IReadOnlyList<string> Arguments, string WorkingDirectory)
 {
     /// <summary>The tool's name in the messages: "omp ran past 5 minutes and was stopped."</summary>
     public string Tool { get; init; } = "The agent";
@@ -21,7 +21,7 @@ public sealed record AgentCommandStart(string Executable, IReadOnlyList<string> 
 /// The changes an agent's pane starts on the host, shared by omp and Pi: one at a time, canceled on request, each command run with no shell
 /// (the target is one argument), stdin closed, color off, a time bound that kills the whole process tree, and only the last lines of output kept.
 /// </summary>
-public sealed partial class AgentChanges
+internal sealed partial class AgentChanges
 {
     /// <summary>What a second change answers while one runs.</summary>
     public const string BusyMessage = "Another change is still running.";
