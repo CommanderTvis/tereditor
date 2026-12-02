@@ -126,6 +126,9 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
   You can still install them.
 - Switch on "Start this agent when the New ACP chat button is clicked" in an agent's pane to make it the default. A click on the ACP button in the workspace's tab strip starts it at once. Right-click the button to list
   every agent, with the default marked, and start any of them. With no default the click asks (or starts the only agent).
+- In the Agent pane, each ACP agent has its own chip with its name and icon, next to Claude Code, Pi and omp. Its tabs show that agent's details
+  and link to Settings › ACP. The plus button after the chips opens Settings › ACP to add an agent. A focused ACP chat selects its agent's chip.
+  An agent with "Offer this agent in the New ACP chat button and the Agent pane" switched off has no chip.
 - Start a chat with the ACP button in the workspace's tab strip. It runs in the workspace folder; it can read and write
   files and run commands there, and every permission it asks for is shown to you.
 - Each agent handles its own sign-in, and tereditor never asks for credentials. An agent's pane lists "Signs in with": the sources it can use, in the order
