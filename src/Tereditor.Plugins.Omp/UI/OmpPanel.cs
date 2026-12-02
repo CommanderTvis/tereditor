@@ -93,7 +93,8 @@ internal sealed partial class OmpPanel : AgentConfigPane
         var owner = WorkspaceId;
         Notes(context.Settings<OmpSettings>());
         provider.Content = Account.Provider(AgentLaunchComposition.ProviderName(context.AgentLaunchContributions(OmpManifest.Id)) ?? "omp's own provider (built in)", "Omp");
-        _ = Load();
+        // The reads run off the UI thread: the embedded host would otherwise start them on the caller's thread.
+        _ = Task.Run(Load);
         LoadExtensions(current, owner);
 
         async Task Load()
@@ -107,15 +108,13 @@ internal sealed partial class OmpPanel : AgentConfigPane
                     installed = status.Installed;
                     Notes(context.Settings<OmpSettings>());
                     var managed = status.Source == OmpSources.Managed;
-                    version.Text = status.Installed ? "v" + status.Version + (managed ? " (pinned, managed by tereditor)" : "") : null;
+                    version.Text = status.Installed ? Account.Version(status.Version ?? "", managed) : null;
                     missing.IsVisible = !status.Installed;
+                    // A managed omp that cannot run (no Bun) says why instead of offering the download.
                     missingText.Text = status.Installed ? null
-                        : status is { Installing: true } ? status.Progress
-                        : status is { Error.Length: > 0 } ? status.Error
-                        : managed && status.Usable ? "omp is not downloaded yet. Press Download in Settings, omp."
-                        : managed ? status.Detail
-                        : "omp is not installed. " + status.Detail;
-                    missingNote.Text = managed ? "tereditor runs its own pinned copy of omp on Bun and never touches your global packages." : "tereditor uses the omp on your PATH and does not install it.";
+                        : managed && !status.Usable && !status.Installing && status.Error.Length == 0 ? status.Detail
+                        : Account.Missing("omp", managed, status.Installing, status.Progress, status.Error, status.Detail);
+                    missingNote.Text = Account.MissingNote("omp", managed);
                     install.IsVisible = !managed;
                 });
             }
@@ -161,7 +160,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         signInResult.Text = "Copying your omp sign-in…";
         signInResult.IsVisible = true;
         OmpSignInResult result;
-        try { result = await context.RequestAsync(OmpContract.ImportSignIn, new OmpNoParams()); }
+        try { result = await Task.Run(async () => await context.RequestAsync(OmpContract.ImportSignIn, new OmpNoParams())); }
         catch (Exception) { result = new(false, "The host could not run the import."); }
         Dispatcher.UIThread.Post(() =>
         {
@@ -261,7 +260,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         var owner = WorkspaceId;
         try
         {
-            var snapshot = await context.RequestAsync(OmpContract.CreateContextFile, new OmpCreateParams(owner, target));
+            var snapshot = await Task.Run(async () => await context.RequestAsync(OmpContract.CreateContextFile, new OmpCreateParams(owner, target)));
             Dispatcher.UIThread.Post(() => { if (owner == WorkspaceId) ShowContext(snapshot); });
         }
         catch (Exception) { context.Notify(PluginNotificationKind.Error, "Couldn't create the omp context file"); }

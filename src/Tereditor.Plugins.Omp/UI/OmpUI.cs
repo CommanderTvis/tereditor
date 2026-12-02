@@ -56,7 +56,8 @@ public sealed class OmpUI : PluginUIModule
         {
             try
             {
-                var read = await context.RequestAsync(OmpContract.Status, new OmpNoParams());
+                // Off the UI thread: the embedded host would run the status read on the caller's thread until its first real await.
+                var read = await Task.Run(async () => await context.RequestAsync(OmpContract.Status, new OmpNoParams()));
                 Apply(read);
                 return read;
             }
