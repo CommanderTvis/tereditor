@@ -494,3 +494,9 @@ Every row of the Project menu uses one icon column (the project's initial tile, 
 and the current project is a bold, highlighted radio row; the `pick` class drops Fluent's shared mark column ([UI spec](src/Tereditor.UI/SPEC.md), Location bar).
 `MenuIconAudit` now fails any menu with a mark column beside an icon column; none other found. Checked on Linux x64: Release build, `--shell`
 (new project-menu case, light and dark renders), format. Not verified: macOS, Android, CI.
+
+## 2026-12-01 — Chat footer: the strip behind the chips has no color
+
+The chat footer's chip row was filled with the terminal canvas color, a dark rectangle on the chat page; it now has no fill, so the chips sit on the page
+([chat](src/Tereditor.Plugins.Chat/SPEC.md)). Terminal accessory strips are the terminal's canvas on purpose and unchanged. `--chat-chips` has a
+pixel check for both; it failed before the fix. Checked: build, `--chat-chips`, full suite, browser build (see the report). Not checked: macOS and Metal.
