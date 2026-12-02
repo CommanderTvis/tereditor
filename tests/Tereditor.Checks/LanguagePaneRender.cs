@@ -26,7 +26,7 @@ internal static class LanguagePaneRender
                 var state = new HostStateStore(statePath);
                 using var shared = new SharedState(new LocalStateAdapter(state), new(), state.Current);
                 shared.Start();
-                if (scenario == "off") shared.ChangeAsync(HostStateChange.Setting("lsp-enabled", "false")).GetAwaiter().GetResult();
+                if (scenario == "off") StateWrites.Wait(() => shared.ChangeAsync(HostStateChange.Setting("lsp-enabled", "false")));
                 Tereditor.Plugins.UI.Kit.Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
                 var pane = new Tereditor.UI.Panels.LanguagePanel(new LocalProjectAdapter(new ProjectServices(root, state)), root, _ => Task.CompletedTask, shared, openPlugins: () => { });
                 var previous = SynchronizationContext.Current; SynchronizationContext.SetSynchronizationContext(null);

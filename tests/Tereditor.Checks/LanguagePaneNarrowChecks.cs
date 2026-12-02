@@ -138,7 +138,7 @@ internal static class LanguagePaneNarrowChecks
         var state = new HostStateStore(statePath);
         using var shared = new SharedState(new LocalStateAdapter(state), new(), state.Current);
         shared.Start();
-        shared.ChangeAsync(HostStateChange.Setting("lsp-enabled", "false")).GetAwaiter().GetResult();
+        StateWrites.Wait(() => shared.ChangeAsync(HostStateChange.Setting("lsp-enabled", "false")));
         var pane = new Tereditor.UI.Panels.LanguagePanel(new LocalProjectAdapter(new ProjectServices(root, state)), root, _ => Task.CompletedTask, shared, openPlugins: () => { });
         var previous = SynchronizationContext.Current; SynchronizationContext.SetSynchronizationContext(null);
         var window = new Window { Width = 320, Height = 600, Content = pane };
