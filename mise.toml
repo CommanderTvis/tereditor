@@ -219,6 +219,10 @@ run = "dotnet run --file scripts/tasks/native.cs --"
 description = "Like native, for looking into the running app's memory: publishes into artifacts/instrumented-native with symbols kept (dSYM on macOS) and EventPipe linked in, so dotnet-counters and dotnet-trace can attach (--malloc-stack-logging starts it with MallocStackLogging=1; --no-run, --print as for native); not queued, uses several GB"
 run = "dotnet run --file scripts/tasks/native.cs -- --instrumented"
 
+[tasks.memory-footprint]
+description = "Run the instrumented build (instrumented-native --no-run) with chosen TEREDITOR_MEMORY_* switches, take footprint, vmmap and the memory counters after a settle time (--settle, default 7 min) and print one table of every recorded run (--label, --table, --clear, --print); macOS"
+run = "dotnet run --file scripts/tasks/memory-footprint.cs --"
+
 [tasks.host]
 description = "Run only the remote host and print its connection QR code (TEREDITOR_CONNECT_HOST)"
 run = "dotnet run --file scripts/tasks/host.cs --"

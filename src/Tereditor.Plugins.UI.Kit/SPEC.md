@@ -97,7 +97,13 @@ selector reaches only its own template's bars. The editor frame's bars, which si
 the frame's hover as intent. High contrast themes keep a 2px resting hairline in the hint color. Clipped
 directions of every viewer fade through pointer-transparent 16px edge curtains, an opacity mask on the
 content presenter so the fade reveals whichever surface lies beneath without a per-surface color; when
-both axes are clipped only the vertical curtains show. Terminals keep Ghostty's own scrollbar.
+both axes are clipped only the vertical curtains show. Terminals keep Ghostty's own scrollbar. The mask is
+a Skia layer the size of the whole viewport, so the memory switch `TEREDITOR_MEMORY_CURTAIN_OVERLAYS=1`
+(off by default, scripts/README.md) draws the curtains instead as two gradient strips in the background's
+color, in a pointer-transparent control inserted right above the presenter and below the scroll bars of the
+template panel (a `Grid` or plain `Panel`); it applies only where the first painted background at or above the
+presenter is one opaque solid color, keeps the mask elsewhere, and takes the new color after a theme change.
+`--memory-switches` checks that both draw the same pixels over a solid background.
 
 ## Boundary
 

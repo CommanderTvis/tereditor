@@ -173,6 +173,8 @@ malloc_history <pid> -callTree -allBySize
 
 Limits: `dotnet-dump` does not work on NativeAOT, because there is no CoreCLR dump support to read. There is no per-type live-object histogram: for types, use the allocation sampling from `dotnet-trace`. The instrumented build is its own publish with its own output folder.
 
+The memory switches (`TEREDITOR_MEMORY_*`) and `scripts/mise run memory-footprint`, which runs this build with chosen switches and prints one footprint table per run, are described in `scripts/README.md`, "Memory switches".
+
 ## Memory
 
 A build target that runs a file-based script from a project directory must use `dotnet run --file <script>`. `dotnet run <script>` in a directory with a `.csproj` passes the script to the project as an argument, so it builds and runs that project, whose build runs the same target again: a chain of nested `dotnet` processes that grows until memory is gone. The Browser project's asset staging, bundle compression and preserved-assembly check use `--file` for this reason.
