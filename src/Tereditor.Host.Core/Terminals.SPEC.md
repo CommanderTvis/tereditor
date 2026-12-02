@@ -184,8 +184,8 @@ including draining output while closing the pseudoconsole.
   session id from, so a tab nobody attached this run still maps to its session.
 - Tokens are per session id and stable: `Token(TerminalRef)` mints or returns one, also for a tab with no
   shell yet, and `ForToken` and `McpOwner` resolve it. Closing the session forgets it.
-- No plugin hook, host setting, folder check or process spawn runs under the service's lock; the lock guards in-memory
-  state, and a recording is written after it is released. An attach that starts a shell first reserves its
+- No plugin hook, host setting, folder check, process spawn, process-table read or file write runs under the service's lock;
+  the lock guards in-memory state. The catalog is read there through its last published snapshot, never its save lock. A recording is written after it is released. An attach that starts a shell first reserves its
   session id; further attaches for it wait for that start and join its shell, or start one if it failed, while other
   sessions are unaffected. Closing the session meanwhile (or its workspace or project) refuses the start: no shell is
   spawned and the attaches waiting for it fail. A close that arrives while the spawn itself runs lets the spawn end, then
@@ -418,7 +418,9 @@ What the guard cannot do, honestly.
   the session out in the same step that decides it, so a tab restored then starts a new shell instead of joining one
   about to end. That tab's new shell waits until the expiry has reported the session
   closed (the plugin runtime then forgets its agent record and title), so a restore is either complete (inside the
-  window: same shell, record and title) or a fresh tab; the report never lands on the new shell. `threading-races` case
+  window: same shell, record and title) or a fresh tab; the report never lands on the new shell. Every end of a session
+  works this way (a plain close, a shell exit, a workspace or project close), and a start also waits for the old shell to
+  stop, up to its kill grace. A missing folder fails an attach before any hook runs. `threading-races` case
   `undo-expiry-forgets-restored-tab`.
   With close-on-exit wired (`keepAfterExit`), a shell that exits while its tab waits for undo ends at once,
   whatever the setting or the abnormal rule, so undo never returns a finished program; a tab closed by its

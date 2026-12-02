@@ -47,13 +47,20 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     // Sessions whose shell is being prepared and has not started; further attaches wait for it.
     private readonly Dictionary<string, Starting> starting = [];
 
-    // Sessions an undo expiry took and has not finished reporting closed; a start for the same tab waits, so the report never lands on its shell.
-    private readonly Dictionary<string, TaskCompletionSource> ending = [];
+    // Sessions a close took and has not finished reporting closed; a start for the same tab waits, so the report never lands on its shell.
+    private readonly Dictionary<string, Ending> ending = [];
+
+    // Counts the closes of one session id that have taken it and not reported it yet; the id is free once all have.
+    private sealed class Ending
+    {
+        public int Count { get; set; }
+        public TaskCompletionSource Done { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
     private int endWaiters;
     // Offers being published for a started shell. A close that takes the session waits for its offer, then reports once: the offer is forgotten with it.
     private readonly Dictionary<string, TaskCompletionSource> offering = [];
 
-    /// <summary>Attaches parked behind an expiry that is still ending their session; a check reads it to know the restore reached the wait.</summary>
+    /// <summary>Attaches parked behind a close that is still ending their session; a check reads it to know the restore reached the wait.</summary>
     internal int EndWaiters => Volatile.Read(ref endWaiters);
 
     private sealed class Starting(string directory)
@@ -206,27 +213,43 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         try { await Task.Delay(after, expiry.Token); }
         catch (OperationCanceledException) { return; }
         Taken taken;
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
             if (!closing.TryGetValue(session, out var current) || current != expiry) return;
             closing.Remove(session);
+            // The catalog is read without its lock, which a save holds: a restore still saving reads as not yet reserved, and the
+            // tab it restores then starts a new shell after this close is reported.
             if (catalog.Sessions().Contains(session)) return;
             // Taken in the step that decided it: a restore either came first and kept the shell, or starts a new one that waits
             // until this close is reported, so the report never forgets the title and agent record of the restored tab.
             taken = Take(session);
-            ending[session] = done;
+            Mark(session);
         }
         try
         {
             if (ExpiryDecided is { } decided) await decided();
             await FinishAsync(session, taken);
         }
-        finally
-        {
-            lock (gate) if (ending.GetValueOrDefault(session) == done) ending.Remove(session);
-            done.TrySetResult();
-        }
+        finally { Unmark(session); }
+    }
+
+    // Under the lock, in the step that takes the session.
+    private void Mark(string session)
+    {
+        if (!ending.TryGetValue(session, out var known)) ending[session] = known = new();
+        known.Count++;
+    }
+
+    private void Unmark(string session)
+    {
+        Ending? finished = null;
+        lock (gate)
+            if (ending.TryGetValue(session, out var known) && --known.Count == 0)
+            {
+                ending.Remove(session);
+                finished = known;
+            }
+        finished?.Done.TrySetResult();
     }
 
     public async ValueTask<TerminalCatalog> CloseTabAsync(string workspaceRoot, string key, CancellationToken cancellationToken = default)
@@ -297,16 +320,19 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         long started;
         try
         {
-            // A plugin resolves the shell's environment here, awaited, so the contributor only reads it.
-            if (preparing is not null && EnvironmentPreparer is { } preparer) await preparer(preparing, cancellationToken);
+            // Checked first, outside the lock: a missing folder fails before any hook runs for it.
+            if (!FolderExists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
+            // A close that took this session and has not reported it yet: the shell starts after the report.
             Task? expired;
-            lock (gate) expired = ending.GetValueOrDefault(request.SessionId)?.Task;
+            lock (gate) expired = ending.GetValueOrDefault(request.SessionId)?.Done.Task;
             if (expired is not null)
             {
                 Interlocked.Increment(ref endWaiters);
                 try { await expired.WaitAsync(cancellationToken); }
                 finally { Interlocked.Decrement(ref endWaiters); }
             }
+            // A plugin resolves the shell's environment here, awaited, so the contributor only reads it.
+            if (preparing is not null && EnvironmentPreparer is { } preparer) await preparer(preparing, cancellationToken);
             // Plugins' hooks and the host's settings are read outside the lock: a slow one delays this shell alone.
             started = Stopwatch.GetTimestamp();
             var contributed = terminal is not null ? EnvironmentContributor?.Invoke(terminal) : null;
@@ -461,7 +487,10 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     {
         cancellationToken.ThrowIfCancellationRequested();
         // At a prompt (OSC 133 A or B after the last D) nothing runs, as Ghostty skips its close confirmation there.
-        lock (gate) return ValueTask.FromResult(sessions.TryGetValue(sessionId, out var terminal) && terminal.Process.IsBusy &&
+        // The process table is read outside the lock (on Windows the probe lists every process).
+        HostedTerminal? terminal;
+        lock (gate) terminal = sessions.GetValueOrDefault(sessionId);
+        return ValueTask.FromResult(terminal is not null && terminal.Process.IsBusy &&
             terminal.Shell is not { Marked: true, Phase: TerminalShellPhase.Prompt or TerminalShellPhase.Input });
     }
 
@@ -510,8 +539,13 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     private async ValueTask EndAsync(string sessionId)
     {
         Taken taken;
-        lock (gate) taken = Take(sessionId);
-        await FinishAsync(sessionId, taken);
+        lock (gate)
+        {
+            taken = Take(sessionId);
+            Mark(sessionId);
+        }
+        try { await FinishAsync(sessionId, taken); }
+        finally { Unmark(sessionId); }
     }
 
     // Called under the lock: the session leaves the service, so no later attach finds it. FinishAsync ends what it was.

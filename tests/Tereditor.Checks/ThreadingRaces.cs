@@ -523,7 +523,26 @@ internal static partial class ThreadingRaces
                 throw new Proven($"a tab restored as its undo window passed was reported closed after its new shell ran ({string.Join(", ", reported)}): the runtime dropped the agent record and title of a live tab. Record and title kept: {Remembered()}.");
             Require(restored.Created, "A tab restored after the expiry decided starts a new shell.");
             if (Remembered()) throw new InvalidOperationException("The expired session's record and title are forgotten before the new shell.");
-            return "a tab restored as its undo window passed is fresh: its old record was forgotten before its new shell started";
+
+            // The same through a close that ends the shell at once (a plain close, and the exit of a shell whose tab waits for undo).
+            Remember();
+            parked.Reset();
+            released.Reset();
+            reported.Clear();
+            restoring = null;
+            var closingNow = Task.Run(() => terminals.CloseAsync(session).AsTask());
+            Require(parked.Wait(Bound), "The close is about to be reported.");
+            await terminals.ReserveAsync(directory, tab);
+            restoring = terminals.AttachAsync(new(session, directory, "fourth") { TabKey = tab.Key }).AsTask();
+            Require(Reached(() => terminals.EndWaiters > 0 || terminals.List().Any(process => process.Terminal == terminal && process.Pid is not null)),
+                "The restore reaches its wait or its shell.");
+            released.Set();
+            await closingNow.WaitAsync(Bound);
+            await using var afterClose = await restoring.WaitAsync(Bound);
+            if (reported is not [false])
+                throw new Proven($"a tab restored while its plain close was being reported was reported closed after its new shell ran ({string.Join(", ", reported)}). Record and title kept: {Remembered()}.");
+            Require(afterClose.Created && !Remembered(), "The tab restored after a plain close is fresh, with its old record and title forgotten.");
+            return "a tab restored as its undo window passed, or while a plain close was reported, is fresh: its old record was forgotten before its new shell started";
         }
         finally { released.Set(); await terminals.DisposeAsync(); }
     }

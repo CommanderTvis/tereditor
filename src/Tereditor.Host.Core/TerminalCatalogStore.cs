@@ -52,11 +52,12 @@ public sealed class TerminalCatalogStore
         current = Snapshot(0);
     }
 
-    /// <summary>Every session a catalogued tab names.</summary>
-    public HashSet<string> Sessions()
-    {
-        lock (gate) return workspaces.SelectMany(entry => entry.Value.Select(tab => TerminalTab.SessionFor(entry.Key, tab.Key))).ToHashSet();
-    }
+    /// <summary>
+    /// Every session a catalogued tab names, as of the last published change. Read without the lock a save holds, so a caller that holds
+    /// its own lock never waits on the catalog file.
+    /// </summary>
+    public HashSet<string> Sessions() =>
+        Volatile.Read(ref current).Workspaces.SelectMany(entry => entry.Value.Select(tab => TerminalTab.SessionFor(entry.Key, tab.Key))).ToHashSet();
 
     public TerminalCatalog OpenWorkspace(string workspaceRoot, IReadOnlyList<TerminalTab> tabs)
     {
