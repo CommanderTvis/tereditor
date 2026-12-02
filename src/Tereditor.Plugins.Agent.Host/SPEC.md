@@ -9,8 +9,8 @@ tags: [plugins, host]
 
 # Agent host
 
-Host code that agent plugins share lives in `Tereditor.Plugins.Agent.Host`: Pi and omp share the download, version probe
-and file writes; Codex and omp share the process poll. The host projects of these three plugins reference this module; none
+Host code that agent plugins share lives in `Tereditor.Plugins.Agent.Host`: Pi and omp share the download, version probe,
+file writes and the runner of the pane's changes; Codex and omp share the process poll. The host projects of these three plugins reference this module; none
 depends on another plugin. It is a library, not a plugin: it has no contract, settings or stored state of its own.
 
 ## Boundary
@@ -18,6 +18,12 @@ depends on another plugin. It is a library, not a plugin: it has no contract, se
 Depends on the base and host entries of the plugin API only. No Avalonia, no app or `Tereditor.Host.*` project, no agent contract.
 Every type is internal and opened to the three host halves and the checks.
 
+- `AgentChanges` runs the changes an agent pane starts on the host (omp's `plugin install|uninstall|enable|disable`, Pi's `install|remove`):
+  one at a time (a second answers "Another change is still running."), canceled on request ("Canceled."), each command started with no shell
+  and its target as one argument, stdin closed, `NO_COLOR=1` and `FORCE_COLOR=0`, the plugin's variables added, and a time bound; the bound and
+  Cancel kill the whole process tree. Only the last 12 output lines are kept, without color codes. The argument rule itself
+  (`AgentArgument.Valid`: not empty, bounded, no surrounding blanks or control characters, no leading dash) is in the plugin API, so the UI
+  halves refuse a bad source before any dialog.
 - `ManagedBunPackage` is a pinned agent that tereditor downloads: one npm package at one exact version with its
   `dist.integrity`, installed with `bun install --ignore-scripts --no-progress --registry=https://registry.npmjs.org/` in a
   temporary folder next to `<root>/<version>`. The copy counts as installed only when Bun's lock file named the pinned integrity.

@@ -27,9 +27,22 @@ the module owns no session, account or terminal state.
   and, when given, its documents.
   It also has the terminal-ownership test (`Runs`) and the workspace strip's start button (`StartButton`).
 - `EarlySupportBadge` is the compact tag of both panes and both settings pages.
-- `AgentConfirm.ShowAsync` is the confirmation an agent pane shows before it installs, uninstalls or deletes something (omp's
-  Capabilities tab): a title, a plain explanation, the exact facts (source, command, profile, path) in code type, then Cancel and the
+- `AgentConfirm.ShowAsync` is the confirmation an agent pane shows before it installs, uninstalls or deletes something (omp's and Pi's
+  Capabilities tabs): a title, a plain explanation, the exact facts (source, command, profile, path) in code type, then Cancel and the
   action. Cancel has the focus; Escape, Cancel and closing answer no.
+- `AgentCapabilities` and `AgentInstallForm` are the Capabilities tab parts omp and Pi share: the small-capitals heading, one row per thing the
+  agent would load (name, version, the scope chip, OFF when it does not load, further chips, the path as a link for a file the editor opens or as
+  trimmed text, a line of detail, and the row's actions on the right: a toggle and a removal whose label ends with an ellipsis, since it asks
+  first), the empty note, and the add form (heading, source box, tool options such as Pi's Project settings, Install…, Cancel while a change runs,
+  the hint, the last result in code type, red for a failure). Control names come from the tool's prefix (`OmpExtension…`, `PiPackage…`); every row
+  carries `AgentCapabilities.RowClass`. The owner checks the source, asks with `AgentConfirm` and runs the change; the form only draws.
+- `AgentLaunchMenu` is the right-click menu of an agent's start button: shared presets (`Continue`: "Continue the last session",
+  `Resume`: "Resume a session", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
+  screen a tap that opens the menu with a plain start first (as Codex's button). Pi uses it; omp's launcher menu is planned on it. Claude Code
+  and Codex keep their own menus, which add models, forks and permissions.
+- `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "v1.2.3", with "(pinned, managed by
+  tereditor)" for the copy tereditor downloads; while the program is missing, the download's progress or error, that the pinned copy is not
+  downloaded, or that the command is not installed with its reason, then where the program comes from.
 - `PresentationChoice` is the Presentation setting of an agent that starts in a terminal tab or in the chat view (Claude Code, Pi): two
   `OptionCards`, Terminal ("Run the agent in a terminal tab.") then Chat with the plugin's own description, card ids `Terminal` and `Chat`.
   It raises the user's pick and saves nothing; `Show` never raises. Where the host has no terminal for the agent (`NoTerminal` with a reason),
@@ -106,6 +119,33 @@ re-checks the tab and notifies the refusal ("Clear the prompt first: it holds a 
 types speculatively. The pre-existing terminal-driving pickers it once served are retired (see the Claude Code and Codex specs). `TerminalFacts.ActionFactChip` builds a read-only fact chip whose click
 runs a caller action, with no menu and no chevron. `TerminalFacts.OpenerChip` is the one owner of the model and effort chips of every agent terminal (Claude Code, Codex): the label is what the agent last reported, the tooltip says so ("Click to open <agent>'s <command> picker", or that the agent is working), the chip is disabled while it works, its accessible name is "Open <model|effort> picker", and the click only runs the plugin's guarded opener.
 
+## Pi and omp: differences that stay
+
+Pi and omp share the pane base, the badge, the Context list, the Capabilities rows and add form, the confirmation, the Account words, the settings
+page with its source and download section, and (Pi now, omp planned) the start menu. Labels, order, spacing and wording match. What differs comes
+from the tools:
+
+| Part | omp | Pi | Why |
+| --- | --- | --- | --- |
+| Context tab | token estimates, imports nested, offers to create AGENTS.md or RULES.md | no totals; extensions, skills, prompt templates and MCP servers listed; trust line | omp's reader follows imports and counts bytes / 4; Pi's files have no imports, and trust is Pi's own gate |
+| Settings tab | code intelligence and profile notes | the keys of Pi's settings files | omp has no settings file tereditor reads; Pi has two |
+| Capabilities: list | plugins (Enable/Disable, Uninstall…), extension files (Delete…) | packages (Remove…), the open chat's commands | omp's `plugin enable/disable` exist; Pi turns resources on and off only in its interactive `pi config`; only Pi has an RPC chat that lists commands |
+| Capabilities: add | profile line, a folder is linked, inner blanks, 500 characters | Project settings (`-l`), no blanks, 300 characters | omp acts on a profile; Pi writes the source into a settings file |
+| Account | Use my omp sign-in (profile import) | trust state | only omp runs a separate tereditor profile; only Pi has project trust |
+| Badge tip | basic support | early support | the support levels the project states |
+| Settings page | approval mode, advisor, MCP profile, own code intelligence | presentation, thinking level, codemode | each tool's flags |
+| Default source | Managed, pinned | System command | as each plugin shipped; the cards are in the same order |
+| Starts | terminal only | chat (default) or terminal | Pi has an RPC mode |
+| Start menu in a chat | (none) | Continue only | a chat resumes from its Past conversations list; Pi's `-r` selector needs a terminal |
+| Terminal session | own folder per launch (`--session-dir`), revived with `-c` | `--session-id` in Pi's store, revived with it | Pi takes a session id; omp does not |
+| tereditor tools | the tereditor profile's `mcp.json` | a per-run `-e` extension | omp's profile owns its MCP file; Pi has none tereditor may write |
+| IDE selection | an extension adds it to each prompt, with a tab switch | not yet | see below |
+
+IDE selection for Pi: Pi 1.7.0 has the same `before_agent_start` hook, which may return a message (`docs/extensions.md`), so omp's extension
+fits with `event.messageType === "user"` in place of omp's `event.reason` and without omp's `ctx.agent.kind`. It would take moving omp's
+loopback route, token, per-terminal switch and chip (`OmpIde`, `OmpIdeUI`) into Agent.Host and Agent.UI, a Pi terminal variable, the file on
+Pi's `-e` list, and checks for both. That is not small, so it is not built.
+
 Generic scoped settings and value composers remain in the general UI kit.
 Provider protocols, configuration, launch behavior and state remain plugin-owned.
 The public surface is recorded in `PublicAPI.Unshipped.txt` and checked by
@@ -115,7 +155,9 @@ The public surface is recorded in `PublicAPI.Unshipped.txt` and checked by
 
 Moving the components preserves control names, callbacks, formatting, theme brushes
 and compiled layouts. Release compilation checks both consumers and the public
-surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--pi` checks the shared parts through Pi's pane and settings
+surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--agent-consistency` checks that Pi's and omp's Capabilities
+tabs use `AgentCapabilities` and `AgentInstallForm`, both Account tabs `Account.Version`, Pi's start button `AgentLaunchMenu`, Pi's package
+confirmation end to end, and renders each tab of both panes side by side. `--pi` checks the shared parts through Pi's pane and settings
 page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's. The gate case `agent-effort-pickers` (also in `--pi`) builds the Claude Code,
 Codex and Pi settings pages over fake hosts and checks that each level is one `EffortPicker` with the agent's own levels, the same
 label, box size and order, a keyboard pick saved once and broadcasts saving nothing; with `TEREDITOR_CHECKS_KEEP=1` it also

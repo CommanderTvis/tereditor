@@ -61,8 +61,14 @@ with the Presentation cards Claude Code's page uses (`PresentationChoice` in [Ag
   for Create workspace and Project Home and falls back to the line), the start button on the workspace strip, the workspace and project menus that
   start a launcher, and a resume (`LauncherCommandOptions.ResumeSessionId`). In chat mode they open a chat as before. The launcher's line
   (`TerminalCommand`) is the terminal line in both modes, for a start that has no chat (an edited command, Blueprint).
+- Start menu: the start button's right-click menu is the shared `AgentLaunchMenu` (Agent.UI; a tap opens it on a touch screen, with a plain
+  start first). In terminal mode it offers Continue the last session (`pi -c`) and Resume a session (`pi -r`, Pi's own selector); neither
+  line carries `--session-id`, which Pi refuses beside `-c` or `-r` (`docs/cli.md`, Constraints), nor an opening prompt. In chat mode it offers
+  Continue only: the chat resumes the newest session the host lists (`ChatContract.Sessions`), or starts a new one with a notice when there is
+  none; a chat picks other sessions from its own Past conversations list, so Resume is left out there. A tab started with `-c` or `-r` names no
+  session on its command line, so its revive starts a new session. omp's launcher menu (another change) is meant to use the same presets.
 - Line (`PiLaunch.Line`, shared by the UI and the host's revive): `[TEREDITOR_UI_LAUNCH=pi] [VAR=value…] pi [contributed arguments]
-  [--session <file> | --session-id <id>] [--model <m>] [--thinking <level>] [--tools +codemode] [-e <extension>] [--append-system-prompt <text>]
+  [--session <file> | -c | -r | --session-id <id>] [--model <m>] [--thinking <level>] [--tools +codemode] [-e <extension>] [--append-system-prompt <text>]
   [-- @image… prompt]`, from Pi's `docs/cli.md` (1.7.0). A new start gets its own `--session-id` (Pi 0.76.0 or later; Pi prints a one-line warning
   that it creates the session); a resume opens the session file with `--session` and sends no opening prompt. Model, thinking and Codemode come
   from the settings, the launcher's model wins over the setting, and the system prompt is the launcher's (Create workspace, Blueprint).
@@ -113,7 +119,9 @@ Pi's plain mark (`assets/pi.svg`, the pi.dev press-kit badge) follows the text c
 Pi's content in the Agent pane (`AgentPaneRegistration` `pi`; the pane draws the chips and the four tabs) follows Claude Code's configuration pane (`src/Tereditor.Plugins.ClaudeCode/UI/ClaudeConfigPanel.cs`): the same kit,
 scope chips and hints, with the tabs Context, Settings, Capabilities and Account. `PiConfigPanel` only reads through the host (`PiContract.Config`,
 `PiConfigReader`), and it changes one thing: packages, with `pi install` and `pi remove` (`PiPackages`), started the way a chat starts Pi (the chosen
-Pi, the managed copy on Bun, or a Model source's wrapper), in the workspace directory, with stdin closed.
+Pi, the managed copy on Bun, or a Model source's wrapper), in the workspace directory, with stdin closed, through the runner omp's plugin changes
+use (`AgentChanges` in Agent.Host): one argument and no shell, `NO_COLOR`, one change at a time (a second answers "Another change is still
+running."), five minutes at most, and `PiContract.CancelPackageChange`; the bound and Cancel kill the whole process tree.
 
 - Context: the context file of each directory, the agent directory first, then the working directory's ancestors from the top down. A
   directory has one: the first of AGENTS.override.md, AGENTS.md, AGENTS.MD, CLAUDE.md, CLAUDE.MD that exists. Extensions (`extensions/`), skills
@@ -124,16 +132,28 @@ Pi, the managed copy on Bun, or a Model source's wrapper), in the workspace dire
   file, with the same row for extensions, skills, prompt templates and MCP servers under their own headings. Pi offers no file to create.
 - Trust: the closest decision in `trust.json` of the agent directory for the working directory or a parent. It is shown only; the pane points to
   `/trust` and never writes `trust.json`.
-- Settings: the keys of both settings.json files, read-only, and the packages of both, each with Remove. Install takes a source, and Project
-  settings adds `-l`. After a change the pane says to restart the chat; it never sends `/reload`.
-- Capabilities: the commands the workspace's open Pi chat reports (`get_commands`), with where each comes from. Without an open chat it says so. With several open chats it shows the one that lists the most commands.
+- Settings: the keys of both settings.json files, read-only, then a line that points to `/settings` in a Pi chat and to Settings, Pi.
+- Capabilities, laid out as omp's tab with the shared parts (`AgentCapabilities` rows and `AgentInstallForm`, Agent.UI): the line naming where
+  changes go and the agent folder, PACKAGES (both settings files; a project package of an untrusted project is OFF, since Pi does not load it),
+  COMMANDS (what the workspace's open Pi chat reports with `get_commands`, with where each comes from; without an open chat it says so; with
+  several it shows the one that lists the most), then ADD A PACKAGE: the source box, Project settings (adds `-l`), Install… and, while a change
+  runs, Cancel, the hint and the last result in code type (red for a failure).
+- Package changes ask first with the shared `AgentConfirm` dialog, Cancel focused: Install… names the source, the command (`pi install <source>
+  [-l]`, `PiPackageSources.CommandLine`), the settings file it lands in, and that Pi downloads the package and runs its code on this computer;
+  Remove… names the package, the command and the file. The source and the scope are read once, at the click, and exactly those go to the host.
+  A source that is empty, longer than 300 characters, has a blank or a control character, or starts with a dash (`PiPackageSources.Valid`, the
+  shared `AgentArgument.Valid`) is refused in the pane before any dialog and again on the host. The host removes only a package a settings file of
+  the workspace lists now, in the scope asked. A browser tab's Pi has no package changes (the tab says so and Install… is off). After a change the
+  result says to start a new Pi session; the pane never sends `/reload`. omp's tab takes blanks inside a source (a folder path) and 500
+  characters; Pi takes no blanks, so a source stays one word in Pi's settings file.
 - Live: while the pane is on screen it follows the host's `configChanged` event (`PiContract.ConfigChange`, the workspace id), which the host sends when a chat starts to be open, lists other commands or ends (closed, exited or failed), and not on other header pushes. The pane then reads the configuration again for every tab; it asks for the version (`pi --version`) only when it has none. A workspace switch drops the old workspace's rows at once. The read never downloads anything.
 - Notes (loading, empty, hints) sit at the top, wrap and are never cut off (`Ui.Note`).
 - Model list: the chat's model picker lists what Pi's `get_available_models` returns (Pi's own catalog, in its order, oldest first). The picker leads with one model per family, so only the newest model of each provider and family keeps its family name (`PiChatSession.LeadingByFamily`); the rest are in "More models".
+- Settings › Pi lists Managed, pinned before System command, and names the command box Launch command, as Settings › omp does.
 - Settings › Pi › Model (--model) is a text box with a suggestion list like Claude Code's default model: Pi's documented forms (a pattern, `pattern:thinking`, `provider/id`) plus the models the open Pi chats listed through `get_available_models` (`PiStatus.Models`); any text is accepted. Settings › Pi › Thinking level is the shared agent level drop-down (Agent.UI `EffortPicker`): Default (Pi's own setting) and the levels Pi's docs list (`off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`; `PiSources.ThinkingLevels`), with the selected level's description under the box; a saved value outside the list gets an item of its own. Pi source is two `OptionCards` (System command, Managed, pinned).
-- Pane header: the title "Pi" with the Early support badge beside it and a reload button at the right end of that row, above the tab content, so every tab shows it (the Account tab does not repeat the badge). Reload reads the configuration and the version again. The header, the workspace move, the watching and opening files are the shared `AgentConfigPane`; a file that cannot be opened is said in a notice.
-- Account: a Provider row first, the chosen Model source's name or "Pi's own provider (built in)" when none is chosen (the name is the launch contribution's `Provider`, `AgentLaunchComposition.ProviderName`), then the Pi version and the project's trust state. The chat header shows the model and thinking level.
-- Scope chips read USER and PROJECT (`-l` maps to PROJECT). Click a row's file path to open the file; only the path is the link.
+- Pane header: the Early support badge (its tip says what works) and a reload button at the right end of that row, above the tab content, so every tab shows it (the Account tab does not repeat the badge). Like omp, Claude Code and Codex the pane has no title of its own; the pane's agent picker names Pi. Reload reads the configuration and the version again. The header, the workspace move, the watching and opening files are the shared `AgentConfigPane`; a file that cannot be opened is said in a notice.
+- Account: a Provider row first, the chosen Model source's name or "Pi's own provider (built in)" when none is chosen (the name is the launch contribution's `Provider`, `AgentLaunchComposition.ProviderName`), then the Pi version in omp's words (`Account.Version`: "v1.7.0", with "(pinned, managed by tereditor)" for the pinned copy) or, when Pi is missing, omp's missing state (`Account.Missing` and `MissingNote` in red and muted, with an Install from GitHub link for the system command), then the project's trust state. The chat header shows the model and thinking level.
+- Scope chips read USER and PROJECT (`-l` maps to PROJECT) and carry the plain scope, so they are colored as omp's and Claude Code's are. Click a row's file path to open the file; only the path is the link.
 - Not offered: turning single resources on or off, changing trust, and `/reload`.
 
 ## Not yet
@@ -144,7 +164,15 @@ tools for Pi, and running Pi inside a browser tab.
 ## Checks
 
 `--pi` (gate case `pi`): the manifest, the folding of recorded events and stored messages, a session against a fixture `pi` (start, state, models,
-commands, a streamed turn, model and thinking changes, close, a missing binary, the version probe) and the sessions list, a launch contribution that replaces the executable or blocks the start, a browser tab's Pi receiving the contributed variables whatever the command setting, the managed launch's switches against updates, and codemode: a fresh setting is on, and the launch carries `--tools +codemode` (the managed launch too). Codemode needs Pi 1.1.0 or later (the `+name` form of `--tools`); the system command is not probed for it. The pinned Pi runs against a fixture `bun`, with no network: a download whose lock file lacks the pinned integrity is refused and leaves nothing, cancel leaves nothing, two requests share one download, the install arguments, folder and environment, an earlier copy replaced, no second download, the launch as `bun --bun cli.js --mode rpc …` with the process tracked, a blocked launch passed on, a start with nothing downloaded failing with the Download sentence and running no Bun, a missing Bun failing the chat with the Runtimes sentence, Remove, and the system source unchanged. The pane's reads (`PiChecks.Config`: a fixture home and project, the trust gate, the nearest trust decision, the scope labels and the agent directory choice) and the package runner (`PiChecks.Packages`: the arguments, a fake `pi` that records its arguments and working directory, a failed install and a blocked launch). The `--pi` mode and the gate case `pi-pane` also run `PiChecks.PaneLive` headless: the pane over the real plugin host and a fixture `pi`, opened before any chat, follows a chat that opens, ends by itself, opens again and closes and a workspace switch, does not probe the version again, stops listening off screen, and shows its hint wrapped under the heading.
+commands, a streamed turn, model and thinking changes, close, a missing binary, the version probe) and the sessions list, a launch contribution that replaces the executable or blocks the start, a browser tab's Pi receiving the contributed variables whatever the command setting, the managed launch's switches against updates, and codemode: a fresh setting is on, and the launch carries `--tools +codemode` (the managed launch too). Codemode needs Pi 1.1.0 or later (the `+name` form of `--tools`); the system command is not probed for it. The pinned Pi runs against a fixture `bun`, with no network: a download whose lock file lacks the pinned integrity is refused and leaves nothing, cancel leaves nothing, two requests share one download, the install arguments, folder and environment, an earlier copy replaced, no second download, the launch as `bun --bun cli.js --mode rpc …` with the process tracked, a blocked launch passed on, a start with nothing downloaded failing with the Download sentence and running no Bun, a missing Bun failing the chat with the Runtimes sentence, Remove, and the system source unchanged. The pane's reads (`PiChecks.Config`: a fixture home and project, the trust gate, the nearest trust decision, the scope labels and the agent directory choice) and the package runner (`PiChecks.Packages`: the arguments, a fake `pi` that records its arguments and working directory, a failed install, a blocked launch, one change at a time, Cancel and the time bound killing the tree). The `--pi` mode and the gate case `pi-pane` also run `PiChecks.PaneLive` headless: the pane over the real plugin host and a fixture `pi`, opened before any chat, follows a chat that opens, ends by itself, opens again and closes and a workspace switch, does not probe the version again, stops listening off screen, and shows its hint wrapped under the heading.
+
+`--agent-consistency` (gate case `agent-consistency`): `PiPackageChecks` drives the Capabilities tab over the real Pi host and a fake `pi` that
+logs each call: the host refuses an option-like or two-word source and a removal the settings do not list, in the pane an option-like source opens
+no dialog, the install dialog names the source, `pi install npm:@s/p -l`, the project settings file and that code runs on this computer, nothing
+runs while it is open or after Cancel, Install runs exactly those words, a failure shows red, Cancel stops a running install and its process tree,
+and Remove… asks and runs `pi remove`. `AgentConsistencyChecks` checks that Pi's and omp's Capabilities tabs use the shared rows and form, both
+Account tabs the shared version words, Pi's start menu (Continue and Resume presets, `pi -c` and `pi -r` with no `--session-id` or prompt, a plain
+start first on touch), and renders each tab of omp's pane beside Pi's, light and dark, wide and narrow, to `artifacts/agent-consistency/`.
 
 `PiTerminalChecks` (in `--pi` and the gate cases `pi` and `pi-pane`) covers the terminal presentation: the setting's default, also for settings saved
 without it, and its round trip; the launch line with and without a model source (run through a shell into a fixture `pi` that records its arguments,

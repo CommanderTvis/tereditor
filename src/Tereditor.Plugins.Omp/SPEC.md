@@ -10,7 +10,7 @@ parent: group-plugins-agents
 
 Basic ("Early support") integration of the omp coding agent (https://omp.sh). Disabled by default. The manifest
 declares `Support = early`, which Settings › Plugins shows as an "Early support" badge on the card; the Agent pane content and
-Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version, install link, sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 3). omp comes from one of two
+Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version and missing state in the words Pi's Account uses, `Account.Version` and `Account.Missing` in Agent.UI; install link; sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 3). omp comes from one of two
 sources (below): a pinned copy tereditor downloads and runs on Bun, or the `omp` the host finds on PATH (or the configured command).
 
 Facts below come from omp's docs: CLI https://omp.sh/docs/cli, context files https://omp.sh/docs/context-files,
@@ -93,6 +93,8 @@ No real omp run backs them; the checks use a fixture `omp`.
 - The Context tab draws these files with the shared Agent UI list (`AgentContextList`), as Claude Code does: offers for missing files as flat rows
   above the heading, the heading with the summed estimate (files omp skips add nothing), then a row per file with its scope chip (`import` for an
   import, nested under its importer), the path link and a token estimate (bytes / 4, said so in the tooltip) or "shadowed" or "cycle".
+- The pane and the launcher ask the host from the thread pool, never from the UI thread (the status, context, sign-in import and file creation
+  reads too), and apply the answers on the UI thread.
 - Context files (host, off the UI thread): per scope and directory depth the highest-priority provider with a file
   wins (native `.omp/AGENTS.md`/`AGENTS.md`, claude `.claude/CLAUDE.md`, agents `.agent(s)/AGENTS.md`, gemini
   `.gemini/GEMINI.md`, github `.github/copilot-instructions.md`; ancestors walk agents then `AGENTS.md`; user scope
@@ -153,7 +155,10 @@ No real omp run backs them; the checks use a fixture `omp`.
     killed): `omp [--profile <p>] plugin install|uninstall|enable|disable <target>` with the command launches use (the managed copy's
     program or the system command; refused while the managed omp is not downloaded), no shell, the target as one argument, stdin
     closed, the workspace as working directory, `NO_COLOR=1`, never `--force`. Install is bounded at five minutes, the others at 60 s.
-    The pane shows omp's last twelve output lines (color codes removed) and the list read again.
+    The pane shows omp's last twelve output lines (color codes removed) and the list read again. The runner is `AgentChanges` (Agent.Host),
+    which Pi's package changes use too; the source rule is `AgentArgument.Valid` (plugin API) with omp's limits.
+  - The rows and the add form are the shared `AgentCapabilities` and `AgentInstallForm` (Agent.UI) with the `OmpExtension` prefix, the parts
+    Pi's Capabilities tab is built from; the differences that stay between the two tabs are listed in the Agent UI spec.
   - Install: the source the user types (npm package, `github:user/repo`, git URL, `name@marketplace`, or a folder, which omp links).
     UI and host refuse an empty source, surrounding blanks, control characters, more than 500 characters, and a leading `-` (omp's
     plugin parser drops such words, so `--force` would silently change the command). The confirmation ("Install this omp plugin?")
