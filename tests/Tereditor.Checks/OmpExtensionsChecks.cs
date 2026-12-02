@@ -281,6 +281,10 @@ internal static class OmpExtensionsChecks
         Directory.CreateDirectory(home);
         var previousHome = Environment.GetEnvironmentVariable(OmpHost.HomeVariable);
         Environment.SetEnvironmentVariable(OmpHost.HomeVariable, home);
+        // The product reads these from the process, so the default-profile rows are checked with none of them set, on any machine.
+        var pinned = new[] { "OMP_PROFILE", "PI_PROFILE", "PI_CONFIG_DIR", "PI_CODING_AGENT_DIR", "XDG_DATA_HOME" };
+        var savedVariables = pinned.ToDictionary(name => name, Environment.GetEnvironmentVariable);
+        foreach (var name in pinned) Environment.SetEnvironmentVariable(name, null);
         var workspace = Path.Combine(home, "workspace"); // under the fake home: omp stops there, so folders above the fixture never count
         Directory.CreateDirectory(Path.Combine(workspace, ".git"));
         var fake = FakeOmp(Path.Combine(root, "fixture"), 67);
@@ -404,6 +408,7 @@ internal static class OmpExtensionsChecks
             terminals.Dispose();
             Task.Run(async () => { await server.StopAsync(); await server.DisposeAsync(); }).GetAwaiter().GetResult();
             Environment.SetEnvironmentVariable(OmpHost.HomeVariable, previousHome);
+            foreach (var (name, value) in savedVariables) Environment.SetEnvironmentVariable(name, value);
         }
     }
 

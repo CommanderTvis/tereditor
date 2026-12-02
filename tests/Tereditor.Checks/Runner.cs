@@ -71,6 +71,11 @@ internal static class Runner
     [STAThread]
     public static int Main(string[] args)
     {
+        // Dated labels and numbers are checked against the invariant culture, so the machine's language never changes an expectation.
+        System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.InvariantCulture;
         if (args is ["--stage-packaged", var source, var destination]) { PackagedApp.AddCheckFiles(source, destination); return 0; }
 
         if (args.SequenceEqual(["--reaper"])) return ProcessTree.Reap();
