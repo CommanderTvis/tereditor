@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -153,6 +154,21 @@ internal static class OnboardingChecks
             "Claude Code and Codex never say they can be downloaded.");
         Require(!texts("AgentCard_pi").Contains("Not found on PATH") && !texts("AgentCard_omp").Contains("Not found on PATH"),
             "Pi and omp say they can be downloaded instead of plain not found.");
+    }
+
+    /// <summary>The picked card's check, in the theme now in effect, reads against its fill: at least 3:1 (the primary fill holds 4.5:1).</summary>
+    private static void MarkContrast(OnboardingView view, string label)
+    {
+        foreach (var picked in new[] { OnboardingView.Mark(true) })
+        {
+            var mark = (Border)picked;
+            Require(mark.Background is ISolidColorBrush fill && ((Border)mark.Child!).Background is ISolidColorBrush check, $"{label}: the mark has a fill and a check.");
+            var ratio = Tereditor.Checks.Design.ThemeGates.Contrast(((ISolidColorBrush)((Border)mark.Child!).Background!).Color, ((ISolidColorBrush)mark.Background!).Color);
+            Require(ratio >= 3, $"{label}: the check reads at {ratio:0.0}:1 on its fill, under 3:1.");
+        }
+        var terminal = Find<ContentControl>(view, "ModeTerminalMark");
+        Require(terminal.Content is Border { Background: ISolidColorBrush shown, Child: Border { Background: ISolidColorBrush tick } } &&
+            Tereditor.Checks.Design.ThemeGates.Contrast(tick.Color, shown.Color) >= 3, $"{label}: the picked mode card's check reads at 3:1 or more.");
     }
 
     private static PluginRosterEntry[] Roster() =>
@@ -470,6 +486,7 @@ internal static class OnboardingChecks
                 if (step == 1) E2eWorkspace.Settle(300);
                 rig.Window.UpdateLayout();
                 Fits(view, $"step {step + 1} {theme}");
+                if (step == 0) MarkContrast(view, theme);
                 Save(rig.Window, $"step{step + 1}-{theme}");
                 if (step == 2)
                 {

@@ -310,14 +310,17 @@ internal sealed partial class OnboardingView : UserControl
         }
     }
 
-    /// <summary>A filled check for the picked card, an empty ring for the others.</summary>
-    private static Control Mark(bool picked) => new Border
+    /// <summary>
+    /// A filled check for the picked card, an empty ring for the others. The fill is the primary button's solid fill, the one the
+    /// on-accent check color is held to 4.5:1 against; the plain accent can sit too close to that check color to read.
+    /// </summary>
+    internal static Control Mark(bool picked) => new Border
     {
         Width = 20,
         Height = 20,
         CornerRadius = new(10),
-        Background = picked ? Ui.Accent : Avalonia.Media.Brushes.Transparent,
-        BorderBrush = picked ? Ui.Accent : Ui.ControlBorderActive,
+        Background = picked ? Ui.PrimaryFill : Avalonia.Media.Brushes.Transparent,
+        BorderBrush = picked ? Ui.PrimaryFill : Ui.ControlBorderActive,
         BorderThickness = new(picked ? 0 : 1.5),
         Child = picked ? Ui.Icon("check", Ui.OnPrimary, 14) : null
     };
