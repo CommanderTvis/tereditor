@@ -604,3 +604,12 @@ fill, so the check reads at 3:1 or more. Checked on Linux: build, format, `--onb
 ## 2026-12-01 — omp launcher right-click menu with Resume
 
 Right-clicking the omp start action offers "Continue the last session" (`-c`) and "Resume a session" (bare `-r`, omp's own picker); both start in omp's own session store, not a fresh per-launch folder. Verified in omp 19.2.1 source. Headless check and menu renders in `--omp-ui`; full suite and browser build recorded in the job report.
+
+## 2026-12-02 — Settings rows: hand-written titles only
+
+The key-to-title generator (`SettingWords.Title`) is gone. Claude Code's and Codex's rows have a title only from a hand-written
+table (e.g. "Phone notifications from Claude" for `agentPushNotifEnabled`); a key with none is its own heading in the code font
+and no line repeats it; Pi shows keys only. `--setting-words` fails on a title that restates its key and prints the counts.
+Codex titles exist only for keys the public reference describes (verbatim text read from learn.chatgpt.com; the middle of that
+page was not readable verbatim, so those keys show only the key); `autoDreamEnabled` has no local description and shows only
+its key. Checked: build, format, `--setting-words`, `--claude-code`, `--codex`, `--pi`, merge lane in shards.
