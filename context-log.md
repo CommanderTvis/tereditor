@@ -600,3 +600,7 @@ buttons sit above the scrolling list and mark the section in view. Step 2 says "
 through the new manifest flag `ManagedDownload` (roster and wire member 19, codec and golden regenerated). The picked card's mark uses the primary
 fill, so the check reads at 3:1 or more. Checked on Linux: build, format, `--onboarding` (renders), `--plugins-settings`, `--plugin-json`, `--rpc-codec`,
 `--plugin-crossing`, `--agent-consistency`, full suite in three shards, browser build. Settings list helper `Card` now waits up to 40 layout passes (the builtin roster needed 18). Not checked: macOS, Windows, Android, a real download.
+
+## 2026-12-01 — omp launcher right-click menu with Resume
+
+Right-clicking the omp start action offers "Continue the last session" (`-c`) and "Resume a session" (bare `-r`, omp's own picker); both start in omp's own session store, not a fresh per-launch folder. Verified in omp 19.2.1 source. Headless check and menu renders in `--omp-ui`; full suite and browser build recorded in the job report.
