@@ -487,3 +487,10 @@ Codex's editor tracking moved to Agent UI's `EditorContextTracker`; plugin route
 build, format, `--omp`, opt-in `--omp-real` (pinned omp 19.2.1 on Bun against a fake provider: the selection reached the request),
 the TUI by hand (hello at startup, selection in the request), `--codex`, `--terminals`, `--plugins`, full suite in four shards.
 Not checked: macOS, Windows (no extension there), Android, other omp versions.
+
+## 2026-12-01 — Project switcher menu is compact and aligned
+
+Every row of the Project menu uses one icon column (the project's initial tile, Project home's icon), the heading starts on the icons' edge,
+and the current project is a bold, highlighted radio row; the `pick` class drops Fluent's shared mark column ([UI spec](src/Tereditor.UI/SPEC.md), Location bar).
+`MenuIconAudit` now fails any menu with a mark column beside an icon column; none other found. Checked on Linux x64: Release build, `--shell`
+(new project-menu case, light and dark renders), format. Not verified: macOS, Android, CI.
