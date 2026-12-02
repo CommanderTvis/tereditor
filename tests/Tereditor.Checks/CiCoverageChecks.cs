@@ -32,6 +32,7 @@ internal static partial class CiCoverageChecks
         ["--android"] = Cases("android-client"),
         ["--android-package"] = new Exempt("Not in the argument-free suite (docs/develop/agent-reference.md): needs the built APK from scripts/mise run package:android; nightly.yml builds it but runs no check on it yet"),
         ["--blueprint"] = Cases("blueprint", "blueprint-ui"),
+        ["--blueprint-no-git"] = Cases("blueprint-ui"),
         ["--bottom-panel"] = Cases("BottomPanelE2E"),
         ["--branch-graph"] = Cases("BranchGraphChecks-RunHostAsync", "BranchGraphChecks-RunUi"),
         ["--branch-status"] = Cases("branch-status"),
