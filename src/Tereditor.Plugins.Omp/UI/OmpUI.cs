@@ -1,12 +1,9 @@
-using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
-using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Omp.UI;
 
@@ -20,7 +17,7 @@ public sealed class OmpUI : PluginUIModule
     /// The launch line with this host's settings; every new launch gets its own session folder. A resume <paramref name="preset"/> keeps omp's own
     /// session store instead: a new folder holds nothing to continue or pick from.
     /// </summary>
-    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, OmpStatus? status = null, OmpLaunchPreset? preset = null)
+    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, OmpStatus? status = null, AgentLaunchPreset? preset = null)
     {
         var settings = context.Settings<OmpSettings>();
         var resume = options.ResumeSessionId;
@@ -36,8 +33,8 @@ public sealed class OmpUI : PluginUIModule
             Advisor = settings.Advisor,
             OwnCodeIntelligence = settings.OwnCodeIntelligence,
             SessionId = preset is not null ? null : resume ?? OmpLaunch.NewSessionId(),
-            Continue = resume is not null || preset is { Continue: true },
-            Resume = preset is { Resume: true },
+            Continue = resume is not null || preset?.Id == AgentLaunchMenu.Continue.Id,
+            Resume = preset?.Id == AgentLaunchMenu.Resume.Id,
             SystemPrompt = options.SystemPrompt,
             IdeExtension = status?.IdeExtension,
             InitialPrompt = options.InitialPrompt,
@@ -45,6 +42,9 @@ public sealed class OmpUI : PluginUIModule
             Contributions = context.AgentLaunchContributions(OmpManifest.Id)
         });
     }
+
+    /// <summary>The start button's menu: <c>-c</c> continues the project's newest session, a bare <c>-r</c> opens omp's own picker in the terminal (omp 19.2.1).</summary>
+    public static IReadOnlyList<AgentLaunchPreset> LaunchPresets { get; } = [AgentLaunchMenu.Continue, AgentLaunchMenu.Resume];
 
     /// <summary>The Capabilities tab's sentence naming the profile its changes act on (empty for omp's default profile).</summary>
     public static string ExtensionsProfileLine(string profile) => OmpPanel.ProfileLine(profile);
@@ -103,30 +103,14 @@ public sealed class OmpUI : PluginUIModule
         });
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("omp-launch", (workspace, group) =>
         {
-            var button = AgentConfigPane.StartButton("NewOmp", "Start omp", "Start omp (early support; right-click for options)", new OmpGlyph(context, 16));
-            async Task Start(OmpLaunchPreset? preset)
+            var button = AgentConfigPane.StartButton("NewOmp", "Start omp", "Start omp (early support)", new OmpGlyph(context, 16));
+            async Task Start(AgentLaunchPreset? preset)
             {
                 if (await Prepare() is not { } ready) return;
                 await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset), GroupId = group });
             }
-            var menu = new ContextMenu { Name = "OmpLaunchMenu", Placement = PlacementMode.BottomEdgeAlignedLeft };
-            // A touch screen has no right click: a tap opens the options, and the plain start is the first of them.
-            if (OperatingSystem.IsAndroid())
-            {
-                button.Click += (_, _) => menu.Open(button);
-                var plain = new MenuItem { Name = "OmpLaunch_default", Header = "Start omp", Icon = new OmpGlyph(context, 14) };
-                plain.Click += (_, _) => _ = Start(null);
-                menu.Items.Add(plain);
-                menu.Items.Add(new Separator());
-            }
-            else button.Click += (_, _) => _ = Start(null);
-            foreach (var preset in OmpLaunch.Presets)
-            {
-                var item = new MenuItem { Name = "OmpLaunch_" + preset.Id, Header = preset.Label, Icon = ActionIcons.Create(preset.Resume ? ActionIcon.Resume : ActionIcon.Continue) };
-                item.Click += (_, _) => _ = Start(preset);
-                menu.Items.Add(item);
-            }
-            button.ContextMenu = menu;
+            // Items are named OmpLaunch_continue and OmpLaunch_resume; a tap opens the menu on a touch screen, as for Pi.
+            AgentLaunchMenu.Attach(button, "OmpLaunch", "Start omp", () => LaunchPresets, preset => _ = Start(preset));
             return button;
         }));
         context.WatchHost(host => string.Join("\n", host.Terminals.SelectMany(pair =>

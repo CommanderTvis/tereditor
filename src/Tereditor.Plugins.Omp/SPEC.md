@@ -52,8 +52,8 @@ No real omp run backs them; the checks use a fixture `omp`.
   [--approval-mode <mode>] [--advisor] [--no-lsp] [--extension <IDE context extension>] [--append-system-prompt <text>] [@image…] [prompt]`.
   Other plugins' launch contributions wrap the executable word as for the other agents.
   Precedence of the resume words: `ResumePath` (`-r <file>`), then `Resume` (a bare `-r`), then `Continue` (`-c`); any of them drops the opening prompt and images.
-- Start action menu: a click starts omp as before. A right-click (a tap on Android, with "Start omp" first) opens a menu built from `OmpLaunch.Presets` with
-  the same icons as Claude's and Codex's: "Continue the last session" (`-c`: omp opens the newest session of the project) and "Resume a session" (a bare
+- Start action menu: a click starts omp as before. A right-click (a tap on Android, with "Start omp" first) opens the shared `AgentLaunchMenu` (Agent.UI) with `OmpUI.LaunchPresets`, the same Continue and Resume presets and
+  icons as Pi, Claude and Codex, items named `OmpLaunch_continue` and `OmpLaunch_resume`: "Continue the last session" (`-c`: omp opens the newest session of the project) and "Resume a session" (a bare
   `-r`: omp shows its own picker in the terminal, so there is no ellipsis; a bare `-r` never takes a following `-flag` as its value, checked in omp 19.2.1
   `src/cli/flag-tables.ts` and `src/main.ts`). Both go through the same download check and `OmpUI.LaunchLine` as the click, for the managed and the system omp. They leave out
   `--session-dir`: a fresh per-launch folder is empty, so `-c` would start a blank session and the picker would list nothing. omp's own store for the project

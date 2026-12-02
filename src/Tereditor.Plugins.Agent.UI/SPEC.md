@@ -38,7 +38,7 @@ the module owns no session, account or terminal state.
   carries `AgentCapabilities.RowClass`. The owner checks the source, asks with `AgentConfirm` and runs the change; the form only draws.
 - `AgentLaunchMenu` is the right-click menu of an agent's start button: shared presets (`Continue`: "Continue the last session",
   `Resume`: "Resume a session", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
-  screen a tap that opens the menu with a plain start first (as Codex's button). Pi uses it; omp's launcher menu is planned on it. Claude Code
+  screen a tap that opens the menu with a plain start first (as Codex's button). Pi and omp use it. Claude Code
   and Codex keep their own menus, which add models, forks and permissions.
 - `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "v1.2.3", with "(pinned, managed by
   tereditor)" for the copy tereditor downloads; while the program is missing, the download's progress or error, that the pinned copy is not

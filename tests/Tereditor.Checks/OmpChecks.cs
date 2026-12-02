@@ -23,6 +23,7 @@ using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Omp;
 using Tereditor.Plugins.Omp.Host;
+using Tereditor.Plugins.Omp.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Checks;
@@ -100,8 +101,8 @@ internal static class OmpChecks
         Require(OmpLaunch.Line("omp", new() { Windows = true, SessionId = "0123456789abcdef0123456789abcdef", UiLaunch = true }) == "omp --profile tereditor --no-lsp",
             "Windows launches keep omp's own session store and no POSIX marker");
         // The right-click presets: omp's -c continues, a bare -r opens omp's picker; neither names a fresh session folder, and a resume drops the opening prompt.
-        Require(OmpLaunch.Presets.Select(preset => preset.Label).SequenceEqual(["Continue the last session", "Resume a session"]), "the menu offers only the two resume items");
-        var presetLines = OmpLaunch.Presets.Select(preset => OmpLaunch.Line("omp", new() { Mcp = false, Continue = preset.Continue, Resume = preset.Resume, InitialPrompt = "ignored", Model = "@smol" })).ToArray();
+        Require(OmpUI.LaunchPresets.SequenceEqual([AgentLaunchMenu.Continue, AgentLaunchMenu.Resume]), "the menu is the shared Continue and Resume presets, nothing else");
+        var presetLines = OmpUI.LaunchPresets.Select(preset => OmpLaunch.Line("omp", new() { Mcp = false, Continue = preset.Id == AgentLaunchMenu.Continue.Id, Resume = preset.Id == AgentLaunchMenu.Resume.Id, InitialPrompt = "ignored", Model = "@smol" })).ToArray();
         Require(presetLines.SequenceEqual(["omp -c --model @smol --no-lsp", "omp -r --model @smol --no-lsp"]), "the preset lines: " + string.Join(" | ", presetLines));
         Require(OmpLaunch.Line("omp", new() { Mcp = false, Resume = true, Continue = true }) == "omp -r --no-lsp" &&
             OmpLaunch.Line("omp", new() { Mcp = false, Resume = true, ResumePath = "/s/x.jsonl" }) == "omp -r /s/x.jsonl --no-lsp", "a picked file wins over the picker, which wins over continue");

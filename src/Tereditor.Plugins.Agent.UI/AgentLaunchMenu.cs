@@ -11,7 +11,7 @@ public sealed record AgentLaunchPreset(string Id, string Label)
 }
 
 /// <summary>
-/// The right-click menu of an agent's start button, shared by the agents whose launchers have no menu of their own (Pi; omp's is planned on it):
+/// The right-click menu of an agent's start button, shared by the agents whose launchers have no menu of their own (Pi and omp):
 /// a click starts a new session, the menu continues or resumes one with what the agent supports. A touch screen has no right click, so a tap
 /// opens the menu and a plain start is its first entry, as on Codex's button.
 /// </summary>
