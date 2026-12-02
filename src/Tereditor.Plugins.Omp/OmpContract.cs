@@ -49,6 +49,8 @@ public sealed record OmpStatus(bool Installed, string Command)
     public string SourceNote { get; set; } = "";
     /// <summary>The tereditor profile's MCP file, when launches use the profile.</summary>
     public string? ProfileMcpPath { get; init; }
+    /// <summary>tereditor's omp extension that adds the editor selection to prompts, which launch lines load with <c>--extension</c>; empty when it was not written.</summary>
+    public string IdeExtension { get; set; } = "";
 }
 
 /// <summary>
@@ -205,7 +207,7 @@ public sealed record OmpSettings
 
 public static class OmpContract
 {
-    public const int WireVersion = 2;
+    public const int WireVersion = 3;
 
     public static readonly PluginMethod<OmpNoParams, OmpStatus> Status = new("status");
     public static readonly PluginMethod<OmpWorkspaceParams, OmpContextSnapshot> Context = new("context");
@@ -232,7 +234,9 @@ public static class OmpContract
     public static readonly PluginMethod<OmpNoParams, OmpNoParams> CancelExtensionChange = new("cancelExtensionChange");
 
     public static readonly PluginContract Contract = PluginContract.Create<OmpSettings>(OmpManifest.Id, WireVersion,
-        [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove, Extensions, ChangeExtension, CancelExtensionChange], [], OmpJson.Default);
+        [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove, Extensions, ChangeExtension, CancelExtensionChange,
+            OmpIdeContract.IdeReply, OmpIdeContract.IdeContext],
+        [OmpIdeContract.IdeRequest, OmpIdeContract.IdeChanged], OmpJson.Default);
 }
 
 [JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<OmpContextScope>), typeof(PluginJson.EnumConverter<OmpContextTarget>)])]

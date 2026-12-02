@@ -1631,6 +1631,14 @@ internal static class Program
             Console.WriteLine("PASS Changes checks");
             return;
         }
+        // Opt-in: the pinned omp itself (TEREDITOR_OMP_REAL_CLI, bun on PATH) against a fake provider, through a real terminal's IDE context address.
+        if (args.SequenceEqual(["--omp-real"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            OmpChecks.RunUi(Path.Combine(root, "omp-real"), real: true);
+            return;
+        }
         if (args.SequenceEqual(["--omp"]))
         {
             OmpChecks.RunHost(root).GetAwaiter().GetResult();

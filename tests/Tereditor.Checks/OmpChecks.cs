@@ -53,7 +53,7 @@ internal static class OmpChecks
             "if [ \"$4\" = get ] && [ \"$5\" = startup.setupWizard ]; then cat \"$d/wizard\" 2>/dev/null || echo true; exit 0; fi; " +
             "if [ \"$4\" = get ] && [ \"$5\" = setupVersion ]; then cat \"$d/version\" 2>/dev/null || echo 0; exit 0; fi; " +
             "if [ \"$4\" = set ] && [ \"$5\" = startup.setupWizard ]; then echo \"$6\" > \"$d/wizard\"; exit 0; fi; exit 2; fi\n" +
-            "printf '%s\\n' \"$@\" > \"" + Path.Combine(directory, "argv.txt") + "\"\nsleep 30\n");
+            "printf '%s\\n' \"$@\" > \"" + Path.Combine(directory, "argv.txt") + "\"\nprintf '%s' \"$TEREDITOR_OMP_IDE_URL\" > \"" + Path.Combine(directory, "ide-url.txt") + "\"\nsleep 120\n");
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return path;
     }
@@ -69,6 +69,7 @@ internal static class OmpChecks
         await Managed(Path.Combine(root, "omp-managed"));
         Processes();
         Sessions(Path.Combine(root, "omp-sessions"));
+        OmpIdeChecks.Host(Path.Combine(root, "omp-ide"));
         Console.WriteLine("PASS omp host: launch line, context files and imports, profile MCP file, setup wizard switch, version and missing binary, managed omp on Bun, detection, sessions");
     }
 
@@ -366,7 +367,7 @@ internal static class OmpChecks
     }
 
     // The UI half against the real host over the remote adapter: the Early badges, version, missing state, context rows and offer, and a launch.
-    internal static void RunUi(string root)
+    internal static void RunUi(string root, bool real = false)
     {
         AgentUiChecks.OmpSettings();
         Directory.CreateDirectory(root);
@@ -482,8 +483,15 @@ internal static class OmpChecks
             E2eWorkspace.Until(() => File.Exists(argv) && File.ReadAllText(argv).Contains("--no-lsp", StringComparison.Ordinal));
             var args = File.ReadAllLines(argv);
             Require(args.Take(2).SequenceEqual(["--profile", "tereditor"]) && args[2] == "--session-dir" &&
-                OmpLaunch.SessionIdOf("--session-dir " + args[3]) is not null && args.Skip(4).SequenceEqual(["--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]),
+                OmpLaunch.SessionIdOf("--session-dir " + args[3]) is not null && args.Skip(4).Take(6).SequenceEqual(["--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]),
                 "the launch argv: " + string.Join(" ", args));
+            var ideUrl = Path.Combine(root, "fixture", "ide-url.txt");
+            OmpIdeChecks.Ui(app, home, ideUrl, args, enabled =>
+            {
+                _ = app.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled(OmpManifest.Id, enabled));
+                E2eWorkspace.Until(() => app.Workbench.PluginLoader.Registry.Active.Contains(OmpManifest.Id) == enabled);
+            });
+            if (real) OmpIdeChecks.Real(app, root, ideUrl, args);
             // The Agent pane's chip wears the same mark.
             E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Any(chip => chip.Name == "AgentChip_omp" &&
                 chip.GetLogicalDescendants().OfType<Control>().Any(control => Equals(control.Tag, OmpManifest.Icon))));

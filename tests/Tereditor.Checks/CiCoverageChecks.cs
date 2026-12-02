@@ -162,6 +162,7 @@ internal static partial class CiCoverageChecks
         ["--number-box-centering"] = Cases("number-box-centering"),
         ["--omp"] = Cases("omp-host", "omp-ui"),
         ["--omp-extensions"] = Cases("omp-extensions"),
+        ["--omp-real"] = new Exempt("Opt-in, never in the argument-free suite (docs/develop/agent-reference.md): runs the pinned omp itself, which needs Bun and the downloaded package"),
         ["--openai"] = Cases("openai"),
         ["--owned-processes"] = Cases("owned-processes"),
         ["--packaged"] = new Job("ci.yml", "check:packaged -- --packaged"),

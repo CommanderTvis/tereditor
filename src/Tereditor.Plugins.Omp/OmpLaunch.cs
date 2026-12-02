@@ -22,6 +22,8 @@ public sealed record OmpLaunchOptions
     /// <summary>Resume this session file (<c>-r &lt;path&gt;</c>); wins over <see cref="Continue"/>.</summary>
     public string? ResumePath { get; init; }
     public string? SystemPrompt { get; init; }
+    /// <summary>tereditor's IDE context extension (<see cref="OmpStatus.IdeExtension"/>), loaded with <c>--extension</c>; null or empty loads none.</summary>
+    public string? IdeExtension { get; init; }
     public string? InitialPrompt { get; init; }
     public IReadOnlyList<string> Images { get; init; } = [];
     /// <summary>Other plugins' launch contributions, applied to the executable word.</summary>
@@ -88,6 +90,8 @@ public static partial class OmpLaunch
         if (options.ApprovalMode is { Length: > 0 } approval) parts.AddRange(["--approval-mode", ShellQuote(approval)]);
         if (options.Advisor) parts.Add("--advisor");
         if (!options.OwnCodeIntelligence) parts.Add("--no-lsp");
+        // Only lines tereditor composes load it; it reads the terminal's own address and does nothing without one.
+        if (options.IdeExtension is { Length: > 0 } extension) parts.AddRange(["--extension", ShellQuote(extension)]);
         if (options.SystemPrompt is { Length: > 0 } system) parts.AddRange(["--append-system-prompt", ShellQuote(system)]);
         var resuming = options.Continue || options.ResumePath is { Length: > 0 };
         if (!resuming)

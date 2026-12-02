@@ -8,8 +8,8 @@ using Tereditor.Plugins.Api.UI;
 namespace Tereditor.Plugins.Omp.UI;
 
 /// <summary>
-/// The omp plugin's UI half: Settings › omp, the side tool, the agent launcher and its start action, and the tab
-/// icon of terminals running omp.
+/// The omp plugin's UI half: Settings › omp, the side tool, the agent launcher and its start action, the tab
+/// icon of terminals running omp and their IDE context switch.
 /// </summary>
 public sealed class OmpUI : PluginUIModule
 {
@@ -32,6 +32,7 @@ public sealed class OmpUI : PluginUIModule
             SessionId = resume ?? OmpLaunch.NewSessionId(),
             Continue = resume is not null,
             SystemPrompt = options.SystemPrompt,
+            IdeExtension = status?.IdeExtension,
             InitialPrompt = options.InitialPrompt,
             Images = options.Images,
             Contributions = context.AgentLaunchContributions(OmpManifest.Id)
@@ -105,6 +106,8 @@ public sealed class OmpUI : PluginUIModule
         context.WatchHost(host => string.Join("\n", host.Terminals.SelectMany(pair =>
             pair.Value.Where(tab => tab.Agent?.Kind == OmpManifest.Id).Select(tab => pair.Key + "\t" + tab.TabKey))), (_, _) => context.Invalidate());
         context.TabDecoration(tab => AgentConfigPane.Runs(context, tab, OmpManifest.Id) ? new TabDecoration { Icon = OmpManifest.Icon } : null);
+        var ide = new OmpIdeUI(context);
+        context.TerminalAccessory(new(terminal => new OmpTerminalFacts(context, ide, terminal)));
         _ = Probe();
         return () => settingsWatch.Dispose();
     }

@@ -10,7 +10,7 @@ parent: group-plugins-agents
 
 Basic ("Early support") integration of the omp coding agent (https://omp.sh). Disabled by default. The manifest
 declares `Support = early`, which Settings › Plugins shows as an "Early support" badge on the card; the Agent pane content and
-Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version, install link, sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 2). omp comes from one of two
+Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version, install link, sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 3). omp comes from one of two
 sources (below): a pinned copy tereditor downloads and runs on Bun, or the `omp` the host finds on PATH (or the configured command).
 
 Facts below come from omp's docs: CLI https://omp.sh/docs/cli, context files https://omp.sh/docs/context-files,
@@ -49,7 +49,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   the user's settings; the managed run ignores it. An `omp` started from inside a managed session inherits the settings.
 - Launch line (`OmpLaunch.Line`, shared by the launcher, the start action and the revive prefill):
   `[TEREDITOR_UI_LAUNCH=omp] omp [--profile tereditor] [--session-dir <dir>] [-r <file> | -c] [--model <m>]
-  [--approval-mode <mode>] [--advisor] [--no-lsp] [--append-system-prompt <text>] [@image…] [prompt]`.
+  [--approval-mode <mode>] [--advisor] [--no-lsp] [--extension <IDE context extension>] [--append-system-prompt <text>] [@image…] [prompt]`.
   Other plugins' launch contributions wrap the executable word as for the other agents.
 - Settings: command (default `omp`), model, approval mode, advisor, "Give sessions tereditor's tools" (default on) and
   "Use omp's own code intelligence" (default off). Model and approval mode are free text with suggestions: the
@@ -168,11 +168,52 @@ No real omp run backs them; the checks use a fixture `omp`.
 
 Settings › omp shows the Model source control from Model providers as its first setting, above everything else (Plugin API `UiSlots.ModelSourceView`): the agent's own provider (default) or a provider the user added that speaks an API omp takes. With a provider chosen, Model providers writes `models.yml` in the `tereditor` profile with the key as a `!command` for the `provider-key` helper, and the launch line gets `--profile tereditor` (once, with or without MCP, also with a custom command; an agent launch contribution read as a signal). The profile's setup wizard switch is prepared as for MCP. The key is never in the line, and omp's credential database is never written. With none chosen or the plugin off, the line is the one omp builds itself. With that plugin off the page shows one hint line and nothing else changes. omp does not depend on Model providers; its manifest declares `agentRouting` (Anthropic, OpenAI Responses and OpenAI Chat through its models file).
 
+## IDE context
+
+An omp terminal tereditor starts gets the editor selection with each prompt, as Codex's `/ide` and Claude Code's IDE bridge do.
+omp has no IDE protocol, so tereditor uses omp's extensions (omp 19.2.1, `src/extensibility/extensions/types.ts`): every launch
+line tereditor composes (the launcher, the start action, Core's starts, the revive prefill and its fresh start) loads
+`~/.tereditor/omp/ide/tereditor-ide.mjs` with `--extension` (not `--trusted-extension`, which turns off the user's own extensions).
+The host writes that file atomically on activation and leaves it alone while it is current (`OwnedFile`); it is the same for every
+launch and holds no address or token. Its path reaches the UI in `OmpStatus.IdeExtension`; a line built before the first status read
+loads none.
+
+- Address and authentication: the host gives every terminal `TEREDITOR_OMP_IDE_URL`, the plugin's route on the host's loopback
+  server (bound to 127.0.0.1 only) keyed to the terminal's token (`TerminalToken`, valid until the terminal closes), the way Codex's
+  status hooks report. The token is in the terminal's environment only: never on a command line or in a project file. It is per
+  terminal, not per omp process: an omp started later in the same tab uses the same address. An outer tereditor's
+  `TEREDITOR_*_IDE_URL` is stripped from an inner one's terminals (Terminals spec).
+- The extension: at load it says hello (`GET <address>/hello`, 2 s bound), so the tab knows its omp has it. On omp's
+  `before_agent_start` for a prompt (not a revived subagent, not a subagent session: `ctx.agent.kind`), it reads the address
+  (2.5 s bound) and, on 200, returns the text as one custom message (`customType` `tereditor-ide`, not shown in omp's transcript,
+  attributed to the user). omp sends it to the model as a user message right after the prompt. With no address, a dead or hung
+  host, a 404 (plugin off, unknown token) or any error it adds nothing; a prompt is never failed and waits at most 2.5 s.
+- The route (`GET ide/<token>`): an unknown token is 404, any other method 405. A switched-off tab is answered 204 at once, before
+  any app is asked. Otherwise it publishes `ideRequest` for the token's own workspace and tab; each app answers from
+  `EditorContextTracker` (the state Codex reads: the active file editor and its last selection, a plugin document's standing
+  selection included; an editor with no file gives nothing). A focused window wins at once, else the last unfocused answer after
+  1200 ms; none is 204. Only the terminal's own workspace is ever read.
+- The message: Claude Code's wording, so the model treats it as context that may not matter. A selection is
+  `<ide_selection>The user selected lines A to B from <path>:` the text, then "This may or may not be related to the current task.";
+  a selection that ends at a line start leaves that line out; text with no lines is "this text in <path>". No selection is
+  `<ide_opened_file>The user opened the file <path> in the IDE. …</ide_opened_file>`. Paths are relative to the workspace when inside
+  it. The text is the editor's, unsaved edits included, as for Codex. tereditor cuts it at 20,000 characters with a note saying how
+  long it was; Codex's IDE context has no cap of its own in tereditor, so this cap is new. A `</ide_` inside the text or path is
+  broken (`< /ide_`), so selected text cannot close its block.
+- The chip: a terminal running omp shows the shared IDE context chip (`TerminalFacts.IdeContextChip`, the same words as Codex and
+  Claude Code; chip kind `ide`). Each tab's switch lives in the host (`ideContext`, broadcast on `ideChanged`), on by default; it
+  resets when the tab's omp leaves or the terminal closes. The chip reads "IDE context on" only after the hello; before it (an omp
+  started by hand, by a custom command that drops the flag, or before the extension loaded) it is off, disabled, and its tooltip
+  says the omp gets no IDE context.
+- Not covered: an omp started by hand gets nothing (no extension). A custom command gets the flag like any composed line; if it is not
+  omp, or an omp without `--extension`, the launch may fail. A system omp of another version loads the extension if it has
+  `--extension` and `before_agent_start`; an older one without the event never asks. Turning the plugin off leaves the file; the route
+  then answers 404 and running extensions add nothing. Windows quoting of the path is not verified.
+
 ## Not yet
 
 Hook-based status (running/blocked/done), account and usage, tereditor's appended instructions (so no generated
-instructions file) and skills, IDE
-context, and a settings editor for omp's `config.yml` are out of this basic integration.
+instructions file) and skills, and a settings editor for omp's `config.yml` are out of this basic integration.
 
 ## Checks
 
@@ -184,7 +225,12 @@ imports, shadowing, ignored code/e-mail tokens and offers; the profile MCP file;
 in omp's environment, arguments unchanged; none when direct; blocked without Central's Pi integration, which is only read); and end to end the
 Early badge, version, notes, nested rows, an Add offer, the start action's argv, the omp mark (not the terminal glyph) on the start action and an omp terminal tab, the sign-in import against a fixture
 `omp` (data lands in the fixture profile, nothing else persisted, a failure shows a masked message) and the
-missing-binary state. The
+missing-binary state. IDE context (`OmpIdeChecks`): the `--extension` word and its quoting, the extension file written once and replaced
+whole, the message text (lines, one line, outside path, unmapped, open file, the cap, closing tags), and end to end the start action's
+`--extension`, the terminal's loopback address with no token in argv, the chip off until hello then on, the open file, a plugin
+document's selection, another workspace's selection not served, a wrong token (also for hello), POST, the cap, the switch off and on,
+and 404 with the plugin off. The opt-in `--omp-real` also runs the pinned omp 19.2.1 on Bun against a fake OpenAI-compatible provider
+with a real terminal's address: the selection reaches the provider request beside the prompt. The
 Settings › Plugins card badge is covered in `--plugins`.
 
 `--omp-extensions` (gate case `omp-extensions`): against a fixture profile and a fake `omp` that logs its argv,

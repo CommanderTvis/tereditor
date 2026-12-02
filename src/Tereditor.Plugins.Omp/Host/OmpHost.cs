@@ -253,10 +253,19 @@ public sealed partial class OmpHost : PluginHostModule
             return available;
         }
 
+        // The IDE context extension launch lines load; written off the UI thread, empty until it is (or when writing failed).
+        var ide = new OmpIde(context);
+        var ideExtension = "";
+        void EnsureIdeExtension()
+        {
+            try { ideExtension = OmpIde.Ensure(OmpIde.DefaultDirectory()); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { context.Log.Warn("omp IDE context extension was not written: " + error.Message); }
+        }
+
         async Task<OmpStatus> StatusAsync(CancellationToken cancellationToken)
         {
             var available = await RefreshAsync(cancellationToken);
-            return await ComposeStatusAsync(settings(), HomeDirectory, managed, available);
+            return await ComposeStatusAsync(settings(), HomeDirectory, managed, available) with { IdeExtension = ideExtension };
         }
 
         string? wizardPrepared = null;
@@ -369,6 +378,7 @@ public sealed partial class OmpHost : PluginHostModule
             });
         });
         await Task.Run(EnsureProfile);
+        await Task.Run(EnsureIdeExtension);
         _ = Task.Run(async () =>
         {
             await RefreshAsync(CancellationToken.None);
@@ -395,6 +405,7 @@ public sealed partial class OmpHost : PluginHostModule
             {
                 var terminal = new TerminalRef(workspaceId, tabKey);
                 if (context.AgentRecord(terminal)?.Kind == OmpManifest.Id) context.SetAgentRecord(terminal, null);
+                ide.Forget(terminal);
             },
             // The managed omp is a Bun process running the managed copy's script.
             isManaged: pid => managedActive && ProcessSnapshot.CaptureCommand(pid)?.Contains(managed.EntryPoint, StringComparison.Ordinal) == true);
@@ -424,6 +435,7 @@ public sealed partial class OmpHost : PluginHostModule
                 ApprovalMode = current.ApprovalMode,
                 Advisor = current.Advisor,
                 OwnCodeIntelligence = current.OwnCodeIntelligence,
+                IdeExtension = ideExtension,
                 SessionDirectory = directory,
                 ResumePath = fresh ? null : newest,
                 Continue = !fresh && newest is null && directory is null,
