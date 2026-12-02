@@ -123,11 +123,12 @@ internal static class QuietScroll
     /// <summary>Whether this control is a curtain overlay (for the memory counters).</summary>
     internal static bool IsOverlay(Visual visual) => visual is CurtainOverlay { Shown: true };
 
-    /// <summary>The one opaque color the content of <paramref name="presenter"/> is drawn on: the first painted background at or
-    /// above it. Null when that background is a gradient, an image or translucent, so the caller keeps the mask.</summary>
+    /// <summary>The one opaque color the mask would reveal under <paramref name="presenter"/>: the first painted background above
+    /// it. The presenter's own background (a viewer's Background reaches it through the template) fades with the content, so it
+    /// does not count. Null when that background is a gradient, an image or translucent, so the caller keeps the mask.</summary>
     internal static Color? SolidBehind(Visual presenter)
     {
-        for (Visual? visual = presenter; visual is not null; visual = visual.GetVisualParent())
+        for (var visual = presenter.GetVisualParent(); visual is not null; visual = visual.GetVisualParent())
         {
             var brush = visual switch
             {

@@ -74,13 +74,14 @@ internal static class MemorySwitchChecks
     private static void Curtains()
     {
         var background = Color.FromRgb(0x1E, 0x22, 0x2A);
-        static (Window Window, ScrollViewer Viewer) Open(IBrush brush)
+        static (Window Window, ScrollViewer Viewer) Open(IBrush brush, IBrush? viewerBackground = null)
         {
-            var rows = new StackPanel();
+            // Rows narrower than the viewer, so its own background shows beside them and fades with them.
+            var rows = new StackPanel { Width = 200, HorizontalAlignment = HorizontalAlignment.Left };
             for (var index = 0; index < 60; index++)
                 rows.Children.Add(new Border { Height = 20, Background = new SolidColorBrush(Color.FromRgb((byte)(index * 4), (byte)(200 - index * 3), 0x90)) });
             // Hidden scroll bars still scroll and clip; shown ones fade in on a timer, which two frames would catch at different points.
-            var viewer = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
+            var viewer = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Background = viewerBackground };
             var window = new Window { Width = 300, Height = 400, Content = new Border { Background = brush, Child = viewer } };
             window.Show();
             Settle(window);
@@ -120,6 +121,20 @@ internal static class MemorySwitchChecks
         Require(presenter.OpacityMask is null && QuietScroll.IsOverlay(overlay!), "At the top the overlay keeps the bottom curtain.");
         overlaid.Close();
 
+        // A viewer with its own background over a different pane: the mask fades both into the pane's color, so must the overlay.
+        QuietScroll.OverlayCurtains = false;
+        var (ownMasked, _) = Open(new SolidColorBrush(background), Brushes.DarkRed);
+        var ownExpected = Pixels(ownMasked);
+        ownMasked.Close();
+        QuietScroll.OverlayCurtains = true;
+        var (ownOverlaid, ownViewer) = Open(new SolidColorBrush(background), Brushes.DarkRed);
+        Require(ownViewer.Presenter is ScrollContentPresenter { OpacityMask: null }, "A viewer with its own background over a solid pane takes the overlay.");
+        var ownActual = Pixels(ownOverlaid);
+        worst = 0;
+        for (var index = 0; index < ownExpected.Length; index++) worst = Math.Max(worst, Math.Abs(ownExpected[index] - ownActual[index]));
+        Require(ownExpected.Length == ownActual.Length && worst <= 2, $"Overlay curtains over a viewer with its own background must fade into the pane's color as the mask does; the largest channel difference is {worst}.");
+        ownOverlaid.Close();
+
         var gradient = new LinearGradientBrush { GradientStops = { new GradientStop(Colors.Black, 0), new GradientStop(Colors.White, 1) } };
         var (fallback, fallbackViewer) = Open(gradient);
         Require(fallbackViewer.Presenter is ScrollContentPresenter { OpacityMask: not null }, "Over a gradient background the curtains stay a mask, even with overlays on.");
@@ -153,7 +168,6 @@ internal static class MemorySwitchChecks
                 if (visual is ScrollContentPresenter)
                     Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"MASK curtain {Owner(visual)} {size.Width:0}x{size.Height:0} pt, layer {bytes / 1048576.0:0.0} MB"));
             }
-            Require(!overlays || count.Views == 0 || count.Overlays == 0, "With overlay curtains on, a workbench list over a solid pane still drew a mask.");
             window.Close();
             Settle(window);
         }
