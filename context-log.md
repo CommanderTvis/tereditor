@@ -518,3 +518,18 @@ the real CLI's login output (it may need a browser), macOS, the running app.
 ## 2026-12-02 — Language panel: one short line when services are off
 
 With language services off the Language servers section shows "Language services are off." and a Turn on link (host setting `lsp-enabled`); no-plugins drops the limits note; host replies lose the `state:` prefix. Checked: build, `--lsp-narrow`, light/dark narrow renders (`--lsp-render`). Not checked: macOS, Android.
+
+## 2026-12-01 — Setup guide: Chat and Terminal are equal cards
+
+Step 1 no longer marks Chat "Recommended" (badge, label and check wording gone); the selected card follows Claude Code's
+`mode`, then Pi's `presentation`, else Chat ([Panels](src/Tereditor.UI/Panels/SPEC.md)). Checked on Linux: Release build,
+format (whole solution), `--onboarding`, `--shell`, `--lanes 3` full suite (308 cases passed), browser build. Not verified:
+macOS, Windows, CI, the running app. Not changed (listed in the report): Settings' "Automatic (recommended)" and the
+CLI's "Default (recommended)" model label.
+
+## 2026-12-02 — Setup guide: Terminal by default, unchanged Continue writes nothing
+
+Step 1 starts on what Claude Code does now: its stored `mode`, else its default, terminal; Pi's presentation counts only when
+Pi is the default agent ([Panels](src/Tereditor.UI/Panels/SPEC.md)). Checks: `--onboarding` and `--shell` pass; browser build
+passes. The full suite on this tip ran once: 286 cases passed, `blueprint-ui` failed (remote Blueprint open, "Unknown
+workspace", while remote watches hit deadlines under three lanes). Not reproduced in four focused runs; cause not found.
