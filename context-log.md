@@ -549,3 +549,11 @@ stale by a switch back into the workspace was dropped with nobody to start anoth
 again after the mount, and a new host connection renders loading tabs again ([UI spec](src/Tereditor.UI/SPEC.md), Startup). The held `project-open` and
 Blueprint's RPC-canceled failure were not reproduced as product races. Checked on Linux: build, `--pdf-preview` (three forced cases, red before the fix).
 Not checked: macOS, Windows, Android, CI.
+
+## 2026-12-02 — Avalonia 12.2.1 from nuget.org
+
+Avalonia is 12.2.1 from nuget.org; the nightly feed and its mapping are gone. 12.2.1 carries #23047 (#23038), #22973 and
+#22968 as the same patches as main, so no workaround came back; it adds six fixes the nightly lacked (#23054, #23002 and
+others). The locks move only the 13 locked Avalonia ids. Checked on Linux: build, format, `--drawn-trees`,
+`--font-fallback`, full suite (three shards), `scripts/mise run browser build`. Not verified: Android (its task accepts the
+SDK license), macOS, Metal, Windows, CI.
