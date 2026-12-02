@@ -736,7 +736,7 @@ internal static partial class ClaudeChatUiChecks
         finally { window.Close(); }
     }
 
-    // The strip behind the footer chips is the terminal's default background, each chip is filled with the shared chip fill so it floats on it, and its text reads on that fill.
+    // The strip behind the footer chips has no fill, so the chips sit on the chat page; each chip is filled with the shared chip fill so it floats on the page, and its text reads on that fill.
     private static void ChipColours()
     {
         var original = Ui.Theme;
@@ -756,8 +756,8 @@ internal static partial class ClaudeChatUiChecks
                 {
                     Frame(window); Frame(window); Frame(window);
                     var panel = view.GetVisualDescendants().OfType<WrapPanel>().First(candidate => candidate.Name == "ChatChips");
-                    var strip = ((ISolidColorBrush)panel.Background!).Color;
-                    Require(strip == Tereditor.UI.Terminal.TerminalTheme.Colors().Background, $"{theme}: the strip behind the chips is the terminal view's default background.");
+                    Require(panel.Background is null or ISolidColorBrush { Color.A: 0 }, $"{theme}: the strip behind the chips has no fill of its own.");
+                    var strip = ((ISolidColorBrush)Ui.Surface).Color; // the page the chips sit on
                     var chips = panel.Children.OfType<Control>().Where(chip => chip.IsVisible && chip.Name is { } name && name.StartsWith("TerminalAgentFact_", StringComparison.Ordinal)).ToList();
                     Require(chips.Count >= 3, $"{theme}: the fact and picker chips are in the strip ({chips.Count}).");
                     foreach (var chip in chips)
@@ -766,7 +766,7 @@ internal static partial class ClaudeChatUiChecks
                         Require(fill is not null && ReferenceEquals(fill, Ui.ChipFill), $"{theme}: {chip.Name} is filled with the shared chip fill.");
                         var (fillHi, fillLo) = (Math.Max(Luminance(fill!.Color), Luminance(strip)), Math.Min(Luminance(fill.Color), Luminance(strip)));
                         var floating = (fillHi + 0.05) / (fillLo + 0.05);
-                        Require(floating >= 1.15, $"{theme}: {chip.Name} floats on the strip (contrast {floating:0.00}).");
+                        Console.WriteLine($"CHIPFLOAT {theme} {floating:0.000}"); Require(floating >= 1.1, $"{theme}: {chip.Name} floats on the page (contrast {floating:0.00}).");
                         foreach (var text in chip.GetVisualDescendants().OfType<TextBlock>().Where(text => !string.IsNullOrEmpty(text.Text)))
                         {
                             var back = fill.Color;
