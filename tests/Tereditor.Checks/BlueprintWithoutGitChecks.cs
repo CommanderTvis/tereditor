@@ -48,7 +48,7 @@ internal static class BlueprintWithoutGitChecks
         Require(!Has(app, "WorkspaceReadyBranch"), label + ": the branch line is hidden.");
         var center = Center(app);
         RequireTexts(center, label);
-        Require(center.Contains("Draft a blueprint", StringComparison.Ordinal), label + ": the button is labelled.");
+        Require(center.Contains("Draft a blueprint", StringComparison.Ordinal), label + ": the button is labeled.");
         var worktrees = app.Window.Layout.State.Workspaces.Count;
         string[] Siblings() => [.. Directory.GetDirectories(Path.GetDirectoryName(project)!).Order()];
         var before = Siblings();
@@ -67,7 +67,7 @@ internal static class BlueprintWithoutGitChecks
         Require(!Directory.Exists(Path.Combine(project, ".git")) && !File.Exists(Path.Combine(project, ".git")), label + ": starting creates no repository.");
         Require(app.Window.Layout.State.Workspaces.Count == worktrees && Siblings().SequenceEqual(before),
             label + ": starting creates no worktree or sibling folder.");
-        Console.WriteLine($"PASS Blueprint without Git ({label}): a labelled button in the empty Default workspace starts it with no repository, branch or worktree");
+        Console.WriteLine($"PASS Blueprint without Git ({label}): a labeled button in the empty Default workspace starts it with no repository, branch or worktree");
 
         // Project Home keeps its card and stops promising changes.
         var opening = app.Window.OpenProjectHomeAsync(project);
