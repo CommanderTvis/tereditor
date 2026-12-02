@@ -469,3 +469,11 @@ The omp extension fixtures sit under their fake home, since omp stops there and 
 The omp UI check clears the omp profile and XDG variables, and every run uses the invariant culture. Checked on Linux: build,
 format (whole solution), `--omp-extensions` and `--claude-chat-ui` with a home holding real `.omp`/`.claude` folders and a
 Turkish locale, the full suite in three shards on the tip. Not verified: macOS, Windows, CI.
+
+## 2026-12-01 — Agent pane: ACP agents as their own chips
+
+Each enabled ACP agent is now its own chip in the Agent pane (no ACP chip, no second row): Plugin API W5a `Agents`, `AgentOf`,
+`SelectAgent` and `AddLabel` replace the sub-agent trio; ACP feeds its in-memory list from every host reply, so chips follow add,
+rename and remove at once. A plus button (and the empty state) opens Settings › ACP. Checked on Linux: build, format, `--agent-pane`
+(runtime changes, focus incl. late agent, no duplicates, 180/260 px wrap, real ACP registration asks the host nothing but Account's
+sign-in check), `--plugin-crossing` (UI table pin updated). Not checked: macOS, Metal, packaging; the real app was not launched.
