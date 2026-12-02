@@ -49,6 +49,16 @@ internal static class BlueprintWithoutGitChecks
         var center = Center(app);
         RequireTexts(center, label);
         Require(center.Contains("Draft a blueprint", StringComparison.Ordinal), label + ": the button is labeled.");
+        Require(!app.Find<Border>("BranchSegment").IsVisible && !Controls(app).Any(control => control.Name == "WorkspaceItem" && control.IsVisible),
+            label + ": no branch segment in the top bar and no Default row in the rail.");
+        app.Click(ProjectName(app, project));
+        Settle(300);
+        Require(!app.Window.AtProjectHome && app.Window.WorkspaceRoot == project,
+            label + ": the project's row opens its Default workspace, not Project Home, so the center is where work starts.");
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginEnabled("blueprint", false)]));
+        Until(() => !Has(app, "ProjectDraftBlueprint") && !Has(app, "WorkspaceReadyActions"));
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginEnabled("blueprint", true)]));
+        Until(() => Has(app, "ProjectDraftBlueprint") && Has(app, "WorkspaceReadyActions"));
         var worktrees = app.Window.Layout.State.Workspaces.Count;
         string[] Siblings() => [.. Directory.GetDirectories(Path.GetDirectoryName(project)!).Order()];
         var before = Siblings();
@@ -109,6 +119,19 @@ internal static class BlueprintWithoutGitChecks
         var center = Center(app);
         Require(!center.Split('\n').Any(line => line.Trim() == "on"), "Git repository without a commit: no dangling \"on\" line.");
         Require(!Has(app, "WorkspaceReadyActions"), "Git repository without a commit: the center keeps its Git layout.");
+        var launches = new List<LauncherCommandOptions>();
+        app.Workbench.PluginRegistry.AddLauncher("fixture", new("claude", "Fixture author", "terminal", options => { launches.Add(options); return ":"; }, () => new(true)));
+        var opening = app.Window.OpenProjectHomeAsync(project);
+        Until(() => opening.IsCompleted);
+        opening.GetAwaiter().GetResult();
+        Until(() => Has(app, "ProjectDraftBlueprint") && HasWelcome(app));
+        app.Click(app.Find<Button>("ProjectDraftBlueprint"));
+        var dialog = Dialog(app, "BlueprintStart");
+        dialog.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == "Brief").Text = "An idea in a new repository.";
+        app.Click(dialog.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "BlueprintStart"));
+        Until(() => !Tereditor.Plugins.UI.Kit.DialogWindow.On(app.Window).Contains(dialog) && launches.Count == 1);
+        Require(Directory.GetFiles(Path.Combine(project, ".git", "refs", "heads")).Length == 0 && !Directory.Exists(Path.Combine(project, ".git", "worktrees")),
+            "Git repository without a commit: starting Blueprint makes no commit, branch or worktree.");
         Console.WriteLine("PASS Blueprint without Git (repository without a commit): the center keeps its Git wording and shows no empty branch line");
     }
 

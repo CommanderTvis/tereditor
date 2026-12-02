@@ -54,9 +54,12 @@ public sealed partial class WorkbenchWindow
     private WrapPanel? readyActions;
     private bool readyActionsWithoutGit;
 
+    // A repository seen before (kept across a switch inside its project, or a branch last shown) keeps its wording while
+    // the read is out, so only a project's first open can show the neutral line before the repository answers.
     private string ReadyNoteText() => workspaceRoot != projectRoot ? "Files, changes, and terminals are scoped to this workspace." :
-        !gitLoading && gitError is null && git.IsRepository ? "Files, changes, and worktrees run directly in your project folder."
-        : "Files and terminals run directly in your project folder.";
+        gitError is not null || git.IsRepository || gitLoading && lastBranches.GetValueOrDefault(workspaceRoot, "").Length > 0
+            ? "Files, changes, and worktrees run directly in your project folder."
+            : "Files and terminals run directly in your project folder.";
 
     /// <summary>"from main" is a word and a branch with nothing joining them; hovering says both things it means.</summary>
     private void UpdateReadyBranch()
