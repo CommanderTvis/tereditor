@@ -123,6 +123,8 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
         context.Response.StatusCode = response.Status;
         context.Response.ContentType = response.ContentType;
         foreach (var (name, value) in response.Headers) context.Response.Headers[name] = value;
-        await context.Response.Body.WriteAsync(response.Body, context.RequestAborted);
+        // A 204 or 304 carries no body; the server refuses a write, even an empty one.
+        if (response.Status is not (StatusCodes.Status204NoContent or StatusCodes.Status304NotModified))
+            await context.Response.Body.WriteAsync(response.Body, context.RequestAborted);
     }
 }
