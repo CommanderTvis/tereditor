@@ -298,7 +298,7 @@ internal static partial class AirContextChecks
                 E2E.E2eWorkspace.Until(() => Find<Button>(settings, "ContextSignInCancel").IsVisible && Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Signing in", StringComparison.Ordinal) == true);
                 Button(settings, "ContextSignInCancel");
                 E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "SignInOutput").Text == "Sign-in canceled.");
-                Require(!runtime.SignedIn && Find<Button>(settings, "ContextSignIn").IsEnabled && !Find<Button>(settings, "ContextSignInCancel").IsVisible, "A cancelled sign-in left the section busy or signed in.");
+                Require(!runtime.SignedIn && Find<Button>(settings, "ContextSignIn").IsEnabled && !Find<Button>(settings, "ContextSignInCancel").IsVisible, "A canceled sign-in left the section busy or signed in.");
                 runtime.SignInHolds = false;
                 Button(settings, "ContextSignIn");
                 var clock = System.Diagnostics.Stopwatch.StartNew();
