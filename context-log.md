@@ -573,3 +573,12 @@ bounds each run at 100 minutes with `timeout`, starts no run past a 270 minute b
 per shard; a shard with no file for a run is "Not run", a case missing from a file that exists is a difference ([results](docs/develop/agent-reference.md), `scripts/flaky-compare.cs`).
 Checked on Linux: actionlint 1.7.7, build, format, `--results-selftest` (new partial-results cases), the full suite in three shards. Not verified: a real CI run;
 the CI run history was not readable (no GitHub access in the session), so shard times come from the brief.
+
+## 2026-12-02 — Memory: switchable GPU and cache levers
+
+Four `TEREDITOR_MEMORY_*` switches, all off by default: Skia GPU budget, Skia CPU cache, idle GPU purge (with the idle
+trim, on the render thread) and curtain overlays instead of opacity masks over solid backgrounds. New counters count
+masks, overlays and purges; `scripts/mise run memory-footprint` runs the instrumented build per switch set and prints one
+table. `--memory-switches` (gate case) proves overlays draw the mask's pixels; `--memory-workload` now prices chat tool
+payloads (8.2 MB per 300-call tab, under the 10 MB bar, not built). Nothing on macOS, Metal or the script's run path was
+checked here; the memo (`performance/memory-budget.md`) lists measured versus estimated savings.
