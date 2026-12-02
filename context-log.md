@@ -462,3 +462,10 @@ sign-in, Try again, Settings) is no longer refused with "Wait for the sign-in to
 prompt that waited still goes first, once ([ACP](src/Tereditor.Plugins.Acp/SPEC.md)). `claude-reopen-during-start` let the
 usage poller take the park meant for the chat's start, so an unparked start's child counted as a second process; only the
 chat's launch parks now. No product double start found. Checks: `--acp`, `--threading-races`, full suite. Not checked: macOS.
+
+## 2026-12-01 — Checks match on any machine
+
+The omp extension fixtures sit under their fake home, since omp stops there and a real `.omp` above a fixture won CI's walk.
+The omp UI check clears the omp profile and XDG variables, and every run uses the invariant culture. Checked on Linux: build,
+format (whole solution), `--omp-extensions` and `--claude-chat-ui` with a home holding real `.omp`/`.claude` folders and a
+Turkish locale, the full suite in three shards on the tip. Not verified: macOS, Windows, CI.
