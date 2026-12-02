@@ -1,9 +1,8 @@
 <Project>
   <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally><CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled></PropertyGroup>
-  <!-- Avalonia's nightly build cibuild0101752 (main at commit 332fa6959d), for the list auto-scroll fix (#23038, merged as
-       #23047) and the fixes 12.2.0 lacks (#22973 and #22968). Its packages come only from Avalonia's nightly feed
-       (nuget.config). Move to the first release that has all three: scripts/README.md, NuGet packages. -->
-  <PropertyGroup><AvaloniaVersion>12.3.999-cibuild0101752-alpha</AvaloniaVersion></PropertyGroup>
+  <!-- Avalonia 12.2.1 from nuget.org, the first release with the list auto-scroll fix (#23038, merged as #23047) and the
+       font and Mono AOT fixes (#22973 and #22968). Every Avalonia package uses this one version. -->
+  <PropertyGroup><AvaloniaVersion>12.2.1</AvaloniaVersion></PropertyGroup>
   <ItemGroup>
     <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />

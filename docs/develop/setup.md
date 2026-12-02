@@ -27,7 +27,7 @@ missing; tasks run under `scripts/mise` find `dotnet` and the others on PATH.
 The build recipes also fetch, pinned by commit or checksum, the Ghostty sources and the Zig packages (from a mirror
 archive, else upstream; `RestoreZigDeps` in `scripts/lib/Native.cs`) and Go for the Android Tailscale bridge (`scripts/tailscale-go.cs`). Build caches and those
 downloads live in the machine-wide `TEREDITOR_CACHE_DIR` (`~/.cache/tereditor`), shared by every checkout; see
-[scripts/README.md](../../scripts/README.md). NuGet packages restore in locked mode from nuget.org, and the pinned Avalonia build from Avalonia's nightly feed
+[scripts/README.md](../../scripts/README.md). NuGet packages restore in locked mode from nuget.org only
 ([NuGet packages](../../scripts/README.md#nuget-packages)). The app downloads
 managed language servers at runtime, not the build.
 
