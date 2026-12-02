@@ -565,3 +565,11 @@ undo time ends starts its shell after the expiry's close report, so its record a
 its offer is published is reported closed once. Gate cases `spawn-under-terminal-lock`, `undo-expiry-forgets-restored-tab`,
 `revived-tab-closed-reports-once`, each proven on the old code first ([terminals](src/Tereditor.Host.Core/Terminals.SPEC.md)). A start waits for
 the old session's report and kill, whatever ended it. Checked on Linux x64 only.
+
+## 2026-12-02 — Weekly flaky workflow ends and reports
+
+The weekly run was canceled at its 300 minute limit with no results: it runs every case (no lane), 5 runs of a shard did not fit. It now does 3 runs per shard,
+bounds each run at 100 minutes with `timeout`, starts no run past a 270 minute budget, and the compare job reads whatever finished and states runs completed
+per shard; a shard with no file for a run is "Not run", a case missing from a file that exists is a difference ([results](docs/develop/agent-reference.md), `scripts/flaky-compare.cs`).
+Checked on Linux: actionlint 1.7.7, build, format, `--results-selftest` (new partial-results cases), the full suite in three shards. Not verified: a real CI run;
+the CI run history was not readable (no GitHub access in the session), so shard times come from the brief.
