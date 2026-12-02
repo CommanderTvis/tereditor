@@ -557,3 +557,11 @@ Avalonia is 12.2.1 from nuget.org; the nightly feed and its mapping are gone. 12
 others). The locks move only the 13 locked Avalonia ids. Checked on Linux: build, format, `--drawn-trees`,
 `--font-fallback`, full suite (three shards), `scripts/mise run browser build`. Not verified: Android (its task accepts the
 SDK license), macOS, Metal, Windows, CI.
+
+## 2026-12-02 — Host threading leftovers: spawn, undo expiry, double close
+
+Shell spawn and folder checks no longer run under the terminal lock (the recording save at dispose neither); a tab restored as its
+undo time ends starts its shell after the expiry's close report, so its record and title are not dropped; a revived tab closed while
+its offer is published is reported closed once. Gate cases `spawn-under-terminal-lock`, `undo-expiry-forgets-restored-tab`,
+`revived-tab-closed-reports-once`, each proven on the old code first ([terminals](src/Tereditor.Host.Core/Terminals.SPEC.md)). A start waits for
+the old session's report and kill, whatever ended it. Checked on Linux x64 only.
