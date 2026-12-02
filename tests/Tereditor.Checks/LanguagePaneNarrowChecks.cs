@@ -30,6 +30,7 @@ internal static class LanguagePaneNarrowChecks
         Poll(fixture);
         Suggestion(fixture);
         NoPlugins(fixture);
+        ServicesOff(fixture);
         Burst(fixture);
         UiThreadCalls(fixture);
         LanguageLifecycleLogChecks.Run(fixture);
@@ -123,6 +124,43 @@ internal static class LanguagePaneNarrowChecks
         finally { window.Close(); SynchronizationContext.SetSynchronizationContext(previous); Environment.SetEnvironmentVariable("TEREDITOR_LSP_DISABLE", disabled); }
     }
 
+    /// <summary>The visible text blocks of the Language servers section (the path line and button labels excluded): a state shows at most two.</summary>
+    private static int TextLines(Tereditor.UI.Panels.LanguagePanel pane) =>
+        pane.FindControl<StackPanel>("LanguageServersSection")!.GetVisualDescendants().OfType<TextBlock>()
+            .Count(text => text.IsEffectivelyVisible && text.FontSize < 16 && !string.IsNullOrEmpty(text.Text) && text.FindAncestorOfType<Button>() is null && text.FindAncestorOfType<ComboBox>() is null);
+
+    /// <summary>With language services off the section is one short line and a Turn on action: no limits note, no state prefix, no no-plugins block, no server list. Turn on saves the setting through host state.</summary>
+    private static void ServicesOff(string fixture)
+    {
+        var root = Path.Combine(fixture, "language-services-off"); Directory.CreateDirectory(root);
+        var statePath = Path.Combine(root, ".tools", "state"); Directory.CreateDirectory(statePath);
+        var disabled = Environment.GetEnvironmentVariable("TEREDITOR_LSP_DISABLE"); Environment.SetEnvironmentVariable("TEREDITOR_LSP_DISABLE", "0");
+        var state = new HostStateStore(statePath);
+        using var shared = new SharedState(new LocalStateAdapter(state), new(), state.Current);
+        shared.Start();
+        shared.ChangeAsync(HostStateChange.Setting("lsp-enabled", "false")).GetAwaiter().GetResult();
+        var pane = new Tereditor.UI.Panels.LanguagePanel(new LocalProjectAdapter(new ProjectServices(root, state)), root, _ => Task.CompletedTask, shared, openPlugins: () => { });
+        var previous = SynchronizationContext.Current; SynchronizationContext.SetSynchronizationContext(null);
+        var window = new Window { Width = 320, Height = 600, Content = pane };
+        window.Show();
+        try
+        {
+            var off = pane.FindControl<StackPanel>("ServicesOff")!;
+            E2E.E2eWorkspace.Until(() => off.IsVisible && pane.Idle, "Switching language services off did not show the off line.");
+            Require(pane.FindControl<TextBlock>("ServicesOffText")!.Text == "Language services are off.", "The off line is not the short sentence.");
+            Require(TextLines(pane) == 1, "The off state shows more than one line of text: " + TextLines(pane));
+            Require(!pane.FindControl<TextBlock>("LifetimeNote")!.IsVisible && !pane.FindControl<TextBlock>("Status")!.IsVisible && !pane.FindControl<StackPanel>("NoPlugins")!.IsVisible
+                && !pane.FindControl<ListBox>("Servers")!.IsVisible && !pane.FindControl<ComboBox>("AddServer")!.IsVisible, "The off state still shows limits, status, no-plugins or the server list.");
+            var turnOn = pane.FindControl<Button>("ServicesOffTurnOn")!;
+            Require(turnOn.IsVisible, "The off state has no Turn on action.");
+            turnOn.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            E2E.E2eWorkspace.Until(() => shared.Current.Settings.LspEnabled && !off.IsVisible && pane.Idle, "Turn on did not switch language services on and clear the off line.");
+            Require(pane.FindControl<TextBlock>("LifetimeNote")!.IsVisible, "The limits note did not return after Turn on.");
+            Console.WriteLine("PASS the Language pane shows one short line and a Turn on action while language services are off");
+        }
+        finally { window.Close(); SynchronizationContext.SetSynchronizationContext(previous); Environment.SetEnvironmentVariable("TEREDITOR_LSP_DISABLE", disabled); }
+    }
+
     /// <summary>With no language server in the host's inventory (no plugin enabled) the pane says so and opens Settings › Plugins instead of showing an empty list and a greyed dropdown; a read still in flight and a non-empty inventory show the usual list.</summary>
     private static void NoPlugins(string fixture)
     {
@@ -145,6 +183,7 @@ internal static class LanguagePaneNarrowChecks
             var message = pane.FindControl<StackPanel>("NoPlugins")!;
             Require(message.IsVisible && pane.FindControl<TextBlock>("NoPluginsText")!.Text == "No language server plugins are enabled. Turn one on in Settings › Plugins.", "An empty inventory did not show the no-plugins message.");
             Require(!pane.FindControl<ListBox>("Servers")!.IsVisible && !pane.FindControl<ComboBox>("AddServer")!.IsVisible, "The empty list and dropdown stay visible beside the no-plugins message.");
+            Require(TextLines(pane) <= 1, "The no-plugins state shows more than one line of text: " + TextLines(pane) + " (status '" + pane.FindControl<TextBlock>("Status")!.Text + "').");
             var open = pane.FindControl<Button>("NoPluginsOpen")!;
             open.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Require(opened == 1, "The no-plugins message did not open Settings › Plugins.");

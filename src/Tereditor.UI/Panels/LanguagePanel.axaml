@@ -23,6 +23,10 @@
     <StackPanel x:Name="LanguageServersSection" Spacing="8">
       <TextBlock Text="Language servers" FontSize="16" FontWeight="SemiBold" />
       <TextBlock x:Name="LifetimeNote" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" />
+    <StackPanel x:Name="ServicesOff" Spacing="4" IsVisible="False">
+      <TextBlock x:Name="ServicesOffText" Text="Language services are off." FontSize="12" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" />
+      <Button x:Name="ServicesOffTurnOn" Content="Turn on" Classes="link" HorizontalAlignment="Left" />
+    </StackPanel>
     <TextBlock x:Name="Status" Text="Reading language servers…" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" Margin="0,4" />
     <local:LanguageBlockedNotice x:Name="StartNotice" />
     <Button x:Name="RetryRead" Content="Retry" Classes="link" IsVisible="False" HorizontalAlignment="Left" />

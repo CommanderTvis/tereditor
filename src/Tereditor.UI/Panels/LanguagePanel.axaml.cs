@@ -140,6 +140,7 @@ internal sealed partial class LanguagePanel : UserControl
     internal static TimeSpan ReadTimeout { get; set; } = TimeSpan.FromSeconds(20);
     internal static TimeSpan StartTimeout { get; set; } = TimeSpan.FromSeconds(120);
     private long lastScrollLog;
+    private bool servicesOff;
     private const int QuietPolls = 10;
     private int quietTicks;
     private bool pollSoon;
@@ -192,6 +193,8 @@ internal sealed partial class LanguagePanel : UserControl
             RefreshRows(id);
             add.SelectedIndex = -1;
         };
+        this.FindControl<Button>("ServicesOffTurnOn")!.IsVisible = state is not null;
+        this.FindControl<Button>("ServicesOffTurnOn")!.Click += async (_, _) => await TurnOnAsync();
         this.FindControl<Button>("NoPluginsOpen")!.Click += (_, _) => openPlugins?.Invoke();
         this.FindControl<Button>("NoPluginsOpen")!.IsVisible = openPlugins is not null;
         this.FindControl<Button>("HiddenToggle")!.Click += (_, _) => { showHidden = !showHidden; RefreshRows(); };
@@ -305,7 +308,7 @@ internal sealed partial class LanguagePanel : UserControl
                 configurations.Remove(gone);
         if (lifetime is not null) { lifetime.Cancel(); lifetime.Dispose(); lifetime = new(); }
         busyOn = null; pending = null;
-        inventory = []; inventorySaves = []; inventoryRead = false;
+        inventory = []; inventorySaves = []; inventoryRead = false; servicesOff = false;
         added.Clear(); expanded.Clear(); exitOpen.Clear(); showHidden = false;
         hidden = state is null ? new HashSet<string>() : HiddenIn(state.Current);
         items.Clear();
@@ -351,6 +354,25 @@ internal sealed partial class LanguagePanel : UserControl
         }
         catch (OperationCanceledException) when (current != lifetime || current.IsCancellationRequested) { }
         catch (Exception error) { Dispatcher.UIThread.Post(() => { if (current == lifetime) SetStatus("Couldn't change hidden servers: " + Brief(error.Message)); }); }
+    }
+
+    /// <summary>One plain line for a host reply: the detail without the internal state name; the state only when the host gave no detail.</summary>
+    private static string StatusLine(string state, string detail) => Brief(detail.Length > 0 ? detail : state);
+
+    /// <summary>Turns language services back on through host state, the same switch as Settings › Code Intelligence.</summary>
+    private async Task TurnOnAsync()
+    {
+        if (state is null) return;
+        var turnOn = this.FindControl<Button>("ServicesOffTurnOn")!;
+        turnOn.IsEnabled = false;
+        string? failure = null;
+        try { await Task.Run(async () => await state.ChangeAsync(HostStateChange.Setting("lsp-enabled", "true"))); }
+        catch (Exception error) { failure = "Couldn't turn on language services. " + Brief(error.Message); }
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            turnOn.IsEnabled = true;
+            if (failure is not null) SetStatus(failure); else RefreshNow();
+        });
     }
 
     private void SetStatus(string text)
@@ -454,14 +476,21 @@ internal sealed partial class LanguagePanel : UserControl
                 else view.Update(server, inventorySaves.GetValueOrDefault(server.Id));
                 return new ServerRow(server, view, expanded.Contains(server.Id), exitOpen.Contains(server.Id), hidden.Contains(server.Id));
             }).ToArray();
+        // The "Reading…" placeholder ends with the first inventory.
+        if (inventoryRead && this.FindControl<TextBlock>("Status")!.Text == "Reading language servers…") SetStatus("");
         var count = inventory.Count(server => hidden.Contains(server.Id));
         var toggle = this.FindControl<Button>("HiddenToggle")!;
         // The host knows no language server at all: every language server comes from an enabled plugin, so say that instead of showing empty controls.
-        var noPlugins = inventoryRead && inventory.Count == 0;
+        // With services off nothing else applies, so the section is that one line and its action.
+        var noPlugins = inventoryRead && inventory.Count == 0 && !servicesOff;
+        this.FindControl<StackPanel>("ServicesOff")!.IsVisible = servicesOff;
+        this.FindControl<TextBlock>("LifetimeNote")!.IsVisible = !servicesOff && !noPlugins;
+        running.Suppressed = servicesOff;
+        if (servicesOff) { this.FindControl<LanguageBlockedNotice>("StartNotice")!.Hide(); ShowRetry(false); }
         this.FindControl<StackPanel>("NoPlugins")!.IsVisible = noPlugins;
-        list.IsVisible = !noPlugins;
-        this.FindControl<ComboBox>("AddServer")!.IsVisible = !noPlugins;
-        toggle.IsVisible = count > 0;
+        list.IsVisible = !noPlugins && !servicesOff;
+        this.FindControl<ComboBox>("AddServer")!.IsVisible = !noPlugins && !servicesOff;
+        toggle.IsVisible = count > 0 && !servicesOff;
         toggle.Content = $"{count} hidden · {(showHidden ? "Collapse" : "Show")}";
         // Reconcile by server id: unchanged rows keep their container, only changed ones are replaced, new ones inserted and gone ones removed.
         for (var index = items.Count - 1; index >= 0; index--)
@@ -569,22 +598,24 @@ internal sealed partial class LanguagePanel : UserControl
             var result = await HostCall(operation, refresh.Id, timeout, token, async t => await host.LanguageAsync(request, t), cancelOnTimeout: operation is not "retry");
             if (current != lifetime || token.IsCancellationRequested) { outcome = "superseded"; return; }
             ShowRetry(false);
-            SetStatus(Brief(result.State + ": " + result.Detail));
+            SetStatus(StatusLine(result.State, result.Detail));
             if (operation == "retry" && result.State == "requiresAcceptance" && (target ?? selected) is { } needing)
             {
                 SetStatus("");
                 startBlocked = true;
                 notice.Show(needing.Id, needsProvider: false, needsTerms: true, reviewed => StartAsync(needing, reviewed));
             }
-            else if (operation == "retry" && result.State is "error" or "unavailable" or "disabled") startFailure = Brief(result.State + ": " + result.Detail);
+            else if (operation == "retry" && result.State is "error" or "unavailable" or "disabled") startFailure = StatusLine(result.State, result.Detail);
             if (operation == "servers")
             {
                 LanguageServerNameConverter.Remember(result.Servers);
                 inventory = result.Servers;
                 inventoryRead = true;
                 inventorySaves = saves;
+                servicesOff = result.State == "disabled";
                 RefreshRows(selected?.Id);
-                if (result.State == "ready") SetStatus(startFailure);
+                if (servicesOff) SetStatus("");
+                else if (result.State == "ready") SetStatus(startFailure);
                 LogLayout("data");
             }
         }
@@ -603,7 +634,7 @@ internal sealed partial class LanguagePanel : UserControl
                 }
                 else
                 {
-                    SetStatus(error is TimeoutException ? Brief(error.Message + " Retry to ask again.") : Brief("Couldn't reach the language services: " + error.GetType().Name + ": " + error.Message));
+                    SetStatus(error is TimeoutException ? Brief(error.Message + " Retry to ask again.") : Brief("Couldn't reach the language services. " + error.Message));
                     ShowRetry(true);
                 }
             }

@@ -27,6 +27,10 @@ internal sealed class LanguageRunningView : UserControl
     private string summary = "Reading running servers…";
     private int count;
     private bool failed;
+    private bool suppressed;
+
+    /// <summary>Hides the list while language services are off, whatever the last poll found.</summary>
+    internal bool Suppressed { get => suppressed; set { if (suppressed == value) return; suppressed = value; Render(); } }
 
     internal LanguageRunningView(IProjectServices host, string workspace)
     {
@@ -73,7 +77,7 @@ internal sealed class LanguageRunningView : UserControl
         header.Content = (IsOpen ? "▾ " : "▸ ") + "Running servers · " + summary;
         body.IsVisible = IsOpen;
         // Nothing runs, nothing shows: no empty band under the server list.
-        IsVisible = count > 0 || failed;
+        IsVisible = !suppressed && (count > 0 || failed);
     }
 
     internal void Show(LanguageResult result)
