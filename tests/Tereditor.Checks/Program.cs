@@ -308,6 +308,13 @@ internal static class Program
             LanguageDependencyChecks.Run(root);
             return;
         }
+        if (args is ["--lsp-render", var renderDirectory])
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            LanguagePaneRender.Run(root, renderDirectory);
+            return;
+        }
         if (args.SequenceEqual(["--lsp-narrow"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();

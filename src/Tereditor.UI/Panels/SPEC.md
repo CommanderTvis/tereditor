@@ -350,6 +350,8 @@ editor features, and that agents can start the servers they need and manage the 
 `--lsp-settings`) asserts the text in both places. Rows of running servers show who started them and the
 agent call count with the time of the latest call.
 
+Quiet states of the Language servers section are one short line plus at most one action, in plain words, with no internal state name. Language services off (the host answers `disabled`): the section is "Language services are off." and a Turn on link that saves the `lsp-enabled` setting through host state (the same switch as Settings › Code Intelligence; no link without shared state). The limits note, status, server list, Add language server, hidden toggle, Running servers and the no-plugins block are hidden meanwhile. No plugin enabled: "No language server plugins are enabled. Turn one on in Settings › Plugins." with Open Plugins settings, and no limits note. A host reply shows its detail without the `state:` prefix; "Reading language servers…" ends with the first inventory. Covered by `--lsp-narrow` (at most one text line in the off and no-plugins states, Turn on works); `--lsp-render <dir>` writes PNGs of these states.
+
 The Code Intelligence tool window shows a collapsible "Running servers" list (`LanguageRunningView`) as the last part of the Language servers section, under the server list and above the Air Context section; it is hidden while nothing runs. It lists every running
 server on the host, grouped by workspace folder (full path in the tooltip) with the current workspace first, each
 with its server, state, memory, idle time and a Stop that releases it (it restarts on its next request). The
