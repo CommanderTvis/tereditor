@@ -110,12 +110,53 @@ internal static class ResultsChecks
         Write("run-2-seed-2", true);
         var stable = Script(checkout, runs)!.Value;
         Require(stable.Code == 0 && stable.Output.Contains("same outcome in every run", StringComparison.Ordinal), "Identical runs must pass.\n" + stable.Output);
+
+        // Partial results: shard 2 of 2 timed out in run 3, so its case has no outcome there. That is not a changed outcome,
+        // but the report must say the shard finished 2 of 3 runs and fail, and a real change in shard 1 must still show.
+        var partial = Path.Combine(directory, "flaky-partial");
+        void WriteShard(string name, int shard, string testName, bool passes)
+        {
+            var folder = Path.Combine(partial, name);
+            Directory.CreateDirectory(folder);
+            TestResults.Create("fixture", [new(testName, 0, passes, at, TimeSpan.Zero, passes ? null : "boom")], at, at).Save(Path.Combine(folder, $"checks-{shard}of2.trx"));
+        }
+        WriteShard("run-1-seed-1", 1, "alpha", true); WriteShard("run-1-seed-1", 2, "gamma", true);
+        WriteShard("run-2-seed-2", 1, "alpha", false); WriteShard("run-2-seed-2", 2, "gamma", true);
+        WriteShard("run-3-seed-3", 1, "alpha", true);
+        Directory.CreateDirectory(Path.Combine(partial, "run-3-seed-3", "empty"));
+        var cut = Script(checkout, partial)!.Value;
+        Require(cut.Code == 1 && cut.Output.Contains("shard 1/2: 3 of 3", StringComparison.Ordinal) && cut.Output.Contains("shard 2/2: 2 of 3", StringComparison.Ordinal)
+                && cut.Output.Contains("| `alpha` | Passed | Failed | Passed |", StringComparison.Ordinal) && !cut.Output.Contains("| `gamma`", StringComparison.Ordinal),
+            "Partial results must compare the finished runs, name the shard that is short and not call a missing case a flake.\n" + cut.Output);
+        Directory.Delete(Path.Combine(partial, "run-2-seed-2"), true);
+        Directory.Delete(Path.Combine(partial, "run-3-seed-3"), true);
+        var lone = Script(checkout, partial)!.Value;
+        Require(lone.Code == 2 && lone.Output.Contains("at least two runs", StringComparison.Ordinal), "One finished run cannot be compared and must say so.\n" + lone.Output);
+
+        // A shard file that is there but lacks a case (the run ended early) is a difference, not "not run".
+        var early = Path.Combine(directory, "flaky-early");
+        void WriteCases(string name, params (string Case, bool Passes)[] cases)
+        {
+            var folder = Path.Combine(early, name);
+            Directory.CreateDirectory(folder);
+            TestResults.Create("fixture", [.. cases.Select((entry, index) => new CaseResult(entry.Case, index, entry.Passes, at, TimeSpan.Zero, entry.Passes ? null : "boom"))], at, at).Save(Path.Combine(folder, "checks-1of1.trx"));
+        }
+        WriteCases("run-1-seed-1", ("alpha", true), ("beta", true)); WriteCases("run-2-seed-2", ("alpha", true)); WriteCases("run-3-seed-3", ("alpha", true), ("beta", true));
+        var stopped = Script(checkout, early, "3")!.Value;
+        Require(stopped.Code == 1 && stopped.Output.Contains("| `beta` | Passed | Missing | Passed |", StringComparison.Ordinal) && stopped.Output.Contains("shard 1/1: 3 of 3", StringComparison.Ordinal),
+            "A case missing from a shard file that exists must show as a difference.\n" + stopped.Output);
+
+        // Asking for more runs than finished fails the report, even when the finished runs agree.
+        Directory.Delete(Path.Combine(early, "run-2-seed-2"), true);
+        var fewer = Script(checkout, early, "3")!.Value;
+        Require(fewer.Code == 1 && fewer.Output.Contains("shard 1/1: 2 of 3", StringComparison.Ordinal) && fewer.Output.Contains("Incomplete", StringComparison.Ordinal),
+            "Fewer finished runs than asked must say so and fail.\n" + fewer.Output);
     }
 
-    private static (int Code, string Output)? Script(string checkout, string directory)
+    private static (int Code, string Output)? Script(string checkout, string directory, string? expectedRuns = null)
     {
         var start = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(directory)! };
-        foreach (var argument in new[] { "run", "--file", Path.Combine(checkout, "scripts", "flaky-compare.cs"), "--", directory }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "run", "--file", Path.Combine(checkout, "scripts", "flaky-compare.cs"), "--", directory }.Concat(expectedRuns is null ? [] : [expectedRuns])) start.ArgumentList.Add(argument);
         start.Environment.Remove("GITHUB_STEP_SUMMARY");
         start.Environment.Remove("GITHUB_ACTIONS");
         Process process;

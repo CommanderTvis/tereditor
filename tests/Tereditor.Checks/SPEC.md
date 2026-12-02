@@ -238,6 +238,8 @@ how to add, remove and merge cases.
   project record's change in the gate for a few seconds reproduces it exactly. `state-change-waits` proves that with a real
   store and fails on any such wait in the checks' sources, unless a `// Not on the dispatcher: <reason>`
   comment stands before it.
+- `flaky.yml` (weekly) runs the gate without a lane several times; each run has its own `timeout`, and `scripts/flaky-compare.cs`
+  compares the runs that finished and states how many each shard completed (`--results-selftest` proves partial results).
 - `--case a,b` runs named cases alone and `--list-cases` prints the selection; neither touches the record.
 - A case fails when it leaves a window open that it opened (`OpenWindows.cs`); the gate then closes or hides
   it, so later cases do not pay for it. A window left behind keeps its timers and animations, and every later
