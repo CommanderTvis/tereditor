@@ -190,9 +190,9 @@ public sealed class PluginsSettings : StackPanel
     {
         var index = cards.ToList().FindIndex(model => model.Entry.Id == id);
         if (index < 0) return null;
-        // A virtualized list realizes a far target over several layout passes, each moving its estimated extent closer.
+        // A virtualized list realizes a far target over several layout passes, each moving its estimated extent closer (about 20 for the builtin roster).
         PluginCard? card = null;
-        for (var pass = 0; pass < 8 && card is null; pass++)
+        for (var pass = 0; pass < 40 && card is null; pass++)
         {
             rows.ScrollIntoView(index);
             (TopLevel.GetTopLevel(this) as Layoutable ?? this).UpdateLayout();

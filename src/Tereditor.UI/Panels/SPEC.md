@@ -303,11 +303,21 @@ plugin roster are C#.
   run in a terminal and ACP only in a chat, and the cards say so. Both settings stay changeable in their plugins' Settings pages.
 - Step 2, the default agent: agents grouped by whether they open in the chosen place (chat or terminal), with "Found on this
   computer" or "Not found on PATH" (an enabled plugin's launcher answers first; otherwise, on a local host only, a PATH scan off the
-  UI thread that only checks files exist). Continue saves `default-agent` and turns the picked agent's plugin on only if the user
+  UI thread that only checks files exist). An agent that is not on PATH but whose manifest sets `ManagedDownload` (Pi and omp, which
+  tereditor can download as a pinned copy; carried in the roster and over the wire as `PluginRosterMessage` member 19) reads "Not on
+  PATH, but we can download it for you"; Claude Code, Codex and ACP agents cannot be downloaded, so they keep the plain line. The line
+  only informs: the guide has no download button. The picked card's mark is the primary fill with the on-accent check, held to 3:1 or
+  more (the pair is gated at 4.5:1 in the theme checks). Continue saves `default-agent` and turns the picked agent's plugin on only if the user
   clicked its card, through `PluginSwitches` (dependencies are asked about, as in Settings). The default agent comes first in the
   Agent pane, starts selected in New workspace, and authors blueprints when it is Claude Code or Codex.
 - Step 3, plugins: every plugin the host can run (refused and failed ones are left out), under its category in
-  `PluginCategories.Order`, with jump buttons, early-support badges, one switch each and a switch per category. The language
+  `PluginCategories.Order`, with early-support badges, one switch each and a switch per category. Each row shows the plugin's manifest
+  description (wrapped, so none is cut off); outside the language rows, which show none, every builtin row either has a name that says
+  what it does (Claude Code, GitHub, Discord, Tailscale, Codex, Pi, omp) or a description of 1 to 60 characters that no other row repeats,
+  so the manifest text is short at the source and Settings › Plugins shows the same words. The jump buttons sit in a bar above the
+  scrolling list (`PluginJumpBar`), so they stay in view while the list scrolls; each still scrolls its category to the top, and the
+  button of the section at the top of the list is marked (`CurrentCategory`). Their keyboard order and `Go to <category>` names are
+  unchanged, and the bar wraps at the narrow width. The language
   categories fold into one Languages section, closed until opened. Plugins that act as soon as they are on (Tailscale's pairing
   listener, Discord's presence, Claude Code's account check, Codex's skills, omp's profile) say what turning them on does and are
   skipped by category switches. Switches save at once through `PluginSwitches`, the path Settings › Plugins uses.
