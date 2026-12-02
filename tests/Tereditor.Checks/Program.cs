@@ -2034,9 +2034,9 @@ internal static class Program
             Task.Run(() => OmpExtensionsChecks.RunHost(Path.Combine(root, "omp-extensions"))).GetAwaiter().GetResult();
             OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
         });
-        Gate.Case("agent-consistency", () => { PiPackageChecks.Run(Path.Combine(root, "pi-packages")); AgentConsistencyChecks.Run(); });
         Gate.Case("state-change-waits", () => StateWaitChecks.Run(root));
         Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
+        Gate.Case("agent-consistency", () => { PiPackageChecks.Run(Path.Combine(root, "pi-packages")); AgentConsistencyChecks.Run(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
