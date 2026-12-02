@@ -31,6 +31,8 @@ internal static class OmpIdeChecks
         var spaced = OmpLaunch.Line("omp", new() { Mcp = false, OwnCodeIntelligence = true, IdeExtension = "/my home/ide.mjs" });
         Require(spaced == "omp --extension '/my home/ide.mjs'", "the extension path is quoted: " + spaced);
         Require(!OmpLaunch.Line("omp", new() { Mcp = false }).Contains("--extension", StringComparison.Ordinal), "a line without the extension's path loads none");
+        Require(!OmpLaunch.Line("omp", new() { Mcp = false, Windows = true, IdeExtension = @"C:\Users\a\.tereditor\omp\ide\tereditor-ide.mjs" }).Contains("--extension", StringComparison.Ordinal),
+            "Windows launches load no extension, since the POSIX quoting would reach omp as part of the path");
         Require(!OmpIde.ExtensionSource.Contains("TEREDITOR_OMP_IDE_URL=", StringComparison.Ordinal) && OmpIde.ExtensionSource.Contains("process.env." + OmpIde.Variable, StringComparison.Ordinal),
             "the extension reads the address from the environment and carries no token");
 

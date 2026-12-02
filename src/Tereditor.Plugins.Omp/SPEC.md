@@ -183,7 +183,8 @@ loads none.
   status hooks report. The token is in the terminal's environment only: never on a command line or in a project file. It is per
   terminal, not per omp process: an omp started later in the same tab uses the same address. An outer tereditor's
   `TEREDITOR_*_IDE_URL` is stripped from an inner one's terminals (Terminals spec).
-- The extension: at load it says hello (`GET <address>/hello`, 2 s bound), so the tab knows its omp has it. On omp's
+- The extension: at load it says hello (`GET <address>/hello`, 2 s bound), so the tab knows its omp has it. In the TUI omp may
+  bind it only after the composer accepts input (`startup-deferral.ts`); the hello still comes at startup, before the first prompt. On omp's
   `before_agent_start` for a prompt (not a revived subagent, not a subagent session: `ctx.agent.kind`), it reads the address
   (2.5 s bound) and, on 200, returns the text as one custom message (`customType` `tereditor-ide`, not shown in omp's transcript,
   attributed to the user). omp sends it to the model as a user message right after the prompt. With no address, a dead or hung
@@ -195,20 +196,25 @@ loads none.
   1200 ms; none is 204. Only the terminal's own workspace is ever read.
 - The message: Claude Code's wording, so the model treats it as context that may not matter. A selection is
   `<ide_selection>The user selected lines A to B from <path>:` the text, then "This may or may not be related to the current task.";
-  a selection that ends at a line start leaves that line out; text with no lines is "this text in <path>". No selection is
+  a selection that ends at a line start leaves that line out. Text that maps to no lines (a rendered preview) is dropped by the
+  tracker, as for Codex, so the "this text in <path>" form `Format` keeps never comes from the app today. No selection is
   `<ide_opened_file>The user opened the file <path> in the IDE. …</ide_opened_file>`. Paths are relative to the workspace when inside
   it. The text is the editor's, unsaved edits included, as for Codex. tereditor cuts it at 20,000 characters with a note saying how
-  long it was; Codex's IDE context has no cap of its own in tereditor, so this cap is new. A `</ide_` inside the text or path is
+  long it was. This cap is new: Codex's bridge bounds only its whole IPC frame (8 MiB, over which the context is dropped), and Codex
+  itself handles the text after that; omp would put all of it in the prompt. A `</ide_` inside the text or path is
   broken (`< /ide_`), so selected text cannot close its block.
 - The chip: a terminal running omp shows the shared IDE context chip (`TerminalFacts.IdeContextChip`, the same words as Codex and
   Claude Code; chip kind `ide`). Each tab's switch lives in the host (`ideContext`, broadcast on `ideChanged`), on by default; it
-  resets when the tab's omp leaves or the terminal closes. The chip reads "IDE context on" only after the hello; before it (an omp
+  resets when the tab's omp leaves (seen by the 2.5 s process poll) or the terminal closes. The chip reads "IDE context on" only after the hello; before it (an omp
   started by hand, by a custom command that drops the flag, or before the extension loaded) it is off, disabled, and its tooltip
   says the omp gets no IDE context.
-- Not covered: an omp started by hand gets nothing (no extension). A custom command gets the flag like any composed line; if it is not
-  omp, or an omp without `--extension`, the launch may fail. A system omp of another version loads the extension if it has
-  `--extension` and `before_agent_start`; an older one without the event never asks. Turning the plugin off leaves the file; the route
-  then answers 404 and running extensions add nothing. Windows quoting of the path is not verified.
+- Not covered: an omp started by hand gets nothing (no extension); started in the same tab within one poll of the previous omp's exit,
+  its chip can still read on until the poll sees the change. A custom command gets the flag like any composed line, so it must take
+  omp's flags. Only omp 19.2.1 is proven (print mode and the TUI); the lowest version with `--extension`, `before_agent_start` and
+  `ctx.agent` is not known (the package changelog starts at 18.16.0): an omp without the flag refuses it, one without the event never
+  asks, one without `ctx.agent` would also add the selection to subagents. Windows launches load no extension (the POSIX quoting
+  would reach omp as part of the path), so Windows omp tabs get no IDE context. Turning the plugin off leaves the file; the route then
+  answers 404 and running extensions add nothing.
 
 ## Not yet
 
@@ -229,7 +235,7 @@ missing-binary state. IDE context (`OmpIdeChecks`): the `--extension` word and i
 whole, the message text (lines, one line, outside path, unmapped, open file, the cap, closing tags), and end to end the start action's
 `--extension`, the terminal's loopback address with no token in argv, the chip off until hello then on, the open file, a plugin
 document's selection, another workspace's selection not served, a wrong token (also for hello), POST, the cap, the switch off and on,
-and 404 with the plugin off. The opt-in `--omp-real` also runs the pinned omp 19.2.1 on Bun against a fake OpenAI-compatible provider
+and 404 with the plugin off; no `--extension` on Windows. The opt-in `--omp-real` also runs the pinned omp 19.2.1 on Bun against a fake OpenAI-compatible provider
 with a real terminal's address: the selection reaches the provider request beside the prompt. The
 Settings › Plugins card badge is covered in `--plugins`.
 
