@@ -592,3 +592,11 @@ reuse it. Account and settings wording now match; omp's pane reads the host off 
 Also fixed a race in Blueprint's remote recovery check (it called the host before the host's state listed the project).
 Checked on Linux: build, format, `--agent-consistency` (new), `--pi`, `--omp`, `--omp-extensions`, `--blueprint`, full suite in three shards, browser build.
 Not checked: macOS, Windows, Android, a real Pi install; Pi IDE selection not built (what it takes is in the Agent UI spec).
+
+## 2026-12-02 — Setup guide: short plugin lines, pinned jump buttons, download wording, readable check
+
+Step 3 rows show the manifest description (wrapped); 20 manifests got a line of at most 60 characters (Settings › Plugins shows the same). The jump
+buttons sit above the scrolling list and mark the section in view. Step 2 says "Not on PATH, but we can download it for you" for Pi and omp only,
+through the new manifest flag `ManagedDownload` (roster and wire member 19, codec and golden regenerated). The picked card's mark uses the primary
+fill, so the check reads at 3:1 or more. Checked on Linux: build, format, `--onboarding` (renders), `--plugins-settings`, `--plugin-json`, `--rpc-codec`,
+`--plugin-crossing`, `--agent-consistency`, full suite in three shards, browser build. Settings list helper `Card` now waits up to 40 layout passes (the builtin roster needed 18). Not checked: macOS, Windows, Android, a real download.
