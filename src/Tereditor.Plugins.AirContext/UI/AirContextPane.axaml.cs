@@ -31,6 +31,7 @@ internal sealed partial class AirContextPane : UserControl
     private bool refreshing;
     private bool checking;
     private bool signInExpired;
+    private Task? expiredWatch;
     private CancellationTokenSource? signInCancel;
     private DateTime lastProbe;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -110,6 +111,23 @@ internal sealed partial class AirContextPane : UserControl
         signInExpired = result.State == "requiresLogin" && result.SignedIn != true;
         this.FindControl<Button>("ContextSignIn")!.IsVisible = signInExpired;
         this.FindControl<Button>("ContextSignIn")!.IsEnabled = !contextBusy;
+        // While this section shows the sign-in as missing or expired, its status is read again so a sign-in made elsewhere shows up on its own.
+        if (signInExpired && IsEffectivelyVisible && expiredWatch is not { IsCompleted: false } && lifetime is { } current) expiredWatch = WatchExpiredAsync(current.Token);
+    }
+
+    // Bounded: the status is read every SignInPollInterval for up to a few minutes, and only while this section is visible and still expired.
+    private async Task WatchExpiredAsync(CancellationToken token)
+    {
+        try
+        {
+            for (var attempt = 0; attempt < 60 && !token.IsCancellationRequested; attempt++)
+            {
+                await Task.Delay(SignInPollInterval, token);
+                if (!IsEffectivelyVisible || !signInExpired) return;
+                if (!contextBusy) await CheckAccountAsync();
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     private void SetSigningIn(bool running)

@@ -281,10 +281,15 @@ internal static partial class AirContextChecks
                 E2E.E2eWorkspace.Until(() => Find<StackPanel>(window, "SignInNotice").IsVisible);
                 runtime.SignedIn = true; Button(settings, "ContextRefresh");
                 E2E.E2eWorkspace.Until(() => !Find<StackPanel>(window, "SignInNotice").IsVisible);
-                // An expired account shows Sign in under its text, and the button runs the sign-in here.
+                // An expired account shows Sign in under its text; a sign-in made in a terminal clears the text on its own while the section is open.
+                Tereditor.Plugins.AirContext.UI.AirContextPane.SignInPollInterval = TimeSpan.FromMilliseconds(100);
                 Button(settings, "ContextLogout");
                 E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Not signed in", StringComparison.Ordinal) == true);
                 Require(Find<Button>(settings, "ContextSignIn").IsVisible && !Find<Button>(settings, "ContextSignInCancel").IsVisible, "A signed-out account offered no Sign in under its text.");
+                runtime.SignedIn = true;
+                var polled = System.Diagnostics.Stopwatch.StartNew();
+                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Signed in", StringComparison.Ordinal) == true);
+                Require(polled.Elapsed < TimeSpan.FromSeconds(1) && !Find<Button>(settings, "ContextSignIn").IsVisible, "A sign-in made elsewhere was not noticed within a second.");
                 // Sign in here: the button runs the sign-in, the text goes away, and a cancelled run says so and keeps the account as it was.
                 Button(settings, "ContextLogout");
                 E2E.E2eWorkspace.Until(() => Find<Button>(settings, "ContextSignIn").IsVisible);
@@ -300,6 +305,7 @@ internal static partial class AirContextChecks
                 E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Signed in", StringComparison.Ordinal) == true);
                 Require(clock.Elapsed < TimeSpan.FromSeconds(1) && Find<TextBlock>(settings, "SignInOutput").Text == "Signed in as fixture." && !Find<Button>(settings, "ContextSignIn").IsVisible
                     && !Find<TextBlock>(settings, "AccountState").Text!.Contains("expired", StringComparison.Ordinal), "The Sign in button did not clear the expired text within a second.");
+                Tereditor.Plugins.AirContext.UI.AirContextPane.SignInPollInterval = TimeSpan.FromSeconds(5);
             }
             finally { settings.Close(); }
             E2E.E2eWorkspace.Until(() => Find<CheckBox>(window, "ContextEnabled").IsEnabled);
