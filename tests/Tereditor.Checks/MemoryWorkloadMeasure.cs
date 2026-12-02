@@ -25,10 +25,11 @@ internal static class MemoryWorkloadMeasure
         Transcript(directory, rows);
         InterruptPolls(directory, rows);
         await Recordings(directory, rows);
+        ChatReplay(directory, rows);
         Compaction(rows);
         Console.WriteLine($"{"step",-58} value");
         foreach (var (step, value) in rows) Console.WriteLine($"{step,-58} {value}");
-        if (rows.Count < 8) throw new InvalidOperationException("The memory workload measured too little.");
+        if (rows.Count < 12) throw new InvalidOperationException("The memory workload measured too little.");
         Console.WriteLine("PASS memory workload");
     }
 
@@ -104,6 +105,59 @@ internal static class MemoryWorkloadMeasure
         await service.DisposeAsync();
         rows.Add(("terminal host with 40 stored 1 MB screens: retained", Megabytes(retained)));
         rows.Add(("terminal host with 40 stored 1 MB screens: construction", started.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + " ms"));
+    }
+
+    // A long chat as a restored chat tab replays it: 300 tool calls with the size mix of a coding session (reads of a few to 60 KB,
+    // build output, edits, writes, searches). Retained bytes of the folded chat, then of the same chat with every tool input and
+    // output emptied: the difference is the most that keeping tool payloads on disk could save, per chat tab.
+    internal static string WriteChat(string path, bool payloads, int calls = 300)
+    {
+        var random = new Random(1);
+        string Text(int length) => payloads ? new string((char)('a' + random.Next(26)), length) : "";
+        int Size(int low, int high, int large) => random.Next(20) == 0 ? large : random.Next(low, high);
+        using var writer = new StreamWriter(path);
+        for (var call = 0; call < calls; call++)
+        {
+            var kind = random.Next(100);
+            var (name, input, output) = kind switch
+            {
+                < 40 => ("Read", (object)new { file_path = "/repo/src/File" + call + ".cs" }, Text(Size(2_000, 30_000, 60_000))),
+                < 65 => ("Bash", new { command = "scripts/mise run build " + call }, Text(Size(500, 8_000, 50_000))),
+                < 85 => ("Edit", new { file_path = "/repo/src/File" + call + ".cs", old_string = Text(random.Next(500, 4_000)), new_string = Text(random.Next(500, 4_000)) }, Text(200)),
+                < 90 => ("Write", new { file_path = "/repo/src/New" + call + ".cs", content = Text(random.Next(4_000, 20_000)) }, Text(200)),
+                _ => ("Grep", new { pattern = "Memory" + call }, Text(random.Next(1_000, 6_000))),
+            };
+            if (!payloads) input = new { };
+            var id = "toolu_" + call;
+            writer.Write(JsonSerializer.Serialize(new { type = "assistant", uuid = "a" + call, message = new { id = "msg_" + call, role = "assistant", content = new object[] { new { type = "text", text = "Next I will look at this. " + Text(300) }, new { type = "tool_use", id, name, input } } } }));
+            writer.Write('\n');
+            writer.Write(JsonSerializer.Serialize(new { type = "user", uuid = "u" + call, message = new { role = "user", content = new object[] { new { type = "tool_result", tool_use_id = id, content = output } } } }));
+            writer.Write('\n');
+        }
+        return path;
+    }
+
+    private static void ChatReplay(string directory, List<(string, string)> rows)
+    {
+        static long Retained(string path)
+        {
+            var baseline = GC.GetTotalMemory(forceFullCollection: true);
+            var folder = new Tereditor.Plugins.ClaudeCode.Host.Chat.ChatFolder();
+            Tereditor.Plugins.ClaudeCode.Host.Chat.ChatTranscript.Replay(folder, path, null, CancellationToken.None);
+            var retained = GC.GetTotalMemory(forceFullCollection: true) - baseline;
+            if (folder.Items.Count < 600) throw new InvalidOperationException("The chat replay folded too little: " + folder.Items.Count);
+            GC.KeepAlive(folder);
+            return retained;
+        }
+        var full = WriteChat(Path.Combine(directory, "chat.jsonl"), payloads: true);
+        var empty = WriteChat(Path.Combine(directory, "chat-empty.jsonl"), payloads: false);
+        var size = new FileInfo(full).Length;
+        var withPayloads = Retained(full);
+        var without = Retained(empty);
+        rows.Add(($"chat tab, 300 tool calls ({Megabytes(size)} transcript): retained", Megabytes(withPayloads)));
+        rows.Add(("chat tab, same calls with empty payloads: retained", Megabytes(without)));
+        rows.Add(("chat tab: payloads on disk could save at most", Megabytes(withPayloads - without)));
+        rows.Add(("chat tab: that saving per MB of transcript", Megabytes((long)((withPayloads - without) / (size / (double)Mb)))));
     }
 
     // The heap shape the Mac counters showed (gen2 about 93 MB with 26 MB free, LOH 65 MB with 27 MB free), rebuilt with
