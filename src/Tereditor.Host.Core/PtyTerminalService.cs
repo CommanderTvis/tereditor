@@ -258,7 +258,6 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
                 if (!starting.TryGetValue(request.SessionId, out other))
                 {
                     if (request.Resume) throw new IOException("The terminal session no longer exists.");
-                    if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
                     terminal = terminals.GetValueOrDefault(request.SessionId);
                     preparing = !string.IsNullOrEmpty(request.TabKey) ? new(directory, request.TabKey) : terminal;
                     mcp = McpEndpoint is { } endpoint ? $"{endpoint}/mcp/{Mint(request.SessionId, directory, terminal)}" : null;
@@ -306,30 +305,52 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
             bool stored;
             lock (gate) stored = pending.Contains(request.SessionId);
             var recording = stored ? store?.Load(request.SessionId) : null;
+            // The folder, the working directory and the spawn run outside the lock: a slow one delays this shell alone. The
+            // reservation (`starting`) keeps every other attach and close for this session ordered behind it.
+            string? from;
+            string? reported = null;
             lock (gate)
             {
                 ObjectDisposedException.ThrowIf(disposed, this);
                 if (mine.Closed) throw ClosedWhileStarting();
-                if (!Directory.Exists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
-                process = Start(request, StartDirectory(request, directory), mcp, contributed, program, integrate);
-                var restored = pending.Remove(request.SessionId) ? recording : null;
-                var known = terminal;
-                hosted = new HostedTerminal(process, request.Columns, request.Rows, restored, replay)
+                from = request.DirectoryFrom is { Length: > 0 } source && roots.GetValueOrDefault(source) == directory ? source : null;
+                if (from is not null) reported = sessions.GetValueOrDefault(from)?.Shell.Directory;
+            }
+            if (!FolderExists(directory)) throw new DirectoryNotFoundException($"The workspace folder {directory} does not exist.");
+            var startDirectory = StartDirectory(reported, directory);
+            process = Start(request, startDirectory, mcp, contributed, program, integrate);
+            try
+            {
+                lock (gate)
                 {
-                    SessionId = request.SessionId,
-                    Signaled = signals.Publish,
-                    TitleChanged = known is null ? null : title => Retitled(request.SessionId, known, title),
-                    PromptChanged = (status, foreground) =>
+                    // Closed or stopped while the shell was spawned: the reservation is undone below and the shell it made ends.
+                    ObjectDisposedException.ThrowIf(disposed, this);
+                    if (mine.Closed) throw ClosedWhileStarting();
+                    var restored = pending.Remove(request.SessionId) ? recording : null;
+                    var known = terminal;
+                    hosted = new HostedTerminal(process, request.Columns, request.Rows, restored, replay)
                     {
-                        if (known is not null && status.Phase != TerminalShellPhase.Unknown)
-                            Lifecycle?.Invoke(new TerminalPromptChanged(known, status.Phase != TerminalShellPhase.Running, status.LastExitCode, foreground));
-                    }
-                };
-                sessions.Add(request.SessionId, hosted);
-                StartGuard();
-                directories[request.SessionId] = directory;
-                roots[request.SessionId] = directory;
-                attachment = hosted.Attach(request, created: true, prefill);
+                        SessionId = request.SessionId,
+                        Signaled = signals.Publish,
+                        TitleChanged = known is null ? null : title => Retitled(request.SessionId, known, title),
+                        PromptChanged = (status, foreground) =>
+                        {
+                            if (known is not null && status.Phase != TerminalShellPhase.Unknown)
+                                Lifecycle?.Invoke(new TerminalPromptChanged(known, status.Phase != TerminalShellPhase.Running, status.LastExitCode, foreground));
+                        }
+                    };
+                    sessions.Add(request.SessionId, hosted);
+                    StartGuard();
+                    directories[request.SessionId] = directory;
+                    roots[request.SessionId] = directory;
+                    attachment = hosted.Attach(request, created: true, prefill);
+                }
+            }
+            catch
+            {
+                // Nobody owns this shell: ending it here keeps a closed start from leaving a process behind.
+                await process.DisposeAsync();
+                throw;
             }
         }
         finally
@@ -384,13 +405,18 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
 
     // A terminal opened from another one starts where that one's shell last reported being (OSC 7), as Ghostty's
     // window-inherit-working-directory does; only within the same workspace, and only a directory that still exists.
-    private string StartDirectory(TerminalAttachRequest request, string workspace)
+    private string StartDirectory(string? reported, string workspace)
     {
-        if (request.DirectoryFrom is not { Length: > 0 } from || roots.GetValueOrDefault(from) != workspace ||
-            sessions.GetValueOrDefault(from)?.Shell.Directory is not { } reported) return workspace;
-        try { return Path.IsPathFullyQualified(reported) && Directory.Exists(reported) ? reported : workspace; }
+        if (reported is null) return workspace;
+        try { return Path.IsPathFullyQualified(reported) && FolderExists(reported) ? reported : workspace; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return workspace; }
     }
+
+    /// <summary>The folder check of a start; a check makes it slow. Never called under the lock.</summary>
+    internal Func<string, bool> FolderExists { get; set; } = Directory.Exists;
+
+    /// <summary>Runs where a shell is spawned, outside the lock; a check makes the spawn slow.</summary>
+    internal Action<TerminalAttachRequest>? SpawnSeam { get; set; }
 
     public ValueTask<bool> IsBusyAsync(string sessionId, CancellationToken cancellationToken = default)
     {
@@ -757,17 +783,19 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     public async ValueTask DisposeAsync()
     {
         KeyValuePair<string, HostedTerminal>[] all;
+        string[] waiting;
         lock (gate)
         {
             disposed = true; all = [.. sessions]; sessions.Clear(); roots.Clear(); linkedFiles.Clear();
             // A tab still waiting for undo was closed: stopping the host ends it for good.
-            foreach (var (id, expiry) in closing) { expiry.Cancel(); store?.Delete(id); }
-            if (store is not null)
-            {
-                foreach (var (id, terminal) in all.Where(entry => !closing.ContainsKey(entry.Key))) store.Save(id, terminal.Recording());
-            }
+            waiting = [.. closing.Keys];
+            foreach (var expiry in closing.Values) expiry.Cancel();
             closing.Clear();
         }
+        // Recordings are files: written and deleted outside the lock, which only decided what is saved.
+        foreach (var id in waiting) store?.Delete(id);
+        if (store is not null)
+            foreach (var (id, terminal) in all.Where(entry => !waiting.Contains(entry.Key))) store.Save(id, terminal.Recording());
         guardLoop?.Cancel();
         await Owned.StopAllAsync();
         foreach (var (_, terminal) in all) await terminal.DisposeAsync();
@@ -779,6 +807,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     private ITerminalProcess Start(TerminalAttachRequest request, string directory, string? mcpUrl, IReadOnlyDictionary<string, string>? contributed, string? program,
         bool integrate)
     {
+        SpawnSeam?.Invoke(request);
         var fromEnvironment = shell is null && ConfiguredShell() is not null;
         var shellPath = shell ?? LoginShell();
         try

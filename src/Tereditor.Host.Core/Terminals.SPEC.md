@@ -184,10 +184,14 @@ including draining output while closing the pseudoconsole.
   session id from, so a tab nobody attached this run still maps to its session.
 - Tokens are per session id and stable: `Token(TerminalRef)` mints or returns one, also for a tab with no
   shell yet, and `ForToken` and `McpOwner` resolve it. Closing the session forgets it.
-- No plugin hook or host setting is read under the service's lock. An attach that starts a shell first reserves its
+- No plugin hook, host setting, folder check or process spawn runs under the service's lock; the lock guards in-memory
+  state, and a recording is written after it is released. An attach that starts a shell first reserves its
   session id; further attaches for it wait for that start and join its shell, or start one if it failed, while other
   sessions are unaffected. Closing the session meanwhile (or its workspace or project) refuses the start: no shell is
-  spawned and the attaches waiting for it fail. An attach made after the close starts a shell of its own.
+  spawned and the attaches waiting for it fail. A close that arrives while the spawn itself runs lets the spawn end, then
+  the commit finds the reservation closed and ends the shell it made; the attach fails and no tab keeps a process. An
+  attach made after the close starts a shell of its own. `threading-races` case `spawn-under-terminal-lock` holds a slow
+  spawn and a slow folder check and runs list, attach, resize and close of other terminals meanwhile.
 - Before a shell starts for a known tab with none running, `EnvironmentPreparer` is awaited; the plugin runtime
   resolves the workspace environment there (see `Plugins.SPEC.md`) and the synchronous `EnvironmentContributor` only
   reads the result. Hooks of different sessions may run at once.

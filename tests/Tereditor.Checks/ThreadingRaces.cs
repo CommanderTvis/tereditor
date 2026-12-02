@@ -46,6 +46,7 @@ internal static partial class ThreadingRaces
             Host("hook-under-terminal-lock", HookUnderTerminalLock) with { Fixed = true },
             Host("canceled-attach-during-revival", CanceledAttachDuringRevival) with { Fixed = true },
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
+            Host("spawn-under-terminal-lock", SpawnUnderTerminalLock) with { Fixed = true },
             Host("undo-expiry-kills-restored-tab", UndoExpiryKillsRestoredTab) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart) with { Fixed = true },
             Host("claude-reopen-during-start", ClaudeReopenDuringStart) with { Fixed = true },
@@ -354,6 +355,69 @@ internal static partial class ThreadingRaces
             return "a running hook delayed only its own shell, a second attach joined it, and a closed start spawned nothing";
         }
         finally { await terminals.DisposeAsync(); }
+    }
+
+    // A slow shell spawn and a slow folder check must delay their own shell only: PtyTerminalService.gate serves every other
+    // terminal call, so neither may run under it. A close that arrives while the spawn waits still ends in no shell and no process.
+    private static async Task<string> SpawnUnderTerminalLock(string directory)
+    {
+        var slowFolder = Path.Combine(directory, "slow-folder");
+        Directory.CreateDirectory(slowFolder);
+        foreach (var (stage, seam) in new[] { ("spawn", true), ("folder check", false) })
+        {
+            var terminals = new PtyTerminalService("/bin/sh");
+            using var entered = new ManualResetEventSlim();
+            using var release = new ManualResetEventSlim();
+            var marker = "sleep 71" + (seam ? "23" : "24") + ".5";
+            if (seam) terminals.SpawnSeam = request => { if (request.SessionId == "slow") { entered.Set(); release.Wait(TimeSpan.FromMinutes(1)); } };
+            else terminals.FolderExists = path => { if (path == slowFolder) { entered.Set(); release.Wait(TimeSpan.FromMinutes(1)); } return Directory.Exists(path); };
+            var slowRoot = seam ? directory : slowFolder;
+            try
+            {
+                var attaching = Task.Run(() => terminals.AttachAsync(new("slow", slowRoot, "client") { TabKey = "slow", Program = marker }).AsTask());
+                Task<ITerminalSession> joining;
+                try
+                {
+                    Require(entered.Wait(Bound), $"The {stage} of the slow terminal runs.");
+                    var other = Task.Run(async () =>
+                    {
+                        _ = terminals.List();
+                        await terminals.IsBusyAsync("some-other-session");
+                        await using var quick = await terminals.AttachAsync(new("quick", directory, "client") { TabKey = "quick" });
+                        await quick.ResizeAsync(100, 30);
+                        _ = terminals.List();
+                        await terminals.CloseAsync("quick");
+                    });
+                    if (!await Finishes(other)) throw new Proven($"list, attach, resize and close of another terminal did not return in {Bound.TotalSeconds} s while a {stage} was slow: the terminal lock was held across it.");
+                    joining = terminals.AttachAsync(new("slow", slowRoot, "second") { TabKey = "slow" }).AsTask();
+                    Require(!joining.IsCompleted, $"A second attach for a shell whose {stage} runs waits for it.");
+                    // Closed while it starts: the slow shell must never appear, and the process the spawn made must end.
+                    var close = Task.Run(() => terminals.CloseAsync("slow").AsTask());
+                    if (!await Finishes(close)) throw new Proven($"closing a terminal did not return in {Bound.TotalSeconds} s while its {stage} was slow.");
+                }
+                finally { release.Set(); }
+                foreach (var attach in new[] { attaching, joining })
+                    try
+                    {
+                        await (await attach.WaitAsync(Bound)).DisposeAsync();
+                        throw new Proven($"a terminal closed during its {stage} still got a shell.");
+                    }
+                    catch (IOException) { }
+                Require(terminals.List().Count(process => process.Terminal.TabKey == "slow") == 0, "The closed terminal has no shell.");
+                if (seam && !Reached(() => !Pgrep(marker)))
+                    throw new Proven("the shell a closed start spawned was left running.");
+            }
+            finally { release.Set(); await terminals.DisposeAsync(); }
+        }
+        return "another terminal's calls went through a slow spawn and a slow folder check, and a start closed meanwhile left no shell";
+    }
+
+    private static bool Pgrep(string text)
+    {
+        using var pgrep = Process.Start(new ProcessStartInfo("pgrep", ["-f", text]) { RedirectStandardOutput = true, UseShellExecute = false })!;
+        pgrep.StandardOutput.ReadToEnd();
+        pgrep.WaitForExit();
+        return pgrep.ExitCode == 0;
     }
 
     // The undo window passes just as the tab is restored: the restored tab must keep a shell.
