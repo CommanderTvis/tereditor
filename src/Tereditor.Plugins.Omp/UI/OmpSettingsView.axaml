@@ -1,5 +1,5 @@
 <StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-            xmlns:agent="using:Tereditor.Plugins.Agent.UI"
+            xmlns:kit="using:Tereditor.Plugins.UI.Kit" xmlns:agent="using:Tereditor.Plugins.Agent.UI"
             x:Class="Tereditor.Plugins.Omp.UI.OmpSettingsView" x:ClassModifier="internal"
             Name="SettingsOmp" Spacing="16">
   <StackPanel Spacing="4">
@@ -7,18 +7,18 @@
       <TextBlock Text="omp" FontSize="15" FontWeight="SemiBold" />
       <agent:EarlySupportBadge />
     </StackPanel>
-    <TextBlock Classes="detail" Text="Launch flags for omp sessions tereditor starts. omp runs from a pinned copy that tereditor downloads and runs on Bun, or from your system installation (https://omp.sh)." />
+    <TextBlock Classes="detail" Text="Launch flags for omp sessions tereditor starts. omp runs from a pinned copy that tereditor downloads and runs on Bun, or from your system installation (https://omp.sh). Model providers and keys are managed in Settings › Plugins › Model providers." />
   </StackPanel>
   <StackPanel x:Name="ModelSourceHost" />
   <agent:AgentSourceSection x:Name="SourceSection" />
   <StackPanel Spacing="4">
     <TextBlock Text="Model (--model)" />
-    <AutoCompleteBox x:Name="OmpModel" PlaceholderText="Use omp's default" MinimumPrefixLength="0" FilterMode="Contains" AutomationProperties.Name="omp model" />
+    <AutoCompleteBox x:Name="OmpModel" PlaceholderText="Use omp's default" MinimumPrefixLength="0" FilterMode="Contains" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="omp model" />
     <TextBlock Classes="detail" Text="A model id, provider/model, or a role such as @smol. Suggestions come from omp's docs; any value is accepted." />
   </StackPanel>
   <StackPanel Spacing="4">
     <TextBlock Text="Approval mode (--approval-mode)" />
-    <AutoCompleteBox x:Name="OmpApprovalMode" PlaceholderText="Use omp's configuration" MinimumPrefixLength="0" FilterMode="Contains" AutomationProperties.Name="omp approval mode" />
+    <AutoCompleteBox x:Name="OmpApprovalMode" PlaceholderText="Use omp's configuration" MinimumPrefixLength="0" FilterMode="Contains" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="omp approval mode" />
     <TextBlock Classes="detail" Text="always-ask, always-ask-cached, write or yolo; any value is passed through." />
   </StackPanel>
   <CheckBox x:Name="OmpAdvisor" AutomationProperties.Name="Run with the advisor">

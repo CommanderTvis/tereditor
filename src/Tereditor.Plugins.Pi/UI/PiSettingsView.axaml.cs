@@ -53,9 +53,9 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
         codemode.Click += (_, _) => Save(settings => settings with { Codemode = codemode.IsChecked == true });
         Start(
         [
-            new(PiSources.System, "System command", "Run the Pi on your PATH."),
-            new(PiSources.Managed, "Managed, pinned", "Run the pinned Pi that tereditor downloads.")
-        ], "Command", "pi command", PiContract.Install, PiContract.CancelInstall, PiContract.Remove);
+            new(PiSources.Managed, "Managed, pinned", "Run the Pi that tereditor downloads, on Bun from Runtimes."),
+            new(PiSources.System, "System command", "Run the Pi on your PATH.")
+        ], "Launch command", "pi launch command", PiContract.Install, PiContract.CancelInstall, PiContract.Remove);
     }
 
     protected override AgentDownload Download(PiStatus state) => new(state.Installing, state.Progress, state.Error, state.PinnedVersion, state.ManagedVersion);
