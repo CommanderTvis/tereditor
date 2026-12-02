@@ -120,7 +120,7 @@ internal static class GcSettingsChecks
         MemoryCounters.TerminalReplayBytes = () => 5L << 20;
         using var listener = new CounterListener();
         Require(listener.Seen.Wait(TimeSpan.FromSeconds(20)), "The memory counters did not report within 20 s: " + string.Join(", ", listener.Values.Keys));
-        foreach (var name in new[] { "footprint", "footprint-peak", "graphics", "gc-committed-peak", "skia-gpu-owned", "skia-gpu-budgeted", "skia-font-cache", "ghostty-targets", "ghostty-views", "terminal-replay", "mask-layers", "masked-scroll-views", "curtain-overlays", "masked-icons", "skia-gpu-purged", "skia-gpu-purges" })
+        foreach (var name in new[] { "footprint", "footprint-peak", "graphics", "gc-committed-peak", "skia-gpu-owned", "skia-gpu-budgeted", "skia-font-cache", "ghostty-targets", "ghostty-views", "terminal-replay", "mask-layers", "masked-scroll-views", "curtain-overlays", "masked-icons", "skia-gpu-purged", "skia-gpu-purges", "gc-committed", "skia-cpu-limit" })
             Require(listener.Values.ContainsKey(name), "The memory counters lack " + name + ".");
         Require(listener.Values["gc-committed-peak"] >= 123 && listener.Values["terminal-replay"] == 5, "The memory counters report wrong values.");
         Require(OperatingSystem.IsMacOS() ? listener.Values["footprint"] > 0 && listener.Values["footprint-peak"] >= listener.Values["footprint"] : double.IsNaN(listener.Values["footprint"]),

@@ -43,9 +43,12 @@ Measured or listed headlessly, not built:
 - Chat tool payloads on disk: a restored chat tab of 300 tool calls (3.2 MB transcript) retains 8.6 MB on the host,
   0.5 MB with empty payloads, so at most 8.2 MB a tab (2.5 MB per MB of transcript; `--memory-workload`). Under the bar,
   and the measured Mac session had agent terminals, not chat tabs. Not built.
+- `dotnet-counters` 10.0 ignores providers given as plain arguments and records only `System.Runtime` (it says
+  "--counters is unspecified"), so every command here now passes `--counters System.Runtime,Tereditor-Memory`. Seen on a
+  Linux VM with the tool's 10.0.750501 release; the earlier Mac run may have used an older release.
 - One text copy per editor document: estimated, not measured. Five copies of a 30 KB file are about 0.3 MB; ten open
   files give back under 2 MB. Not built.
-- Hidden surfaces: closing a tab disposes its bitmaps (`DocumentCache.DropDocumentContent`); hidden Ghostty views
+- Hidden surfaces (from code, nothing run): closing a tab disposes its bitmaps (`DocumentCache.DropDocumentContent`); hidden Ghostty views
   release their targets. Kept while hidden, by design and for every workspace until the tab closes: PDF pages (all
   pages at zoom times scale, about 7.8 MB per letter page at 2x), image and image-diff views at full size, Markdown and
   notebook images, and a plugin surface's frame twice (about 41 MB for a full 2x pane, kept in a collapsed phone
@@ -88,7 +91,7 @@ sweep and terminal memory guard. The 16 lock contentions a second and the 100 % 
 ## The next Mac measurement
 
 1. `scripts/mise run instrumented-native` with the same profile and two agent terminals, one streaming.
-2. From launch, record the counters (scripts/README.md): `~/.tereditor/diag-tools/dotnet-counters collect --process-id <pid> --refresh-interval 5 --duration 00:08:00 --format json -o memory.json System.Runtime Tereditor-Memory`.
+2. From launch, record the counters (scripts/README.md): `~/.tereditor/diag-tools/dotnet-counters collect --process-id <pid> --refresh-interval 5 --duration 00:08:00 --format json -o memory.json --counters System.Runtime,Tereditor-Memory`.
 3. Use the app for 4 minutes, then stop typing and clicking. At 7 minutes (3 minutes without input, so the busy trim has run
    once) run `footprint <pid>` and `vmmap -summary <pid>`.
 4. Compare `graphics` with footprint's "Owned physical footprint (unmapped) (graphics)" line (confirms the counter), and

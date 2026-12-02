@@ -41,7 +41,7 @@ return Guard(() =>
     var counters = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".tereditor", "diag-tools", "dotnet-counters");
     var duration = TimeSpan.FromMinutes(settle + 1);
     string[] collect = ["collect", "--process-id", "<pid>", "--refresh-interval", "5", "--duration", duration.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture),
-        "--format", "json", "-o", Path.Combine(records, label + "-counters.json"), "System.Runtime", "Tereditor-Memory"];
+        "--format", "json", "-o", Path.Combine(records, label + "-counters.json"), "--counters", "System.Runtime,Tereditor-Memory"];
     if (print)
     {
         Console.WriteLine($"{string.Join(' ', switches.Select(pair => $"{pair.Key}={pair.Value}"))} {executable}".TrimStart());
@@ -100,7 +100,7 @@ static int PrintTable(string records)
         ("footprint (tool)", "Physical footprint, footprint's total (MB)"),
         ("Physical footprint (macOS)", "Physical footprint, counter (MB)"),
         ("Owned graphics memory (macOS)", "Owned graphics memory (MB)"),
-        ("GC Committed Bytes", "GC committed (MB)"),
+        ("GC committed now", "GC committed (MB)"),
         ("GC Heap Size", "GC heap size (MB)"),
         ("Skia GPU memory it owns", "Skia GPU owned (MB)"),
         ("Skia GPU resource cache in use", "Skia GPU cache in use (MB)"),
@@ -111,6 +111,7 @@ static int PrintTable(string records)
         ("Scroll views with a curtain mask shown", "Curtain masks shown"),
         ("Scroll views with curtain overlays shown", "Curtain overlays shown"),
         ("Skia resource cache (CPU)", "Skia CPU cache (MB)"),
+        ("Skia resource cache limit (CPU)", "Skia CPU cache limit (MB)"),
         ("Skia glyph cache (CPU)", "Skia glyph cache (MB)"),
         ("Ghostty render targets", "Ghostty targets, upper bound (MB)"),
         ("Terminal replay and resume buffers", "Terminal replay buffers (MB)"),
@@ -148,9 +149,12 @@ static Dictionary<string, double> ReadCounters(string path)
 {
     var values = new Dictionary<string, double>(StringComparer.Ordinal);
     if (!File.Exists(path)) return values;
-    JsonNode? root;
-    try { root = JsonNode.Parse(File.ReadAllText(path)); }
-    catch (JsonException) { return values; } // a run cut short leaves the array unclosed
+    // dotnet-counters 10 writes an empty capture as `"Events": ]`, and a run cut short leaves the array unclosed; a counter
+    // that has no reading (the macOS ones elsewhere) may come out as NaN, which JSON has no word for.
+    var text = File.ReadAllText(path);
+    text = System.Text.RegularExpressions.Regex.Replace(text, @"""Events""\s*:\s*\]", "\"Events\": []");
+    text = System.Text.RegularExpressions.Regex.Replace(text, @":\s*""?-?(NaN|Infinity)""?(?=\s*[,}])", ": null");
+    var root = Parse(text) ?? (text.LastIndexOf('}') is var last and > 0 ? Parse(text[..(last + 1)] + "]}") : null);
     foreach (var item in root?["Events"]?.AsArray() ?? [])
         if (item?["name"]?.GetValue<string>() is { } name && item["value"] is JsonValue value && value.TryGetValue<double>(out var number))
         {
@@ -160,4 +164,10 @@ static Dictionary<string, double> ReadCounters(string path)
             values[key] = bytes ? number / 1048576 : number;
         }
     return values;
+}
+
+static JsonNode? Parse(string text)
+{
+    try { return JsonNode.Parse(text); }
+    catch (JsonException) { return null; }
 }

@@ -51,7 +51,7 @@ dotnet tool install dotnet-gcdump --tool-path ~/.tereditor/diag-tools
 The app opens a socket named `dotnet-diagnostic-<pid>-<n>-socket` in `$TMPDIR`. `dotnet-counters`, `dotnet-trace` and `dotnet-gcdump` all attach to the NativeAOT binary through it (checked on the instrumented build). Find it with `ls "$TMPDIR" | grep dotnet-diagnostic`, or list the processes with `~/.tereditor/diag-tools/dotnet-counters ps`, which shows the app. Then:
 
 ```sh
-~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> System.Runtime
+~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> --counters System.Runtime
 ~/.tereditor/diag-tools/dotnet-trace collect --process-id <pid> --providers Microsoft-Windows-DotNETRuntime:0x200001:5
 ~/.tereditor/diag-tools/dotnet-gcdump collect --process-id <pid> -o heap.gcdump
 ```
@@ -59,7 +59,7 @@ The app opens a socket named `dotnet-diagnostic-<pid>-<n>-socket` in `$TMPDIR`. 
 To see where the footprint goes, read the app's own memory counters with the runtime's in one command:
 
 ```sh
-~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> --refresh-interval 5 System.Runtime Tereditor-Memory
+~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> --refresh-interval 5 --counters System.Runtime,Tereditor-Memory
 ```
 
 `Tereditor-Memory` exists only in builds with EventSource support (this one, Debug and JIT runs; not `native` or the packages). It shows the physical footprint, the owned graphics memory and the footprint peak as macOS accounts them (`footprint` reports the same numbers), the largest footprint sampled every 5 s since launch with its graphics and GC share at that moment (so a late attach still learns the makeup of the startup peak), the GC committed peak, Skia's GPU memory (everything it owns, the budgeted cache and its limit), Skia's CPU glyph and resource caches, Ghostty's texture views with an upper bound for their render targets, the terminal replay buffers, the opacity masks shown (curtain masks, curtain overlays, masked icons and an upper bound for their scratch layers) and the idle GPU purges (see Memory switches below). Skia and Ghostty are read only while a listener is attached. For a record, swap `monitor` for `collect --duration 00:00:30 --format json -o memory.json`.

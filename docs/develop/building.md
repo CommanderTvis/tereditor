@@ -156,7 +156,7 @@ dotnet tool install dotnet-gcdump --tool-path ~/.tereditor/diag-tools
 The app opens a socket named `dotnet-diagnostic-<pid>-<n>-socket` in `$TMPDIR`. `dotnet-counters`, `dotnet-trace` and `dotnet-gcdump` all attach to the NativeAOT binary through it (checked on the instrumented build). Find it with `ls "$TMPDIR" | grep dotnet-diagnostic`, or list the processes with `~/.tereditor/diag-tools/dotnet-counters ps`, which shows the app. Then:
 
 ```sh
-~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> System.Runtime
+~/.tereditor/diag-tools/dotnet-counters monitor --process-id <pid> --counters System.Runtime
 ~/.tereditor/diag-tools/dotnet-trace collect --process-id <pid> --providers Microsoft-Windows-DotNETRuntime:0x200001:5
 ~/.tereditor/diag-tools/dotnet-gcdump collect --process-id <pid> -o heap.gcdump
 ```
