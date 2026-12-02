@@ -1,7 +1,14 @@
 name: Flaky checks
 
 # Runs the full gate several times in shuffled case order and names the cases whose outcome changes between runs
-# (scripts/flaky-compare.cs). Weekly, or by hand: gh workflow run flaky.yml -f runs=5
+# (scripts/flaky-compare.cs). Weekly, or by hand: gh workflow run flaky.yml -f runs=3
+#
+# Time budget. This workflow takes every case (no lane), so a shard is slower than the CI merge shard (`checks (full, k/3)`,
+# about 40 to 55 minutes): the slow cases come on top. The 5 runs of the old setup did not fit in 300 minutes, so a run
+# takes over 55 minutes here (a figure from the job that timed out, not from a CI listing). Now: 3 runs per shard, each bounded by
+# `timeout` at 100 minutes, and the loop starts no run that could not end inside 270 minutes from its start. So the job
+# always ends, uploads what finished and the compare job (`if: always()`) says how many runs each shard completed. The
+# case watchdog of the checks (10 and 15 minutes a case) fails a hung case long before a run bound.
 
 on:
   schedule:
@@ -9,8 +16,8 @@ on:
   workflow_dispatch:
     inputs:
       runs:
-        description: Runs of the gate per shard
-        default: '5'
+        description: Runs of the gate per shard (3 fit the job's time; more stop at the budget)
+        default: '3'
 
 env:
   MISE_LOCKED: '1'
@@ -53,15 +60,26 @@ jobs:
           git config --global user.email ci@example.invalid
           git config --global init.defaultBranch main
       # Every run is kept even when it fails: the comparer is what judges them. Run n uses order seed n.
-      - env:
+      # Each run is bounded by `timeout`; its case watchdog (TEREDITOR_CHECKS_CASE_LIMIT, default 10 and 15 minutes) fails a hung case first.
+      - timeout-minutes: 280
+        env:
           TEREDITOR_CHECKS_JOB_SHARD: ${{ matrix.shard }}
           TEREDITOR_CHECKS_KEEP_GOING: "1"
-          RUNS: ${{ inputs.runs || '5' }}
+          RUNS: ${{ inputs.runs || '3' }}
+          RUN_LIMIT_MINUTES: "100"
+          BUDGET_MINUTES: "270"
         run: |
+          started=$(date +%s)
           for n in $(seq 1 "$RUNS"); do
+            elapsed=$(( ($(date +%s) - started) / 60 ))
+            if [ $((elapsed + RUN_LIMIT_MINUTES)) -gt "$BUDGET_MINUTES" ]; then
+              echo "::warning title=Flaky runs cut short::Shard ${{ matrix.shard }} stops before run $n of $RUNS: $elapsed minutes used, a run may take $RUN_LIMIT_MINUTES, the budget is $BUDGET_MINUTES."
+              break
+            fi
             echo "::group::run $n, order seed $n"
             TEREDITOR_CHECKS_RESULTS="$RUNNER_TEMP/flaky/run-$n-seed-$n" TEREDITOR_CHECKS_ROOT="$RUNNER_TEMP/flaky-fixtures" \
-              sh scripts/mise run check -- --order-seed "$n" || echo "run $n failed"
+              timeout --kill-after=120 "${RUN_LIMIT_MINUTES}m" sh scripts/mise run check -- --order-seed "$n" \
+              || echo "::error title=Run did not pass::shard ${{ matrix.shard }} run $n ended with exit code $? (124 means the run limit)"
             echo "::endgroup::"
           done
       - uses: actions/upload-artifact@v7
@@ -87,9 +105,14 @@ jobs:
             !~/.cache/tereditor/ghostty-avalonia
             !~/.cache/tereditor/zig
           key: tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('mise.toml', 'mise.lock') }}
+      - run: mkdir -p "$RUNNER_TEMP/flaky"
+      # A shard that was canceled or timed out may have uploaded nothing; the comparer reports what is there.
       - uses: actions/download-artifact@v8
+        continue-on-error: true
         with:
           pattern: flaky-shard-*
           path: ${{ runner.temp }}/flaky
           merge-multiple: true
-      - run: sh scripts/mise x -- dotnet run --file scripts/flaky-compare.cs -- "$RUNNER_TEMP/flaky"
+      - env:
+          RUNS: ${{ inputs.runs || '3' }}
+        run: sh scripts/mise x -- dotnet run --file scripts/flaky-compare.cs -- "$RUNNER_TEMP/flaky" "$RUNS"
