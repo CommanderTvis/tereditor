@@ -1,7 +1,9 @@
 using System.Reflection;
 using System.Text.Json;
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -9,6 +11,7 @@ using Avalonia.VisualTree;
 using Tereditor.Checks.E2E;
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.UI;
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
@@ -32,10 +35,107 @@ internal static partial class ClaudeChatUiChecks
     internal static void RunChips(string root)
     {
         T(nameof(ChipsPerAgent), ChipsPerAgent);
+        T(nameof(ChipStripsShareTheirSurface), () => ChipStripsShareTheirSurface(root));
         T(nameof(AcpChipsFollowLateAgent), AcpChipsFollowLateAgent);
         T(nameof(ChipChoiceWritesItsMemberAlone), ChipChoiceWritesItsMemberAlone);
         T(nameof(ChipChoicesInHostState), () => ChipChoicesInHostState(root));
         Console.WriteLine("PASS chat chips per agent");
+    }
+
+    // The strip behind the chips has no color of its own: its pixels are the surface around it (the chat page, or the terminal's canvas), in both
+    // themes, for every agent's chat. The chips keep their fill. Pictures of the footer go to the artifacts folder.
+    private static void ChipStripsShareTheirSurface(string root)
+    {
+        var header = new ChatHeader(ChatStatus.Idle)
+        {
+            Model = "m",
+            PermissionMode = "default",
+            Cwd = "/work/project",
+            Chrome = true,
+            PermissionModes = [new ChatMode("default", "Ask", ""), new ChatMode("auto", "Auto", "")],
+            Usage = new ChatUsage { Input = 1200, Output = 300, CostUsd = 0.5, ContextTokens = 40_000, ContextWindow = 200_000 }
+        };
+        var original = Ui.Theme;
+        var misses = new List<string>();
+        void Expect(bool ok, string message) { if (!ok) misses.Add(message); }
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                foreach (var agent in new[] { TestAgent, PiChat.Agent, AcpChat.Agent })
+                {
+                    var chat = new FakeChat { Header = header };
+                    chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, header));
+                    var choices = ChatChipChoices.InMemory();
+                    _ = choices.SaveAsync(Workspace, Chat, []);
+                    var view = new ChatView(new ChatEnvironment(chat, agent) { ChipChoices = choices }, Workspace, Chat);
+                    var window = new Window { Width = 1000, Height = 600, Content = view, Background = Ui.Surface, RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark };
+                    window.Show();
+                    try
+                    {
+                        Frame(window); Frame(window); Frame(window);
+                        var strip = view.GetVisualDescendants().OfType<WrapPanel>().Single(panel => panel.Name == "ChatChips");
+                        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The chat did not render.");
+                        var path = CheckRoot.Artifact("chat-footer", $"{agent.Name.Replace(' ', '-')}-{theme}.png");
+                        frame.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        Console.WriteLine("RENDER " + path);
+                        var first = strip.Children.First(child => child.IsVisible && child.Bounds.Width > 0);
+                        var gap = first.TranslatePoint(new Point(first.Bounds.Width + 2, first.Bounds.Height / 2), window)!.Value;
+                        var page = Pixel(frame, 2, (int)gap.Y);
+                        var between = Pixel(frame, (int)gap.X, (int)gap.Y);
+                        Expect(between == page, $"{agent.Name} ({theme}): the strip behind the chips is {between}, the page around it {page}.");
+                        Expect(NoFill(strip.Background), $"{agent.Name} ({theme}): the chip strip has a fill of its own.");
+                        var onChip = first.TranslatePoint(new Point(first.Bounds.Width / 2, 2), window)!.Value;
+                        Expect(Pixel(frame, (int)onChip.X, (int)onChip.Y) != page, $"{agent.Name} ({theme}): the chips lost their own fill.");
+                    }
+                    finally { window.Close(); }
+                }
+                TerminalStripMatchesCanvas(theme, Expect);
+            }
+        }
+        finally { Ui.Apply(original); }
+        Require(misses.Count == 0, string.Join(Environment.NewLine, misses));
+        Console.WriteLine("PASS chat chip strips: no color of their own in light and dark");
+    }
+
+    private static bool NoFill(Avalonia.Media.IBrush? brush) => brush is null or Avalonia.Media.ISolidColorBrush { Color.A: 0 };
+
+    // The terminal's accessory rows (Claude Code, Codex and the environment chips all mount there) sit on the strip, which is the terminal's own canvas.
+    private static void TerminalStripMatchesCanvas(string theme, Action<bool, string> Expect)
+    {
+        using var terminal = new Tereditor.UI.Terminal.TerminalView(_ => new FileDropChecks.RecordingTerminal(), new("/tmp", "strip-probe", "", "strip-client"));
+        var window = new Window { Width = 900, Height = 400, Content = terminal, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            var row = new WrapPanel { Margin = new Thickness(8, 0) };
+            row.SetValue(TerminalChips.KindsProperty, TerminalFacts.Kinds("model"));
+            var chip = TerminalChips.Tag(TerminalFacts.FactChip("model", "opus", "model"), "model");
+            chip.Margin = Chips.Gap;
+            row.Children.Add(chip);
+            terminal.Accessories.Children.Add(new ContentControl { Content = row });
+            terminal.ShowChips([]);
+            Frame(window); Frame(window);
+            var strip = terminal.FindControl<Border>("TerminalAccessoriesStrip")!;
+            var expected = ((Avalonia.Media.ISolidColorBrush)Ui.Terminal).Color;
+            Expect(strip.Background is Avalonia.Media.ISolidColorBrush { Color: var color } && color == expected, $"Terminal strip ({theme}): not the terminal canvas color.");
+            Expect(NoFill(row.Background), $"Terminal chip row ({theme}): the row has a fill of its own.");
+            using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The terminal did not render.");
+            var at = chip.TranslatePoint(new Point(0, chip.Bounds.Height / 2), window)!.Value;
+            at = new Point(window.Width - 20, at.Y);
+            var seen = Pixel(frame, (int)at.X, (int)at.Y);
+            Expect(seen == (expected.R, expected.G, expected.B), $"Terminal strip ({theme}): the pixels beside the chip at {at} are {seen}, the canvas {expected}.");
+        }
+        finally { window.Close(); }
+    }
+
+    private static (int R, int G, int B) Pixel(Avalonia.Media.Imaging.WriteableBitmap frame, int x, int y)
+    {
+        using var buffer = frame.Lock();
+        var bytes = new byte[4];
+        System.Runtime.InteropServices.Marshal.Copy(buffer.Address + y * buffer.RowBytes + x * 4, bytes, 0, 4);
+        return buffer.Format == Avalonia.Platform.PixelFormat.Rgba8888 ? (bytes[0], bytes[1], bytes[2]) : (bytes[2], bytes[1], bytes[0]);
     }
 
     private static readonly string[] PiChips = [ChatChips.Environment, ChatChips.Cwd, ChatChips.Ide, ChatChips.Attach, ChatChips.Context, ChatChips.Usage];

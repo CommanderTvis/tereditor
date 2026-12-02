@@ -511,7 +511,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private Button? gear;
 
     /// <summary>
-    /// Gives a fact chip the pickers' look: the same chip fill (set against the terminal-coloured strip), padding, text size and weight. The chips set these as local values, so a style
+    /// Gives a fact chip the pickers' look: the same chip fill, padding, text size and weight. The chips set these as local values, so a style
     /// cannot; rows that fill in later (the environment chips) are followed as their children arrive.
     /// </summary>
     private static void Flatten(Control control, bool chip = true)
