@@ -226,6 +226,9 @@ internal static class AgentPaneAgentsChecks
         return context;
     }
 
+    // A plain test drawing, not any agent's mark.
+    private const string AgentIcon = """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="currentColor"/><rect x="5" y="5" width="6" height="6" fill="#4a90d9"/></svg>""";
+
     private static AcpAgentEntry Entry(string id, string name, bool enabled = true) => new(id, name, "/opt/" + id) { Enabled = enabled };
 
     /// <summary>The ACP plugin's own registration: its agents as chips, the default first, their tabs, and nothing sent to the host by a chip.</summary>
@@ -233,9 +236,9 @@ internal static class AgentPaneAgentsChecks
     {
         var requests = new List<string>();
         var opened = new List<string>();
-        var settings = new AcpSettings { DefaultAgent = "copilot" };
+        var settings = new AcpSettings();
         var context = Context(() => settings, requests, opened);
-        var agents = new AcpAgents();
+        var agents = new AcpAgents { DefaultId = "copilot" };
         var icons = new AcpTabIcons();
         var registry = new PluginRegistry();
         registry.SetActive("claude-code", true);
@@ -254,6 +257,12 @@ internal static class AgentPaneAgentsChecks
             pane.Sync();
             Require(Chips(pane).SequenceEqual(["claude", "acp_copilot", "acp_junie"]), "Each enabled ACP agent is a chip, the ACP default first: " + string.Join(",", Chips(pane)));
             Require(!Chips(pane).Contains("acp"), "There is no ACP chip.");
+            static Control Icon(ToggleButton chip) => ((DockPanel)chip.Content!).Children[0];
+            Require(Icon(Named<ToggleButton>(pane, "AgentChip_acp_junie")!) is not Tereditor.UI.Rendering.AssetIcon, "An agent with no icon on disk wears the generic one.");
+            icons.SetIcons(new Dictionary<string, string> { ["junie"] = AgentIcon });
+            pane.Sync();
+            Require(Icon(Named<ToggleButton>(pane, "AgentChip_acp_junie")!) is Tereditor.UI.Rendering.AssetIcon && Icon(Named<ToggleButton>(pane, "AgentChip_acp_copilot")!) is not Tereditor.UI.Rendering.AssetIcon,
+                "An icon that arrives later redraws that agent's chip with its own icon; the other keeps the generic one.");
             Click(pane, "AgentChip_acp_junie");
             foreach (var tab in new[] { "context", "settings", "capabilities" })
             {
@@ -302,6 +311,15 @@ internal static class AgentPaneAgentsChecks
                 Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
                 application.RequestedThemeVariant = theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
                 var registry = Many(out _);
+                // The ACP chips from the plugin's own registration, one with an icon on disk.
+                registry.RemovePlugin("acp");
+                var context = Context(() => new AcpSettings(), [], []);
+                var agents = new AcpAgents();
+                var icons = new AcpTabIcons();
+                icons.SetIcons(new Dictionary<string, string> { ["junie"] = AgentIcon });
+                agents.Take(context, new AcpAgentList([Entry("junie", "Junie"), Entry("copilot", "GitHub Copilot"), Entry("custom", "My own agent with a very long name")]));
+                registry.SetActive("acp", true);
+                registry.AddAgentPane("acp", AcpUI.PaneRegistration(context, agents, icons));
                 var pane = new AgentPane(registry, () => "/w", () => null, (_, create) => new ContentControl { Content = create() });
                 var window = new Window { Content = pane, Width = 240, Height = 260, Background = Ui.Surface };
                 window.Show();

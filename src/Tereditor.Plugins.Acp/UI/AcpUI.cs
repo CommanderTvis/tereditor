@@ -27,7 +27,7 @@ public sealed class AcpUI : PluginUIModule
             ? activity.Decorate(tab, AcpContract.DocumentScheme) is { } mark ? icon with { Adornment = mark.Adornment } : icon
             : activity.Decorate(tab, AcpContract.DocumentScheme));
         _ = LoadTabIconsAsync(context, tabIcons, null);
-        var agents = new AcpAgents();
+        var agents = new AcpAgents { DefaultId = context.Settings<AcpSettings>().DefaultAgent };
         context.SettingsSection(new("ACP", AcpManifest.Manifest.Icon, () => new AcpSettingsView(context)
         {
             Listed = list => agents.Take(context, list),
@@ -36,7 +36,12 @@ public sealed class AcpUI : PluginUIModule
         agents.Refresh(context);
         context.AgentPane(PaneRegistration(context, agents, tabIcons));
         // The default agent comes first among the ACP chips.
-        var settingsWatch = context.OnSettings<AcpSettings>(_ => context.Invalidate());
+        var settingsWatch = context.OnSettings<AcpSettings>(settings =>
+        {
+            if (settings.DefaultAgent == agents.DefaultId) return;
+            agents.DefaultId = settings.DefaultAgent;
+            context.Invalidate();
+        });
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("acp-chat", (workspace, group) =>
         {
             var button = new Button
@@ -77,7 +82,7 @@ public sealed class AcpUI : PluginUIModule
     internal static AgentPaneRegistration PaneRegistration(IPluginUIContext context, AcpAgents agents, AcpTabIcons tabIcons) =>
         new("acp", "ACP", AcpManifest.Manifest.Icon, workspace => new AcpAgentPane(context, agents, workspace))
         {
-            Agents = _ => [.. agents.Chips(context.Settings<AcpSettings>().DefaultAgent).Select(agent => new AgentPaneAgent(agent.Id, agent.Name, tabIcons.IconOf(agent.Id)))],
+            Agents = _ => [.. agents.Chips().Select(agent => new AgentPaneAgent(agent.Id, agent.Name, tabIcons.IconOf(agent.Id)))],
             AddLabel = "Add an ACP agent",
             Owns = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme },
             AgentOf = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } chat ? tabIcons.AgentOf(chat.WorkspaceId, chat.Id) : null,

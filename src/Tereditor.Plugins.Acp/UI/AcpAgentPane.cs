@@ -24,8 +24,11 @@ internal sealed class AcpAgents
 
     public IReadOnlyList<AcpAgentEntry> Enabled => list is null ? [] : AcpLauncher.Enabled(list.Agents);
 
+    /// <summary>The plugin's default agent (<see cref="AcpSettings.DefaultAgent"/>), kept here from the settings broadcast so the chips never parse settings.</summary>
+    public string DefaultId { get; set; } = "";
+
     /// <summary>The agents that get a chip: the enabled ones, the plugin's default agent first, then in the host's order.</summary>
-    public IReadOnlyList<AcpAgentEntry> Chips(string defaultId) => [.. Enabled.OrderBy(agent => agent.Id == defaultId ? 0 : 1)];
+    public IReadOnlyList<AcpAgentEntry> Chips() => [.. Enabled.OrderBy(agent => agent.Id == DefaultId ? 0 : 1)];
 
     public AcpAgentEntry? Find(string? id) => list?.Agents.FirstOrDefault(agent => agent.Id == id);
 
