@@ -47,3 +47,18 @@ public static class AgentExecutable
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return new(null, word); }
     }
 }
+/// <summary>The rule for a word an agent pane passes to its tool as one argument (a package source, a plugin name).</summary>
+public static class AgentArgument
+{
+    /// <summary>
+    /// Whether <paramref name="value"/> can be passed as one argument with no shell: not empty, at most <paramref name="maxLength"/>
+    /// characters, no surrounding blanks, no control characters, and not an option (a leading dash). Inner blanks pass only when
+    /// <paramref name="allowInnerBlanks"/> is set, for a tool that takes a folder path with spaces.
+    /// </summary>
+    /// <param name="value">The typed or listed word.</param>
+    /// <param name="maxLength">The longest word the tool is given.</param>
+    /// <param name="allowInnerBlanks">Whether blanks inside the word are allowed.</param>
+    public static bool Valid(string value, int maxLength, bool allowInnerBlanks) =>
+        value.Length > 0 && value.Length <= maxLength && value == value.Trim() && value[0] != '-' && !value.Any(char.IsControl)
+        && (allowInnerBlanks || !value.Any(char.IsWhiteSpace));
+}

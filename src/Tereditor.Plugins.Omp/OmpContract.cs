@@ -103,8 +103,7 @@ public static class OmpExtensionSources
     /// Whether a typed source can be passed to omp as one argument: not empty, at most 500 characters, no surrounding blanks, no control
     /// characters, and not an option (omp's plugin parser drops any word that starts with '-').
     /// </summary>
-    public static bool Valid(string source) =>
-        source.Length is > 0 and <= 500 && source == source.Trim() && source[0] != '-' && !source.Any(char.IsControl);
+    public static bool Valid(string source) => AgentArgument.Valid(source, 500, allowInnerBlanks: true);
 }
 
 /// <summary>What a change of the Capabilities tab does.</summary>

@@ -141,12 +141,22 @@ public sealed record PiConfigChanged(string WorkspaceId);
 
 public sealed record PiPackageParams(string WorkspaceId, string Source, bool Local);
 
+/// <summary>The rule and the words for a package change, shared by the pane's confirmation and the host's check.</summary>
+public static class PiPackageSources
+{
+    /// <summary>A source is one argument: at most 300 characters, no blanks, no control characters, and not a flag.</summary>
+    public static bool Valid(string source) => AgentArgument.Valid(source, 300, allowInnerBlanks: false);
+
+    /// <summary>The command a change runs, as the confirmation shows it: <c>pi install &lt;source&gt;</c>, with <c>-l</c> for the project's settings.</summary>
+    public static string CommandLine(string verb, string source, bool local) => $"pi {verb} {PiLaunch.ShellQuote(source)}" + (local ? " -l" : "");
+}
+
 /// <summary>The result of a package change: whether Pi succeeded, and its last output lines.</summary>
 public sealed record PiPackageResult(bool Ok, string Output);
 
 public static class PiContract
 {
-    public const int WireVersion = 3;
+    public const int WireVersion = 4;
 
     public const string DocumentScheme = "pi-chat";
 
@@ -164,17 +174,20 @@ public static class PiContract
     /// <summary>Reads what a Pi session in the workspace would load, plus the open chat's model and commands.</summary>
     public static readonly PluginMethod<PiConfigParams, PiConfigSnapshot> Config = new("config");
 
-    /// <summary>`pi install &lt;source&gt;` (with `-l` for the project). The pane says to restart a chat to load the change.</summary>
+    /// <summary>`pi install &lt;source&gt;` (with `-l` for the project), after the pane's confirmation. One change runs at a time.</summary>
     public static readonly PluginMethod<PiPackageParams, PiPackageResult> PackageInstall = new("packageInstall");
 
-    /// <summary>`pi remove <source>` (with `-l` for the project).</summary>
+    /// <summary>`pi remove &lt;source&gt;` (with `-l` for the project), only for a package the settings file lists.</summary>
     public static readonly PluginMethod<PiPackageParams, PiPackageResult> PackageRemove = new("packageRemove");
+
+    /// <summary>Stops the running package change; its process tree is killed and it answers "Canceled.".</summary>
+    public static readonly PluginMethod<PiNoParams, PiNoParams> CancelPackageChange = new("cancelPackageChange");
 
     public static readonly PluginChannel<PiConfigChanged> ConfigChange = PluginChannel<PiConfigChanged>.Event("configChanged");
 
     /// <summary>The chat contract is shared with the other chat plugins: Pi serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<PiSettings>(PiManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.ActivitySnapshot, Status, Install, CancelInstall, Remove, Config, PackageInstall, PackageRemove], [ChatContract.Updates, ChatContract.Activity, ConfigChange], PiJson.Default, ChatContract.Json);
+        [.. ChatContract.Methods, ChatContract.ActivitySnapshot, Status, Install, CancelInstall, Remove, Config, PackageInstall, PackageRemove, CancelPackageChange], [ChatContract.Updates, ChatContract.Activity, ConfigChange], PiJson.Default, ChatContract.Json);
 }
 
 [JsonSerializable(typeof(PiSettings))]

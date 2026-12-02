@@ -635,3 +635,5 @@ static Tereditor.Plugins.Api.ModelApiKinds.IsKnown(string! kind) -> bool
 Tereditor.Plugins.Api.AgentLaunchContribution.Provider.get -> string?
 Tereditor.Plugins.Api.AgentLaunchContribution.Provider.init -> void
 static Tereditor.Plugins.Api.AgentLaunchComposition.ProviderName(System.Collections.Generic.IEnumerable<Tereditor.Plugins.Api.AgentLaunchContribution!>! contributions) -> string?
+static Tereditor.Plugins.Api.AgentArgument.Valid(string! value, int maxLength, bool allowInnerBlanks) -> bool
+Tereditor.Plugins.Api.AgentArgument
