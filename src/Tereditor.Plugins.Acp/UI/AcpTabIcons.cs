@@ -14,20 +14,18 @@ internal sealed class AcpTabIcons
     private readonly Dictionary<(string Workspace, string Chat), string> agents = [];
     private IReadOnlyDictionary<string, string> icons = new Dictionary<string, string>();
 
-    private bool Has(string agent) => icons.TryGetValue(agent, out var svg) && AcpGlyph.HasIcon(svg);
-
-    /// <summary>Remembers the agent a chat talks to. True when that changed what a tab shows.</summary>
+    /// <summary>Remembers the agent a chat talks to. True when that changed: the tab's icon, and the Agent pane chip the chat selects.</summary>
     public bool SetAgent(string workspace, string chat, string agent)
     {
         lock (gate)
         {
             var changed = !agents.TryGetValue((workspace, chat), out var known) || known != agent;
             agents[(workspace, chat)] = agent;
-            return changed && Has(agent);
+            return changed;
         }
     }
 
-    /// <summary>Takes the agents of a workspace's chats as the host reports them. True when a tab may now look different.</summary>
+    /// <summary>Takes the agents of a workspace's chats as the host reports them. True when one changed: a tab may look different, and a restored chat now selects its agent's chip.</summary>
     public bool SetAgents(string workspace, IReadOnlyDictionary<string, string> chats)
     {
         lock (gate)
@@ -35,32 +33,32 @@ internal sealed class AcpTabIcons
             var changed = false;
             foreach (var (chat, agent) in chats)
             {
-                changed |= (!agents.TryGetValue((workspace, chat), out var known) || known != agent) && Has(agent);
+                changed |= !agents.TryGetValue((workspace, chat), out var known) || known != agent;
                 agents[(workspace, chat)] = agent;
             }
             return changed;
         }
     }
 
-    /// <summary>Takes the icons on disk, by agent id. True when one a chat uses changed.</summary>
+    /// <summary>Takes the icons on disk, by agent id. True when any changed: a chat tab or an agent's chip in the Agent pane may wear it.</summary>
     public bool SetIcons(IReadOnlyDictionary<string, string> svgs)
     {
         lock (gate)
         {
-            var changed = agents.Values.Distinct().Any(agent => icons.GetValueOrDefault(agent) != svgs.GetValueOrDefault(agent));
+            var changed = svgs.Count != icons.Count || svgs.Any(pair => icons.GetValueOrDefault(pair.Key) != pair.Value);
             icons = svgs;
             return changed;
         }
     }
 
-    /// <summary>Adds the icons the host fetched for chats that just started, keeping the others. True when one a chat uses changed.</summary>
+    /// <summary>Adds the icons the host fetched (for a chat that just started, or the settings page), keeping the others. True when any changed.</summary>
     public bool AddIcons(IReadOnlyDictionary<string, string> svgs)
     {
         lock (gate)
         {
             var merged = new Dictionary<string, string>(icons);
             foreach (var (agent, svg) in svgs) merged[agent] = svg;
-            var changed = svgs.Keys.Any(agent => icons.GetValueOrDefault(agent) != merged[agent] && agents.Values.Contains(agent));
+            var changed = svgs.Keys.Any(agent => icons.GetValueOrDefault(agent) != merged[agent]);
             icons = merged;
             return changed;
         }

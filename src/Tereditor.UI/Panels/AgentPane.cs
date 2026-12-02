@@ -13,45 +13,61 @@ using Tereditor.UI.Plugins;
 namespace Tereditor.UI.Panels;
 
 /// <summary>
-/// What the Agent pane remembers per workspace: which agent's chip is shown, the sub-agent, the tab, and whether the user chose the chip
-/// by hand. A focus change to a tab an agent owns takes the chip back (clearing the hand choice); any other focus keeps everything.
+/// What the Agent pane remembers per workspace: which agent's chip is shown, the tab, and whether the user chose the chip by hand. A focus
+/// change to a tab an agent owns takes the chip back (clearing the hand choice); any other focus keeps everything.
 /// </summary>
 internal sealed class AgentPaneState
 {
     public string? Chip { get; private set; }
-    public string? SubAgent { get; private set; }
     public AgentPaneTab Tab { get; set; } = AgentPaneTab.Context;
     public bool Manual { get; private set; }
 
     /// <summary>The focused tab last seen, so a repeated report of the same tab changes nothing.</summary>
     public string? LastKey { get; set; }
 
-    public void Follow(string chip, string? subAgent) { Chip = chip; SubAgent = subAgent; Manual = false; }
-    public void Choose(string chip) { Chip = chip; Manual = true; }
-    public void ChooseSubAgent(string? subAgent) { SubAgent = subAgent; Manual = true; }
+    // A newly focused tab whose owner was not known yet (a restored chat before its plugin learns the agent); a chip click forgets it.
+    private string? unresolved;
 
-    /// <summary>The chip to show: the chosen one while it is still offered, else the first.</summary>
+    public void Follow(string chip) { Chip = chip; Manual = false; unresolved = null; }
+    public void Choose(string chip) { Chip = chip; Manual = true; unresolved = null; }
+
+    /// <summary>The chip to show: the chosen one while it is still offered, else the first. The choice is kept, so it shows again once offered.</summary>
     public string? Shown(IReadOnlyList<string> chips) => Chip is not null && chips.Contains(Chip) ? Chip : chips.FirstOrDefault();
 
     /// <summary>
-    /// Reads the focus: <paramref name="key"/> names the focused tab, <paramref name="owner"/> the chip that holds it (or null).
-    /// Returns whether the chip or sub-agent moved.
+    /// Reads the focus: <paramref name="key"/> names the focused tab, <paramref name="owner"/> the chip that holds it (or null, also while
+    /// the agent of the tab is not known yet). Returns whether the chip moved. A tab that gains its owner while it stays focused takes the
+    /// chip as if it had just been focused, unless the user clicked a chip since.
     /// </summary>
-    public bool Observe(string? key, string? owner, string? subAgent)
+    public bool Observe(string? key, string? owner)
     {
         if (key is null) return false;
-        var changed = key != LastKey;
+        var changed = key != LastKey || key == unresolved;
         LastKey = key;
-        if (owner is null || (!changed && Manual)) return false;
-        var moved = Chip != owner || SubAgent != subAgent;
-        Follow(owner, subAgent);
+        if (owner is null)
+        {
+            if (key != unresolved && changed) unresolved = key;
+            return false;
+        }
+        if (!changed && Manual) return false;
+        var moved = Chip != owner;
+        Follow(owner);
         return moved;
     }
 }
 
 /// <summary>
-/// The Agent side pane: one chip per usable agent, an optional sub-agent picker, and the four tabs Context, Settings, Capabilities and Account.
-/// Agents supply the content; this control only composes it and follows the focused document.
+/// One chip of the Agent pane: a registration that is one agent, or one of the agents of a registration with
+/// <see cref="AgentPaneRegistration.Agents"/>.
+/// </summary>
+/// <param name="Key">The chip's key: plugin id, registration id and, for one of several agents, the agent id.</param>
+/// <param name="Name">The chip control's name: <c>AgentChip_</c> and the registration id, then <c>_</c> and the agent id for one of several.</param>
+internal sealed record AgentOffer(string Key, string Name, PluginRow<AgentPaneRegistration> Row, string? AgentId, string Label, string? IconSvg);
+
+/// <summary>
+/// The Agent side pane: one chip per usable agent, every agent on a par (a plugin with several agents shows one chip for each), and the
+/// four tabs Context, Settings, Capabilities and Account. Agents supply the content; this control only composes it and follows the
+/// focused document.
 /// </summary>
 internal sealed class AgentPane : DockPanel
 {
@@ -59,31 +75,31 @@ internal sealed class AgentPane : DockPanel
     private readonly Func<string> workspace;
     private readonly Func<(string Key, TabRef Tab)?> focused;
     private readonly Func<string, Func<Control>, Control> mount;
+    private readonly Action<string> openSettings;
     private readonly Dictionary<string, AgentPaneState> states = [];
     private readonly Dictionary<string, (Control Content, Control Host, string Workspace)> contents = [];
-    // The tab last handed to each agent's content, so a repeated report is not sent again.
+    // The tab last handed to each chip's content, so a repeated report is not sent again.
     private readonly Dictionary<string, TabRef> subjects = [];
     private TabRef? focusTab;
     private readonly WrapPanel chips = new() { Name = "AgentChips", Margin = new Thickness(8, 4, 8, 0) };
     private readonly StackPanel tabs = new() { Name = "AgentTabs", Orientation = Orientation.Horizontal, Spacing = 0, Margin = new Thickness(8, 0) };
-    private readonly WrapPanel subChips = new() { Name = "AgentSubAgents", Margin = new Thickness(8, 4, 8, 0), IsVisible = false };
     private readonly ContentControl body = new() { Name = "AgentBody", HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     private readonly Border strip;
     private string chipsKey = "";
     private string? shownChip;
-    private string? appliedSub;
-    private string pickerKey = "";
 
     private readonly Func<string> defaultAgent;
 
-    /// <param name="defaultAgent">The plugin id of the user's default agent (host setting <c>default-agent</c>); its chip comes first.</param>
-    public AgentPane(PluginRegistry registry, Func<string> workspace, Func<(string Key, TabRef Tab)?> focused, Func<string, Func<Control>, Control> mount, Func<string>? defaultAgent = null)
+    /// <param name="defaultAgent">The plugin id of the user's default agent (host setting <c>default-agent</c>); its chips come first.</param>
+    /// <param name="openSettings">Opens a settings page by id, for a registration's <see cref="AgentPaneRegistration.AddLabel"/> button.</param>
+    public AgentPane(PluginRegistry registry, Func<string> workspace, Func<(string Key, TabRef Tab)?> focused, Func<string, Func<Control>, Control> mount, Func<string>? defaultAgent = null,
+        Action<string>? openSettings = null)
     {
         this.registry = registry; this.workspace = workspace; this.focused = focused; this.mount = mount; this.defaultAgent = defaultAgent ?? (() => "");
+        this.openSettings = openSettings ?? (_ => { });
         Name = "AgentPane";
         Background = Ui.Sidebar;
         SetDock(chips, Dock.Top); Children.Add(chips);
-        SetDock(subChips, Dock.Top); Children.Add(subChips);
         var scroller = new ScrollViewer { Content = tabs, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
         // The divider runs across the whole strip; the selected tab's underline sits on it.
         strip = new Border { Name = "AgentTabStrip", Child = scroller, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Margin = new Thickness(0, 4, 0, 4) };
@@ -109,25 +125,66 @@ internal sealed class AgentPane : DockPanel
         }
     }
 
-    /// <summary>
-    /// The chips offered now: the user's default agent first, then the fixed order of the agents: Claude Code, Codex, Pi, omp, ACP, then any other.
-    /// With no chip chosen, the first is shown, so the default agent's pane opens first.
-    /// </summary>
-    internal IReadOnlyList<(string Key, PluginRow<AgentPaneRegistration> Row)> Offered()
+    /// <summary>The registrations of active plugins whose agent is usable: the user's default agent first, then Claude Code, Codex, Pi, omp, ACP, then any other.</summary>
+    private IEnumerable<PluginRow<AgentPaneRegistration>> Registrations()
     {
         string[] order = ["claude-code", "codex", "pi", "omp", "acp"];
         var preferred = defaultAgent();
-        return [.. registry.AgentPanes
+        return registry.AgentPanes
             .Where(row => registry.Active.Contains(row.PluginId) && Safely(() => row.Value.Usable?.Invoke() ?? true))
             .OrderBy(row => row.PluginId == preferred ? 0 : 1)
-            .ThenBy(row => Array.IndexOf(order, row.PluginId) is var at and >= 0 ? at : order.Length)
-            .Select(row => (row.PluginId + ":" + row.Value.Id, row))];
+            .ThenBy(row => Array.IndexOf(order, row.PluginId) is var at and >= 0 ? at : order.Length);
+    }
+
+    /// <summary>
+    /// The chips offered now, in the order of <see cref="Registrations"/>; a registration with several agents gives one chip per agent in its
+    /// own order, and a key offered twice keeps its first chip. With no chip chosen, the first is shown, so the default agent's pane opens first.
+    /// </summary>
+    internal IReadOnlyList<AgentOffer> Offered()
+    {
+        var current = workspace();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var offers = new List<AgentOffer>();
+        foreach (var row in Registrations())
+        {
+            if (row.Value.Agents is not { } agents)
+            {
+                var key = row.PluginId + ":" + row.Value.Id;
+                if (seen.Add(key)) offers.Add(new(key, "AgentChip_" + row.Value.Id, row, null, row.Value.Label, null));
+                continue;
+            }
+            IReadOnlyList<AgentPaneAgent> list = [];
+            try { list = agents(current) ?? []; }
+            catch (Exception error) { Console.Error.WriteLine("Agent pane agents failed: " + error.Message); }
+            foreach (var agent in list)
+            {
+                if (agent is null || string.IsNullOrEmpty(agent.Id)) continue;
+                var key = row.PluginId + ":" + row.Value.Id + ":" + agent.Id;
+                if (seen.Add(key)) offers.Add(new(key, "AgentChip_" + row.Value.Id + "_" + agent.Id, row, agent.Id, agent.Label, agent.IconSvg));
+            }
+        }
+        return offers;
     }
 
     private static bool Safely(Func<bool> read)
     {
         try { return read(); }
         catch (Exception error) { Console.Error.WriteLine("Agent pane callback failed: " + error.Message); return false; }
+    }
+
+    /// <summary>The chip that holds a tab: the first registration that owns it, and for one with several agents the agent the tab names. Null when no offered chip does.</summary>
+    private static string? Owner(IReadOnlyList<AgentOffer> offered, TabRef tab)
+    {
+        foreach (var row in offered.Select(offer => offer.Row).Distinct())
+        {
+            if (row.Value.Owns is not { } owns || !Safely(() => owns(tab))) continue;
+            if (row.Value.Agents is null) return row.PluginId + ":" + row.Value.Id;
+            var agent = row.Value.AgentOf is { } of ? Try(() => of(tab)) : null;
+            if (agent is null) return null;
+            var key = row.PluginId + ":" + row.Value.Id + ":" + agent;
+            return offered.Any(offer => offer.Key == key) ? key : null;
+        }
+        return null;
     }
 
     /// <summary>Reads the focus, the roster and the registrations again and redraws what changed. Cheap; called on every layout or plugin change.</summary>
@@ -139,15 +196,7 @@ internal sealed class AgentPane : DockPanel
         if (focused() is { } focus)
         {
             focusTab = focus.Tab;
-            string? owner = null, sub = null;
-            foreach (var (key, row) in offered)
-                if (row.Value.Owns is { } owns && Safely(() => owns(focus.Tab)))
-                {
-                    owner = key;
-                    sub = row.Value.SubAgentOf is { } of ? Try(() => of(focus.Tab)) : null;
-                    break;
-                }
-            state.Observe(focus.Key, owner, sub);
+            state.Observe(focus.Key, Owner(offered, focus.Tab));
         }
         Render(offered);
     }
@@ -160,24 +209,31 @@ internal sealed class AgentPane : DockPanel
 
     private void Render() => Render(Offered());
 
-    private void Render(IReadOnlyList<(string Key, PluginRow<AgentPaneRegistration> Row)> offered)
+    private void Render(IReadOnlyList<AgentOffer> offered)
     {
         var state = State;
         var keys = offered.Select(item => item.Key).ToArray();
         shownChip = state.Shown(keys);
-        var signature = string.Join('|', offered.Select(item => item.Key + "=" + item.Row.Value.Label)) + "#" + shownChip;
+        // Content of a chip that is gone (an agent removed, a plugin turned off) is let go; it is made again if the chip comes back.
+        foreach (var gone in contents.Keys.Where(key => !keys.Contains(key)).ToArray()) { contents.Remove(gone); subjects.Remove(gone); }
+        var adders = Registrations().Where(row => row.Value.Agents is not null && row.Value.AddLabel is { Length: > 0 })
+            .DistinctBy(row => row.PluginId).ToArray();
+        var signature = string.Join('|', offered.Select(item => item.Key + "=" + item.Label + "=" + item.IconSvg?.GetHashCode()))
+            + "+" + string.Join('|', adders.Select(row => row.PluginId + "=" + row.Value.AddLabel));
         if (signature != chipsKey)
         {
             chipsKey = signature;
             chips.Children.Clear();
-            foreach (var (key, row) in offered)
+            foreach (var offer in offered)
             {
-                var chip = Chip("AgentChip_" + row.Value.Id, row.Value.Label, PluginIcons.Resolve(row.Value.Icon, registry.Entry(row.PluginId), Ui.Muted, 14), 24);
-                chip.Tag = key;
-                chip.IsChecked = key == shownChip;
+                var icon = offer.IconSvg is { Length: > 0 } svg ? PluginIcons.ResolveSvg(svg, Ui.Muted, 14) : PluginIcons.Resolve(offer.Row.Value.Icon, registry.Entry(offer.Row.PluginId), Ui.Muted, 14);
+                var chip = Chip(offer.Name, offer.Label, icon, 24);
+                chip.Tag = offer.Key;
+                var key = offer.Key;
                 chip.Click += (_, _) => { State.Choose(key); Render(); };
                 chips.Children.Add(chip);
             }
+            foreach (var adder in adders) chips.Children.Add(AddButton(adder, compact: true));
         }
         // A click toggles the button before this runs; the shown chip stays checked, so clicking it again changes nothing.
         foreach (var chip in chips.Children.OfType<ToggleButton>()) chip.IsChecked = Equals(chip.Tag, shownChip);
@@ -186,41 +242,68 @@ internal sealed class AgentPane : DockPanel
         foreach (var segment in tabs.Children.OfType<ToggleButton>()) segment.IsChecked = Equals(segment.Tag, state.Tab);
         if (shownChip is null)
         {
-            subChips.IsVisible = false;
-            var none = Ui.Text("No agent is enabled. Turn one on in Settings, Plugins.", Ui.Muted, 13);
-            none.Name = "AgentNone"; none.Margin = new Thickness(8); none.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
-            body.Content = none;
+            body.Content = Empty(adders);
             return;
         }
-        var shown = offered.First(item => item.Key == shownChip).Row;
+        var shown = offered.First(item => item.Key == shownChip);
+        var row = shown.Row;
         var current = workspace();
         if (contents.TryGetValue(shownChip, out var held) && held.Workspace != current)
         {
-            var kept = shown.Value.Retarget is { } retarget && Safe(() => retarget(held.Content, current));
+            var kept = row.Value.Retarget is { } retarget && Safe(() => retarget(held.Content, current));
             if (kept) contents[shownChip] = held with { Workspace = current };
             else contents.Remove(shownChip);
             subjects.Remove(shownChip);
         }
         if (!contents.TryGetValue(shownChip, out held))
         {
-            var host = mount(shown.PluginId, () => shown.Value.Create(current));
+            // Made only when its chip is shown, so a chip appearing creates, starts and asks nothing.
+            var host = mount(row.PluginId, () => row.Value.Create(current));
             var content = host is ContentControl { Content: Control inner } ? inner : host;
             contents[shownChip] = held = (content, host, current);
-            appliedSub = null; pickerKey = "";
             subjects.Remove(shownChip);
+            if (shown.AgentId is { } agent && row.Value.SelectAgent is { } select)
+            {
+                try { select(content, agent); } catch (Exception error) { Console.Error.WriteLine("Agent pane agent failed: " + error.Message); }
+            }
         }
-        Follow(shownChip, shown, held.Content);
-        ShowPicker(shown, state, current, held.Content);
-        if (shown.Value.ShowTab is { } show) { try { show(held.Content, state.Tab); } catch (Exception error) { Console.Error.WriteLine("Agent pane tab failed: " + error.Message); } }
+        Follow(shown, held.Content);
+        if (row.Value.ShowTab is { } show) { try { show(held.Content, state.Tab); } catch (Exception error) { Console.Error.WriteLine("Agent pane tab failed: " + error.Message); } }
         if (!ReferenceEquals(body.Content, held.Host)) body.Content = held.Host;
     }
 
-    // The content describes the focused tab's session while that tab is the agent's own; any other focus leaves it on the last one.
-    private void Follow(string chip, PluginRow<AgentPaneRegistration> row, Control content)
+    // With no chip: a plugin that adds agents (on, but with none yet) offers its button here; otherwise no agent plugin is on.
+    private Control Empty(IReadOnlyList<PluginRow<AgentPaneRegistration>> adders)
     {
+        var panel = new StackPanel { Name = "AgentNone", Margin = new Thickness(8), Spacing = 8 };
+        var text = Ui.Text(adders.Count > 0 ? "No agent is set up yet." : "No agent is enabled. Turn one on in Settings, Plugins.", Ui.Muted, 13);
+        text.TextWrapping = TextWrapping.Wrap;
+        panel.Children.Add(text);
+        foreach (var row in adders) panel.Children.Add(AddButton(row, compact: false));
+        return panel;
+    }
+
+    // Opens the plugin's own settings section, where its agents are added and its shared options live. Nothing else happens on the click.
+    private Button AddButton(PluginRow<AgentPaneRegistration> row, bool compact)
+    {
+        var label = row.Value.AddLabel!;
+        void Open() => openSettings(UiPages.PluginSection(row.PluginId));
+        var button = compact ? Ui.IconButton("add", label, Open) : Ui.Button(label, Open, "add");
+        button.Name = (compact ? "AgentAdd_" : "AgentNoneAdd_") + row.Value.Id;
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        if (compact) { button.Width = 24; button.Height = 24; }
+        Avalonia.Automation.AutomationProperties.SetName(button, label);
+        return button;
+    }
+
+    // The content describes the focused tab's session while that tab is this chip's own; any other focus leaves it on the last one.
+    private void Follow(AgentOffer offer, Control content)
+    {
+        var row = offer.Row;
         if (focusTab is not { } tab || row.Value.Focus is not { } focus || row.Value.Owns is not { } owns || !Safely(() => owns(tab))) return;
-        if (subjects.TryGetValue(chip, out var applied) && applied == tab) return;
-        subjects[chip] = tab;
+        if (offer.AgentId is { } agent && (row.Value.AgentOf is not { } of || Try(() => of(tab)) != agent)) return;
+        if (subjects.TryGetValue(offer.Key, out var applied) && applied == tab) return;
+        subjects[offer.Key] = tab;
         try { focus(content, tab); } catch (Exception error) { Console.Error.WriteLine("Agent pane focus failed: " + error.Message); }
     }
 
@@ -267,43 +350,14 @@ internal sealed class AgentPane : DockPanel
     private static ToggleButton Chip(string name, string label, Control icon, double height)
     {
         var chip = Ui.Segment(name, label);
-        chip.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 4,
-            Children = { icon, new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } }
-        };
+        // A name wider than a narrow pane is cut with an ellipsis instead of running past the edge; the tooltip has it whole.
+        var text = new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(4, 0, 0, 0) };
+        DockPanel.SetDock(icon, Dock.Left);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        chip.Content = new DockPanel { Children = { icon, text } };
         chip.Height = height;
+        ToolTip.SetTip(chip, label);
+        Avalonia.Automation.AutomationProperties.SetName(chip, label);
         return chip;
-    }
-
-    private void ShowPicker(PluginRow<AgentPaneRegistration> row, AgentPaneState state, string current, Control content)
-    {
-        IReadOnlyList<AgentSubAgent> list = [];
-        if (row.Value.SubAgents is { } subs) { try { list = subs(current); } catch (Exception error) { Console.Error.WriteLine("Agent pane sub-agents failed: " + error.Message); } }
-        // One sub-agent is used as is; the chip row appears only when there is a choice.
-        subChips.IsVisible = list.Count > 1;
-        if (list.Count == 0) return;
-        var wanted = list.FirstOrDefault(item => item.Id == state.SubAgent) ?? list[0];
-        var key = row.PluginId + "|" + string.Join('|', list.Select(item => item.Id + "=" + item.Label + "=" + item.IconSvg?.GetHashCode()));
-        if (key != pickerKey)
-        {
-            pickerKey = key;
-            subChips.Children.Clear();
-            foreach (var item in list)
-            {
-                var icon = item.IconSvg is { Length: > 0 } svg ? PluginIcons.ResolveSvg(svg, Ui.Muted, 12) : PluginIcons.Resolve(row.Value.Icon, registry.Entry(row.PluginId), Ui.Muted, 12);
-                var chip = Chip("AgentSubAgent_" + item.Id, item.Label, icon, 20);
-                chip.Tag = item.Id;
-                chip.Click += (_, _) => { State.ChooseSubAgent(item.Id); Render(); };
-                subChips.Children.Add(chip);
-            }
-        }
-        foreach (var chip in subChips.Children.OfType<ToggleButton>()) chip.IsChecked = Equals(chip.Tag, wanted.Id);
-        if (appliedSub != wanted.Id && row.Value.SelectSubAgent is { } select)
-        {
-            appliedSub = wanted.Id;
-            try { select(content, wanted.Id); } catch (Exception error) { Console.Error.WriteLine("Agent pane sub-agent failed: " + error.Message); }
-        }
     }
 }

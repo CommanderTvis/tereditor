@@ -7,36 +7,53 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Acp.UI;
 
-/// <summary>What the Agent pane knows of the configured ACP agents: a copy read from the host, so the pane and its picker answer from memory.</summary>
+/// <summary>
+/// What the Agent pane knows of the configured ACP agents: a copy read from the host, so the chips and their content answer from memory.
+/// Every list the host returns (a read, an add, an edit, a removal, an install) is taken here, so the chips follow the user's changes at once.
+/// </summary>
 internal sealed class AcpAgents
 {
     private AcpAgentList? list;
     private string key = "";
+
+    /// <summary>Raised on the UI thread after the list changed.</summary>
+    public event Action? Changed;
 
     /// <summary>False until the host has answered once.</summary>
     public bool Loaded => list is not null;
 
     public IReadOnlyList<AcpAgentEntry> Enabled => list is null ? [] : AcpLauncher.Enabled(list.Agents);
 
+    /// <summary>The agents that get a chip: the enabled ones, the plugin's default agent first, then in the host's order.</summary>
+    public IReadOnlyList<AcpAgentEntry> Chips(string defaultId) => [.. Enabled.OrderBy(agent => agent.Id == defaultId ? 0 : 1)];
+
     public AcpAgentEntry? Find(string? id) => list?.Agents.FirstOrDefault(agent => agent.Id == id);
 
-    /// <summary>Reads the agents again off the UI thread; invalidates the plugin's contributions when the list changed.</summary>
+    /// <summary>Reads the agents again off the UI thread (the host's own list, no agent runs); see <see cref="Take"/>.</summary>
     public void Refresh(IPluginUIContext context) => _ = Task.Run(async () =>
     {
         try
         {
             var read = await context.RequestAsync(AcpContract.Agents, new AcpNoParams());
-            var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.Version}"));
-            if (next == key) return;
-            Dispatcher.UIThread.Post(() => { list = read; key = next; context.Invalidate(); });
+            Dispatcher.UIThread.Post(() => Take(context, read));
         }
         catch (Exception error) when (error is not OperationCanceledException) { }
     });
+
+    /// <summary>Takes a list the host returned, on the UI thread; when it differs, invalidates the plugin's contributions and raises <see cref="Changed"/>.</summary>
+    public void Take(IPluginUIContext context, AcpAgentList read)
+    {
+        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}"));
+        if (list is not null && next == key) return;
+        list = read; key = next;
+        context.Invalidate();
+        Changed?.Invoke();
+    }
 }
 
 /// <summary>
-/// The ACP agent's side of the Agent pane: the agent the picker or the focused chat names, under the four tabs. It reads what the agent's entry
-/// says and runs the sign-in the settings page runs; the registry and the entry's editing stay in Settings, ACP.
+/// One ACP agent's content in the Agent pane, under its own chip: what its entry says, under the four tabs, and the sign-in the settings
+/// page runs. Adding agents, the registry and each entry's editing stay in Settings › ACP, which every tab links to.
 /// </summary>
 internal sealed class AcpAgentPane : DockPanel
 {
@@ -54,7 +71,9 @@ internal sealed class AcpAgentPane : DockPanel
         Name = "AcpAgentPane";
         Background = Ui.Sidebar;
         Children.Add(new ScrollViewer { Name = "AcpAgentBody", Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
-        AttachedToVisualTree += (_, _) => { agents.Refresh(context); Render(); };
+        void Changed() => Render();
+        AttachedToVisualTree += (_, _) => { agents.Changed += Changed; Render(); };
+        DetachedFromVisualTree += (_, _) => agents.Changed -= Changed;
     }
 
     internal bool Retarget(string next)
@@ -66,7 +85,8 @@ internal sealed class AcpAgentPane : DockPanel
         return true;
     }
 
-    internal void Select(string? id) { if (agentId == id) return; agentId = id; Render(); }
+    /// <summary>The agent this content describes, for its whole life: the pane makes one content per agent chip.</summary>
+    internal void Select(string id) { if (agentId == id) return; agentId = id; Render(); }
 
     internal void ShowTab(AgentPaneTab next) { if (tab == next) return; tab = next; Render(); }
 
@@ -75,14 +95,14 @@ internal sealed class AcpAgentPane : DockPanel
 
     private void Render()
     {
-        var entry = agents.Find(agentId) ?? agents.Enabled.FirstOrDefault();
+        var entry = agents.Find(agentId);
         var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + workspaceId + "|" + agents.Loaded;
         if (key == rendered) return;
         rendered = key;
         var panel = new StackPanel { Margin = new Thickness(8, 4), Spacing = 6 };
         if (entry is null)
         {
-            panel.Children.Add(Line(agents.Loaded ? "No ACP agent is set up. Add one in Settings, ACP." : "Reading the ACP agents...", name: "AcpAgentNone"));
+            panel.Children.Add(Line(agents.Loaded ? "This agent is no longer set up. Add one in Settings › ACP." : "Reading the ACP agents…", name: "AcpAgentNone"));
             panel.Children.Add(SettingsLink());
             body.Content = panel;
             return;
@@ -96,15 +116,17 @@ internal sealed class AcpAgentPane : DockPanel
                 panel.Children.Add(Line("Runs: " + string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args)), hint: true, name: "AcpAgentRuns"));
                 panel.Children.Add(Line("Folder: " + (entry.Cwd.Length > 0 ? entry.Cwd : ScopedSetting.AbbreviateHomePath(workspaceId)), hint: true));
                 panel.Children.Add(Line("The agent reports its own context in the chat."));
+                panel.Children.Add(SettingsLink());
                 break;
             case AgentPaneTab.Settings:
                 var mode = entry.DefaultMode.Length > 0 ? entry.KnownModes.FirstOrDefault(known => known.Id == entry.DefaultMode)?.Name ?? entry.DefaultMode : "the agent's default";
                 panel.Children.Add(Line("A new chat with " + entry.Name + " starts in " + mode + ".", name: "AcpAgentMode"));
-                panel.Children.Add(Line("Change the mode, the launch command and the folder in Settings, ACP.", hint: true));
+                panel.Children.Add(Line("Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.", hint: true));
                 panel.Children.Add(SettingsLink());
                 break;
             case AgentPaneTab.Capabilities:
                 panel.Children.Add(Line(entry.Name + " has nothing here yet.", name: "AcpAgentNothing"));
+                panel.Children.Add(SettingsLink());
                 break;
             default:
                 panel.Children.Add(new AcpSignInSection(context, entry.Id));

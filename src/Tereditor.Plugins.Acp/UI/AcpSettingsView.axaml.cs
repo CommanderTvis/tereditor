@@ -38,6 +38,12 @@ internal sealed partial class AcpSettingsView : Grid
     private readonly HashSet<string> updating = [];
     private readonly Dictionary<string, string> updateErrors = [];
 
+    /// <summary>Told every agent list the host returns here (a read, an add, an edit, a removal, an install), so the Agent pane's chips follow at once.</summary>
+    internal Action<AcpAgentList>? Listed { get; init; }
+
+    /// <summary>Told the icons this page read, so the Agent pane's chips wear them too.</summary>
+    internal Action<IReadOnlyDictionary<string, string>>? IconsRead { get; init; }
+
     /// <summary>Asks whether to install a plan; null shows the dialog over this window. A check sets it so no window is needed.</summary>
     internal Func<AcpInstallPlan, Task<bool>>? Confirm { get; set; }
 
@@ -119,6 +125,7 @@ internal sealed partial class AcpSettingsView : Grid
     {
         configured = agents.Agents;
         problems = agents.Problems;
+        Listed?.Invoke(agents);
         RenderAll(rebuildDetail);
     }
 
@@ -223,7 +230,7 @@ internal sealed partial class AcpSettingsView : Grid
             panel.Children.Add(checks);
         }
 
-        var enabled = new CheckBox { Name = "AcpEnabled", Content = "Offer this agent in the New ACP chat button", IsChecked = entry.Enabled };
+        var enabled = new CheckBox { Name = "AcpEnabled", Content = "Offer this agent in the New ACP chat button and the Agent pane", IsChecked = entry.Enabled };
         enabled.IsCheckedChanged += (_, _) => Edit(item => item with { Enabled = enabled.IsChecked == true });
         panel.Children.Add(enabled);
         var isDefault = new CheckBox { Name = "AcpIsDefault", Content = "Start this agent when the New ACP chat button is clicked", IsChecked = defaultId == entry.Id };
@@ -352,7 +359,7 @@ internal sealed partial class AcpSettingsView : Grid
         }
         catch (Exception error) when (error is not OperationCanceledException) { updateErrors[agentId] = error.Message; }
         updating.Remove(agentId);
-        if (agents is { } list) { configured = list.Agents; problems = list.Problems; }
+        if (agents is { } list) { configured = list.Agents; problems = list.Problems; Listed?.Invoke(list); }
         RenderAll(true);
     }
 
@@ -422,7 +429,7 @@ internal sealed partial class AcpSettingsView : Grid
             AcpIconSet set;
             try { set = await context.RequestAsync(AcpContract.Icons, new AcpIconParams(refresh, false)); }
             catch (Exception error) when (error is not OperationCanceledException) { return; }
-            await Dispatcher.UIThread.InvokeAsync(() => { icons = set.Svgs; RenderAll(false); });
+            await Dispatcher.UIThread.InvokeAsync(() => { icons = set.Svgs; IconsRead?.Invoke(set.Svgs); RenderAll(false); });
         });
 
     private void RenderList(bool rebuildDetail)

@@ -1202,13 +1202,13 @@ Tereditor.Plugins.Api.UI.PluginDocumentRegistration.MenuEntries.init -> void
 override Tereditor.Plugins.Api.UI.AgentPaneRegistration.Equals(object? obj) -> bool
 override Tereditor.Plugins.Api.UI.AgentPaneRegistration.GetHashCode() -> int
 override Tereditor.Plugins.Api.UI.AgentPaneRegistration.ToString() -> string!
-override Tereditor.Plugins.Api.UI.AgentSubAgent.Equals(object? obj) -> bool
-override Tereditor.Plugins.Api.UI.AgentSubAgent.GetHashCode() -> int
-override Tereditor.Plugins.Api.UI.AgentSubAgent.ToString() -> string!
+override Tereditor.Plugins.Api.UI.AgentPaneAgent.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.UI.AgentPaneAgent.GetHashCode() -> int
+override Tereditor.Plugins.Api.UI.AgentPaneAgent.ToString() -> string!
 static Tereditor.Plugins.Api.UI.AgentPaneRegistration.operator !=(Tereditor.Plugins.Api.UI.AgentPaneRegistration? left, Tereditor.Plugins.Api.UI.AgentPaneRegistration? right) -> bool
 static Tereditor.Plugins.Api.UI.AgentPaneRegistration.operator ==(Tereditor.Plugins.Api.UI.AgentPaneRegistration? left, Tereditor.Plugins.Api.UI.AgentPaneRegistration? right) -> bool
-static Tereditor.Plugins.Api.UI.AgentSubAgent.operator !=(Tereditor.Plugins.Api.UI.AgentSubAgent? left, Tereditor.Plugins.Api.UI.AgentSubAgent? right) -> bool
-static Tereditor.Plugins.Api.UI.AgentSubAgent.operator ==(Tereditor.Plugins.Api.UI.AgentSubAgent? left, Tereditor.Plugins.Api.UI.AgentSubAgent? right) -> bool
+static Tereditor.Plugins.Api.UI.AgentPaneAgent.operator !=(Tereditor.Plugins.Api.UI.AgentPaneAgent? left, Tereditor.Plugins.Api.UI.AgentPaneAgent? right) -> bool
+static Tereditor.Plugins.Api.UI.AgentPaneAgent.operator ==(Tereditor.Plugins.Api.UI.AgentPaneAgent? left, Tereditor.Plugins.Api.UI.AgentPaneAgent? right) -> bool
 Tereditor.Plugins.Api.UI.AgentPaneRegistration
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.<Clone>$() -> Tereditor.Plugins.Api.UI.AgentPaneRegistration!
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.AgentPaneRegistration(string! Id, string! Label, string! Icon, System.Func<string!, Avalonia.Controls.Control!>! Create) -> void
@@ -1228,14 +1228,16 @@ Tereditor.Plugins.Api.UI.AgentPaneRegistration.Retarget.get -> System.Func<Avalo
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.Retarget.init -> void
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.Focus.get -> System.Action<Avalonia.Controls.Control!, Tereditor.Plugins.Api.UI.TabRef?>?
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.Focus.init -> void
-Tereditor.Plugins.Api.UI.AgentPaneRegistration.SelectSubAgent.get -> System.Action<Avalonia.Controls.Control!, string?>?
-Tereditor.Plugins.Api.UI.AgentPaneRegistration.SelectSubAgent.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.SelectAgent.get -> System.Action<Avalonia.Controls.Control!, string!>?
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.SelectAgent.init -> void
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.ShowTab.get -> System.Action<Avalonia.Controls.Control!, Tereditor.Plugins.Api.UI.AgentPaneTab>?
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.ShowTab.init -> void
-Tereditor.Plugins.Api.UI.AgentPaneRegistration.SubAgentOf.get -> System.Func<Tereditor.Plugins.Api.UI.TabRef!, string?>?
-Tereditor.Plugins.Api.UI.AgentPaneRegistration.SubAgentOf.init -> void
-Tereditor.Plugins.Api.UI.AgentPaneRegistration.SubAgents.get -> System.Func<string!, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.AgentSubAgent!>!>?
-Tereditor.Plugins.Api.UI.AgentPaneRegistration.SubAgents.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.AgentOf.get -> System.Func<Tereditor.Plugins.Api.UI.TabRef!, string?>?
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.AgentOf.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.Agents.get -> System.Func<string!, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.AgentPaneAgent!>!>?
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.Agents.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.AddLabel.get -> string?
+Tereditor.Plugins.Api.UI.AgentPaneRegistration.AddLabel.init -> void
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.Usable.get -> System.Func<bool>?
 Tereditor.Plugins.Api.UI.AgentPaneRegistration.Usable.init -> void
 Tereditor.Plugins.Api.UI.AgentPaneTab
@@ -1243,17 +1245,17 @@ Tereditor.Plugins.Api.UI.AgentPaneTab.Account = 3 -> Tereditor.Plugins.Api.UI.Ag
 Tereditor.Plugins.Api.UI.AgentPaneTab.Capabilities = 2 -> Tereditor.Plugins.Api.UI.AgentPaneTab
 Tereditor.Plugins.Api.UI.AgentPaneTab.Context = 0 -> Tereditor.Plugins.Api.UI.AgentPaneTab
 Tereditor.Plugins.Api.UI.AgentPaneTab.Settings = 1 -> Tereditor.Plugins.Api.UI.AgentPaneTab
-Tereditor.Plugins.Api.UI.AgentSubAgent
-Tereditor.Plugins.Api.UI.AgentSubAgent.<Clone>$() -> Tereditor.Plugins.Api.UI.AgentSubAgent!
-Tereditor.Plugins.Api.UI.AgentSubAgent.AgentSubAgent(string! Id, string! Label, string? IconSvg = null) -> void
-Tereditor.Plugins.Api.UI.AgentSubAgent.Deconstruct(out string! Id, out string! Label, out string? IconSvg) -> void
-Tereditor.Plugins.Api.UI.AgentSubAgent.IconSvg.get -> string?
-Tereditor.Plugins.Api.UI.AgentSubAgent.IconSvg.init -> void
-Tereditor.Plugins.Api.UI.AgentSubAgent.Equals(Tereditor.Plugins.Api.UI.AgentSubAgent? other) -> bool
-Tereditor.Plugins.Api.UI.AgentSubAgent.Id.get -> string!
-Tereditor.Plugins.Api.UI.AgentSubAgent.Id.init -> void
-Tereditor.Plugins.Api.UI.AgentSubAgent.Label.get -> string!
-Tereditor.Plugins.Api.UI.AgentSubAgent.Label.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneAgent
+Tereditor.Plugins.Api.UI.AgentPaneAgent.<Clone>$() -> Tereditor.Plugins.Api.UI.AgentPaneAgent!
+Tereditor.Plugins.Api.UI.AgentPaneAgent.AgentPaneAgent(string! Id, string! Label, string? IconSvg = null) -> void
+Tereditor.Plugins.Api.UI.AgentPaneAgent.Deconstruct(out string! Id, out string! Label, out string? IconSvg) -> void
+Tereditor.Plugins.Api.UI.AgentPaneAgent.IconSvg.get -> string?
+Tereditor.Plugins.Api.UI.AgentPaneAgent.IconSvg.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneAgent.Equals(Tereditor.Plugins.Api.UI.AgentPaneAgent? other) -> bool
+Tereditor.Plugins.Api.UI.AgentPaneAgent.Id.get -> string!
+Tereditor.Plugins.Api.UI.AgentPaneAgent.Id.init -> void
+Tereditor.Plugins.Api.UI.AgentPaneAgent.Label.get -> string!
+Tereditor.Plugins.Api.UI.AgentPaneAgent.Label.init -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.AgentPane(Tereditor.Plugins.Api.UI.AgentPaneRegistration! registration) -> void
 Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.get -> string!
 Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.init -> void

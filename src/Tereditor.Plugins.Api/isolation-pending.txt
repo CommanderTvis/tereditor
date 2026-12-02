@@ -130,8 +130,8 @@ P:Tereditor.Plugins.Api.UI.IPluginUIContext.Editors
 P:Tereditor.Plugins.Api.UI.SideToolRegistration.RailDefault
 P:Tereditor.Plugins.Api.UI.SideToolRegistration.Retarget
 P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.Owns
-P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.SubAgentOf
+P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.AgentOf
 P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.ShowTab
 P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.Focus
 P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.Retarget
-P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.SelectSubAgent
+P:Tereditor.Plugins.Api.UI.AgentPaneRegistration.SelectAgent

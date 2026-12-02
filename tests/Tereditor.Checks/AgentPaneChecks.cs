@@ -16,7 +16,7 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// The Agent pane: chips only for usable agents in a fixed order, four tabs, the chip following the focused document, a manual chip kept
-/// until an agent tab is focused again, and the sub-agent chips following the focused ACP chat.
+/// until an agent tab is focused again, and a plugin with several agents (ACP) showing each as its own chip.
 /// </summary>
 internal static class AgentPaneChecks
 {
@@ -42,7 +42,7 @@ internal static class AgentPaneChecks
         }
         app.Window.RevealToolFor(app.Window.WorkspaceRoot, "agent");
         // The pane can sit in the layout before the plugins finish loading, and its chips are rebuilt as agents become usable: click once they match what is offered.
-        try { Until(() => Find<AgentPane>(app, "AgentPane") is { } shown && Chips(shown).SequenceEqual(shown.Offered().Select(offer => offer.Row.Value.Id)) && Chips(shown).Contains(chip)); }
+        try { Until(() => Find<AgentPane>(app, "AgentPane") is { } shown && Chips(shown).SequenceEqual(shown.Offered().Select(offer => offer.Name["AgentChip_".Length..])) && Chips(shown).Contains(chip)); }
         catch (InvalidOperationException)
         {
             Dispatcher.UIThread.RunJobs();
@@ -89,22 +89,22 @@ internal static class AgentPaneChecks
         var acpPicked = new List<string?>();
         var subjects = new List<string>();
         string[] acpAgents = ["copilot", "junie"];
-        void Add(string plugin, string id, Func<TabRef, bool> owns, Func<TabRef, string?>? sub = null, Func<bool>? usable = null, bool picker = false)
+        void Add(string plugin, string id, Func<TabRef, bool> owns, Func<TabRef, string?>? sub = null, Func<bool>? usable = null, bool several = false)
         {
             registry.SetActive(plugin, true);
             registry.AddAgentPane(plugin, new(id, id.ToUpperInvariant(), "robot", _ => new TextBlock { Name = "Body_" + id })
             {
                 Usable = usable,
                 Owns = owns,
-                SubAgentOf = sub,
+                AgentOf = sub,
                 ShowTab = (_, tab) => shownTabs.Add(id + ":" + tab),
                 Focus = (_, tab) => subjects.Add(id + ":" + tab switch { TerminalTabRef terminal => terminal.TabKey, PluginDocumentTabRef chat => chat.Id, _ => "?" }),
-                SubAgents = picker ? _ => [.. acpAgents.Select(agent => new AgentSubAgent(agent, agent))] : null,
-                SelectSubAgent = picker ? (_, agent) => acpPicked.Add(agent) : null
+                Agents = several ? _ => [.. acpAgents.Select(agent => new AgentPaneAgent(agent, agent))] : null,
+                SelectAgent = several ? (_, agent) => acpPicked.Add(agent) : null
             });
         }
         // Registered out of order on purpose: the row keeps the fixed order.
-        Add("acp", "acp", tab => tab is PluginDocumentTabRef { Scheme: "acp-chat" }, tab => tab is PluginDocumentTabRef chat ? chat.Id : null, picker: true);
+        Add("acp", "acp", tab => tab is PluginDocumentTabRef { Scheme: "acp-chat" }, tab => tab is PluginDocumentTabRef chat ? chat.Id : null, several: true);
         Add("codex", "codex", tab => tab is TerminalTabRef { TabKey: "codex-tab" or "codex-tab-2" }, usable: () => codexUsable);
         Add("claude-code", "claude", tab => tab is TerminalTabRef { TabKey: "claude-tab" or "claude-tab-2" } or PluginDocumentTabRef { Scheme: "claude-chat" });
         (string Key, TabRef Tab)? focus = null;
@@ -112,13 +112,13 @@ internal static class AgentPaneChecks
         var window = new Window { Content = pane, Width = 400, Height = 600 };
         window.Show();
         Dispatcher.UIThread.RunJobs();
-        Require(Chips(pane).SequenceEqual(["claude", "codex", "acp"]), "Chips follow the fixed order: " + string.Join(",", Chips(pane)));
+        Require(Chips(pane).SequenceEqual(["claude", "codex", "acp_copilot", "acp_junie"]), "Chips follow the fixed order, each ACP agent its own chip: " + string.Join(",", Chips(pane)));
         Require(Checked(pane) == "claude", "Without a focused agent tab the first chip shows.");
         var preferred = new AgentPane(registry, () => "/other", () => null, (_, create) => new ContentControl { Content = create() }, () => "codex");
         var preferredWindow = new Window { Content = preferred, Width = 400, Height = 600 };
         preferredWindow.Show();
         Dispatcher.UIThread.RunJobs();
-        Require(Chips(preferred).SequenceEqual(["codex", "claude", "acp"]) && Checked(preferred) == "codex",
+        Require(Chips(preferred).SequenceEqual(["codex", "claude", "acp_copilot", "acp_junie"]) && Checked(preferred) == "codex",
             "The default agent's chip comes first and shows while no chip is chosen: " + string.Join(",", Chips(preferred)));
         preferredWindow.Close();
         Require(pane.GetLogicalDescendants().OfType<ToggleButton>().Count(control => control.Name?.StartsWith("AgentTab_", StringComparison.Ordinal) == true) == 4, "The four tabs are always there.");
@@ -128,7 +128,7 @@ internal static class AgentPaneChecks
         codexUsable = false;
         registry.Invalidate("codex");
         pane.Sync();
-        Require(Chips(pane).SequenceEqual(["claude", "acp"]), "An agent that is not usable has no chip.");
+        Require(Chips(pane).SequenceEqual(["claude", "acp_copilot", "acp_junie"]), "An agent that is not usable has no chip.");
         codexUsable = true; pane.Sync();
         focus = ("w|1", new TerminalTabRef("/w", "codex-tab")); pane.Sync();
         Require(Checked(pane) == "codex", "Focusing a Codex terminal shows the Codex chip.");
@@ -150,16 +150,14 @@ internal static class AgentPaneChecks
         Require(Checked(pane) == "claude", "Syncing the same focused tab does not undo a manual choice.");
         focus = ("w|4", new PluginDocumentTabRef("/w", "acp-chat", "junie")); pane.Sync();
         Require(!pane.GetLogicalDescendants().OfType<ComboBox>().Any(), "The pane has no dropdown.");
-        var picker = pane.GetLogicalDescendants().OfType<WrapPanel>().Single(control => control.Name == "AgentSubAgents");
-        string[] SubChips() => [.. picker.Children.OfType<ToggleButton>().Select(chip => ((string)chip.Tag!))];
-        string? SubChecked() => picker.Children.OfType<ToggleButton>().Where(chip => chip.IsChecked == true).Select(chip => (string)chip.Tag!).SingleOrDefault();
-        Require(Checked(pane) == "acp" && picker.IsVisible && SubChips().SequenceEqual(acpAgents) && SubChecked() == "junie" && acpPicked.Last() == "junie", "A focused ACP chat shows the ACP chip and one sub-chip per agent, its own checked.");
+        Require(!pane.GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "AgentSubAgents" || control.Name?.StartsWith("AgentSubAgent_", StringComparison.Ordinal) == true), "The pane has no second row of chips.");
+        Require(Checked(pane) == "acp_junie" && acpPicked.SequenceEqual(["junie"]), "A focused ACP chat selects its own agent's chip, whose content is made for that agent: " + string.Join(",", acpPicked));
         focus = ("w|5", new PluginDocumentTabRef("/w", "acp-chat", "copilot")); pane.Sync();
-        Require(SubChecked() == "copilot" && acpPicked.Last() == "copilot", "Another ACP chat moves the sub-chip selection.");
-        Click(pane, "AgentSubAgent_junie");
-        Require(SubChecked() == "junie" && acpPicked.Last() == "junie", "A click on a sub-chip selects that agent.");
+        Require(Checked(pane) == "acp_copilot" && acpPicked.SequenceEqual(["junie", "copilot"]), "Another ACP chat selects its agent's chip, with content of its own.");
+        Click(pane, "AgentChip_acp_junie");
+        Require(Checked(pane) == "acp_junie" && acpPicked.Count == 2, "A click on an agent's chip shows its content again without making it anew.");
         focus = ("w|5b", new PluginDocumentTabRef("/w", "acp-chat", "copilot")); pane.Sync();
-        Require(SubChecked() == "copilot", "Focusing an ACP chat takes the sub-chip back from a manual choice.");
+        Require(Checked(pane) == "acp_copilot", "Focusing an ACP chat takes the chip back from a manual choice.");
         // Two sessions of one agent: the content is told which one is focused, once, and keeps it while focus is on anything else.
         focus = ("w|6", new TerminalTabRef("/w", "claude-tab")); pane.Sync();
         Require(subjects.Last() == "claude:claude-tab", "Focusing a Claude terminal tells the Claude content which session it is: " + string.Join(",", subjects));
@@ -175,12 +173,11 @@ internal static class AgentPaneChecks
         focus = ("w|10", new TerminalTabRef("/w", "codex-tab-2")); pane.Sync();
         Require(subjects.Last() == "codex:codex-tab-2" && !subjects.Skip(told + 2).Any(entry => entry.StartsWith("claude:", StringComparison.Ordinal)), "A Codex tab goes to the Codex content only.");
         Click(pane, "AgentChip_codex");
-        Require(!picker.IsVisible, "The sub-agent chips show only for an agent that has several sub-agents.");
         registry.RemovePlugin("claude-code");
         pane.Sync();
         Require(!Chips(pane).Contains("claude"), "Disabling a plugin removes its chip.");
         window.Close();
-        Console.WriteLine("PASS agent pane: fixed chip order, usable agents only, follow focus, manual choice kept until an agent tab, sub-agent chips follow the chat");
+        Console.WriteLine("PASS agent pane: fixed chip order, usable agents only, follow focus, manual choice kept until an agent tab, ACP agents as their own chips");
     }
 
     // The agent chips are filled pills; the view tabs are plain text with an accent underline under the selected one: no fill, no box.
@@ -208,6 +205,7 @@ internal static class AgentPaneChecks
     {
         State();
         Compose();
+        AgentPaneAgentsChecks.Run();
     }
 
     /// <summary>
@@ -292,24 +290,36 @@ internal static class AgentPaneChecks
     internal static void State()
     {
         var state = new AgentPaneState();
-        string[] chips = ["claude-code:claude", "codex:codex", "acp:acp"];
+        string[] chips = ["claude-code:claude", "codex:codex", "acp:acp:copilot", "acp:acp:junie"];
         Require(state.Shown(chips) == "claude-code:claude", "Without a choice the first chip shows.");
-        state.Observe("a", "codex:codex", null);
+        state.Observe("a", "codex:codex");
         Require(state.Shown(chips) == "codex:codex" && !state.Manual, "Focusing a Codex tab shows the Codex chip.");
-        state.Observe("b", null, null);
+        state.Observe("b", null);
         Require(state.Shown(chips) == "codex:codex", "Focusing a tab with no agent keeps the last chip.");
         state.Choose("claude-code:claude");
-        state.Observe("b", null, null);
-        state.Observe("c", null, null);
+        state.Observe("b", null);
+        state.Observe("c", null);
         Require(state.Shown(chips) == "claude-code:claude" && state.Manual, "A manual chip stays while focus moves between non-agent tabs.");
-        state.Observe("d", "acp:acp", "copilot");
-        Require(state.Shown(chips) == "acp:acp" && state.SubAgent == "copilot" && !state.Manual, "Focusing an agent tab takes the chip and sub-agent back.");
+        state.Observe("d", "acp:acp:copilot");
+        Require(state.Shown(chips) == "acp:acp:copilot" && !state.Manual, "Focusing an agent tab takes the chip back.");
         state.Choose("codex:codex");
-        state.Observe("d", "acp:acp", "copilot");
+        state.Observe("d", "acp:acp:copilot");
         Require(state.Shown(chips) == "codex:codex" && state.Manual, "Reporting the same tab again does not undo a manual choice.");
-        state.Observe("e", "acp:acp", "junie");
-        Require(state.SubAgent == "junie" && !state.Manual, "Another ACP chat moves the sub-agent.");
+        state.Observe("e", "acp:acp:junie");
+        Require(state.Shown(chips) == "acp:acp:junie" && !state.Manual, "Another ACP chat moves to its agent's chip.");
+        state.Observe("f", null);
+        state.Observe("f", "acp:acp:copilot");
+        Require(state.Shown(chips) == "acp:acp:copilot", "A tab whose agent becomes known while it stays focused takes its chip.");
+        state.Choose("codex:codex");
+        state.Observe("g", null);
+        state.Observe("g", "acp:acp:junie");
+        Require(state.Shown(chips) == "acp:acp:junie" && !state.Manual, "A restored chat focused after a chip click takes its chip once its agent is known.");
+        state.Observe("h", null);
+        state.Choose("codex:codex");
+        state.Observe("h", "acp:acp:copilot");
+        Require(state.Shown(chips) == "codex:codex" && state.Manual, "A chip clicked while the focused chat's agent was unknown is kept when it becomes known.");
         Require(state.Shown(["codex:codex"]) == "codex:codex" && state.Shown([]) is null, "A chip that is no longer offered falls back to the first one, or to none.");
-        Console.WriteLine("PASS agent pane state: follow, manual choice, last chip kept, sub-agent follow");
+        Require(state.Shown(chips) == "codex:codex", "The choice is kept, so the chip shows again once it is offered again.");
+        Console.WriteLine("PASS agent pane state: follow, manual choice, last chip kept, late agent followed");
     }
 }

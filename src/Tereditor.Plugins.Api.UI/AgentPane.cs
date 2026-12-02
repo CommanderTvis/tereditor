@@ -18,15 +18,16 @@ public enum AgentPaneTab
     Account
 }
 
-/// <summary>One agent an agent plugin hosts under a single chip, such as one ACP agent.</summary>
-/// <param name="Id">The sub-agent's id within the plugin.</param>
-/// <param name="Label">The name the sub-agent chip shows.</param>
-/// <param name="IconSvg">The sub-agent's own icon as SVG, or null to use the agent's chip icon.</param>
-public sealed record AgentSubAgent(string Id, string Label, string? IconSvg = null);
+/// <summary>One of the agents a registration with <see cref="AgentPaneRegistration.Agents"/> stands for, such as one ACP agent. Each is its own chip.</summary>
+/// <param name="Id">The agent's id within the registration; it stays the same when the agent is renamed.</param>
+/// <param name="Label">The name the agent's chip shows.</param>
+/// <param name="IconSvg">The agent's own icon as SVG, or null to use the registration's icon.</param>
+public sealed record AgentPaneAgent(string Id, string Label, string? IconSvg = null);
 
 /// <summary>
-/// Registers an agent's content for the Agent pane: one chip in the pane's chip row and the four tabs under it. The host draws the chips,
-/// the tabs and the picker and follows the focused document; the plugin supplies one control that shows the tab it is told to show.
+/// Registers an agent's content for the Agent pane: one chip in the pane's chip row and the four tabs under it. The host draws the chips
+/// and the tabs and follows the focused document; the plugin supplies one control per chip that shows the tab it is told to show. A plugin
+/// that runs agents the user configures (such as ACP) sets <see cref="Agents"/>: each agent is then its own chip, beside every other agent.
 /// </summary>
 /// <param name="Id">The agent's id within the plugin; with the plugin id it names the chip.</param>
 /// <param name="Label">The chip's text.</param>
@@ -42,9 +43,9 @@ public sealed record AgentPaneRegistration(string Id, string Label, string Icon,
     [PluginCrossing(PluginCrossing.Resolver)]
     public Func<TabRef, bool>? Owns { get; init; }
 
-    /// <summary>For a plugin with <see cref="SubAgents"/>: the sub-agent a tab holds, or null when unknown.</summary>
+    /// <summary>For a registration with <see cref="Agents"/>: the id of the agent a tab it <see cref="Owns"/> holds, or null while that is unknown.</summary>
     [PluginCrossing(PluginCrossing.Resolver)]
-    public Func<TabRef, string?>? SubAgentOf { get; init; }
+    public Func<TabRef, string?>? AgentOf { get; init; }
 
     /// <summary>Makes the control show a tab. Called on the UI thread when the user or the focus changes the tab.</summary>
     [PluginCrossing(PluginCrossing.Live, IsolatedShape = "called with the control the factory returned; the plugin process passes its own control")]
@@ -63,11 +64,21 @@ public sealed record AgentPaneRegistration(string Id, string Label, string Icon,
     [PluginCrossing(PluginCrossing.Live, IsolatedShape = "called with the control the factory returned; the plugin process passes its own control")]
     public Func<Control, string, bool>? Retarget { get; init; }
 
-    /// <summary>The sub-agents the picker lists for a workspace; null for an agent without any.</summary>
+    /// <summary>
+    /// The agents this registration stands for in a workspace, each shown as its own chip in this order; null for a registration that is one
+    /// agent. An empty list shows no chip. Re-read when the plugin calls <see cref="IPluginUIContext.Invalidate"/>, so agents can appear, be
+    /// renamed and disappear at runtime. Reads in-memory state only: a chip appearing starts, downloads or asks nothing.
+    /// </summary>
     [PluginCrossing(PluginCrossing.Live)]
-    public Func<string, IReadOnlyList<AgentSubAgent>>? SubAgents { get; init; }
+    public Func<string, IReadOnlyList<AgentPaneAgent>>? Agents { get; init; }
 
-    /// <summary>Tells the control which sub-agent to describe; null means the plugin's default. Called when a tab or the picker chooses one.</summary>
+    /// <summary>For a registration with <see cref="Agents"/>: tells a control <see cref="Create"/> just made which agent it describes. Called once per control, on the UI thread.</summary>
     [PluginCrossing(PluginCrossing.Live, IsolatedShape = "called with the control the factory returned; the plugin process passes its own control")]
-    public Action<Control, string?>? SelectSubAgent { get; init; }
+    public Action<Control, string>? SelectAgent { get; init; }
+
+    /// <summary>
+    /// For a registration with <see cref="Agents"/>: the text of a button at the end of the chip row that opens the plugin's settings section,
+    /// where the user adds agents (such as "Add an ACP agent"). Null shows no button.
+    /// </summary>
+    public string? AddLabel { get; init; }
 }

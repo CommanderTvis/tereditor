@@ -27,19 +27,16 @@ public sealed class AcpUI : PluginUIModule
             ? activity.Decorate(tab, AcpContract.DocumentScheme) is { } mark ? icon with { Adornment = mark.Adornment } : icon
             : activity.Decorate(tab, AcpContract.DocumentScheme));
         _ = LoadTabIconsAsync(context, tabIcons, null);
-        context.SettingsSection(new("ACP", AcpManifest.Manifest.Icon, () => new AcpSettingsView(context)));
         var agents = new AcpAgents();
-        agents.Refresh(context);
-        context.AgentPane(new("acp", "ACP", AcpManifest.Manifest.Icon, workspace => new AcpAgentPane(context, agents, workspace))
+        context.SettingsSection(new("ACP", AcpManifest.Manifest.Icon, () => new AcpSettingsView(context)
         {
-            Usable = () => !agents.Loaded || agents.Enabled.Count > 0,
-            Owns = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme },
-            SubAgentOf = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } chat ? tabIcons.AgentOf(chat.WorkspaceId, chat.Id) : null,
-            SubAgents = _ => [.. agents.Enabled.Select(agent => new AgentSubAgent(agent.Id, agent.Name, tabIcons.IconOf(agent.Id)))],
-            SelectSubAgent = (pane, id) => (pane as AcpAgentPane)?.Select(id),
-            Retarget = (pane, workspace) => pane is AcpAgentPane acp && acp.Retarget(workspace),
-            ShowTab = (pane, tab) => (pane as AcpAgentPane)?.ShowTab(tab)
-        });
+            Listed = list => agents.Take(context, list),
+            IconsRead = svgs => { if (tabIcons.AddIcons(svgs)) context.Invalidate(); }
+        }));
+        agents.Refresh(context);
+        context.AgentPane(PaneRegistration(context, agents, tabIcons));
+        // The default agent comes first among the ACP chips.
+        var settingsWatch = context.OnSettings<AcpSettings>(_ => context.Invalidate());
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("acp-chat", (workspace, group) =>
         {
             var button = new Button
@@ -61,16 +58,33 @@ public sealed class AcpUI : PluginUIModule
             else
             {
                 ToolTip.SetTip(button, Label + " (right-click to choose an agent)");
-                button.Click += (_, _) => _ = LaunchAsync(context, button, workspace, tabIcons);
+                button.Click += (_, _) => _ = LaunchAsync(context, button, workspace, tabIcons, agents);
             }
-            menu.Opening += (_, _) => _ = FillMenuAsync(context, menu, workspace, tabIcons);
-            _ = FillMenuAsync(context, menu, workspace, tabIcons);
+            menu.Opening += (_, _) => _ = FillMenuAsync(context, menu, workspace, tabIcons, agents);
+            _ = FillMenuAsync(context, menu, workspace, tabIcons, agents);
             button.ContextMenu = menu;
             return button;
         }));
         var buffers = context.Subscribe(AcpContract.Buffer, request => _ = AnswerBufferAsync(context, request));
-        return () => { selections.Dispose(); buffers.Dispose(); activity.Dispose(); };
+        return () => { selections.Dispose(); buffers.Dispose(); activity.Dispose(); settingsWatch.Dispose(); };
     }
+
+    /// <summary>
+    /// The Agent pane's registration: each configured agent is its own chip beside the other agents, named and drawn as the agent, and a
+    /// focused ACP chat selects its agent's chip. Settings › ACP keeps what is not about one agent (adding agents, the registry); the add
+    /// button and every tab lead there. The chips read the list and the icons already in memory: nothing starts, downloads or signs in.
+    /// </summary>
+    internal static AgentPaneRegistration PaneRegistration(IPluginUIContext context, AcpAgents agents, AcpTabIcons tabIcons) =>
+        new("acp", "ACP", AcpManifest.Manifest.Icon, workspace => new AcpAgentPane(context, agents, workspace))
+        {
+            Agents = _ => [.. agents.Chips(context.Settings<AcpSettings>().DefaultAgent).Select(agent => new AgentPaneAgent(agent.Id, agent.Name, tabIcons.IconOf(agent.Id)))],
+            AddLabel = "Add an ACP agent",
+            Owns = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme },
+            AgentOf = tab => tab is PluginDocumentTabRef { Scheme: AcpContract.DocumentScheme } chat ? tabIcons.AgentOf(chat.WorkspaceId, chat.Id) : null,
+            SelectAgent = (pane, id) => (pane as AcpAgentPane)?.Select(id),
+            Retarget = (pane, workspace) => pane is AcpAgentPane acp && acp.Retarget(workspace),
+            ShowTab = (pane, tab) => (pane as AcpAgentPane)?.ShowTab(tab)
+        };
 
     /// <summary>Answers the host's read of a file: the unsaved text of the editor that holds it, or nothing. Always replies.</summary>
     private static async Task AnswerBufferAsync(IPluginUIContext context, AcpBufferRequest request)
@@ -87,7 +101,7 @@ public sealed class AcpUI : PluginUIModule
     }
 
     /// <summary>Fills the right-click menu with every configured agent, the default marked, and a way to the settings. It shows the last list at once and refreshes while it opens.</summary>
-    private static async Task FillMenuAsync(IPluginUIContext context, ContextMenu menu, string workspace, AcpTabIcons tabIcons)
+    private static async Task FillMenuAsync(IPluginUIContext context, ContextMenu menu, string workspace, AcpTabIcons tabIcons, AcpAgents agents)
     {
         AcpAgentList list;
         try { list = await Task.Run(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask()); }
@@ -96,6 +110,7 @@ public sealed class AcpUI : PluginUIModule
         if (tabIcons.SetIcons(icons)) Dispatcher.UIThread.Post(context.Invalidate);
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            agents.Take(context, list);
             var defaultId = context.Settings<AcpSettings>().DefaultAgent;
             menu.Items.Clear();
             foreach (var (agent, isDefault) in AcpLauncher.MenuEntries(defaultId, list.Agents))
@@ -112,7 +127,7 @@ public sealed class AcpUI : PluginUIModule
     }
 
     /// <summary>A left click: the default agent starts at once. Without a usable default it is the picker, or the only agent when there is just one.</summary>
-    private static async Task LaunchAsync(IPluginUIContext context, Button anchor, string workspace, AcpTabIcons tabIcons)
+    private static async Task LaunchAsync(IPluginUIContext context, Button anchor, string workspace, AcpTabIcons tabIcons, AcpAgents agents)
     {
         AcpAgentList list;
         try { list = await Task.Run(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask()); }
@@ -121,6 +136,7 @@ public sealed class AcpUI : PluginUIModule
             context.Notify(PluginNotificationKind.Error, "Couldn't list ACP agents", error.Message);
             return;
         }
+        Dispatcher.UIThread.Post(() => agents.Take(context, list));
         var choice = AcpLauncher.Resolve(context.Settings<AcpSettings>().DefaultAgent, list.Agents);
         if (choice is { Kind: "start", Agent: { } agent }) { await StartAsync(context, workspace, agent, tabIcons); return; }
         var icons = await CachedIconsAsync(context);
