@@ -582,3 +582,13 @@ masks, overlays and purges; `scripts/mise run memory-footprint` runs the instrum
 table. `--memory-switches` (gate case) proves overlays draw the mask's pixels; `--memory-workload` now prices chat tool
 payloads (8.2 MB per 300-call tab, under the 10 MB bar, not built). Nothing on macOS, Metal or the script's run path was
 checked here; the memo (`performance/memory-budget.md`) lists measured versus estimated savings.
+
+## 2026-12-02 — Pi and omp: one pane, Pi's package changes ask first
+
+Pi's packages moved to its Capabilities tab, built like omp's from shared Agent.UI parts (`AgentCapabilities`, `AgentInstallForm`); Install… and
+Remove… ask with `AgentConfirm` and run through omp's runner, now `AgentChanges` in Agent.Host (one at a time, Cancel, time bound, tree kill;
+Pi wire version 4). Pi's start button has the shared `AgentLaunchMenu` (Continue `pi -c`, Resume `pi -r`); omp's menu is another job's and can
+reuse it. Account and settings wording now match; omp's pane reads the host off the UI thread. Differences kept: Agent UI spec, "Pi and omp".
+Also fixed a race in Blueprint's remote recovery check (it called the host before the host's state listed the project).
+Checked on Linux: build, format, `--agent-consistency` (new), `--pi`, `--omp`, `--omp-extensions`, `--blueprint`, full suite in three shards, browser build.
+Not checked: macOS, Windows, Android, a real Pi install; Pi IDE selection not built (what it takes is in the Agent UI spec).
