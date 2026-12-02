@@ -508,7 +508,7 @@ internal static class OmpChecks
             Require(entries.Select(item => (item.Name, (string?)item.Header)).SequenceEqual([("OmpLaunch_continue", "Continue the last session"), ("OmpLaunch_resume", "Resume a session")]),
                 "the menu items: " + string.Join(", ", entries.Select(item => item.Header)));
             ActionIconChecks.RequireLauncherMenu(startButton.ContextMenu, "omp", "OmpLaunch_continue", "OmpLaunch_resume");
-            RenderMenu(app, startButton);
+            startButton = RenderMenu(app, startButton);
             foreach (var (item, expected) in new[] { ("OmpLaunch_continue", "-c"), ("OmpLaunch_resume", "-r") })
             {
                 File.Delete(argv);
@@ -556,12 +556,14 @@ internal static class OmpChecks
     }
 
     // The open menu in both themes, for review: one PNG each under the check root's artifacts.
-    private static void RenderMenu(E2eWorkspace app, Button button)
+    private static Button RenderMenu(E2eWorkspace app, Button button)
     {
         foreach (var theme in new[] { "light", "dark" })
         {
             _ = app.Workbench.State.ChangeAsync(HostStateChange.Setting("theme-mode", "fixed"), HostStateChange.Setting("theme", theme));
             E2eWorkspace.Until(() => app.Workbench.State.Current.Settings.Theme == theme && Ui.Theme.IsLight == (theme == "light"));
+            // A theme change can remount the strip, so the button is found again.
+            button = Find<Button>(app.Window, "NewOmp").First(candidate => candidate.IsEffectivelyVisible);
             if (!button.ContextMenu!.IsOpen) { app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right); E2eWorkspace.Until(() => button.ContextMenu.IsOpen); }
             E2eWorkspace.Settle(200);
             using var frame = app.Window.CaptureRenderedFrame();
@@ -569,6 +571,7 @@ internal static class OmpChecks
             frame?.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             Console.WriteLine("RENDER " + path);
         }
+        return button;
     }
 
     private static List<T> Find<T>(Control scope, string name) where T : Control
