@@ -117,6 +117,11 @@
         </StackPanel>
       </StackPanel>
 
+      <Grid Grid.Row="1" RowDefinitions="Auto,*">
+      <!-- Step 3's category jump buttons stay here, outside the scrolling list, so they never scroll away. -->
+      <Border x:Name="PluginJumpBar" Grid.Row="0" Margin="40,16,40,0" IsVisible="False">
+        <WrapPanel x:Name="PluginJumps" Orientation="Horizontal" />
+      </Border>
       <ScrollViewer x:Name="OnboardingBody" Grid.Row="1" Margin="0,24,0,0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <Panel x:Name="OnboardingSteps" Margin="40,0,40,24">
 
@@ -221,7 +226,6 @@
 
           <!-- Step 3: plugins by category. The rows are built from the plugin roster. -->
           <StackPanel x:Name="StepPlugins" Spacing="12" IsVisible="False">
-            <WrapPanel x:Name="PluginJumps" Orientation="Horizontal" />
             <StackPanel x:Name="PluginGroups" Spacing="16" />
           </StackPanel>
 
@@ -262,6 +266,7 @@
           </StackPanel>
         </Panel>
       </ScrollViewer>
+      </Grid>
 
       <Border x:Name="OnboardingFooter" Grid.Row="2" Margin="40,0" Padding="0,16,0,24" BorderThickness="0,1,0,0" BorderBrush="{x:Static kit:Ui.BorderBrush}">
         <StackPanel Spacing="12">

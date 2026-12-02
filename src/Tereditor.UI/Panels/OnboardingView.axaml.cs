@@ -88,6 +88,7 @@ internal sealed partial class OnboardingView : UserControl
         state.Changed += HostChanged;
         DetachedFromVisualTree += (_, _) => { state.Changed -= HostChanged; lifetime.Cancel(); };
         SizeChanged += (_, args) => ApplyWidth(args.NewSize.Width);
+        this.FindControl<ScrollViewer>("OnboardingBody")!.ScrollChanged += (_, _) => MarkCurrentCategory();
         _ = DetectAgentsAsync();
         ShowStep(0);
     }
@@ -160,6 +161,7 @@ internal sealed partial class OnboardingView : UserControl
         step = next;
         string[] names = ["StepAgentsOpen", "StepDefaultAgent", "StepPlugins", "StepNotifications"];
         for (var index = 0; index < names.Length; index++) this.FindControl<Control>(names[index])!.IsVisible = index == step;
+        this.FindControl<Control>("PluginJumpBar")!.IsVisible = step == 2;
         var bars = this.FindControl<StackPanel>("OnboardingProgress")!.Children;
         for (var index = 0; index < bars.Count; index++)
         {

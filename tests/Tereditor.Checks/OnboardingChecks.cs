@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -90,6 +91,37 @@ internal static class OnboardingChecks
         }
         Require(rows.Where(entry => (entry.Description ?? "").Length > 0).GroupBy(entry => entry.Description).All(group => group.Count() == 1), "Two plugin rows share a description.");
         Require(rows.All(entry => !string.IsNullOrWhiteSpace(entry.Description)), "A plugin row has an empty description.");
+    }
+
+    /// <summary>
+    /// Scrolls step 3's list to its end: every category jump button must stay inside the guide's frame (outside the scrolling list),
+    /// the one for the section in view is marked, and a jump button still scrolls back to its category.
+    /// </summary>
+    private static void PinnedChips(OnboardingView view, string label)
+    {
+        var body = Find<ScrollViewer>(view, "OnboardingBody");
+        var chips = Find<WrapPanel>(view, "PluginJumps").Children.OfType<Button>().ToList();
+        Require(chips.Count >= 3, $"{label}: step 3 has jump buttons.");
+        body.Offset = new Vector(0, body.Extent.Height);
+        view.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+        Require(body.Offset.Y > 0, $"{label}: the list scrolled.");
+        foreach (var chip in chips)
+        {
+            Require(chip.IsEffectivelyVisible && !body.IsVisualAncestorOf(chip), $"{label}: {chip.Name} sits outside the scrolling list.");
+            var at = chip.TranslatePoint(default, view);
+            Require(at is { } point && point.X >= 0 && point.Y >= 0 && point.X + chip.Bounds.Width <= view.Bounds.Width + 0.5 && point.Y + chip.Bounds.Height <= view.Bounds.Height + 0.5,
+                $"{label}: {chip.Name} stays inside the viewport after scrolling.");
+            Require(AutomationProperties.GetName(chip) == "Go to " + chip.Name!["PluginJump_".Length..], $"{label}: {chip.Name} keeps its screen reader name.");
+        }
+        Require(view.CurrentCategory is { } current && chips.Any(chip => chip.Name == "PluginJump_" + current && chip.Background is not null), $"{label}: the chip of the category in view is marked.");
+        var first = chips[0];
+        var before = body.Offset.Y;
+        Press(first);
+        Require(body.Offset.Y < before && view.CurrentCategory == first.Name!["PluginJump_".Length..], $"{label}: a jump button still jumps after scrolling, and marks its category.");
+        body.Offset = new Vector(0, body.Extent.Height);
+        view.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
     }
 
     private static PluginRosterEntry[] Roster() =>
@@ -287,11 +319,14 @@ internal static class OnboardingChecks
         E2eWorkspace.Until(() => On(state.Current, "visualize") && On(state.Current, "spec-dialect"));
         Require(window.OpenOnboarding == view, "The guide stays open under the dependency question.");
 
+        PinnedChips(view, "step 3 wide");
+
         // Narrow: the cards stack and nothing passes the card's edge.
         window.Width = 560;
         E2eWorkspace.Until(() => view.Classes.Contains("narrow"));
         window.UpdateLayout();
         Fits(view, "step 3 narrow");
+        PinnedChips(view, "step 3 narrow");
 
         // Step 4: no permission request until a click.
         window.Width = 1280;
@@ -405,6 +440,10 @@ internal static class OnboardingChecks
                 Save(rig.Window, $"step{step + 1}-{theme}");
                 if (step == 2)
                 {
+                    PinnedChips(view, $"step 3 {theme}");
+                    Fits(view, $"step 3 scrolled {theme}");
+                    Save(rig.Window, $"step3-scrolled-{theme}");
+                    view.FindControl<ScrollViewer>("OnboardingBody")!.Offset = default;
                     rig.Window.Width = 560;
                     E2eWorkspace.Until(() => view.Classes.Contains("narrow"));
                     rig.Window.UpdateLayout();
@@ -414,6 +453,9 @@ internal static class OnboardingChecks
                     rig.Window.UpdateLayout();
                     Fits(view, $"step 3 narrow languages {theme}");
                     Save(rig.Window, $"step3-narrow-languages-{theme}");
+                    PinnedChips(view, $"step 3 narrow {theme}");
+                    Fits(view, $"step 3 narrow scrolled {theme}");
+                    Save(rig.Window, $"step3-narrow-scrolled-{theme}");
                     rig.Window.Width = 1280;
                     E2eWorkspace.Until(() => !view.Classes.Contains("narrow"));
                 }

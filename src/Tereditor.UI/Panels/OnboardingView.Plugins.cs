@@ -112,8 +112,35 @@ internal sealed partial class OnboardingView
             sections[group.Key] = section;
             jumps.Children.Add(Jump(group.Key, PluginCategories.IconOf(group.Key)));
         }
+        MarkCurrentCategory();
         if (refocus is not null && this.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == refocus && control.Focusable) is { } again)
             Dispatcher.UIThread.Post(() => again.Focus(Avalonia.Input.NavigationMethod.Tab), DispatcherPriority.Input);
+    }
+
+    /// <summary>The jump button whose section is at the top of the list now; its name is the category.</summary>
+    internal string? CurrentCategory { get; private set; }
+
+    /// <summary>Marks the jump button of the category in view: the last section whose top has reached the top of the list.</summary>
+    private void MarkCurrentCategory()
+    {
+        if (step != 2) return;
+        var body = this.FindControl<ScrollViewer>("OnboardingBody")!;
+        var jumps = this.FindControl<WrapPanel>("PluginJumps")!.Children.OfType<Button>().ToList();
+        string? current = null;
+        foreach (var button in jumps)
+        {
+            var category = button.Name!["PluginJump_".Length..];
+            if (!sections.TryGetValue(category, out var section) || !section.IsEffectivelyVisible) continue;
+            if (current is null || section.TranslatePoint(default, body) is { Y: <= 24 }) current = category;
+            else break;
+        }
+        CurrentCategory = current;
+        foreach (var button in jumps)
+        {
+            var here = button.Name == "PluginJump_" + current;
+            button.Background = here ? Ui.ChipFill : null;
+            button.FontWeight = here ? FontWeight.SemiBold : FontWeight.Normal;
+        }
     }
 
     private Button Jump(string category, string icon)
