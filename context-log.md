@@ -500,3 +500,17 @@ and the current project is a bold, highlighted radio row; the `pick` class drops
 The chat footer's chip row was filled with the terminal canvas color, a dark rectangle on the chat page; it now has no fill, so the chips sit on the page
 ([chat](src/Tereditor.Plugins.Chat/SPEC.md)). Terminal accessory strips are the terminal's canvas on purpose and unchanged. `--chat-chips` has a
 pixel check for both; it failed before the fix. Checked: build, `--chat-chips`, full suite, browser build (see the report). Not checked: macOS and Metal.
+
+## 2026-12-02 — Air Context reads the workspace sign-in answer as expired
+
+"could not be authenticated … no session would issue a token … Run `jbcontext login`" now ends as "Your JetBrains sign-in has
+expired. Sign in again" in Settings, the pane and the tool replies, like the other expired sign-ins; no workspace id is shown. A JSON
+line on MCP output without `jsonrpc` is read the same way. New fixtures (whole, cut off, MCP) in the `--context` native-command case.
+Linux only: build, format, `--context` passed. Not verified: the Settings UI on macOS, the running app, the real CLI's output.
+
+## 2026-12-02 — Air Context signs in from its section
+
+A "Sign in" button under the expired text runs the CLI's login on the host (no shell, bounded, cancelable) and then reads the
+status again; a sign-in made in a terminal clears the text within the section's visible poll. Spec: Air Context, "Sign in from the
+section". Linux only: build, format, `--context` and `--context-ui` passed; the full suite result is in the report. Not verified:
+the real CLI's login output (it may need a browser), macOS, the running app.
