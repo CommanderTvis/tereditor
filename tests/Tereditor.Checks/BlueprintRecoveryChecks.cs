@@ -45,6 +45,8 @@ internal static class BlueprintRecoveryChecks
                 new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()),
                 "blueprint-recovery", project, project + "-profile", project);
             Until(() => app.Window.WorkspaceMounted && app.Workbench.PluginRegistry.Active.Contains("blueprint"));
+            // The workspace mounts before the host's state records the project; until it does, the host knows no such workspace.
+            Until(() => app.Workbench.State.Current.Projects.Contains(project));
             var commands = new List<LauncherCommandOptions>();
             var attempts = 0;
             app.Workbench.PluginRegistry.AddLauncher("fixture", new(agentId == BlueprintAgentId.Codex ? "codex" : "claude", "Fixture author", "terminal", options =>
