@@ -1369,7 +1369,8 @@ internal static class LanguageChecks
             Require(failedRow.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Retry ▷"),
                 "Failed servers must advertise the left-click retry action.");
             ServerAction(pythonIndex, "Start / Retry");
-            E2E.E2eWorkspace.Until(() => pane.Idle);
+            // Idle can come before the row has left "installing", so wait for the failed state the retry ends in, as the first attempt above does.
+            E2E.E2eWorkspace.Until(() => { if (pane.Idle) pane.RefreshNow(); return RowStatus(pythonIndex) == "error"; });
             window.Height = 640;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             failedRow.BringIntoView();
