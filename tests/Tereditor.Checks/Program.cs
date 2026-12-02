@@ -1916,7 +1916,6 @@ internal static class Program
         Gate.Case("markdown-images", MarkdownImageChecks.Run);
         Gate.Case("markdown-html-tables", MarkdownHtmlTableChecks.Run);
         Gate.Case("drawn-rendering", DrawnRenderingChecks.Run);
-        Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
         Gate.Case("design", () => Design.DesignChecks.Run(write: false));
         Gate.Case("design-roles", () => { Design.RoleChecks.Run(); Design.OptionCardChecks.Run(); });
         Gate.Case("tailscale-ui", () => TailscaleChecks.RunUi(root));
@@ -2028,6 +2027,7 @@ internal static class Program
             OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
         });
         Gate.Case("state-change-waits", () => StateWaitChecks.Run(root));
+        Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
