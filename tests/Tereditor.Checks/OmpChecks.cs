@@ -513,7 +513,7 @@ internal static class OmpChecks
             {
                 File.Delete(argv);
                 // A started terminal remounts the strip, so the button is found again.
-                startButton = Find<Button>(app.Window, "NewOmp").First(button => button.IsEffectivelyVisible);
+                startButton = LiveStart(app);
                 if (!startButton.ContextMenu!.IsOpen) { app.Click(startButton, mouseButton: Avalonia.Input.MouseButton.Right); E2eWorkspace.Until(() => startButton.ContextMenu.IsOpen); }
                 app.Click(startButton.ContextMenu.Items.OfType<MenuItem>().Single(entry => entry.Name == item), freshGesture: false);
                 E2eWorkspace.Until(() => File.Exists(argv) && File.ReadAllText(argv).Contains("--no-lsp", StringComparison.Ordinal));
@@ -563,7 +563,7 @@ internal static class OmpChecks
             _ = app.Workbench.State.ChangeAsync(HostStateChange.Setting("theme-mode", "fixed"), HostStateChange.Setting("theme", theme));
             E2eWorkspace.Until(() => app.Workbench.State.Current.Settings.Theme == theme && Ui.Theme.IsLight == (theme == "light"));
             // A theme change can remount the strip, so the button is found again.
-            button = Find<Button>(app.Window, "NewOmp").First(candidate => candidate.IsEffectivelyVisible);
+            button = LiveStart(app);
             if (!button.ContextMenu!.IsOpen) { app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right); E2eWorkspace.Until(() => button.ContextMenu.IsOpen); }
             E2eWorkspace.Settle(200);
             using var frame = app.Window.CaptureRenderedFrame();
@@ -572,6 +572,16 @@ internal static class OmpChecks
             Console.WriteLine("RENDER " + path);
         }
         return button;
+    }
+
+    // The mounted start button: the strip keeps earlier buttons that are hidden or not hit-testable, which a click cannot reach.
+    private static Button LiveStart(E2eWorkspace app)
+    {
+        Button? live = null;
+        E2eWorkspace.Until(() => (live = Find<Button>(app.Window, "NewOmp").FirstOrDefault(candidate =>
+            candidate.IsEffectivelyVisible && candidate.IsHitTestVisible && candidate.Bounds.Width > 0)) is not null);
+        E2eWorkspace.Settle(100);
+        return live!;
     }
 
     private static List<T> Find<T>(Control scope, string name) where T : Control
