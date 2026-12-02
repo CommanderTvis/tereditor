@@ -1115,15 +1115,16 @@ internal static class AcpChecks
         Require(icons.Decorate(chat("c1")) is null && asked.SequenceEqual(["w"]), "A restored tab with no known agent keeps the generic icon and asks the host once.");
         icons.Decorate(chat("c2"));
         Require(asked.Count == 1, "The host is asked once per workspace.");
-        Require(!icons.SetAgents("w", new Dictionary<string, string> { ["c1"] = "goose", ["c2"] = "mine" }), "Agents without icons on disk change nothing on screen.");
+        Require(icons.SetAgents("w", new Dictionary<string, string> { ["c1"] = "goose", ["c2"] = "mine" }) && !icons.SetAgents("w", new Dictionary<string, string> { ["c1"] = "goose" }),
+            "Learning a chat's agent is a change (the Agent pane selects that agent's chip), even with no icon on disk; the same agent again is not.");
         Require(icons.SetIcons(new Dictionary<string, string> { ["goose"] = goose }), "Icons arriving for a chat's agent change its tab.");
         Require(icons.Decorate(chat("c1")) is { IconSvg: { } svg, Icon: null } && svg == goose, "A chat tab of a known agent carries that agent's SVG, drawn through currentColor in the tab's text color.");
         Require(icons.Decorate(chat("c2")) is null, "A custom agent, or one with no icon on disk, keeps the generic ACP icon.");
         Require(icons.Decorate(chat("unknown")) is null && icons.Decorate(new PluginDocumentTabRef("w", "other-scheme", "c1")) is null && icons.Decorate(new TerminalTabRef("w", "c1")) is null, "Other chats and other tabs are left alone.");
         Require(icons.SetIcons(new Dictionary<string, string> { ["goose"] = " " }) && icons.Decorate(chat("c1")) is null, "A blank icon is the generic one, never an empty slot.");
-        Require(icons.SetAgent("w", "c3", "goose") is false, "A new chat of an agent without a usable icon changes nothing.");
+        Require(icons.SetAgent("w", "c3", "goose") && !icons.SetAgent("w", "c3", "goose"), "A new chat's agent is a change once, with or without a usable icon.");
         icons.SetIcons(new Dictionary<string, string> { ["goose"] = goose });
-        Require(icons.SetAgent("w", "c1", "other") is false && icons.Decorate(chat("c1")) is null, "A chat moved to another agent follows that agent's icon.");
+        Require(icons.SetAgent("w", "c1", "other") && icons.Decorate(chat("c1")) is null, "A chat moved to another agent follows that agent's icon.");
     }
 
     // The install confirmation shows the same facts as before in the overlay dialog: name and version, source, command, checksum, license, repository, the plain explanation and the not-recommended line.
