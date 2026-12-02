@@ -122,6 +122,7 @@ internal static partial class CiCoverageChecks
         ["--lsp-icons"] = Cases("lsp-settings"),
         ["--lsp-limits"] = Cases("language-limits", "language-limits-ui"),
         ["--lsp-narrow"] = Cases("language-editor"),
+        ["--lsp-render"] = new Exempt("Review tool, not a check: writes PNGs of the Language pane's quiet states to the directory it is given"),
         ["--lsp-on-demand"] = Cases("language-on-demand"),
         ["--lsp-real"] = new Exempt("Installs and starts real language servers into the shared cache (needs network and tools); no CI job provides them"),
         ["--lsp-real-csharp"] = new Exempt("Starts the real C# language server and restores a real solution (needs network and the installed server); no CI job provides them"),
