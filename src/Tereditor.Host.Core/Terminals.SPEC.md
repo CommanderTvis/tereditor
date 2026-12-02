@@ -414,7 +414,10 @@ What the guard cannot do, honestly.
   undo (the interface default, a memory catalog) or a host that predates the flag close outright. A tab still
   waiting for undo is ended, not saved for revival, when the host stops; a workspace removal ends it too. Expiry takes
   the session out in the same step that decides it, so a tab restored then starts a new shell instead of joining one
-  about to end.
+  about to end. That tab's new shell waits until the expiry has reported the session
+  closed (the plugin runtime then forgets its agent record and title), so a restore is either complete (inside the
+  window: same shell, record and title) or a fresh tab; the report never lands on the new shell. `threading-races` case
+  `undo-expiry-forgets-restored-tab`.
   With close-on-exit wired (`keepAfterExit`), a shell that exits while its tab waits for undo ends at once,
   whatever the setting or the abnormal rule, so undo never returns a finished program; a tab closed by its
   shell's exit leaves the catalog through `CloseAsync`, never `CloseTabForUndoAsync`, so it is not undoable.

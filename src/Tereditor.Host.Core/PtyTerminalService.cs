@@ -47,6 +47,13 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     // Sessions whose shell is being prepared and has not started; further attaches wait for it.
     private readonly Dictionary<string, Starting> starting = [];
 
+    // Sessions an undo expiry took and has not finished reporting closed; a start for the same tab waits, so the report never lands on its shell.
+    private readonly Dictionary<string, TaskCompletionSource> ending = [];
+    private int endWaiters;
+
+    /// <summary>Attaches parked behind an expiry that is still ending their session; a check reads it to know the restore reached the wait.</summary>
+    internal int EndWaiters => Volatile.Read(ref endWaiters);
+
     private sealed class Starting(string directory)
     {
         public string Directory { get; } = directory;
@@ -197,16 +204,27 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         try { await Task.Delay(after, expiry.Token); }
         catch (OperationCanceledException) { return; }
         (HostedTerminal?, TerminalRef?) taken;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
             if (!closing.TryGetValue(session, out var current) || current != expiry) return;
             closing.Remove(session);
             if (catalog.Sessions().Contains(session)) return;
-            // Taken in the step that decided it: a restore either came first and kept the shell, or starts a new one.
+            // Taken in the step that decided it: a restore either came first and kept the shell, or starts a new one that waits
+            // until this close is reported, so the report never forgets the title and agent record of the restored tab.
             taken = Take(session);
+            ending[session] = done;
         }
-        if (ExpiryDecided is { } decided) await decided();
-        await FinishAsync(session, taken);
+        try
+        {
+            if (ExpiryDecided is { } decided) await decided();
+            await FinishAsync(session, taken);
+        }
+        finally
+        {
+            lock (gate) if (ending.GetValueOrDefault(session) == done) ending.Remove(session);
+            done.TrySetResult();
+        }
     }
 
     public async ValueTask<TerminalCatalog> CloseTabAsync(string workspaceRoot, string key, CancellationToken cancellationToken = default)
@@ -279,6 +297,14 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         {
             // A plugin resolves the shell's environment here, awaited, so the contributor only reads it.
             if (preparing is not null && EnvironmentPreparer is { } preparer) await preparer(preparing, cancellationToken);
+            Task? expired;
+            lock (gate) expired = ending.GetValueOrDefault(request.SessionId)?.Task;
+            if (expired is not null)
+            {
+                Interlocked.Increment(ref endWaiters);
+                try { await expired.WaitAsync(cancellationToken); }
+                finally { Interlocked.Decrement(ref endWaiters); }
+            }
             // Plugins' hooks and the host's settings are read outside the lock: a slow one delays this shell alone.
             started = Stopwatch.GetTimestamp();
             var contributed = terminal is not null ? EnvironmentContributor?.Invoke(terminal) : null;

@@ -7,6 +7,7 @@ using Tereditor.Checks.E2E;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Language;
+using Tereditor.Host.Core.Plugins;
 using Tereditor.Plugins.Api;
 
 namespace Tereditor.Checks;
@@ -48,6 +49,7 @@ internal static partial class ThreadingRaces
             Host("activation-after-runtime-dispose", ActivationAfterDispose) with { Fixed = true },
             Host("spawn-under-terminal-lock", SpawnUnderTerminalLock) with { Fixed = true },
             Host("undo-expiry-kills-restored-tab", UndoExpiryKillsRestoredTab) with { Fixed = true },
+            Host("undo-expiry-forgets-restored-tab", UndoExpiryForgetsRestoredTab) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart) with { Fixed = true },
             Host("claude-reopen-during-start", ClaudeReopenDuringStart) with { Fixed = true },
             Host("pi-close-during-start", PiCloseDuringStart) with { Fixed = true },
@@ -448,6 +450,81 @@ internal static partial class ThreadingRaces
             return "the tab restored as its undo window passed has a shell of its own";
         }
         finally { await terminals.DisposeAsync(); }
+    }
+
+    // A tab restored just after its undo window decided to end the session either keeps the session with its title and agent
+    // record, or is a fresh tab that was reported closed before its new shell began. The expiry's close report must never land
+    // on the restored shell: the plugin runtime would drop the record and the title of a tab that is alive.
+    private static async Task<string> UndoExpiryForgetsRestoredTab(string directory)
+    {
+        var terminals = new PtyTerminalService("/bin/sh", undoCloseSeconds: () => 1);
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        await using var runtime = new PluginRuntime(new() { StateDirectory = null, State = state, Terminals = terminals, Builtins = [], Log = (_, _, _) => { } });
+        await runtime.Start();
+        var tab = new TerminalTab("tab", "Terminal");
+        var terminal = new TerminalRef(directory, tab.Key);
+        var session = TerminalTab.SessionFor(directory, tab.Key);
+        var reported = new List<bool>();
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var parked = new ManualResetEventSlim();
+        using var released = new ManualResetEventSlim();
+        var pause = false;
+        var real = terminals.SessionClosed!;
+        terminals.SessionClosed = (id, closed) =>
+        {
+            // The close is reported while the restore either has a shell already (the bug) or waits for this report.
+            if (pause)
+            {
+                parked.Set();
+                released.Wait(Bound);
+            }
+            reported.Add(terminals.List().Any(process => process.Terminal == terminal && process.Pid is not null));
+            real(id, closed);
+            ended.TrySetResult();
+        };
+        void Remember()
+        {
+            state.SetTerminalAgent(terminal, new TerminalAgentRecord("claude", "claude") { SessionId = "conversation" });
+            state.SetTerminalTitle(terminal, "Build", TerminalTitleSource.User);
+        }
+        bool Remembered() => state.Current.TerminalAgents.Any(agent => agent.Terminal == terminal) && state.Current.TerminalTitles.Any(title => title.Terminal == terminal);
+        try
+        {
+            // Restored inside the window: the same shell, its record and its title.
+            await terminals.ReserveAsync(directory, tab);
+            await using (var first = await terminals.AttachAsync(new(session, directory, "first") { TabKey = tab.Key }))
+            {
+                Remember();
+                await terminals.CloseTabForUndoAsync(directory, tab.Key);
+                await terminals.ReserveAsync(directory, tab);
+                await using var again = await terminals.AttachAsync(new(session, directory, "second") { TabKey = tab.Key });
+                Require(!again.Created && Remembered() && reported.Count == 0, "A tab restored inside its undo window keeps its shell, record and title, and is not reported closed.");
+            }
+
+            // Restored once the expiry has decided: the restore starts a new shell, which must not be forgotten by the old close.
+            Task<ITerminalSession>? restoring = null;
+            pause = true;
+            terminals.ExpiryDecided = async () =>
+            {
+                await terminals.ReserveAsync(directory, tab);
+                restoring = terminals.AttachAsync(new(session, directory, "third") { TabKey = tab.Key }).AsTask();
+            };
+            Require(terminals.List().Any(process => process.Terminal == terminal && process.Pid is not null), "The tab's shell runs before it is closed.");
+            await terminals.CloseTabForUndoAsync(directory, tab.Key);
+            Require(parked.Wait(Bound), "The undo window passes and the close is about to be reported.");
+            // Either the restored shell is already running (the bug) or the restore waits for the report (the fix).
+            Require(Reached(() => restoring is not null && (terminals.EndWaiters > 0 || terminals.List().Any(process => process.Terminal == terminal && process.Pid is not null))),
+                "The restore reaches its wait or its shell.");
+            released.Set();
+            await Finishes(ended.Task);
+            await using var restored = await restoring!.WaitAsync(Bound);
+            if (reported is not [false])
+                throw new Proven($"a tab restored as its undo window passed was reported closed after its new shell ran ({string.Join(", ", reported)}): the runtime dropped the agent record and title of a live tab. Record and title kept: {Remembered()}.");
+            Require(restored.Created, "A tab restored after the expiry decided starts a new shell.");
+            if (Remembered()) throw new InvalidOperationException("The expired session's record and title are forgotten before the new shell.");
+            return "a tab restored as its undo window passed is fresh: its old record was forgotten before its new shell started";
+        }
+        finally { released.Set(); await terminals.DisposeAsync(); }
     }
 
     // The attach creates the holder, then awaits revival preparation with the caller's token: canceling there leaves a holder nobody reads.
