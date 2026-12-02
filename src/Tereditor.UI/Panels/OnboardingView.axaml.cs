@@ -40,6 +40,8 @@ internal sealed partial class OnboardingView : UserControl
     private readonly CancellationTokenSource lifetime = new();
     private int step;
     private string mode;
+    /// <summary>The card that started selected; Continue with it unchanged writes nothing.</summary>
+    private readonly string initialMode;
     private string? agent;
     private bool agentPicked;
     private bool narrow;
@@ -62,7 +64,7 @@ internal sealed partial class OnboardingView : UserControl
         this.window = window; this.state = state; this.registry = registry; this.notifier = notifier; this.remote = remote;
         AvaloniaXamlLoader.Load(this);
         Name = "Onboarding";
-        mode = CurrentMode(state.Current);
+        mode = initialMode = CurrentMode(state.Current);
         agent = state.Current.Settings.DefaultAgent is { Length: > 0 } chosen ? chosen : null;
         this.FindControl<ContentControl>("OnboardingFrog")!.Content = Ui.Icon("brand", Ui.Accent, 28);
         this.FindControl<ContentControl>("ModeChatIcon")!.Content = Ui.Icon("chat", Ui.TextBrush, 18);
@@ -271,16 +273,15 @@ internal sealed partial class OnboardingView : UserControl
     // Step 1 ------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Where agents open now: Claude Code's <c>mode</c> when it is stored, else Pi's <c>presentation</c> when it is stored, else chat
-    /// (the choice a fresh profile starts with). Both cards are equal; this only picks which one starts selected.
+    /// The card that starts selected: what new agents do now. Claude Code's stored <c>mode</c>, else Claude Code's own default,
+    /// terminal. Pi's <c>presentation</c> (default chat) decides only when Pi is the default agent (<c>default-agent</c>).
+    /// Both cards are equal; this only picks which one starts selected.
     /// </summary>
-    internal static string CurrentMode(HostState current) =>
-        Member(current, "claude-code", "mode") switch
-        {
-            "terminal" => Terminal,
-            "chat" => Chat,
-            _ => Member(current, "pi", "presentation") is "terminal" ? Terminal : Chat
-        };
+    internal static string CurrentMode(HostState current)
+    {
+        if (current.Settings.DefaultAgent == "pi") return Member(current, "pi", "presentation") is "terminal" ? Terminal : Chat;
+        return Member(current, "claude-code", "mode") is "chat" ? Chat : Terminal;
+    }
 
     private static string? Member(HostState current, string plugin, string member) =>
         current.PluginSettings.TryGetValue(plugin, out var space) && space.ValueKind == JsonValueKind.Object &&
@@ -325,6 +326,8 @@ internal sealed partial class OnboardingView : UserControl
     /// </summary>
     private async Task<bool> SaveModeAsync()
     {
+        // Continue with the card the guide started on writes nothing, so settings the user did not change stay as they are.
+        if (mode == initialMode) return true;
         var changes = new List<HostStateChange>();
         if (Member(state.Current, "claude-code", "mode") != mode) changes.Add(HostStateChange.PluginSettings("claude-code", $$"""{"mode":"{{mode}}"}"""));
         if (Member(state.Current, "pi", "presentation") != mode) changes.Add(HostStateChange.PluginSettings("pi", $$"""{"presentation":"{{mode}}"}"""));

@@ -296,8 +296,10 @@ plugin roster are C#.
   (macOS), Set up tereditor… in the window menu (unified chrome) and Settings › About's Open the setup guide open it again on every
   platform.
 - Step 1, where new agents open: Chat or Terminal, two equal cards with no badge or recommendation, each with a small preview drawn
-  in the theme's colors. The selected card follows Claude Code's stored `mode`, else Pi's stored `presentation`, else Chat (a fresh
-  profile starts on Chat; `OnboardingView.CurrentMode`). Continue writes Claude Code's `mode` and Pi's `presentation`; Codex and omp only
+  in the theme's colors. The selected card is what Claude Code does now: its stored `mode`, else Claude Code's own default, Terminal
+  (a fresh profile starts on Terminal). Pi's stored `presentation` (default Chat) decides the card only when Pi is the default agent
+  (`default-agent` = `pi`); otherwise it is not read (`OnboardingView.CurrentMode`). Continue with the card unchanged writes nothing;
+  a changed card writes Claude Code's `mode` and Pi's `presentation`, and each stays changeable in its plugin's Settings page. Continue writes Claude Code's `mode` and Pi's `presentation`; Codex and omp only
   run in a terminal and ACP only in a chat, and the cards say so. Both settings stay changeable in their plugins' Settings pages.
 - Step 2, the default agent: agents grouped by whether they open in the chosen place (chat or terminal), with "Found on this
   computer" or "Not found on PATH" (an enabled plugin's launcher answers first; otherwise, on a local host only, a PATH scan off the

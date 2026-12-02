@@ -84,6 +84,7 @@ internal static class OnboardingChecks
         try
         {
             Flow(Path.Combine(root, "flow"));
+            Stored(Path.Combine(root, "stored"));
             Later(Path.Combine(root, "later"));
             Renders(Path.Combine(root, "renders"));
         }
@@ -142,12 +143,12 @@ internal static class OnboardingChecks
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static HostState WithModes(HostState current, string? claudeMode, string? piPresentation)
+    private static HostState WithModes(HostState current, string? claudeMode, string? piPresentation, string defaultAgent = "")
     {
         var settings = new Dictionary<string, JsonElement>();
         if (claudeMode is not null) settings["claude-code"] = JsonDocument.Parse($"{{\"mode\":\"{claudeMode}\"}}").RootElement.Clone();
         if (piPresentation is not null) settings["pi"] = JsonDocument.Parse($"{{\"presentation\":\"{piPresentation}\"}}").RootElement.Clone();
-        return current with { PluginSettings = settings };
+        return current with { PluginSettings = settings, Settings = current.Settings with { DefaultAgent = defaultAgent } };
     }
 
     private static bool On(HostState state, string id) => state.Plugins.First(entry => entry.Id == id).Status != PluginStatus.Disabled;
@@ -163,33 +164,32 @@ internal static class OnboardingChecks
         E2eWorkspace.Until(() => window.OpenOnboarding is not null);
         var view = window.OpenOnboarding!;
         Require(!state.Current.Settings.OnboardingDone && view.Step == 0, "A fresh host shows the guide on its first step once the window is idle.");
-        Require(view.Mode == OnboardingView.Chat && Find<Button>(view, "ModeChat").Classes.Contains("selected") && !Find<Button>(view, "ModeTerminal").Classes.Contains("selected"),
-            "Chat starts selected on a fresh profile.");
-        Require(Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeChat"))?.EndsWith("Selected.", StringComparison.Ordinal) == true &&
-            Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeTerminal"))?.Contains("Selected", StringComparison.Ordinal) == false,
+        Require(view.Mode == OnboardingView.Terminal && Find<Button>(view, "ModeTerminal").Classes.Contains("selected") && !Find<Button>(view, "ModeChat").Classes.Contains("selected"),
+            "Terminal, Claude Code's own default, starts selected on a fresh profile.");
+        Require(Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeTerminal"))?.EndsWith("Selected.", StringComparison.Ordinal) == true &&
+            Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeChat"))?.Contains("Selected", StringComparison.Ordinal) == false,
             "A screen reader hears which card is selected.");
         Require(!view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.IsEffectivelyVisible && (text.Text ?? "").Contains("recommend", StringComparison.OrdinalIgnoreCase)) &&
             !Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeChat"))!.Contains("recommend", StringComparison.OrdinalIgnoreCase),
             "Step 1 does not call either card recommended.");
-        Require(OnboardingView.CurrentMode(WithModes(state.Current, null, null)) == OnboardingView.Chat &&
+        Require(OnboardingView.CurrentMode(WithModes(state.Current, null, null)) == OnboardingView.Terminal &&
             OnboardingView.CurrentMode(WithModes(state.Current, "terminal", null)) == OnboardingView.Terminal &&
+            OnboardingView.CurrentMode(WithModes(state.Current, "chat", null)) == OnboardingView.Chat &&
             OnboardingView.CurrentMode(WithModes(state.Current, "chat", "terminal")) == OnboardingView.Chat &&
-            OnboardingView.CurrentMode(WithModes(state.Current, null, "terminal")) == OnboardingView.Terminal &&
-            OnboardingView.CurrentMode(WithModes(state.Current, null, "chat")) == OnboardingView.Chat,
-            "The selected card follows Claude Code's mode, then Pi's presentation; a fresh profile starts on Chat.");
-        E2eWorkspace.Until(() => TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() == Find<Button>(view, "ModeChat"));
+            OnboardingView.CurrentMode(WithModes(state.Current, null, "chat", "pi")) == OnboardingView.Chat &&
+            OnboardingView.CurrentMode(WithModes(state.Current, null, null, "pi")) == OnboardingView.Chat &&
+            OnboardingView.CurrentMode(WithModes(state.Current, null, "terminal", "pi")) == OnboardingView.Terminal &&
+            OnboardingView.CurrentMode(WithModes(state.Current, "chat", "terminal", "pi")) == OnboardingView.Terminal,
+            "The selected card is Claude Code's stored mode or its default, terminal; Pi's presentation counts only when Pi is the default agent.");
+        E2eWorkspace.Until(() => TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() == Find<Button>(view, "ModeTerminal"));
         Require(notifier.Requests == 0 && host.Calls.Count == 0 && !Find<Button>(view, "OnboardingBack").IsVisible,
             "Opening the guide asks the system for nothing and calls no plugin; the first step has no Back.");
 
-        // Step 1: Terminal, by Mod+Enter.
-        Press(Find<Button>(view, "ModeTerminal"));
-        Require(view.Mode == OnboardingView.Terminal && Member(state.Current, "claude-code", "mode") is null, "Picking a card saves nothing before Continue.");
+        // Step 1: Continue with Terminal unchanged, by Mod+Enter, writes nothing.
         ModEnter(window);
         E2eWorkspace.Until(() => view.Step == 1);
-        var claude = PluginJson.Deserialize<Tereditor.Plugins.ClaudeCode.ClaudeCodeSettings>(state.Current.PluginSettings["claude-code"]);
-        var pi = PluginJson.Deserialize<Tereditor.Plugins.Pi.PiSettings>(state.Current.PluginSettings["pi"]);
-        Require(claude?.Mode == Tereditor.Plugins.ClaudeCode.ClaudeCodeMode.Terminal && pi is not null && Tereditor.Plugins.Pi.PiPresentations.InTerminal(pi, null),
-            "Continue writes the choice into Claude Code's mode and Pi's presentation, read through the plugins' own settings types.");
+        Require(Member(state.Current, "claude-code", "mode") is null && Member(state.Current, "pi", "presentation") is null,
+            "Continue with the card unchanged writes nothing: a fresh profile keeps Claude Code's own default and Pi's unset presentation.");
         Require(Find<TextBlock>(view, "OpenInLabel").Text == "Terminal" &&
             view.GetVisualDescendants().OfType<StackPanel>().Any(group => group.Name == "AgentGroup_Terminal_agents") &&
             view.GetVisualDescendants().OfType<StackPanel>().Any(group => group.Name == "AgentGroup_Chat-only_agents") == false,
@@ -199,6 +199,7 @@ internal static class OnboardingChecks
         Press(Find<Button>(view, "OnboardingBack"));
         Require(view.Step == 0 && Find<Button>(view, "ModeTerminal").Classes.Contains("selected"), "Back returns to step 1 with the choice kept.");
         Press(Find<Button>(view, "ModeChat"));
+        Require(Member(state.Current, "claude-code", "mode") is null, "Picking a card saves nothing before Continue.");
         Press(Find<Button>(view, "OnboardingContinue"));
         E2eWorkspace.Until(() => view.Step == 1 && Member(state.Current, "claude-code", "mode") == "chat" && Member(state.Current, "pi", "presentation") == "chat");
         E2eWorkspace.Until(() => view.GetVisualDescendants().OfType<StackPanel>().Any(group => group.Name == "AgentGroup_Chat_agents"));
@@ -292,6 +293,32 @@ internal static class OnboardingChecks
         var next = Find<Button>(view, "OnboardingContinue");
         Require(next.TranslatePoint(new Point(next.Bounds.Width, next.Bounds.Height), card) is { } corner && corner.X <= card.Bounds.Width && corner.Y <= card.Bounds.Height,
             $"{where}: Continue lies inside the card.");
+    }
+
+    /// <summary>A profile whose Claude Code mode is already stored: the guide starts on it, and Continue unchanged writes nothing.</summary>
+    private static void Stored(string directory)
+    {
+        foreach (var (claudeMode, expected) in new[] { ("chat", OnboardingView.Chat), ("terminal", OnboardingView.Terminal) })
+        {
+            var dir = Path.Combine(directory, claudeMode);
+            using var rig = Open(dir);
+            var state = rig.Workbench.State;
+            E2eWorkspace.Until(() => rig.Window.OpenOnboarding is not null);
+            // The guide reads the host's mode when it opens, so the stored choice is made first, then the guide is closed and opened by hand.
+            _ = state.ChangeAsync(HostStateChange.PluginSettings("claude-code", $$"""{"mode":"{{claudeMode}}"}"""));
+            E2eWorkspace.Until(() => Member(state.Current, "claude-code", "mode") == claudeMode);
+            rig.Window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            rig.Window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            E2eWorkspace.Until(() => rig.Window.OpenOnboarding is null);
+            rig.Window.ShowOnboarding();
+            var view = rig.Window.OpenOnboarding!;
+            Require(view.Mode == expected && Find<Button>(view, expected == OnboardingView.Chat ? "ModeChat" : "ModeTerminal").Classes.Contains("selected"),
+                $"A stored Claude Code mode of {claudeMode} starts the guide on {expected}.");
+            Press(Find<Button>(view, "OnboardingContinue"));
+            E2eWorkspace.Until(() => view.Step == 1);
+            Require(Member(state.Current, "claude-code", "mode") == claudeMode && Member(state.Current, "pi", "presentation") is null,
+                $"Continue with the stored {claudeMode} unchanged keeps Claude Code's mode and writes no Pi presentation.");
+        }
     }
 
     private static void Later(string directory)
