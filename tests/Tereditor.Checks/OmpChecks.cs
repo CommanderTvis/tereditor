@@ -518,7 +518,9 @@ internal static class OmpChecks
                 app.Click(startButton.ContextMenu.Items.OfType<MenuItem>().Single(entry => entry.Name == item), freshGesture: false);
                 E2eWorkspace.Until(() => File.Exists(argv) && File.ReadAllText(argv).Contains("--no-lsp", StringComparison.Ordinal));
                 var resumed = File.ReadAllLines(argv);
-                Require(resumed.SequenceEqual(["--profile", "tereditor", expected, "--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]),
+                // The line is the click's, so the IDE context extension rides along after the flags.
+                Require(resumed.Take(9).SequenceEqual(["--profile", "tereditor", expected, "--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]) &&
+                    resumed.Length == 11 && resumed[9] == "--extension" && resumed[10].EndsWith("tereditor-ide.mjs", StringComparison.Ordinal),
                     item + " argv: " + string.Join(" ", resumed));
             }
             // The Agent pane's chip wears the same mark.
