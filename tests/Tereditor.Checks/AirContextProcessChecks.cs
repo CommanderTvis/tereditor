@@ -69,8 +69,9 @@ internal static partial class AirContextChecks
         catch (ContextLoginRequiredException) { }
         File.Delete(Path.Combine(workspace, "requires-login"));
         await ExpiredSignInAsync(executable, workspace, logs, deadline.Token);
+        await SignInFixturesAsync(executable, workspace, logs, deadline.Token);
         await SelfUpdateSwitchAsync(root, await File.ReadAllTextAsync(executable));
-        Console.WriteLine("PASS Context native-command fixtures: pinned launch, fresh-execution authorization, warm MCP schema/roots, progress, redaction, bounded results, cancellation, reconnect, login state, an expired sign-in and the self-update switch on every launch path");
+        Console.WriteLine("PASS Context native-command fixtures: pinned launch, fresh-execution authorization, warm MCP schema/roots, progress, redaction, bounded results, cancellation, reconnect, login state, an expired sign-in, the sign-in started from Air Context (success, failure, timeout, cancel, not found) and the self-update switch on every launch path");
     }
 
     // Every CLI launch carries the self-update switch, and a value the host environment already has wins.
@@ -109,6 +110,50 @@ internal static partial class AirContextChecks
                 .Select(entry => entry[0]!.ToString() + "=" + entry[1]).ToArray();
             string[] wanted = [.. new[] { "index", "status", "mcp", "logout", "login" }.Select(mode => mode + "=" + expected)];
             Require(seen.SequenceEqual(wanted), $"The self-update switch was wrong with a host value of {own ?? "(none)"}: {string.Join(", ", seen)}.");
+        }
+    }
+
+    // The sign-in started from Air Context: the CLI's login runs without a shell, bounded and cancelable, and its outcome is a reply or a plain error.
+    private static async Task SignInFixturesAsync(string executable, string workspace, ConcurrentQueue<string> logs, CancellationToken token)
+    {
+        async Task Scenario(string name) => await File.WriteAllTextAsync(Path.Combine(workspace, "scenario"), name, token);
+        static async Task<Exception?> Caught(Func<Task<string>> action)
+        {
+            try { await action(); return null; } catch (Exception error) { return error; }
+        }
+        await using var runtime = new ContextRuntime(executable, workspace, logs.Enqueue, _ => Task.CompletedTask);
+        try
+        {
+            await Scenario("login-success");
+            var reply = await runtime.SignInAsync(token);
+            Require(reply == "Signed in as fixture.", "A successful sign-in did not reply with the CLI's last line: " + reply);
+
+            await Scenario("login-failure");
+            var failed = await Caught(() => runtime.SignInAsync(token));
+            Require(failed is IOException and not ContextLoginRequiredException && failed.Message.Contains("exited with code 2", StringComparison.Ordinal) && failed.Message.Contains("canceled by the user", StringComparison.Ordinal),
+                "A failed sign-in did not show the CLI's error: " + failed?.Message);
+
+            ContextRuntime.SignInTimeout = TimeSpan.FromSeconds(2);
+            await Scenario("login-hang");
+            var clock = Stopwatch.StartNew();
+            var timedOut = await Caught(() => runtime.SignInAsync(token));
+            Require(timedOut is IOException and not ContextLoginRequiredException && timedOut.Message.Contains("did not finish in time", StringComparison.Ordinal) && clock.Elapsed < TimeSpan.FromSeconds(15),
+                "A sign-in that never finished was not ended by the timeout: " + timedOut?.Message);
+
+            using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+            stop.CancelAfter(TimeSpan.FromMilliseconds(500));
+            clock.Restart();
+            var canceled = await Caught(() => runtime.SignInAsync(stop.Token));
+            Require(canceled is OperationCanceledException && clock.Elapsed < TimeSpan.FromSeconds(15), "A cancelled sign-in did not stop at once: " + canceled?.GetType().Name);
+
+            await using var missing = new ContextRuntime(Path.Combine(workspace, "no-such-jbcontext"), workspace, logs.Enqueue, _ => Task.CompletedTask);
+            var notFound = await Caught(() => missing.SignInAsync(token));
+            Require(notFound is IOException and not ContextLoginRequiredException && notFound.Message.Contains("could not be found", StringComparison.Ordinal), "A missing CLI was not reported as not found: " + notFound?.Message);
+        }
+        finally
+        {
+            ContextRuntime.SignInTimeout = TimeSpan.FromMinutes(2);
+            File.Delete(Path.Combine(workspace, "scenario"));
         }
     }
 
@@ -246,6 +291,9 @@ internal static partial class AirContextChecks
             return 0;
         }
         if (mode == "status") { Write(Console.Out, """{"indexed":true}"""); return 0; }
+        if (mode == "login" && scenario == "login-success") { Write(Console.Out, "Signed in as fixture."); return 0; }
+        if (mode == "login" && scenario == "login-failure") { Write(Console.Error, "Browser sign-in was canceled by the user."); return 2; }
+        if (mode == "login" && scenario == "login-hang") { Thread.Sleep(Timeout.Infinite); }
         if (mode is "login" or "logout") return 0;
         if (mode != "mcp") return 22;
         if (File.Exists("requires-login")) { Write(Console.Out, "You need to log in to JetBrains AI Platform first"); return 1; }

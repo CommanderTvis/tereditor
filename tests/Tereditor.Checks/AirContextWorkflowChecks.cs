@@ -48,6 +48,14 @@ internal static partial class AirContextChecks
         public Task<string> StatusAsync(CancellationToken token) =>
             GateStatus && !SignedIn ? Task.FromException<string>(new ContextLoginRequiredException(true)) : Task.FromResult("{\"indexed\":true}");
         public Task LogoutAsync(CancellationToken token) { SignedIn = false; return Task.CompletedTask; }
+        // The in-place sign-in: succeeds like the CLI's login, or holds until the section cancels it.
+        internal bool SignInHolds;
+        public async Task<string> SignInAsync(CancellationToken token)
+        {
+            if (SignInHolds) await Task.Delay(Timeout.Infinite, token);
+            SignedIn = true;
+            return "Signed in as fixture.";
+        }
         public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
     }
 
@@ -256,6 +264,7 @@ internal static partial class AirContextChecks
                 // The workspace section follows the global state without being reopened.
                 E2E.E2eWorkspace.Until(() => Find<StackPanel>(window, "SignInNotice").IsVisible);
                 Require(Find<Button>(window, "ContextOpenSettings").IsVisible, "The sign-in notice has no way to Settings.");
+                Require(Find<Button>(window, "ContextSignInWorkspace").IsEffectivelyVisible && Find<Button>(window, "ContextSignInWorkspace").Content as string == "Sign in", "The workspace sign-in notice has no Sign in button.");
                 // A sign-in that has not completed leaves everything as it was.
                 var terminals = app.Window.Layout.Tabs(app.Center).Count(tab => tab.Kind == "terminal");
                 Button(settings, "ContextLogin"); E2E.E2eWorkspace.Until(() => app.Window.Layout.Tabs(app.Center).Count(tab => tab.Kind == "terminal") == terminals + 1);
@@ -272,6 +281,25 @@ internal static partial class AirContextChecks
                 E2E.E2eWorkspace.Until(() => Find<StackPanel>(window, "SignInNotice").IsVisible);
                 runtime.SignedIn = true; Button(settings, "ContextRefresh");
                 E2E.E2eWorkspace.Until(() => !Find<StackPanel>(window, "SignInNotice").IsVisible);
+                // An expired account shows Sign in under its text, and the button runs the sign-in here.
+                Button(settings, "ContextLogout");
+                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Not signed in", StringComparison.Ordinal) == true);
+                Require(Find<Button>(settings, "ContextSignIn").IsVisible && !Find<Button>(settings, "ContextSignInCancel").IsVisible, "A signed-out account offered no Sign in under its text.");
+                // Sign in here: the button runs the sign-in, the text goes away, and a cancelled run says so and keeps the account as it was.
+                Button(settings, "ContextLogout");
+                E2E.E2eWorkspace.Until(() => Find<Button>(settings, "ContextSignIn").IsVisible);
+                runtime.SignInHolds = true;
+                Button(settings, "ContextSignIn");
+                E2E.E2eWorkspace.Until(() => Find<Button>(settings, "ContextSignInCancel").IsVisible && Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Signing in", StringComparison.Ordinal) == true);
+                Button(settings, "ContextSignInCancel");
+                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "SignInOutput").Text == "Sign-in canceled.");
+                Require(!runtime.SignedIn && Find<Button>(settings, "ContextSignIn").IsEnabled && !Find<Button>(settings, "ContextSignInCancel").IsVisible, "A cancelled sign-in left the section busy or signed in.");
+                runtime.SignInHolds = false;
+                Button(settings, "ContextSignIn");
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Signed in", StringComparison.Ordinal) == true);
+                Require(clock.Elapsed < TimeSpan.FromSeconds(1) && Find<TextBlock>(settings, "SignInOutput").Text == "Signed in as fixture." && !Find<Button>(settings, "ContextSignIn").IsVisible
+                    && !Find<TextBlock>(settings, "AccountState").Text!.Contains("expired", StringComparison.Ordinal), "The Sign in button did not clear the expired text within a second.");
             }
             finally { settings.Close(); }
             E2E.E2eWorkspace.Until(() => Find<CheckBox>(window, "ContextEnabled").IsEnabled);

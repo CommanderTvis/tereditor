@@ -64,6 +64,54 @@ internal sealed class ContextRuntime(string executable, string workspace, Action
         return "sh -c '" + AutoUpdateVariable + "=\"${" + AutoUpdateVariable + "-false}\" exec \"$0\" login' '" + executable.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
     }
 
+    /// <summary>How long the sign-in started from Air Context may run before tereditor stops it. Checks shorten it.</summary>
+    internal static TimeSpan SignInTimeout { get; set; } = TimeSpan.FromMinutes(2);
+
+    // The CLI's own login, started without a shell and with its input closed, so it cannot wait for a prompt. Its output is kept for the
+    // workspace's logs; the reply is its last line, redacted and short. A failing exit is a plain error with that line.
+    // A pipe that a leftover child keeps open must not hold the reply: after five seconds its text so far is what there is.
+    private static async Task<string> ReadBoundedAsync(Task<string> read)
+    {
+        try { return await read.WaitAsync(TimeSpan.FromSeconds(5)); }
+        catch (TimeoutException) { return ""; }
+    }
+
+    public async Task<string> SignInAsync(CancellationToken token)
+    {
+        await authorize(token);
+        var start = Start("login");
+        start.RedirectStandardInput = true; start.RedirectStandardOutput = true; start.RedirectStandardError = true;
+        Process process;
+        try { process = Process.Start(start) ?? throw new IOException("The JetBrains Context command could not be started."); }
+        catch (System.ComponentModel.Win32Exception) { throw new IOException("The JetBrains Context command could not be found. Check the CLI in the Air Context section."); }
+        using (process)
+        using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token))
+        {
+            try
+            {
+                deadline.CancelAfter(SignInTimeout);
+                process.StandardInput.Close();
+                var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
+                try { await process.WaitForExitAsync(deadline.Token); }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested && !lifetime.IsCancellationRequested)
+                {
+                    throw new IOException("The JetBrains sign-in did not finish in time. Try Sign in again.");
+                }
+                var output = await ReadBoundedAsync(stdout);
+                var error = await ReadBoundedAsync(stderr);
+                var text = output + "\n" + error;
+                log(ContextOutput.Sanitize(text));
+                var last = (error.Trim().Length > 0 ? error : output).Trim().Split('\n', StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } lines ? lines[^1] : "";
+                if (process.ExitCode != 0) throw new IOException(ContextOutput.Describe("The JetBrains sign-in exited with code " + process.ExitCode, last) + ". View this workspace's Context logs.");
+                return ContextOutput.Excerpt(last);
+            }
+            finally
+            {
+                if (!process.HasExited) { try { process.Kill(true); } catch (InvalidOperationException) { } await process.WaitForExitAsync(CancellationToken.None); }
+            }
+        }
+    }
+
     public async Task LogoutAsync(CancellationToken token)
     {
         await authorize(token);

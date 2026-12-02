@@ -30,6 +30,8 @@ internal sealed partial class AirContextPane : UserControl
     private readonly bool account;
     private bool refreshing;
     private bool checking;
+    private bool signInExpired;
+    private CancellationTokenSource? signInCancel;
     private DateTime lastProbe;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly string workspace;
@@ -105,6 +107,22 @@ internal sealed partial class AirContextPane : UserControl
         this.FindControl<Button>("ContextLogin")!.IsEnabled = !contextBusy;
         this.FindControl<Button>("ContextLogout")!.IsVisible = result.SignedIn == true;
         this.FindControl<Button>("ContextLogout")!.IsEnabled = !contextBusy;
+        signInExpired = result.State == "requiresLogin" && result.SignedIn != true;
+        this.FindControl<Button>("ContextSignIn")!.IsVisible = signInExpired;
+        this.FindControl<Button>("ContextSignIn")!.IsEnabled = !contextBusy;
+    }
+
+    private void SetSigningIn(bool running)
+    {
+        foreach (var name in new[] { "ContextSignIn", "ContextSignInWorkspace" }) this.FindControl<Button>(name)!.IsEnabled = !running;
+        foreach (var name in new[] { "ContextSignInCancel", "ContextSignInCancelWorkspace" }) this.FindControl<Button>(name)!.IsVisible = running;
+    }
+
+    private void ShowSignInOutput(string text)
+    {
+        var output = this.FindControl<TextBlock>("SignInOutput")!;
+        output.Text = text;
+        output.IsVisible = text.Length > 0;
     }
 
     private async Task CheckAccountAsync()
@@ -227,6 +245,7 @@ internal sealed partial class AirContextPane : UserControl
         review.IsVisible = result.State is "requiresAcceptance" or "requiresDownload";
         review.Content = result.State == "requiresDownload" ? "Download CLI…" : "Review terms…";
         this.FindControl<CheckBox>("ContextEnabled")!.IsEnabled = !contextBusy;
+        this.FindControl<Button>("ContextSignInWorkspace")!.IsEnabled = !contextBusy;
     }
 
     private async Task RefreshWorkspaceAsync()
@@ -309,4 +328,38 @@ internal sealed partial class AirContextPane : UserControl
     }
 
     private async void ContextLoginClicked(object? sender, RoutedEventArgs e) => await RunAsync("login");
+
+    private async void ContextSignInClicked(object? sender, RoutedEventArgs e) => await SignInAsync();
+    private void ContextSignInCancelClicked(object? sender, RoutedEventArgs e) => signInCancel?.Cancel();
+
+    // Runs the CLI's own sign-in on the host (off the UI thread, cancelable, bounded by the host), shows its last line or its error,
+    // then reads the status again so the expired text goes away by itself.
+    private async Task SignInAsync()
+    {
+        if (contextBusy || lifetime is not { } current) return;
+        contextBusy = true;
+        using var run = CancellationTokenSource.CreateLinkedTokenSource(current.Token);
+        signInCancel = run;
+        this.FindControl<TextBlock>(account ? "AccountState" : "ContextState")!.Text = "Signing in to JetBrains…";
+        SetSigningIn(true);
+        try
+        {
+            var result = await Request(context, AirContextContract.Workspace, new(workspace, "signin"), run.Token);
+            if (lifetime != current || current.IsCancellationRequested) return;
+            if (account) { ApplyAccount(result); ShowSignInOutput(result.Detail); }
+            else ApplyWorkspace(result);
+        }
+        catch (OperationCanceledException) when (current.IsCancellationRequested) { }
+        catch (OperationCanceledException) { if (lifetime == current) { ShowSignInOutput("Sign-in canceled."); } }
+        catch (Exception error) { if (lifetime == current) { if (account) ShowSignInOutput(error.Message); else this.FindControl<TextBlock>("ContextState")!.Text = error.Message; } }
+        finally
+        {
+            signInCancel = null; contextBusy = false;
+            if (lifetime == current)
+            {
+                SetSigningIn(false);
+                if (account) await CheckAccountAsync(); else await RefreshWorkspaceAsync();
+            }
+        }
+    }
 }

@@ -17,9 +17,12 @@
       </WrapPanel>
       <TextBlock x:Name="AccountState" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" />
       <WrapPanel Orientation="Horizontal">
+        <Button x:Name="ContextSignIn" Content="Sign in" Click="ContextSignInClicked" Margin="0,0,8,8" IsVisible="False" />
+        <Button x:Name="ContextSignInCancel" Content="Cancel" Click="ContextSignInCancelClicked" Margin="0,0,8,8" IsVisible="False" />
         <Button x:Name="ContextLogin" Content="Sign in…" Click="ContextLoginClicked" Margin="0,0,8,8" />
         <Button x:Name="ContextLogout" Content="Sign out" Click="ContextLogoutClicked" Margin="0,0,8,8" IsVisible="False" />
       </WrapPanel>
+      <TextBlock x:Name="SignInOutput" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
     <StackPanel x:Name="WorkspacePart" Spacing="8">
       <CheckBox x:Name="ContextEnabled" Content="Enable for this project" Click="ContextEnableClicked" />
@@ -27,6 +30,8 @@
       <Button x:Name="ContextReviewTerms" Content="Review terms…" HorizontalAlignment="Left" Click="ContextSetupClicked" IsVisible="False" />
       <StackPanel x:Name="SignInNotice" Orientation="Horizontal" Spacing="8" IsVisible="False">
         <TextBlock Text="Sign in from Settings › Code Intelligence." FontSize="12" Foreground="{x:Static kit:Ui.Warning}" VerticalAlignment="Center" />
+        <Button x:Name="ContextSignInWorkspace" Content="Sign in" Click="ContextSignInClicked" />
+        <Button x:Name="ContextSignInCancelWorkspace" Content="Cancel" Click="ContextSignInCancelClicked" IsVisible="False" />
         <Button x:Name="ContextOpenSettings" Content="Open Settings" Click="ContextOpenSettingsClicked" />
       </StackPanel>
     </StackPanel>

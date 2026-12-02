@@ -10,6 +10,8 @@ internal interface IContextRuntime : IAsyncDisposable
     Task<string> SearchAsync(string query, string path, int limit, CancellationToken token);
     Task<string> StatusAsync(CancellationToken token);
     Task<string> PrepareLoginAsync(CancellationToken token);
+    /// <summary>Runs the CLI's own sign-in here, with no shell, and returns its last output line; cancel or the timeout stops it.</summary>
+    Task<string> SignInAsync(CancellationToken token);
     Task LogoutAsync(CancellationToken token);
 }
 
@@ -49,11 +51,11 @@ internal sealed class ContextService(Func<string, CancellationToken, ValueTask<b
         if (request.Operation == "logs") return new("ready", "Context output for this workspace.", on, logs.GetOrAdd(workspace, _ => new()).Read());
         if (request.Operation == "stop") { await CloseWorkspaceAsync(workspace); return new("stopped", "tereditor-owned Context processes stopped.", on); }
         // The login belongs to the CLI, not to a workspace: probing, signing in and out send no source and need no enablement.
-        var account = request.Operation is "check" or "login" or "logout";
+        var account = request.Operation is "check" or "login" or "logout" or "signin";
         if (!account && !on) return new("disabled", "Enable JetBrains Context for this project in the Air Context pane; it covers every workspace of the project. Indexing sends source chunks to JetBrains.", SignedIn: Known());
         if (request.Operation == "status")
             return entries.TryGetValue(workspace, out var known) ? new(known.State == "requiresLogin" && Known() == true ? "idle" : known.State, known.State == "requiresLogin" && Known() == true ? IdleDetail : known.Detail, true, SignedIn: Known()) : new("idle", IdleDetail, true, SignedIn: Known());
-        if (request.Operation is not ("search" or "index" or "refresh" or "login" or "check" or "logout")) throw new ArgumentException("Unknown Context operation.");
+        if (request.Operation is not ("search" or "index" or "refresh" or "login" or "check" or "logout" or "signin")) throw new ArgumentException("Unknown Context operation.");
         if (request.Limit is < 1 or > 100 || request.Query.Length > 8000) throw new ArgumentException("Context query limit is 100 results and 8,000 characters.");
         if (request.Operation == "search" && string.IsNullOrWhiteSpace(request.Query)) throw new ArgumentException("A semantic search query is required.");
         var relative = request.Path.Length == 0 ? "." : Path.GetRelativePath(workspace, Containment.Contain(workspace, request.Path)).Replace('\\', '/');
@@ -96,6 +98,16 @@ internal sealed class ContextService(Func<string, CancellationToken, ValueTask<b
                 Interlocked.Exchange(ref signed, 0);
                 entry.State = "requiresLogin"; entry.Detail = "Signed out of JetBrains.";
                 return new(entry.State, entry.Detail, on, SignedIn: false);
+            }
+            if (request.Operation == "signin")
+            {
+                string output;
+                try { output = await runtime.SignInAsync(operationToken); }
+                // A sign-in that did not finish says why and leaves the account as it was; the caller re-checks the status.
+                catch (IOException error) when (error is not ContextLoginRequiredException) { return new(entry.State, ContextOutput.Sanitize(error.Message), on, SignedIn: Known()); }
+                Interlocked.Exchange(ref signed, 1);
+                if (entry.State == "requiresLogin") { entry.State = "idle"; entry.Detail = IdleDetail; }
+                return new("signedIn", output.Length > 0 ? output : "Signed in to JetBrains.", on, SignedIn: true);
             }
             if (request.Operation == "login") return new("login", "Sign in using the dedicated tereditor terminal. JetBrains credentials stay with the CLI's supported secret store.", true, Command: await runtime.PrepareLoginAsync(operationToken));
             if (request.Operation == "refresh") return new(entry.State, "Vendor-reported index status; this does not start indexing.", true, await runtime.StatusAsync(operationToken));
