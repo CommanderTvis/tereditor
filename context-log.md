@@ -514,3 +514,7 @@ A "Sign in" button under the expired text runs the CLI's login on the host (no s
 status again; a sign-in made in a terminal clears the text within the section's visible poll. Spec: Air Context, "Sign in from the
 section". Linux only: build, format, `--context` and `--context-ui` passed; the full suite result is in the report. Not verified:
 the real CLI's login output (it may need a browser), macOS, the running app.
+
+## 2026-12-02 — Language panel: one short line when services are off
+
+With language services off the Language servers section shows "Language services are off." and a Turn on link (host setting `lsp-enabled`); no-plugins drops the limits note; host replies lose the `state:` prefix. Checked: build, `--lsp-narrow`, light/dark narrow renders (`--lsp-render`). Not checked: macOS, Android.
