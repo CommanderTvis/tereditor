@@ -142,6 +142,14 @@ internal static class OnboardingChecks
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static HostState WithModes(HostState current, string? claudeMode, string? piPresentation)
+    {
+        var settings = new Dictionary<string, JsonElement>();
+        if (claudeMode is not null) settings["claude-code"] = JsonDocument.Parse($"{{\"mode\":\"{claudeMode}\"}}").RootElement.Clone();
+        if (piPresentation is not null) settings["pi"] = JsonDocument.Parse($"{{\"presentation\":\"{piPresentation}\"}}").RootElement.Clone();
+        return current with { PluginSettings = settings };
+    }
+
     private static bool On(HostState state, string id) => state.Plugins.First(entry => entry.Id == id).Status != PluginStatus.Disabled;
 
     private static string? Member(HostState state, string plugin, string member) =>
@@ -156,10 +164,19 @@ internal static class OnboardingChecks
         var view = window.OpenOnboarding!;
         Require(!state.Current.Settings.OnboardingDone && view.Step == 0, "A fresh host shows the guide on its first step once the window is idle.");
         Require(view.Mode == OnboardingView.Chat && Find<Button>(view, "ModeChat").Classes.Contains("selected") && !Find<Button>(view, "ModeTerminal").Classes.Contains("selected"),
-            "Chat, the recommended choice, starts selected.");
+            "Chat starts selected on a fresh profile.");
         Require(Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeChat"))?.EndsWith("Selected.", StringComparison.Ordinal) == true &&
             Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeTerminal"))?.Contains("Selected", StringComparison.Ordinal) == false,
             "A screen reader hears which card is selected.");
+        Require(!view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.IsEffectivelyVisible && (text.Text ?? "").Contains("recommend", StringComparison.OrdinalIgnoreCase)) &&
+            !Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, "ModeChat"))!.Contains("recommend", StringComparison.OrdinalIgnoreCase),
+            "Step 1 does not call either card recommended.");
+        Require(OnboardingView.CurrentMode(WithModes(state.Current, null, null)) == OnboardingView.Chat &&
+            OnboardingView.CurrentMode(WithModes(state.Current, "terminal", null)) == OnboardingView.Terminal &&
+            OnboardingView.CurrentMode(WithModes(state.Current, "chat", "terminal")) == OnboardingView.Chat &&
+            OnboardingView.CurrentMode(WithModes(state.Current, null, "terminal")) == OnboardingView.Terminal &&
+            OnboardingView.CurrentMode(WithModes(state.Current, null, "chat")) == OnboardingView.Chat,
+            "The selected card follows Claude Code's mode, then Pi's presentation; a fresh profile starts on Chat.");
         E2eWorkspace.Until(() => TopLevel.GetTopLevel(view)?.FocusManager?.GetFocusedElement() == Find<Button>(view, "ModeChat"));
         Require(notifier.Requests == 0 && host.Calls.Count == 0 && !Find<Button>(view, "OnboardingBack").IsVisible,
             "Opening the guide asks the system for nothing and calls no plugin; the first step has no Back.");

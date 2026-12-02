@@ -271,11 +271,16 @@ internal sealed partial class OnboardingView : UserControl
     // Step 1 ------------------------------------------------------------------------------------------------------------
 
     /// <summary>
-    /// Where agents open now, read from Claude Code's own <c>mode</c>: chat when it says so, terminal when it says so; unset, the guide
-    /// recommends chat.
+    /// Where agents open now: Claude Code's <c>mode</c> when it is stored, else Pi's <c>presentation</c> when it is stored, else chat
+    /// (the choice a fresh profile starts with). Both cards are equal; this only picks which one starts selected.
     /// </summary>
     internal static string CurrentMode(HostState current) =>
-        Member(current, "claude-code", "mode") is "terminal" ? Terminal : Chat;
+        Member(current, "claude-code", "mode") switch
+        {
+            "terminal" => Terminal,
+            "chat" => Chat,
+            _ => Member(current, "pi", "presentation") is "terminal" ? Terminal : Chat
+        };
 
     private static string? Member(HostState current, string plugin, string member) =>
         current.PluginSettings.TryGetValue(plugin, out var space) && space.ValueKind == JsonValueKind.Object &&
@@ -291,7 +296,7 @@ internal sealed partial class OnboardingView : UserControl
     {
         foreach (var (name, value, label) in new[]
         {
-            ("ModeChat", Chat, "Chat, recommended. Agents reply in a chat, with rendered messages and diffs."),
+            ("ModeChat", Chat, "Chat. Agents reply in a chat, with rendered messages and diffs."),
             ("ModeTerminal", Terminal, "Terminal. Each agent's own command line, exactly as it ships.")
         })
         {

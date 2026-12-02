@@ -295,8 +295,9 @@ plugin roster are C#.
   protocol 29 cannot keep the flag, so it never offers it. Set up later, Escape and Finish set the flag. Help › Set Up tereditor…
   (macOS), Set up tereditor… in the window menu (unified chrome) and Settings › About's Open the setup guide open it again on every
   platform.
-- Step 1, where new agents open: Chat (recommended, preselected unless Claude Code's `mode` already says terminal) or Terminal, each
-  with a small preview drawn in the theme's colors. Continue writes Claude Code's `mode` and Pi's `presentation`; Codex and omp only
+- Step 1, where new agents open: Chat or Terminal, two equal cards with no badge or recommendation, each with a small preview drawn
+  in the theme's colors. The selected card follows Claude Code's stored `mode`, else Pi's stored `presentation`, else Chat (a fresh
+  profile starts on Chat; `OnboardingView.CurrentMode`). Continue writes Claude Code's `mode` and Pi's `presentation`; Codex and omp only
   run in a terminal and ACP only in a chat, and the cards say so. Both settings stay changeable in their plugins' Settings pages.
 - Step 2, the default agent: agents grouped by whether they open in the chosen place (chat or terminal), with "Found on this
   computer" or "Not found on PATH" (an enabled plugin's launcher answers first; otherwise, on a local host only, a PATH scan off the

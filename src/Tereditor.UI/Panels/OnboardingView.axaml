@@ -124,7 +124,7 @@
           <StackPanel x:Name="StepAgentsOpen" Spacing="16">
             <Grid x:Name="ModeCards" ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto,Auto">
               <Button x:Name="ModeChat" Classes="choice" Grid.Column="0"
-                      AutomationProperties.Name="Chat, recommended. Agents reply in a chat, with rendered messages and diffs.">
+                      AutomationProperties.Name="Chat. Agents reply in a chat, with rendered messages and diffs.">
                 <Grid RowDefinitions="Auto,*">
                   <Border Background="{x:Static kit:Ui.Workspace}" Padding="16" CornerRadius="9,9,0,0" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
                     <Border Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Height="148">
@@ -154,13 +154,10 @@
                     </Border>
                   </Border>
                   <StackPanel Grid.Row="1" Margin="24,16,24,24" Spacing="8">
-                    <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto">
+                    <Grid ColumnDefinitions="Auto,Auto,*,Auto">
                       <ContentControl x:Name="ModeChatIcon" VerticalAlignment="Center" Margin="0,0,8,0" />
                       <TextBlock Grid.Column="1" Text="Chat" Classes="tr-heading-sm" VerticalAlignment="Center" />
-                      <Border Grid.Column="2" Classes="badge" Margin="8,0,0,0">
-                        <TextBlock Text="Recommended" FontSize="12" />
-                      </Border>
-                      <ContentControl x:Name="ModeChatMark" Grid.Column="4" VerticalAlignment="Center" />
+                      <ContentControl x:Name="ModeChatMark" Grid.Column="3" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock Text="Agents reply in a chat, with rendered messages and diffs." TextWrapping="Wrap" Classes="muted" />
                     <TextBlock x:Name="ModeChatNote" TextWrapping="Wrap" FontSize="12" Classes="hint" />
