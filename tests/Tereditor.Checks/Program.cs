@@ -1238,6 +1238,14 @@ internal static class Program
             AwayNotificationChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--blueprint-no-git"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            BlueprintWithoutGitChecks.Run(root);
+            Console.WriteLine("PASS Blueprint without Git checks");
+            return;
+        }
         if (args.SequenceEqual(["--blueprint"]))
         {
             BlueprintChecks.Run(root).GetAwaiter().GetResult();

@@ -167,6 +167,7 @@ internal static class BlueprintChecks
         BlueprintStartChecks.ClaudeGate(root);
         BlueprintRecoveryChecks.Run(root);
         BlueprintWorktreeStartChecks.Run(root);
+        BlueprintWithoutGitChecks.Run(root);
     }
 
     public static async Task Run(string root)
