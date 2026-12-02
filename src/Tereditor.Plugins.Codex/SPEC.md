@@ -212,6 +212,7 @@ separate IDE submission, rollout usage and plan. Raw terminal fixtures own their
 libc so .NET's console reader does not restore canonical input. The model menu retains its trigger
 while the catalog arrives and refreshes an open menu when choices change.
 
+The editor state behind the replies is Agent UI's `EditorContextTracker`, which omp's IDE context reads too.
 IDE context replies follow the fork's one-reply-per-frontend model as closely as one app context allows:
 the active window answers for its workspace and is focused only while the app is; when the active window
 shows another workspace (or Home), a background window showing the requested workspace still answers

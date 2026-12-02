@@ -1,6 +1,4 @@
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
-
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
 
 namespace Tereditor.Plugins.Codex.UI;
@@ -26,51 +24,18 @@ public static class CodexEditorContext
         };
     }
 
-    private static bool AppFocused() =>
-        Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.Windows.Any(window => window.IsActive);
-
     /// <summary>Answers the host's IDE requests for the workspace this app is showing.</summary>
     public static void Register(IPluginUIContext context)
     {
-        var selections = new Dictionary<string, EditorSelection?>();
-        var activeEditors = new Dictionary<string, EditorRef>();
-        // A selection in a plugin's own document (a Visualize Markdown drawing's file): no editor tab lists it, yet it is what the user means.
-        var documents = new PluginDocumentSelection();
-        void RememberActive()
-        {
-            if (context.Host().ActiveEditor is { } active) activeEditors[active.WorkspaceId] = active;
-        }
-        RememberActive();
-        context.WatchHost(host => host.ActiveEditor, (_, _) => RememberActive());
-        context.Editors.OnEvent(change =>
-        {
-            documents.Observe(change, editor => context.Editors.List(editor.WorkspaceId).Any(listed => listed.Id == editor.Id));
-            switch (change)
-            {
-                case EditorSelectionEvent selected:
-                    selections[selected.Editor.Id] = selected.Selection is { Mapped: false } ? null : selected.Selection;
-                    activeEditors[selected.Editor.WorkspaceId] = selected.Editor;
-                    break;
-                case EditorLifecycleEvent { Lifecycle: EditorLifecycle.Closed } closed:
-                    selections.Remove(closed.Editor.Id);
-                    if (activeEditors.GetValueOrDefault(closed.Editor.WorkspaceId)?.Id == closed.Editor.Id) activeEditors.Remove(closed.Editor.WorkspaceId);
-                    break;
-            }
-        });
+        var tracker = new EditorContextTracker(context);
         context.Subscribe(CodexContract.IdeRequest, request =>
         {
             // The fork answers once per frontend, each with its own focus. Here the active window answers for its
             // workspace and is focused only while the app is; a background window showing the workspace answers
             // unfocused, so the host's 1200 ms fallback still finds it when the active window shows another.
-            var host = context.Host();
-            var shownActive = host.ActiveWorkspaceId == request.WorkspaceId;
-            var editors = context.Editors.List(request.WorkspaceId);
-            if (!shownActive && editors.Count == 0 && host.ShownTerminalTabKeys.GetValueOrDefault(request.WorkspaceId) is not { Count: > 0 }) return;
-            var document = documents.For(request.WorkspaceId);
-            var active = document?.Editor ?? (shownActive ? host.ActiveEditor : null) ?? activeEditors.GetValueOrDefault(request.WorkspaceId);
-            if (document is { } held) editors = [.. editors, held.Editor];
-            var ideContext = Build(editors, active, active is null ? null : selections.GetValueOrDefault(active.Id));
-            var focused = shownActive && AppFocused();
+            if (tracker.Read(request.WorkspaceId) is not { } shown) return;
+            var ideContext = Build(shown.Editors, shown.Active, shown.Selection);
+            var focused = shown.Focused;
             _ = Reply();
 
             async Task Reply()

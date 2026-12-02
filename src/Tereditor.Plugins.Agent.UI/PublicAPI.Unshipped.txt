@@ -268,3 +268,25 @@ static Tereditor.Plugins.Agent.UI.AgentContextNames.For(string! prefix) -> Tered
 static Tereditor.Plugins.Agent.UI.AgentTree.Glyph(Avalonia.Controls.Control! icon, bool hasChildren, string! stemName = "ContextStem") -> Avalonia.Controls.Grid!
 static Tereditor.Plugins.Agent.UI.AgentTree.Guides(int depth, bool last, string! connectorName = "ContextConnector", System.Collections.Generic.IReadOnlyList<bool>? endedAbove = null) -> System.Collections.Generic.IEnumerable<Avalonia.Controls.Control!>!
 static Tereditor.Plugins.Agent.UI.TokenAmount.Abbreviate(long tokens) -> string!
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.<Clone>$() -> Tereditor.Plugins.Agent.UI.EditorContextSnapshot!
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Active.get -> Tereditor.Plugins.Api.UI.EditorRef?
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Active.init -> void
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Deconstruct(out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.EditorRef!>! Editors, out Tereditor.Plugins.Api.UI.EditorRef? Active, out Tereditor.Plugins.Api.UI.EditorSelection? Selection, out bool Focused) -> void
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.EditorContextSnapshot(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.EditorRef!>! Editors, Tereditor.Plugins.Api.UI.EditorRef? Active, Tereditor.Plugins.Api.UI.EditorSelection? Selection, bool Focused) -> void
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Editors.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.UI.EditorRef!>!
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Editors.init -> void
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Equals(Tereditor.Plugins.Agent.UI.EditorContextSnapshot? other) -> bool
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Focused.get -> bool
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Focused.init -> void
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Selection.get -> Tereditor.Plugins.Api.UI.EditorSelection?
+Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Selection.init -> void
+override Tereditor.Plugins.Agent.UI.EditorContextSnapshot.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.EditorContextSnapshot.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.EditorContextSnapshot.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.EditorContextSnapshot.operator !=(Tereditor.Plugins.Agent.UI.EditorContextSnapshot? left, Tereditor.Plugins.Agent.UI.EditorContextSnapshot? right) -> bool
+static Tereditor.Plugins.Agent.UI.EditorContextSnapshot.operator ==(Tereditor.Plugins.Agent.UI.EditorContextSnapshot? left, Tereditor.Plugins.Agent.UI.EditorContextSnapshot? right) -> bool
+Tereditor.Plugins.Agent.UI.EditorContextTracker
+Tereditor.Plugins.Agent.UI.EditorContextTracker.EditorContextTracker(Tereditor.Plugins.Api.UI.IPluginUIContext! context) -> void
+Tereditor.Plugins.Agent.UI.EditorContextTracker.Read(string! workspaceId) -> Tereditor.Plugins.Agent.UI.EditorContextSnapshot?
+static Tereditor.Plugins.Agent.UI.EditorContextTracker.AppFocused() -> bool

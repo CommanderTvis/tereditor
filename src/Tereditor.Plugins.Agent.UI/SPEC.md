@@ -59,6 +59,11 @@ the module owns no session, account or terminal state.
   color; the chat's chip strip is exactly the terminal's default background, so the chips float on it in every theme.
   `TerminalFacts.ChipKinds` names the chip kinds agent terminals share under one id each, whichever agent shows them, so the
   terminal strip's gear menu hides a kind in every agent's row; the chats keep their own chip choice under the input, one per agent (Chat spec).
+- `EditorContextTracker` is the editor state an agent's IDE context reads (Codex's `/ide`, omp's prompt context): each workspace's
+  open editors, the active one and its last selection, kept per workspace so focusing a terminal keeps them; a closed editor drops its
+  selection, a selection that maps to no lines in an editor is dropped, and a standing selection in a plugin's own document
+  (`PluginDocumentSelection`) is the active one. `Read` answers from memory on the UI thread, or nothing when the app does not show the
+  workspace, and says whether the app is focused on it, so a focused window's answer wins.
 - `InstructionSectionsView` is tereditor's instructions as one context-table entry: a row with the PROJECT
   scope chip, a muted count (`8 sections · 1 off · Choose…`) and a size and source line the provider fills
   (`SetEntry`). The row is a button (hand cursor, hover fill, keyboard-activatable) which opens an in-window overlay dialog (the settings editor's `DialogWindow`: fixed title and Close, a body that
