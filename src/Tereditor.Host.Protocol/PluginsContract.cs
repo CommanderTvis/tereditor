@@ -58,6 +58,8 @@ public sealed class PluginRosterMessage
     [ProtoMember(17)] public string Support { get; set; } = "";
     // An agent plugin's AgentRouting as PluginJson; empty when the plugin is not an agent.
     [ProtoMember(18)] public string AgentRouting { get; set; } = "";
+    // The manifest's ManagedDownload: tereditor can download a pinned copy of the agent's program. A host that predates it sends false.
+    [ProtoMember(19)] public bool ManagedDownload { get; set; }
 }
 
 [ProtoContract]

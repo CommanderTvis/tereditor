@@ -55,6 +55,9 @@ public sealed record PluginRosterEntry(string Id, string Label, string Icon, str
     /// <summary>The manifest's support level, or null when fully supported.</summary>
     public string? Support { get; init; }
 
+    /// <summary>The manifest's <see cref="PluginManifest.ManagedDownload"/>: tereditor can download a pinned copy of the agent's program.</summary>
+    public bool ManagedDownload { get; init; }
+
     /// <summary>Why the plugin is failed or refused; absent otherwise.</summary>
     public string? Reason { get; init; }
 

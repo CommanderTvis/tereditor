@@ -55,6 +55,7 @@ internal static class OnboardingChecks
         {
             Category = category,
             Support = support,
+            ManagedDownload = id is "pi" or "omp",
             Description = label + " for the checks.",
             DependsOn = dependsOn ?? []
         };
@@ -71,6 +72,7 @@ internal static class OnboardingChecks
                 Description = manifest.Description,
                 Category = manifest.Category,
                 Support = manifest.Support,
+                ManagedDownload = manifest.ManagedDownload,
                 DependsOn = [.. manifest.DependsOn.Select(dependency => dependency.Id)]
             })
     ];
@@ -122,6 +124,35 @@ internal static class OnboardingChecks
         body.Offset = new Vector(0, body.Extent.Height);
         view.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>
+    /// Step 2's status line: found; not found with a pinned copy tereditor can download (the plugin's manifest says so: Pi and omp);
+    /// not found for an agent it cannot download (Claude Code, Codex); ACP agents have no single command. The guide has no download button.
+    /// </summary>
+    private static void AgentStatuses(OnboardingView view)
+    {
+        var manifests = Tereditor.Host.Core.Plugins.BuiltinPlugins.All.Select(item => item.Manifest).ToDictionary(manifest => manifest.Id);
+        var downloadable = OnboardingView.AgentKinds.Where(kind => manifests[kind.PluginId].ManagedDownload).Select(kind => kind.PluginId).Order().ToArray();
+        Require(downloadable.SequenceEqual(["omp", "pi"]), $"Only Pi and omp can be downloaded by tereditor, not {string.Join(", ", downloadable)}.");
+        foreach (var kind in OnboardingView.AgentKinds)
+        {
+            var entry = BuiltinRoster().First(candidate => candidate.Id == kind.PluginId);
+            var can = kind.PluginId is "pi" or "omp";
+            Require(OnboardingView.StatusOf(kind, entry, true, false) == (kind.Command.Length == 0 ? "Agents from the ACP registry" : "Found on this computer"), $"{kind.PluginId}: found.");
+            Require(OnboardingView.StatusOf(kind, entry, false, false) == (kind.Command.Length == 0 ? "Agents from the ACP registry" : can ? "Not on PATH, but we can download it for you" : "Not found on PATH"),
+                $"{kind.PluginId}: not found says it can be downloaded only for an agent tereditor can download.");
+            Require(OnboardingView.StatusOf(kind, entry, null, true) is "Not checked on this host" or "Agents from the ACP registry" &&
+                OnboardingView.StatusOf(kind, entry, null, false) is "Checking…" or "Agents from the ACP registry", $"{kind.PluginId}: unknown.");
+        }
+        Require(!view.GetVisualDescendants().OfType<Button>().Any(button => (button.Name ?? "").Contains("Download", StringComparison.OrdinalIgnoreCase)),
+            "The guide has no download button.");
+        // The rendered cards use the same line, and a card for an agent that cannot be downloaded never offers it.
+        var texts = (string name) => Find<Button>(view, name).GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToList();
+        Require(!texts("AgentCard_claude-code").Contains(OnboardingView.NotOnPathButDownloadable) && !texts("AgentCard_codex").Contains(OnboardingView.NotOnPathButDownloadable),
+            "Claude Code and Codex never say they can be downloaded.");
+        Require(!texts("AgentCard_pi").Contains("Not found on PATH") && !texts("AgentCard_omp").Contains("Not found on PATH"),
+            "Pi and omp say they can be downloaded instead of plain not found.");
     }
 
     private static PluginRosterEntry[] Roster() =>
@@ -274,6 +305,8 @@ internal static class OnboardingChecks
         Require(terminalOnly.GetVisualDescendants().OfType<Button>().Select(card => card.Name).Order().SequenceEqual(["AgentCard_codex", "AgentCard_omp"]) &&
             terminalOnly.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "No chat, so these open in a terminal."),
             "In chat mode Codex and omp sit under terminal agents, with the reason.");
+
+        AgentStatuses(view);
 
         // Step 2: Codex. Nothing turns on until Continue.
         var codex = Find<Button>(view, "AgentCard_codex");

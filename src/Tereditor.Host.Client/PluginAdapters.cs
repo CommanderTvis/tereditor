@@ -139,6 +139,7 @@ internal static class PluginWire
             Description = Optional(entry.Description),
             Category = Optional(entry.Category),
             Support = Optional(entry.Support),
+            ManagedDownload = entry.ManagedDownload,
             Reason = Optional(entry.Reason),
             AgentRouting = entry.AgentRouting.Length == 0 ? null : PluginJson.Deserialize<AgentRouting>(entry.AgentRouting),
             DependsOn = entry.DependsOn.ToArray(),

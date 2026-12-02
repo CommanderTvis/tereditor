@@ -142,6 +142,7 @@ internal static class PluginWire
         Description = entry.Description ?? "",
         Category = entry.Category ?? "",
         Support = entry.Support ?? "",
+        ManagedDownload = entry.ManagedDownload,
         Icon = entry.Icon,
         Version = entry.Version,
         WireVersion = entry.WireVersion,

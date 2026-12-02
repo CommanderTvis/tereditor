@@ -97,6 +97,7 @@ internal sealed class PluginEntry(PluginManifest manifest, PluginOrigin origin)
         Description = Manifest.Description,
         Category = Manifest.Category,
         Support = Manifest.Support,
+        ManagedDownload = Manifest.ManagedDownload,
         Reason = Reason,
         DependsOn = Manifest.DependsOn.Select(dependency => dependency.Id).ToArray(),
         AgentRouting = Manifest.AgentRouting,

@@ -31,6 +31,20 @@ internal sealed partial class OnboardingView
         new("omp", "omp", Chat: false, Terminal: true)
     ];
 
+    /// <summary>
+    /// The status of an agent that is not on PATH but whose plugin says tereditor can download a pinned copy (<see cref="PluginRosterEntry.ManagedDownload"/>).
+    /// It only informs: the guide has no download button, and nothing downloads from here.
+    /// </summary>
+    internal const string NotOnPathButDownloadable = "Not on PATH, but we can download it for you";
+
+    internal const string FoundText = "Found on this computer";
+
+    /// <summary>The status line of an agent card: whether its command was found, and for an agent that is not, whether tereditor can download it.</summary>
+    internal static string StatusOf(AgentKind kind, PluginRosterEntry entry, bool? installed, bool remote) =>
+        kind.Command.Length == 0 ? "Agents from the ACP registry"
+        : installed is { } known ? known ? FoundText : entry.ManagedDownload ? NotOnPathButDownloadable : "Not found on PATH"
+        : remote ? "Not checked on this host" : "Checking…";
+
     // What was found: true on this computer, false not on PATH, absent not known.
     private readonly Dictionary<string, bool> found = new(StringComparer.Ordinal);
     private bool detectionDone;
@@ -122,9 +136,8 @@ internal sealed partial class OnboardingView
         var picked = agent == kind.PluginId;
         var off = entry.Status == PluginStatus.Disabled;
         var blocked = off ? PluginRegistry.Unavailable(entry.Id, state.Current.Plugins) : null;
-        var (status, color) = kind.Command.Length == 0 ? ("Agents from the ACP registry", Ui.Hint)
-            : found.TryGetValue(kind.PluginId, out var installed) ? installed ? ("Found on this computer", Ui.Success) : ("Not found on PATH", Ui.Hint)
-            : remote ? ("Not checked on this host", Ui.Hint) : ("Checking…", Ui.Hint);
+        var status = StatusOf(kind, entry, found.TryGetValue(kind.PluginId, out var installed) ? installed : null, remote);
+        var color = status == FoundText ? Ui.Success : Ui.Hint;
         var detail = blocked is { } need ? $"Needs {state.Current.Plugins.FirstOrDefault(other => other.Id == need.Id)?.Label ?? need.Id}, which {need.Why}."
             : off ? "Picking it turns on its plugin when you continue." : null;
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), Margin = new Thickness(12) };

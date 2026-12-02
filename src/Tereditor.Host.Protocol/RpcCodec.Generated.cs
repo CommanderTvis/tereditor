@@ -1056,6 +1056,7 @@ internal static class RpcCodec
         if (value.Category is { } field16) writer.String(16, field16);
         if (value.Support is { } field17) writer.String(17, field17);
         if (value.AgentRouting is { } field18) writer.String(18, field18);
+        if (value.ManagedDownload) writer.Bool(19, value.ManagedDownload);
     }
 
     private static PluginRosterMessage ReadPluginRosterMessage(ref ProtoReader reader, PluginRosterMessage? value)
@@ -1100,6 +1101,7 @@ internal static class RpcCodec
                 case 16: value.Category = reader.String(); break;
                 case 17: value.Support = reader.String(); break;
                 case 18: value.AgentRouting = reader.String(); break;
+                case 19: value.ManagedDownload = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }

@@ -12,6 +12,7 @@ public static class PiManifest
         Category = PluginCategories.Agents,
         Description = "Chats with the Pi coding agent over its RPC mode, with the model providers Pi is signed in to.",
         Support = PluginSupportLevels.Early,
+        ManagedDownload = true,
         // Pi takes the Anthropic, OpenAI Responses and OpenAI Chat APIs through its models file; its own sign-in stays.
         AgentRouting = new([
             new(ModelApiKinds.AnthropicMessages, AgentInjection.ModelsFile, [ModelAuthKind.ApiKey, ModelAuthKind.OAuth]),

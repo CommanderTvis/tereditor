@@ -35,6 +35,12 @@ public sealed record PluginManifest(string Id, string Label, string Icon, string
     /// </summary>
     public string? Support { get; init; }
 
+    /// <summary>
+    /// True for an agent plugin whose program tereditor can download itself as a pinned copy (Pi and omp, on the Runtimes plugin's Bun),
+    /// so an agent that is not on PATH can still run. It only states what is possible: nothing downloads until the user asks.
+    /// </summary>
+    public bool ManagedDownload { get; init; }
+
     /// <summary>Honoured for a builtin plugin; an external plugin always arrives disabled regardless of this value.</summary>
     public bool EnabledByDefault { get; init; }
 

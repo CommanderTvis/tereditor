@@ -520,6 +520,10 @@ Tereditor.Plugins.Api.InstructionSectionsChanged.ProjectRoot.get -> string!
 Tereditor.Plugins.Api.InstructionSectionsChanged.ProjectRoot.init -> void
 Tereditor.Plugins.Api.PluginManifest.Support.get -> string?
 Tereditor.Plugins.Api.PluginManifest.Support.init -> void
+Tereditor.Plugins.Api.PluginManifest.ManagedDownload.get -> bool
+Tereditor.Plugins.Api.PluginManifest.ManagedDownload.init -> void
+Tereditor.Plugins.Api.PluginRosterEntry.ManagedDownload.get -> bool
+Tereditor.Plugins.Api.PluginRosterEntry.ManagedDownload.init -> void
 Tereditor.Plugins.Api.PluginManifest.Headless.get -> Tereditor.Plugins.Api.HeadlessSupport
 Tereditor.Plugins.Api.PluginManifest.Headless.init -> void
 Tereditor.Plugins.Api.PluginManifest.HeadlessEnabledByDefault.get -> bool?
