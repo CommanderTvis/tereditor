@@ -1,11 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Tereditor.Checks.E2E;
@@ -24,6 +27,7 @@ internal static class LocationBarChecks
     {
         using var git = new IsolatedGit(Path.Combine(root, "location-bar-git"));
         Switchers(Path.Combine(root, "location-bar-switchers"));
+        ProjectMenu(Path.Combine(root, "location-bar-project-menu"));
         SharedActions(Path.Combine(root, "location-bar-actions"));
         BranchCard(Path.Combine(root, "location-bar-branch"));
         Chrome(Path.Combine(root, "location-bar-chrome"));
@@ -89,6 +93,104 @@ internal static class LocationBarChecks
         Choose(app, projects, "ScopeProjectHome");
         Until(() => app.Window.AtProjectHome && !Shown(app, "BranchSegment"));
         Console.WriteLine("PASS location bar: the project switcher and the rail move between Project Home and workspaces");
+    }
+
+    /// <summary>Set to render the menus of the old layout without asserting the new one (the "before" pictures of a review).</summary>
+    internal static bool RenderOnly => Environment.GetEnvironmentVariable("TEREDITOR_MENU_BEFORE") == "1";
+
+    /// <summary>
+    /// The project switcher is compact and aligned: every row (projects and Project home) uses the one icon column, no empty mark column is left
+    /// in front of it, the heading starts on the icons' left edge, and the current project is a checked radio row with its name for screen readers.
+    /// Also renders the menu in light and dark, and the Diff scope menu (a radio menu without icons, which keeps its mark column), to PNG.
+    /// </summary>
+    private static void ProjectMenu(string directory)
+    {
+        using var app = OpenFixtureProject(directory);
+        var second = IsolatedGit.Repository(Path.Combine(directory, "second-project"));
+        WorkspaceFixture.AddProject(app, "Open project…", second);
+        Until(() => app.Window.AtProjectHome && app.Window.ProjectRoot == second && app.Window.WorkspaceMounted);
+        var label = RenderOnly ? "before" : "after";
+        var application = Application.Current!;
+        var device = application.RequestedThemeVariant;
+        try
+        {
+            foreach (var id in new[] { "light", "dark" })
+            {
+                // The window follows the device appearance in system mode, so the picture's variant is the device's.
+                application.RequestedThemeVariant = id == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                Until(() => Ui.Theme.IsLight == (id == "light") && app.Window.ActualThemeVariant == application.RequestedThemeVariant);
+                Settle(100);
+                var menu = OpenMenu(app, "ScopeProject");
+                Settle(100);
+                if (!RenderOnly && id == "light") VerifyProjectMenu(app, menu, second);
+                Render(app, $"project-switcher-{label}-{id}.png");
+                CloseMenu(menu);
+                // Another menu with a mark column and no icons: it must look the same before and after.
+                app.ShowTool("changes");
+                Until(() => Buttons(app).Any(button => button.Name == "ChangesScope"));
+                var scope = Buttons(app).First(button => button.Name == "ChangesScope");
+                app.Click(scope);
+                Until(() => scope.ContextMenu!.IsOpen);
+                Settle(100);
+                Render(app, $"diff-scope-{label}-{id}.png");
+                CloseMenu(scope.ContextMenu!);
+            }
+        }
+        finally { application.RequestedThemeVariant = device; }
+        Console.WriteLine("PASS location bar: the project switcher menu is compact and aligned");
+    }
+
+    private static void Render(E2eWorkspace app, string name)
+    {
+        Dispatcher.UIThread.RunJobs();
+        Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        using var frame = app.Window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The window did not render " + name + ".");
+        var path = CheckRoot.Artifact("menus", name);
+        frame.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        Console.WriteLine("RENDER " + path);
+    }
+
+    private static void VerifyProjectMenu(E2eWorkspace app, ContextMenu menu, string current)
+    {
+        TopLevel.GetTopLevel(menu)!.UpdateLayout();
+        var headingRow = menu.Items.OfType<MenuItem>().Single(item => item.Name == "ScopeMenuHeading");
+        var rows = menu.Items.OfType<MenuItem>().Where(item => item != headingRow).ToArray();
+        var projects = rows.Where(row => row.Name == "ScopeProjectOption").ToArray();
+        Require(projects.Length == 2 && MenuEntry(menu, "ScopeProjectHome") is not null && rows.Length == 3, "The switcher lists both projects and Project home.");
+        var heading = (TextBlock)headingRow.Header!;
+        Require(heading.Text == "Projects", "The switcher has its Projects heading.");
+        double X(Visual part) => part.TranslatePoint(default, menu)!.Value.X;
+        var slots = new List<double>();
+        foreach (var row in rows)
+        {
+            var name = row.Name!;
+            var slot = row.GetVisualDescendants().OfType<ContentControl>().First(part => part.Name == "PART_IconPresenter");
+            var text = row.GetVisualDescendants().OfType<ContentPresenter>().First(part => part.Name == "PART_HeaderPresenter");
+            Require(row.Icon is Control && slot.Bounds.Width > 0, $"{name} has an icon in the icon column.");
+            slots.Add(X(slot));
+            // The icon sits one row padding in from the row's edge: nothing is reserved before it.
+            Require(Math.Abs(X(slot) - X(row) - row.Padding.Left) <= 0.5, $"{name}: the icon starts {X(slot) - X(row):0.#} px in, not the row padding {row.Padding.Left}.");
+            Require(Math.Abs(X(text) - (X(slot) + Tereditor.Plugins.UI.Kit.LayoutRoles.MenuIconSlot + Tereditor.UI.App.IconGap)) <= 0.5,
+                $"{name}: the text starts {X(text) - X(slot):0.#} px after the icon: an empty column remains between them.");
+            foreach (var mark in row.GetVisualDescendants().OfType<Control>().Where(part => part.Name == "PART_ToggleIconPresenter"))
+                Require(!mark.IsEffectivelyVisible || mark.Bounds.Width == 0, $"{name} still draws a mark column.");
+            var column = row.GetVisualDescendants().OfType<Grid>().SelectMany(grid => grid.ColumnDefinitions).FirstOrDefault(definition => definition.SharedSizeGroup == "ToggleIcon");
+            Require(column is null || column.ActualWidth == 0, $"{name} reserves a {column?.ActualWidth:0.#} px mark column.");
+            Require(row.Bounds.Height <= row.MinHeight + 1, $"{name} is {row.Bounds.Height:0.#} px high, taller than the menu rows' {row.MinHeight}.");
+        }
+        Require(slots.All(x => Math.Abs(x - slots[0]) <= 0.5), "Every row's icon shares one left edge.");
+        Require(Math.Abs(heading.TranslatePoint(default, menu)!.Value.X - slots[0]) <= 0.5, $"The heading starts on the icons' left edge: heading {X(heading):0.#}, icons {slots[0]:0.#}, row {X(rows[0]):0.#}.");
+        Require(projects.All(row => row.Icon is Border { Name: "ScopeProjectBadge", Child: TextBlock { Text: { Length: 1 } } }), "Each project wears its initial tile.");
+        Require(((TextBlock)((Border)projects[0].Icon!).Child!).Text == "S", "The tile shows the project's initial.");
+        var currentRow = projects.Single(row => Equals(row.Tag, current));
+        Require(currentRow.IsChecked && currentRow.ToggleType == MenuItemToggleType.Radio && projects.Count(row => row.IsChecked) == 1, "Only the current project is checked, as a radio row.");
+        Require(projects.All(row => Avalonia.Automation.AutomationProperties.GetName(row) == (string)row.Header!), "Every project row's accessible name is the project's name.");
+        Border Root(MenuItem row) => row.GetVisualDescendants().OfType<Border>().First(part => part.Name == "PART_LayoutRoot");
+        Require(Root(currentRow).Background is ISolidColorBrush { Color: var on } && on == Ui.Selected.Color && projects.Where(row => row != currentRow).All(row => Root(row).Background is not ISolidColorBrush { Color: var c } || c != Ui.Selected.Color),
+            "The current project is the highlighted row, and only it.");
+        // Keyboard: Down skips the heading and lands on the first project.
+        TopLevel.GetTopLevel(menu)!.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        Until(() => TopLevel.GetTopLevel(menu)!.FocusManager?.GetFocusedElement() is MenuItem { Name: "ScopeProjectOption" });
     }
 
     private static void SharedActions(string directory)

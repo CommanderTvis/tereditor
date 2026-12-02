@@ -8,6 +8,7 @@ using Avalonia.Layout;
 using Avalonia.Threading;
 
 using Tereditor.Host.Abstractions;
+using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI;
@@ -106,16 +107,45 @@ public sealed partial class WorkbenchWindow
     private static string InitialOf(string name) =>
         name.FirstOrDefault(char.IsLetterOrDigit) is var first && first != default ? char.ToUpperInvariant(first).ToString() : "";
 
-    private static MenuItem MenuLabel(string text) => new() { Header = Ui.Text(text, Ui.Hint, 12), IsEnabled = false };
+    /// <summary>A heading inside a menu: a disabled row whose text is pulled back over the icon column, so it starts on the icons' left edge.</summary>
+    private static MenuItem MenuLabel(string text)
+    {
+        var label = Ui.Text(text, Ui.Hint, 12);
+        label.Margin = new Thickness(-(LayoutRoles.MenuIconSlot + App.IconGap), 0, 0, 0);
+        AutomationProperties.SetHeadingLevel(label, 2);
+        return new MenuItem { Name = "ScopeMenuHeading", Header = label, IsEnabled = false };
+    }
+
+    /// <summary>The project's tile in the switcher: the same initial badge the Project button wears, sized to the menu's icon slot.</summary>
+    internal static Control ProjectBadge(string name)
+    {
+        var initial = new TextBlock { Text = InitialOf(name), Foreground = Ui.Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        initial.Classes.Add("tr-text-caption");
+        return new Border
+        {
+            Name = "ScopeProjectBadge",
+            Width = LayoutRoles.MenuIconSlot,
+            Height = LayoutRoles.MenuIconSlot,
+            CornerRadius = Ui.ChipRadius,
+            Background = Ui.Selected,
+            Child = initial,
+            IsHitTestVisible = false
+        };
+    }
 
     private void FillProjectSwitcher(ContextMenu menu)
     {
         menu.Items.Add(MenuLabel("Projects"));
         foreach (var project in state.Current.Projects)
         {
-            var item = Ui.Menu(state.Current.ProjectName(project), () => _ = OpenProjectHomeAsync(project));
+            var name = state.Current.ProjectName(project);
+            var item = Ui.Menu(name, () => _ = OpenProjectHomeAsync(project));
             item.Name = "ScopeProjectOption"; item.Tag = project;
+            item.Icon = ProjectBadge(name);
+            // The current project is a radio row for assistive technology; the "pick" class drops its mark column and highlights the row.
             item.ToggleType = MenuItemToggleType.Radio; item.IsChecked = project == projectRoot;
+            item.Classes.Add("pick");
+            AutomationProperties.SetName(item, name);
             ToolTip.SetTip(item, project);
             menu.Items.Add(item);
         }

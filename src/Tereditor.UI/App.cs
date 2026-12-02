@@ -61,6 +61,7 @@ public sealed partial class App : Application
         TemplatedControl.TemplateAppliedEvent.AddClassHandler<MenuItem>((item, e) =>
         {
             ReserveIconColumn(item);
+            DropMarkColumn(item, e.NameScope);
             // Fluent's icon-to-text margin is wider than the row's left inset; one gap on both sides keeps the icon centred between edge and text.
             if (e.NameScope.Find<Control>("PART_IconPresenter") is { } icon) FitIconSlot(icon);
             if (e.NameScope.Find<Avalonia.Controls.Primitives.Popup>("PART_Popup") is { } popup) PlaceSubmenus(item, popup);
@@ -291,6 +292,16 @@ public sealed partial class App : Application
         slot.ClipToBounds = false;
         if (slot is ContentControl content) { content.HorizontalContentAlignment = HorizontalAlignment.Center; content.VerticalContentAlignment = VerticalAlignment.Center; }
         else if (slot is ContentPresenter presenter) { presenter.HorizontalContentAlignment = HorizontalAlignment.Center; presenter.VerticalContentAlignment = VerticalAlignment.Center; }
+    }
+
+    // A "pick" row shows its checked state as the highlighted row: Fluent's mark presenter is hidden and its shared column (28 px minimum) shrunk to nothing,
+    // so the icon is the row's first column. The column is a local value, which the theme's pseudoclass styles never override.
+    private static void DropMarkColumn(MenuItem item, INameScope scope)
+    {
+        if (!item.Classes.Contains("pick")) return;
+        if (scope.Find<Control>("PART_ToggleIconPresenter") is { } mark) mark.IsVisible = false;
+        var column = item.GetVisualDescendants().OfType<Grid>().SelectMany(grid => grid.ColumnDefinitions).FirstOrDefault(definition => definition.SharedSizeGroup == "ToggleIcon");
+        if (column is not null) { column.MinWidth = 0; column.Width = new GridLength(0); }
     }
 
     // The icon presenter is MenuIconSlot wide plus the icon gap: the room a row's icon needs in the icon column from the first pass.

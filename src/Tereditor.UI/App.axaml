@@ -115,6 +115,14 @@
       <Setter Property="Padding" Value="4,4,12,4" />
       <Setter Property="MinHeight" Value="{x:Static rendering:LayoutRoles.PanelHeaderRow}" />
     </Style>
+    <!-- A picker row ("pick"): a radio row for assistive technology that reserves no mark column (App.cs drops it). Fluent gives every toggle row a shared mark column
+         before the icon column, which leaves an empty strip in front of every icon and heading; the current value is the highlighted row instead. -->
+    <Style Selector="MenuItem.pick:checked">
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="MenuItem.pick:checked /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Selected}" />
+    </Style>
     <Style Selector="Button#BranchDelete:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>

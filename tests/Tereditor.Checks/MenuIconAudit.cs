@@ -52,6 +52,14 @@ internal static class MenuIconAudit
             var label = row.Header as string ?? row.Name ?? row.Header?.GetType().Name ?? "?";
             var header = row.GetVisualDescendants().OfType<ContentPresenter>().FirstOrDefault(part => part.Name == "PART_HeaderPresenter");
             if (header is { Bounds.Width: > 0 }) edges.Add((label, header.TranslatePoint(default, menu)!.Value.X));
+            // One leading column per menu: a row may have Fluent's mark column (radio, check) or an icon column, never both side by side.
+            if (!LocationBarChecks.RenderOnly)
+            {
+                var columns = row.GetVisualDescendants().OfType<Grid>().SelectMany(grid => grid.ColumnDefinitions).ToArray();
+                var mark = columns.FirstOrDefault(definition => definition.SharedSizeGroup == "ToggleIcon")?.ActualWidth ?? 0;
+                var iconColumn = columns.FirstOrDefault(definition => definition.SharedSizeGroup == "MenuItemIcon")?.ActualWidth ?? 0;
+                Require(mark <= 0 || iconColumn <= 0, $"{name}: '{label}' has a {mark:0.#} px mark column in front of a {iconColumn:0.#} px icon column; give the menu's radio or check rows the 'pick' class.");
+            }
             if (row.Icon is not Control icon) continue;
             var slot = row.GetVisualDescendants().OfType<ContentControl>().FirstOrDefault(part => part.Name == "PART_IconPresenter");
             Require(slot is not null, $"{name}: '{label}' has an icon but no icon slot.");

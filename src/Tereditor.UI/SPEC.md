@@ -330,7 +330,15 @@ and appears on hover, keyboard focus or while open. The project's initial sits i
 one. A caption fragment (`· from <target>`) uses the caption's own face, never a second typeface. It owns no
 host state: it shows what the window already knows and calls the same methods as the panels.
 
-- PROJECT lists every open project with the current one checked, Project home (disabled while there). It has
+- PROJECT lists every open project with the current one checked, Project home (disabled while there). Every row
+  uses the one icon column: a project shows the same initial tile as the Project button (16px, the menu's icon slot),
+  Project home its Home icon, and the "Projects" heading starts on the icons' left edge. The current project is a
+  radio row for assistive technology (its name is the project's name, it reports checked) drawn as the highlighted
+  row: the menu's `pick` class hides Fluent's toggle mark column, which every toggle row of a menu otherwise shares
+  ahead of the icon column and so leaves an empty strip before each icon. A menu with icons uses `pick` for its
+  radio or check rows and never mixes a visible mark column with an icon column; `MenuIconAudit` fails any menu
+  that does. Radio and check menus without icons (Diff scope, Review More, the New workspace project list) keep
+  the mark column. It has
   no Add project item; the Projects rail's plus and Project Home add projects. Choosing a project opens its Project Home. With no
   project the segment reads `tereditor`.
 - The workspace has no cell here: the Projects rail names the active workspace, switches and creates, and its
