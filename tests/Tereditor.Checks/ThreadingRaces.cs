@@ -50,6 +50,7 @@ internal static partial class ThreadingRaces
             Host("spawn-under-terminal-lock", SpawnUnderTerminalLock) with { Fixed = true },
             Host("undo-expiry-kills-restored-tab", UndoExpiryKillsRestoredTab) with { Fixed = true },
             Host("undo-expiry-forgets-restored-tab", UndoExpiryForgetsRestoredTab) with { Fixed = true },
+            Host("revived-tab-closed-reports-once", RevivedTabClosedReportsOnce) with { Fixed = true },
             Host("claude-close-during-start", ClaudeCloseDuringStart) with { Fixed = true },
             Host("claude-reopen-during-start", ClaudeReopenDuringStart) with { Fixed = true },
             Host("pi-close-during-start", PiCloseDuringStart) with { Fixed = true },
@@ -525,6 +526,43 @@ internal static partial class ThreadingRaces
             return "a tab restored as its undo window passed is fresh: its old record was forgotten before its new shell started";
         }
         finally { released.Set(); await terminals.DisposeAsync(); }
+    }
+
+    // A revived tab's resume offer is published once its shell runs. A close that comes while the offer is published ends the
+    // session and reports it closed; the attach used to report it closed again, so every listener (the plugin runtime forgets the
+    // agent record and the offer, plugin hosts end their watch of the tab) ran twice. One close is reported once, after the offer.
+    private static async Task<string> RevivedTabClosedReportsOnce(string directory)
+    {
+        var terminals = new PtyTerminalService("/bin/sh");
+        var log = new List<string>();
+        using var parked = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        terminals.RevivePrefill = _ => new TerminalPrefill("echo revived", false);
+        terminals.ReviveGate = (_, _) => () =>
+        {
+            parked.Set();
+            release.Wait(Bound);
+            lock (log) log.Add("offer");
+        };
+        terminals.SessionClosed = (_, _) => { lock (log) log.Add("closed"); };
+        try
+        {
+            var attaching = Task.Run(() => terminals.AttachAsync(new("revived", directory, "client") { TabKey = "tab" }).AsTask());
+            Require(parked.Wait(Bound), "The shell runs and its offer is being published.");
+            var closing = Task.Run(() => terminals.CloseAsync("revived").AsTask());
+            // The session has left the service in the close's first step, whether or not its report waits for the offer.
+            Require(Reached(() => !terminals.List().Any(process => process.Terminal.TabKey == "tab")), "The close takes the session.");
+            release.Set();
+            await closing.WaitAsync(Bound);
+            await (await attaching.WaitAsync(Bound)).DisposeAsync();
+            string[] seen;
+            lock (log) seen = [.. log];
+            if (seen.Count(entry => entry == "closed") > 1)
+                throw new Proven($"a revived tab closed while its offer was published was reported closed {seen.Count(entry => entry == "closed")} times ({string.Join(", ", seen)}).");
+            Require(seen is ["offer", "closed"], "The close is reported once, after the offer it forgets: " + string.Join(", ", seen));
+            return "the close was reported once, after the offer";
+        }
+        finally { release.Set(); await terminals.DisposeAsync(); }
     }
 
     // The attach creates the holder, then awaits revival preparation with the caller's token: canceling there leaves a holder nobody reads.

@@ -196,7 +196,9 @@ including draining output while closing the pseudoconsole.
   resolves the workspace environment there (see `Plugins.SPEC.md`) and the synchronous `EnvironmentContributor` only
   reads the result. Hooks of different sessions may run at once.
 - `ReviveGate` may hold a prefill back and answers with what publishes the offer; the service runs it once the shell is
-  registered, so an answer to the offer always finds the shell.
+  registered, so an answer to the offer always finds the shell. A close that comes while the offer is
+  published waits for it and reports the session closed once, after the offer, so the offer is forgotten with the tab; a
+  close before the offer drops it unpublished. `threading-races` case `revived-tab-closed-reports-once`.
 - Shell environment hooks (`ShellEnvironmentHooks.cs`): when the resolved environment carries a script for the shell being started
   (`TEREDITOR_SHELL_INIT_<SHELL>`, from mise's and direnv's steps), zsh is pointed at shim start-up files through
   `ZDOTDIR` that source the user's own `.zshenv`, `.zprofile` and `.zshrc` and then run the script (giving `ZDOTDIR` back,

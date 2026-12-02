@@ -50,6 +50,8 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     // Sessions an undo expiry took and has not finished reporting closed; a start for the same tab waits, so the report never lands on its shell.
     private readonly Dictionary<string, TaskCompletionSource> ending = [];
     private int endWaiters;
+    // Offers being published for a started shell. A close that takes the session waits for its offer, then reports once: the offer is forgotten with it.
+    private readonly Dictionary<string, TaskCompletionSource> offering = [];
 
     /// <summary>Attaches parked behind an expiry that is still ending their session; a check reads it to know the restore reached the wait.</summary>
     internal int EndWaiters => Volatile.Read(ref endWaiters);
@@ -203,7 +205,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     {
         try { await Task.Delay(after, expiry.Token); }
         catch (OperationCanceledException) { return; }
-        (HostedTerminal?, TerminalRef?) taken;
+        Taken taken;
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)
         {
@@ -387,11 +389,22 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         }
         if (offer is not null)
         {
-            // Published once the shell runs, so that an answer finds it. A tab closed meanwhile forgets the offer too.
-            offer();
-            bool closed;
-            lock (gate) closed = !disposed && !sessions.ContainsKey(request.SessionId);
-            if (closed) SessionClosed?.Invoke(request.SessionId, terminal);
+            // Published once the shell runs, so that an answer finds it. A tab closed before that has nothing to forget; one closed
+            // while it is published reports once, after the offer, so the offer is forgotten with the tab.
+            var published = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            bool open;
+            lock (gate)
+            {
+                open = !disposed && sessions.GetValueOrDefault(request.SessionId) == hosted;
+                if (open) offering[request.SessionId] = published;
+            }
+            if (open)
+                try { offer(); }
+                finally
+                {
+                    lock (gate) if (offering.GetValueOrDefault(request.SessionId) == published) offering.Remove(request.SessionId);
+                    published.TrySetResult();
+                }
         }
         if (terminal is not null && keepAfterExit is not null) _ = CloseAfterExitAsync(request.SessionId, hosted, started);
         if (terminal is not null && Lifecycle is { } lifecycle)
@@ -496,14 +509,15 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
 
     private async ValueTask EndAsync(string sessionId)
     {
-        (HostedTerminal?, TerminalRef?) taken;
+        Taken taken;
         lock (gate) taken = Take(sessionId);
         await FinishAsync(sessionId, taken);
     }
 
     // Called under the lock: the session leaves the service, so no later attach finds it. FinishAsync ends what it was.
-    private (HostedTerminal?, TerminalRef?) Take(string sessionId)
+    private Taken Take(string sessionId)
     {
+        offering.Remove(sessionId, out var publishing);
         sessions.Remove(sessionId, out var terminal);
         // Removed at once: an attach made after this close starts a shell of its own.
         if (starting.Remove(sessionId, out var start)) start.Closed = true;
@@ -515,17 +529,21 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         titleOf.Remove(sessionId);
         directories.Remove(sessionId);
         if (tokens.Remove(sessionId, out var token)) owners.TryRemove(token, out _);
-        return (terminal, closed);
+        return new(terminal, closed, publishing?.Task);
     }
 
-    private async ValueTask FinishAsync(string sessionId, (HostedTerminal?, TerminalRef?) taken)
+    private readonly record struct Taken(HostedTerminal? Terminal, TerminalRef? Closed, Task? Publishing);
+
+    private async ValueTask FinishAsync(string sessionId, Taken taken)
     {
-        var (terminal, closed) = taken;
+        var (terminal, closed, publishing) = taken;
         store?.Delete(sessionId);
         signals.End(sessionId);
         if (terminal is not null) await terminal.DisposeAsync();
         if (closed is not null) await Owned.StopTerminalAsync(closed);
         if (closed is not null) GuardNoticed?.Invoke(closed, null);
+        // An offer being published is forgotten by this report, so the report comes after it.
+        if (publishing is not null) await publishing;
         SessionClosed?.Invoke(sessionId, closed);
     }
 
