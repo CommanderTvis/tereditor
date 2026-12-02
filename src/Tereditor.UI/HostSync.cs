@@ -247,6 +247,8 @@ public sealed partial class WorkbenchWindow
         else if (generation != hydratedGeneration && WorkspaceMounted)
         {
             StartWatching(projectRequest);
+            // A document whose restore failed while the host was away shows its loading text still; rendering reads it again.
+            surface.RefreshContents();
             _ = RefreshAsync();
         }
         if (generation != hydratedGeneration) ReshareTerminals();

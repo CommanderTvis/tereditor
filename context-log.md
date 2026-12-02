@@ -541,3 +541,11 @@ as cards under Open file, drops the empty `on` line and says only that files and
 Project Home's Work in project folder card drops "changes" there too. A plain folder's rail row opens its Default
 workspace, never Project Home, which is why the card had to be there. Blueprint itself needs no Git. Checked:
 `--blueprint-no-git`, the full suite and the browser build. Not checked: macOS, Metal.
+
+## 2026-12-02 — Restored document tabs no longer stay on "Loading document…"
+
+A tab's restore read could finish inside the render that started it, and that render then returned its loading text over the document; a read made
+stale by a switch back into the workspace was dropped with nobody to start another. The read now starts a hop after the render, a stale one renders
+again after the mount, and a new host connection renders loading tabs again ([UI spec](src/Tereditor.UI/SPEC.md), Startup). The held `project-open` and
+Blueprint's RPC-canceled failure were not reproduced as product races. Checked on Linux: build, `--pdf-preview` (three forced cases, red before the fix).
+Not checked: macOS, Windows, Android, CI.

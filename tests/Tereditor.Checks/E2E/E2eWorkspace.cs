@@ -601,9 +601,12 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Rules.gates.Add(path, gate); return gate;
     }
+    /// <summary>When it answers a path, the read completes at once with that answer, as a viewer that reads nothing does.</summary>
+    internal Func<string, FileDocument?>? ReadAnswer { get; set; }
     public async ValueTask<FileDocument> ReadFileAsync(string path, CancellationToken ct = default)
     {
         Rules.Reads[path] = Rules.Reads.GetValueOrDefault(path) + 1;
+        if (Rules.ReadAnswer?.Invoke(path) is { } answer) return answer;
         Rules.gates.Remove(path, out var gate);
         var document = await inner.ReadFileAsync(path, ct);
         if (gate is not null) await gate.Task.WaitAsync(ct);

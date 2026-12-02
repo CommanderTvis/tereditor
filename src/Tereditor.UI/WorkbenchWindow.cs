@@ -790,17 +790,27 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
 
     private async Task RestoreDocumentAsync(DockTab tab, string key)
     {
+        var superseded = false;
+        var request = projectRequest;
         try
         {
-            var request = projectRequest;
+            // The caller is rendering this tab's body: a read that finishes at once must not land before that render returns its
+            // loading text, which would then replace the document.
+            await Task.Yield();
             var file = tab.Kind == "diff"
                 ? new FileDocument(tab.Path, await host.GetDiffAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token))
                 : await ReadForKindAsync(tab.Path, tab.Kind, lifetime.Token);
-            if (request != projectRequest || !LiveDocuments().Contains(key)) return;
+            if (request != projectRequest || !LiveDocuments().Contains(key)) { superseded = request != projectRequest; return; }
             documents[key] = file; surface.RefreshContents();
         }
         catch (Exception error) when (error is not OperationCanceledException) { Report(error); }
-        finally { restoringDocuments.Remove(key); }
+        finally
+        {
+            restoringDocuments.Remove(key);
+            // A switch that mounted while this read ran skipped its own restore (this one was in flight) and then discarded the
+            // answer: render again so the tab is read for the workspace that is shown now.
+            if (superseded && WorkspaceMounted && !lifetime.IsCancellationRequested) surface.RefreshContents();
+        }
     }
 
     public async Task OpenDocumentAsync(string path, bool keep = false, string? anchor = null, int line = 0, bool raw = false, int column = 0)

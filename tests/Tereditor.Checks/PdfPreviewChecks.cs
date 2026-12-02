@@ -81,6 +81,64 @@ internal static class PdfPreviewChecks
         EndToEnd(Path.Combine(root, "pdf-preview-remote"), remote: true);
         DelayedWatch(root);
         LegacyTab(root);
+        ForcedRestore(root);
+    }
+
+    // The restore of a document tab is forced into each order it could be missed in; every case gates on a completion source.
+    private static void ForcedRestore(string root)
+    {
+        PdfTab(Path.Combine(root, "pdf-restore-held-record"), held: true);
+        PdfTab(Path.Combine(root, "pdf-restore-instant-read"), instant: true);
+        PdfTab(Path.Combine(root, "pdf-restore-remount"), remount: true);
+        Console.WriteLine("PASS legacy PDF tab: its restore lands when the host records the project late, when the read finishes inside the render, and across a remount with the read in flight");
+    }
+
+    private static void PdfTab(string workspace, bool held = false, bool instant = false, bool remount = false)
+    {
+        Directory.CreateDirectory(workspace);
+        File.WriteAllBytes(Path.Combine(workspace, "legacy.pdf"), MinimalPdf());
+        HeldRecord? record = null;
+        using var app = new E2eWorkspace(workspace, state: held ? service => { record = new(service); record.Hold(); return record; } : null);
+        TaskCompletionSource? gate = null;
+        if (instant)
+        {
+            // A read that completes before its caller returns, as a small local file or a cached answer does.
+            var read = app.Host.ReadFileAsync("legacy.pdf").AsTask();
+            E2eWorkspace.Until(() => read.IsCompleted);
+            app.Host.ReadAnswer = path => path == "legacy.pdf" ? read.Result : null;
+        }
+        if (remount) gate = app.Host.Hold("legacy.pdf");
+        app.Window.Layout.Open(new("viewer:legacy.pdf", "legacy.pdf", "viewer", "legacy.pdf"), keep: true);
+        if (remount)
+        {
+            // The read is in flight when the window leaves the workspace and mounts it again.
+            E2eWorkspace.Until(() => app.Host.Reads.GetValueOrDefault("legacy.pdf") == 1);
+            var home = app.Window.OpenProjectHomeAsync(workspace); E2eWorkspace.Until(() => home.IsCompleted);
+            var back = app.Window.OpenProjectAsync(workspace); E2eWorkspace.Until(() => back.IsCompleted);
+            gate!.SetResult();
+        }
+        if (held)
+        {
+            Wait(app.Window, "the legacy PDF tab to render while the host has not recorded the project", () => Rendered(app.Window));
+            record!.Release();
+        }
+        Wait(app.Window, "the legacy PDF tab to render its page", () => Rendered(app.Window));
+    }
+
+    private sealed class HeldRecord(Tereditor.Host.Abstractions.IHostStateService inner) : Tereditor.Host.Abstractions.IHostStateService
+    {
+        private TaskCompletionSource? held;
+        internal void Hold() => held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal void Release() => held!.TrySetResult();
+        public ValueTask<Tereditor.Host.Abstractions.HostHandshake> GetHandshakeAsync(CancellationToken cancellationToken = default) => inner.GetHandshakeAsync(cancellationToken);
+        public ValueTask<Tereditor.Host.Abstractions.HostState> GetStateAsync(CancellationToken cancellationToken = default) => inner.GetStateAsync(cancellationToken);
+        public async ValueTask<Tereditor.Host.Abstractions.HostState> ChangeAsync(IReadOnlyList<Tereditor.Host.Abstractions.HostStateChange> changes, CancellationToken cancellationToken = default)
+        {
+            if (held is { } gate && changes.Any(change => change.Kind == "project-open")) await gate.Task.WaitAsync(cancellationToken);
+            return await inner.ChangeAsync(changes, cancellationToken);
+        }
+        public IAsyncEnumerable<Tereditor.Host.Abstractions.HostState> WatchAsync(CancellationToken cancellationToken = default) => inner.WatchAsync(cancellationToken);
+        public IAsyncEnumerable<Tereditor.Host.Abstractions.LifecycleEvent> WatchLifecycleAsync(CancellationToken cancellationToken = default) => inner.WatchLifecycleAsync(cancellationToken);
     }
 
     private static void LegacyTab(string root)

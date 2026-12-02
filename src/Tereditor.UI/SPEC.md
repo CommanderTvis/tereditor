@@ -82,6 +82,9 @@ endpoint (`TEREDITOR_REMOTE`), profile directory (`TEREDITOR_PROFILE`, default `
 and initial root, reads the profile, migrates local host state and composes the shared services.
 It opens one window per saved entry: the first at the initial root, the others at their remembered
 locations. Relay mode (`--terminal-relay`) bypasses the UI entirely.
+A restored document tab shows "Loading document…" until its read lands. The read starts one hop after the tab renders, so an answer that is
+already there never lands inside that render and is never overwritten by its loading text. A read that a workspace switch made stale
+renders the tab again once the switch has mounted, and a new host connection renders loading tabs again, so a restore is never missed.
 
 Desktop profile migration and host/plugin composition start on a worker immediately after Avalonia
 installs its asset loader, overlapping native windowing, Skia and application resource initialization. Only the completed composition is handed
