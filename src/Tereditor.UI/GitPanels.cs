@@ -44,7 +44,7 @@ public sealed partial class WorkbenchWindow
                 if (label == "Branch" && comparison.Length == 0)
                 {
                     comparison = git.Branches.FirstOrDefault(branch => branch != git.Branch) ?? "HEAD"; scopeCommits = null;
-                    _ = ShareAsync(Tereditor.Host.Abstractions.HostStateChange.DiffBase(workspaceRoot, comparison));
+                    ShareDiffBase(comparison);
                 }
                 SaveGitSelection();
                 _ = RefreshAsync();
@@ -206,7 +206,7 @@ public sealed partial class WorkbenchWindow
                 changeScope = "All changes"; selectedCommit = null; comparison = branch; scopeCommits = null;
                 RetargetDiffTabs();
                 SaveGitSelection(); _ = RefreshAsync();
-                _ = ShareAsync(HostStateChange.DiffBase(workspaceRoot, branch));
+                ShareDiffBase(branch);
                 RefreshBranchCard();
             });
             item.ToggleType = MenuItemToggleType.Radio;

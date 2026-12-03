@@ -105,6 +105,65 @@ public sealed partial class WorkbenchWindow
         catch (Exception error) { Report(new IOException("The host could not save this change: " + error.Message)); return false; }
     }
 
+    // This window's review-target write that no snapshot has shown yet. Revision is the first snapshot that has it, unknown until the
+    // host answers; a reconnect ends it too, since a restarted host counts revisions anew.
+    private sealed record DiffBaseWrite(string Workspace, string Target, int Generation, long Revision = long.MaxValue);
+    private DiffBaseWrite? unseenDiffBase;
+    private Task diffBaseSending = Task.CompletedTask;
+    private int diffBaseQueued;
+    /// <summary>The review target of the shown workspace, as this window holds it; checks read it.</summary>
+    internal string ReviewTarget => comparison;
+    /// <summary>Whether a picked review target waits for an earlier one to be answered before it is sent; checks read it.</summary>
+    internal bool ReviewTargetQueued => diffBaseQueued > 0;
+
+    /// <summary>
+    /// Shares a picked review target. Picks go one at a time, in the order made, and a pick superseded before its turn is not
+    /// sent: the host must never end on an earlier pick than this window's last.
+    /// </summary>
+    private void ShareDiffBase(string target)
+    {
+        var own = unseenDiffBase = new(workspaceRoot, target, state.Generation);
+        diffBaseQueued++;
+        diffBaseSending = SendDiffBaseAsync(diffBaseSending, own);
+    }
+
+    private async Task SendDiffBaseAsync(Task previous, DiffBaseWrite own)
+    {
+        // An earlier failure was its own write's to report.
+        await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        diffBaseQueued--;
+        if (lifetime.IsCancellationRequested || unseenDiffBase is { } newer && !ReferenceEquals(newer, own) && newer.Workspace == own.Workspace) return;
+        try
+        {
+            var applied = await Task.Run(() => state.ChangeAsync(HostStateChange.DiffBase(own.Workspace, own.Target)), lifetime.Token);
+            if (!ReferenceEquals(unseenDiffBase, own)) return;
+            unseenDiffBase = own with { Revision = applied.Revision };
+            // Another client's target applied after this one while it was unanswered: its broadcast was held back, so follow it now.
+            var current = state.Current;
+            if (current.Revision > applied.Revision && state.Generation == own.Generation) FollowDiffBase(current);
+        }
+        catch (OperationCanceledException) { if (ReferenceEquals(unseenDiffBase, own)) unseenDiffBase = null; }
+        catch (Exception error)
+        {
+            if (ReferenceEquals(unseenDiffBase, own)) unseenDiffBase = null;
+            Report(new IOException("The host could not save this change: " + error.Message));
+        }
+    }
+
+    /// <summary>Whether a snapshot predates this window's own unanswered or unseen review-target write, such as the echo of a superseded pick.</summary>
+    private bool PredatesOwnDiffBase(HostState snapshot) =>
+        unseenDiffBase is { } own && own.Workspace == workspaceRoot && own.Generation == state.Generation && snapshot.Revision < own.Revision;
+
+    /// <summary>Takes the host's review target for the shown workspace when it differs from this window's, as a local pick would.</summary>
+    private void FollowDiffBase(HostState snapshot)
+    {
+        if (!WorkspaceMounted || atHome || snapshot.DiffBase(workspaceRoot) is not { Length: > 0 } target || target == comparison) return;
+        comparison = target;
+        RetargetDiffTabs();
+        SaveGitSelection();
+        _ = RefreshGitAsync(projectRequest);
+    }
+
     /// <summary>Terminal tabs take the titles the host holds for them, on a broadcast and when a workspace mounts.</summary>
     private void ApplyTerminalTitles(HostState host)
     {
@@ -178,15 +237,9 @@ public sealed partial class WorkbenchWindow
         else if (registry) UpdateRailSelection();
         if (WorkspaceMounted && (!ReferenceEquals(next.WorkspaceDiffBases, previous.WorkspaceDiffBases) || !ReferenceEquals(next.WorkspaceBases, previous.WorkspaceBases)))
             _ = RefreshWorkspaceStatsAsync(projectRequest);
-        // Another client re-pointed this workspace's review target: follow it, as a local choice would.
-        if (WorkspaceMounted && !atHome && next.DiffBase(workspaceRoot) is { Length: > 0 } target &&
-            target != previous.DiffBase(workspaceRoot) && target != comparison)
-        {
-            comparison = target;
-            RetargetDiffTabs();
-            SaveGitSelection();
-            _ = RefreshGitAsync(projectRequest);
-        }
+        // Another client re-pointed this workspace's review target: follow it, as a local choice would. A snapshot older than this
+        // window's own pick (the echo of a pick it made since) is not another client's choice.
+        if (next.DiffBase(workspaceRoot) != previous.DiffBase(workspaceRoot) && !PredatesOwnDiffBase(next)) FollowDiffBase(next);
         // Another client closed this window's project: move on as a local close would.
         if (projectRoot.Length > 0 && projectRoot != closingProject && previous.Projects.Contains(projectRoot) && !next.Projects.Contains(projectRoot))
         {

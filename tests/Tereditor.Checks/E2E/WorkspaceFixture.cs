@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 
+using Tereditor.Host.Abstractions;
 using Tereditor.UI.Panels;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
@@ -17,11 +18,11 @@ namespace Tereditor.Checks.E2E;
 /// </summary>
 internal static class WorkspaceFixture
 {
-    internal static E2eWorkspace OpenFixtureProject(string directory)
+    internal static E2eWorkspace OpenFixtureProject(string directory, Func<IHostStateService, IHostStateService>? state = null)
     {
         var project = Path.Combine(directory, "sample-project");
         IsolatedGit.Repository(project);
-        var app = new E2eWorkspace(project, openFiles: false);
+        var app = new E2eWorkspace(project, openFiles: false, state: state);
         IsolatedGit.Run(project, "add", "-A");
         IsolatedGit.Run(project, "commit", "-m", "fixture");
         Until(() => app.Find<TextBlock>("BranchLabel").Text == "main");
