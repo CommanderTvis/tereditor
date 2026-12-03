@@ -21,25 +21,31 @@ using static Tereditor.Checks.E2E.E2eWorkspace;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Measurement, not a gate: a long day in one headless workbench, repeated in rounds. Each round switches between two
-/// workspaces and two projects, streams output through Claude Code, Codex, omp and Pi terminals (fakes), runs a Claude chat
-/// with many tool calls and closes it, opens and closes documents and a diff, opens and closes Settings, shows and refreshes
-/// the Agent and Forge panes; the first round also opens the setup guide once. After every round the managed heap after full
-/// GCs is printed; at the end, an idle minute with two agent terminals and a chat open prints the process CPU, the thread
-/// pool's work and the dispatcher timers left running. With <c>TEREDITOR_SOAK_DUMPS=&lt;dir&gt;</c> it writes a gcdump after
-/// round 1 and after the last round (and a heap dump with <c>TEREDITOR_SOAK_HEAPDUMP=1</c>), taken with the tools named by
-/// <c>TEREDITOR_SOAK_GCDUMP</c> and <c>TEREDITOR_SOAK_DOTNET_DUMP</c> (default: on PATH).
+/// Measurement, not a gate: a long day in one headless workbench, in rounds of phases. A Claude Code and a Codex terminal and
+/// a Claude chat stay open the whole day and get more output and turns every round (<c>long</c>); each round also switches
+/// between two workspaces and two projects (<c>switch</c>), streams output through Claude Code, Codex, omp and Pi terminals
+/// that it then closes (<c>terminals</c>), runs a chat of many tool calls and closes it (<c>chat</c>), opens and closes
+/// documents and a diff (<c>documents</c>), opens and closes Settings (<c>settings</c>), and shows and refreshes the Agent and
+/// Forge panes (<c>panes</c>); the first round also opens the setup guide once. The Claude fakes post the hook reports and
+/// write the transcript a real CLI would, so the agent record, usage and interrupt paths run. The managed heap after full GCs
+/// is printed after every phase, with each phase's growth summed over the rounds after the second at the end; then an idle
+/// minute prints the process CPU, the thread pool's work and the dispatcher timers left running. <c>--memory-soak [rounds]
+/// [phase]</c> runs only the named phase (and <c>long</c>'s setup). With <c>TEREDITOR_SOAK_DUMPS=&lt;dir&gt;</c> it writes a
+/// gcdump after round 2 and after the last round (and a heap dump with <c>TEREDITOR_SOAK_HEAPDUMP=1</c>), taken with the
+/// tools named by <c>TEREDITOR_SOAK_GCDUMP</c> and <c>TEREDITOR_SOAK_DOTNET_DUMP</c> (default: on PATH).
 /// </summary>
 internal static class MemorySoak
 {
     private const int Mb = 1024 * 1024;
     private static readonly string[] Agents = ["claude", "codex", "omp", "pi"];
-    // Output per agent terminal per round: one chunk is about 256 KB of colored lines, a title and progress reports.
-    private const int ChunksPerRound = 16;
+    internal static readonly string[] Phases = ["long", "switch", "terminals", "chat", "documents", "settings", "panes"];
+    // Output per agent terminal per batch: one chunk is about 256 KB of colored lines, titles and progress reports.
+    private const int ChunksPerBatch = 16;
 
-    internal static void Run(string root, int rounds)
+    internal static void Run(string root, int rounds, string? only)
     {
         if (OperatingSystem.IsWindows()) return;
+        if (only is not null && !Phases.Contains(only)) throw new ArgumentException("Unknown soak phase " + only + "; one of " + string.Join(", ", Phases));
         var directory = Path.Combine(root, "memory-soak");
         var previous = new Dictionary<string, string?>();
         foreach (var (name, path) in new Dictionary<string, string>
@@ -56,24 +62,22 @@ internal static class MemorySoak
             Directory.CreateDirectory(path);
             Environment.SetEnvironmentVariable(name, path);
         }
-        try { RunIn(directory, rounds); }
+        try { RunIn(directory, Math.Max(3, rounds), only); }
         finally { foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value); }
     }
 
-    private sealed record Row(string Phase, long Heap, long Committed, long Fragmented, long Rss, TimeSpan Took);
-
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    private static void RunIn(string directory, int rounds)
+    private static void RunIn(string directory, int rounds, string? only)
     {
         using var git = new IsolatedGit(Path.Combine(directory, "git"));
-        var fakes = WriteFakes(Path.Combine(directory, "fakes"));
+        var fakesDirectory = Path.Combine(directory, "fakes");
+        var fakes = WriteFakes(fakesDirectory);
         var project = Path.Combine(directory, "sample-project");
         IsolatedGit.Repository(project);
         var other = IsolatedGit.Repository(Path.Combine(directory, "other-project"));
         File.WriteAllText(Path.Combine(other, "README.md"), "# other\n");
         IsolatedGit.Run(other, "add", "-A");
         IsolatedGit.Run(other, "commit", "-m", "fixture");
-        var rows = new List<Row>();
         var clock = Stopwatch.StartNew();
         using var app = new E2eWorkspace(project, openFiles: false, pluginTerminals: true);
         app.Terminals.Discard = true;
@@ -95,13 +99,26 @@ internal static class MemorySoak
         File.AppendAllText(Path.Combine(project, "notes.txt"), "changed\n");
         WorkspaceFixture.GoProjectHome(app);
         var workspace = WorkspaceFixture.CreateWorkspaceViaDialog(app);
-        Measure("start (both workspaces, nothing open)");
+        var growth = Phases.ToDictionary(phase => phase, _ => 0L);
+        var last = Heap().Heap;
+        Report("start (two workspaces, nothing open)");
 
-        void Measure(string phase)
+        void Report(string phase, long? heap = null)
         {
-            var (heap, committed, fragmented) = Heap();
-            rows.Add(new(phase, heap, committed, fragmented, Environment.WorkingSet, clock.Elapsed));
-            Console.WriteLine($"SOAK {phase,-44} heap {Megabytes(heap),9} committed {Megabytes(committed),9} fragmented {Megabytes(fragmented),9} rss {Megabytes(Environment.WorkingSet),9} at {clock.Elapsed.TotalSeconds,6:0} s");
+            var (measured, committed, fragmented) = heap is null ? Heap() : (heap.Value, 0, 0);
+            last = measured;
+            var agents = app.State!.Current.TerminalAgents.Count;
+            Console.WriteLine($"SOAK {phase,-40} heap {Megabytes(measured),9} committed {Megabytes(committed),9} fragmented {Megabytes(fragmented),8} rss {Megabytes(Environment.WorkingSet),9} " +
+                $"replay {Megabytes(app.Terminals.HostService?.RetainedReplayBytes() ?? 0),8} agents {agents} fakes {LiveFakes(fakesDirectory)} at {clock.Elapsed.TotalSeconds:0} s");
+        }
+
+        void Phase(int round, string phase, Action body)
+        {
+            if (only is not null && phase != only && phase != "long") return;
+            body();
+            var before = last;
+            Report($"round {round} {phase}");
+            if (round > 2) growth[phase] += last - before;
         }
 
         void Switch(string path)
@@ -124,29 +141,36 @@ internal static class MemorySoak
             }
         }
 
-        List<(string Workspace, string Key)> AgentTerminals(string where, bool keep)
+        // Every terminal's batch of output arrived: a chunk count of bytes beyond what it had.
+        void Streamed(IReadOnlyList<(HostTerminal Body, long From)> bodies)
         {
-            Switch(where);
-            var started = new List<(string, string, HostTerminal)>();
-            foreach (var agent in Agents)
-            {
-                var count = app.Terminals.Views.Count;
-                var opened = app.Window.OpenPluginTerminalAsync(where, new() { Command = registry.LauncherList.Single(launcher => launcher.Id == agent).TerminalCommand(new()) });
-                Until(() => opened.IsCompleted && app.Terminals.Views.Count > count);
-                started.Add((where, opened.GetAwaiter().GetResult(), app.Terminals.Views[^1]));
-            }
-            // A long stretch of agent output: every terminal receives its rounds of chunks.
-            var expected = ChunksPerRound * (long)Chunk.Length;
+            var expected = ChunksPerBatch * (long)Encoding.UTF8.GetByteCount(Chunk);
             var deadline = Awake.Now.AddMinutes(5);
-            while (started.Any(item => Interlocked.Read(ref item.Item3.Received) < expected))
+            while (bodies.Any(item => Interlocked.Read(ref item.Body.Received) - item.From < expected))
             {
-                if (Awake.Now > deadline) throw new InvalidOperationException("Agent output did not arrive: " + string.Join(", ", started.Select(item => item.Item3.Received)));
+                if (Awake.Now > deadline) throw new InvalidOperationException("Agent output did not arrive: " + string.Join(", ", bodies.Select(item => item.Body.Received - item.From)));
                 Settle(100);
             }
             Settle(500);
-            if (keep) return [.. started.Select(item => (item.Item1, item.Item2))];
-            foreach (var (_, key, _) in started) CloseTab(key);
-            return [];
+        }
+
+        (string Key, HostTerminal Body) Terminal(string where, string agent)
+        {
+            var count = app.Terminals.Views.Count;
+            var opened = app.Window.OpenPluginTerminalAsync(where, new() { Command = registry.LauncherList.Single(launcher => launcher.Id == agent).TerminalCommand(new()) });
+            Until(() => opened.IsCompleted && app.Terminals.Views.Count > count);
+            var key = opened.GetAwaiter().GetResult();
+            if (agent == "claude")
+                Until(() => app.State!.Current.TerminalAgents.Any(item => item.Terminal.TabKey == key && item.Record.Kind == "claude"), "the Claude fake's hook reports give its terminal an agent record");
+            return (key, app.Terminals.Views[^1]);
+        }
+
+        void AgentTerminals(string where)
+        {
+            Switch(where);
+            var started = Agents.Select(agent => Terminal(where, agent)).ToList();
+            Streamed([.. started.Select(item => (item.Body, 0L))]);
+            foreach (var (key, _) in started) CloseTab(key);
         }
 
         void CloseTab(string id)
@@ -161,34 +185,51 @@ internal static class MemorySoak
             app.UntilDialogsGone("TerminalCloseBusyConfirm");
         }
 
-        DockTab? Chat(bool keep)
+        DockTab[] ChatTabs() => [.. app.Window.Layout.State.Workspaces.Values.SelectMany(item => item.Documents.Values.SelectMany(tabs => tabs)).Where(tab => tab.Kind == "plugin")];
+
+        void Show(DockTab tab)
+        {
+            var group = app.Window.Layout.State.Groups.First(item => app.Window.Layout.Tabs(item.Id).Any(candidate => candidate.Id == tab.Id)).Id;
+            app.Window.Layout.Select(group, tab.Id);
+            Until(() => View(app) is { Transcript.Header.Status: ChatStatus.Idle });
+        }
+
+        void Turns(int count, string prefix)
+        {
+            for (var turn = 0; turn < count; turn++)
+            {
+                var view = View(app)!;
+                view.Input.Text = turn % 4 == 3 ? "agent " + prefix + turn : prefix + turn;
+                var sent = view.Submit();
+                Until(() => sent.IsCompleted);
+                Until(() => View(app) is { Transcript.Header.Status: ChatStatus.Idle });
+            }
+        }
+
+        DockTab OpenChat()
         {
             Switch(app.Root);
             Settings("claude-code", new { enabled = true, command = fakes["claude"], mode = "Chat" });
             Until(() => app.Window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "NewClaude" && button.IsEffectivelyVisible));
             Settle(300);
             app.UntilDialogsGone();
-            DockTab[] ChatTabs() => [.. app.Window.Layout.State.Workspaces.Values.SelectMany(item => item.Documents.Values.SelectMany(tabs => tabs)).Where(tab => tab.Kind == "plugin")];
             var before = ChatTabs().Select(tab => tab.Id).ToHashSet();
             app.Click(app.Window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "NewClaude" && button.IsEffectivelyVisible), freshGesture: false);
             Until(() => ChatTabs().Any(tab => !before.Contains(tab.Id)));
             var tab = ChatTabs().Single(tab => !before.Contains(tab.Id));
             Until(() => View(app) is { Transcript.Header.Status: ChatStatus.Idle });
-            for (var turn = 0; turn < 12; turn++)
-            {
-                var view = View(app)!;
-                view.Input.Text = turn % 4 == 3 ? "agent soak " + turn : "soak " + turn;
-                var sent = view.Submit();
-                Until(() => sent.IsCompleted);
-                Until(() => View(app) is { Transcript.Header.Status: ChatStatus.Idle });
-            }
             Settings("claude-code", new { enabled = true, command = fakes["claude"], mode = "Terminal" });
-            if (keep) return tab;
+            return tab;
+        }
+
+        void Chat()
+        {
+            var tab = OpenChat();
+            Turns(12, "soak ");
             foreach (var group in app.Window.Layout.State.Groups.Select(item => item.Id).ToArray())
                 if (app.Window.Layout.Tabs(group).Any(item => item.Id == tab.Id)) app.Window.Layout.Close(group, tab.Id);
             Until(() => !ChatTabs().Any(item => item.Id == tab.Id));
             Settle(300);
-            return null;
         }
 
         void Documents()
@@ -237,14 +278,33 @@ internal static class MemorySoak
             app.ShowTool("files");
         }
 
+        // The day's long-lived tabs: a Claude Code and a Codex terminal and a chat, open from the first round to the end.
+        Switch(app.Root);
+        var kept = new[] { Terminal(app.Root, "claude"), Terminal(app.Root, "codex") };
+        Streamed([.. kept.Select(item => (item.Body, 0L))]);
+        var keptChat = OpenChat();
+        Turns(4, "soak kept ");
+        Report("long-lived tabs open");
+
+        void Long()
+        {
+            Switch(app.Root);
+            var from = kept.Select(item => (item.Body, Interlocked.Read(ref item.Body.Received))).ToList();
+            foreach (var (_, body) in kept) body.Send("go\r");
+            Streamed(from);
+            Show(keptChat);
+            Turns(4, "soak kept ");
+        }
+
         for (var round = 1; round <= rounds; round++)
         {
-            SwitchProjects();
-            AgentTerminals(round % 2 == 0 ? workspace : app.Root, keep: false);
-            Chat(keep: false);
-            Documents();
-            SettingsOnce();
-            Panes();
+            Phase(round, "long", Long);
+            Phase(round, "switch", SwitchProjects);
+            Phase(round, "terminals", () => AgentTerminals(round % 2 == 0 ? workspace : app.Root));
+            Phase(round, "chat", Chat);
+            Phase(round, "documents", Documents);
+            Phase(round, "settings", SettingsOnce);
+            Phase(round, "panes", Panes);
             if (round == 1)
             {
                 app.Window.ShowOnboarding();
@@ -254,26 +314,34 @@ internal static class MemorySoak
                 Until(() => app.Window.OpenOnboarding is null);
             }
             Switch(app.Root);
-            // Test-side records of every terminal body; the app does not keep them.
-            app.Terminals.Views.Clear(); app.Terminals.Attaches.Clear(); app.Terminals.Started.Clear();
-            Settle(1000);
-            Measure($"round {round}");
-            if (round == 1 || round == rounds) Dump(round == 1 ? "round-1" : "end");
+            // Test-side records of every terminal body; the app does not keep them. The kept bodies stay listed.
+            app.Terminals.Views.RemoveAll(body => !kept.Any(item => ReferenceEquals(item.Body, body)));
+            app.Terminals.Attaches.Clear(); app.Terminals.Started.Clear();
+            if (round == 2 || round == rounds) Dump(round == 2 ? "round-2" : "end");
         }
 
-        // The idle minute: two agent terminals that stopped streaming and a chat stay open, nobody types.
-        AgentTerminals(app.Root, keep: true);
-        Chat(keep: true);
-        Switch(app.Root);
-        Settle(5000);
-        Measure("idle start (2+2 terminals, chat open)");
-        Idle(TimeSpan.FromSeconds(int.TryParse(Environment.GetEnvironmentVariable("TEREDITOR_SOAK_IDLE_SECONDS"), out var seconds) ? seconds : 60));
-        Measure("idle end");
+        Console.WriteLine($"SOAK heap growth per phase, summed over rounds 3 to {rounds} ({rounds - 2} rounds):");
+        foreach (var phase in Phases.Where(phase => only is null || phase == only || phase == "long"))
+            Console.WriteLine($"SOAK   {phase,-12} {Megabytes(growth[phase]),9} ({Megabytes(growth[phase] / (rounds - 2))} a round)");
 
-        var first = rows[1];
-        var last = rows[rounds];
-        Console.WriteLine($"SOAK growth from round 1 to round {rounds}: heap {Megabytes(last.Heap - first.Heap)}, {Megabytes((last.Heap - first.Heap) / Math.Max(1, rounds - 1))} per round");
+        // The idle minute: the kept terminals stopped streaming and the chat is shown; nobody types.
+        Show(keptChat);
+        Settle(5000);
+        Report("idle start");
+        Idle(TimeSpan.FromSeconds(int.TryParse(Environment.GetEnvironmentVariable("TEREDITOR_SOAK_IDLE_SECONDS"), out var seconds) ? seconds : 60));
+        Report("idle end");
         Console.WriteLine("PASS memory soak");
+    }
+
+    // Processes of the fakes still running: a closed tab must end its agent.
+    private static int LiveFakes(string fakes)
+    {
+        var count = 0;
+        foreach (var process in Directory.EnumerateDirectories("/proc").Where(path => int.TryParse(Path.GetFileName(path), out _)))
+            try { if (File.ReadAllText(Path.Combine(process, "cmdline")).Contains(fakes, StringComparison.Ordinal)) count++; }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        return count;
     }
 
     private static ChatView? View(E2eWorkspace app) =>
@@ -325,17 +393,39 @@ internal static class MemorySoak
             File.WriteAllText(Path.Combine(folder, "chunk.txt"), Chunk);
             File.WriteAllText(Path.Combine(folder, "chat.sh"), ChatFake);
             var path = Path.Combine(folder, agent);
-            File.WriteAllText(path, $$"""
+            File.WriteAllText(path, """
                 #!/bin/bash
                 D=$(cd "$(dirname "$0")" && pwd)
                 case "$*" in *stream-json*) exec /bin/bash "$D/chat.sh" "$@" ;; esac
                 # The plugins' own queries (version, auth, models) run without a terminal: answer and leave.
-                if [ ! -t 0 ] || [ ! -t 1 ]; then case "$*" in *--version*) echo "{{agent}} 1.0.0" ;; esac; exit 0; fi
-                for i in $(seq 1 {{ChunksPerRound}}); do printf '\033]9;4;3\a'; cat "$D/chunk.txt"; printf '\033]9;4;0\a'; done
-                printf '\033]0;soak done\a'
-                # The agent stays, as a CLI waiting for the next prompt does.
+                if [ ! -t 0 ] || [ ! -t 1 ]; then case "$*" in *--version*) echo "AGENT_NAME 1.0.0" ;; esac; exit 0; fi
+                # Claude Code's hook plugin posts lifecycle reports to the address in its terminal; the transcript grows as a real one does.
+                URL="${TEREDITOR_AGENT_STATUS_URL:-}"
+                SID="soak-$$-$RANDOM"
+                mkdir -p "$D/transcripts"; T="$D/transcripts/$SID.jsonl"
+                post() { [ "AGENT_NAME" = claude ] && [ -n "$URL" ] && curl -s --noproxy '*' -m 5 -X POST -H 'Content-Type: application/json' --data "$1" "$URL" >/dev/null 2>&1; return 0; }
+                report() { post "{\"event\":\"$1\",\"session_id\":\"$SID\",\"cwd\":\"$PWD\",\"transcript_path\":\"$T\",\"model\":\"fake-model\",\"tool_name\":\"Read\"}"; }
+                BIG=$(head -c 20000 /dev/zero | tr '\0' z)
+                batch() {
+                  report prompt_submit
+                  for i in $(seq 1 CHUNK_COUNT); do
+                    printf '\033]9;4;3\a'; cat "$D/chunk.txt"; printf '\033]9;4;0\a'
+                    if [ "AGENT_NAME" = claude ]; then
+                      N=$RANDOM$RANDOM
+                      printf '%s\n' "{\"type\":\"assistant\",\"message\":{\"id\":\"m$N\",\"content\":[{\"type\":\"tool_use\",\"id\":\"t$N\",\"name\":\"Read\",\"input\":{}}],\"usage\":{\"input_tokens\":10,\"output_tokens\":$i,\"cache_read_input_tokens\":1000}}}" >> "$T"
+                      printf '%s\n' "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"t$N\",\"content\":\"$BIG\"}]}}" >> "$T"
+                      report tool_complete
+                    fi
+                  done
+                  report stop
+                  printf '\033]0;soak done\a'
+                }
+                report session_start
+                batch
+                # The agent waits for the next prompt: every line typed starts another batch.
+                while IFS= read -r line; do batch; done
                 while :; do sleep 3600; done
-                """.Replace("\r\n", "\n"));
+                """.Replace("\r\n", "\n").Replace("AGENT_NAME", agent).Replace("CHUNK_COUNT", ChunksPerBatch.ToString(CultureInfo.InvariantCulture)));
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             fakes[agent] = path;
         }
@@ -416,10 +506,14 @@ internal static class MemorySoak
     {
         var start = new ProcessStartInfo(tool) { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        // The diagnostics tools target an older runtime: they roll forward onto the one running these checks.
+        start.Environment["DOTNET_ROOT"] = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", ".."));
+        start.Environment["DOTNET_ROLL_FORWARD"] = "Major";
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         if (!process.WaitForExit(TimeSpan.FromMinutes(5))) { process.Kill(); throw new TimeoutException(tool + " did not finish."); }
-        Console.WriteLine($"SOAK dump: {tool} {string.Join(' ', arguments)} exited {process.ExitCode}: {output.Result.Trim()} {error.Result.Trim()}");
+        Console.WriteLine($"SOAK dump: {Path.GetFileName(tool)} {string.Join(' ', arguments)}: {output.Result.Trim()} {error.Result.Trim()}");
+        if (process.ExitCode != 0) throw new InvalidOperationException($"{tool} exited {process.ExitCode}.");
     }
 }
