@@ -28,7 +28,7 @@ None of them is a plugin. Host projects stay free of UI code.
 
 ## The pane
 
-- One core tool, `forge` (pull request icon, right side, in the default layout after Agent). It replaces the GitHub side tool. There is no layout migration:
+- One core tool, `forge` (cloud icon, right side, in the default layout after Agent). It replaces the GitHub side tool. There is no layout migration:
   a layout that still names the old tool keeps an empty slot.
 - Which forge: the pane asks every active repo hosting provider with a Forge part (`RepoHostUIRegistration.Forge`, W28) which of the
   workspace's remotes it serves. Each provider's host half answers through `ForgeMethods.Remotes`, which reads the host's own routing

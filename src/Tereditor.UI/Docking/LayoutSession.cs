@@ -35,7 +35,7 @@ public sealed partial class LayoutSession
             "files" => "file",
             "lsp" => "code",
             "agent" => "robot",
-            "forge" => "gitPullRequest",
+            "forge" => "cloud",
             _ => "discuss"
         }, DockState.ToolRegion(id)))
     ];
