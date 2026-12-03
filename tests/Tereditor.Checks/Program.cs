@@ -1205,6 +1205,14 @@ internal static class Program
             Console.WriteLine("PASS closed chat views are collectable");
             return;
         }
+        if (args.SequenceEqual(["--memory-leaks"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            MemoryLeakChecks.Run(root);
+            Console.WriteLine("PASS closed dialogs, tabs and chats leave nothing behind");
+            return;
+        }
         if (args.SequenceEqual(["--ui-errors"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2045,6 +2053,8 @@ internal static class Program
         Gate.Case("state-change-waits", () => StateWaitChecks.Run(root));
         Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
         Gate.Case("agent-consistency", () => { PiPackageChecks.Run(Path.Combine(root, "pi-packages")); AgentConsistencyChecks.Run(); });
+        // Last, so no earlier case changes shard (cases go to shards by ordinal).
+        Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

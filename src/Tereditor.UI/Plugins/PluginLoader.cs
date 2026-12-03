@@ -16,6 +16,9 @@ public sealed class PluginLoader : IDisposable
     private readonly Workbench workbench;
     private readonly IReadOnlyList<(PluginManifest Manifest, Func<PluginUIModule> Load)> builtins;
     private readonly Dictionary<string, PluginActivation> activations = [];
+
+    /// <summary>The subscriptions and observers a plugin's UI half holds open now, for leak checks.</summary>
+    internal int Observers(string id) => activations.GetValueOrDefault(id)?.Observers ?? 0;
     private Task queue = Task.CompletedTask;
     private string rosterSignature = "";
     private bool started, stopped;
@@ -219,6 +222,8 @@ internal sealed class PluginActivation(PluginRosterEntry entry)
     public bool Unmounting { get; set; }
     public bool Closed { get; private set; }
     public PluginDisposer? Disposer { get; set; }
+
+    public int Observers => observers.Count;
 
     public IDisposable Track(IDisposable observer)
     {

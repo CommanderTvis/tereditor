@@ -480,6 +480,8 @@ public sealed partial class WorkbenchWindow
     private readonly Dictionary<string, Action<double>> widthSavers = [];
 
     internal int WidthSaverCount => widthSavers.Count;
+    /// <summary>The tab tails the dock surface keeps, by tab id, for leak checks: only open tabs may have one.</summary>
+    internal IReadOnlyCollection<string> TabTailIds => surface.TabTails.Keys.ToArray();
 
     internal Action<double> WidthSaver(CompanionHost host)
     {
