@@ -137,6 +137,19 @@ public sealed partial class DialogWindow : Window
         hide?.Invoke(); hide = null;
         OnClosed(EventArgs.Empty);
         pending.SetResult(dialogResult);
+        // The window behind the card was never shown, so nothing closes it: its platform window and what the window
+        // subscribed to app-wide (input, theme) would keep it and its whole card alive for the rest of the process.
+        PlatformImpl?.Dispose();
+    }
+
+    private bool closedRaised;
+
+    // Disposing an overlay dialog's window reports its closing a second time; handlers hear it once.
+    protected override void OnClosed(EventArgs e)
+    {
+        if (closedRaised) return;
+        closedRaised = true;
+        base.OnClosed(e);
     }
 
     /// <summary>A dialog card titled <paramref name="title"/>; standard dialogs use the reference's 28rem card.</summary>

@@ -279,6 +279,8 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   Dialogs close on Escape or the platform close chord without referencing the app assembly.
 - `IDialogOwner.Dim` is how `DialogWindow` dims the window that owns it, and `IDialogOwner.Present` hosts the card in that window's overlay for a dialog with `InWindow` set (see the Panels spec); `DialogWindow.Create(title, width)` is the
   standard card the app's `Dialogs` and `MermaidDialog` build on.
+  Closing a dialog shown as a card releases the window behind it (it is never shown, but subscribes to app-wide
+  input when built), so the dialog and its card can be collected; `Closed` is raised once (`--memory-leaks`).
 - `MarkdownPreview.LineOffset`, `ScrollToLine` and `SourceAt` address the rendered document by one-based source
   line: the offset a top-level block (or chunk) starts at, optionally a share of its height into it and optionally
   mounting it first; and, for an offset, the covering mounted block's first line and share. Readers built on the
