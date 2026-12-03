@@ -132,6 +132,14 @@ public sealed partial class WorkbenchWindow
                 SaveProfile();
                 foreach (var window in workbench.Windows)
                     foreach (var other in window.documentContent.Values.OfType<ChangesReviewPane>().Where(other => !ReferenceEquals(other, pane))) other.UpdateOutline();
+            },
+            () => Preferences.ChangesOutlineTree,
+            value =>
+            {
+                Preferences.ChangesOutlineTree = value;
+                SaveProfile();
+                foreach (var window in workbench.Windows)
+                    foreach (var other in window.documentContent.Values.OfType<ChangesReviewPane>().Where(other => !ReferenceEquals(other, pane))) other.UpdateOutline();
             });
         return pane;
     }

@@ -3,6 +3,22 @@
              xmlns:rendering="using:Tereditor.Plugins.UI.Kit"
              xmlns:local="using:Tereditor.UI"
              x:Class="Tereditor.UI.ChangesReviewPane">
+  <UserControl.Resources>
+    <!-- A file's row in the outline's Tree mode: the folder is already above it, so no folder text. -->
+    <DataTemplate x:Key="ReviewTreeRow" x:DataType="local:ReviewOutlineItem">
+      <Grid ColumnDefinitions="16,4,*,8,Auto" Height="26" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding AccessibleName}">
+        <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="11" FontWeight="SemiBold"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12" Foreground="{x:Static rendering:Ui.TextBrush}" Opacity="{Binding TextOpacity}"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <TextBlock x:Name="ChangeViewed" Text="✓" FontSize="11" IsVisible="{Binding Viewed}" Foreground="{x:Static rendering:Ui.Muted}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Added}" FontSize="11" Foreground="{x:Static rendering:Ui.Success}" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding Removed}" FontSize="11" Foreground="{x:Static rendering:Ui.Danger}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="StackPanel.review-sections">
       <Setter Property="Spacing" Value="16" />
@@ -142,6 +158,14 @@
       <Setter Property="BorderThickness" Value="0,0,1,1" />
       <Setter Property="BoxShadow" Value="4 4 16 0 #40000000" />
     </Style>
+    <Style Selector="TreeView.review-outline-list">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,4,10,4" />
+    </Style>
+    <Style Selector="TreeView.review-outline-list TreeViewItem">
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
     <Style Selector="ListBox.review-outline-list">
       <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderThickness" Value="0" />
@@ -234,8 +258,17 @@
         <Grid x:Name="ReviewBody" />
       </DockPanel>
       <Border x:Name="ReviewOutline" Classes="review-outline" Width="260" IsVisible="False" ZIndex="1">
+        <Grid RowDefinitions="Auto,*">
+        <Border Classes="review-segments" Margin="8,6,8,2" HorizontalAlignment="Left">
+          <StackPanel Orientation="Horizontal">
+            <ToggleButton x:Name="ReviewOutlineAsList" Classes="review-segment" Content="List" ToolTip.Tip="Show the files as a list" />
+            <ToggleButton x:Name="ReviewOutlineAsTree" Classes="review-segment" Content="Tree" ToolTip.Tip="Show the files in folders" />
+          </StackPanel>
+        </Border>
+        <TreeView x:Name="ReviewOutlineTree" Grid.Row="1" Classes="review-outline-list" SelectionMode="Single" IsVisible="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  AutomationProperties.Name="Changed files in folders" />
         <!-- The pane scrolls the selected row into view itself; the list's own auto-scroll pulls it back while you scroll (Avalonia #23038). -->
-        <ListBox x:Name="ReviewOutlineList" Classes="review-outline-list" SelectionMode="Single" AutoScrollToSelectedItem="False"
+        <ListBox x:Name="ReviewOutlineList" Grid.Row="1" Classes="review-outline-list" SelectionMode="Single" AutoScrollToSelectedItem="False"
                  AutomationProperties.Name="Changed files">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="local:ReviewOutlineItem">
@@ -257,6 +290,7 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
+        </Grid>
       </Border>
     </Grid>
     <WrapPanel Grid.Row="2" Margin="12,4">

@@ -504,6 +504,18 @@ opens the outline as a drawer over the files, which choosing a file or Escape cl
 remembered choice. Keyboard scrolling of the files, like the wheel, ends an outline or sidebar jump so the selection
 follows the view again.
 
+The outline's own List | Tree switch (a segmented control above the rows) shows the same folder tree as the Files pane's
+Changed mode, built by the same code (`ChangeTreeNodes`): single-child folder chains join into one row, a folder row shows
+the total `+N −M` of the files below it and a click or Left/Right collapses or expands it, and folders list before files,
+each by name. A file row keeps its status letter, viewed check and counts. Choosing a file scrolls the review to it as in
+the list; Up and Down walk the tree's visible rows in tree order (folder rows only move the selection), and Enter moves
+into the file. Folders nest at most four levels of indent; deeper rows align with the fourth. Collapsed folders are kept
+per review tab (`ChangesReviewState.TreeCollapsed`). The List | Tree choice is the app profile preference
+`ChangesOutlineTree` (default List), shared by every window like `ChangesOutline`. The Files pane keeps its own choice per
+window and does not save it, so the two do not share a setting. Previous/Next file and Alt+Up/Down still follow the
+review's own file order. `review-toolbar` checks counts, collapse, click, keyboard order, the remembered choice and the
+indent cap, and renders list and tree in both themes, wide and narrow.
+
 Sections reuse the resource registry and existing host-confirmed Revert/Undo path. The review toolbar
 applies Split/Inline and whitespace settings across sections. Source editors grow with their display
 lines in Stacked mode without wrapping; horizontal gestures scroll code while vertical wheel and touch

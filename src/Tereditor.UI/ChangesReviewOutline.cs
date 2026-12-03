@@ -75,6 +75,12 @@ internal sealed partial class ChangesReviewPane
     private readonly Border outline;
     private readonly ListBox outlineList;
     private readonly ToggleButton outlineToggle;
+    private readonly TreeView outlineTree;
+    private readonly Func<bool>? outlineTreeMode;
+    private readonly Action<bool>? setOutlineTreeMode;
+    private readonly Dictionary<string, TreeViewItem> treeNodes = [];
+    private bool outlineTreeLocal;
+    private bool treeStale = true;
     private readonly Func<bool>? outlineOpen;
     private readonly Action<bool>? setOutlineOpen;
     private readonly List<ReviewOutlineItem> outlineItems = [];
@@ -85,6 +91,10 @@ internal sealed partial class ChangesReviewPane
 
     /// <summary>Whether the outline is open as a column (the remembered choice) when the pane is wide enough.</summary>
     internal bool OutlinePreferred => outlineOpen?.Invoke() ?? outlineOpenLocal;
+    /// <summary>Whether the outline shows folders (Tree) instead of a flat list; the remembered choice shared by every window.</summary>
+    internal bool OutlineAsTree => outlineTreeMode?.Invoke() ?? outlineTreeLocal;
+    /// <summary>The outline's tree, for checks.</summary>
+    internal TreeView OutlineTreeView => outlineTree;
     /// <summary>Whether the pane is too narrow for the outline column, so it opens as a drawer.</summary>
     internal bool OutlineNarrow => Bounds.Width > 0 && Bounds.Width < OutlineColumnMinimum;
 
@@ -98,21 +108,34 @@ internal sealed partial class ChangesReviewPane
             outlinePath = item.Path;
             Reveal(item.Path, focusHeader: false);
         };
-        // A click on the row already selected still brings its file back into view; in the drawer it also closes it.
-        outlineList.AddHandler(TappedEvent, (_, e) =>
+        outlineTree.SelectionChanged += (_, _) =>
         {
-            if (e.Source is not Visual source || source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is not ReviewOutlineItem item) return;
-            if (drawerOpen) { CloseDrawer(focusReview: false); Reveal(item.Path); }
-            else if (item.Path == state.ActivePath) Reveal(item.Path, focusHeader: false);
-        });
-        outlineList.AddHandler(KeyDownEvent, (_, e) =>
+            if (syncingOutline || SelectedTreePath() is not { } path) return;
+            outlinePath = path;
+            Reveal(path, focusHeader: false);
+        };
+        this.FindControl<ToggleButton>("ReviewOutlineAsList")!.Click += (_, _) => SetOutlineTree(false);
+        this.FindControl<ToggleButton>("ReviewOutlineAsTree")!.Click += (_, _) => SetOutlineTree(true);
+        // A click on the row already selected still brings its file back into view; in the drawer it also closes it.
+        void Tapped(object? _, Avalonia.Input.TappedEventArgs e)
+        {
+            if (e.Source is not Visual source) return;
+            string? path = source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is ReviewOutlineItem item ? item.Path
+                : source.FindAncestorOfType<TreeViewItem>(includeSelf: true)?.Tag is GitChange change ? change.Path : null;
+            if (path is null) return;
+            if (drawerOpen) { CloseDrawer(focusReview: false); Reveal(path); }
+            else if (path == state.ActivePath) Reveal(path, focusHeader: false);
+        }
+        outlineList.AddHandler(TappedEvent, Tapped);
+        outlineTree.AddHandler(TappedEvent, Tapped);
+        void Keys(object? _, KeyEventArgs e)
         {
             if (e.KeyModifiers != KeyModifiers.None) return;
-            if (e.Key == Key.Enter && outlineList.SelectedItem is ReviewOutlineItem item)
+            if (e.Key == Key.Enter && (outlineList.IsVisible ? (outlineList.SelectedItem as ReviewOutlineItem)?.Path : SelectedTreePath()) is { } path)
             {
                 // Enter moves into the file: the drawer closes and focus goes to the file's header.
                 if (drawerOpen) CloseDrawer(focusReview: false);
-                Reveal(item.Path);
+                Reveal(path);
                 e.Handled = true;
             }
             else if (e.Key == Key.Escape && drawerOpen)
@@ -120,8 +143,70 @@ internal sealed partial class ChangesReviewPane
                 CloseDrawer(focusReview: true);
                 e.Handled = true;
             }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        }
+        outlineList.AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        outlineTree.AddHandler(KeyDownEvent, Keys, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         SizeChanged += (_, _) => LayoutOutline();
+    }
+
+    private string? SelectedTreePath() => (outlineTree.SelectedItem as TreeViewItem)?.Tag is GitChange change ? change.Path : null;
+
+    /// <summary>Picks List or Tree, remembers it for every window and shows it.</summary>
+    private void SetOutlineTree(bool tree)
+    {
+        if (tree != OutlineAsTree)
+        {
+            if (setOutlineTreeMode is null) outlineTreeLocal = tree; else setOutlineTreeMode(tree);
+        }
+        ApplyOutlineMode();
+        if (outline.IsVisible) FocusOutline();
+    }
+
+    /// <summary>Shows the list or the tree, building the tree's folders when the files changed since it was built.</summary>
+    private void ApplyOutlineMode()
+    {
+        var tree = OutlineAsTree;
+        outlineList.IsVisible = !tree;
+        outlineTree.IsVisible = tree;
+        this.FindControl<ToggleButton>("ReviewOutlineAsList")!.IsChecked = !tree;
+        this.FindControl<ToggleButton>("ReviewOutlineAsTree")!.IsChecked = tree;
+        if (tree && treeStale) BuildOutlineTree();
+        SyncOutline(force: true);
+    }
+
+    private void BuildOutlineTree()
+    {
+        treeStale = false;
+        syncingOutline = true;
+        try
+        {
+            outlineTree.Items.Clear(); treeNodes.Clear();
+            var byPath = outlineItems.ToDictionary(item => item.Path);
+            var template = (Avalonia.Controls.Templates.IDataTemplate)this.FindResource("ReviewTreeRow")!;
+            var nodes = ChangeTreeNodes.Build(files.Values, false,
+                (change, _) => new ContentControl { Content = byPath[change.Path], ContentTemplate = template },
+                (node, path) =>
+                {
+                    node.IsExpanded = !state.TreeCollapsed.Contains(path);
+                    node.PropertyChanged += (_, e) =>
+                    {
+                        if (e.Property != TreeViewItem.IsExpandedProperty) return;
+                        if (node.IsExpanded) state.TreeCollapsed.Remove(path); else state.TreeCollapsed.Add(path);
+                    };
+                }).ToArray();
+            ChangeTreeNodes.CapIndent(nodes, 12);
+            foreach (var node in nodes) outlineTree.Items.Add(node);
+            void Index(IEnumerable<TreeViewItem> level)
+            {
+                foreach (var node in level)
+                {
+                    if (node.Tag is GitChange change) treeNodes[change.Path] = node;
+                    else Index(node.Items.OfType<TreeViewItem>());
+                }
+            }
+            Index(nodes);
+        }
+        finally { syncingOutline = false; }
     }
 
     private void ToggleOutline()
@@ -148,7 +233,12 @@ internal sealed partial class ChangesReviewPane
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             if (disposed || !outline.IsEffectivelyVisible) return;
-            if (outlineList.SelectedItem is { } selected && outlineList.ContainerFromItem(selected) is { } container) container.Focus(NavigationMethod.Tab);
+            if (OutlineAsTree)
+            {
+                if (outlineTree.SelectedItem is TreeViewItem { IsEffectivelyVisible: true } node) node.Focus(NavigationMethod.Tab);
+                else outlineTree.Focus(NavigationMethod.Tab);
+            }
+            else if (outlineList.SelectedItem is { } selected && outlineList.ContainerFromItem(selected) is { } container) container.Focus(NavigationMethod.Tab);
             else outlineList.Focus(NavigationMethod.Tab);
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
@@ -161,7 +251,7 @@ internal sealed partial class ChangesReviewPane
     }
 
     /// <summary>Follows another window's change of the remembered outline choice.</summary>
-    internal void UpdateOutline() => LayoutOutline();
+    internal void UpdateOutline() { ApplyOutlineMode(); LayoutOutline(); }
 
     /// <summary>Places the outline as a column, as a drawer over the review, or hides it, from the pane width and the remembered choice.</summary>
     private void LayoutOutline()
@@ -179,7 +269,7 @@ internal sealed partial class ChangesReviewPane
         var tip = shown ? "Hide file list" : "Show file list";
         ToolTip.SetTip(outlineToggle, tip);
         outlineToggle.IsEnabled = files.Count > 0;
-        if (shown) SyncOutline(force: true);
+        if (shown) ApplyOutlineMode();
     }
 
     /// <summary>Rebuilds the outline's rows when the file list changed, else updates counts and viewed marks in place.</summary>
@@ -196,11 +286,13 @@ internal sealed partial class ChangesReviewPane
             outlineItems.Clear();
             outlineItems.AddRange(files.Values.Select(file => new ReviewOutlineItem(file, state.Viewed.Contains(file.Path))));
             outlineList.ItemsSource = outlineItems.ToArray();
+            treeStale = true;
             outlinePath = null;
         }
         finally { syncingOutline = false; }
         LayoutOutline();
-        SyncOutline(force: true);
+        if (!outline.IsVisible && OutlineAsTree) return;
+        ApplyOutlineMode();
     }
 
     private void UpdateOutlineViewed()
@@ -219,6 +311,17 @@ internal sealed partial class ChangesReviewPane
         syncingOutline = true;
         try
         {
+            if (OutlineAsTree)
+            {
+                treeNodes.TryGetValue(state.ActivePath ?? "", out var node);
+                if (!ReferenceEquals(outlineTree.SelectedItem, node)) outlineTree.SelectedItem = node;
+                if (node is { IsEffectivelyVisible: true })
+                {
+                    node.BringIntoView();
+                    if (outlineTree.IsKeyboardFocusWithin && !node.IsFocused) node.Focus(NavigationMethod.Directional);
+                }
+                return;
+            }
             if (!ReferenceEquals(outlineList.SelectedItem, item)) outlineList.SelectedItem = item;
             if (item is not null) outlineList.ScrollIntoView(item);
             // The list's arrow keys move from the focused row, so focus already in the list follows the mark.

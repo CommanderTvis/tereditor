@@ -45,7 +45,7 @@ internal static class ChangesReviewToolbarChecks
     }
 
     internal static ChangesReviewPane Pane(GitChange[] files, ChangesReviewState state, Func<bool> single, Action<bool> setSingle,
-        Func<bool>? outlineOpen = null, Action<bool>? setOutlineOpen = null)
+        Func<bool>? outlineOpen = null, Action<bool>? setOutlineOpen = null, Func<bool>? outlineTreeChoice = null, Action<bool>? setOutlineTreeChoice = null)
     {
         var wrap = false;
         ChangesReviewPane? pane = null;
@@ -53,7 +53,7 @@ internal static class ChangesReviewToolbarChecks
             _ => Task.FromResult(new GitSnapshot(true, "main", files, [], [])),
             (file, natural, triage, _) => Task.FromResult(new DiffView(Patch(file), file.Path, 800, naturalHeight: natural, embedded: true, triage: triage, softWrap: wrap)),
             _ => { }, () => { }, () => { }, () => true, single, setSingle, () => wrap, value => { wrap = value; pane?.SetSoftWrap(value); },
-            outlineOpen, setOutlineOpen);
+            outlineOpen, setOutlineOpen, outlineTreeChoice, setOutlineTreeChoice);
         return pane;
     }
 
@@ -404,6 +404,116 @@ internal static class ChangesReviewToolbarChecks
         finally { second.Close(); }
     }
 
+    /// <summary>The outline's Tree mode: folder counts, collapse, a click and the arrow keys moving the review, the remembered choice and a capped indent.</summary>
+    internal static void OutlineTree()
+    {
+        var files = ManyFiles(40);
+        var tree = false;
+        var saved = new List<bool>();
+        var state = new ChangesReviewState { ActivePath = files[0].Path };
+        using var pane = Pane(files, state, () => false, _ => { }, () => true, _ => { }, () => tree, value => { tree = value; saved.Add(value); });
+        var window = new Window { Width = 1200, Height = 700, Content = pane };
+        window.Show();
+        try
+        {
+            var list = Named<ListBox>(pane, "ReviewOutlineList");
+            var view = Named<TreeView>(pane, "ReviewOutlineTree");
+            var outline = Named<Border>(pane, "ReviewOutline");
+            Until(() => list.IsEffectivelyVisible && pane.DiffFor(files[0].Path)?.Bounds.Height > 0);
+            Require(!view.IsVisible && Named<ToggleButton>(pane, "ReviewOutlineAsList").IsChecked == true, "The outline starts as a list.");
+            Click(window, Named<ToggleButton>(pane, "ReviewOutlineAsTree"));
+            Until(() => view.IsEffectivelyVisible && !list.IsVisible);
+            Require(saved.SequenceEqual([true]) && tree, "Choosing Tree must be remembered through the profile setting.");
+
+            IEnumerable<TreeViewItem> Nodes() => view.GetLogicalDescendants().OfType<TreeViewItem>();
+            TreeViewItem Folder(string path) => Nodes().Single(node => node.Tag is string tag && tag == path);
+            TreeViewItem File(string path) => Nodes().Single(node => node.Tag is GitChange change && change.Path == path);
+            // Folder counts are the totals of every file below, in the Files pane's own row.
+            foreach (var folder in new[] { "docs", "src", "src/Tereditor.UI", "src/Tereditor.Host.Core/Workspaces" })
+            {
+                var below = files.Where(file => file.Path.StartsWith(folder + "/", StringComparison.Ordinal)).ToArray();
+                var texts = Folder(folder).GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text).ToArray();
+                Require(texts.Contains("+" + below.Sum(file => file.Added)) && texts.Contains("−" + below.Sum(file => file.Removed)),
+                    $"Folder {folder} must show the total +/− of its {below.Length} files: {string.Join(" ", texts)}.");
+            }
+            // The order is the Files pane's: folders first, then files by name.
+            var order = ChangeTreeNodes.Paths(view.Items.OfType<TreeViewItem>()).ToArray();
+            Require(order.Length == files.Length && order.ToHashSet().SetEquals(files.Select(file => file.Path)), "The tree lists every changed file once.");
+
+            // Collapse and expand.
+            var docs = Folder("docs");
+            var docsFile = files.First(file => file.Path.StartsWith("docs/", StringComparison.Ordinal)).Path;
+            docs.BringIntoView(); Settle(100);
+            ((Button)docs.Header!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Until(() => !docs.IsExpanded && !File(docsFile).IsEffectivelyVisible);
+            Require(state.TreeCollapsed.Contains("docs"), "A collapsed folder is remembered by the review.");
+            docs.BringIntoView(); Settle(100);
+            ((Button)docs.Header!).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Until(() => docs.IsExpanded && File(docsFile).IsEffectivelyVisible);
+            Require(!state.TreeCollapsed.Contains("docs"), "An expanded folder leaves the collapsed memory.");
+
+            // A click scrolls the review to the file.
+            double Top(string path) => Frame(pane, path).TranslatePoint(default, Named<ScrollViewer>(pane, "ReviewScroll"))?.Y ?? double.NaN;
+            void Landed(string path, string what)
+            {
+                Until(() => state.ActivePath == path && pane.DiffFor(path)?.Bounds.Height > 0 && Math.Abs(Top(path)) <= 1);
+                Settle(400);
+                Require(state.ActivePath == path && Math.Abs(Top(path)) <= 1 && ReferenceEquals(view.SelectedItem, File(path)), $"{what} must scroll the review to {path}.");
+            }
+            var target = order[order.Length / 2];
+            File(target).BringIntoView(); Settle(100);
+            Click(window, (Control)File(target));
+            Landed(target, "A click on a tree row");
+
+            // Arrow keys walk the tree in its own order, through folder rows; each file reached shows in the review.
+            for (var step = 0; step < 2; step++)
+            {
+                var current = Array.IndexOf(order, state.ActivePath);
+                var expected = order[current + 1];
+                for (var press = 0; press < 4 && state.ActivePath != expected; press++) Key(window, Avalonia.Input.Key.Down);
+                Landed(expected, "Down in tree order");
+            }
+            // Up walks back the same way.
+            var here = Array.IndexOf(order, state.ActivePath);
+            for (var press = 0; press < 4 && state.ActivePath != order[here - 1]; press++) Key(window, Avalonia.Input.Key.Up);
+            Landed(order[here - 1], "Up in tree order");
+            Key(window, Avalonia.Input.Key.Enter);
+            Until(() => TopLevel.GetTopLevel(pane)!.FocusManager!.GetFocusedElement() is Button { Name: "ReviewFile" } header && Equals(header.Tag, state.ActivePath));
+
+            // Viewed marks show on tree rows too.
+            state.Viewed.Add(order[0]);
+            Click(window, Named<Button>(pane, "ReviewMarkAll"));
+            Until(() => File(order[0]).GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ChangeViewed" && text.IsVisible));
+
+            // Back to List keeps the review and the list's selection.
+            Click(window, Named<ToggleButton>(pane, "ReviewOutlineAsList"));
+            Until(() => list.IsEffectivelyVisible && !view.IsVisible && (list.SelectedItem as ReviewOutlineItem)?.Path == state.ActivePath);
+            Require(saved.SequenceEqual([true, false]), "Choosing List must be remembered too.");
+            Console.WriteLine("PASS review outline tree: folder counts, collapse, click scrolls, arrow keys in tree order, viewed marks, remembered List | Tree");
+        }
+        finally { window.Close(); }
+
+        // A review opened with Tree remembered starts as a tree; folders deeper than the cap stop indenting.
+        var deep = new[] { "a/f0.cs", "a/b/f1.cs", "a/b/c/f2.cs", "a/b/c/d/f3.cs", "a/b/c/d/e/f4.cs", "a/b/c/d/e/f/f5.cs", "a/b/c/d/e/f/g/f6.cs", "a/b/c/d/e/f/g/h/f7.cs" }
+            .Select(path => new GitChange(path, " ", "M", null, 3, 1)).ToArray();
+        var second = new ChangesReviewState { ActivePath = deep[0].Path };
+        using var remembered = Pane(deep, second, () => false, _ => { }, () => true, _ => { }, () => true, _ => { });
+        var narrow = new Window { Width = 560, Height = 500, Content = remembered };
+        narrow.Show();
+        try
+        {
+            var view = Named<TreeView>(remembered, "ReviewOutlineTree");
+            Click(narrow, Named<Button>(remembered, "ReviewOutlineToggle"));
+            Until(() => view.IsEffectivelyVisible && view.GetLogicalDescendants().OfType<TreeViewItem>().Count(node => node.Tag is GitChange && node.IsEffectivelyVisible) == deep.Length);
+            double X(string path) => view.GetLogicalDescendants().OfType<TreeViewItem>().Single(node => node.Tag is GitChange change && change.Path == path)
+                .Header is Control header ? header.TranslatePoint(default, view)!.Value.X : double.NaN;
+            Require(X("a/b/c/f2.cs") > X("a/b/f1.cs") && X("a/b/c/d/e/f/f5.cs") - X("a/b/c/d/e/f/g/f6.cs") == 0 && X("a/b/c/d/e/f/g/h/f7.cs") == X("a/b/c/d/e/f/g/f6.cs"),
+                $"Indent grows to the cap and stops: {X("a/b/f1.cs")} {X("a/b/c/f2.cs")} {X("a/b/c/d/e/f/f5.cs")} {X("a/b/c/d/e/f/g/f6.cs")} {X("a/b/c/d/e/f/g/h/f7.cs")}.");
+            Console.WriteLine("PASS review outline tree: remembered Tree opens as a tree and a narrow outline caps the indent");
+        }
+        finally { narrow.Close(); }
+    }
+
     /// <summary>The review with many files in both themes, wide and narrow, saved as RENDER paths (kept with TEREDITOR_CHECKS_KEEP=1).</summary>
     internal static void Renders(string label)
     {
@@ -415,11 +525,13 @@ internal static class ChangesReviewToolbarChecks
             {
                 Ui.Apply(Themes.Resolve(theme));
                 foreach (var (width, name, oneFile, drawer, options) in new[] { (1280, "wide", false, false, false), (1280, "wide-options-on", false, false, true),
-                    (1280, "wide-one-file", true, false, false), (900, "medium", false, false, false), (560, "narrow", false, false, false), (560, "narrow-drawer", false, true, false) })
+                    (1280, "wide-one-file", true, false, false), (900, "medium", false, false, false), (560, "narrow", false, false, false), (560, "narrow-drawer", false, true, false),
+                    (1280, "outline-list", false, false, false), (1280, "outline-tree", false, false, false), (560, "narrow-drawer-tree", false, true, false) })
                 {
                     var single = oneFile;
                     var state = new ChangesReviewState { ActivePath = files[0].Path };
-                    using var pane = Pane(files, state, () => single, value => single = value);
+                    var asTree = name.EndsWith("tree", StringComparison.Ordinal);
+                    using var pane = Pane(files, state, () => single, value => single = value, outlineTreeChoice: () => asTree, setOutlineTreeChoice: value => asTree = value);
                     var window = new Window { Width = width, Height = 560, Content = pane, Background = Ui.Surface };
                     window.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
                     window.Show();

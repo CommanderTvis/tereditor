@@ -193,7 +193,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--files-modes` | Files All \| Changed: Git marks, ignored dimming, remembered expanded folders across switches and reloads (local Git fixture). |
 | `--dock-input` | Dock pointer and keyboard input, tab menus including file-path copies, and the move items shown by a tab's place (first, middle, last, only) with no doubled or edge separator. |
 | `--change-actions`, `--review` | Toast and diff revert/undo; Review panel. |
-| `--review-toolbar` | The changes review's toolbar (one aligned row, width sweep, More menu) and file outline (jumps in a 300-file virtualized review, scrolling, keyboard, drawer), then dark and light renders printed as `RENDER` paths. `--review-toolbar <label>` renders only. |
+| `--review-toolbar` | The changes review's toolbar (one aligned row, width sweep, More menu) and file outline (jumps in a 300-file virtualized review, scrolling, keyboard, drawer, List | Tree), then dark and light renders printed as `RENDER` paths. `--review-toolbar <label>` renders only. |
 | `--review-plugin` | Review plugin: legacy tool id migration, layouts, off removes the tool, Review pane retention. |
 | `--code-intelligence-plugin` | Code Intelligence plugin: off removes the language UI and leaves its dependents unavailable naming it, on restores them; no dependency cycle. |
 | `--workspace-views` | Layout keeps a workspace view only for workspaces the host lists (create/remove loop), never dropping the active one. |

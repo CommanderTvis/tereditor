@@ -21,6 +21,8 @@ internal sealed class ChangesReviewState
     internal readonly Dictionary<string, HashSet<string>> Kept = [];
     internal readonly Dictionary<string, IReadOnlyList<string>> Keys = [];
     internal readonly Dictionary<string, bool> Collapsed = [];
+    /// <summary>The outline's collapsed folders in Tree mode, by folder path.</summary>
+    internal readonly HashSet<string> TreeCollapsed = [];
     internal string? ActivePath;
     internal double Offset;
     internal bool Split = true;
@@ -107,8 +109,10 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         Func<GitChange, bool, DiffTriage?, CancellationToken, Task<DiffView>> load,
         Action<GitChange> openFile, Action changed, Action allChanges, Func<bool> ownsKeyboard,
         Func<bool> single, Action<bool> setSingle, Func<bool>? softWrap = null, Action<bool>? setSoftWrap = null,
-        Func<bool>? outlineOpen = null, Action<bool>? setOutlineOpen = null)
+        Func<bool>? outlineOpen = null, Action<bool>? setOutlineOpen = null,
+        Func<bool>? outlineTreeChoice = null, Action<bool>? setOutlineTreeChoice = null)
     {
+        this.outlineTreeMode = outlineTreeChoice; this.setOutlineTreeMode = setOutlineTreeChoice;
         this.softWrap = softWrap; this.setSoftWrap = setSoftWrap;
         this.outlineOpen = outlineOpen; this.setOutlineOpen = setOutlineOpen;
         this.state = state; this.mutable = mutable; this.read = read; this.load = load;
@@ -127,6 +131,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         outline = this.FindControl<Border>("ReviewOutline")!;
         outlineList = this.FindControl<ListBox>("ReviewOutlineList")!;
         outlineToggle = this.FindControl<ToggleButton>("ReviewOutlineToggle")!;
+        outlineTree = this.FindControl<TreeView>("ReviewOutlineTree")!;
         WireOutline();
         Wire("ReviewStacked", () => Mode(false)); Wire("ReviewSingle", () => Mode(true));
         Wire("ReviewSplit", () => Presentation(true, state.IgnoreWhitespace));

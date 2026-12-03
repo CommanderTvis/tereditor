@@ -35,6 +35,8 @@ public sealed class Preferences
     public bool ChangesSingle { get; set; }
     /// <summary>Whether a changes review shows its file outline beside the files, when the pane is wide enough.</summary>
     public bool ChangesOutline { get; set; } = true;
+    /// <summary>Whether a changes review's file outline shows folders (Tree) instead of a flat list; shared by every window.</summary>
+    public bool ChangesOutlineTree { get; set; }
     /// <summary>The local terminal renderer: composited Metal texture or Skia cells.</summary>
     public string TerminalRenderer { get; set; } = OperatingSystem.IsMacOS() ? Terminal.TerminalRenderers.Texture : Terminal.TerminalRenderers.Skia;
     /// <summary>macOS: turn on secure keyboard entry while a focused terminal reads a password, as Ghostty's macos-auto-secure-input.</summary>
