@@ -2,8 +2,6 @@
 
 **Know your harness. See what your coding agent sees.**
 
-Keeps your CLI. Adds what's missing.
-
 <img src="docs/screenshots/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees with their diff counts on the left, an orchestrating Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" width="900">
 
 > [!NOTE]
