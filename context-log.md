@@ -639,3 +639,18 @@ Not verified: real Claude Code or Codex reading the file; macOS rendering; a rea
 
 ## 2026-12-02 — Blueprint: choice controls start at the card edge
 Multi-choice option rows sat in grid column 1 beside the Auto label column, so they started at about 40% of the card. They now span the card under the label; only the single-choice dropdown shares a row with its label (from 320 px). Check boxes stretch and align to the first line of the title. New `OptionLayout` step in `--blueprint` checks the row edge, text width and spacing at 240 and 700 px (`TEREDITOR_BLUEPRINT_SHOTS=<dir>` writes PNGs). Unchecked: macOS rendering.
+
+## 2026-12-03 — Changes: the last comparison pick wins when picks race
+- Likely cause of the unexplained `ChangesBranchSwitchChecks` line-78 timeout (that run kept no end state): each pick sent its
+  review target on its own pool task, so the host could apply a superseded pick last, and the window followed that broadcast.
+- Fix (`HostSync.cs`): picks reach the host one at a time, a superseded pick is dropped, and a snapshot older than the window's
+  own pick does not re-point Changes. A gated state service forces both orders; both fail on the old code, pass now.
+- Stall: product path, one dispatcher stretch: list and file-mark rebuild (32 to 53 ms), the new list's layout, a gen-2 GC
+  (up to 17 ms); the rest of the 90 to 200 ms is not attributed. Line 72 failed once at 372 ms in three concurrent runs; six
+  instrumented concurrent runs stayed under 160 ms. Cause open.
+- `workbench` failed once in a full run (inactive preview double click, `UiChecks.cs`); six loaded runs passed. Its message now
+  names the selected tab. Cause open.
+- `codex-host` failed once in the final full run ("Invalid Codex app-server response" on the first initialize); six loaded
+  runs passed. Cause open.
+- Checked: build, format, `--changes`, `--changes-menu`, `--changes-branch-switch`, full gate `--lanes 3`. Not: Git fixtures
+  (no `TEREDITOR_TEST_GIT_SOURCE`), Browser, Android, macOS, Windows.
