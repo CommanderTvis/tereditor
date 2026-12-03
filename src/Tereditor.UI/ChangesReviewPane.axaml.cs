@@ -407,11 +407,15 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             section.Stale = false;
             section.View = view;
             view.TextSize = textZoom.Size;
-            if (!ReferenceEquals(view, retained)) view.ViewChanged += () =>
+            if (!ReferenceEquals(view, retained))
             {
-                section.SourcePresentation = view.HasSourcePresentation;
-                UpdatePresentationControls();
-            };
+                view.ViewChanged += () =>
+                {
+                    section.SourcePresentation = view.HasSourcePresentation;
+                    UpdatePresentationControls();
+                };
+                view.WidthLayoutChanged += UpdateWidthHint;
+            }
             view.SetPresentation(state.Split, state.IgnoreWhitespace);
             section.SourcePresentation = view.HasSourcePresentation;
             UpdatePresentationControls();
@@ -668,8 +672,23 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     /// <summary>Whether a shown file is drawn as source, so Split, Inline, Hide whitespace and Wrap lines apply; they are offered only then.</summary>
     internal bool SourceControlsAvailable { get; private set; }
 
+    /// <summary>Whether Split is chosen but a shown file is drawn inline because its panes are too narrow.</summary>
+    internal bool ShowsInlineForWidth => state.Split && sections.Values.Any(section => section.View is { InlineForWidth: true } && !IsCollapsed(section.Change));
+
+    // Split stays selected. It dims and its tooltip says why, which is quieter than a banner.
+    private void UpdateWidthHint()
+    {
+        var split = this.FindControl<ToggleButton>("ReviewSplit")!;
+        var narrow = ShowsInlineForWidth;
+        split.Opacity = narrow ? .6 : 1;
+        var tip = narrow ? "Too narrow for side by side" : "Show old and new code side by side";
+        ToolTip.SetTip(split, tip);
+        AutomationProperties.SetName(split, narrow ? tip : "Split");
+    }
+
     private void UpdatePresentationControls()
     {
+        UpdateWidthHint();
         var source = sections.Values.Any(section => section.SourcePresentation && !IsCollapsed(section.Change));
         var wrap = this.FindControl<ToggleButton>("ReviewWrap")!;
         wrap.IsVisible = setSoftWrap is not null;

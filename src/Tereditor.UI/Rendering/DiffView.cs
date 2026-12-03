@@ -9,6 +9,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api.UI;
@@ -48,7 +49,6 @@ internal sealed partial class DiffView : Grid, IDisposable
     private readonly List<EditorFrame> frames = [];
     private bool disposed;
     private bool layoutPinned;
-    private bool externalPresentation;
     private bool singleSided;
     private string text;
     private readonly DiffTriage? triage;
@@ -94,9 +94,90 @@ internal sealed partial class DiffView : Grid, IDisposable
         return path.StartsWith("a/", StringComparison.Ordinal) ? path[2..] : fallback;
     }
 
-    // Below this many code columns per half, a side-by-side diff is unreadable and the view opens inline.
-    private const int MinimumSplitColumns = 40;
-    private const double SideChrome = 70;
+    // Each half of a side-by-side diff needs room for typical source lines. Lines are written to about 80 columns, so
+    // below 64 visible columns most lines are cut off and the view shows the diff inline. It returns to side by side
+    // only at 76 columns, so a pane that hovers near the edge does not flip on every pixel of a drag.
+    internal const int InlineBelowColumns = 64, SplitAgainColumns = 76;
+    // What a half spends besides code, in pixels: the editor's left and right margins and its scrollbar.
+    private const double SideMargins = 28;
+    private bool narrowInline;
+    private double sizedWidth;
+    private int gutterDigits = 3;
+    private (double Size, FontFamily Family, double Advance)? advance;
+    private IReadOnlyList<Border>? reusable;
+    private bool relaying;
+    private (int? Old, int? New)? pendingAnchor;
+    private readonly Dictionary<EditorFrame, IReadOnlyList<(int? Old, int? New)>> rowNumbers = [];
+
+    /// <summary>Whether Split is chosen but the pane is too narrow, so the diff is drawn inline.</summary>
+    internal bool InlineForWidth => narrowInline && split.IsChecked == true && !singleSided && !IsRendered;
+
+    /// <summary>Raised on the UI thread when <see cref="InlineForWidth"/> changes.</summary>
+    internal event Action? WidthLayoutChanged;
+
+    /// <summary>The code columns each half would show at this pane width: the half, less margins, the line-number gutter and its padding.</summary>
+    internal double VisibleSplitColumns(double paneWidth)
+    {
+        var size = textSize ?? Tereditor.Scintilla.ScintillaEditor.TextSize;
+        if (advance is not { } cached || cached.Size != size || !ReferenceEquals(cached.Family, Ui.CodeFont))
+            advance = cached = (size, Ui.CodeFont, LineWidths.Code(1) * size / Tereditor.Scintilla.ScintillaEditor.DefaultTextSize);
+        return ((paneWidth - 1) / 2 - SideMargins) / cached.Advance - (gutterDigits + 2);
+    }
+
+    // Changes the narrow state only across the hysteresis band. Returns whether it changed.
+    private bool UpdateNarrow()
+    {
+        if (!ScintillaEditor.IsSupported || embeddedWidthUnknown) return false;
+        var columns = VisibleSplitColumns(Bounds.Width);
+        var next = narrowInline ? columns < SplitAgainColumns : columns < InlineBelowColumns;
+        if (next == narrowInline) return false;
+        narrowInline = next;
+        return true;
+    }
+
+    private bool embeddedWidthUnknown => Bounds.Width <= 0;
+
+    // Draws the same diff in the other layout and keeps the reader's place: each hunk keeps its host (the review's
+    // scroll anchor), and a diff that scrolls itself returns to the file line at its top.
+    private void Relayout()
+    {
+        if (disposed) return;
+        pendingAnchor = TopLine();
+        reusable = slots.Count > 0 ? slots.Select(slot => slot.Host).ToList() : null;
+        relaying = true;
+        try { Render(); }
+        finally { relaying = false; }
+    }
+
+    private (int? Old, int? New)? TopLine()
+    {
+        if (frames.Count == 0 || naturalHeight || !rowNumbers.TryGetValue(frames[0], out var numbers)) return null;
+        for (var row = frames[0].Editor.DocumentPosition.Line; row < numbers.Count; row++)
+            if (numbers[row] != (null, null)) return numbers[row];
+        return null;
+    }
+
+    private void RestoreTopLine((int? Old, int? New) anchor) => Dispatcher.UIThread.Post(() =>
+    {
+        if (disposed) return;
+        foreach (var frame in frames)
+        {
+            if (!rowNumbers.TryGetValue(frame, out var numbers)) continue;
+            var row = numbers.ToList().FindIndex(pair => anchor.Old is { } old && pair.Old == old || anchor.New is { } @new && pair.New == @new);
+            if (row < 0) continue;
+            frame.Editor.ScrollToDocumentPosition(row, 0);
+            return;
+        }
+    }, DispatcherPriority.Loaded);
+
+    private void ShowWidthHint()
+    {
+        var hint = InlineForWidth;
+        split.Opacity = hint ? .55 : 1;
+        var tip = hint ? "Too narrow for side by side" : "Side-by-side diff";
+        ToolTip.SetTip(split, tip);
+        AutomationProperties.SetName(split, tip);
+    }
 
     /// <summary>Whether a unified diff says Git saw bytes it will not show as lines.</summary>
     internal static bool IsBinaryDiff(string diff) => diff.Contains("Binary files ", StringComparison.Ordinal) && !diff.Contains("\n@@", StringComparison.Ordinal);
@@ -181,18 +262,16 @@ internal sealed partial class DiffView : Grid, IDisposable
         }
         split.IsChecked = !singleSided;
         split.Click += (_, _) => { layoutPinned = true; Render(); };
-        // Until the user flips the toggle, the layout follows the pane width, and the toggle shows the effective view.
+        // The toggle always shows the reader's choice. When a half would be too narrow the diff is drawn inline, and
+        // the toggle only dims and says why. Only a real width change looks again.
         SizeChanged += (_, args) =>
         {
-            if (!ScintillaEditor.IsSupported || args.NewSize.Width <= 0) return;
-            if (externalPresentation) return;
-            var narrow = (args.NewSize.Width / 2 - SideChrome) < LineWidths.Code(MinimumSplitColumns);
-            split.IsVisible = !embedded && !narrow && !IsRendered;
-            if (layoutPinned && !narrow) return;
-            var sideBySide = !narrow && !singleSided;
-            if (sideBySide == (split.IsChecked == true)) return;
-            split.IsChecked = sideBySide;
-            if (!IsRendered) Render();
+            if (args.NewSize.Width <= 0 || Math.Abs(args.NewSize.Width - sizedWidth) < .5) return;
+            sizedWidth = args.NewSize.Width;
+            if (!UpdateNarrow()) return;
+            ShowWidthHint();
+            if (split.IsChecked == true && !singleSided && !IsRendered && !pending) Relayout();
+            WidthLayoutChanged?.Invoke();
         };
         whitespace.Click += (_, _) => Render();
         EffectiveViewportChanged += OnEffectiveViewport;
@@ -204,10 +283,10 @@ internal sealed partial class DiffView : Grid, IDisposable
 
     internal void SetPresentation(bool sideBySide, bool ignoreWhitespace)
     {
-        externalPresentation = layoutPinned = true;
+        layoutPinned = true;
         if (split.IsChecked == sideBySide && whitespace.IsChecked == ignoreWhitespace) return;
         split.IsChecked = sideBySide; whitespace.IsChecked = ignoreWhitespace;
-        if (!IsRendered) Render();
+        if (!IsRendered) Relayout();
     }
 
     /// <summary>The code text size of this diff alone, null for the shared editor size; it never changes another editor.</summary>
@@ -388,8 +467,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         if (singleSided != nextSingleSided)
         {
             singleSided = nextSingleSided;
-            if (!layoutPinned)
-                split.IsChecked = !singleSided && (Bounds.Width <= 0 || (Bounds.Width / 2 - SideChrome) >= LineWidths.Code(MinimumSplitColumns));
+            if (!layoutPinned) split.IsChecked = !singleSided;
         }
         if (IsRendered) StartMerge(keepCurrent: true);
         else Render();
@@ -492,6 +570,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         body.Children.Clear();
         foreach (var frame in frames) frame.Editor.Dispose();
         frames.Clear();
+        rowNumbers.Clear();
         ClearHunks();
         IsGuarded = IsBounded = false;
         (merged as IDisposable)?.Dispose();
@@ -535,11 +614,11 @@ internal sealed partial class DiffView : Grid, IDisposable
 
     private void Render()
     {
+        if (!relaying) { reusable = null; pendingAnchor = null; }
         Check();
-        if (!externalPresentation && Bounds.Width > 0 && (Bounds.Width / 2 - SideChrome) < LineWidths.Code(MinimumSplitColumns))
-            split.IsChecked = false;
-        split.IsVisible = !embedded && !IsRendered && ScintillaEditor.IsSupported
-            && (Bounds.Width / 2 - SideChrome) >= LineWidths.Code(MinimumSplitColumns);
+        UpdateNarrow();
+        ShowWidthHint();
+        split.IsVisible = !embedded && !IsRendered && ScintillaEditor.IsSupported;
         whitespace.IsVisible = !embedded && !IsRendered && ScintillaEditor.IsSupported;
         copy.IsVisible = choices.Any(choice => choice.Render is null);
         outline.IsVisible = IsRendered;
@@ -706,6 +785,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         frame.Highlight(syntaxPath, side.Syntax, side.Styles);
         frame.ThemeApplied += () => editor.LineStyles = LineStyles();
         frames.Add(frame);
+        rowNumbers[frame] = side.Numbers;
         if (IsBounded) frame.Height = BoundedViewportHeight;
         else if (naturalHeight)
         {

@@ -175,11 +175,17 @@ internal sealed partial class DiffView
             return;
         }
         IsBounded = naturalHeight && Bounded(prepared.SourceLines);
-        var sideBySide = hunks.Count > 0 && split.IsChecked == true;
+        gutterDigits = Math.Max(2, hunks.Count == 0 ? 2 : hunks.Max(hunk => Math.Max(hunk.OldStart + hunk.OldCount, hunk.NewStart + hunk.Lines.Count)).ToString(CultureInfo.InvariantCulture).Length);
+        var wasInline = InlineForWidth;
+        UpdateNarrow();
+        ShowWidthHint();
+        if (wasInline != InlineForWidth) WidthLayoutChanged?.Invoke();
+        var sideBySide = hunks.Count > 0 && split.IsChecked == true && !narrowInline;
         if (naturalHeight && !IsBounded && hunks.Count > 1) RenderHunks(prepared.Preamble, hunks, sideBySide);
         else if (!sideBySide) Ui.Place(body, InlineBody(prepared.Preamble, hunks, null));
         else Ui.Place(body, SplitBody(hunks, null));
         if (IsBounded) body.Height = BoundedViewportHeight + 8;
+        if (pendingAnchor is { } anchor) { pendingAnchor = null; RestoreTopLine(anchor); }
     }
 
     // The fork's expensive-diff notice: the source waits until the reader asks for it.

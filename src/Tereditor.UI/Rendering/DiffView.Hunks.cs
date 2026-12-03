@@ -40,6 +40,9 @@ internal sealed partial class DiffView
     private void RenderHunks(List<string> preamble, List<Hunk> hunks, bool sideBySide)
     {
         var stack = new StackPanel { Name = "DiffHunks" };
+        // A layout switch keeps each hunk's host, so the review's scroll anchor stays on the same hunk.
+        var kept = reusable is { } old && old.Count == hunks.Count ? old : null;
+        reusable = null;
         Hunk? previous = null;
         for (var index = 0; index < hunks.Count; index++)
         {
@@ -47,10 +50,15 @@ internal sealed partial class DiffView
             var before = previous;
             var lead = index == 0 && !sideBySide ? preamble : [];
             var rows = lead.Count + (Gap(before, hunk) > 0 ? 1 : 0) + (sideBySide ? 0 : 1) + hunk.Lines.Count;
-            var host = new Border { Name = "DiffHunk", Tag = index };
+            var host = kept is null ? new Border { Name = "DiffHunk", Tag = index } : kept[index];
             var slot = new HunkSlot(host, () => sideBySide ? SplitBody([hunk], before) : InlineBody(lead, [hunk], before), rows);
+            host.Child = null; host.MinHeight = 0;
             host.Height = slot.Estimate;
-            host.SizeChanged += (_, args) => { if (slot.Realized && args.NewSize.Height > 0) slot.Measured = args.NewSize.Height; };
+            if (kept is null)
+                host.SizeChanged += (_, args) =>
+                {
+                    if (host.Tag is int at && at < slots.Count && slots[at] is { Realized: true } live && args.NewSize.Height > 0) live.Measured = args.NewSize.Height;
+                };
             slots.Add(slot);
             stack.Children.Add(host);
             previous = hunk;
