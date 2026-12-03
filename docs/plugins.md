@@ -1,6 +1,6 @@
 # Plugins
 
-Plugins add tools to the workbench and connect terminal agents to the workspace. Turn them on or off in Settings ›
+Plugins add tools to the workbench and connect terminal agents to your project. Turn them on or off in Settings ›
 Plugins without restarting the app, where they are grouped by the categories below.
 
 ## Builtin plugins
@@ -12,8 +12,8 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | Claude Code | Off | Runs Claude Code in the terminal with an IDE bridge, live status and a pane for its context, settings, capabilities and account. |
 | Codex | Off | Runs OpenAI Codex in the terminal with live status and tereditor's MCP tools. |
 | omp | Off | Very early support. Runs [omp](https://omp.sh) in the terminal with tereditor's MCP tools and shows its context files. |
-| Processes | On | Shows language servers, agents and the agents they spawned as a tree with CPU and memory, and stops the processes agents report as theirs when their terminal closes or tereditor quits. |
-| Code Intelligence | On | The language features: Settings > Code Intelligence, the Language tool window, and hover, go to definition, usages and diagnostics in the editor. The language server plugins and Air Context require it, so switching it off turns them off too, and switching it on again brings back the ones that were on. Agents and headless tereditor keep their language tools. |
+| Processes | On | Shows language servers, agents and the programs they started as a tree with CPU and memory, and stops the long-running programs agents start when their terminal closes or tereditor quits. |
+| Code Intelligence | On | The language features: Settings > Code Intelligence, the Language tool window, and hover, go to definition, usages and diagnostics in the editor. The language server plugins and Air Context need it, so switching it off turns them off too, and switching it on again brings back the ones that were on. Agents and headless tereditor keep their language tools. |
 | Air Context | Off | Semantic code search through [JetBrains Air Context](https://www.jetbrains.com/air/context/). Indexing is cloud processing that you enable per project. |
 | Air Gateway | Off | Adds JetBrains (Air Gateway) to Model providers. A Claude Code, Codex or Pi that chooses it as its Model source starts through [JetBrains Air Gateway](https://www.jetbrains.com/air/gateway/) with the Central CLI. |
 
@@ -33,7 +33,7 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | Plugin | Default | What it does |
 | --- | --- | --- |
 | Visualize | On | Gives the terminal agent a live drawing surface for Mermaid diagrams and option comparisons. |
-| Specs | Off | Reads the project's spec graph, shows it in a Specs panel and gives agents tools to maintain it. |
+| Specs | Off | Shows the project's specs in a Specs panel and gives agents tools to keep them up to date. |
 | Blueprint | Off | Authors interactive Blueprint specs and reacts to their edits. |
 | EPUB Reader | Off | Opens `.epub` books with a table of contents, scrolling and paginated modes, and search. |
 
@@ -70,14 +70,14 @@ Each language has its own plugin, enabled by default, and terminal agents reach 
 | Shell | Bash LS |
 | Swift | SourceKit-LS |
 
-Managed servers are downloaded at runtime and pinned, and the IntelliJ server asks you to accept its terms. It is licensed by JetBrains: every build has a free 30-day trial, then it needs an IntelliJ IDEA Ultimate subscription. Dart and
-Swift run the SDK's own executable when it is allowed for that server.
+tereditor downloads most language servers when you first need them. The IntelliJ server asks you to accept its terms. It is licensed by JetBrains: every build has a free 30-day trial, then it needs an IntelliJ IDEA Ultimate subscription. Dart and
+Swift use the SDK you installed.
 
 ## Notes
 
 - The agent plugins integrate external command-line tools, which must be installed on the machine running the
   workspace.
-- Agent sessions run in terminals; the Claude Code plugin can also present a session as a chat tab.
+- Agent sessions run in terminals; the Claude Code plugin can also show a session as a chat tab.
 - Switching a plugin off also switches off the plugins that require it. Switching it on again brings back exactly those that were on before. One you had turned off stays off, and one you switch yourself meanwhile keeps your choice.
 - PDFs preview with built-in support and need no plugin.
 
@@ -85,18 +85,11 @@ Swift run the SDK's own executable when it is allowed for that server.
 
 ## Keyboard shortcuts from plugins
 
-A plugin can add actions to Settings › Keymap: each has an id within the plugin, a title, a
-group name of the plugin's choosing, optional default shortcuts for macOS and for other platforms, and the command to run. They
-appear under Plugins in the keymap page, can be bound like any action and are checked for conflicts against all others. Your
-bindings are stored in the keymap preset and survive turning the plugin off: its actions leave the live keymap while it is off
-and return, with your bindings, when it is on again. A custom preset that never mentions an action uses the plugin's default.
-Builtin examples: Open Processes (Ctrl/Cmd+Alt+Shift+P), the Claude Code and Codex configuration panes, and the GitHub and Air
+A plugin's actions appear under Plugins in Settings › Keymap. You can bind them like any other action. Your shortcuts
+stay when you turn the plugin off, and they work again when you turn it on.
+Examples: Open Processes (Ctrl/Cmd+Alt+Shift+P), the Claude Code and Codex configuration panes, and the GitHub and Air
 Gateway settings pages.
 
 ## External plugins
 
-- tereditor finds plugins under `<stateDir>/plugins/<id>/` and in any extra plugin paths you add.
-- It lists them in Settings › Plugins, but it does not run them yet. Turning one on shows "External plugins are not supported in this version."
-- External plugins will run once they can run apart from tereditor's own processes.
-
-The [Plugin API contract](../src/Tereditor.Plugins.Api/SPEC.md) documents the extension points and installation format.
+External plugins are not supported yet. tereditor lists the ones it finds in Settings › Plugins, but it cannot turn them on.

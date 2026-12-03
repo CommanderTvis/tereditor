@@ -13,25 +13,25 @@
 - Keep each task in its own Git worktree. Create, switch, rename and remove workspaces from Project Home.
 - Start work offers a new worktree on its own branch from a base you pick, or the project folder itself.
 - Claude Code and Codex can create and remove their own worktrees too. See [Agents](agents.md).
-- Settings › Projects can list a workspace an agent created under the terminal or chat that created it (off by default). The choice belongs to the host, so every window and client, a phone included, shows the same.
+- Settings › Projects can list a workspace an agent created under the terminal or chat that created it (off by default). Every window and client shows the same choice.
 - New worktrees start with your mise, direnv and Python environments applied. Chips under each terminal show what was
   applied. The gear at the end of the chips chooses which chips show, in every terminal.
 
 ## Layout
 
 - Arrange tabs and split panes to suit the task.
-- Open another window with ⌘⇧N. Each window keeps its own layout, while projects and settings stay in sync.
+- Open another window with ⌘⇧N. Each window keeps its own layout, while projects and settings stay the same in all of them.
 - Choose a bundled theme, including high contrast, or follow the system with your preferred light and dark pair.
 - File-type icons are built in. Turn them on or off in Settings › Appearance. Agent icons are plain by default; the Agent icons choice there shows Claude Code, Pi, omp and ACP in their brand colors, and ACP agents from the registry in the colors of their own icons. Other agents stay plain.
 - Settings › Editor sets how code reads and indents in every window: the font (any monospace font on this device or a
   typed family name; the bundled font stands in where a font is missing), the line height (1.0–2.0 times
   the font's own), Indent with (spaces or tabs) and Indent size. Detect from file, on by default, follows a file's own
-  clear indentation, and a `.editorconfig` `indent_style`, `indent_size` or `tab_width` wins over both. Diffs use the
+  clear indentation, and a `.editorconfig` file wins over both. Diffs use the
   same font and line height; terminals keep their own font.
 
 ## Keymap
 
-- Settings › Keymap picks the keymap preset: the built-in IntelliJ one (macOS or Windows/Linux flavour, whichever matches your system) or a custom one. The choice applies at once to every window.
+- Settings › Keymap picks the keymap preset: the built-in IntelliJ one (the macOS or the Windows/Linux version, whichever matches your system) or a custom one. The choice applies at once to every window.
 - New preset duplicates the selected preset under a name you type; Rename, Duplicate and Delete work on custom presets. Deleting the active one returns to IntelliJ. IntelliJ itself is read-only: the first edit offers to make a custom copy.
 - Select an action and press Edit (or double-click it), then press the new shortcut. Escape cancels; Backspace or Delete clears it. Each action holds up to two shortcuts. A shortcut another action uses is reported by name and can be reassigned; keys terminals need (for example Ctrl+C) are refused. Reset to preset puts a row back to the preset the copy was made from.
 - Actions are grouped by area (General, Navigation, View, Tabs and windows, Language), and each plugin's actions form a group of their own under Plugins. Click a group to collapse it; search looks across every group and opens the ones with a match. The page shows how many shortcuts are used twice, and Reset group puts a whole group back to its preset in a custom preset.
@@ -44,8 +44,8 @@
 - Edit text files with TextMate syntax highlighting and save with ⌘S.
 - Read Markdown with tables, images, callouts and Mermaid diagrams, or edit its source.
 - Read PDFs alongside your code, with selectable text, zoom and refresh when the file changes.
-- Save or explicitly discard edits before closing a modified tab or window.
-- A failed save keeps the buffer, and files changed on disk are never overwritten silently.
+- Save or discard edits before closing a modified tab or window.
+- A failed save keeps your text, and tereditor never overwrites a file that changed on disk without telling you.
 
 ## Git
 
@@ -59,7 +59,7 @@
 - Each new workspace opens a terminal in the bottom panel. Add more from a pane's + menu.
 - ⌘⇧J shows and hides the bottom panel, even from inside a terminal.
 - Option acts as Alt on U.S. layouts, as in Ghostty, so Option+Backspace deletes a word.
-- ⌘V pastes images as quoted file paths, saving PNG files under `~/.tereditor/clipboard`.
+- ⌘V pastes an image as a quoted file path. The PNG file is saved under `~/.tereditor/clipboard`.
 - Quitting the app ends local shells.
 - Change the terminal renderer in Settings without restarting your shells. If Metal rendering fails, the app
   switches to Skia and keeps the shell running.

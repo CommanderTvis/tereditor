@@ -2,15 +2,13 @@
 
 ## How it draws
 
-- The workbench renders through Skia on the GPU, including a custom Scintilla surface for the editor.
-- On macOS, Ghostty's Metal terminal textures are composed directly into that view, without copying frames back to the
-  CPU. Skia is the fallback.
-- Mermaid diagrams use Merman, a native Rust renderer, and display as vector SVGs without a JavaScript engine.
+- The workbench draws on the GPU.
+- On macOS, terminals use Ghostty's Metal renderer. Skia is the fallback.
+- Mermaid diagrams display as sharp vector images.
 
 ## Comparison with Ghostty
 
-Single runs on the same MacBook Pro (October 11, 2026), with a 48 × 93 grid and `term-bench` 0.10.15-alpha, using
-`--duration 15 --fps 120`.
+Single runs on the same MacBook Pro (October 11, 2026), with a 48 × 93 grid, for 15 seconds at 120 frames per second.
 
 | Metric | tereditor Metal texture | Ghostty |
 | --- | ---: | ---: |
@@ -22,7 +20,7 @@ What it shows:
 
 - Both looked smooth, with similar paced output rates.
 - Ghostty had shorter draw calls.
-- The benchmark measures generation and output, including PTY backpressure. It does not measure GPU time or frames
-  actually displayed.
+- The benchmark measures how fast output is made and written. It does not measure GPU time or frames
+  actually shown.
 
-Renderer benchmark sources and reproduction commands are in [`benchmarks/ghostty`](../benchmarks/ghostty/README.md).
+The benchmark sources and commands are in [`benchmarks/ghostty`](../benchmarks/ghostty/README.md).

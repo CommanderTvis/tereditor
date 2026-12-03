@@ -108,12 +108,7 @@ Every night also gets a dated release, such as [nightly-2026-11-15](https://gith
 - On Linux, download the AppImage for x64 or ARM64 (Ubuntu 22.04 or newer, glibc 2.35+).
 - On Android, install the APK, a client for a tereditor host on another machine ([Remote hosts and clients](docs/android.md)). It even works in Android's desktop mode, with the same layout as the macOS app.
 
-To build from source and run it, use one of these (or `mise run …` if you have mise):
-
-```sh
-scripts/mise run dev     # a quick Release build
-scripts/mise run native  # a NativeAOT build tuned to this machine; long build
-```
+To build from source, see [Building](docs/develop/building.md).
 
 ## More
 

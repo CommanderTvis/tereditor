@@ -13,8 +13,7 @@ settings, plugins and shells stay on the host.
 
 - A wide window gets the desktop layout: the project rail, the center and the side tools, with Settings in the top bar.
   That is a tablet in either orientation, an unfolded foldable, or the app's window on a monitor in Android's desktop
-  mode (with a mouse and keyboard, as on the desktop). Wide means at least 600 × 480 dp, or 600 × 360 dp on a tablet
-  or an external monitor, so a 1280×720 px desktop-mode window counts.
+  mode (with a mouse and keyboard, as on the desktop). A window at least 600 dp wide counts as wide.
 - A phone, in either orientation, and any window narrower than 600 dp put Projects, the current tab, Tools and
   Settings on separate pages, reached from a bottom bar.
 - The layout follows the window as it is resized, turned, unfolded or moved to another display, and opens again on
@@ -26,7 +25,7 @@ settings, plugins and shells stay on the host.
 - Android 7.0 or later, on arm64 or x86-64.
 - A running host, either the desktop app with its listener on or the standalone `tereditor-host`. See
   [Remote hosts and clients](remote.md).
-- A network the phone shares with the host. The connection uses cleartext WebSockets, so use an encrypted network such
+- A network the phone shares with the host. The connection is not encrypted by itself, so use an encrypted network such
   as Tailscale.
 
 ## Connect
@@ -49,10 +48,4 @@ The app remembers the host and connects by itself on the next launch. Settings �
 
 ## Build from source
 
-Building needs macOS or Linux. The tasks install the .NET `android` workload, the pinned Android SDK, NDK and JDK into
-mise's shared data directory.
-
-```sh
-scripts/mise run android run   # build, install on the connected device or emulator, and start
-scripts/mise run android apk   # Release package at artifacts/android/tereditor.apk
-```
+The build commands are in [scripts/README.md](../scripts/README.md).

@@ -12,9 +12,8 @@ The [nightly release](https://github.com/CommanderTvis/tereditor/releases/tag/ni
 
 Extract the ZIP for your machine and run `client/tereditor.exe`. It works on local projects with a built-in host.
 
-Shells use `pwsh.exe` when it is on `PATH`, otherwise Windows PowerShell. An executable named by `SHELL` overrides that
-choice. Shells start in the workspace and load your usual profile. Closing a terminal tab ends its shell and child
-processes, and quitting the app ends all of its shells.
+Shells use PowerShell 7 when it is installed, otherwise Windows PowerShell. Set `SHELL` to a program to use that instead. Shells start in the workspace and load your usual profile. Closing a terminal tab ends its shell and its
+programs, and quitting the app ends all of its shells.
 
 App state lives in `%USERPROFILE%\.tereditor`.
 
@@ -49,8 +48,7 @@ Remove `TEREDITOR_REMOTE` to work locally again. Project paths name folders on t
 
 ## Limits on Windows
 
-- Terminals draw with Skia.
-- A terminal counts as busy while any background child process runs. Shell builtins do not count.
+- A terminal counts as busy while a background program runs. Shell builtins do not count.
 - Terminal links work for absolute paths only, not relative ones.
 
 ## Build from source

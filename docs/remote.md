@@ -10,7 +10,7 @@ Your files, Git operations and shells run on the host machine. A client gives yo
 | [Android](android.md) | Android 7.0 or later | Connects to a host on another machine. |
 | Browser | WebAssembly | Connects to a host too. |
 
-iOS clients are not yet supported. Windows and Linux use Skia terminals. See [Windows](windows.md) and
+iOS is not supported yet. See [Windows](windows.md) and
 [Linux](linux.md) for setup and platform limits.
 
 ## Hosting
@@ -23,7 +23,7 @@ There are two ways to run a host.
   Host page says so.
 - As a standalone host, run `tereditor-host` without a desktop window.
 
-The host keeps its shared state in `TEREDITOR_STATE_DIR` (default `~/.tereditor/host`) and its terminal sessions until it
+The host keeps its settings in `~/.tereditor/host` (or the folder in `TEREDITOR_STATE_DIR`) and its terminals until it
 stops.
 
 ### Try the standalone host
@@ -39,16 +39,16 @@ TEREDITOR_REMOTE=http://127.0.0.1:54123 TEREDITOR_TOKEN=your-token artifacts/ter
 
 The browser client has a "Start a host on this computer" button. On Windows it shows a PowerShell script that downloads the nightly Windows build, checks it against `SHA256SUMS`, and runs the host. The host prints its address and a pairing code. Enter both in the page and leave the token blank. The code works once and expires in five minutes. No standing secret is copied.
 
-The browser must let the page reach your computer. Chrome, Edge and Brave ask for "Local network access". Click Allow. If you blocked it, use the icon left of the address bar, open Site settings, and allow it. On macOS and Linux the script downloads the desktop app from the nightly release, checks it, and runs it with `--host-only`, which starts the host without a window. There is no container command yet.
+The browser must let the page reach your computer. Chrome, Edge and Brave ask for "Local network access". Click Allow. If you blocked it, use the icon left of the address bar, open Site settings, and allow it. On macOS and Linux the script downloads the desktop app from the nightly release, checks it, and runs it with `--host-only`, which starts the host without a window.
 
-Every start command installs into one per-user folder and writes a `manifest.txt` there: `%LOCALAPPDATA%\tereditor-host\` on Windows, `~/.tereditor/host-install/` on macOS and Linux. It needs no administrator or root rights and changes nothing system-wide. Just under the start commands the page shows an "Uninstall the host started from this page" command for your system. It stops the host that the install started (only the recorded process), removes the folder and the paths the manifest lists, and prints what it removed. It refuses a folder without the manifest marker, and running it twice is fine. It keeps your own settings and projects in `~/.tereditor/host`. Paired browser grants and pairing codes live only in the host's memory, so stopping the host ends them. To delete `~/.tereditor/host` too, change `purge=0` to `purge=1` (Windows: `$purge = $true`) on the second line before you run it.
+Every start command installs into one per-user folder and writes a `manifest.txt` there: `%LOCALAPPDATA%\tereditor-host\` on Windows, `~/.tereditor/host-install/` on macOS and Linux. It needs no administrator or root rights and changes nothing system-wide. Just under the start commands the page shows an "Uninstall the host started from this page" command for your system. It stops the host that the install started (only the recorded process), removes the folder and the paths the manifest lists, and prints what it removed. It refuses a folder without the manifest marker, and running it twice is fine. It keeps your own settings and projects in `~/.tereditor/host`. Stopping the host ends all browser pairings. To delete `~/.tereditor/host` too, change `purge=0` to `purge=1` (Windows: `$purge = $true`) on the second line before you run it.
 
 ### Use another machine
 
 1. Set the host's `TEREDITOR_BIND` to its Tailscale IP.
 2. Use that address in `TEREDITOR_REMOTE` on the client.
 
-Remote connections use cleartext WebSockets and require an encrypted network such as Tailscale. To skip addresses and
+Remote connections are not encrypted by themselves, so use an encrypted network such as Tailscale. To skip addresses and
 tokens entirely, see [Pair over Tailscale](tailscale.md).
 
 ## See also

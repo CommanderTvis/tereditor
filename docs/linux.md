@@ -1,16 +1,14 @@
 # Linux desktop
 
 The [nightly release](https://github.com/CommanderTvis/tereditor/releases/tag/nightly) has an AppImage for x64
-(`tereditor-nightly-linux-x64.AppImage`) and for arm64 (`tereditor-nightly-linux-arm64.AppImage`). Both carry an
-embedded GPG signature.
+(`tereditor-nightly-linux-x64.AppImage`) and for arm64 (`tereditor-nightly-linux-arm64.AppImage`). Both are signed.
 
 ## What you need
 
 - x86-64 or arm64 Linux with glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
 - An X11 or XWayland session.
 - Git 2.36 or newer on `PATH`. With older Git, such as Ubuntu 22.04's 2.34, Changes shows a Git error.
-- The X11 client libraries (`libX11`, `libXcursor`, `libXrandr`, `libXi`), `fontconfig` and OpenGL, which any desktop
-  install has. .NET is bundled.
+- The usual desktop libraries (X11, fontconfig and OpenGL), which any desktop install has. Nothing else to install.
 
 ## Run it
 
@@ -40,12 +38,10 @@ keep the system title bar (or `=client` to force the integrated header). The var
 ## What differs from macOS
 
 - Ctrl replaces Command in the editor and shortcuts.
-- Terminals draw with Skia.
 - Away notifications use `notify-send` when it is installed. Clicking one does not bring the app back.
 - Show in file manager opens your file manager on the entry, and is hidden when you are connected to a remote host.
   Move to Trash moves files to the trash.
-- New workspaces copy configured ignored paths with reflinks where the file system supports them (btrfs, XFS), and with
-  a plain copy elsewhere.
+- New workspaces copy the ignored paths you configured. Copies are fast on file systems such as btrfs and XFS.
 
 ## Build from source
 

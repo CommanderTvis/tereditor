@@ -1,6 +1,6 @@
 # Agents
 
-Claude Code, Codex and omp run in workspace terminals. tereditor adds a pane for each agent, tools they can call, and
+Claude Code, Codex and omp run in workspace terminals. tereditor adds a pane for each agent, tools they can use, and
 the environment their shells start with. [Plugins](plugins.md) lists the plugins behind this.
 
 ## Panes
@@ -11,7 +11,7 @@ Claude Code and Codex get their own side panes. For Claude Code the pane has fou
   skills, with the token cost of each item.
 - Settings edits user, project or local settings with suggested values. Every change is shown as a diff to review before
   anything is written.
-- Capabilities lists what is configured, and the CLI plugin and marketplace commands show the exact command first.
+- Capabilities lists what is configured. Plugin and marketplace commands show the exact command first.
 - Account shows your usage windows and the CLI version. When Air Gateway launches Claude Code, it shows that
   source's account instead.
 
@@ -20,26 +20,25 @@ Claude Code and Codex get their own side panes. For Claude Code the pane has fou
 
 <img src="screenshots/claude-code-settings.png" alt="Editing permissions.defaultMode in the Claude Code pane, with the allowed values as choices and a Review the change button" width="520">
 
-The Codex pane shows its instructions and settings, shares editor context through `/ide`, and follows its hook status.
+The Codex pane shows its instructions and settings, shares editor context through `/ide`, and shows its status.
 
 ## Worktrees
 
 You can create a worktree yourself. Start work offers a new worktree on its own branch from a base you pick, or the
 project folder itself. Agents can create them too.
 
-- Agents work in the workspace you prepared. When a task needs isolation or parallel work, they create another one with
-  the `workspace_create` MCP tool, giving it a description that becomes its label in Projects. They use the tool and not
-  `git worktree add`, so the workspace is placed and described in tereditor.
-- The tool returns the new path and does not move the agent's terminal. `set_title` titles the terminal's tab, and for
-  an unnamed generated workspace the first title also becomes its name and branch.
-- Agents report long-running background processes they start (dev servers, watchers) with `owned_process_report` and
-  withdraw them with `owned_process_release`. tereditor stops reported processes when their terminal closes or it quits,
-  and quitting tells you how many it will stop. Nothing else is stopped. If a build or server in a terminal dies with exit code 143 or 137, `processes_status` shows whether the memory guard ended it (its limits, each terminal's memory and its recent events). The Processes plugin provides this, a
-  Processes pane (process tree with CPU and memory) and the memory guard for terminals; disable it in Settings › Plugins to turn all of it off.
+- Agents work in the workspace you prepared. When a task needs isolation or parallel work, they create another one and
+  give it a description that becomes its label in Projects.
+- An agent's terminal stays where it is. The first title an agent sets also names an unnamed generated workspace and
+  its branch.
+- Agents tell tereditor about long-running programs they start, such as dev servers and watchers. tereditor stops those
+  programs when their terminal closes or it quits, and quitting tells you how many it will stop. Nothing else is
+  stopped. If a build or server in a terminal dies, the Processes pane shows whether the memory guard ended it. The
+  Processes plugin provides the pane and the guard; turn it off in Settings › Plugins to turn all of it off.
 - Given several unrelated tasks, an agent can use a separate workspace and subagent for each.
-- When the work is preserved, agents remove the workspaces they created with `workspace_delete`. It refuses a dirty or
-  locked checkout, and it never removes the Default workspace or another workspace. The branch is kept.
-- Language servers can start in the background for a new workspace, and the result lists their state.
+- When the work is preserved, agents remove the workspaces they created. They never remove a workspace with unsaved
+  changes, the Default workspace or someone else's workspace. The branch is kept.
+- Language servers can start in the background for a new workspace.
 
 <img src="screenshots/start-work.png" alt="The Start work dialog with New worktree selected, a project picker, a base branch of origin/main, a workspace name, the Claude Code command and a box for what to work on" width="520">
 
@@ -53,10 +52,10 @@ with CPU and memory for each row. Select a row and choose Stop selected, or choo
 show by default; turn on All projects to see every project's.
 
 The memory guard protects your machine from runaway programs in terminals. macOS has no out-of-memory killer, and a
-compiler or test run can take the whole machine down. The guard checks each terminal's processes every few seconds.
+compiler or test run can take the whole machine down. The guard watches each terminal's programs.
 From 80% of the terminal's memory limit it warns. Over the limit it asks the biggest program to stop, and ends it if it
 does not. Compilers and other build tools (dotnet, csc, cargo, gradle and more) are only warned about unless they run
-away, and you can add programs to Protected processes. It acts on system memory pressure only when the system is nearly out of memory. It never ends the shell, and it ends an agent only when the agent alone is over the limit. Every step shows
+away, and you can add programs to Protected processes. It acts on the whole system only when memory is nearly gone. It never ends the shell, and it ends an agent only when the agent alone is over the limit. Every step shows
 in a banner above the terminal and in the Processes pane, so you can tell the guard stopped a program and not a crash.
 Turn the guard off, or change its limits, in Settings › Processes. Turning off the Processes plugin in Settings › Plugins turns the guard off too.
 
@@ -66,12 +65,12 @@ A new worktree starts without what the main checkout had set up. The environment
 terminals and the agents inside them are ready.
 
 - mise applies the tool versions and variables from your mise configuration.
-- direnv applies the `.envrc` environment. In a new worktree it runs `direnv allow` itself, but only when the `.envrc` is
-  identical to the Default workspace's and already allowed there.
+- direnv applies the `.envrc` environment. In a new worktree it allows the file itself, but only when the `.envrc` is
+  the same as the Default workspace's and already allowed there.
 - Python applies pyenv versions, an in-project `.venv`, `venv` or `env`, a conda prefix, and poetry or pipenv
   environments kept elsewhere.
 - JavaScript puts the workspace's `node_modules/.bin` on PATH.
-- The JVM plugin points `JAVA_HOME` at the JDK that `.sdkmanrc` or `.java-version` chooses.
+- JVM points `JAVA_HOME` at the JDK that `.sdkmanrc` or `.java-version` chooses.
 
 Chips under each terminal show which environments applied, in the order they ran, such as `mise`, `direnv`, `venv`,
 `node_modules` or `JDK 21`. A chip's tooltip lists the variables it set. A configuration that cannot apply shows up as a
@@ -79,12 +78,12 @@ chip too, for example `mise missing` or `direnv blocked`.
 
 ## Code intelligence
 
-Agents reach the language servers through MCP tools.
+Agents can use the same language servers you do.
 
-- `lsp_navigate` finds definitions, references, implementations, symbols and call hierarchies (callers and callees), and can send one read-only LSP query.
-- `lsp_diagnostics` reports errors for the files an agent edited, by path or glob, or for the whole workspace, and can hide everything below a severity.
-- `lsp_code_actions` lists and applies quick fixes and refactorings, `lsp_rename` renames a symbol everywhere (or moves a file or directory and fixes its imports) and `lsp_format` formats a file. All three preview before they write and only change files inside the workspace.
-- `lsp_status` shows the servers and starts them, and dumps the capabilities a server declared.
+- They find definitions, references, implementations, symbols and callers.
+- They read errors for the files they edited, or for the whole workspace.
+- They apply quick fixes and refactorings, rename a symbol everywhere, move a file and fix its imports, and format files. Each change is previewed first and only touches files inside the workspace.
+- They can see which servers run and start them.
 - Java and Kotlin use IntelliJ's analysis, and other languages use their own servers. See [Plugins](plugins.md).
 
 Optional semantic search runs through [JetBrains Air Context](https://www.jetbrains.com/air/context/).
@@ -103,9 +102,9 @@ discussion develops.
 
 [omp](https://omp.sh) has very early support.
 
-- It launches in a workspace terminal with tereditor's MCP tools, and a pane lists its context files with token
+- It starts in a workspace terminal with tereditor's tools, and a pane lists its context files with token
   estimates.
-- With MCP on, omp launches use a `tereditor` omp profile with its own sign-in, settings and sessions, apart from your
+- With tereditor's tools on, omp starts with a separate `tereditor` profile that has its own sign-in, settings and sessions, apart from your
   default profile.
 - Settings › omp can import your existing sign-in.
 
@@ -143,7 +142,7 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
 
 [Pi](https://github.com/earendil-works/pi) has early support. It opens as a chat tab by default.
 
-- Start Pi from the agent launcher; the chat runs `pi --mode rpc` from your system installation, in the workspace directory.
+- Start Pi from the agent launcher. the chat runs your installed Pi in the workspace folder.
 - To use Pi's own interface instead, choose Terminal under Presentation in Settings › Pi. Every start then opens a terminal tab with
   the same Pi, model source and tereditor tools. Tabs that are already open stay as they are. Where Pi runs inside the browser tab,
   there is no terminal for it, so Pi always opens as a chat there.
@@ -151,18 +150,17 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
   Earlier Pi sessions of the directory are listed and can be resumed.
 - The Pi pane (side tool) lists what a Pi session here loads: instruction files, extensions, skills, prompt templates and MCP servers, each marked USER or PROJECT. It shows the project trust state, the open chat's commands, model and thinking level, and installs or removes packages with `pi install` and `pi remove`. Change trust with `/trust` in Pi; the pane does not change it.
 - Pi asks no permission for its tools, so there is nothing to approve. Rewind, fork and extension dialogs are not available yet.
-- It needs a process on the host, so it is not available in a browser tab.
+- It is not available in a browser tab.
 
 ## Model providers
 
 Settings › Plugins › Model providers is the one place for provider keys. Add a key for a listed provider, or add one that is not listed.
-Then choose it as the model source on an agent's settings page. Pi, omp, Codex and Claude Code start with that provider: tereditor writes Pi's and omp's models
-files and Claude Code's settings file, and they ask a small helper for the key, and Codex runs the same helper itself, so a key is never on a command line. Keys are never shown again after they are saved,
+Then choose it as the model source on an agent's settings page. Pi, omp, Codex and Claude Code start with that provider, and the key is never on a command line. Keys are never shown again after they are saved,
 and a Claude subscription sign-in is not offered: Anthropic takes an API key from the Claude Console.
-Claude Code is offered only providers that have an Anthropic-compatible endpoint, and starts with an extra `--settings` file that points at it. Your own arguments and variables in the Claude Code command keep working. If the command has its own `--settings`, the launch stops with a message: remove it or clear the source.
+Claude Code is offered only providers that work with Anthropic's API format. Your own arguments and variables in the Claude Code command keep working. If the command has its own `--settings` option, the launch stops with a message: remove it or clear the source.
 
 The OpenAI plugin adds an OpenAI row there: paste an API key, or press Sign in to run `codex login` in a terminal. Choose a
-Model source on the Codex page to start Codex through a provider; Codex reads the key itself and it never appears in the launch line.
+Model source on the Codex page to start Codex through a provider; The key never appears in the launch command.
 
 The Amazon Bedrock and Google Vertex AI plugins add their rows to the provider list there. Fill in the region (and the project for Vertex), then choose the platform as the
 Model source on the Claude Code page. Claude Code then runs on that platform with your own credentials (an AWS profile, or `gcloud auth application-default login`).
@@ -176,4 +174,4 @@ their own accounts.
 - Turn on the Air Gateway plugin, then choose JetBrains (Air Gateway) as the Model source on the page of each agent
   that should use it. Other agents are not offered it. It applies to terminals and chats you start afterwards.
 - The JetBrains (Air Gateway) provider in Settings › Plugins › Model providers shows Central's sign-in, credits and access sources.
-- tereditor starts each agent through your own `central` CLI and edits none of the agents' configuration.
+- tereditor starts each agent through your own Central CLI and does not change the agents' own configuration.

@@ -9,7 +9,7 @@ Pair a client with a host on the same tailnet without copying IP addresses, port
 - On a desktop client, the machine connected to Tailscale.
 - On Android and in the browser, nothing else. These clients run their own embedded Tailscale node, so there is no
   Tailscale app or system VPN. The first connection opens a browser to sign in.
-- A tailnet policy that allows bootstrap and the host's WebSocket RPC listener.
+- A tailnet policy that lets your devices reach the host.
 
 ## Pair
 
