@@ -23,6 +23,9 @@ public sealed partial class WorkbenchWindow
     private bool changeTree;
     private readonly List<(Border Frame, GitChange Change)> changeFrames = [];
 
+    // The Git-only toolbar (scope, comparison, List | Tree) is shown while Git loads, fails or has a repository; a plain folder shows none of it.
+    private bool ChangesGitControlsShown => gitLoading || gitError is not null || git.IsRepository;
+
     private Control ChangesPanel()
     {
         changesProjection = CurrentGitProjection();
@@ -98,11 +101,14 @@ public sealed partial class WorkbenchWindow
             Children = { ChangesViewToggle("List", false), ChangesViewToggle("Tree", true) }
         });
         if (git.IsRepository) toolbar.Children.Add(ComparisonPicker("ChangesBranch", "vs "));
-        Ui.Place(panel, Ui.Frame(toolbar));
+        // A folder that is not a repository has no scope, comparison or commits to pick, so its toolbar is not shown.
+        var toolbarFrame = Ui.Frame(toolbar);
+        toolbarFrame.IsVisible = ChangesGitControlsShown;
+        Ui.Place(panel, toolbarFrame);
         var changes = ScopedChanges();
         if (gitLoading || gitError is not null)
         {
-            var message = Ui.Text(gitError ?? "Loading Git…", Ui.Hint, 12);
+            var message = Ui.Note(gitError ?? "Loading Git…", Ui.Hint, 12);
             message.Name = gitError is null ? "ChangesLoading" : "ChangesError";
             var notice = new StackPanel { Spacing = 4, Margin = new Thickness(12, 4), Children = { message } };
             if (gitError is not null)
@@ -120,7 +126,9 @@ public sealed partial class WorkbenchWindow
         }
         if (!git.IsRepository)
         {
-            Ui.Place(panel, Ui.Text("This project is not a git repository.", Ui.Hint, 12), 1); return panel;
+            var message = Ui.Note("This folder is not a Git repository.", Ui.Hint, 12);
+            message.Name = "ChangesNotRepository";
+            Ui.Place(panel, new StackPanel { Margin = new Thickness(12, 4), Children = { message } }, 1); return panel;
         }
         if (changeTree)
         {

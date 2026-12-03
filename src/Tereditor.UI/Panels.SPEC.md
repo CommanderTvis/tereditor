@@ -397,6 +397,7 @@ The pane, toolbar and scroller survive refreshes and same-project workspace swit
 leave controls untouched; changed results reconcile unchanged file rows and tree folders, preserving
 scroll position and expansion. A loaded snapshot stays visible while its replacement is loading.
 
+- In a folder that is not a Git repository (Files › Changed, and the Changes review tab), the message reads “This folder is not a Git repository.” in the pane's 12 px inset on both sides, wrapping in a narrow pane, top-aligned like the other notes (`Ui.Note`). The Changed toolbar (scope, List | Tree, comparison) is not shown there, since none of it can act; it stays while Git loads or after a Git failure. `plain-folder-panes` checks the inset, the wrap and the hidden controls.
 - A 32px toolbar says what is being diffed: the scope pill (All changes, Uncommitted, Staged, Branch,
   or one commit from the branch), the comparison-branch pill (`vs <branch>`, with Refresh git), and the
   List | Tree toggle at the right. When the three do not fit at their natural widths, the comparison pill

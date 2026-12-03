@@ -206,7 +206,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             }
             Counts(Units.Count(files.Count, "file"), $"+{files.Values.Sum(file => file.Added)}", $"−{files.Values.Sum(file => file.Removed)}");
             UpdateOutlineItems();
-            if (!snapshot.IsRepository) { ClearSections(); ShowNotice("This project is not a git repository."); return; }
+            if (!snapshot.IsRepository) { ClearSections(); ShowNotice("This folder is not a Git repository."); return; }
             if (files.Count == 0) { ClearSections(); ShowNotice("No changes in this scope."); UpdateProgress(); return; }
             if (state.ActivePath is null || !files.ContainsKey(state.ActivePath)) state.ActivePath = files.Keys.First();
             if (!oldPaths.SequenceEqual(files.Keys) || sections.Count == 0) Build();
@@ -251,7 +251,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     {
         body.Children.Clear();
         var notice = new StackPanel { Margin = new Thickness(12), Spacing = 8 };
-        notice.Children.Add(Ui.Text(text, Ui.Hint));
+        notice.Children.Add(Ui.Note(text, Ui.Hint));
         if (retry is not null) notice.Children.Add(Ui.Button(label, retry));
         body.Children.Add(notice);
     }

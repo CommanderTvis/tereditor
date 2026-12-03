@@ -31,6 +31,7 @@ public sealed partial class WorkbenchWindow
         if (toolContent.GetValueOrDefault("changes") is not Grid panel) return;
         var nextProjection = CurrentGitProjection();
         panel.IsHitTestVisible = WorkspaceMounted && !gitLoading;
+        panel.Children[0].IsVisible = ChangesGitControlsShown;
         if (gitLoading && changesProjection is { Loading: false, Error: null }) return;
         if (changesProjection?.Matches(nextProjection) == true) return;
         var next = (Grid)ChangesPanel();
