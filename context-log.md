@@ -628,3 +628,11 @@ The plugin's Bash code-intelligence hook (PreToolUse) now has one handler per to
 - Full suite, three lanes: one failure, `ChangesBranchSwitchChecks` (a 30 s wait under load, line 78). It passes alone and
   three times concurrently; its cause is not found. Not changed by this task (the change is a plain-folder toolbar only).
 - Not checked: macOS and Windows rendering.
+
+## 2026-12-02 — Blueprint: a large idea fits, scrolls and reaches the agent as a file
+
+An idea over 1,500 characters is written exactly as typed to `BLUEPRINT-IDEA.md` (never over another file: `-2`, `-3`) by the host and the agent
+gets a short prompt naming it; the limit is 200,000 characters with a plain message in the dialog and the host. The start field scrolls past
+240 px; the pane header's idea (it grew with the text and pushed the pane off the window) is a plain-text scroll box of at most 160 px.
+`BlueprintLargeIdeaChecks` (in `--blueprint`) covers it with PNGs; build, format, `--blueprint`, full suite and browser build were run (see the job report).
+Not verified: real Claude Code or Codex reading the file; macOS rendering; a real window (headless layout timings only).
