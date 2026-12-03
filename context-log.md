@@ -693,3 +693,12 @@ Split diffs (diff tabs, Markdown Source, the changes review) draw inline when ea
 columns and return at 72; the Split choice stays, dims and says why. Place kept: top file line, review hunk host. Checks run on
 Linux: build, format, `--diff-width`, `--review-presentation`, `--review-toolbar`, `--diff-virtualization`; full suite in 3 shards (one
 failure, a 900 px window in DiffVirtualizationChecks, widened and rerun alone). macOS and CI not verified.
+
+## 2026-12-03 — macOS app menu: the system gear on Settings…
+- Settings… now gets AppKit's own `gearshape` symbol image (template, sized by the menu) on the native item through the
+  Objective-C runtime (`MacAppMenu`), on macOS 26+ (16.0 counts too, an unverified assumption for older-SDK binaries); none before 26; 27 unverified. The
+  earlier attempts (drawn gear, then `SystemSymbol.Render` to PNG) went through `NativeMenuItem.Icon`, which Avalonia.Native
+  makes a non-template bitmap forced to menu font × 4/3 high: heavier and dark on the highlight. No Avalonia patch needed.
+- Checks: `--about`, `--case ci-coverage`, format, the merge lane in three shards (304 passed, 0 failed).
+- Not run here: `--mac-app-menu` (new, macOS CI job on macos-15, so it proves the 26 path on a synthetic native menu, not
+  the real exported menu bar, and nothing on a Tahoe runner). About, Hide and Quit get no image; what Tahoe shows there natively was not determined.
