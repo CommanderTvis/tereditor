@@ -330,6 +330,16 @@ internal static class MemorySoak
         Report("idle start");
         Idle(TimeSpan.FromSeconds(int.TryParse(Environment.GetEnvironmentVariable("TEREDITOR_SOAK_IDLE_SECONDS"), out var seconds) ? seconds : 60));
         Report("idle end");
+
+        // A plain terminal left in indeterminate progress (OSC 9;4;3), as a build tool can leave one: what keeps running for it.
+        var count = app.Terminals.Views.Count;
+        var spinning = app.Window.OpenPluginTerminalAsync(app.Root, new() { Command = Environment.GetEnvironmentVariable("TEREDITOR_SOAK_SPIN_COMMAND") ?? "printf '\\033]9;4;3\\007'; exec sleep 100000" });
+        Until(() => spinning.IsCompleted && app.Terminals.Views.Count > count);
+        Show(keptChat);
+        Settle(3000);
+        Idle(TimeSpan.FromSeconds(20), "with a terminal in indeterminate progress, ");
+        Settle((int)(Tereditor.UI.Terminal.TerminalProgressStrip.BounceFor.TotalMilliseconds - 20_000 + 2000));
+        Idle(TimeSpan.FromSeconds(20), "after its progress bar rests, ");
         Console.WriteLine("PASS memory soak");
     }
 
@@ -449,7 +459,7 @@ internal static class MemorySoak
         """.Replace("\r\n", "\n").Trim());
 
     // The idle minute: process CPU, thread pool work items and the dispatcher's running timers, by their tick targets.
-    private static void Idle(TimeSpan length)
+    private static void Idle(TimeSpan length, string label = "")
     {
         var process = Process.GetCurrentProcess();
         process.Refresh();
@@ -461,18 +471,11 @@ internal static class MemorySoak
         var threads = ThreadTicks();
         using var ticks = new AllocationTicks();
         var clock = Stopwatch.StartNew();
-        var jobs = 0L;
-        var busy = TimeSpan.Zero;
-        while (clock.Elapsed < length)
-        {
-            var started = Stopwatch.GetTimestamp();
-            using (var stop = new CancellationTokenSource(10)) Dispatcher.UIThread.MainLoop(stop.Token);
-            busy += Stopwatch.GetElapsedTime(started);
-            jobs++;
-        }
+        // One loop for the whole window: a token per short slice would add a timer callback on the pool every slice.
+        using (var stop = new CancellationTokenSource(length)) Dispatcher.UIThread.MainLoop(stop.Token);
         process.Refresh();
         var used = process.TotalProcessorTime - cpu;
-        Console.WriteLine($"SOAK idle {length.TotalSeconds:0} s: process CPU {used.TotalSeconds:0.00} s ({used / clock.Elapsed * 100:0.0} % of a core, the pump's own polling included), " +
+        Console.WriteLine($"SOAK idle {label}{length.TotalSeconds:0} s: process CPU {used.TotalSeconds:0.00} s ({used / clock.Elapsed * 100:0.0} % of a core), " +
             $"thread pool items {ThreadPool.CompletedWorkItemCount - items}, lock contentions {Monitor.LockContentionCount - contention}, " +
             $"allocated {Megabytes(GC.GetTotalAllocatedBytes() - allocated)}, gen0 GCs {GC.CollectionCount(0) - collections}, threads {process.Threads.Count}, timers {Timer.ActiveCount}");
         foreach (var line in DispatcherTimers()) Console.WriteLine("SOAK idle dispatcher timer: " + line);
