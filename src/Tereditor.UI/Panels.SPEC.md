@@ -445,7 +445,11 @@ scroll position and expansion. A loaded snapshot stays visible while its replace
 - A single click opens or reveals the file in the scope's continuous Changes review preview. Double-click
   or Open as tab opens its kept individual diff; double-click claims its leading click's preview slot.
   Tab identity includes scope and commit, so changing the sidebar scope leaves existing tabs alone.
-  Changing the comparison target re-points branch reviews and individual diffs. Sidebar highlighting
+  Changing the comparison target re-points branch reviews and individual diffs. The window sends its picks to the
+  host one at a time, in the order made, and drops a pick superseded before its turn, so the host never ends on an
+  earlier pick than the last; a broadcast older than the window's own unanswered or unseen pick is its echo, not another
+  client's choice, and does not re-point the panel (`ChangesBranchSwitchChecks` forces both orders with a gated state
+  service). Sidebar highlighting
   follows the focused review's active section, and viewed files carry a check and dimmed path in List and Tree.
 - An untracked `.tereditor` path (host protocol 8) adds Exclude locally (.git/info/exclude) to its row menu.
   When a Git refresh first lists `.tereditor` as untracked in a workspace, the window asks the host
