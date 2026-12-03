@@ -29,6 +29,8 @@ internal sealed class E2eTerminals(ITerminalService? inner = null, ITerminalCata
     internal bool WatchesWhenAsked { get; set; }
     // A host that predates watching ignores the request.
     internal bool Legacy { get; set; }
+    // Bodies keep no text and only count bytes, as a renderer that parses and drops output does; a memory soak sets it.
+    internal bool Discard { get; set; }
     private readonly Queue<string> failures = [];
     private readonly HashSet<string> sessions = [];
     private TaskCompletionSource? gate;
@@ -152,9 +154,18 @@ internal sealed partial class HostTerminal : ITerminalBackend, Tereditor.UI.Term
         });
     }
 
+    // Bytes received, for a soak that discards the text.
+    internal long Received;
+
     private void Show(ReadOnlyMemory<byte> chunk)
     {
         if (chunk.IsEmpty) return;
+        Interlocked.Add(ref Received, chunk.Length);
+        if (service is E2eTerminals { Discard: true })
+        {
+            Dispatcher.UIThread.Post(() => Output?.Invoke());
+            return;
+        }
         var decoded = Encoding.UTF8.GetString(chunk.Span);
         Dispatcher.UIThread.Post(() => { text.Append(Plain(decoded)); screen.Text = text.ToString(); Output?.Invoke(); });
     }

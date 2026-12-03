@@ -1340,6 +1340,13 @@ internal static class Program
             FontFallbackChecks.Run();
             return;
         }
+        if (args.Length is 1 or 2 && args[0] == "--memory-soak")
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            MemorySoak.Run(root, args.Length == 2 ? int.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 12);
+            return;
+        }
         if (args.SequenceEqual(["--memory-workload"]))
         {
             MemoryWorkloadMeasure.Run(root).GetAwaiter().GetResult();
