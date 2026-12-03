@@ -76,6 +76,7 @@ public sealed class BlueprintHost : PluginHostModule
             return await Task.Run(() =>
             {
                 BlueprintSource source;
+                string? ideaFile = null;
                 bool existing;
                 BlueprintState state;
                 lock (gate)
@@ -83,10 +84,10 @@ public sealed class BlueprintHost : PluginHostModule
                     existing = BlueprintSessions.ReadFile(workspace.Path) is not null;
                     source = existing ? parameters.Source : ResolveSource(workspace.Path, parameters.Source);
                     // The long text goes to disk before the session opens; the agent reads the file, so it never rides a command line.
-                    if (!existing && BlueprintPrompts.IdeaInFile(source)) WriteIdea(workspace.Path, ((BlueprintIdea)source).Brief);
+                    if (!existing && BlueprintPrompts.IdeaInFile(source) && parameters.Source is BlueprintIdea typed) ideaFile = WriteIdea(workspace.Path, typed.Brief);
                     state = sessions.Open(parameters.WorkspaceId, workspace.Path, source, parameters.AgentId);
                 }
-                return new BlueprintOpened(state, existing ? BlueprintPrompts.ExistingBlueprint() : BlueprintPrompts.Opening(source),
+                return new BlueprintOpened(state, existing ? BlueprintPrompts.ExistingBlueprint() : BlueprintPrompts.Opening(source, ideaFile),
                     BlueprintPrompts.Appendix);
             }, ct);
         });
@@ -143,13 +144,29 @@ public sealed class BlueprintHost : PluginHostModule
         return ValueTask.FromResult<PluginDisposer?>(null);
     }
 
-    /// <summary>Writes the idea byte for byte as UTF-8 without a byte order mark, through a temporary file so the agent never reads half of it.</summary>
-    internal static void WriteIdea(string root, string brief)
+    /// <summary>
+    /// Writes the idea exactly as typed (UTF-8, no byte order mark, line endings and outer whitespace kept) through a temporary file, so
+    /// the agent never reads half of it. A file that already holds this text is reused; one that holds other text is kept and the idea
+    /// takes the next free name; the same idea, ignoring outer whitespace, reuses its file. Returns the file name, relative to <paramref name="root"/>.
+    /// </summary>
+    internal static string WriteIdea(string root, string brief)
     {
-        var path = Path.Combine(root, BlueprintContract.IdeaFile);
-        var temporary = path + ".tmp";
-        File.WriteAllText(temporary, brief, new System.Text.UTF8Encoding(false));
-        File.Move(temporary, path, true);
+        var bytes = new System.Text.UTF8Encoding(false).GetBytes(brief);
+        for (var number = 1; ; number++)
+        {
+            var name = number == 1 ? BlueprintContract.IdeaFile : $"{Path.GetFileNameWithoutExtension(BlueprintContract.IdeaFile)}-{number}{Path.GetExtension(BlueprintContract.IdeaFile)}";
+            var path = Path.Combine(root, name);
+            if (File.Exists(path))
+            {
+                // A reopened blueprint holds the trimmed idea; the file written the first time (untrimmed) is the same idea.
+                if (File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes) || File.ReadAllText(path).AsSpan().Trim().SequenceEqual(brief.AsSpan().Trim())) return name;
+                continue;
+            }
+            var temporary = path + ".tmp";
+            File.WriteAllBytes(temporary, bytes);
+            File.Move(temporary, path, false);
+            return name;
+        }
     }
 
     private static BlueprintSource ResolveSource(string root, BlueprintSource source)

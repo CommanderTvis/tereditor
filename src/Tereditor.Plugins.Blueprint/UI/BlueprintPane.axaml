@@ -5,7 +5,7 @@
     <Border x:Name="Header" Padding="16,8" BorderThickness="0,0,0,1">
       <WrapPanel>
         <ScrollViewer x:Name="BriefScroll" Margin="0,0,8,4" VerticalAlignment="Center" MaxHeight="160"
-                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                      HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
           <TextBlock x:Name="Brief" TextWrapping="Wrap" />
         </ScrollViewer>
         <Button x:Name="Raw" Content="Open raw source" Margin="0,0,8,4" />

@@ -80,11 +80,11 @@ internal static class BlueprintPrompts
         Leave {{path}} exactly as it is — it is the source, not the draft. Write the file, then tell me in one line what it turned out to specify — do not paste the document into this conversation.
         """;
 
-    private static string Idea(string brief, bool inFile) => inFile
+    private static string Idea(string brief, string? ideaFile) => ideaFile is not null
         ? $$"""
-        Write the interactive specification for the idea in {{BlueprintContract.IdeaFile}}, into {{BlueprintContract.File}}.
+        Write the interactive specification for the idea in {{ideaFile}}, into {{BlueprintContract.File}}.
         
-        The idea is long, so it is in that file, exactly as I wrote it. Read all of it first. Leave {{BlueprintContract.IdeaFile}} as it is: it is the source, not the draft.
+        The idea is long, so it is in that file, exactly as I wrote it. Read all of it first. Leave {{ideaFile}} as it is: it is the source, not the draft.
         
         {{Coverage}} Write the file first, then tell me in one line what you chose to build — do not paste the document into this conversation.
         """
@@ -107,11 +107,12 @@ internal static class BlueprintPrompts
         Read the file and tell me in one line that you are ready to drive changes to this blueprint.
         """;
 
-    public static string Opening(BlueprintSource source) => source switch
+    /// <param name="ideaFile">The file holding a long idea, relative to the workspace root; null when the idea is short.</param>
+    public static string Opening(BlueprintSource source, string? ideaFile = null) => source switch
     {
         BlueprintProduct => Product(),
         BlueprintSpec spec => Spec(spec.Path),
-        BlueprintIdea idea => Idea(idea.Brief, IdeaInFile(source)),
+        BlueprintIdea idea => Idea(idea.Brief, ideaFile),
         _ => throw new ArgumentOutOfRangeException(nameof(source))
     };
 

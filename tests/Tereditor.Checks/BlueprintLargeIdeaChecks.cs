@@ -51,8 +51,11 @@ internal static class BlueprintLargeIdeaChecks
         }
     }
 
+    internal static ThemeVariant? Original;
+
     private static void Look(ThemeVariant variant)
     {
+        Original ??= Application.Current!.RequestedThemeVariant ?? ThemeVariant.Default;
         Application.Current!.RequestedThemeVariant = variant;
         Dispatcher.UIThread.RunJobs();
     }
@@ -63,11 +66,28 @@ internal static class BlueprintLargeIdeaChecks
         var idea = Idea();
         var opened = await open(request(idea));
         var file = Path.Combine(project, BlueprintContract.IdeaFile);
-        Require(File.Exists(file) && File.ReadAllText(file, new UTF8Encoding(false, true)) == idea.Trim(), "The long idea is written exactly, with its CRLF and Unicode.");
+        Require(File.Exists(file) && File.ReadAllText(file, new UTF8Encoding(false, true)) == idea && idea.EndsWith(' '), "The long idea is written exactly as typed, with its CRLF, Unicode and outer whitespace.");
         Require(!File.ReadAllBytes(file).AsSpan().StartsWith(Encoding.UTF8.GetPreamble()), "The idea file has no byte order mark.");
         Require(opened.Opening.Length < 1_000 && opened.Opening.Contains(BlueprintContract.IdeaFile, StringComparison.Ordinal) && !opened.Opening.Contains("Option 3", StringComparison.Ordinal),
             $"The opening prompt points at the file and does not hold the idea ({opened.Opening.Length} characters).");
         Require(opened.State.Source is BlueprintIdea { Brief: var brief } && brief == idea.Trim(), "The shown idea is the whole text.");
+        // A file already there that is not this idea stays: the idea takes the next free name.
+        File.Delete(file);
+        File.WriteAllText(file, "my own notes");
+        var second = await open(request(idea));
+        Require(File.ReadAllText(file) == "my own notes" && second.Opening.Contains("BLUEPRINT-IDEA-2.md", StringComparison.Ordinal) &&
+            File.ReadAllText(Path.Combine(project, "BLUEPRINT-IDEA-2.md")) == idea, "A different file of that name is kept and the idea takes a numbered name.");
+        var again = await open(request(idea.Trim()));
+        Require(again.Opening.Contains("BLUEPRINT-IDEA-2.md", StringComparison.Ordinal) && !File.Exists(Path.Combine(project, "BLUEPRINT-IDEA-3.md")), "Reopening the same idea reuses its file.");
+        File.Delete(Path.Combine(project, "BLUEPRINT-IDEA-2.md"));
+        File.Delete(file);
+        // The most it takes, in Unicode, through the same call.
+        var watch = Stopwatch.StartNew();
+        var limit = Idea(BlueprintContract.MaxIdeaLength)[..BlueprintContract.MaxIdeaLength];
+        limit = limit.TrimEnd();
+        var atLimit = await open(request(limit));
+        Require(File.ReadAllText(file, new UTF8Encoding(false, true)) == limit && atLimit.Opening.Length < 1_000, "An idea at the limit is written whole too.");
+        Console.WriteLine($"INFO opening an idea of {limit.Length:N0} characters took {watch.ElapsedMilliseconds} ms");
     }
 
     internal static void Run(string root)
@@ -101,6 +121,8 @@ internal static class BlueprintLargeIdeaChecks
             Require(timer.Elapsed < TimeSpan.FromSeconds(5), $"Pasting a 60 KB idea took {timer.ElapsedMilliseconds} ms.");
             Console.WriteLine($"INFO pasting {idea.Length:N0} characters and laying out the dialog took {timer.ElapsedMilliseconds} ms");
             var scroll = brief.GetVisualDescendants().OfType<ScrollViewer>().First();
+            var bar = scroll.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Single(item => item.Orientation == Avalonia.Layout.Orientation.Vertical);
+            Require(!scroll.AllowAutoHide && bar.IsVisible && bar.Bounds.Width >= 4, "The idea field shows its scrollbar.");
             Require(brief.Bounds.Height <= 240.5, $"The idea field stops growing at its maximum ({brief.Bounds.Height}).");
             Require(scroll.Extent.Height > scroll.Viewport.Height * 4 && scroll.Extent.Width <= scroll.Viewport.Width + 0.5,
                 $"The idea field scrolls down and not sideways (extent {scroll.Extent}, viewport {scroll.Viewport}).");
@@ -124,6 +146,20 @@ internal static class BlueprintLargeIdeaChecks
             app.Window.Width = size.Width; app.Window.Height = size.Height;
             app.Window.UpdateLayout();
 
+            // At the limit the field still takes an edit at once.
+            var limitIdea = Idea(BlueprintContract.MaxIdeaLength)[..BlueprintContract.MaxIdeaLength];
+            timer.Restart();
+            brief.Text = limitIdea;
+            Until(() => start.IsEnabled);
+            app.Window.UpdateLayout();
+            var setMs = timer.ElapsedMilliseconds;
+            timer.Restart();
+            brief.Text += "x";
+            Until(() => !start.IsEnabled);
+            app.Window.UpdateLayout();
+            Console.WriteLine($"INFO the field at the limit: paste {setMs} ms, one more edit {timer.ElapsedMilliseconds} ms");
+            Require(timer.Elapsed < TimeSpan.FromSeconds(5) && setMs < 10_000, "The field at the limit stays responsive.");
+
             // Over the limit: nothing is cut, the form says so in plain words and start stays off.
             brief.Text = Idea(BlueprintContract.MaxIdeaLength + 1);
             Until(() => !start.IsEnabled && Find<TextBlock>("Error").IsVisible);
@@ -140,7 +176,7 @@ internal static class BlueprintLargeIdeaChecks
                 app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "Blueprint"));
             var file = Path.Combine(project, BlueprintContract.IdeaFile);
             Until(() => File.Exists(file));
-            Require(File.ReadAllText(file, new UTF8Encoding(false, true)) == idea.Trim(), "The remote host's idea file holds the exact text.");
+            Require(File.ReadAllText(file, new UTF8Encoding(false, true)) == idea.Trim(), "The remote host's idea file holds the exact text (the start form trims outer whitespace).");
             var launch = launches[0];
             Require(launch.InitialPrompt is { Length: < 1_000 } prompt && prompt.Contains(BlueprintContract.IdeaFile, StringComparison.Ordinal) && launch.SystemPrompt is { Length: > 0 },
                 $"The agent launch gets a short prompt that names the file ({launch.InitialPrompt?.Length} characters).");
@@ -157,6 +193,7 @@ internal static class BlueprintLargeIdeaChecks
                 Require(shown.Bounds.Height <= 160.5 && bottom <= app.Window.Bounds.Height + 0.5, $"The shown idea stays inside the window {what} ({shown.Bounds.Height}, bottom {bottom}).");
                 Require(shown.Extent.Height > shown.Viewport.Height * 4 && shown.Extent.Width <= shown.Viewport.Width + 0.5, $"The shown idea scrolls down and wraps {what}.");
                 Require(pane.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Raw").Bounds.Height > 0, $"The pane's toolbar is still visible {what}.");
+                Require(!shown.AllowAutoHide && shown.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Any(item => item.Orientation == Avalonia.Layout.Orientation.Vertical && item.IsVisible), $"The shown idea shows its scrollbar {what}.");
                 Require(text.TextWrapping == Avalonia.Media.TextWrapping.Wrap && text.Inlines is not { Count: > 0 }, "The idea is plain wrapped text, not rendered Markdown.");
             }
             PaneInside("beside the agent");
@@ -168,6 +205,7 @@ internal static class BlueprintLargeIdeaChecks
             Shot(app.Window, "pane-large-narrow-light");
             Look(ThemeVariant.Dark); Shot(app.Window, "pane-large-narrow-dark");
             app.Window.Width = size.Width; app.Window.Height = size.Height;
+            Application.Current!.RequestedThemeVariant = Original ?? ThemeVariant.Default;
             Console.WriteLine("PASS Blueprint large idea: the field and the pane scroll inside the window, the agent gets a short prompt and the file holds the exact text, over the limit is refused, through a remote host");
         }
         finally

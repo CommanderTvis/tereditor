@@ -19,8 +19,9 @@ public static class BlueprintContract
     public const string File = "BLUEPRINT.md";
 
     /// <summary>
-    /// Where an idea longer than <see cref="IdeaInlineLimit"/> is written, at the workspace root beside <see cref="File"/>, so the
-    /// agent reads it from disk instead of getting it in a command line or typed into its terminal.
+    /// Where an idea longer than <see cref="IdeaInlineLimit"/> is written, at the workspace root beside <see cref="File"/> (the
+    /// Blueprint working area), so the agent reads it from disk instead of getting it in a command line or typed into its terminal.
+    /// A different file already there is never replaced: the idea takes a numbered name, <c>BLUEPRINT-IDEA-2.md</c> and so on.
     /// </summary>
     public const string IdeaFile = "BLUEPRINT-IDEA.md";
 
@@ -35,7 +36,8 @@ public static class BlueprintContract
 
     /// <summary>The plain message for an idea over <see cref="MaxIdeaLength"/>.</summary>
     public static string IdeaTooLong(int length) =>
-        $"This idea is {length:N0} characters. The limit is {MaxIdeaLength:N0}. Shorten it, or save it as a document and choose A document.";
+        string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"This idea is {length:N0} characters. The limit is {MaxIdeaLength:N0}. Shorten it, or save it as a document and choose A document.");
     public static readonly PluginMethod<BlueprintOpen, BlueprintOpened> Open = new("open");
     public static readonly PluginMethod<BlueprintSetAuthor, BlueprintAck> SetAuthor = new("setAuthor");
     public static readonly PluginMethod<BlueprintScope, BlueprintAck> Close = new("close");
