@@ -67,6 +67,14 @@ Sources are an idea (nonblank trimmed brief), this project's existing code, or a
 document inside the workspace. A takeover document must exist and is stored as a
 relative path. Existing `BLUEPRINT.md` avoids revalidating an obsolete source path.
 
+A large idea is handled on the host, so a remote host behaves like a local one. An idea of at most
+1,500 characters (`BlueprintContract.IdeaInlineLimit`) is the opening prompt's own text. A longer one is written exactly
+(UTF-8, no byte order mark, CRLF kept, only the outer whitespace trimmed like any idea) to `BLUEPRINT-IDEA.md` at the workspace root through a
+temporary file, before the session opens. The opening prompt is then short and names that file, so the text is never a
+command-line argument or a terminal paste. The limit is 200,000 characters (`MaxIdeaLength`, about 100 pages): the text
+box lays the whole text out on the UI thread, and a larger source belongs in a document. Over it, the dialog shows
+`IdeaTooLong` and keeps the start button off; the host refuses the same text with the same message. Nothing is truncated.
+
 Records under the plugin state namespace persist source, agent, terminal author and
 reported agent session. They survive host restarts. Closed records suppress automatic
 restoration. The host watches the workspace, rereads the file on matching/truncated
@@ -151,6 +159,9 @@ after its workspace is removed is ignored, including its error.
 The core keeps the mounted companion while its selected registration remains the
 same. Publishing state must not recreate the pane or interrupt a draft.
 
+The idea field grows to 240 px and then scrolls; it never scrolls sideways. In the pane, the idea in the header is plain wrapped
+text in its own scroll box of at most 160 px (a third of the pane's height or less), so the toolbar and the spec stay in view.
+
 ## Verification
 
 `BlueprintChecks` translates format, reconciliation and session cases from the fork,
@@ -163,6 +174,10 @@ source switching and cancellation, then Draft from Project Home into the Default
 workspace (`--blueprint-no-git` covers an empty folder, a folder with files and a repository without a commit) with launcher prompts, a recorded terminal author and a visible companion. It also
 refuses an outside document with the notification above, and a local check turns the real Claude
 Code plugin on and off with the dialog open to show its author chip appearing and leaving.
+`BlueprintLargeIdeaChecks` uses a 60 KB Markdown idea (headings, code, CRLF, Unicode): the host writes the exact text and keeps
+the opening prompt short; a remote-host dialog scrolls its field at the maximum height inside the window (also 420 by 520),
+refuses 200,001 characters with the message, starts with a short launch prompt, and shows the idea in a pane box that scrolls inside the window as
+plain wrapped text. It renders both to PNG in light, dark and narrow (`TEREDITOR_BLUEPRINT_SHOTS` names a copy folder).
 Recovery coverage through the in-process host and a real WebSocket RPC host checks exact
 recorded-session launch options, fresh recovery without a session, companion visibility,
 preserved documents and reuse of the author on reopening. A launcher failure reports its actual

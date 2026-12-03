@@ -164,6 +164,7 @@ internal static class BlueprintChecks
             "Blueprint keeps a visible author terminal beside its raw source.");
         Console.WriteLine("PASS Blueprint UI: file redirects to author/companion, staged prose, confirm, checkbox, raw source and kept pane identity");
         BlueprintStartChecks.Run(root);
+        BlueprintLargeIdeaChecks.Run(root);
         BlueprintStartChecks.ClaudeGate(root);
         BlueprintRecoveryChecks.Run(root);
         BlueprintWorktreeStartChecks.Run(root);
@@ -263,6 +264,14 @@ internal static class BlueprintChecks
             await Call(BlueprintContract.Close, new(project));
             Require((await Call(BlueprintContract.Get, new(project))).State is null && File.Exists(Path.Combine(project, "BLUEPRINT.md")),
                 "Close forgets the blueprint while leaving the file.");
+            File.Delete(Path.Combine(project, "BLUEPRINT.md"));
+            await BlueprintLargeIdeaChecks.Host(async open => PluginJson.Convert<BlueprintOpened>(await restored.CallAsync(new("blueprint", BlueprintContract.Open.Name, open, "client"))),
+                idea => new(project, new BlueprintIdea(idea), BlueprintAgentId.Claude), project);
+            var refused = false;
+            try { await Call(BlueprintContract.Open, new(project, new BlueprintIdea(BlueprintLargeIdeaChecks.Idea(BlueprintContract.MaxIdeaLength + 1)), BlueprintAgentId.Claude)); }
+            catch (Exception error) when (error.Message.Contains("200,000", StringComparison.Ordinal)) { refused = true; }
+            Require(refused, "The host refuses an idea over the limit with the plain message.");
+            File.Delete(Path.Combine(project, BlueprintContract.IdeaFile));
         }
         Console.WriteLine("PASS fork Blueprint sessions: awaiting, author, selection, staged text, confirm, revert, tool, persistence and close");
         await Remote(Path.Combine(directory, "remote"));
