@@ -97,7 +97,9 @@ internal static class ChangesBranchSwitchChecks
         Until(() => gate.Applied("near") == 2 || gate.Holding("main") && app.Window.ReviewTargetQueued,
             $"both picks of near to reach the host, or the last to wait for main: {Describe(app)}");
         gate.Open();
-        Until(() => gate.Idle && app.Workbench.State.Current.Revision == app.State!.Current.Revision, $"the host's writes to settle: {Describe(app)}");
+        // The window's last write must have passed the gate too: until then the host may still show main.
+        Until(() => gate.Applied("near") == 2 && !app.Window.ReviewTargetQueued && gate.Idle && app.Workbench.State.Current.Revision == app.State!.Current.Revision,
+            $"the host's writes to settle: {Describe(app)}");
         Require(HostTarget(app) == "near" && app.Window.ReviewTarget == "near",
             $"The host and the window must end on the last pick, near: {Describe(app)}.");
         Until(() => Rows(app) == 0 && Label(app) == "vs near", $"the list to show near: {Describe(app)}");
