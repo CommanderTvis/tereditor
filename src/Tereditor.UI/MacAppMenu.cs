@@ -22,19 +22,20 @@ public static class MacAppMenu
     public const string SettingsSymbol = "gearshape";
 
     /// <summary>
-    /// Whether the system shows symbol images in the application menu: macOS 26 and later. A process linked against an SDK older than 26 is
-    /// told 16.0 by Tahoe, so 16 counts as 26; no released macOS is numbered 16 to 25.
+    /// Whether the system shows symbol images in the application menu: macOS 26 and later. 16 also counts, on the assumption (not verified
+    /// here) that Tahoe reports 16.0 to a process linked against an older SDK, as Big Sur reported 10.16; no released macOS is numbered 16 to 25.
     /// </summary>
     public static bool ShowsSymbols(Version os) => os.Major >= 16;
 
     /// <summary>
-    /// Keeps the gear on Settings… whenever AppKit is about to show or search the application menu (its <c>menuNeedsUpdate:</c>), on macOS 26
+    /// Keeps the gear on Settings… whenever AppKit is about to show or search the application menu (its <c>menuNeedsUpdate:</c> and <c>menuWillOpen:</c>), on macOS 26
     /// and later only. Avalonia exports the menu later and keeps its native items for good, so the image set once stays; the check is cheap.
     /// </summary>
     public static void Attach(NativeMenu appMenu)
     {
         if (!OperatingSystem.IsMacOS() || !ShowsSymbols(Environment.OSVersion.Version)) return;
         appMenu.NeedsUpdate += (_, _) => ApplyToMainMenu();
+        appMenu.Opening += (_, _) => ApplyToMainMenu();
     }
 
     private static void ApplyToMainMenu()
