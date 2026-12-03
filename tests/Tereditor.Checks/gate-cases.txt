@@ -310,4 +310,5 @@ omp-extensions
 state-change-waits
 memory-switches
 agent-consistency
+diff-width
 memory-leaks

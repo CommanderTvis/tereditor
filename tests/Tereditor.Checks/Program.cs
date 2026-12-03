@@ -2062,6 +2062,7 @@ internal static class Program
         Gate.Case("state-change-waits", () => StateWaitChecks.Run(root));
         Gate.Case("memory-switches", () => MemorySwitchChecks.Run(root));
         Gate.Case("agent-consistency", () => { PiPackageChecks.Run(Path.Combine(root, "pi-packages")); AgentConsistencyChecks.Run(); });
+        Gate.Case("diff-width", DiffWidthChecks.Run);
         // Last, so no earlier case changes shard (cases go to shards by ordinal).
         Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");

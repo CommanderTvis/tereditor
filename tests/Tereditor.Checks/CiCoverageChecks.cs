@@ -68,6 +68,7 @@ internal static partial class CiCoverageChecks
         ["--design"] = Cases("design", "design-roles", "ThemeE2E"),
         ["--dialog-overlay"] = Cases("dialog-overlay"),
         ["--diff-virtualization"] = Cases("DiffVirtualizationChecks", "ChangesReviewChecks"),
+        ["--diff-width"] = Cases("diff-width"),
         ["--discord"] = Cases("DiscordChecks-RunHostAsync", "DiscordChecks-RunUi"),
         ["--dock-input"] = Cases("DockInputChecks"),
         ["--documents"] = Cases("documents"),

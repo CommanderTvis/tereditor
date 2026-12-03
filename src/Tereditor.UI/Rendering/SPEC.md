@@ -172,11 +172,17 @@ runs as top-level blocks, whole-document selection/search and offscreen anchor r
   is a silent no-op), a side-by-side toggle when showing source (on splits, off shows the diff inline),
   and `Source | Preview` when a rendered alternative exists (Markdown renders by default;
   choosing Source is remembered per tab). Until the user clicks
-  the toggle, a pane whose halves would each hold fewer than 40 code columns opens inline and a wider
-  one splits, re-derived live on resize. Added and deleted files default to inline at every width,
-  avoiding an empty comparison pane; the default is re-evaluated when the diff refreshes. The toggle
-  always shows the effective view, and a click pins it
-  for that tab while wide enough. Narrow panes hide the toggle and use inline even after a pinned split.
+  the toggle, a pane whose halves would each hold fewer than 60 visible code columns draws the diff inline and
+  returns to two halves at 72 columns (hysteresis, so a drag near the edge does not flip it). Columns are
+  measured in the diff font at its current size: half the pane, less the editor margins and scrollbar and the line-number
+  gutter. The reader's choice never changes: the toggle stays on Split, dims and says "Too narrow for side by side" in
+  its tooltip. A new look happens only on a real width change, and flips only across the band. A flip redraws the diff
+  from its parsed text; a diff that scrolls itself returns to the file line at its top, and stacked review hunks keep
+  their host controls, so the review's scroll anchor stays on the same hunk. Keep and Revert are the same blocks in both
+  layouts. Added and deleted files default to inline at every width, avoiding an empty comparison pane;
+  the default is re-evaluated when the diff refreshes, until the reader clicks the toggle or the review sets it.
+  The changes review's own Split | Inline switch follows the same rule: Split stays selected and dims with the same tooltip
+  while any shown file is drawn inline (`ChangesReviewPane.ShowsInlineForWidth`). `--diff-width` checks it.
   Markdown Source uses the same toggle and width rule outside continuous Changes review. Source
   lines wrap at the file line width. Upstream's diffs stopped honoring that width when they moved off the
   editor component to a diff library that scrolls horizontally; tereditor's source diffs are still editors,

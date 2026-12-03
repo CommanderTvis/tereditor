@@ -495,6 +495,7 @@ Review regression coverage also checks compact end-marker sizing, bordered file 
 `--review-retention` runs the watcher-independent retention subset: delayed hidden and visible refreshes
 keep existing content, source selection and scroll offset until fresh content arrives, while changed
 diffs still replace the body. Markdown coverage includes natural height, resizing and returning to a tab.
+`--diff-width` (gate case `diff-width`) checks that a split diff or review whose halves would show under 60 columns draws inline and returns at 72: Split stays chosen with a tooltip, one flip per direction in a width sweep and none from jitter inside the band, the top line or review hunk kept both ways, Keep and Revert in both layouts, and wide and narrow renders in both themes.
 `--review-toolbar` (gate case `review-toolbar`) checks the review toolbar and outline over fake
 snapshots: each checkbox's drawn box (the template's `NormalRectangle`, toolbar options and a card's Viewed) lies wholly
 inside its control on the label's and row's center line, and all four of its edges show in the captured frame at 3:1
