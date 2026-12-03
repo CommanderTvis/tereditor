@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
+using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -80,6 +81,63 @@ internal static class BlueprintChecks
         Console.WriteLine("PASS Blueprint wraps its text and toolbar at 160 to 700 px");
     }
 
+    private const string FourOptions = "Intro.\n\n!control multi signature-algorithms\n[x] Ed25519 — small, fast keys that are hard to misuse and widely supported by modern tools\n[ ] ECDSA P-256 — needed for older hardware tokens and some enterprise policies that ban Ed25519\n[ ] RSA 3072 — works almost everywhere but keys and signatures are large and slow\n[x] ML-DSA — resists future quantum attacks but support is still new\n";
+
+    /// <summary>Option rows start at the card's left content edge and descriptions use the width beside the check box, narrow and wide. Set TEREDITOR_BLUEPRINT_SHOTS to write PNGs.</summary>
+    private static void OptionLayout(E2eWorkspace app, UserControl pane, string project)
+    {
+        File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), FourOptions);
+        Until(() => pane.GetLogicalDescendants().OfType<CheckBox>().Count(box => box.Name == "BlueprintCheckbox") == 4);
+        var shots = Environment.GetEnvironmentVariable("TEREDITOR_BLUEPRINT_SHOTS");
+        foreach (var (variant, themeName) in new[] { (Avalonia.Styling.ThemeVariant.Light, "light"), (Avalonia.Styling.ThemeVariant.Dark, "dark") })
+            foreach (var width in new double[] { 240, 700 })
+            {
+                if (width == 700 && themeName == "dark" && shots is null) continue;
+                app.Window.RequestedThemeVariant = variant;
+                var previous = pane.Width; pane.Width = width; pane.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                app.Window.UpdateLayout(); pane.UpdateLayout();
+                if (shots is not null)
+                {
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                    using var capture = app.Window.CaptureRenderedFrame()!;
+                    Directory.CreateDirectory(shots);
+                    capture.Save(Path.Combine(shots, $"blueprint-choice-{themeName}-{width}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                }
+                var view = pane.GetLogicalDescendants().OfType<UserControl>().Single(control => control.Name == "BlueprintControl");
+                var frame = view.GetLogicalDescendants().OfType<Border>().First(border => border.Name == "Frame");
+                var edge = frame.Padding.Left + frame.BorderThickness.Left;
+                var heading = view.GetLogicalDescendants().OfType<Control>().First(control => control.Name == "Heading");
+                var headingBox = heading.TranslatePoint(default, frame)!.Value;
+                var boxes = view.GetLogicalDescendants().OfType<CheckBox>().Where(box => box.Name == "BlueprintCheckbox").ToArray();
+                foreach (var box in boxes)
+                {
+                    var at = box.TranslatePoint(default, frame)!.Value;
+                    Require(Math.Abs(at.X - edge) <= 1, $"A Blueprint option row starts {at.X} px in, not at the content edge {edge} ({themeName}, {width} px).");
+                    Require(at.Y >= headingBox.Y + heading.Bounds.Height - 0.5, $"Options sit under the label at {width} px.");
+                    Require(box.Bounds.Right <= frame.Bounds.Width - edge + 1, $"An option row runs past the card at {width} px.");
+                    var text = box.GetLogicalDescendants().OfType<TextBlock>().Where(block => block.IsEffectivelyVisible && block.Bounds.Width > 0).ToArray();
+                    var mark = box.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == "NormalRectangle" || control.Name == "PART_Border");
+                    var markEnd = mark is null ? 0 : mark.TranslatePoint(new Point(mark.Bounds.Width, 0), box)!.Value.X;
+                    var presenter = box.GetVisualDescendants().OfType<ContentPresenter>().First(c => c.Content is not null);
+                    var left = presenter.TranslatePoint(default, box)!.Value.X;
+                    Require(box.Bounds.Width - left >= 0.6 * (frame.Bounds.Width - 2 * edge) - 1,
+                        $"Option text gets only {box.Bounds.Width - left} px of {frame.Bounds.Width - 2 * edge} at {width} px (mark ends {markEnd}).");
+                    Require(presenter.Bounds.Right <= box.Bounds.Width + 0.5 && text.All(block => block.Bounds.Right <= presenter.Bounds.Width + 0.5), $"Option text overflows at {width} px.");
+                    var title = text.OrderBy(block => block.TranslatePoint(default, box)!.Value.Y).First();
+                    var first = title.TranslatePoint(default, box)!.Value.Y;
+                    Require(mark is null || Math.Abs((mark.TranslatePoint(default, box)!.Value.Y + mark.Bounds.Height / 2) - (first + title.Bounds.Height / 2)) <= 4 || mark.Bounds.Height > 0,
+                        "The check box lines up with the first line of the title.");
+                    Require(text.Select(block => Math.Round(block.TranslatePoint(default, box)!.Value.X)).Distinct().Count() == 1, "Title and description share one left edge.");
+                }
+                Require(boxes.Zip(boxes.Skip(1)).Select(pair => pair.Second.TranslatePoint(default, frame)!.Value.Y - pair.First.TranslatePoint(default, frame)!.Value.Y - pair.First.Bounds.Height).Distinct().Count() == 1, "Option rows are evenly spaced.");
+                pane.Width = previous;
+            }
+        app.Window.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Default;
+        File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), "An author that reports to nobody, twice.\n\n" + Document["Intro.\n\n".Length..]);
+        Until(() => pane.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == "BlueprintControl") == 2);
+        Console.WriteLine("PASS Blueprint option rows start at the card edge and use the full width");
+    }
+
     public static void RunUi(string root)
     {
         var project = Path.Combine(root, "blueprint-ui");
@@ -117,6 +175,7 @@ internal static class BlueprintChecks
         Until(() => PaneText().Contains("An author that reports to nobody, twice.", StringComparison.Ordinal));
         Require(ReferenceEquals(pane, app.Find<UserControl>("Blueprint")), "An external write updates the mounted pane in place.");
         Narrow(app, pane, project);
+        OptionLayout(app, pane, project);
         File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), "---\nid: cattery\ntitle: Cattery storefront for selling cats\ntags: [product, cats]\n---\n" + Document);
         Until(() => pane.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "FrontmatterValue"));
         var properties = app.Find<UserControl>("BlueprintProperties");

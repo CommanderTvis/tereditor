@@ -35,9 +35,12 @@ internal sealed partial class BlueprintControlView : UserControl
         {
             var narrow = e.NewSize.Width < 320;
             var heading = this.FindControl<StackPanel>("Heading")!;
-            Grid.SetColumnSpan(heading, narrow ? 2 : 1);
+            // Only the single-choice dropdown sits beside its label; option rows always start at the card edge under it.
+            var select = control.Kind == BlueprintControlKind.Select;
+            var stacked = narrow || !select;
+            Grid.SetColumnSpan(heading, stacked ? 2 : 1);
             Grid.SetRow(choice, narrow ? 1 : 0); Grid.SetColumn(choice, narrow ? 0 : 1); Grid.SetColumnSpan(choice, narrow ? 2 : 1);
-            Grid.SetRow(options, narrow ? 2 : 1); Grid.SetColumn(options, narrow ? 0 : 1); Grid.SetColumnSpan(options, narrow ? 2 : 1);
+            Grid.SetRow(options, narrow && select ? 2 : 1); Grid.SetColumn(options, stacked ? 0 : 1); Grid.SetColumnSpan(options, stacked ? 2 : 1);
             frame.Padding = new Avalonia.Thickness(narrow ? 8 : 12, 8);
         };
         var menu = new StackPanel();
@@ -82,7 +85,7 @@ internal sealed partial class BlueprintControlView : UserControl
             text.Children.Add(new BlueprintEditable(option.Axis, false, "BlueprintOptionAxis",
                 next => edit(new BlueprintOptionAxisTarget(control.Id, option.Id), next), placeholder: "why you would pick it"));
             if (!checkbox) { options.Children.Add(text); return; }
-            var check = new CheckBox { Name = "BlueprintCheckbox", Tag = option.Id, IsChecked = control.SelectedIds.Contains(option.Id), Content = text };
+            var check = new CheckBox { Name = "BlueprintCheckbox", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Top, Tag = option.Id, IsChecked = control.SelectedIds.Contains(option.Id), Content = text };
             check.IsCheckedChanged += (_, _) => toggle(option.Id);
             options.Children.Add(check);
         }
