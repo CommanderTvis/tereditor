@@ -21,18 +21,34 @@ public sealed class EnvUI : PluginUIModule
 /// <summary>One chip per environment applied to the terminal's workspace; hidden while none is.</summary>
 internal sealed class EnvChipsRow : WrapPanel
 {
-    private readonly IDisposable subscription;
+    private readonly IPluginUIContext context;
+    private readonly string workspaceId;
+    private IDisposable? subscription;
 
     public EnvChipsRow(IPluginUIContext context, string workspaceId)
     {
+        this.context = context;
+        this.workspaceId = workspaceId;
         Name = "TerminalEnvironmentChips";
         Orientation = Orientation.Horizontal;
         // The inset the agent plugins give their fact rows, so the chips do not sit against the terminal edge.
         Margin = new Avalonia.Thickness(8, 0);
         IsVisible = false;
-        // The first snapshot arrives on the subscription; later resolutions replace the chips.
-        subscription = context.Subscribe(EnvContract.Changed, payload => Dispatcher.UIThread.Post(() => Apply(payload)), new EnvChipsQuery(workspaceId));
-        DetachedFromVisualTree += (_, _) => subscription.Dispose();
+    }
+
+    // Subscribed only while shown: a row built and never shown, or taken out of its strip, holds no subscription, which would
+    // otherwise keep the row and the chat or terminal around it alive. The first snapshot arrives on the subscription.
+    protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        subscription ??= context.Subscribe(EnvContract.Changed, payload => Dispatcher.UIThread.Post(() => Apply(payload)), new EnvChipsQuery(workspaceId));
+    }
+
+    protected override void OnDetachedFromVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        subscription?.Dispose();
+        subscription = null;
+        base.OnDetachedFromVisualTree(e);
     }
 
     private string shown = "\0";

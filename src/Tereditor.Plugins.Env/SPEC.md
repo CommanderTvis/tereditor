@@ -27,6 +27,8 @@ plugins are its dependents, each providing one step. It owns:
   step said and `Sets <variables>`. The step supplies the chip data (label, detail, variables it set); `Env` merges them.
   Each chip carries the id of the plugin whose step applied it and is the strip's chip kind `env/<pluginId>` (listed by its
   label), so the terminal's gear menu can hide, say, the mise chip alone.
+  A chips row subscribes to the chip data only while it is shown and drops the subscription when it leaves the window,
+  so a closed chat or terminal is not kept by its chips (`--memory-leaks`).
 
 It does not spawn processes or read project files: the steps do, through the host. The mechanism stays in
 Host.Core, because terminals need the environment before plugin UI loads (startup performance): the host runs the
