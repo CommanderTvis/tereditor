@@ -212,7 +212,8 @@ user state (`chats.json` under the plugin state directory, never in a project). 
 resumes with `--resume <id>` when the transcript exists (`AgentResume.SessionExists`) and otherwise starts afresh with
 `--session-id <id>`, both with the recorded choices. Before the child is ready the host replays the transcript
 (`~/.claude/projects/<slug>/<id>.jsonl` and the `<id>/subagents/agent-*.jsonl` files, whose meta file names the Task call they
-hang from) into items, sending a reset push first. A revived chat is tereditor's own launch.
+hang from) into items, sending a reset push first. A revived chat is tereditor's own launch. Closing a chat's tab ends its child and
+drops its session from the host, items included; reopening it revives it this way, as after a restart (`--claude-chat-host`).
 
 Status. A chat feeds the same status store and `Status` channel as a terminal, keyed by its chat id as the tab key, with the
 hook events' mapping (`ClaudeValues.StatusForAgentEvent`): `prompt_submit` when a turn starts, `permission_request` while

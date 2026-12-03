@@ -159,7 +159,8 @@ internal static partial class ThreadingRaces
 
         public int[] Pids() => File.Exists(Children) ? [.. File.ReadAllLines(Children).Where(line => line.Length > 0).Select(int.Parse)] : [];
 
-        public async Task<ChatStatus> Status() => (await Call(ChatContract.Snapshot, new ChatKey(Project, Chat))).OfType<ChatHeaderPush>().Last().Header.Status;
+        // A closed chat has no session left on the host, so no header either.
+        public async Task<string> Status() => (await Call(ChatContract.Snapshot, new ChatKey(Project, Chat))).OfType<ChatHeaderPush>().LastOrDefault()?.Header.Status.ToString() ?? "closed";
 
         private Task? stopped;
 

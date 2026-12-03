@@ -23,6 +23,7 @@ internal sealed class ClaudeChatHost
     private readonly Action<ClaudeCodeStatusPush> status;
     private readonly string hookPluginDirectory;
     private readonly ConcurrentDictionary<(string, string), ClaudeChatSession> sessions = new();
+    private readonly ConcurrentDictionary<ClaudeChatSession, Task> retiring = new();
     private readonly Lock recordsGate = new();
     private readonly ChatTurns turns = new();
     private readonly ChatDrafts drafts;
@@ -120,7 +121,11 @@ internal sealed class ClaudeChatHost
         });
         context.Method(ChatContract.Close, async (p, _, _) => await turns.Run((p.WorkspaceId, p.ChatId), async () =>
         {
-            if (sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session)) await session.CloseAsync();
+            if (!sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session)) return new Ack();
+            await session.CloseAsync();
+            // The transcript stays on disk and reopening replays it into a new session, so a closed chat keeps none of its
+            // items in memory (each kept them all, for the app's life). Opening is serialized with this, so none started since.
+            if (sessions.TryRemove(new((p.WorkspaceId, p.ChatId), session))) Retire(session);
             return new Ack();
         }));
         context.Method(ChatContract.SetModel, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModelAsync(p.Value));
@@ -190,11 +195,20 @@ internal sealed class ClaudeChatHost
         context.Method(ChatContract.CompletePath, (p, _, ct) => Task.Run(() => CompletePath(p, ct), ct).ToValueTask());
     }
 
+    // Disposing waits for every task the chat started, a start still in progress included; Close does not wait for that,
+    // but the host's own disposal does.
+    private void Retire(ClaudeChatSession session)
+    {
+        var disposed = session.DisposeAsync();
+        retiring[session] = disposed;
+        _ = disposed.ContinueWith(_ => retiring.TryRemove(session, out var _), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
     public async Task DisposeAsync()
     {
         var all = sessions.Values.ToArray();
         sessions.Clear();
-        await Task.WhenAll(all.Select(session => session.DisposeAsync()));
+        await Task.WhenAll(all.Select(session => session.DisposeAsync()).Concat(retiring.Values));
         drafts.Dispose();
     }
 

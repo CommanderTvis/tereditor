@@ -945,7 +945,8 @@ internal static class ClaudeChatChecks
 
             var sessionId = (await fixture.View(chat)).Header.SessionId!;
             await fixture.Call(ChatContract.Close, new ChatKey(project, chat));
-            Require((await fixture.View(chat)).Header.Status == ChatStatus.Exited, "Closing ends the chat's child.");
+            // Reopening replays the transcript into a new session, so the host keeps nothing of a closed chat (it kept every item, for the app's life).
+            Require((await fixture.Call(ChatContract.Snapshot, new ChatKey(project, chat))).All(push => push is ChatDraftPush), "A closed chat leaves no session on the host.");
             var grandchild = int.Parse(File.ReadAllText(Path.Combine(directory, "fake", "grandchild.pid")).Trim());
             var gone = false;
             for (var wait = 0; wait < 40 && !gone; wait++)
