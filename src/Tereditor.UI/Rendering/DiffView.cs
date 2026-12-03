@@ -95,9 +95,9 @@ internal sealed partial class DiffView : Grid, IDisposable
     }
 
     // Each half of a side-by-side diff needs room for typical source lines. Lines are written to about 80 columns, so
-    // below 64 visible columns most lines are cut off and the view shows the diff inline. It returns to side by side
-    // only at 76 columns, so a pane that hovers near the edge does not flip on every pixel of a drag.
-    internal const int InlineBelowColumns = 64, SplitAgainColumns = 76;
+    // below 60 visible columns most lines are cut off and the view shows the diff inline. It returns to side by side
+    // only at 72 columns, so a pane that hovers near the edge does not flip on every pixel of a drag.
+    internal const int InlineBelowColumns = 60, SplitAgainColumns = 72;
     // What a half spends besides code, in pixels: the editor's left and right margins and its scrollbar.
     private const double SideMargins = 28;
     private bool narrowInline;
@@ -157,18 +157,22 @@ internal sealed partial class DiffView : Grid, IDisposable
         return null;
     }
 
-    private void RestoreTopLine((int? Old, int? New) anchor) => Dispatcher.UIThread.Post(() =>
+    // Both halves hold the same number of rows, so the row found in one scrolls them all. The editors may not have measured
+    // their content yet, which would clamp the scroll to the top, so it waits for them a few turns.
+    private void RestoreTopLine((int? Old, int? New) anchor, int attempts = 20) => Dispatcher.UIThread.Post(() =>
     {
-        if (disposed) return;
+        if (disposed || frames.Count == 0) return;
+        var row = -1;
         foreach (var frame in frames)
         {
             if (!rowNumbers.TryGetValue(frame, out var numbers)) continue;
-            var row = numbers.ToList().FindIndex(pair => anchor.Old is { } old && pair.Old == old || anchor.New is { } @new && pair.New == @new);
-            if (row < 0) continue;
-            frame.Editor.ScrollToDocumentPosition(row, 0);
-            return;
+            row = numbers.ToList().FindIndex(pair => anchor.Old is { } old && pair.Old == old || anchor.New is { } @new && pair.New == @new);
+            if (row >= 0) break;
         }
-    }, DispatcherPriority.Loaded);
+        if (row < 0) return;
+        if (frames.Any(frame => frame.Editor.Bounds.Height <= 0 || frame.Editor.VerticalScroll.Maximum <= 0) && attempts > 0) { RestoreTopLine(anchor, attempts - 1); return; }
+        foreach (var frame in frames) frame.Editor.ScrollToDocumentPosition(row, 0);
+    }, DispatcherPriority.Background);
 
     private void ShowWidthHint()
     {

@@ -52,6 +52,7 @@ internal sealed partial class DiffView
             var rows = lead.Count + (Gap(before, hunk) > 0 ? 1 : 0) + (sideBySide ? 0 : 1) + hunk.Lines.Count;
             var host = kept is null ? new Border { Name = "DiffHunk", Tag = index } : kept[index];
             var slot = new HunkSlot(host, () => sideBySide ? SplitBody([hunk], before) : InlineBody(lead, [hunk], before), rows);
+            (host.Parent as Panel)?.Children.Remove(host);
             host.Child = null; host.MinHeight = 0;
             host.Height = slot.Estimate;
             if (kept is null)

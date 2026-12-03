@@ -895,6 +895,14 @@ internal static class Program
             ChangesReviewToolbarChecks.Renders(args.Length > 1 ? args[1] : "review");
             return;
         }
+        if (args.Length >= 1 && args[0] == "--diff-width")
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            if (args.Length == 1) DiffWidthChecks.Run();
+            DiffWidthChecks.Renders(args.Length > 1 ? args[1] : "diff-width");
+            return;
+        }
         if (args.SequenceEqual(["--review-retention"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();

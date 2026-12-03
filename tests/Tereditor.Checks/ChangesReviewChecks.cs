@@ -153,7 +153,8 @@ internal static class ChangesReviewChecks
                 selected: choices.GetValueOrDefault(file.Path), selectedChanged: choice => choices[file.Path] = choice,
                 naturalHeight: natural, embedded: true)),
             _ => { }, () => { }, () => { }, () => true, () => single, value => single = value);
-        var window = new Window { Width = 1000, Height = 700, Content = pane };
+        // Wide enough for two readable halves; narrower panes show the diff inline (DiffWidthChecks).
+        var window = new Window { Width = 1500, Height = 700, Content = pane };
         window.Show();
         try
         {
@@ -209,9 +210,11 @@ internal static class ChangesReviewChecks
                 return;
             }
             Until(Controls); Split(pane.DiffFor("README.md")!);
-            window.Width = 560; Settle(); Split(pane.DiffFor("README.md")!);
-            Require(((Avalonia.Controls.Primitives.ToggleButton)Button("ReviewSplit")).IsChecked == true,
-                "A review's explicit Split choice must describe the actual source layout after resizing.");
+            window.Width = 560; Settle(); Inline("README.md");
+            Require(((Avalonia.Controls.Primitives.ToggleButton)Button("ReviewSplit")).IsChecked == true && pane.ShowsInlineForWidth,
+                "A narrow review keeps Split selected while it draws the diff inline.");
+            window.Width = 1500; Settle(); Split(pane.DiffFor("README.md")!);
+            Require(!pane.ShowsInlineForWidth, "Widening the review brings side by side back.");
             Click("ReviewInline"); Inline("README.md");
             Click("DiffView_markdown", pane.DiffFor("README.md")); Require(!Controls(), "Returning to Preview hides irrelevant source controls.");
             Click("DiffView_code", pane.DiffFor("README.md")); Inline("README.md");
@@ -220,7 +223,7 @@ internal static class ChangesReviewChecks
             Click("ReviewPrevious"); Until(() => pane.DiffFor("notes.md")?.IsRendered == true);
             Click("ReviewPrevious"); Inline("README.md");
             Require(choices["README.md"] == DiffChoice.Source.Id, "File navigation retains the selected Markdown Source view.");
-            window.Width = 1000;
+            window.Width = 1500;
             Click("DiffView_markdown", pane.DiffFor("README.md"));
             Click("ReviewStacked"); Until(() => pane.DiffFor("code.cs") is not null && Controls());
             Require(pane.DiffFor("README.md")!.IsRendered && !pane.DiffFor("code.cs")!.IsRendered,
