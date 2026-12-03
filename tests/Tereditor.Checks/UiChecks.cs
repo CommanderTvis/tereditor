@@ -427,7 +427,8 @@ internal static class UiChecks
             "Selecting a tab replaced its input target before the second click.");
         E2E.E2eWorkspace.StampedClick(window, tabPoint, stamped + 2);
         Require(window.Layout.Selected(primary) is { Path: "README.md", Preview: false },
-            "Double-clicking an inactive preview did not select and keep it.");
+            $"Double-clicking an inactive preview did not select and keep it: selected {window.Layout.Selected(primary)?.Path} (preview {window.Layout.Selected(primary)?.Preview}), tabs " +
+            string.Join(", ", window.Layout.Tabs(primary).Select(tab => $"{tab.Path}{(tab.Preview ? " (preview)" : "")}")) + ".");
         window.Layout.Close(primary, window.Layout.Tabs(primary).Single(tab => tab.Path == "README.md").Id);
         window.Layout.Close(primary, window.Layout.Tabs(primary).Single(tab => tab.Path == "hello.txt").Id);
         Await(window.OpenDocumentAsync("README.md"));
