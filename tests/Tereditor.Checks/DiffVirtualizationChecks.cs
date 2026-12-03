@@ -63,7 +63,7 @@ internal static class DiffVirtualizationChecks
     private static void Guard()
     {
         var memory = new DiffGuardMemory(() => { });
-        var window = new Window { Width = 900, Height = 600 };
+        var window = new Window { Width = 1500, Height = 600 };
         window.Show();
         try
         {
@@ -134,7 +134,7 @@ internal static class DiffVirtualizationChecks
     {
         using var pane = Pane([new GitChange("big.txt", "M", " ", null, 1, 1), new GitChange("small.txt", "M", " ", null, 1, 1)],
             path => path == "big.txt" ? Diff(1200, 1) : Diff(900, 1));
-        var window = new Window { Width = 900, Height = 700, Content = pane };
+        var window = new Window { Width = 1500, Height = 700, Content = pane };
         window.Show();
         try
         {
@@ -160,7 +160,7 @@ internal static class DiffVirtualizationChecks
     private static void Hunks()
     {
         using var pane = Pane([new GitChange("hunks.txt", "M", " ", null, 80, 80)], _ => Hunked(80));
-        var window = new Window { Width = 900, Height = 400, Content = pane };
+        var window = new Window { Width = 1500, Height = 400, Content = pane };
         window.Show();
         try
         {
@@ -195,7 +195,7 @@ internal static class DiffVirtualizationChecks
     {
         var files = Enumerable.Range(0, 200).Select(index => new GitChange($"file-{index:D3}.txt", "M", " ", null, 1, 1)).ToArray();
         using var pane = Pane(files, _ => Diff(3, 1));
-        var window = new Window { Width = 900, Height = 600, Content = pane };
+        var window = new Window { Width = 1500, Height = 600, Content = pane };
         window.Show();
         try
         {
