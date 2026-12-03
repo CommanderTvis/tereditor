@@ -458,6 +458,8 @@ internal static class MemorySoak
         var contention = Monitor.LockContentionCount;
         var allocated = GC.GetTotalAllocatedBytes();
         var collections = GC.CollectionCount(0);
+        var threads = ThreadTicks();
+        using var ticks = new AllocationTicks();
         var clock = Stopwatch.StartNew();
         var jobs = 0L;
         var busy = TimeSpan.Zero;
@@ -474,6 +476,53 @@ internal static class MemorySoak
             $"thread pool items {ThreadPool.CompletedWorkItemCount - items}, lock contentions {Monitor.LockContentionCount - contention}, " +
             $"allocated {Megabytes(GC.GetTotalAllocatedBytes() - allocated)}, gen0 GCs {GC.CollectionCount(0) - collections}, threads {process.Threads.Count}, timers {Timer.ActiveCount}");
         foreach (var line in DispatcherTimers()) Console.WriteLine("SOAK idle dispatcher timer: " + line);
+        // CPU by thread name (Linux: clock ticks of 10 ms from /proc), so the pump's polling on the main thread stands apart.
+        var after = ThreadTicks();
+        foreach (var group in after.Where(item => threads.ContainsKey(item.Key)).GroupBy(item => item.Key.Name, item => item.Value - threads[item.Key])
+            .Select(group => (Name: group.Key, Count: group.Count(), Ticks: group.Sum())).Where(item => item.Ticks > 0).OrderByDescending(item => item.Ticks))
+            Console.WriteLine($"SOAK idle thread CPU: {group.Ticks * 10} ms on {group.Count} x {group.Name}");
+        // Sampled allocations (one sample about every 100 KB) by type.
+        foreach (var (type, bytes) in ticks.Bytes.OrderByDescending(item => item.Value).Take(12))
+            Console.WriteLine($"SOAK idle allocated: {Megabytes(bytes)} {type}");
+    }
+
+    private static Dictionary<(int Id, string Name), long> ThreadTicks()
+    {
+        var result = new Dictionary<(int, string), long>();
+        if (!OperatingSystem.IsLinux()) return result;
+        foreach (var task in Directory.EnumerateDirectories("/proc/self/task"))
+        {
+            try
+            {
+                var stat = File.ReadAllText(Path.Combine(task, "stat"));
+                // Fields after the parenthesized name: state is the first, utime the 12th and stime the 13th.
+                var fields = stat[(stat.LastIndexOf(')') + 2)..].Split(' ');
+                result[(int.Parse(Path.GetFileName(task), CultureInfo.InvariantCulture), File.ReadAllText(Path.Combine(task, "comm")).Trim())] =
+                    long.Parse(fields[11], CultureInfo.InvariantCulture) + long.Parse(fields[12], CultureInfo.InvariantCulture);
+            }
+            catch (IOException) { }
+        }
+        return result;
+    }
+
+    private sealed class AllocationTicks : System.Diagnostics.Tracing.EventListener
+    {
+        internal readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> Bytes = new();
+
+        protected override void OnEventSourceCreated(System.Diagnostics.Tracing.EventSource source)
+        {
+            if (source.Name == "Microsoft-Windows-DotNETRuntime") EnableEvents(source, System.Diagnostics.Tracing.EventLevel.Verbose, (System.Diagnostics.Tracing.EventKeywords)0x1);
+        }
+
+        protected override void OnEventWritten(System.Diagnostics.Tracing.EventWrittenEventArgs data)
+        {
+            if (data.EventName?.StartsWith("GCAllocationTick", StringComparison.Ordinal) != true || data.PayloadNames is null || data.Payload is null) return;
+            var type = data.PayloadNames.IndexOf("TypeName");
+            var amount = data.PayloadNames.IndexOf("AllocationAmount64");
+            if (type < 0 || amount < 0) return;
+            var bytes = Convert.ToInt64(data.Payload[amount], CultureInfo.InvariantCulture);
+            Bytes.AddOrUpdate(data.Payload[type] as string ?? "?", bytes, (_, total) => total + bytes);
+        }
     }
 
     // Avalonia keeps its running DispatcherTimers in a private list; their ticks name who keeps the UI thread busy.
