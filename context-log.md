@@ -672,3 +672,10 @@ folders show total +/− and collapse, indent stops at four levels. The choice i
 `OutlineTree` check, light and dark renders), format verify, full suite in three shards (shard 2 failed three unrelated
 cases under three concurrent shards and passed alone; cause not found). Not checked: macOS, Windows, a real pointer click
 on a folder row in the review (headless popup layer ate it; the folder's click event is raised instead).
+
+## 2026-12-03 — Forge pane icon: cloud, not pull request
+
+The Forge pane's core tool icon is now `cloud` (`LayoutSession.CoreTools`), so it no longer looks like Git Graph's branch icon. The
+"Changes" button inside the pane keeps the pull-request glyph. Specs in `Tereditor.Plugins.Forge` and `Tereditor.UI/Plugins` say cloud.
+Checked: Release build, format verify, rail and icon modes (see the final report). Not checked: the app window itself (no launch here); the
+PNG at `.cc-cloud-job` is a glyph render, not a screenshot of the app.
