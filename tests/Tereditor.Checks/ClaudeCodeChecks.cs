@@ -1812,7 +1812,17 @@ internal static class ClaudeCodeChecks
     {
         var plugin = Path.Combine(AppContext.BaseDirectory, "plugins", ClaudeCodeContract.Id, "assets", "marketplace", "claude-plugin");
         var hooks = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(plugin, "hooks", "hooks.json"))).RootElement.GetProperty("hooks");
-        Require(hooks.GetProperty("PreToolUse")[0].GetProperty("matcher").GetString() == "Grep|Glob|Bash" && hooks.TryGetProperty("SubagentStart", out _)
+        // The Bash group runs the script only for the commands it can advise on. Claude Code evaluates `if` (permission-rule syntax,
+        // one rule per handler, since 2.1.85) only on tool events; an older CLI that ignores it still runs the script, which filters itself.
+        var bash = hooks.GetProperty("PreToolUse").EnumerateArray().Single(group => group.TryGetProperty("matcher", out var matcher) && matcher.GetString() == "Bash").GetProperty("hooks").EnumerateArray().ToList();
+        Require(bash.Select(handler => handler.GetProperty("if").GetString()).OrderBy(rule => rule, StringComparer.Ordinal).SequenceEqual(["Bash(egrep *)", "Bash(git grep *)", "Bash(grep *)", "Bash(rg *)", "Bash(sed *)"])
+            && bash.All(handler => handler.GetProperty("command").GetString()!.EndsWith("code-intel.sh pretool", StringComparison.Ordinal)),
+            "The Bash code-intelligence hook is not limited to rg, grep, egrep, git grep and sed by `if` conditions.");
+        foreach (var (eventName, group) in hooks.EnumerateObject().SelectMany(e => e.Value.EnumerateArray().Select(group => (e.Name, group))))
+            foreach (var handler in group.GetProperty("hooks").EnumerateArray())
+                Require(!handler.TryGetProperty("if", out _) || eventName is "PreToolUse" or "PostToolUse" or "PostToolUseFailure" or "PermissionRequest" or "PermissionDenied",
+                    $"A {eventName} hook has an `if` condition, which Claude Code evaluates only on tool events; on others the hook would never run.");
+        Require(hooks.GetProperty("PreToolUse")[0].GetProperty("matcher").GetString() == "Grep|Glob" && hooks.TryGetProperty("SubagentStart", out _)
             && hooks.GetProperty("SessionStart").EnumerateArray().Any(group => group.GetProperty("hooks")[0].GetProperty("command").GetString()!.EndsWith("code-intel.sh session", StringComparison.Ordinal)),
             "The plugin does not register the code-intelligence hooks.");
         if (OperatingSystem.IsWindows()) return;

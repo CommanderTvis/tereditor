@@ -746,6 +746,14 @@ The bundled plugin contains hooks, skills and the MCP declaration. Besides statu
 carry code-intelligence guidance to every session and subagent (the plugin's `code-intel.sh`; silent without
 `THINKRAIL_MCP_URL`): a short reminder naming `lsp_navigate` and `lsp_diagnostics` at session and subagent start, and a
 rate-limited advisory note on code-symbol searches. The note never carries a permission decision and the script always exits 0.
+The Bash hook sits in its own PreToolUse group with one handler per tool the script can advise on (`rg`, `grep`, `egrep`,
+`git grep`, `sed`), each with an `if` condition (`Bash(rg *)` and so on). Claude Code evaluates `if` (permission-rule syntax, one
+rule per handler, tool events only) since 2.1.85 (docs: code.claude.com/docs/en/hooks, "Common fields" and "How `if` patterns match
+Bash commands"; checked against 2.1.334's docs). Every other Bash call spawns no process. A CLI that ignores `if` runs the script
+for every Bash call as before, and the script filters itself, so no version gate is needed; the plugin already needs 2.1.251
+(`PostModelSwitch`). A compound command with two of these tools runs the script once per matching handler: the note stays advisory.
+The status hooks (`on-*.sh`) and `edit-diagnostics.sh` carry no `if`: they must see every tool call (or the host decides by
+file type), and one rule cannot name Edit, Write and NotebookEdit. Codex's hooks.json has no `if` field; Pi and omp have no hook file.
 
 Two hooks close the gaps to Claude Code's built-in LSP tool (https://code.claude.com/docs/en/tools-reference#lsp-tool-behavior),
 which tereditor never enables: it would start a second set of language servers.

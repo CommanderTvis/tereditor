@@ -35,11 +35,46 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "Grep|Glob|Bash",
+				"matcher": "Grep|Glob",
 				"hooks": [
 					{
 						"type": "command",
 						"command": "${CLAUDE_PLUGIN_ROOT}/scripts/code-intel.sh pretool",
+						"timeout": 5
+					}
+				]
+			},
+			{
+				"matcher": "Bash",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "${CLAUDE_PLUGIN_ROOT}/scripts/code-intel.sh pretool",
+						"if": "Bash(rg *)",
+						"timeout": 5
+					},
+					{
+						"type": "command",
+						"command": "${CLAUDE_PLUGIN_ROOT}/scripts/code-intel.sh pretool",
+						"if": "Bash(grep *)",
+						"timeout": 5
+					},
+					{
+						"type": "command",
+						"command": "${CLAUDE_PLUGIN_ROOT}/scripts/code-intel.sh pretool",
+						"if": "Bash(egrep *)",
+						"timeout": 5
+					},
+					{
+						"type": "command",
+						"command": "${CLAUDE_PLUGIN_ROOT}/scripts/code-intel.sh pretool",
+						"if": "Bash(git grep *)",
+						"timeout": 5
+					},
+					{
+						"type": "command",
+						"command": "${CLAUDE_PLUGIN_ROOT}/scripts/code-intel.sh pretool",
+						"if": "Bash(sed *)",
 						"timeout": 5
 					}
 				]
