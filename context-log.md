@@ -663,3 +663,12 @@ old tab strips, environment chips keep closed chats, the Claude Code host keeps 
 rounds 299 to 91 MB ([memory budget](performance/memory-budget.md), Long-day soak). A standing `OSC 9;4;3` bar now rests
 after 30 s: bouncing, it cost 36 to 42 % of a core headless; the leading, unconfirmed candidate for the Mac's 87 % idle CPU.
 Checked on Linux: build, format, focused modes, full suite. Not verified: macOS, Metal, the running app.
+
+## 2026-12-03 — Changes review: file list can be a tree
+
+The review outline has a List | Tree switch. The tree is the Files pane's Changed tree, now shared code (`ChangeTreeNodes`);
+folders show total +/− and collapse, indent stops at four levels. The choice is the profile setting `ChangesOutlineTree`
+(the Files pane's own choice is per window and unsaved, so it is not shared). Checked: build, `--review-toolbar` (new
+`OutlineTree` check, light and dark renders), format verify, full suite in three shards (shard 2 failed three unrelated
+cases under three concurrent shards and passed alone; cause not found). Not checked: macOS, Windows, a real pointer click
+on a folder row in the review (headless popup layer ate it; the folder's click event is raised instead).
