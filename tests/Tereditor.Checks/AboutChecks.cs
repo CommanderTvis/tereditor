@@ -103,24 +103,14 @@ internal static class AboutChecks
         Require(headers.SequenceEqual(["About tereditor…", "Settings…"]) && menu.Items[1] is NativeMenuItemSeparator, "The application menu must hold About tereditor, then Settings.");
         var preferences = menu.Items.OfType<NativeMenuItem>().Single(item => item.Header == "Settings…");
         Require(preferences.Gesture is { } chord && chord.Equals(WindowShortcuts.Settings.Gesture), "Settings shows the window's Settings chord.");
-        var gear = ApplicationMenu.Gear(16, 2);
-        Require(gear.PixelSize == new Avalonia.PixelSize(32, 32) && gear.Size == new Avalonia.Size(16, 16), "The gear is 16 pt at 2x.");
-        var ring = new byte[32 * 32 * 4];
-        var buffer = System.Runtime.InteropServices.Marshal.AllocHGlobal(ring.Length);
-        try { gear.CopyPixels(new Avalonia.PixelRect(0, 0, 32, 32), buffer, ring.Length, 32 * 4); System.Runtime.InteropServices.Marshal.Copy(buffer, ring, 0, ring.Length); }
-        finally { System.Runtime.InteropServices.Marshal.FreeHGlobal(buffer); }
-        byte Alpha(int x, int y) => ring[(y * 32 + x) * 4 + 3];
-        Require(Alpha(16, 16 - 8) == 0 && Alpha(16 + 8, 16) == 0, "The gear is an outline: the band between the hub ring and the teeth' roots is empty, not filled.");
-        Require(Enumerable.Range(0, 32).Any(x => Alpha(x, 16) > 128), "The gear outline draws opaque strokes.");
-        Require(OperatingSystem.IsMacOS() ? preferences.Icon is { Size: { Width: 16, Height: 16 } } : preferences.Icon is null, "Settings carries the gear on macOS only.");
-        var drawn = 0;
-        Require(ApplicationMenu.MenuIcon(false, () => throw new InvalidOperationException("no system symbol off macOS"), () => throw new InvalidOperationException("no fallback off macOS")) is null, "Off macOS a menu item has no icon and asks for none.");
-        Require(ApplicationMenu.MenuIcon(true, () => null, () => { drawn++; return gear; }) == gear && drawn == 1, "Without the system symbol the drawn gear stands in.");
-        Require(ApplicationMenu.MenuIcon(true, () => gear, () => { drawn++; return null!; }) == gear && drawn == 1, "With the system symbol the fallback is not drawn.");
-        Require(OperatingSystem.IsMacOS() || SystemSymbol.Render("gearshape", 16, 3) is null, "Off macOS the system symbol is unavailable.");
-        if (OperatingSystem.IsMacOS() && SystemSymbol.Render("gearshape", 16, 3) is { } symbol)
-            Require(symbol.PixelSize == new Avalonia.PixelSize(48, 48) && symbol.Size == new Avalonia.Size(16, 16), "The system gear is 16 pt at 3x.");
-        Require(menu.Items.OfType<NativeMenuItem>().Where(item => item != preferences).All(item => item.Icon is null), "Only Settings has an icon.");
+        // No Avalonia icon anywhere: it would reach AppKit as a fixed-height, non-template PNG. The system gear goes on the native item (--mac-app-menu).
+        Require(menu.Items.OfType<NativeMenuItem>().All(item => item.Icon is null), "No application menu item carries an Avalonia bitmap icon, Settings included.");
+        Require(MacAppMenu.SettingsSymbol == "gearshape" && preferences.Header == MacAppMenu.SettingsHeader, "Settings… is the item that gets the system gearshape symbol.");
+        Require(MacAppMenu.ShowsSymbols(new Version(26, 0)) && MacAppMenu.ShowsSymbols(new Version(16, 0)) && MacAppMenu.ShowsSymbols(new Version(27, 1)),
+            "macOS 26 and later (16.0 is how Tahoe reports itself to older-SDK binaries) show the gear.");
+        Require(!MacAppMenu.ShowsSymbols(new Version(15, 7)) && !MacAppMenu.ShowsSymbols(new Version(14, 0)) && !MacAppMenu.ShowsSymbols(new Version(11, 0)),
+            "macOS 15 and older show no image on Settings, as native apps there do.");
+        Require(OperatingSystem.IsMacOS() || !MacAppMenu.Apply(1, new Version(26, 0)), "Off macOS nothing touches a native menu.");
         ((INativeMenuItemExporterEventsImplBridge)preferences).RaiseClicked();
         Require(settings == 1, "Settings runs its command.");
         Require(!headers.Any(header => header.Contains("Avalonia", StringComparison.OrdinalIgnoreCase)), "The application menu must not offer About Avalonia.");

@@ -3,8 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 
 using Tereditor.UI.Editor;
@@ -34,71 +32,25 @@ public static class ApplicationMenu
     /// Sets the application menu. Avalonia fills it with its own "About Avalonia" when none is set by the time the platform
     /// builds the menu bar, so this runs from <c>Initialize</c>, before that; the menu holds About tereditor and the platform items follow.
     /// </summary>
-    public static void SetApplicationMenu(Application app) => NativeMenu.SetMenu(app, AppMenu(() => Panels.Dialogs.About(ActiveWindow()),
-        () => { if (ActiveWindow() is WorkbenchWindow { IsActive: true } window) window.Run(WindowShortcuts.Settings); }));
+    public static void SetApplicationMenu(Application app)
+    {
+        var menu = AppMenu(() => Panels.Dialogs.About(ActiveWindow()),
+            () => { if (ActiveWindow() is WorkbenchWindow { IsActive: true } window) window.Run(WindowShortcuts.Settings); });
+        MacAppMenu.Attach(menu);
+        NativeMenu.SetMenu(app, menu);
+    }
 
     /// <summary>
     /// The application menu's own items; the platform adds Services, Hide, Hide Others, Show All and Quit around them.
-    /// Settings is the key workbench window's Command-comma; like the chord it does nothing while another window is key.
+    /// Settings is the key workbench window's Command-comma; like the chord it does nothing while another window is key. No item carries an
+    /// Avalonia icon: on macOS 26 and later <see cref="MacAppMenu"/> gives Settings the system gear on the native item.
     /// </summary>
     public static NativeMenu AppMenu(Action about, Action settings) =>
     [
         Item("About " + AboutInfo.Name + "…", Key.None, KeyModifiers.None, about),
         new NativeMenuItemSeparator(),
-        Follow(WithIcon(Item("Settings…", WindowShortcuts.Settings.Gesture, settings), SettingsIcon), WindowShortcuts.Settings, null),
+        Follow(Item(MacAppMenu.SettingsHeader, WindowShortcuts.Settings.Gesture, settings), WindowShortcuts.Settings, null),
     ];
-
-    private static readonly Lazy<Bitmap?> SettingsGlyph = new(() => MenuIcon(OperatingSystem.IsMacOS(), () => SystemSymbol.Render("gearshape", 16, 3), () => Gear(16, 2)));
-
-    /// <summary>The gear beside Settings, made once; macOS only, as the native menu is.</summary>
-    private static Bitmap? SettingsIcon => SettingsGlyph.Value;
-
-    /// <summary>
-    /// The icon source of a native menu item: nothing off macOS, the system symbol where macOS provides it, else the drawn fallback.
-    /// </summary>
-    public static Bitmap? MenuIcon(bool macOS, Func<Bitmap?> system, Func<Bitmap> fallback) => !macOS ? null : system() ?? fallback();
-
-    private static NativeMenuItem WithIcon(NativeMenuItem item, Bitmap? icon)
-    {
-        item.Icon = icon;
-        return item;
-    }
-
-    /// <summary>
-    /// A thin outlined gear (the weight of SF Symbols gearshape: a 1.1 pt stroke, eight teeth, a ring in the middle) in black with alpha at <paramref name="points"/> points and <paramref name="scale"/> pixels per point (16 at 2 is the native 16 pt menu icon
-    /// at 2x). Black on transparent is what macOS tints as a template image, so it follows the light or dark menu and the selection highlight.
-    /// </summary>
-    public static Bitmap Gear(int points, int scale)
-    {
-        var size = points * scale;
-        var bitmap = new RenderTargetBitmap(new PixelSize(size, size), new Vector(96 * scale, 96 * scale));
-        var middle = points / 2.0;
-        var outer = points * 0.43;
-        var root = points * 0.34;
-        const int teeth = 8;
-        var body = new StreamGeometry();
-        using (var context = body.Open())
-        {
-            for (var i = 0; i < teeth * 4; i++)
-            {
-                // Each tooth is a flat top and a flat root, 45 degrees apart over the circle, 11 degrees of flat per side.
-                var step = Math.PI * 2 / (teeth * 4);
-                var angle = (i - 0.5) * step - Math.PI / 2;
-                var radius = (i / 2) % 2 == 0 ? outer : root;
-                var point = new Point(middle + Math.Cos(angle) * radius, middle + Math.Sin(angle) * radius);
-                if (i == 0) context.BeginFigure(point, true); else context.LineTo(point);
-            }
-            context.EndFigure(true);
-            var hole = points * 0.17;
-            context.BeginFigure(new Point(middle + hole, middle), true);
-            context.ArcTo(new Point(middle - hole, middle), new Size(hole, hole), 0, false, SweepDirection.Clockwise);
-            context.ArcTo(new Point(middle + hole, middle), new Size(hole, hole), 0, false, SweepDirection.Clockwise);
-            context.EndFigure(true);
-        }
-        using var drawing = bitmap.CreateDrawingContext();
-        drawing.DrawGeometry(null, new Pen(Brushes.Black, 1.1, lineJoin: PenLineJoin.Round), body);
-        return bitmap;
-    }
 
     private static Window? ActiveWindow() =>
         Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop
