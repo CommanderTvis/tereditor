@@ -679,3 +679,7 @@ The Forge pane's core tool icon is now `cloud` (`LayoutSession.CoreTools`), so i
 "Changes" button inside the pane keeps the pull-request glyph. Specs in `Tereditor.Plugins.Forge` and `Tereditor.UI/Plugins` say cloud.
 Checked: Release build, format verify, rail and icon modes (see the final report). Not checked: the app window itself (no launch here); the
 PNG at `.cc-cloud-job` is a glyph render, not a screenshot of the app.
+
+## 2026-12-03 — README agents: Pi, omp and ACP
+
+README Agents list now names Claude Code (chat over stream-json), Codex (terminal only), Pi, omp and ACP, plus Model providers, each checked against the plugin specs and manifests. Docs only: `git diff --check` and link anchors checked; no build or checks run. Not updated: `docs/agents.md` and `docs/plugins.md` still say "very early" for omp and lack Pi and ACP rows in plugins.md.
