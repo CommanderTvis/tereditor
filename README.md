@@ -74,8 +74,12 @@ Headless tereditor runs inside a cloud session of Claude Code on <a href="https:
 
 ### Agents
 
-- <img src="docs/icons/claude.svg" alt="" height="20" align="top"> [Claude Code](https://code.claude.com/docs/en/overview) and <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codex-dark.svg"><img src="docs/icons/codex-light.svg" alt="" height="20" align="top"></picture> [Codex](https://github.com/openai/codex) get launchers, resume and status in workspace terminals.
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/omp-dark.svg"><img src="docs/icons/omp-light.svg" alt="" height="20" align="top"></picture> [omp](https://omp.sh) has very early support.
+- <img src="docs/icons/claude.svg" alt="" height="20" align="top"> [Claude Code](https://code.claude.com/docs/en/overview) runs in a workspace terminal, or as a chat over its stream-json protocol. Its pane shows the context it starts with, settings, capabilities and account.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codex-dark.svg"><img src="docs/icons/codex-light.svg" alt="" height="20" align="top"></picture> [Codex](https://github.com/openai/codex) runs in a workspace terminal, with launchers, resume and status. It has no chat view yet.
+- [Pi](https://github.com/earendil-works/pi) has early support. It opens as a chat over Pi's RPC mode, or runs Pi's own interface in a terminal when you choose Terminal. Settings › Pi can download a pinned Pi, which runs on Bun. Its pane installs and removes Pi packages.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/omp-dark.svg"><img src="docs/icons/omp-light.svg" alt="" height="20" align="top"></picture> [omp](https://omp.sh) has basic early support. It runs in a workspace terminal, from a pinned copy that runs on Bun or from your own command.
+- Agents over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) have early support, in the chat view. Each ACP agent has its own chip in the Agent pane. Each agent handles its own sign-in, and tereditor does not ask for credentials.
+- Model providers keeps your provider API keys. It can start Claude Code, Codex, Pi and omp with a provider, when the agent takes that provider's API.
 - Claude Code, Codex and Pi can run through [JetBrains Air Gateway](https://www.jetbrains.com/air/gateway/).
 
 ## Install
