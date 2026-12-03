@@ -17,6 +17,25 @@ public static class BlueprintContract
 {
     public const string Id = "blueprint";
     public const string File = "BLUEPRINT.md";
+
+    /// <summary>
+    /// Where an idea longer than <see cref="IdeaInlineLimit"/> is written, at the workspace root beside <see cref="File"/>, so the
+    /// agent reads it from disk instead of getting it in a command line or typed into its terminal.
+    /// </summary>
+    public const string IdeaFile = "BLUEPRINT-IDEA.md";
+
+    /// <summary>The longest idea, in characters, that goes into the agent's opening prompt itself.</summary>
+    public const int IdeaInlineLimit = 1_500;
+
+    /// <summary>
+    /// The longest idea, in characters (about 100 pages of prose). The text box lays out every character on the UI thread, so a
+    /// bigger paste would make typing lag; a larger source belongs in a document, which the start form also takes.
+    /// </summary>
+    public const int MaxIdeaLength = 200_000;
+
+    /// <summary>The plain message for an idea over <see cref="MaxIdeaLength"/>.</summary>
+    public static string IdeaTooLong(int length) =>
+        $"This idea is {length:N0} characters. The limit is {MaxIdeaLength:N0}. Shorten it, or save it as a document and choose A document.";
     public static readonly PluginMethod<BlueprintOpen, BlueprintOpened> Open = new("open");
     public static readonly PluginMethod<BlueprintSetAuthor, BlueprintAck> SetAuthor = new("setAuthor");
     public static readonly PluginMethod<BlueprintScope, BlueprintAck> Close = new("close");

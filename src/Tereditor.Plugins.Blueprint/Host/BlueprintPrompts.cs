@@ -80,13 +80,24 @@ internal static class BlueprintPrompts
         Leave {{path}} exactly as it is — it is the source, not the draft. Write the file, then tell me in one line what it turned out to specify — do not paste the document into this conversation.
         """;
 
-    private static string Idea(string brief) => $$"""
+    private static string Idea(string brief, bool inFile) => inFile
+        ? $$"""
+        Write the interactive specification for the idea in {{BlueprintContract.IdeaFile}}, into {{BlueprintContract.File}}.
+        
+        The idea is long, so it is in that file, exactly as I wrote it. Read all of it first. Leave {{BlueprintContract.IdeaFile}} as it is: it is the source, not the draft.
+        
+        {{Coverage}} Write the file first, then tell me in one line what you chose to build — do not paste the document into this conversation.
+        """
+        : $$"""
         Write the interactive specification for this idea, into {{BlueprintContract.File}}:
         
         {{brief.Trim()}}
         
         {{Coverage}} Write the file first, then tell me in one line what you chose to build — do not paste the document into this conversation.
         """;
+
+    /// <summary>Whether the opening prompt for <paramref name="source"/> points at <see cref="BlueprintContract.IdeaFile"/> instead of holding the idea.</summary>
+    internal static bool IdeaInFile(BlueprintSource source) => source is BlueprintIdea idea && idea.Brief.Trim().Length > BlueprintContract.IdeaInlineLimit;
 
     private static string Existing() => $$"""
         Read {{BlueprintContract.File}} in this directory. It is the interactive specification for this project, rendered in a live panel beside this conversation.
@@ -100,7 +111,7 @@ internal static class BlueprintPrompts
     {
         BlueprintProduct => Product(),
         BlueprintSpec spec => Spec(spec.Path),
-        BlueprintIdea idea => Idea(idea.Brief),
+        BlueprintIdea idea => Idea(idea.Brief, IdeaInFile(source)),
         _ => throw new ArgumentOutOfRangeException(nameof(source))
     };
 

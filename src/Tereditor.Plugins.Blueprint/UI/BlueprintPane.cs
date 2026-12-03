@@ -38,7 +38,7 @@ internal sealed partial class BlueprintPane : UserControl
             var outline = this.FindControl<ScrollViewer>("Outline")!;
             outline.IsVisible = !outline.IsVisible;
         };
-        SizeChanged += (_, e) => Fit(e.NewSize.Width);
+        SizeChanged += (_, e) => Fit(e.NewSize);
         AttachedToVisualTree += (_, _) => { store.Changed += Changed; store.Follow(workspace); Render(); };
         DetachedFromVisualTree += (_, _) => store.Changed -= Changed;
         Render();
@@ -51,8 +51,11 @@ internal sealed partial class BlueprintPane : UserControl
     }
 
     /// <summary>Padding shrinks with the pane and the outline never takes more than a third of it.</summary>
-    private void Fit(double width)
+    private void Fit(Avalonia.Size size)
     {
+        var width = size.Width;
+        // A long idea scrolls in its own box: it takes at most a third of the pane's height, never the whole pane.
+        this.FindControl<ScrollViewer>("BriefScroll")!.MaxHeight = Math.Max(48, Math.Min(160, size.Height / 3));
         var gap = width < 320 ? 8 : 16;
         foreach (var name in new[] { "Header", "Edits", "Changes" }) this.FindControl<Border>(name)!.Padding = new Avalonia.Thickness(gap, 8);
         document.Margin = new Avalonia.Thickness(gap, 12);

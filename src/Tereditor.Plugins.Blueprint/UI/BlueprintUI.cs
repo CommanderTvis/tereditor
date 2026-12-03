@@ -69,7 +69,7 @@ public sealed class BlueprintUI : PluginUIModule
             {
                 var launcher = fields.UpdateLaunchers(context.Launchers());
                 var availability = launcher?.Availability();
-                start.IsEnabled = !busy && fields.Source is not null && availability?.Available == true;
+                start.IsEnabled = !busy && fields.Ready && availability?.Available == true;
                 label.Text = busy ? "Starting…" : fields.Idea ? "Draft it" : "Take it over";
                 ToolTip.SetTip(start, availability?.Available == true ? null : availability?.Reason ?? "Enable the Claude Code or Codex plugin to author a blueprint in a terminal.");
                 ToolTip.SetShowOnDisabled(start, true);

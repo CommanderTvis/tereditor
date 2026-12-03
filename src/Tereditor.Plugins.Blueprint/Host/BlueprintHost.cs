@@ -75,14 +75,19 @@ public sealed class BlueprintHost : PluginHostModule
             await context.WatchWorkspaceAsync(parameters.WorkspaceId, ct);
             return await Task.Run(() =>
             {
+                BlueprintSource source;
+                bool existing;
+                BlueprintState state;
                 lock (gate)
                 {
-                    var existing = BlueprintSessions.ReadFile(workspace.Path) is not null;
-                    var source = existing ? parameters.Source : ResolveSource(workspace.Path, parameters.Source);
-                    var state = sessions.Open(parameters.WorkspaceId, workspace.Path, source, parameters.AgentId);
-                    return new BlueprintOpened(state, existing ? BlueprintPrompts.ExistingBlueprint() : BlueprintPrompts.Opening(source),
-                        BlueprintPrompts.Appendix);
+                    existing = BlueprintSessions.ReadFile(workspace.Path) is not null;
+                    source = existing ? parameters.Source : ResolveSource(workspace.Path, parameters.Source);
+                    // The long text goes to disk before the session opens; the agent reads the file, so it never rides a command line.
+                    if (!existing && BlueprintPrompts.IdeaInFile(source)) WriteIdea(workspace.Path, ((BlueprintIdea)source).Brief);
+                    state = sessions.Open(parameters.WorkspaceId, workspace.Path, source, parameters.AgentId);
                 }
+                return new BlueprintOpened(state, existing ? BlueprintPrompts.ExistingBlueprint() : BlueprintPrompts.Opening(source),
+                    BlueprintPrompts.Appendix);
             }, ct);
         });
         context.Method(BlueprintContract.Get, async (parameters, _, ct) =>
@@ -138,11 +143,23 @@ public sealed class BlueprintHost : PluginHostModule
         return ValueTask.FromResult<PluginDisposer?>(null);
     }
 
+    /// <summary>Writes the idea byte for byte as UTF-8 without a byte order mark, through a temporary file so the agent never reads half of it.</summary>
+    internal static void WriteIdea(string root, string brief)
+    {
+        var path = Path.Combine(root, BlueprintContract.IdeaFile);
+        var temporary = path + ".tmp";
+        File.WriteAllText(temporary, brief, new System.Text.UTF8Encoding(false));
+        File.Move(temporary, path, true);
+    }
+
     private static BlueprintSource ResolveSource(string root, BlueprintSource source)
     {
         if (source is BlueprintIdea idea)
-            return idea.Brief.Trim() is { Length: > 0 } brief ? new BlueprintIdea(brief)
-                : throw new ArgumentException("Describe what you want to build first.");
+        {
+            if (idea.Brief.Trim() is not { Length: > 0 } brief) throw new ArgumentException("Describe what you want to build first.");
+            return brief.Length <= BlueprintContract.MaxIdeaLength ? new BlueprintIdea(brief)
+                : throw new ArgumentException(BlueprintContract.IdeaTooLong(brief.Length));
+        }
         if (source is BlueprintProduct) return source;
         var spec = (BlueprintSpec)source;
         var absolute = Path.GetFullPath(spec.Path, root);

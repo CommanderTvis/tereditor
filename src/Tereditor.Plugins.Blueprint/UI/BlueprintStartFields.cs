@@ -36,7 +36,12 @@ internal sealed partial class BlueprintStartFields : UserControl
         this.FindControl<RadioButton>("Idea")!.IsCheckedChanged += (_, _) => Render();
         this.FindControl<RadioButton>("Product")!.IsCheckedChanged += (_, _) => Render();
         this.FindControl<RadioButton>("Spec")!.IsCheckedChanged += (_, _) => Render();
-        this.FindControl<TextBox>("Brief")!.TextChanged += (_, _) => Changed?.Invoke();
+        this.FindControl<TextBox>("Brief")!.TextChanged += (_, _) =>
+        {
+            // Only the length is read here: copying or trimming a big paste on every change would lag the field.
+            ShowError(Idea && IdeaLength > BlueprintContract.MaxIdeaLength ? BlueprintContract.IdeaTooLong(IdeaLength) : null);
+            Changed?.Invoke();
+        };
         this.FindControl<Button>("Pick")!.Click += async (_, _) =>
         {
             try
@@ -54,7 +59,17 @@ internal sealed partial class BlueprintStartFields : UserControl
 
     public BlueprintSource? Source => this.FindControl<RadioButton>("Product")!.IsChecked == true ? new BlueprintProduct()
         : this.FindControl<RadioButton>("Spec")!.IsChecked == true ? path is null ? null : new BlueprintSpec(path)
-        : this.FindControl<TextBox>("Brief")!.Text?.Trim() is { Length: > 0 } brief ? new BlueprintIdea(brief) : null;
+        : HasIdea && !IdeaTooLong ? new BlueprintIdea(this.FindControl<TextBox>("Brief")!.Text!.Trim()) : null;
+
+    /// <summary>Whether <see cref="Source"/> would be set, without copying the idea.</summary>
+    public bool Ready => this.FindControl<RadioButton>("Product")!.IsChecked == true
+        || (this.FindControl<RadioButton>("Spec")!.IsChecked == true ? path is not null : HasIdea && !IdeaTooLong);
+
+    private int IdeaLength => this.FindControl<TextBox>("Brief")!.Text?.Length ?? 0;
+    private bool HasIdea => this.FindControl<TextBox>("Brief")!.Text is { Length: > 0 } text && !text.AsSpan().IsWhiteSpace();
+
+    /// <summary>Whether the idea is over <see cref="BlueprintContract.MaxIdeaLength"/>; the start button stays off and the form says why.</summary>
+    public bool IdeaTooLong => IdeaLength > BlueprintContract.MaxIdeaLength;
 
     public bool Idea => this.FindControl<RadioButton>("Idea")!.IsChecked == true;
 
