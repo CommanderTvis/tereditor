@@ -619,3 +619,12 @@ its key. Checked: build, format, `--setting-words`, `--claude-code`, `--codex`, 
 The plugin's Bash code-intelligence hook (PreToolUse) now has one handler per tool it advises on (`rg`, `grep`, `egrep`,
 `git grep`, `sed`), each with an `if` rule, so other Bash calls start no process. Other hooks kept: they need every event.
 `--claude-code` asserts the rules and that `if` sits only on tool events. Not run: the real CLI (no API offline), Windows/macOS.
+
+## 2026-12-02 — Changed in a plain folder: inset message, no Git toolbar
+- A folder that is not a Git repository shows “This folder is not a Git repository.” in Files › Changed and the Changes review
+  tab: inset 12 px, wrapping, top-aligned (`Ui.Note`); the Git-only toolbar is hidden there.
+- Checks: `--case plain-folder-panes` (new; inset, narrow wrap, hidden controls, light and dark renders), `files-modes-ui`,
+  `review-toolbar`, `ci-coverage`; format verify. Before/after renders in the job artifact.
+- Full suite, three lanes: one failure, `ChangesBranchSwitchChecks` (a 30 s wait under load, line 78). It passes alone and
+  three times concurrently; its cause is not found. Not changed by this task (the change is a plain-folder toolbar only).
+- Not checked: macOS and Windows rendering.
