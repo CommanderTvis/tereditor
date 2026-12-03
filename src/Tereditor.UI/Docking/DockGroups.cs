@@ -20,6 +20,9 @@ public sealed partial class DockSurface
     private readonly List<Border> contentHosts = [];
     private readonly Dictionary<string, List<(Control Control, string Tab)>> tabSites = [];
     private readonly Dictionary<string, StackPanel> tabTails = [];
+    // The tails each group's strip registered, so a group drawn again drops those of tabs it no longer has (a closed
+    // tab's tail would keep the strip it was built in, with every tab's chrome and handlers, until the next full redraw).
+    private readonly Dictionary<string, List<(string Tab, StackPanel Tail)>> groupTails = [];
     private readonly Dictionary<string, Control> groupHeaders = [];
     private readonly Dictionary<string, Action> selectionUpdates = [];
     private readonly List<Action> modifiedUpdates = [];
@@ -450,6 +453,8 @@ public sealed partial class DockSurface
             {
                 var tail = new StackPanel { Name = "TabTail", Tag = tab.Id, IsVisible = false, Focusable = false };
                 tabTails[tab.Id] = tail;
+                if (!groupTails.TryGetValue(group.Id, out var registered)) groupTails[group.Id] = registered = [];
+                registered.Add((tab.Id, tail));
                 // A pane member's tail stays inside the bubble, right below the member and before the next one.
                 if (bubble is not null) bubble.Children.Add(tail);
                 else tabs.Children.Add(tail);
@@ -557,6 +562,13 @@ public sealed partial class DockSurface
     /// created), by tab id. A slot is not a tab: it holds no site, so reordering, drops and arrow keys count only tabs.
     /// </summary>
     public IReadOnlyDictionary<string, StackPanel> TabTails => tabTails;
+
+    private void ForgetTails(string group)
+    {
+        if (!groupTails.Remove(group, out var registered)) return;
+        foreach (var (tab, tail) in registered)
+            if (tabTails.GetValueOrDefault(tab) == tail) tabTails.Remove(tab);
+    }
 
     private void PlaceStrip(DockGroup group, Grid panel, Border strip, StripStyle style)
     {

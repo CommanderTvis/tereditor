@@ -224,7 +224,7 @@ public sealed partial class DockSurface : Grid
         foreach (var host in contentHosts) host.Child = null;
         contentHosts.Clear(); builtGroups.Clear(); tabSites.Clear(); groupHeaders.Clear(); selectionUpdates.Clear(); tabRetitles.Clear();
         activeTabUpdates.Clear(); phonePanes.Clear();
-        modifiedUpdates.Clear(); centerActionUpdates.Clear(); sites.Clear(); nestedStrips.Clear(); tabTails.Clear(); stripLayouts.Clear();
+        modifiedUpdates.Clear(); centerActionUpdates.Clear(); sites.Clear(); nestedStrips.Clear(); tabTails.Clear(); groupTails.Clear(); stripLayouts.Clear();
         renderedMode = CenterTabs?.Invoke();
         foreach (var control in shell.Children.Where(control => control != centerRegion && !auxiliaryRegions.Values.Contains(control)).ToArray())
             shell.Children.Remove(control);
@@ -359,6 +359,7 @@ public sealed partial class DockSurface : Grid
     private Control BuildTrackedGroup(DockGroup group, (Grid Panel, DockPanel Body)? kept = null)
     {
         activeTabUpdates.Remove(group.Id);
+        ForgetTails(group.Id);
         int hosts = contentHosts.Count, placed = sites.Count, modified = modifiedUpdates.Count, actions = centerActionUpdates.Count;
         tabRetitles.Remove(group.Id);
         var control = BuildGroup(group, kept);
