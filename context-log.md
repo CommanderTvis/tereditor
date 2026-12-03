@@ -683,3 +683,7 @@ PNG at `.cc-cloud-job` is a glyph render, not a screenshot of the app.
 ## 2026-12-03 — README agents: Pi, omp and ACP
 
 README Agents list now names Claude Code (chat over stream-json), Codex (terminal only), Pi, omp and ACP, plus Model providers, each checked against the plugin specs and manifests. Docs only: `git diff --check` and link anchors checked; no build or checks run. Not updated: `docs/agents.md` and `docs/plugins.md` still say "very early" for omp and lack Pi and ACP rows in plugins.md.
+
+## 2026-12-03 — User docs without internal details
+
+README and the user pages under `docs/` lost class, tool, setting-key, protocol and build details. The removed facts that matter to contributors are in "Details moved from the user docs" in `docs/develop/agent-reference.md`. Architecture and developer docs were not edited otherwise. Docs only: links, anchors and whitespace checked, no build.
