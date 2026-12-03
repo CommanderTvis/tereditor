@@ -687,3 +687,9 @@ README Agents list now names Claude Code (chat over stream-json), Codex (termina
 ## 2026-12-03 — User docs without internal details
 
 README and the user pages under `docs/` lost class, tool, setting-key, protocol and build details. The removed facts that matter to contributors are in "Details moved from the user docs" in `docs/develop/agent-reference.md`. Architecture and developer docs were not edited otherwise. Docs only: links, anchors and whitespace checked, no build.
+
+## 2026-12-03 — Diffs: inline when split halves are too narrow
+Split diffs (diff tabs, Markdown Source, the changes review) draw inline when each half would show under 60 visible code
+columns and return at 72; the Split choice stays, dims and says why. Place kept: top file line, review hunk host. Checks run on
+Linux: build, format, `--diff-width`, `--review-presentation`, `--review-toolbar`, `--diff-virtualization`; full suite in 3 shards (one
+failure, a 900 px window in DiffVirtualizationChecks, widened and rerun alone). macOS and CI not verified.
