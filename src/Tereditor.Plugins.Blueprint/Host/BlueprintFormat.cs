@@ -14,11 +14,6 @@ public static partial class BlueprintFormat
         var slug = SlugCharacters().Replace(text.ToLowerInvariant(), "-").Trim('-');
         return slug.Length == 0 ? "unnamed" : slug;
     }
-    public static string Humanize(string id)
-    {
-        var words = id.Replace('-', ' ').Trim();
-        return words.Length == 0 ? "" : char.ToUpperInvariant(words[0]) + words[1..];
-    }
     private static (string Label, string Axis) SplitOption(string body)
     {
         foreach (var separator in AxisSeparators)
@@ -102,7 +97,7 @@ public static partial class BlueprintFormat
                 if (id != wanted)
                     notes.Add(new(id, $"\"{wanted}\" is already taken, so this one answers to \"{id}\" — the reader's choice on the first is not the one they see here"));
                 open = new(new(id, knownKind && named == "multi" ? BlueprintControlKind.Multi : BlueprintControlKind.Select,
-                    Humanize(id), [], [], true, false), !knownKind);
+                    rawId.Length > 0 ? rawId : id, [], [], true, false), !knownKind);
                 continue;
             }
             if (open is not null)

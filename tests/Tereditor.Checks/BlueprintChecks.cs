@@ -81,7 +81,7 @@ internal static class BlueprintChecks
         Console.WriteLine("PASS Blueprint wraps its text and toolbar at 160 to 700 px");
     }
 
-    private const string FourOptions = "Intro.\n\n!control multi signature-algorithms\n[x] Ed25519 — small, fast keys that are hard to misuse and widely supported by modern tools\n[ ] ECDSA P-256 — needed for older hardware tokens and some enterprise policies that ban Ed25519\n[ ] RSA 3072 — works almost everywhere but keys and signatures are large and slow\n[x] ML-DSA — resists future quantum attacks but support is still new\n";
+    private const string FourOptions = "Intro.\n\n!control multi Signature_algorithms\n[x] Ed25519 — small, fast keys that are hard to misuse and widely supported by modern tools\n[ ] ECDSA P-256 — needed for older hardware tokens and some enterprise policies that ban Ed25519\n[ ] RSA 3072 — works almost everywhere but keys and signatures are large and slow\n[x] ML-DSA — resists future quantum attacks but support is still new\n";
 
     /// <summary>Option rows start at the card's left content edge and descriptions use the width beside the check box, narrow and wide. Set TEREDITOR_BLUEPRINT_SHOTS to write PNGs.</summary>
     private static void OptionLayout(E2eWorkspace app, UserControl pane, string project)
@@ -107,6 +107,8 @@ internal static class BlueprintChecks
                 var frame = view.GetLogicalDescendants().OfType<Border>().First(border => border.Name == "Frame");
                 var edge = frame.Padding.Left + frame.BorderThickness.Left;
                 var heading = view.GetLogicalDescendants().OfType<Control>().First(control => control.Name == "Heading");
+                Require(view.GetLogicalDescendants().OfType<TextBlock>().First(block => block.Name == "Title").Text == "Signature_algorithms",
+                    "The control label is the name exactly as the document wrote it, not a reworded key.");
                 var headingBox = heading.TranslatePoint(default, frame)!.Value;
                 var boxes = view.GetLogicalDescendants().OfType<CheckBox>().Where(box => box.Name == "BlueprintCheckbox").ToArray();
                 foreach (var box in boxes)

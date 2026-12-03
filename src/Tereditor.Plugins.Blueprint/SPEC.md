@@ -34,7 +34,7 @@ The parser reads optional leading YAML frontmatter and alternating prose/control
 blocks. `!control select stable-id` accepts `= Selected — reason` and `- Alternative —
 reason`. `!control multi stable-id` accepts `[x] Selected — reason` and `[ ] Alternative
 — reason`. IDs slug their question or label; duplicates receive numeric suffixes.
-The kind can be inferred for legacy markers. Missing/unknown IDs, kinds and reasons
+A control's label is the name exactly as the author wrote it on the marker (`rp-hosting` shows as `rp-hosting`; no capitalizing, no hyphen-to-space); the format has no title field, and a marker without a name shows its generated id. The kind can be inferred for legacy markers. Missing/unknown IDs, kinds and reasons
 produce the fork's diagnostic notes. Incomplete syntax while the author is streaming
 is kept pending rather than exposed as malformed prose. Serialization and block line
 spans derive from the same rendered block representation.
