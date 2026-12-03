@@ -613,3 +613,9 @@ and no line repeats it; Pi shows keys only. `--setting-words` fails on a title t
 Codex titles exist only for keys the public reference describes (verbatim text read from learn.chatgpt.com; the middle of that
 page was not readable verbatim, so those keys show only the key); `autoDreamEnabled` has no local description and shows only
 its key. Checked: build, format, `--setting-words`, `--claude-code`, `--codex`, `--pi`, merge lane in shards.
+
+## 2026-12-02 — Claude Code hook `if` conditions
+
+The plugin's Bash code-intelligence hook (PreToolUse) now has one handler per tool it advises on (`rg`, `grep`, `egrep`,
+`git grep`, `sed`), each with an `if` rule, so other Bash calls start no process. Other hooks kept: they need every event.
+`--claude-code` asserts the rules and that `if` sits only on tool events. Not run: the real CLI (no API offline), Windows/macOS.
