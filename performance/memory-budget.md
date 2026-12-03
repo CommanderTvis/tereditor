@@ -85,8 +85,61 @@ whether the peak was managed, graphics or neither.
 
 The counters showed 2 `JsonReaderException` a second: the interrupt poll parsed the empty piece after the transcript's last
 newline and the line cut by its 16 KB tail (fixed). Also running all the time, from code: a `ps` snapshot every 2.5 s from
-each agent plugin's `AgentWatch` (Claude Code, Codex, Pi and omp construct one each; whether they share a snapshot was not checked), a 1 s UI lag probe, a 3 s folder
+each agent plugin's `AgentWatch` (Claude Code, Codex, Pi and omp construct one each, and they do not share a snapshot: see Long-day soak), a 1 s UI lag probe, a 3 s folder
 sweep and terminal memory guard. The 16 lock contentions a second and the 100 % CPU at 2 min 38 s were not explained.
+
+## Long-day soak (2026-12-03)
+
+The Mac reading: 1335 MB footprint after 16 h 22 min at 87 % CPU, with VM_ALLOCATE (untagged) 712 MB, owned unmapped
+graphics 272 MB and MALLOC_SMALL 155 MB; the managed heap seemed to grow from about 190 to 700 MB over a day. The headless
+`--memory-soak` (`scripts/README.md`, "Memory soak") replays such a day in rounds on a Linux VM. Each round switches
+workspaces and projects, streams four fake agent terminals and closes them, runs a 12-turn chat with tool calls and closes
+it, opens and closes six files, a diff and Settings, and refreshes the Agent and Forge panes. A Claude Code terminal, a Codex
+terminal and one chat stay open and get more output and turns every round. The heap is read after three full GCs and a
+compacting one.
+
+| Build | Heap after round 1 | Round 10 | Round 30 | Growth a round |
+| --- | --- | --- | --- | --- |
+| Before | 55.0 MB | 141.7 MB | 299.1 MB | 8.4 MB |
+| Closed dialog cards free their window | 48.1 MB | 126.8 MB | not run | 8.7 MB (rounds 1 to 10; before: 9.6) |
+| Closed tabs forget their tab tails | 50.2 MB | 120.5 MB | not run | 7.8 MB (rounds 1 to 10) |
+| Environment chips subscribe only while shown | 51.4 MB | 122.7 MB | not run | 7.9 MB (rounds 1 to 10) |
+| The three together | 47.4 MB | 100.0 MB | 217.5 MB | 5.9 MB |
+| And closed Claude Code chats leave the host | 42.6 MB | 56.5 MB | 89.7 MB | 1.6 MB |
+
+What each leak kept, from `dotnet-gcdump` diffs and `dotnet-dump gcroot`:
+
+- Tab tails: rebuilding one dock group (a tab closing, a title change) left every tab's tail in the window's map, and each
+  tail kept the old strip with all its tabs, menus, progress strips, bell and failed marks. Only a full layout rebuild (a
+  workspace switch) cleared them, which is why the soak's switch phase gave memory back. Biggest in the documents phase.
+- Environment chips: the chips row under a chat or terminal subscribed to the Env plugin's channel when built and never
+  let go, so every closed chat view stayed reachable from the plugin runtime.
+- Dialog cards: a dialog shown as a card over the window never closed its hidden window, which Avalonia subscribes to
+  app-wide input when built; each busy-terminal close confirmation stayed with its card.
+- Claude Code chats: closing a chat ended its process but kept the session with every item (tool inputs as JSON,
+  outputs as strings) for the app's life. Most of the remaining growth; Pi and ACP chats already dropped theirs.
+
+The gate case `memory-leaks` holds the first three to counts; `--claude-chat-host` checks the fourth. The 1.6 MB a round
+left is mostly the chat kept open all day (4 turns of 8 tool calls of 2 to 32 KB each round), which is by design, plus
+Avalonia's style and composition objects of that chat's rows. Phase sums are not a reliable split: objects released late
+(on the next layout pass or dispatcher turn) are credited to the next phase, so a phase can show negative growth.
+
+Idle minute after 30 rounds (two agent terminals and one chat open, all quiet): 3.3 % of one core in all, 0.5 % of it
+the soak's own dispatcher polling. Thread-pool workers 990 ms a minute, the runtime's timer thread 490 ms, the two PTY
+readers 90 ms; 92 thread-pool items a second; 64 MB a minute allocated, mostly strings, char arrays and regex matches; one
+dispatcher timer (the Files panel's 15 s refresh). The before build idled at 2.0 % with the same timers, and a 3-round run
+at 3.6 %, so idle managed work does not grow with the length of the day. The four agent watchers (Claude Code, Codex, Pi,
+omp) each start their own `ps -A` every 2.5 s while a terminal is open: 96 launches a minute here, about 100 with the
+Processes table. They do not share a snapshot. That costs `ps` its own CPU and the app little.
+
+Not explained, and not measurable here: the 87 % CPU and most of the 1335 MB. Headless runs have no Metal, Ghostty
+renderer or compositor frames, so render-loop CPU, owned graphics memory (272 MB) and native mmap inside VM_ALLOCATE are
+unchecked. The managed leaks found grow the heap by about 8 MB a round of this workload; whether the Mac's 500 MB of
+heap growth came from them depends on how many tabs, chats and confirmations a real day closes, which only a Mac run with
+the fixes can tell. A terminal left in indeterminate progress (`OSC 9;4;3`) outside an agent session keeps a 33 ms
+dispatcher timer and a redraw running while its strip bounces; that is a render cost a headless run cannot price.
+Next on the Mac: `sample <pid> 10` (or an Instruments time profile) during the high-CPU idle, and `footprint` after a
+day with these fixes.
 
 ## The next Mac measurement
 

@@ -97,6 +97,25 @@ scripts/mise run memory-footprint --label all TEREDITOR_MEMORY_SKIA_GPU_MB=16 TE
 
 Each run starts the instrumented app with only the named switches, records `System.Runtime` and `Tereditor-Memory` from launch with `dotnet-counters` (installed as above), takes `footprint` and `vmmap -summary` after `--settle` minutes (default 7: use the app for about 4, then leave it), and after you quit the app prints one table with a column per recorded run (footprint's total, the counters, the switches). The raw files stay in `artifacts/memory-footprint`; `--table` prints the table again, `--clear` deletes the runs, `--print` shows the commands. Use the same profile, tabs and window size in every run, or the columns are not comparable.
 
+### Memory soak
+
+For growth over a long day, without the app or a Mac, run the headless soak (not in the gate; minutes per 10 rounds):
+
+```sh
+TEREDITOR_CHECKS_ROOT=/tmp/soak scripts/mise x -- dotnet tests/Tereditor.Checks/bin/Release/net11.0/Tereditor.Checks.dll --memory-soak 30
+```
+
+Each round switches workspaces and projects, streams fake Claude Code, Codex, omp and Pi terminals and closes them, runs a chat of 12 turns with tool calls and closes it, opens and closes documents, a diff and Settings, and refreshes the Agent and Forge panes; a Claude Code and a Codex terminal and one chat stay open all day. After every phase it prints a `SOAK` line with the heap after full GCs, then the growth per phase from round 3 on, then an idle minute: process CPU, thread-pool items, allocation and the running dispatcher timers. A second argument runs only that phase. Environment:
+
+| Variable | Effect |
+| --- | --- |
+| `TEREDITOR_SOAK_IDLE_SECONDS` | Length of the idle measurement (default 60). |
+| `TEREDITOR_SOAK_DUMPS=<dir>` | Writes `dotnet-gcdump` files after round 2 and at the end; compare them with `dotnet-gcdump report`. |
+| `TEREDITOR_SOAK_HEAPDUMP=1` | Also writes heap dumps there, for `dotnet-dump analyze` and `gcroot`. |
+| `TEREDITOR_SOAK_GCDUMP`, `TEREDITOR_SOAK_DOTNET_DUMP` | Paths to the tools (default: on PATH). |
+
+The gate case `memory-leaks` (`--memory-leaks`) holds the leaks the soak found to counts. Results: `performance/memory-budget.md`, "Long-day soak".
+
 ### Browser
 
 ```sh
