@@ -654,3 +654,12 @@ Multi-choice option rows sat in grid column 1 beside the Auto label column, so t
   runs passed. Cause open.
 - Checked: build, format, `--changes`, `--changes-menu`, `--changes-branch-switch`, full gate `--lanes 3`. Not: Git fixtures
   (no `TEREDITOR_TEST_GIT_SOURCE`), Browser, Android, macOS, Windows.
+
+## 2026-12-03 — Memory: a long-day soak and four leaks
+
+`--memory-soak` replays a workbench day headlessly and prints the heap per phase and an idle minute; `--memory-leaks`
+(gate case `memory-leaks`) holds the fixes to counts. Fixed: closed dialog cards keep their window, rebuilt tab groups keep
+old tab strips, environment chips keep closed chats, the Claude Code host keeps closed chats' items. Heap after 30 soak
+rounds 299 to 91 MB ([memory budget](performance/memory-budget.md), Long-day soak). A standing `OSC 9;4;3` bar now rests
+after 30 s: bouncing, it cost 36 to 42 % of a core headless; the leading, unconfirmed candidate for the Mac's 87 % idle CPU.
+Checked on Linux: build, format, focused modes, full suite. Not verified: macOS, Metal, the running app.
