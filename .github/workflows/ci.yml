@@ -237,7 +237,7 @@ jobs:
           name: linux-arm64
 
   # The macOS package: the NativeAOT app and host, checked by the packaged gate's --packaged mode, and the plugin
-  # channel checks (--plugin-channel; the sandbox checks join them later).
+  # channel checks (--plugin-channel; the sandbox checks join them later) and the application menu's native gear (--mac-app-menu).
   macos:
     runs-on: macos-15
     timeout-minutes: 60
@@ -267,6 +267,7 @@ jobs:
           TEREDITOR_CHECKS_KEEP_GOING: "1"
         run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Packaged check macOS" sh scripts/mise run check:packaged -- --packaged
       - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "Plugin channel macOS" sh scripts/mise run check -- --plugin-channel
+      - run: sh scripts/mise x -- dotnet run --file scripts/ci-run.cs -- "App menu macOS" sh scripts/mise run check -- --mac-app-menu
       - if: failure()
         uses: ./.github/actions/diagnostics
         with:

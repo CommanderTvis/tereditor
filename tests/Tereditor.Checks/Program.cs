@@ -38,6 +38,7 @@ internal static class Program
         E2E.IsolatedGit.ForProcess();
         if (args.Length > 0 && E2E.CodexE2E.Fake(args[0], args[1..]) is { } fixtureExit) { Environment.Exit(fixtureExit); return; }
         if (!args.Contains("--terminal-relay")) E2E.IsolatedGit.CheckIsolation();
+        if (args.SequenceEqual(["--mac-app-menu"])) { MacAppMenuChecks.Run(); return; }
         if (args.Contains("--native-terminal"))
         {
             if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException();

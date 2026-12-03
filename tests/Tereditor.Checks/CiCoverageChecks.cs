@@ -112,6 +112,7 @@ internal static partial class CiCoverageChecks
         ["--language-stall"] = Cases("language-stall"),
         ["--keymap"] = Cases("keymap"),
         ["--linux"] = new Job("ci.yml", "check:packaged -- --linux"),
+        ["--mac-app-menu"] = new Job("ci.yml", "check -- --mac-app-menu"),
         ["--live-diffs"] = Cases("RenderedDiffE2E"),
         ["--browser-pairing"] = Cases("browser-pairing"),
         ["--local-browser-approval"] = Cases("local-browser-approval", "LocalBrowserApprovalE2E"),
