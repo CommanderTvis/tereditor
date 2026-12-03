@@ -636,3 +636,6 @@ gets a short prompt naming it; the limit is 200,000 characters with a plain mess
 240 px; the pane header's idea (it grew with the text and pushed the pane off the window) is a plain-text scroll box of at most 160 px.
 `BlueprintLargeIdeaChecks` (in `--blueprint`) covers it with PNGs; build, format, `--blueprint`, full suite and browser build were run (see the job report).
 Not verified: real Claude Code or Codex reading the file; macOS rendering; a real window (headless layout timings only).
+
+## 2026-12-02 — Blueprint: choice controls start at the card edge
+Multi-choice option rows sat in grid column 1 beside the Auto label column, so they started at about 40% of the card. They now span the card under the label; only the single-choice dropdown shares a row with its label (from 320 px). Check boxes stretch and align to the first line of the title. New `OptionLayout` step in `--blueprint` checks the row edge, text width and spacing at 240 and 700 px (`TEREDITOR_BLUEPRINT_SHOTS=<dir>` writes PNGs). Unchecked: macOS rendering.
