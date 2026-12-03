@@ -106,6 +106,7 @@ compacting one.
 | Environment chips subscribe only while shown | 51.4 MB | 122.7 MB | not run | 7.9 MB (rounds 1 to 10) |
 | The three together | 47.4 MB | 100.0 MB | 217.5 MB | 5.9 MB |
 | And closed Claude Code chats leave the host | 42.6 MB | 56.5 MB | 89.7 MB | 1.6 MB |
+| Final build (also the progress bar fix) | 47.4 MB | 58.7 MB | 91.1 MB | 1.5 MB |
 
 What each leak kept, from `dotnet-gcdump` diffs and `dotnet-dump gcroot`:
 
@@ -124,22 +125,32 @@ left is mostly the chat kept open all day (4 turns of 8 tool calls of 2 to 32 KB
 Avalonia's style and composition objects of that chat's rows. Phase sums are not a reliable split: objects released late
 (on the next layout pass or dispatcher turn) are credited to the next phase, so a phase can show negative growth.
 
-Idle minute after 30 rounds (two agent terminals and one chat open, all quiet): 3.3 % of one core in all, 0.5 % of it
-the soak's own dispatcher polling. Thread-pool workers 990 ms a minute, the runtime's timer thread 490 ms, the two PTY
-readers 90 ms; 92 thread-pool items a second; 64 MB a minute allocated, mostly strings, char arrays and regex matches; one
-dispatcher timer (the Files panel's 15 s refresh). The before build idled at 2.0 % with the same timers, and a 3-round run
-at 3.6 %, so idle managed work does not grow with the length of the day. The four agent watchers (Claude Code, Codex, Pi,
-omp) each start their own `ps -A` every 2.5 s while a terminal is open: 96 launches a minute here, about 100 with the
-Processes table. They do not share a snapshot. That costs `ps` its own CPU and the app little.
+Idle minute after 30 rounds (two agent terminals and one chat open, all quiet), final build: 0.6 % of one core.
+Thread-pool workers 140 ms a minute, the two PTY readers 70 ms, the UI thread 20 ms; 6 thread-pool items a second;
+55 MB a minute allocated, mostly char arrays, strings and regex matches from the process polls below; one dispatcher
+timer (the Files panel's 15 s refresh). After 3 rounds the same minute took 0.9 %, so idle work does not grow with the
+length of the day. (An earlier version of the soak pumped the dispatcher in 10 ms slices and counted its own timer
+callbacks: about 92 items a second and 2 to 3 % of a core. That was the harness, not the app.) The four agent watchers
+(Claude Code, Codex, Pi, omp) each start their own `ps -A` every 2.5 s while a terminal is open: 96 launches a minute,
+about 100 with the Processes table. They do not share a snapshot; that costs `ps` its own CPU and the app little.
 
-Not explained, and not measurable here: the 87 % CPU and most of the 1335 MB. Headless runs have no Metal, Ghostty
-renderer or compositor frames, so render-loop CPU, owned graphics memory (272 MB) and native mmap inside VM_ALLOCATE are
-unchecked. The managed leaks found grow the heap by about 8 MB a round of this workload; whether the Mac's 500 MB of
-heap growth came from them depends on how many tabs, chats and confirmations a real day closes, which only a Mac run with
-the fixes can tell. A terminal left in indeterminate progress (`OSC 9;4;3`) outside an agent session keeps a 33 ms
-dispatcher timer and a redraw running while its strip bounces; that is a render cost a headless run cannot price.
-Next on the Mac: `sample <pid> 10` (or an Instruments time profile) during the high-CPU idle, and `footprint` after a
-day with these fixes.
+The one idle CPU sink found: a terminal left in indeterminate progress (`OSC 9;4;3`, sent by a program that never clears
+it; agent terminals drop it). Its tab's progress strip bounced for good on a 33 ms timer, so the compositor rendered the
+whole window 30 times a second. Headless, after 30 rounds: 35.6 % of a core (5.8 s of UI thread and 1.2 s of
+background GC in 20 s; a 3-round run: 41.9 %), against 0.6 % once the strip rests. A `dotnet-trace` sample puts the UI
+thread's time in `DefaultRenderLoop.TimerTick`, `ServerCompositionTarget.Render` and the full-window blit. Fixed: a
+report that stays the same bounces for 30 s, then the segment rests mid-track. On the Mac the same loop drives Metal
+and a Retina-sized window, so this is the leading candidate for the 87 %, but it is not confirmed: whether the user's
+session had such a terminal is unknown.
+
+Not explained, and not measurable here: the rest of the 87 % if that was not the cause, and most of the 1335 MB.
+Headless runs have no Metal, Ghostty renderer or real compositor surface, so render CPU, owned graphics memory
+(272 MB) and native mmap inside VM_ALLOCATE are unchecked. The managed leaks found grew the heap by about 8 MB a round
+of this workload; whether the Mac's 500 MB of heap growth came from them depends on how many tabs, chats and
+confirmations a real day closes, which only a Mac run with the fixes can tell. Also seen and left alone: Svg.Skia's text
+caches gain about 3 KB a round (840 entries over 28 rounds). Next on the Mac: `sample <pid> 10` (or an Instruments time
+profile) during the high-CPU idle, checking every tab for a bouncing bar first, and `footprint` after a day with these
+fixes.
 
 ## The next Mac measurement
 

@@ -105,7 +105,7 @@ For growth over a long day, without the app or a Mac, run the headless soak (not
 TEREDITOR_CHECKS_ROOT=/tmp/soak scripts/mise x -- dotnet tests/Tereditor.Checks/bin/Release/net11.0/Tereditor.Checks.dll --memory-soak 30
 ```
 
-Each round switches workspaces and projects, streams fake Claude Code, Codex, omp and Pi terminals and closes them, runs a chat of 12 turns with tool calls and closes it, opens and closes documents, a diff and Settings, and refreshes the Agent and Forge panes; a Claude Code and a Codex terminal and one chat stay open all day. After every phase it prints a `SOAK` line with the heap after full GCs, then the growth per phase from round 3 on, then an idle minute: process CPU, thread-pool items, allocation and the running dispatcher timers. A second argument runs only that phase. Environment:
+Each round switches workspaces and projects, streams fake Claude Code, Codex, omp and Pi terminals and closes them, runs a chat of 12 turns with tool calls and closes it, opens and closes documents, a diff and Settings, and refreshes the Agent and Forge panes; a Claude Code and a Codex terminal and one chat stay open all day. After every phase it prints a `SOAK` line with the heap after full GCs, then the growth per phase from round 3 on, then an idle minute: process CPU, CPU by thread, thread-pool items, allocation by type and the running dispatcher timers. Two shorter idle windows follow, with a plain terminal left in indeterminate progress (`OSC 9;4;3`): while its tab's bar bounces and after it rests. A second argument runs only that phase. Environment:
 
 | Variable | Effect |
 | --- | --- |
