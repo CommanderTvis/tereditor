@@ -604,7 +604,9 @@ leaves tabs plain.
 - Progress (OSC 9;4) lives in `TerminalSignalBoard` by session and draws as a 2 px bar along the bottom of the
   terminal's tab, its phone chip and its row in Projects' tab list (`DockSurface.TabOverlay`), updating itself
   without rebuilding the strip. As in Ghostty's `SurfaceProgressBar`: a percent fills that fraction; a report without
-  one bounces a quarter-width segment over a 30% track (1.2 s ease each way), except paused, which is full. Normal
+  one bounces a quarter-width segment over a 30% track (1.2 s ease each way), except paused, which is full. A report
+  that stays the same bounces for 30 s, then the segment rests mid-track: a bounce redraws the window 30 times a second,
+  about 40 % of a core on a headless run (`--terminal-signals`, `--memory-soak`). A new report bounces again. Normal
   and indeterminate use the accent role, error danger, paused warning. A new subscription resets the board.
 - One indicator per agent tab: a terminal with an agent record in host state (Claude Code, Codex, omp) already wears
   its agent's status beside the title, so `TerminalSignalBoard.Progress` drops that session's OSC 9;4 normal,

@@ -163,7 +163,14 @@ internal sealed class TerminalProgressStrip : SignalObserver
     private readonly Border track = new();
     private readonly Border fill = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private DispatcherTimer? animation;
-    private DateTime started;
+    private DateTime started, changed;
+
+    /// <summary>
+    /// How long a report that does not change keeps bouncing. Then the segment rests mid-track, still marking work in
+    /// progress: a bounce redraws the window 30 times a second, and a program that leaves its report standing would keep
+    /// that up for good (about 40 % of a core on a headless run).
+    /// </summary>
+    internal static TimeSpan BounceFor { get; set; } = TimeSpan.FromSeconds(30);
 
     public TerminalProgressStrip(TerminalSignalBoard board, string session) : base(board, session)
     {
@@ -195,6 +202,7 @@ internal sealed class TerminalProgressStrip : SignalObserver
             TerminalProgressState.Indeterminate => "Terminal progress - In progress",
             _ => "Terminal progress"
         });
+        changed = DateTime.UtcNow;
         if (Bouncing) Start(); else Stop();
         Layout();
     }
@@ -208,9 +216,11 @@ internal sealed class TerminalProgressStrip : SignalObserver
         track.IsVisible = Bouncing;
         if (Bouncing)
         {
-            var phase = (DateTime.UtcNow - started).TotalSeconds / BounceTime.TotalSeconds % 2;
+            var now = DateTime.UtcNow;
+            if (Animating && now - changed >= BounceFor) animation!.Stop();
+            var phase = (now - started).TotalSeconds / BounceTime.TotalSeconds % 2;
             var position = phase <= 1 ? phase : 2 - phase;
-            position = position * position * (3 - 2 * position);
+            position = Animating ? position * position * (3 - 2 * position) : 0.5;
             fill.Width = width * SegmentRatio;
             fill.Margin = new Thickness(position * width * (1 - SegmentRatio), 0, 0, 0);
         }

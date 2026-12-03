@@ -66,6 +66,15 @@ internal static class TerminalSignalUiChecks
         Progress(a, "\\033]9;4;2;70\\033\\\\", TerminalProgressState.Error, 70, "error progress");
         Progress(a, "\\033]9;4;3\\007", TerminalProgressState.Indeterminate, -1, "indeterminate progress");
         Require(Strip(a).Animating, "An indeterminate bar animates.");
+        var bounceFor = TerminalProgressStrip.BounceFor;
+        try
+        {
+            TerminalProgressStrip.BounceFor = TimeSpan.FromMilliseconds(300);
+            View(a).Run("printf '\\033]9;4;1;5\\007\\033]9;4;3\\007'");
+            Until(() => Strip(a) is { State: TerminalProgressState.Indeterminate, Animating: false, IsVisible: true }, "a standing indeterminate report to stop bouncing");
+            Require(Strip(a).GetLogicalChildren().OfType<Border>().Count(border => border.IsVisible) == 2, "A resting bar still shows its segment over the track.");
+        }
+        finally { TerminalProgressStrip.BounceFor = bounceFor; }
         Progress(a, "\\033]9;4;4\\007", TerminalProgressState.Paused, -1, "paused progress");
         Require(!Strip(a).Animating, "A paused bar without a percent is full, not animated.");
         Progress(a, "\\033]9;4;0\\007", TerminalProgressState.None, 0, "progress removed by state 0");
