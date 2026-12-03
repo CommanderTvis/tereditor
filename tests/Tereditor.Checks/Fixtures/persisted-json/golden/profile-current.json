@@ -9,6 +9,7 @@
     "CompactZoom": 1,
     "ChangesSingle": false,
     "ChangesOutline": true,
+    "ChangesOutlineTree": false,
     "TerminalRenderer": "texture",
     "SecureInputForPasswords": true,
     "PreviewTabs": true,
