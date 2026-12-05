@@ -84,8 +84,10 @@ internal static class BlueprintWithoutGitChecks
         Until(() => opening.IsCompleted);
         opening.GetAwaiter().GetResult();
         Until(() => Has(app, "ProjectDraftBlueprint") && HasWelcome(app));
-        var home = string.Join("\n", app.Find<WrapPanel>("WelcomeCards").Children.Where(card => card.IsVisible)
+        string Home() => string.Join("\n", app.Find<WrapPanel>("WelcomeCards").Children.Where(card => card.IsVisible)
             .SelectMany(card => card.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text)));
+        Until(() => Home().Contains("Files and terminals run directly in your project folder.", StringComparison.Ordinal));
+        var home = Home();
         Require(home.Contains("Draft a blueprint", StringComparison.Ordinal) && !home.Contains("Changes", StringComparison.Ordinal) && !home.Contains("Create workspace", StringComparison.Ordinal),
             label + ": Project Home offers the same card and no wording about changes: " + home);
 

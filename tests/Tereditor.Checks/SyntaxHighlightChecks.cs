@@ -431,7 +431,7 @@ internal static class SyntaxHighlightChecks
                     "Added and deleted files must default to one inline editor.");
                 Inline();
                 window.Width = 600; Pump(); Inline();
-                window.Width = 1200; Pump(); Inline();
+                window.Width = 1800; Pump(); Inline();
                 view.Update(modified); Pump();
                 Require(toggle.IsChecked == true, "A modified file must still default to split when wide enough.");
                 view.Update(diff); Pump(); Inline();

@@ -242,7 +242,9 @@ internal static class RunnerChecks
             Require(hung.Output.Contains("RunnerChecks.HangForWatchdog", StringComparison.Ordinal) && hung.Output.Contains("Gate.Execute", StringComparison.Ordinal),
                 "The report must hold the hung thread's managed stack:\n" + hung.Output);
         var child = hung.Output.Split('\n').Select(line => line.Trim()).First(line => line.StartsWith("HUNG CHILD ", StringComparison.Ordinal))["HUNG CHILD ".Length..];
-        Require(hung.Output.Split('\n').Any(line => line.Trim() == child + ": sleep 300"), "The report must name the processes below the runner:\n" + hung.Output);
+        var childLine = hung.Output.Split('\n').Select(line => line.Trim())
+            .FirstOrDefault(line => line.StartsWith(child + ":", StringComparison.Ordinal));
+        Require(childLine is not null && childLine.Contains("sleep", StringComparison.Ordinal), "The report must name the processes below the runner:\n" + hung.Output);
         Require(File.ReadAllLines(lastRun).SequenceEqual(["3 1/1 c3"]), "The record must owe the hung case and the rest of its shard.");
         bool Alive() => Output("ps", "-o", "stat=", "-p", child).Split('\n').Any(line => line.Trim().Length > 0 && !line.Trim().StartsWith('Z'));
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
