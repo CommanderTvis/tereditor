@@ -19,7 +19,7 @@ internal static class ChangeTreeNodes
     internal const int IndentCap = 4;
 
     /// <summary>
-    /// Builds the tree's top-level nodes. A folder node's <see cref="TreeViewItem.Tag"/> is its path, a file node's is its change.
+    /// Builds the tree's top-level nodes. A folder node's <see cref="Control.Tag"/> is its path, a file node's is its change.
     /// </summary>
     /// <param name="fileRow">The header of a file node, from its change and its name within the folder.</param>
     /// <param name="trackFolder">Sets a new folder node's expansion from the caller's memory and records later toggles.</param>
