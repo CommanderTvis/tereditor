@@ -349,8 +349,21 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
             return ValueTask.FromResult(new Ack());
         });
         context.Method(ChatContract.AnswerQuestion, (_, _, _) => throw Unsupported("ACP agents ask through permission requests."));
-        context.Method(ChatContract.Dequeue, (_, _, _) => throw Unsupported("ACP has no queued messages."));
-        context.Method(ChatContract.EditQueued, (_, _, _) => throw Unsupported("ACP has no queued messages."));
+        context.Method(ChatContract.Dequeue, (p, _, _) =>
+        {
+            Session(p.WorkspaceId, p.ChatId).Dequeue(p.ItemId);
+            return ValueTask.FromResult(new Ack());
+        });
+        context.Method(ChatContract.EditQueued, (p, _, _) =>
+        {
+            Session(p.WorkspaceId, p.ChatId).EditQueued(p.ItemId, p.Text);
+            return ValueTask.FromResult(new Ack());
+        });
+        context.Method(ChatContract.SendQueuedNow, async (p, _, _) =>
+        {
+            await Session(p.WorkspaceId, p.ChatId).SendQueuedNowAsync(p.ItemId);
+            return new Ack();
+        });
         context.Method(ChatContract.Rewind, (_, _, _) => throw Unsupported("ACP cannot rewind."));
         context.Method(ChatContract.RewindPreview, (_, _, _) => throw Unsupported("ACP cannot rewind."));
         context.Method(ChatContract.Fork, (_, _, _) => throw Unsupported("ACP cannot fork yet."));

@@ -20,6 +20,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private readonly Action<string> log;
     private readonly Func<CancellationToken, Task<IAcpTransport>> connect;
     private readonly Dictionary<string, (TaskCompletionSource<string?> Answer, IReadOnlyList<AcpPermissionOption> Options)> permissions = [];
+    private readonly Queue<QueuedPrompt> queuedPrompts = [];
     private readonly ChatLifecycle life;
     // The start whose agent the chat listens to, and the client of that agent; both null once the chat was closed.
     private ChatRun? run;
@@ -43,6 +44,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private bool waitingShown;
 
     private sealed record WaitingPrompt(string Text, IReadOnlyList<ChatAttachment>? Attachments, JsonArray Content);
+    private sealed record QueuedPrompt(string ItemId, string Text, IReadOnlyList<ChatAttachment>? Attachments);
 
     /// <summary>How long the agent's own sign-in may take: the user finishes it in a browser or the agent's own window.</summary>
     internal static TimeSpan SignInLimit { get; set; } = AcpAuthenticate.Limit;
@@ -246,6 +248,9 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 FlushNow();
             }
             await ApplyDefaultModeAsync();
+            bool drain;
+            lock (gate) drain = !Stale(mine) && queuedPrompts.Count > 0;
+            if (drain) _ = life.Run(_ => DrainQueuedPromptsAsync(mine));
         }
         catch (OperationCanceledException) when (mine.Over) { }
         catch (Exception error) when (error is AcpException or AcpVersionException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
@@ -463,13 +468,25 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments)
     {
+        lock (gate)
+        {
+            if (ShouldQueue())
+            {
+                Enqueue(text, attachments);
+                return;
+            }
+        }
         var active = Connected();
         var id = sessionId ?? throw new InvalidOperationException("The agent has no session yet.");
         // Reading files and asking Git happen here, off the lock.
         var prompt = await AcpPromptBuilder.BuildAsync(text, attachments, agent, cwd, life.Lifetime);
         lock (gate)
         {
-            if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission) throw new InvalidOperationException("Wait for the agent to finish its turn, or interrupt it.");
+            if (ShouldQueue())
+            {
+                Enqueue(text, attachments);
+                return;
+            }
             if (resuming is not null) throw new InvalidOperationException("Wait for the sign-in to finish. The message waiting for it is sent then.");
             folder.AddUser(text, attachments);
             foreach (var (level, note) in prompt.Notices) folder.Notice(level, note);
@@ -480,12 +497,144 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         _ = life.Run(cancellationToken => TurnAsync(active, id, turn, cancellationToken));
     }
 
+    private bool ShouldQueue()
+    {
+        var status = folder.Header.Status;
+        return resuming is null && status is not (ChatStatus.Failed or ChatStatus.Exited) &&
+            (status is ChatStatus.Starting or ChatStatus.Running or ChatStatus.AwaitingPermission || queuedPrompts.Count > 0);
+    }
+
+    // Callers hold the gate.
+    private void Enqueue(string text, IReadOnlyList<ChatAttachment>? attachments)
+    {
+        var item = folder.AddUser(text, attachments, queued: true);
+        queuedPrompts.Enqueue(new(item.Id, text, attachments));
+        FlushNow();
+    }
+
+    public void Dequeue(string itemId)
+    {
+        lock (gate)
+        {
+            if (!RemoveQueued(itemId)) throw new InvalidOperationException("That message is not queued.");
+            folder.Remove(itemId);
+            FlushNow();
+        }
+    }
+
+    public void EditQueued(string itemId, string text)
+    {
+        lock (gate)
+        {
+            var old = queuedPrompts.FirstOrDefault(prompt => prompt.ItemId == itemId)
+                ?? throw new InvalidOperationException("That message is not queued.");
+            ReplaceQueued(old with { Text = text });
+            folder.UpdateQueuedUser(itemId, text, old.Attachments, queued: true);
+            FlushNow();
+        }
+    }
+
+    public async Task SendQueuedNowAsync(string itemId)
+    {
+        bool interrupt;
+        lock (gate)
+        {
+            var prompt = queuedPrompts.FirstOrDefault(candidate => candidate.ItemId == itemId)
+                ?? throw new InvalidOperationException("That message is not queued.");
+            RemoveQueued(itemId);
+            var rest = queuedPrompts.ToArray();
+            queuedPrompts.Clear();
+            queuedPrompts.Enqueue(prompt);
+            foreach (var queued in rest) queuedPrompts.Enqueue(queued);
+            interrupt = folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission;
+        }
+
+        if (interrupt) await InterruptAsync();
+        else
+        {
+            ChatRun? current;
+            lock (gate) current = run;
+            if (current is not null) _ = life.Run(_ => DrainQueuedPromptsAsync(current));
+        }
+    }
+
+    // Callers hold the gate.
+    private bool RemoveQueued(string itemId)
+    {
+        var prompts = queuedPrompts.ToArray();
+        if (!prompts.Any(prompt => prompt.ItemId == itemId)) return false;
+        queuedPrompts.Clear();
+        foreach (var prompt in prompts.Where(prompt => prompt.ItemId != itemId)) queuedPrompts.Enqueue(prompt);
+        return true;
+    }
+
+    // Callers hold the gate.
+    private void ReplaceQueued(QueuedPrompt replacement)
+    {
+        var prompts = queuedPrompts.ToArray();
+        queuedPrompts.Clear();
+        foreach (var prompt in prompts) queuedPrompts.Enqueue(prompt.ItemId == replacement.ItemId ? replacement : prompt);
+    }
+
+    private async Task DrainQueuedPromptsAsync(ChatRun mine)
+    {
+        while (true)
+        {
+            QueuedPrompt queued;
+            AcpClient active;
+            string id;
+            lock (gate)
+            {
+                if (Stale(mine) || waitingSignIn || resuming is not null || queuedPrompts.Count == 0 || folder.Header.Status != ChatStatus.Idle ||
+                    client is not { } connected || sessionId is not { } session) return;
+                queued = queuedPrompts.Dequeue();
+                active = connected;
+                id = session;
+                folder.UpdateQueuedUser(queued.ItemId, queued.Text, queued.Attachments, queued: false);
+                folder.SetStatus(ChatStatus.Running);
+                FlushNow();
+            }
+
+            AcpPrompt prompt;
+            try
+            {
+                prompt = await AcpPromptBuilder.BuildAsync(queued.Text, queued.Attachments, agent, cwd, mine.Token);
+            }
+            catch (OperationCanceledException) when (mine.Over) { return; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException or NotSupportedException)
+            {
+                lock (gate)
+                {
+                    if (Stale(mine)) return;
+                    folder.Notice(ChatNoticeLevel.Error, "The message could not be prepared: " + error.Message, ChatNoticeKinds.Failure, true);
+                    folder.SetStatus(ChatStatus.Idle);
+                    FlushNow();
+                }
+                continue;
+            }
+
+            lock (gate)
+            {
+                if (Stale(mine) || client != active) return;
+                foreach (var (level, note) in prompt.Notices) folder.Notice(level, note);
+                FlushNow();
+            }
+            await RunTurnAsync(active, id, new WaitingPrompt(queued.Text, queued.Attachments, prompt.Content), mine.Token);
+        }
+    }
+
     private AcpClient Connected()
     {
         lock (gate) return client ?? throw new InvalidOperationException("The agent is not running.");
     }
 
-    private Task TurnAsync(AcpClient active, string id, WaitingPrompt turn, CancellationToken cancellationToken) => RunTurnAsync(active, id, turn, cancellationToken);
+    private async Task TurnAsync(AcpClient active, string id, WaitingPrompt turn, CancellationToken cancellationToken)
+    {
+        await RunTurnAsync(active, id, turn, cancellationToken);
+        ChatRun? current;
+        lock (gate) current = run;
+        if (current is not null) await DrainQueuedPromptsAsync(current);
+    }
 
     /// <summary>
     /// One prompt turn. A refusal for want of a sign-in is not a failed turn: the prompt waits, the sign-in card shows, and the prompt is
@@ -619,7 +768,15 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 // A later sign-in keeps its own quiet refusal.
                 if (resuming is null) quietRefusal = false;
             }
+            await DrainAfterSignInAsync();
         }
+    }
+
+    private async Task DrainAfterSignInAsync()
+    {
+        ChatRun? current;
+        lock (gate) current = run;
+        if (current is not null) await DrainQueuedPromptsAsync(current);
     }
 
     /// <summary>
@@ -817,8 +974,9 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private void FlushNow()
     {
         flushing = false;
-        var (items, reset, header) = folder.Drain();
+        var (items, removed, reset, header) = folder.Drain();
         if (reset) Push(new ChatResetPush(workspaceId, chatId));
+        foreach (var id in removed) Push(new ChatRemovePush(workspaceId, chatId, id));
         foreach (var item in items) Push(new ChatItemPush(workspaceId, chatId, item));
         if (header || reset) Push(new ChatHeaderPush(workspaceId, chatId, folder.Header));
     }

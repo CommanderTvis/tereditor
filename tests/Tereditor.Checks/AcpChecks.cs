@@ -371,6 +371,37 @@ internal static class AcpChecks
         Require(items.OfType<ChatToolItem>().Single() is { State: ChatToolState.Done, FilePath: "a.txt", Name: "Edit a.txt" } tool && tool.Output!.Contains("-old", StringComparison.Ordinal) && tool.Output.Contains("+new", StringComparison.Ordinal), "The tool card keeps its file and shows the diff.");
         Require(items.OfType<ChatAssistantItem>().Last().Text.Contains("[x] Step one", StringComparison.Ordinal), "The plan shows its entries and their status.");
 
+        var delayed = new TaskCompletionSource<IAcpTransport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayedAgent = new AcpFakeAgent();
+        await using var starting = new AcpChatSession("ws", "chat-starting", "/work", _ => delayed.Task, _ => { }, _ => { });
+        starting.Begin();
+        var opening = starting.StartAsync(null);
+        await starting.SendAsync("hello", null);
+        await starting.SendAsync("hello", null);
+        Require(starting.Header is { Status: ChatStatus.Starting, CanSendQueuedNow: true } && Items(starting).OfType<ChatUserItem>().Count(item => item is { Queued: true, Text: "hello" }) == 2, "Messages sent during a slow start are accepted and held in order.");
+        delayed.SetResult(new FakeTransport(delayedAgent));
+        await opening;
+        await Until(() => starting.Header.Status == ChatStatus.Idle && Items(starting).OfType<ChatAssistantItem>().Count(item => item.Text == "Hi there.") == 2, "Messages queued during startup are sent in order after the session opens.");
+
+        await starting.SendAsync("wait", null);
+        await Until(() => Items(starting).OfType<ChatAssistantItem>().Any(item => item.Text == "working"), "A long turn starts.");
+        await starting.SendAsync("hello", null);
+        await starting.SendAsync("hello second", null);
+        var queued = Items(starting).OfType<ChatUserItem>().Where(item => item.Queued).ToArray();
+        starting.EditQueued(queued[0].Id, "hello edited");
+        starting.Dequeue(queued[1].Id);
+        Require(Items(starting).OfType<ChatUserItem>().Single(item => item.Id == queued[0].Id) is { Queued: true, Text: "hello edited" } && Items(starting).All(item => item.Id != queued[1].Id), "A busy chat lets the user edit and remove queued messages.");
+        await starting.InterruptAsync();
+        await Until(() => starting.Header.Status == ChatStatus.Idle && Items(starting).OfType<ChatAssistantItem>().Count(item => item.Text == "Hi there.") == 3, "The queued message runs after the active turn ends.");
+
+        await starting.SendAsync("wait", null);
+        await Until(() => Items(starting).OfType<ChatAssistantItem>().Count(item => item.Text == "working") == 2, "Another long turn starts.");
+        await starting.SendAsync("read missing.txt", null);
+        await starting.SendAsync("hello now", null);
+        var now = Items(starting).OfType<ChatUserItem>().Single(item => item.Queued && item.Text == "hello now");
+        await starting.SendQueuedNowAsync(now.Id);
+        await Until(() => starting.Header.Status == ChatStatus.Idle && Items(starting).OfType<ChatAssistantItem>().Any(item => item.Text.StartsWith("error ", StringComparison.Ordinal)) && Items(starting).OfType<ChatAssistantItem>().Count(item => item.Text == "Hi there.") == 4, "Send now interrupts the active turn and runs the chosen queued message before the others.");
+
         await session.SendAsync("ask", null);
         await Until(() => session.Header.Status == ChatStatus.AwaitingPermission, "A permission request waits for the user.");
         var request = Items(session).OfType<ChatPermissionItem>().Single();

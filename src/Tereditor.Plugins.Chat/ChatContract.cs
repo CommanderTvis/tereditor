@@ -98,7 +98,7 @@ public sealed record ChatOrigin(string Kind)
 public sealed record ChatUserItem(string Id, long Seq, string Text) : ChatItem(Id, Seq)
 {
     public IReadOnlyList<ChatAttachment>? Attachments { get; init; }
-    /// <summary>Sent while a turn runs: the CLI holds it until it takes it up (its echo, or a command_lifecycle frame, releases it).</summary>
+    /// <summary>Waiting for the host to send it after the active turn ends.</summary>
     public bool Queued { get; init; }
     /// <summary>The prompt was injected while the turn ran and ran at once ("Ran at once, while Claude was working.").</summary>
     public bool RanAhead { get; init; }

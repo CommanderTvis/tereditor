@@ -15,6 +15,7 @@ internal sealed class AcpFolder
     private readonly Dictionary<string, int> index = [];
     private readonly Dictionary<string, string> full = [];
     private readonly HashSet<string> changed = [];
+    private readonly List<string> removed = [];
     private long seq;
     private int counter;
     private bool reset;
@@ -22,17 +23,18 @@ internal sealed class AcpFolder
     // The id of the message or thought still growing; any other kind of update ends it.
     private string? streaming;
 
-    public ChatHeader Header { get; private set; } = new(ChatStatus.Starting);
+    public ChatHeader Header { get; private set; } = new(ChatStatus.Starting) { CanSendQueuedNow = true };
 
     public IReadOnlyList<ChatItem> Items => items;
 
     public string? Detail(string id) => full.GetValueOrDefault(id);
 
-    public (IReadOnlyList<ChatItem> Items, bool Reset, bool Header) Drain()
+    public (IReadOnlyList<ChatItem> Items, IReadOnlyList<string> Removed, bool Reset, bool Header) Drain()
     {
         IReadOnlyList<ChatItem> drained = [.. changed.Select(id => items[index[id]]).OrderBy(item => item.Seq)];
-        var result = (drained, reset, headerChanged);
+        var result = (drained, (IReadOnlyList<string>)[.. removed], reset, headerChanged);
         changed.Clear();
+        removed.Clear();
         reset = false;
         headerChanged = false;
         return result;
@@ -54,6 +56,7 @@ internal sealed class AcpFolder
         index.Clear();
         full.Clear();
         changed.Clear();
+        removed.Clear();
         streaming = null;
         reset = true;
     }
@@ -73,12 +76,28 @@ internal sealed class AcpFolder
 
     private long Next() => ++seq;
 
-    public ChatUserItem AddUser(string text, IReadOnlyList<ChatAttachment>? attachments = null)
+    public ChatUserItem AddUser(string text, IReadOnlyList<ChatAttachment>? attachments = null, bool queued = false)
     {
         CloseStreaming();
-        var item = new ChatUserItem("u" + ++counter, Next(), text) { Attachments = attachments is { Count: > 0 } ? attachments : null };
+        var item = new ChatUserItem("u" + ++counter, Next(), text) { Attachments = attachments is { Count: > 0 } ? attachments : null, Queued = queued };
         Put(item);
         return item;
+    }
+
+    public void UpdateQueuedUser(string id, string text, IReadOnlyList<ChatAttachment>? attachments, bool queued)
+    {
+        if (Get<ChatUserItem>(id) is not { } item) throw new InvalidOperationException("That message is no longer in the chat.");
+        Put(item with { Text = text, Attachments = attachments is { Count: > 0 } ? attachments : null, Queued = queued });
+    }
+
+    public void Remove(string id)
+    {
+        if (!index.Remove(id, out var at)) return;
+        items.RemoveAt(at);
+        full.Remove(id);
+        changed.Remove(id);
+        removed.Add(id);
+        for (var index = at; index < items.Count; index++) this.index[items[index].Id] = index;
     }
 
     public void Notice(ChatNoticeLevel level, string text, string? category = null, bool? retryable = null, ChatNoticeAction? action = null, IReadOnlyList<ChatNoticeRequest>? requests = null)
