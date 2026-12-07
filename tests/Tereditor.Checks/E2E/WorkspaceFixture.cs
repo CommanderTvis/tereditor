@@ -163,6 +163,8 @@ internal static class WorkspaceFixture
     private static PhysicalKey PhysicalKeyFor(Key key) => key switch
     {
         Key.N => PhysicalKey.N,
+        Key.F => PhysicalKey.F,
+        Key.G => PhysicalKey.G,
         Key.Enter => PhysicalKey.Enter,
         Key.Escape => PhysicalKey.Escape,
         Key.Down => PhysicalKey.ArrowDown,

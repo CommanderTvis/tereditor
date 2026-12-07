@@ -148,6 +148,13 @@ Choice drop-downs are one flat list: no per-option frame, a hover/selected fill 
 check column reserved on every option so titles and descriptions (muted, below the title)
 share one left edge, at least as wide as the anchor and no wider than the pane.
 Changes have dismissible notices, highlighted controls and links to surviving controls.
+Find: Mod+F (Cmd on macOS, Ctrl elsewhere, and the Edit > Find menu item) opens the Kit's shared `FindBar` over the
+document, from anywhere in the pane. It searches the visible rendered text: prose, control titles, and option titles and
+descriptions (the shown rows; a drop-down's unselected options are in its flyout and are not searched). Enter / Shift+Enter or
+Mod+G / Mod+Shift+G step, the bar shows `i/n`, the match is marked and scrolled into view, and Escape closes it and returns
+focus. Mod+F inside a text field of a control (an option label, a passage, the property editor) opens the document find, as in
+the Markdown preview; the field keeps its own text keys. Option text is a `SelectableTextBlock` that takes no pointer input,
+so Find can mark it while a click still toggles the row. The idea in the header is not searched.
 Loading, absent and awaiting-author states remain distinct.
 
 Only registered workspaces are followed and queried for spec links. Terminals can

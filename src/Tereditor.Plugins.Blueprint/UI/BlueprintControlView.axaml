@@ -4,7 +4,7 @@
   <Border x:Name="Frame" CornerRadius="4" BorderThickness="1" Padding="12,8" Margin="0,12">
     <Grid x:Name="Layout" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="4">
       <StackPanel x:Name="Heading" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <TextBlock x:Name="Title" FontSize="12" VerticalAlignment="Center" />
+        <SelectableTextBlock x:Name="Title" FontSize="12" VerticalAlignment="Center" IsHitTestVisible="False" />
         <ContentControl x:Name="Lock" VerticalAlignment="Center" />
       </StackPanel>
       <Button x:Name="Choice" Grid.Column="1" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" />

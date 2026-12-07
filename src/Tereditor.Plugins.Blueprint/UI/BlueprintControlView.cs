@@ -17,7 +17,7 @@ internal sealed partial class BlueprintControlView : UserControl
         var frame = this.FindControl<Border>("Frame")!;
         frame.Background = Ui.Elevated;
         frame.BorderBrush = changed ? Ui.Warning : Ui.BorderBrush;
-        var title = this.FindControl<TextBlock>("Title")!;
+        var title = this.FindControl<SelectableTextBlock>("Title")!;
         title.Text = control.Title; title.Foreground = Ui.Hint;
         var locked = this.FindControl<ContentControl>("Lock")!;
         locked.IsVisible = control.Locked;

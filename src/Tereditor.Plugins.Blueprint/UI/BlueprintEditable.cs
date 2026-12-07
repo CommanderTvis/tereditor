@@ -29,7 +29,16 @@ internal sealed partial class BlueprintEditable : UserControl
         this.text = text; this.multiline = multiline; this.commit = commit;
         this.render = render ?? (next =>
         {
-            var line = Ui.Text(next.Length == 0 ? placeholder : next, next.Length == 0 ? Ui.Hint : Ui.TextBrush);
+            // Selectable so Find can mark a match; it takes no pointer input, so a click still reaches the option row.
+            var line = new SelectableTextBlock
+            {
+                Text = next.Length == 0 ? placeholder : next,
+                Foreground = next.Length == 0 ? Ui.Hint : Ui.TextBrush,
+                FontSize = Ui.FontSize,
+                FontWeight = Ui.InterfaceWeight,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                IsHitTestVisible = false
+            };
             line.TextWrapping = Avalonia.Media.TextWrapping.Wrap; line.TextTrimming = Avalonia.Media.TextTrimming.None;
             return line;
         });

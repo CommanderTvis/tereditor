@@ -56,7 +56,8 @@ internal static class BlueprintChecks
                 var box = button.TranslatePoint(default, pane)!.Value;
                 Require(box.X >= -0.5 && box.X + button.Bounds.Width <= width + 0.5, $"Button {button.Name} leaves the pane at {width} px ({box.X}, {button.Bounds.Width}).");
             }
-            foreach (var block in pane.GetLogicalDescendants().OfType<SelectableTextBlock>().Where(block => block.IsEffectivelyVisible))
+            // Prose only: option text is selectable for Find, and a control card's own layout is checked below.
+            foreach (var block in pane.GetLogicalDescendants().OfType<SelectableTextBlock>().Where(block => block.IsEffectivelyVisible && block.GetLogicalAncestors().OfType<UserControl>().All(view => view.Name != "BlueprintControl")))
             {
                 var left = block.TranslatePoint(default, pane)!.Value.X;
                 Require(left + block.Bounds.Width <= width + 0.5, $"Blueprint prose runs past the pane at {width} px.");
@@ -79,6 +80,71 @@ internal static class BlueprintChecks
         Until(() => pane.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == "BlueprintControl") == 2);
         app.Window.UpdateLayout();
         Console.WriteLine("PASS Blueprint wraps its text and toolbar at 160 to 700 px");
+    }
+
+    /// <summary>Mod+F opens the shared find bar over a Blueprint document, from a text field too: it counts, steps, marks and scrolls to matches in option text, and Escape gives focus back.</summary>
+    private static void Find(E2eWorkspace app, UserControl pane, string project)
+    {
+        var filler = string.Join("\n\n", Enumerable.Range(0, 40).Select(index => $"Passage {index} is plain filler text for the page."));
+        File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), filler + FourOptions["Intro.".Length..]);
+        Until(() => pane.GetLogicalDescendants().OfType<CheckBox>().Count(box => box.Name == "BlueprintCheckbox") == 4);
+        app.Window.UpdateLayout(); pane.UpdateLayout();
+        var scroll = pane.GetLogicalDescendants().OfType<StackPanel>().First(panel => panel.Name == "Document").GetLogicalAncestors().OfType<ScrollViewer>().First();
+        var bar = pane.GetLogicalDescendants().OfType<Tereditor.Plugins.UI.Kit.FindBar>().Single();
+        var input = bar.GetLogicalDescendants().OfType<TextBox>().Single();
+        var count = bar.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "FindCount");
+        void Type(string text) { input.Text = text; Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
+        Require(!bar.IsVisible, "The Blueprint find bar starts closed.");
+        var first = pane.GetLogicalDescendants().OfType<CheckBox>().First(box => box.Name == "BlueprintCheckbox");
+        Require(first.Focus(), "A Blueprint option takes focus.");
+        Press(first, Key.F, RawInputModifiers.Control);
+        Require(bar.IsVisible && input.IsFocused, "Mod+F opens the Blueprint find bar and focuses its field.");
+        Type("support");
+        string Selected() => string.Concat(pane.GetLogicalDescendants().OfType<SelectableTextBlock>().Select(block => block.SelectedText));
+        Require(count.Text == "1/2" && Selected() == "support", $"Find counts the matches in option descriptions and marks the first: {count.Text}, '{Selected()}'.");
+        var marked = () => pane.GetLogicalDescendants().OfType<SelectableTextBlock>().Single(block => block.SelectedText.Length > 0);
+        Require(marked().Text!.Contains("widely supported", StringComparison.Ordinal), "The first match is in the first option's description.");
+        Press(input, Key.Enter);
+        app.Window.UpdateLayout();
+        Require(count.Text == "2/2" && marked().Text!.Contains("support is still new", StringComparison.Ordinal), "Enter steps to the next match.");
+        var top = marked().TranslatePoint(default, scroll)!.Value.Y;
+        Require(scroll.Offset.Y > 0 && top >= 0 && top + marked().Bounds.Height <= scroll.Viewport.Height + 1, $"Find scrolls the match into view (offset {scroll.Offset.Y}, top {top}, viewport {scroll.Viewport.Height}).");
+        Press(input, Key.Enter, RawInputModifiers.Shift);
+        Require(count.Text == "1/2", "Shift+Enter steps back.");
+        Press(input, Key.G, RawInputModifiers.Control);
+        Require(count.Text == "2/2", "Mod+G steps to the next match.");
+        Press(input, Key.G, RawInputModifiers.Control | RawInputModifiers.Shift);
+        Require(count.Text == "1/2", "Mod+Shift+G steps back.");
+        Type("Signature_");
+        Require(count.Text == "1/1" && marked().Text == "Signature_algorithms", $"Find also matches a control's title: {count.Text}, '{Selected()}'.");
+        Type("support");
+        var original = Tereditor.Plugins.UI.Kit.Ui.Theme;
+        foreach (var themeName in new[] { "light", "dark" })
+        {
+            Tereditor.Plugins.UI.Kit.Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(themeName));
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            app.Window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            using var capture = app.Window.CaptureRenderedFrame()!;
+            capture.Save(CheckRoot.Artifact("blueprint-find", $"blueprint-find-{themeName}.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+        Tereditor.Plugins.UI.Kit.Ui.Apply(original);
+        Type("zzz");
+        Require(count.Text == "0/0" && bar.Missed && Selected().Length == 0, "A query with no match shows 0/0 and marks nothing.");
+        Press(input, Key.Escape);
+        Require(!bar.IsVisible && ReferenceEquals(app.Window.FocusManager?.GetFocusedElement(), first), "Escape closes find and returns focus to where it was.");
+        Require(Selected().Length == 0, "Closing find clears the match mark.");
+        // A text field of a control does not keep Mod+F: it opens the document find, as the Markdown preview does.
+        var option = pane.GetLogicalDescendants().OfType<UserControl>().First(control => control.Name == "BlueprintOptionLabel");
+        app.Click(option.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Edit"));
+        var field = option.GetLogicalDescendants().OfType<TextBox>().Single();
+        Require(field.IsEffectivelyVisible && ReferenceEquals(app.Window.FocusManager?.GetFocusedElement(), field), "The option label is being edited.");
+        Press(field, Key.F, RawInputModifiers.Control);
+        Require(bar.IsVisible && input.IsFocused, "Mod+F inside a Blueprint text field opens the document find.");
+        Press(input, Key.Escape);
+        File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), "An author that reports to nobody, twice.\n\n" + Document["Intro.\n\n".Length..]);
+        Until(() => pane.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == "BlueprintControl") == 2);
+        Console.WriteLine("PASS Blueprint find: Mod+F opens the shared bar, finds option text, steps, scrolls, marks and Escape closes");
     }
 
     private const string FourOptions = "Intro.\n\n!control multi Signature_algorithms\n[x] Ed25519 — small, fast keys that are hard to misuse and widely supported by modern tools\n[ ] ECDSA P-256 — needed for older hardware tokens and some enterprise policies that ban Ed25519\n[ ] RSA 3072 — works almost everywhere but keys and signatures are large and slow\n[x] ML-DSA — resists future quantum attacks but support is still new\n";
@@ -178,6 +244,7 @@ internal static class BlueprintChecks
         Require(ReferenceEquals(pane, app.Find<UserControl>("Blueprint")), "An external write updates the mounted pane in place.");
         Narrow(app, pane, project);
         OptionLayout(app, pane, project);
+        Find(app, pane, project);
         File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), "---\nid: cattery\ntitle: Cattery storefront for selling cats\ntags: [product, cats]\n---\n" + Document);
         Until(() => pane.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "FrontmatterValue"));
         var properties = app.Find<UserControl>("BlueprintProperties");

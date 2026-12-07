@@ -38,6 +38,11 @@ internal sealed partial class BlueprintPane : UserControl
             var outline = this.FindControl<ScrollViewer>("Outline")!;
             outline.IsVisible = !outline.IsVisible;
         };
+        // The shared find bar floats over the document. Mod+F reaches it from anywhere in the pane, a text field included.
+        var find = new FindBar(() => document) { ZIndex = 1 };
+        Grid.SetColumn(find, 1);
+        this.FindControl<Grid>("Body")!.Children.Add(find);
+        find.Attach(this);
         SizeChanged += (_, e) => Fit(e.NewSize);
         AttachedToVisualTree += (_, _) => { store.Changed += Changed; store.Follow(workspace); Render(); };
         DetachedFromVisualTree += (_, _) => store.Changed -= Changed;
