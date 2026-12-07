@@ -57,10 +57,10 @@ internal sealed class ChatList : ScrollViewer
     private bool followScheduled;
     private int hovered = -1;
 
-    // One rule for every hover-only control (Fork, Rewind, copy buttons): the row under the pointer or the selected row shows them.
-    private bool ActionsShown(int index) => index >= 0 && (hovered == index || index < rows.Count && rows[index].Id == selectedId);
+    // Hover controls follow the pointer; a selected prompt also keeps its Rewind and Fork actions visible.
+    private bool ActionsShown(int index) => index >= 0 && (hovered == index || index < rows.Count && rows[index].Item is ChatUserItem && rows[index].Id == selectedId);
 
-    /// <summary>Whether the row with this id currently shows its hover-only controls (pointer over it, or selected).</summary>
+    /// <summary>Whether the row with this id currently shows hover-only controls (pointer over it, or a selected prompt's actions).</summary>
     internal bool ShowsActions(string rowId) => ActionsShown(IndexOfId(rowId));
 
     private (string RowId, ChatHit Hit)? hoverHit;

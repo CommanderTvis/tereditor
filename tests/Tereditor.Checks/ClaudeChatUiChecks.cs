@@ -2042,6 +2042,11 @@ internal static partial class ClaudeChatUiChecks
             // Away from the block there is no button.
             window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
             Require(list.HoveredHit is null, "Without hover nothing is a target.");
+
+            var answer = In("a1", 50, 20);
+            window.MouseDown(answer, MouseButton.Left); window.MouseUp(answer, MouseButton.Left); Frame(window);
+            window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
+            Require(!list.ShowsActions("a1"), "Selecting an assistant reply does not show its hover-only controls.");
         }
         catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
         finally { window.Close(); }
