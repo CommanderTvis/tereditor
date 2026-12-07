@@ -93,7 +93,7 @@ public sealed partial class WorkbenchWindow
                         var repository = changes.GitChanged || ready || restored || changes.Rescan;
                         if (repository) workbench.BumpGitRevision(directory);
                         if (paths.Count > 0 || changes.GitChanged || changes.Rescan || restored)
-                            ScheduleWatchRefresh(paths, changes.GitChanged || changes.Paths.Count > 0 || restored || changes.Rescan, urgent: repository);
+                            ScheduleWatchRefresh(paths, changes.GitChanged || changes.Paths.Count > 0 || restored || changes.Rescan, urgent: changes.GitChanged);
                     });
                 }
             }
