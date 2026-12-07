@@ -1133,7 +1133,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                     return (result.Text, result.IsError);
                 }
                 finally { active.Tables.Leave(); }
-            }))).ToArray();
+            }, active.Entry.Manifest.Label))).ToArray();
 
     private static JsonObject Schema(Type type)
     {

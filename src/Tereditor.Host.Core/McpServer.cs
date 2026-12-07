@@ -14,8 +14,14 @@ public static class McpServer
     private const string Instructions =
         "tereditor's workspace tools and enabled plugins' project tools for the workspace this session runs in. Use those relevant to the task and the project's workflow. set_title titles this terminal once the task is clear; workspace_delete removes a finished workspace you created. " + IntelliJNote;
 
-    /// <summary>A host or active plugin tool on the table; it validates its own arguments.</summary>
-    public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, Func<JsonObject, CancellationToken, Task<(string Text, bool Error)>> Call);
+    /// <summary>
+    /// A host or active plugin tool on the table; it validates its own arguments. <paramref name="Source"/> names what contributes it (the
+    /// host's own group or a plugin's label); <c>tools/list</c> carries it in <c>_meta</c> under <see cref="SourceMeta"/> so a client can group the tools.
+    /// </summary>
+    public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, Func<JsonObject, CancellationToken, Task<(string Text, bool Error)>> Call, string Source = "");
+
+    /// <summary>The <c>_meta</c> key of a listed tool that names who contributes it.</summary>
+    public const string SourceMeta = "tereditor/source";
 
     /// <summary>A read-only resource, read by URI. Reading is idempotent and takes no action; a failed read throws.</summary>
     public sealed record McpResource(string Uri, string Name, string Description, string MimeType, Func<CancellationToken, Task<string>> Read);
@@ -44,12 +50,17 @@ public static class McpServer
             case "tools/list":
                 return Result(id, new JsonObject
                 {
-                    ["tools"] = new JsonArray([.. tools.Select(tool => (JsonNode)new JsonObject
+                    ["tools"] = new JsonArray([.. tools.Select(tool =>
                     {
-                        ["name"] = tool.Name,
-                        ["title"] = tool.Title,
-                        ["description"] = tool.Description,
-                        ["inputSchema"] = tool.InputSchema.DeepClone()
+                        var listed = new JsonObject
+                        {
+                            ["name"] = tool.Name,
+                            ["title"] = tool.Title,
+                            ["description"] = tool.Description,
+                            ["inputSchema"] = tool.InputSchema.DeepClone()
+                        };
+                        if (tool.Source.Length > 0) listed["_meta"] = new JsonObject { [SourceMeta] = tool.Source };
+                        return (JsonNode)listed;
                     })])
                 });
             case "tools/call":

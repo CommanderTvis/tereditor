@@ -81,8 +81,9 @@ public sealed class LoopbackServer(PtyTerminalService? terminals, HostStateStore
         try { message = await JsonNode.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted); }
         catch (JsonException) { return Results.Text("""{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}""", "application/json"); }
         var tools = Plugins?.McpTools(owner.Terminal, owner.Workspace) ?? [];
-        if (workspaceTools is not null) tools = [workspaceTools.Create(owner.Workspace, owner.Terminal), workspaceTools.Title(owner.Terminal), workspaceTools.Delete(owner.Workspace), workspaceTools.Emigrate(owner.Terminal), .. tools];
-        if (state is not null) tools = [.. tools, .. LanguageMcpTools.Create(state, owner.Workspace)];
+        // The host's own tools carry a source name too, so a client can group the listing the way the Agent pane does.
+        if (workspaceTools is not null) tools = [.. new[] { workspaceTools.Create(owner.Workspace, owner.Terminal), workspaceTools.Title(owner.Terminal), workspaceTools.Delete(owner.Workspace), workspaceTools.Emigrate(owner.Terminal) }.Select(tool => tool with { Source = "Workspaces" }), .. tools];
+        if (state is not null) tools = [.. tools, .. LanguageMcpTools.Create(state, owner.Workspace).Select(tool => tool with { Source = "Code intelligence" })];
         var (status, body) = await McpServer.HandleAsync(message, tools, context.RequestAborted, resources: McpResources.Create(tools));
         return body is null ? Results.StatusCode(status) : Results.Text(body.ToJsonString(), "application/json", statusCode: status);
     }

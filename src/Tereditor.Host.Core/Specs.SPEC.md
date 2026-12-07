@@ -14,7 +14,7 @@ its host half and the app loader mounts its UI half through the ordinary plugin 
 
 Core's `McpServer` owns the stateless MCP JSON-RPC protocol and serves only the active
 tools supplied by the runtime for the calling terminal. It implements initialize,
-ping, tools/list and tools/call; notifications return 202, invalid frames -32600,
+ping, tools/list (each tool with a `Source`, the host's group or the plugin's label, as `_meta["tereditor/source"]`) and tools/call; notifications return 202, invalid frames -32600,
 unknown methods -32601 and unknown tools -32602. Tool failures are `isError` results.
 The loopback route authenticates the terminal token and supplies its workspace cwd.
 Initialization instructions are plugin-neutral and never require a spec workflow.
