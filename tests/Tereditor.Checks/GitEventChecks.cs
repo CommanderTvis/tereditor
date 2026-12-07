@@ -16,6 +16,7 @@ using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
 using Tereditor.Host.Core;
 using Tereditor.Host.Remote;
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.BranchGraph;
 using Tereditor.Plugins.BranchGraph.UI;
 
@@ -380,7 +381,8 @@ internal static class GitEventChecks
         try
         {
             if (server is not null) Task.Run(() => server.StartAsync()).GetAwaiter().GetResult();
-            using var app = server is null ? new E2eWorkspace(repo, profileRoot: Path.Combine(directory, "profile"))
+            HeldGraph? held = null;
+            using var app = server is null ? new E2eWorkspace(repo, profileRoot: Path.Combine(directory, "profile"), plugins: inner => held = new HeldGraph(inner))
                 : new E2eWorkspace(new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), "git-events-ui", repo,
                     Path.Combine(directory, "profile"), repo);
             E2eWorkspace.Until(() => app.Window.WorkspaceMounted && app.Workbench.PluginLoader.Registry.Active.Contains(BranchGraphPlugin.Id));
@@ -464,10 +466,69 @@ internal static class GitEventChecks
             E2eWorkspace.Until(() => Rows(panel)[0].Model.Commit.Sha == tip);
             Require(panel.PeakRefreshes == 1, $"Refreshes never overlap ({panel.PeakRefreshes} at once).");
             Console.WriteLine($"PASS Git Graph {mode}: a 30-commit rebase took {panel.Reads - before} reads, one at a time, ending on its result");
+
+            // Changes that land while a read is out are not lost and not read one by one: the read in flight finishes,
+            // then exactly one more read follows and shows the last of them.
+            if (held is not null)
+            {
+                var revision = () => app.Workbench.GitRevisions.Values.Sum();
+                var release = held.Hold();
+                var calls = held.Calls;
+                Dated(repo, "commit", "-q", "--allow-empty", "-m", "held first");
+                E2eWorkspace.Until(() => held.Calls == calls + 1);
+                var seen = revision();
+                Dated(repo, "commit", "-q", "--allow-empty", "-m", "held second");
+                E2eWorkspace.Until(() => panel.Behind && revision() > seen);
+                seen = revision();
+                Dated(repo, "commit", "-q", "--allow-empty", "-m", "held third");
+                E2eWorkspace.Until(() => revision() > seen);
+                Require(held.Calls == calls + 1, $"No read starts while one is out ({held.Calls - calls} started).");
+                release();
+                var last = Git(repo, "rev-parse", "HEAD");
+                E2eWorkspace.Until(() => panel.ShaAt(0) == last && !panel.Behind && held.Pending == 0);
+                Require(held.Calls == calls + 2, $"Two changes during a read cost exactly one more read ({held.Calls - calls - 1} more).");
+                Console.WriteLine($"PASS Git Graph {mode}: changes during a read coalesce into one more read that shows the last");
+            }
         }
         finally
         {
             if (server is not null) Task.Run(async () => { await server.StopAsync(); await server.DisposeAsync(); }).GetAwaiter().GetResult();
+        }
+    }
+
+    /// <summary>Passes plugin calls through; while held, Git Graph reads wait until released, as a slow repository would.</summary>
+    private sealed class HeldGraph(IPluginService inner) : IPluginService
+    {
+        private TaskCompletionSource? gate;
+        private int calls, pending;
+        public int Calls => Volatile.Read(ref calls);
+        public int Pending => Volatile.Read(ref pending);
+
+        /// <summary>Holds graph reads from now on; the returned action lets the held ones through and stops holding.</summary>
+        public Action Hold()
+        {
+            var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            gate = hold;
+            return () => { gate = null; hold.TrySetResult(); };
+        }
+
+        public ValueTask<IReadOnlyList<PluginRosterEntry>> ListAsync(CancellationToken cancellationToken = default) => inner.ListAsync(cancellationToken);
+        public ValueTask<IReadOnlyList<PluginRosterEntry>> RescanAsync(CancellationToken cancellationToken = default) => inner.RescanAsync(cancellationToken);
+        public ValueTask<IReadOnlyList<PluginRosterEntry>> RetryAsync(string id, CancellationToken cancellationToken = default) => inner.RetryAsync(id, cancellationToken);
+        public IAsyncEnumerable<object?> SubscribeAsync(PluginSubscription subscription, CancellationToken cancellationToken = default) => inner.SubscribeAsync(subscription, cancellationToken);
+        public ValueTask<byte[]?> ReadFileAsync(string id, string path, CancellationToken cancellationToken = default) => inner.ReadFileAsync(id, path, cancellationToken);
+
+        public async ValueTask<object?> CallAsync(PluginCallRequest request, CancellationToken cancellationToken = default)
+        {
+            if (request.PluginId != BranchGraphPlugin.Id || request.Method != BranchGraphContract.Graph.Name) return await inner.CallAsync(request, cancellationToken);
+            Interlocked.Increment(ref calls);
+            Interlocked.Increment(ref pending);
+            try
+            {
+                if (gate is { } hold) await hold.Task.WaitAsync(cancellationToken);
+                return await inner.CallAsync(request, cancellationToken);
+            }
+            finally { Interlocked.Decrement(ref pending); }
         }
     }
 }

@@ -126,6 +126,8 @@ internal sealed partial class GraphPanel : UserControl
     /// <summary>The most refresh reads ever in flight at once; coalescing keeps it at one through a rebase.</summary>
     internal int PeakRefreshes { get; private set; }
     private int refreshesInFlight;
+    /// <summary>A repository change arrived while a refresh was reading; it reads once more when that read settles.</summary>
+    internal bool Behind => stale;
     internal int CheckCalls { get; private set; }
     internal string? ProjectId => projectId;
     internal string? MessageText => message.IsVisible ? message.Text : null;
