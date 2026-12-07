@@ -363,6 +363,8 @@ internal static partial class ClaudeChatUiChecks
     // (the field keeps its instance, focus and caret); a button press puts the action in the composer, unsent.
     private static void InlineA2ui()
     {
+        // A chat of its own, so no earlier test's draft is in its composer.
+        const string InlineChat = "chat-inline-a2ui";
         const string Catalog = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
         var payload = string.Join("\n",
             $$$"""{"version":"1.0","createSurface":{"surfaceId":"inline","catalogId":"{{{Catalog}}}"}}""",
@@ -374,11 +376,11 @@ internal static partial class ClaudeChatUiChecks
         Require(ChatA2ui.FromBlock(resource) == payload, "An application/a2ui+json resource block is found.");
 
         var chat = new FakeChat();
-        chat.Snapshot.Add(Item(new ChatUserItem("u1", 1, "Show a form")));
+        chat.Snapshot.Add(new ChatItemPush(Workspace, InlineChat, new ChatUserItem("u1", 1, "Show a form")));
         var input = System.Text.Json.JsonDocument.Parse("{}").RootElement.Clone();
         var tool = new ChatToolItem("t1", 2, "mcp__demo__form", input, ChatToolState.Done) { Output = "form", A2ui = payload };
-        chat.Snapshot.Add(Item(tool));
-        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+        chat.Snapshot.Add(new ChatItemPush(Workspace, InlineChat, tool));
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, InlineChat);
         var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };
         window.Show();
         try
@@ -393,7 +395,7 @@ internal static partial class ClaudeChatUiChecks
             Frame(window);
 
             // The agent streams another message: the same controls patch.
-            chat.Push(Item(tool with { A2ui = payload + "\n" + """{"version":"1.0","updateComponents":{"surfaceId":"inline","components":[{"id":"goText","component":"Text","text":"Pick this"}]}}""" }));
+            chat.Push(new ChatItemPush(Workspace, InlineChat, tool with { A2ui = payload + "\n" + """{"version":"1.0","updateComponents":{"surfaceId":"inline","components":[{"id":"goText","component":"Text","text":"Pick this"}]}}""" }));
             Frame(window); Frame(window);
             Require(ReferenceEquals(view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(candidate => candidate.Name != "ChatInput" && candidate.FindAncestorOfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>() is not null), box) && box.IsFocused && box.CaretIndex == 2 && box.Text == "Ada",
                 "A streamed update keeps the inline field, its focus, caret and text.");
@@ -401,7 +403,7 @@ internal static partial class ClaudeChatUiChecks
             var button = surface!.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Classes.Contains("a2ui-button"));
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Frame(window);
-            Require(view.Input.Text?.Contains("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) == true && view.Input.Text.Contains("\"Ada\"", StringComparison.Ordinal), $"The action lands in the composer, got '{view.Input.Text}'.");
+            Require(view.Input.Text?.StartsWith("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) == true && view.Input.Text.Contains("\"Ada\"", StringComparison.Ordinal), $"The action lands in the composer, got '{view.Input.Text}'.");
             Require(chat.Sends.Count == 0, "The action is not sent.");
         }
         finally { window.Close(); }
@@ -424,6 +426,9 @@ internal static partial class ClaudeChatUiChecks
             Require(view.Input.Text == "Draft [A2UI action \"go\" on surface s] {}" && view.Input.CaretIndex == view.Input.Text.Length, $"The action joins the draft after the user's text, got '{view.Input.Text}'.");
             Require(chat.Sends.Count == 0, "Inserting never sends.");
             E2eWorkspace.Until(() => chat.DraftWrites.Any(text => text.Contains("A2UI action", StringComparison.Ordinal)), "the inserted text syncs as the draft");
+            // The draft outlives the view; later checks of this chat start from an empty composer.
+            view.Input.Text = "";
+            Frame(window);
         }
         finally { window.Close(); }
         Require(!ChatPrompts.Insert(Workspace, Chat, "late"), "A closed chat takes no prompt.");

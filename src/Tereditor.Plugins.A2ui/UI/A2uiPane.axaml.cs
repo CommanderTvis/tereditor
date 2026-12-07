@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
 using Tereditor.A2ui;
@@ -17,13 +18,13 @@ namespace Tereditor.Plugins.A2ui.UI;
 /// The companion pane: the tab's shown surface, drawn by the A2UI renderer over this client's session, with a header to
 /// close it. Actions, edits and media go to the host half; an action no tool call waits for lands in the chat's composer.
 /// </summary>
-internal sealed class A2uiPane : DockPanel
+internal sealed partial class A2uiPane : DockPanel
 {
     private readonly IPluginUIContext context;
     private readonly A2uiClients clients;
     private readonly CompanionHost host;
-    private readonly TextBlock title = new() { Classes = { "a2ui-pane-title" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
-    private readonly ContentControl body = new();
+    private readonly TextBlock title;
+    private readonly ContentControl body;
     private readonly ViewHost viewHost;
     private A2uiSurfaceView? view;
     private (A2uiSession Session, string Surface)? shown;
@@ -32,17 +33,10 @@ internal sealed class A2uiPane : DockPanel
     {
         this.context = context; this.clients = clients; this.host = host;
         viewHost = new ViewHost(context, host, this);
-        Name = "A2uiPane";
-        var close = new Button { Content = "Close", Classes = { "a2ui-button" }, Margin = new Thickness(8, 0, 0, 0) };
-        Avalonia.Automation.AutomationProperties.SetName(close, "Close this surface");
-        close.Click += (_, _) => CloseShown();
-        var header = new DockPanel { Margin = new Thickness(12, 8, 12, 4) };
-        DockPanel.SetDock(close, Dock.Right);
-        header.Children.Add(close);
-        header.Children.Add(title);
-        SetDock(header, Dock.Top);
-        Children.Add(header);
-        Children.Add(body);
+        AvaloniaXamlLoader.Load(this);
+        title = this.FindControl<TextBlock>("A2uiTitle")!;
+        body = this.FindControl<ContentControl>("A2uiBody")!;
+        this.FindControl<Button>("A2uiClose")!.Click += (_, _) => CloseShown();
     }
 
     internal A2uiSurfaceView? View => view;
@@ -92,24 +86,30 @@ internal sealed class A2uiPane : DockPanel
     /// <summary>The renderer's way out: every call that waits goes through the host half off the UI thread.</summary>
     internal sealed class ViewHost(IPluginUIContext context, CompanionHost host, Control anchor) : IA2uiViewHost
     {
+        // Edits and actions reach the host in the order the user made them, so a2ui_read ends on the final value.
+        private Task tail = Task.CompletedTask;
+
+        private void Enqueue(Func<Task> work)
+        {
+            var previous = tail;
+            tail = Task.Run(async () =>
+            {
+                await previous;
+                try { await work(); }
+                catch (PluginCallException error) { context.Log.Debug("Agent UI did not reach the host: " + error.Message); }
+            });
+        }
+
         public bool LoadWebMediaAutomatically => context.Settings<A2uiSettings>().LoadWebMedia;
 
         public void Send(IReadOnlyList<JsonObject> messages)
         {
-            var array = new JsonArray([.. messages.Select(message => (JsonNode)message.DeepClone())]);
-            _ = Task.Run(async () =>
+            var json = new JsonArray([.. messages.Select(message => (JsonNode)message.DeepClone())]).ToJsonString();
+            Enqueue(async () =>
             {
-                A2uiSendResult result;
-                try
-                {
-                    using var document = JsonDocument.Parse(array.ToJsonString());
-                    result = await context.RequestAsync(A2uiContract.Send, new A2uiSendParams(host.WorkspaceId, host.TabKey, document.RootElement.Clone()));
-                }
-                catch (PluginCallException error)
-                {
-                    context.Log.Debug("The action did not reach the agent: " + error.Message);
-                    return;
-                }
+                JsonElement element;
+                using (var document = JsonDocument.Parse(json)) element = document.RootElement.Clone();
+                var result = await context.RequestAsync(A2uiContract.Send, new A2uiSendParams(host.WorkspaceId, host.TabKey, element));
                 if (result.Prompt is { } prompt) Dispatcher.UIThread.Post(() => Prompt(prompt));
             });
         }
@@ -123,19 +123,15 @@ internal sealed class A2uiPane : DockPanel
         public void Edited(string surfaceId, string path, JsonNode? value)
         {
             var json = value?.ToJsonString();
-            _ = Task.Run(async () =>
+            Enqueue(async () =>
             {
-                try
+                JsonElement? element = null;
+                if (json is not null)
                 {
-                    JsonElement? element = null;
-                    if (json is not null)
-                    {
-                        using var document = JsonDocument.Parse(json);
-                        element = document.RootElement.Clone();
-                    }
-                    await context.RequestAsync(A2uiContract.Edit, new A2uiEditParams(host.WorkspaceId, host.TabKey, surfaceId, path, element));
+                    using var document = JsonDocument.Parse(json);
+                    element = document.RootElement.Clone();
                 }
-                catch (PluginCallException error) { context.Log.Debug("The edit did not reach the host: " + error.Message); }
+                await context.RequestAsync(A2uiContract.Edit, new A2uiEditParams(host.WorkspaceId, host.TabKey, surfaceId, path, element));
             });
         }
 

@@ -23,8 +23,8 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
 
 - `A2uiStore` keeps one engine session per workspace and tab key (a terminal's tab, or a chat's id). The host engine
   validates and stores every message, answers `callRendererFunction`, and holds the data model the user edits (`edit`).
-- `a2ui` (bound to the calling tab by its MCP token) takes `messages` (an array, one object, or a JSON Lines string, at
-  most 2 MB) and an optional `waitSeconds` (0 to 600). The result holds `surfaces` (id, component count, root present),
+- `a2ui` (bound to the calling tab by its MCP token) takes `messages` (an array of message objects, at most 2 MB
+  in all) and an optional `waitSeconds` (0 to 600). The result holds `surfaces` (id, component count, root present),
   `messages` (errors and renderer function responses this call produced, in the protocol's shapes and codes),
   `warnings` (integrity: dangling or unreachable components), `sinceLastCall` (client errors, agent function calls and
   `surfaceClosed` notes the agent has not seen) and, when it waited, `action` or `waited`.

@@ -140,34 +140,19 @@ internal sealed class A2uiStore
         return new PluginToolResult(result.ToJsonString());
     }
 
-    private static IReadOnlyList<JsonNode?> Messages(JsonElement value, out string? error)
+    private static IReadOnlyList<JsonNode?> Messages(IReadOnlyList<JsonObject> messages, out string? error)
     {
         error = null;
-        if (value.ValueKind == JsonValueKind.String)
+        var size = 0L;
+        var copies = new List<JsonNode?>(messages.Count);
+        foreach (var message in messages)
         {
-            var text = value.GetString() ?? "";
-            if (text.Length > A2uiProtocol.MaxPayloadBytes) { error = $"The payload is larger than {A2uiProtocol.MaxPayloadBytes} bytes."; return []; }
-            var (parsed, problem) = A2uiProtocol.ParsePayload(text);
-            error = problem;
-            return parsed;
+            var copy = message.DeepClone();
+            size += copy.ToJsonString().Length;
+            if (size > A2uiProtocol.MaxPayloadBytes) { error = $"The payload is larger than {A2uiProtocol.MaxPayloadBytes} bytes."; return []; }
+            copies.Add(copy);
         }
-        var raw = value.GetRawText();
-        if (raw.Length > A2uiProtocol.MaxPayloadBytes) { error = $"The payload is larger than {A2uiProtocol.MaxPayloadBytes} bytes."; return []; }
-        JsonNode? node;
-        try { node = JsonNode.Parse(raw, documentOptions: new JsonDocumentOptions { MaxDepth = 256 }); }
-        catch (JsonException failure) { error = "The messages are not valid JSON: " + failure.Message; return []; }
-        return node switch
-        {
-            JsonArray array => [.. array.Select(message => message?.DeepClone())],
-            JsonObject single => [single.DeepClone()],
-            _ => Fail(out error)
-        };
-
-        static IReadOnlyList<JsonNode?> Fail(out string? error)
-        {
-            error = "`messages` must be an array of A2UI message objects, one object, or a JSON Lines string.";
-            return [];
-        }
+        return copies;
     }
 
     private static JsonObject Problem(string message) => new() { ["code"] = "VALIDATION_FAILED", ["message"] = message };

@@ -1,0 +1,14 @@
+<DockPanel xmlns="https://github.com/avaloniaui"
+           xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+           xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+           x:Class="Tereditor.Plugins.A2ui.UI.A2uiPane"
+           x:ClassModifier="internal"
+           Name="A2uiPane">
+  <DockPanel DockPanel.Dock="Top" Margin="12,8,12,4">
+    <Button x:Name="A2uiClose" DockPanel.Dock="Right" Content="Close" Classes="a2ui-button" Margin="8,0,0,0"
+            AutomationProperties.Name="Close this surface" />
+    <TextBlock x:Name="A2uiTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+               Foreground="{x:Static kit:Ui.TextBrush}" />
+  </DockPanel>
+  <ContentControl x:Name="A2uiBody" />
+</DockPanel>

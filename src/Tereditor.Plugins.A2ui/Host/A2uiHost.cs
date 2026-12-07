@@ -21,7 +21,9 @@ public sealed class A2uiHost : PluginHostModule
         context.Prompt(new PromptContribution { Id = "a2ui", Title = "Agent UI", Description = "Ask for structured input with an A2UI form beside the agent's tab.", Text = Guidance, Order = 11 });
         Store.Connect(
             payload => context.Publish(A2uiContract.Changed, payload),
-            (workspaceId, tabKey) => context.Terminals().Any(item => item.Terminal.WorkspaceId == workspaceId && item.Terminal.TabKey == tabKey),
+            // Only a terminal running an agent gets text typed in: a bare shell would take it as a command line.
+            (workspaceId, tabKey) => context.Terminals().Any(item => item.Terminal.WorkspaceId == workspaceId && item.Terminal.TabKey == tabKey)
+                && context.AgentRecord(new TerminalRef(workspaceId, tabKey)) is not null,
             // No carriage return: the text waits in the agent's prompt for the user to send.
             (terminal, text) => context.WriteTerminal(terminal, text),
             new Persistence(context));

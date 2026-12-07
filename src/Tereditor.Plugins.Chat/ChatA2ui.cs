@@ -42,7 +42,9 @@ public static class ChatA2ui
     }
 
     /// <summary>A tool's text output that holds only A2UI 1.0 messages (each with <c>"version": "1.0"</c> and one known kind), or null.</summary>
-    public static string? FromText(string? text) => text is { Length: > 0 } && text.TrimStart() is ['[' or '{', ..] ? Lines(text, strict: true) : null;
+    public static string? FromText(string? text) =>
+        text is { Length: > 0 and <= MaxChars } && text.AsSpan().TrimStart() is ['[' or '{', ..] && text.Contains("\"version\"", StringComparison.Ordinal)
+        && Kinds.Any(kind => text.Contains("\"" + kind + "\"", StringComparison.Ordinal)) ? Lines(text, strict: true) : null;
 
     /// <summary>Two payloads as one, or null when the result would be too large.</summary>
     public static string? Append(string? existing, string? more)
