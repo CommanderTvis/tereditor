@@ -165,3 +165,9 @@ A registry agent's detail page no longer repeats its version: the Version line i
 - The runs table header (count, auto-refresh, filters) is one wrapping row; the sidebar hides below 560 px. Issues, pull requests and generic views already wrap their chips.
 - Checks: `--github-browser` (new width sweep, 1280 to 320 px, both themes, renders), format, full suite.
 - Not verified: macOS, Metal and packaging (CI only). Run rows at very narrow widths are still cramped.
+
+## 2026-12-07 — Agent pane: ACP Capabilities lists tereditor's tools
+
+- ACP sessions already got tereditor's MCP server (HTTP, or the stdio bridge) in `session/new` and `session/load`; the tab was only empty. It now shows the support line and the tools grouped by plugin, read from the server's own `tools/list` (tools carry `_meta["tereditor/source"]`); an agent that cannot take MCP gets one plain note.
+- The Capabilities tabs of Claude Code, Codex, Pi and omp list no tereditor tools (Claude Code's Context tab lists its measured MCP tools; Pi's Context has one read-only `tereditor` row). Left as is: each would need its own list request; `AgentToolsSection` is ready for them. The stdio bridge only runs where the host process is the desktop executable (`Tereditor.UI` handles `--acp-mcp-bridge`).
+- Checks: build, format, `--acp`, `--agent-pane`, full gate in three shards. Not run: macOS, Metal, packaging.
