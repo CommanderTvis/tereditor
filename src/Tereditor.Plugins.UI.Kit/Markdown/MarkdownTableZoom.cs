@@ -74,7 +74,7 @@ internal sealed class ZoomableTable : Panel
         {
             Name = "MarkdownTableZoomReset",
             Content = level,
-            Padding = new Thickness(6, 2),
+            Padding = new Thickness(8, 4),
             Margin = new Thickness(0, 4, 4, 0),
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Top,
