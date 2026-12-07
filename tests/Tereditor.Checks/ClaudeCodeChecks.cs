@@ -1162,7 +1162,7 @@ internal static class ClaudeCodeChecks
         Directory.CreateDirectory(directory);
         var log = Path.Combine(directory, "launch.log");
         var fake = Path.Combine(directory, "fake-claude");
-        File.WriteAllText(fake, $"#!/bin/sh\nif [ \"$1\" = --help ]; then printf '%s\\n' '  --permission-mode <mode>   Permission mode to use (choices: \"acceptEdits\", \"manual\",' '      \"plan\", \"bypassPermissions\")'; exit 0; fi\nif [ \"$1\" = auth ]; then exit 1; fi\ncase \"$*\" in /context*|*' /usage') exit 1 ;; esac\nprintf '%s\\n' \"agent-view=$CLAUDE_CODE_DISABLE_AGENT_VIEW\" \"$@\" > '{log}.part' && mv '{log}.part' '{log}'\n");
+        File.WriteAllText(fake, $"#!/bin/sh\nif [ \"$1\" = --help ]; then printf '%s\\n' '  --permission-mode <mode>   Permission mode to use (choices: \"acceptEdits\", \"manual\",' '      \"plan\", \"bypassPermissions\")'; exit 0; fi\nif [ \"$1\" = auth ]; then exit 1; fi\ncase \"$*\" in /context*|*' /usage') exit 1 ;; esac\nprintf 'teams=%s\\ntmux=%s\\n' \"$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS\" \"$(command -v tmux)\" > '{log}.teams'\nprintf '%s\\n' \"agent-view=$CLAUDE_CODE_DISABLE_AGENT_VIEW\" \"$@\" > '{log}.part' && mv '{log}.part' '{log}'\n");
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         LineWidthE2E.HeldState? hold = null;
         using var app = new E2eWorkspace(Path.Combine(directory, "project"), openFiles: false, state: service => hold = new(service));
@@ -1276,6 +1276,13 @@ internal static class ClaudeCodeChecks
         Settings(new { enabled = true, command = fake, disableAgentView = false, appendSystemPrompt = false, permissionMode = "" });
         Require(Launch("advisor-opus")[^2..].SequenceEqual(["--advisor", "opus"]), "A per-launch advisor passes --advisor.");
         Require(Launch("chrome")[^1] == "--chrome", "The Chrome toggle turns it on for one run.");
+        Require(File.ReadAllText(log + ".teams").StartsWith("teams=\n", StringComparison.Ordinal), "A plain run leaves agent teams off.");
+        var teamsRun = Launch("agent-teams");
+        var teamsEnvironment = File.ReadAllText(log + ".teams");
+        var terminalsMode = Tereditor.Plugins.ClaudeCode.UI.ClaudeAgentTeamsState.TeammateTerminals;
+        Require(teamsEnvironment.StartsWith("teams=1\n", StringComparison.Ordinal) && teamsRun[^2..].SequenceEqual(["--teammate-mode", terminalsMode ? "tmux" : "in-process"]) &&
+            (!terminalsMode || teamsEnvironment.Contains("tmux=" + Path.Combine("tmux-shim", "tmux"), StringComparison.Ordinal) || teamsEnvironment.Contains("/tmux-shim/tmux", StringComparison.Ordinal)),
+            "The menu's agent teams run sets the variable, the teammate mode and, for terminals, our tmux first on PATH: " + string.Join(" ", teamsRun) + " | " + teamsEnvironment);
         Require(ClaudeTerminalAccessory.Facts(new ClaudeSessionState(ClaudeCodeStatus.Idle), "claude --chrome").Any(fact => fact is { Kind: "chrome", Label: "chrome" }),
             "A run started with --chrome shows a lowercase chrome chip.");
         var modelFacts = ClaudeTerminalAccessory.Facts(new ClaudeSessionState(ClaudeCodeStatus.Idle) { Model = "claude-sonnet-5-5-20260101", Effort = "low" });
@@ -1363,6 +1370,20 @@ internal static class ClaudeCodeChecks
         E2eWorkspace.Until(() => app.State!.Current.PluginSettings["claude-code"].TryGetProperty("chrome", out var value) && value.GetBoolean());
         Require(app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new()).Contains("--advisor opus --chrome", StringComparison.Ordinal),
             "The saved advisor and Chrome persist and reach the generic launcher.");
+        // Agent teams: off by default; on, the launch line sets the variable unless the user's own environment has it, with a teammate mode.
+        var teamsPicker = window.GetLogicalDescendants().OfType<ComboBox>().Single(control => control.Name == "ClaudeAgentTeams");
+        string GenericLaunch() => app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new());
+        Require(teamsPicker.SelectedItem is ComboBoxItem { Tag: "Off" } && !GenericLaunch().Contains("AGENT_TEAMS", StringComparison.Ordinal) && !GenericLaunch().Contains("--teammate-mode", StringComparison.Ordinal),
+            "Agent teams are off by default and leave the launch line alone.");
+        Require(teamsPicker.Items.OfType<ComboBoxItem>().Select(item => item.Tag).SequenceEqual(["Off", "InLead", "Terminals"]), "Settings offers off, teammates in the lead terminal and teammates as terminals.");
+        teamsPicker.SelectedItem = teamsPicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, "InLead"));
+        E2eWorkspace.Until(() => GenericLaunch().Contains("--teammate-mode in-process", StringComparison.Ordinal));
+        Require(GenericLaunch().Contains("CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=\"${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS-1}\"", StringComparison.Ordinal),
+            "Teammates in the lead terminal set the variable on the launch line, keeping the user's own value: " + GenericLaunch());
+        var teamsNote = window.GetLogicalDescendants().OfType<TextBlock>().Single(control => control.Name == "ClaudeAgentTeamsNote");
+        E2eWorkspace.Until(() => teamsNote.Text?.Contains("agent teams", StringComparison.OrdinalIgnoreCase) == true);
+        teamsPicker.SelectedItem = teamsPicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, "Off"));
+        E2eWorkspace.Until(() => !GenericLaunch().Contains("--teammate-mode", StringComparison.Ordinal));
         // Further changes made before the app has the broadcast of the one before: the host's has it, the section does not.
         var chrome = window.GetLogicalDescendants().OfType<CheckBox>().Single(control => control.Name == "ClaudeChrome");
         bool Chrome() => app.State!.Current.PluginSettings["claude-code"].GetProperty("chrome").GetBoolean();

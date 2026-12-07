@@ -95,7 +95,7 @@ internal static partial class AgentTeamsChecks
             Console.WriteLine("SKIP agent teams end to end: Windows hosts keep teammates in the lead terminal (no PTY shim).");
             return;
         }
-        await RealTmuxOracle(root);
+        await RealTmuxOracle();
         await EndToEnd(root);
     }
 
@@ -142,7 +142,7 @@ internal static partial class AgentTeamsChecks
     }
 
     // The same calls against a real tmux on a private server: every reply marked as tmux's own is tmux's own.
-    private static async Task RealTmuxOracle(string root)
+    private static async Task RealTmuxOracle()
     {
         var tmux = new[] { "/usr/bin/tmux", "/usr/local/bin/tmux", "/opt/homebrew/bin/tmux" }.FirstOrDefault(File.Exists);
         if (tmux is null)
@@ -150,8 +150,8 @@ internal static partial class AgentTeamsChecks
             Console.WriteLine("SKIP real tmux oracle: no tmux installed on this machine.");
             return;
         }
-        var socketDirectory = Path.Combine(root, "agent-teams-oracle");
-        Directory.CreateDirectory(socketDirectory);
+        // A Unix socket path holds at most about 104 bytes, which a checks root can exceed: the sockets go in a short directory of their own.
+        var socketDirectory = Directory.CreateTempSubdirectory("tt").FullName;
         var server = "claude-swarm-" + Environment.ProcessId;
         try
         {
@@ -180,8 +180,8 @@ internal static partial class AgentTeamsChecks
             var kill = new ProcessStartInfo(tmux) { RedirectStandardError = true, RedirectStandardOutput = true };
             foreach (var arg in new[] { "-L", server, "kill-server" }) kill.ArgumentList.Add(arg);
             kill.Environment["TMUX_TMPDIR"] = socketDirectory;
-            using var killer = Process.Start(kill)!;
-            await killer.WaitForExitAsync();
+            using (var killer = Process.Start(kill)!) await killer.WaitForExitAsync();
+            Directory.Delete(socketDirectory, true);
         }
         Console.WriteLine("PASS real tmux 3.x answers the traced calls as the emulator does");
     }

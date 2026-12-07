@@ -93,7 +93,6 @@ review-plugin
 blueprint
 claude-code
 claude-chat-host
-agent-teams
 DiscordChecks-RunHostAsync
 BranchGraphChecks-RunHostAsync
 VisualizeChecks-Host
@@ -315,3 +314,5 @@ diff-width
 memory-leaks
 acp-capabilities
 path-drop
+agent-teams
+agent-teams-ui

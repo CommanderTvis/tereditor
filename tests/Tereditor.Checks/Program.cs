@@ -1213,6 +1213,9 @@ internal static class Program
         if (args.SequenceEqual(["--agent-teams"]))
         {
             AgentTeamsChecks.Run(root).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            E2E.AgentTeamsE2E.Run(root);
             Console.WriteLine("PASS agent teams checks");
             return;
         }
@@ -1945,7 +1948,6 @@ internal static class Program
         Gate.Case("blueprint", () => BlueprintChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("claude-code", () => ClaudeCodeChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("claude-chat-host", () => ClaudeChatChecks.Run(root).GetAwaiter().GetResult());
-        Gate.Case("agent-teams", () => AgentTeamsChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("DiscordChecks-RunHostAsync", () => DiscordChecks.RunHostAsync(root).GetAwaiter().GetResult());
         Gate.Case("BranchGraphChecks-RunHostAsync", () => BranchGraphChecks.RunHostAsync(root).GetAwaiter().GetResult());
         Gate.Case("VisualizeChecks-Host", () => VisualizeChecks.Host(root).GetAwaiter().GetResult());
@@ -2094,6 +2096,8 @@ internal static class Program
         Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
         Gate.Case("acp-capabilities", () => { AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult(); AcpCapabilitiesChecks.RunUi(root); });
         Gate.Case("path-drop", () => ClaudeChatUiChecks.PathDrops(root));
+        Gate.Case("agent-teams", () => RunPumped(() => AgentTeamsChecks.Run(root)));
+        Gate.Case("agent-teams-ui", () => E2E.AgentTeamsE2E.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
