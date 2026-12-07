@@ -146,3 +146,8 @@ Split diffs draw inline when each half would show under 60 visible code columns 
 ## 2026-12-05 — Android APK on Pixel 8
 
 Fixed the Android build's unresolved `TreeViewItem.Tag` cref by referencing inherited `Control.Tag`; built and installed the Release APK on Pixel 8. Hardened Blueprint, counter, runner, Git-isolation and diff-width checks after failures. Focused modes and whole-solution format passed. Full local suite still times out waiting for `DiffNewText` in `EditorWorkbenchChecks.LargeDiff` (also reproduced in its focused mode); follow-up CI is not yet verified.
+
+## 2026-12-03 — Blueprint: Cmd/Ctrl+F opens find
+The Blueprint pane had no find bar. It now hosts the shared `FindBar` over its document; option and control text is selectable
+(no pointer input) so matches are marked. `FindBar` also steps with Mod+G / Mod+Shift+G, and Edit > Find reaches it from a
+focused text field. Check: `--blueprint-ui` (find section, light and dark PNGs under the check root). Not verified: macOS native menu.
