@@ -84,6 +84,7 @@ internal static partial class CiCoverageChecks
         ["--fake-lsp-push"] = new Exempt("Fixture, not a check: the fake language server that pushes diagnostics"),
         ["--fake-stderr-flood"] = new Exempt("Fixture, not a check: the language server that floods stderr for language-exit"),
         ["--file-drop"] = Cases("file-drop-host", "file-drop-ui", "file-drop-gestures"),
+        ["--path-drop"] = Cases("path-drop"),
         ["--file-icons"] = Cases("FileIconsChecks-Host", "FileIconsChecks-UiChecks"),
         ["--file-transfer-actions"] = Cases("file-transfer-actions"),
         ["--file-watch"] = Cases("workspace-watch"),

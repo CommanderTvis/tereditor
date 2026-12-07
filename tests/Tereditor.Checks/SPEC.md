@@ -796,6 +796,7 @@ Markdown Mermaid diff checks cover unchanged, changed, added/removed and nested 
 `--file-drop` covers direct/remote uploads, collision and containment refusals, copy/move, private
 attachments and cancellation, then headless drag thresholds and routed tree/agent drop behavior.
 The same host, gesture and UI cases join the full gate.
+`--path-drop` covers dragging rail rows into plain shells, agent terminals and chat composers: exact quoted text, invalid targets, the rail click, and the highlight rendered in light and dark.
 
 ## Recorded verification scope
 

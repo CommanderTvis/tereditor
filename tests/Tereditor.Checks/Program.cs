@@ -1988,7 +1988,6 @@ internal static class Program
         Gate.Case("plugin-surface-remote", () => PluginSurfaceRemoteChecks.Run(root));
         Gate.Case("file-drop-ui", () => FileDropChecks.WorkbenchDrops(root));
         Gate.Case("file-drop-gestures", FileDropChecks.Gestures);
-        Gate.Case("path-drop", () => ClaudeChatUiChecks.PathDrops(root));
         Gate.Case("file-manager", FileManagerChecks.Run);
         Gate.Case("file-reveal-ui", () => E2E.FileRevealE2E.Run(root));
         Gate.Case("listing-git-stall", () => Task.Run(() => ListingGitStallChecks.Run(root)).GetAwaiter().GetResult());
@@ -2087,6 +2086,7 @@ internal static class Program
         // Last, so no earlier case changes shard (cases go to shards by ordinal).
         Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
         Gate.Case("acp-capabilities", () => { AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult(); AcpCapabilitiesChecks.RunUi(root); });
+        Gate.Case("path-drop", () => ClaudeChatUiChecks.PathDrops(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
