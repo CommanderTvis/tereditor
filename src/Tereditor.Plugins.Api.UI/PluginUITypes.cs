@@ -86,7 +86,15 @@ public sealed record PluginHostProjection(
     IReadOnlyDictionary<string, int> WorkspaceRevisions,
     IReadOnlyList<PluginRosterEntry> Roster,
     HostPlatform? HostPlatform,
-    string? HostHome = null);
+    string? HostHome = null)
+{
+    /// <summary>
+    /// Repository revision counters by workspace id, bumped as soon as a ref, a worktree's <c>HEAD</c> or the index changes
+    /// there, however it changed, and on a rescan; a file edit alone leaves them as they are. Views of history and refs
+    /// watch these instead of <see cref="WorkspaceRevisions"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> GitRevisions { get; init; } = new Dictionary<string, int>();
+}
 
 /// <summary>What an editor shows.</summary>
 public enum EditorKind

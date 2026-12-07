@@ -718,6 +718,9 @@ internal static class Program
         if (args.SequenceEqual(["--git-events"]))
         {
             GitEventChecks.RunAsync(root).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            GitEventChecks.RunUi(root);
             return;
         }
         if (args.SequenceEqual(["--specs"]))
@@ -2066,6 +2069,7 @@ internal static class Program
         Gate.Case("epub-reader", () => EpubChecks.Run(root));
         Gate.Case("environment", () => EnvironmentChecks.RunBlocking(root));
         Gate.Case("BranchGraphChecks-RunUi", () => BranchGraphChecks.RunUi(root));
+        Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
         Gate.Case("FileIconsChecks-UiChecks", () => FileIconsChecks.UiChecks(root));
         Gate.Case("codex-ui", () => E2E.CodexE2E.Run(root));
         Gate.Case("omp-ui", () => OmpChecks.RunUi(Path.Combine(root, "omp-ui")));

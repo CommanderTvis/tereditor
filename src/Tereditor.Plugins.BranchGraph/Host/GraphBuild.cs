@@ -8,14 +8,19 @@ namespace Tereditor.Plugins.BranchGraph.Host;
 internal static class GraphBuild
 {
     public const int Page = 400;
+    // A refresh reads again as many commits as the reader has paged in, up to this many.
+    public const int MostRows = 20_000;
+
+    /// <summary>The commits a read returns: a page, or as many as <paramref name="take"/> asks for to refresh what is loaded.</summary>
+    public static int Rows(int take) => Math.Clamp(take, Page, MostRows);
     private const char Separator = '\0';
     private const int Fields = 6;
 
-    public static IReadOnlyList<string> LogArgs(int skip) =>
+    public static IReadOnlyList<string> LogArgs(int skip, int take = 0) =>
     [
         "log", "--branches", "--decorate=full", "--date-order", $"--skip={Math.Max(0, skip)}",
         // One past the page, so whether there is more is answered by the same read.
-        $"--max-count={Page + 1}",
+        $"--max-count={Rows(take) + 1}",
         "--format=%H%x00%h%x00%P%x00%cI%x00%an%x00%D%x00%s",
         "--end-of-options", "--"
     ];
@@ -47,8 +52,9 @@ internal static class GraphBuild
         return ([.. full.Select(Short)], [.. full.Where(name => name.StartsWith("refs/heads/", StringComparison.Ordinal)).Select(Short)]);
     }
 
-    public static (IReadOnlyList<GitGraphCommit> Commits, bool HasMore) ParseLog(string output)
+    public static (IReadOnlyList<GitGraphCommit> Commits, bool HasMore) ParseLog(string output, int take = 0)
     {
+        var rows = Rows(take);
         var commits = new List<GitGraphCommit>();
         foreach (var line in output.Split('\n'))
         {
@@ -59,8 +65,8 @@ internal static class GraphBuild
             commits.Add(new(parts[0], parts[1], Part(2).Split(' ', StringSplitOptions.RemoveEmptyEntries), refs,
                 PlainText(string.Join(Separator, parts.Skip(Fields))), PlainText(Part(4)), Part(3), branches));
         }
-        var hasMore = commits.Count > Page;
-        return (hasMore ? commits[..Page] : commits, hasMore);
+        var hasMore = commits.Count > rows;
+        return (hasMore ? commits[..rows] : commits, hasMore);
     }
 
     /// <summary>macOS hands out <c>/var/...</c> for a <c>/private/var/...</c> worktree, so paths are matched after resolution.</summary>

@@ -16,10 +16,10 @@ public sealed class BranchGraphHost : PluginHostModule
         context.Method(BranchGraphContract.Graph, async (parameters, _, cancellationToken) =>
         {
             var project = Project(parameters.ProjectId);
-            var log = await context.GitAsync(project.Path, GraphBuild.LogArgs(parameters.Skip), cancellationToken: cancellationToken);
+            var log = await context.GitAsync(project.Path, GraphBuild.LogArgs(parameters.Skip, parameters.Take), cancellationToken: cancellationToken);
             if (log.Failure is not null) throw new InvalidOperationException("Could not read the history: " + (log.Err.Length > 0 ? log.Err : "git failed"));
             if (!log.Ok || log.Out.Length == 0) return new GitGraph([], [], false);
-            var (commits, hasMore) = GraphBuild.ParseLog(log.Out);
+            var (commits, hasMore) = GraphBuild.ParseLog(log.Out, parameters.Take);
             var listed = await context.GitAsync(project.Path, ["worktree", "list", "--porcelain"], cancellationToken: cancellationToken);
             var worktrees = listed.Ok ? GraphBuild.ParseWorktrees(listed.Out, await context.WorkspacesAsync(project.Id, cancellationToken)) : [];
             return new GitGraph(commits, worktrees, hasMore);

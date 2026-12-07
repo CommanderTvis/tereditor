@@ -52,6 +52,7 @@ internal static class PluginProjection
             workbench.WorkspaceRevisions,
             loader.Registry.Roster,
             state.Platform,
-            state.HomeDirectory);
+            state.HomeDirectory)
+        { GitRevisions = workbench.GitRevisions };
     }
 }

@@ -22,6 +22,7 @@ public sealed partial class WorkbenchWindow
     private DispatcherTimer? watchDebounce;
     private DateTime watchPendingSince;
     private bool watchGitPending;
+    private bool watchUrgent;
 
     // A write storm refreshes at least this often instead of waiting for quiet.
     private static readonly TimeSpan WatchMaxDelay = TimeSpan.FromSeconds(1);
@@ -36,7 +37,7 @@ public sealed partial class WorkbenchWindow
     {
         watchDebounce?.Stop();
         changedPaths.Clear();
-        watchGitPending = false;
+        watchGitPending = watchUrgent = false;
         workspaceWatch?.Cancel();
         workspaceWatch?.Dispose();
         workspaceWatch = null;
@@ -88,8 +89,11 @@ public sealed partial class WorkbenchWindow
                         if (ready || restored || changes.Rescan)
                             paths = paths.Concat(Layout.State.Workspaces.GetValueOrDefault(directory)?.Documents.Values
                                 .SelectMany(items => items).Where(tab => tab.Kind is "file" or "markdown" or "viewer").Select(tab => tab.Path) ?? []).Distinct().ToArray();
+                        // History and ref views read again at once; the rest of the refresh still coalesces below.
+                        var repository = changes.GitChanged || ready || restored || changes.Rescan;
+                        if (repository) workbench.BumpGitRevision(directory);
                         if (paths.Count > 0 || changes.GitChanged || changes.Rescan || restored)
-                            ScheduleWatchRefresh(paths, changes.GitChanged || changes.Paths.Count > 0 || restored || changes.Rescan);
+                            ScheduleWatchRefresh(paths, changes.GitChanged || changes.Paths.Count > 0 || restored || changes.Rescan, urgent: repository);
                     });
                 }
             }
@@ -102,11 +106,14 @@ public sealed partial class WorkbenchWindow
         }
     }
 
-    private void ScheduleWatchRefresh(IReadOnlyList<string> paths, bool gitChanged)
+    private void ScheduleWatchRefresh(IReadOnlyList<string> paths, bool gitChanged, bool urgent = false)
     {
         if (!WorkspaceMounted || lifetime.IsCancellationRequested) return;
         foreach (var path in paths) changedPaths.Add(path);
         watchGitPending |= gitChanged;
+        // The host already let a repository change settle, so Changes, the branch name and ahead/behind follow it promptly.
+        var hurry = urgent && !watchUrgent;
+        watchUrgent |= urgent;
         if (watchDebounce is null)
         {
             watchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
@@ -116,8 +123,9 @@ public sealed partial class WorkbenchWindow
                 if (WorkspaceMounted && !lifetime.IsCancellationRequested) _ = RefreshWatchedAsync(projectRequest);
             };
         }
+        watchDebounce.Interval = TimeSpan.FromMilliseconds(watchUrgent ? 50 : 250);
         if (!watchDebounce.IsEnabled) watchPendingSince = DateTime.UtcNow;
-        else if (DateTime.UtcNow - watchPendingSince >= WatchMaxDelay) return;
+        else if (!hurry && DateTime.UtcNow - watchPendingSince >= WatchMaxDelay) return;
         watchDebounce.Stop(); watchDebounce.Start();
     }
 
@@ -127,7 +135,7 @@ public sealed partial class WorkbenchWindow
         var paths = changedPaths.ToArray();
         var refreshGit = watchGitPending;
         changedPaths.Clear();
-        watchGitPending = false;
+        watchGitPending = watchUrgent = false;
         workbench.BumpRevisions(workspaceRoot, paths);
         RefreshSpecs(); _ = ProbeSpecsAsync();
         await Task.WhenAll(

@@ -701,5 +701,23 @@ public sealed partial class WorkbenchWindow
 
     private readonly HashSet<string> prewarmed = [];
 
+    /// <summary>
+    /// The safety net for watchers that miss events: on focus, the host compares the repository's refs and HEADs with what it
+    /// last saw and sends a repository change through the open stream when they moved. A stat of refs, not a poll.
+    /// </summary>
+    private void VerifyRepository()
+    {
+        var session = host;
+        var path = workspaceRoot;
+        if (path.Length == 0) return;
+        _ = Task.Run(async () =>
+        {
+            try { await session.PrewarmWorkspaceAsync(path, lifetime.Token); }
+            catch (OperationCanceledException) { }
+            // Only a check: the watchers and the stream stay the main path.
+            catch (Exception error) { Console.Error.WriteLine("Could not check the repository for unseen changes: " + error.Message); }
+        }, lifetime.Token);
+    }
+
 
 }

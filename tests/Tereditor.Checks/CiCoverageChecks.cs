@@ -103,7 +103,7 @@ internal static partial class CiCoverageChecks
         ["--threading-gates"] = Cases("threading-gates"),
         ["--spelling"] = Cases("spelling"),
         ["--ghostty-skia"] = Cases("GhosttySkiaChecks"),
-        ["--git-events"] = Cases("git-events"),
+        ["--git-events"] = Cases("git-events", "git-events-ui"),
         ["--git-host"] = Cases("git-host", "ChangesScopeE2E"),
         ["--github"] = Cases("github"),
         ["--github-browser"] = Cases("github-browser"),

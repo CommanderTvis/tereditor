@@ -31,6 +31,8 @@ internal sealed partial class GraphPanel : UserControl
     private string? projectId;
     private int generation, drawnLanes = 1, shownLanes = 1;
     private bool reading;
+    // One refresh at a time: a change while it runs asks for one more read when it lands, so a rebase ends on its last state.
+    private bool refreshing, stale;
     // The checks per commit, null for a commit the host knows none for; answered holds what was asked, so a commit without checks is not asked again on every scroll.
     private readonly Dictionary<string, GitGraphCheck?> checks = [];
     private readonly HashSet<string> answered = [];
@@ -64,16 +66,17 @@ internal sealed partial class GraphPanel : UserControl
                 Message("Reading history…");
                 Read(null);
             }));
-            // A write in the worktree can move any ref, so the history is read again from its tip, in place, because
-            // tearing the list down would throw the reader back to the top mid-scroll.
-            observers.Add(context.WatchHost(ProjectRevision, (_, _) => { answered.Clear(); Read(null); }));
+            // A repository change in any of the project's worktrees can move any ref, so the history is read again from its
+            // tip, in place, because tearing the list down would throw the reader back to the top mid-scroll. A file edit
+            // alone leaves history as it was, so it reads nothing.
+            observers.Add(context.WatchHost(ProjectRevision, (_, _) => Refresh()));
             projectId = OwnProject(context.Host());
             Read(null);
         };
         DetachedFromVisualTree += (_, _) =>
         {
             generation++;
-            reading = false;
+            reading = refreshing = stale = false;
             settle.Stop();
             poll.Stop();
             asking.Clear();
@@ -86,7 +89,23 @@ internal sealed partial class GraphPanel : UserControl
         host.Workspaces.Values.SelectMany(workspaces => workspaces).FirstOrDefault(workspace => workspace.Id == workspaceId)?.ProjectId;
 
     private int ProjectRevision(PluginHostProjection host) => host.Workspaces.Values.SelectMany(workspaces => workspaces)
-        .Where(workspace => workspace.ProjectId == projectId).Sum(workspace => host.WorkspaceRevisions.GetValueOrDefault(workspace.Id));
+        .Where(workspace => workspace.ProjectId == projectId).Sum(workspace => host.GitRevisions.GetValueOrDefault(workspace.Id));
+
+    private void Refresh()
+    {
+        answered.Clear();
+        if (refreshing) { stale = true; return; }
+        Read(null);
+    }
+
+    // The read that started while a refresh ran, now that it has landed.
+    private void Settled()
+    {
+        refreshing = false;
+        if (!stale) return;
+        stale = false;
+        Read(null);
+    }
 
     // The history is read per project, so a workspace of the same project has nothing in flight to cancel or drop; another project is refused.
     internal bool Retarget(string workspace)
@@ -100,9 +119,13 @@ internal sealed partial class GraphPanel : UserControl
 
     /// <summary>The rows read so far, the lanes the rows on screen need, and how many rows are built, for the checks.</summary>
     internal int Rows => history?.Rows.Count ?? 0;
+    internal string? ShaAt(int index) => history is { } current && index >= 0 && index < current.Rows.Count ? current.Rows[index].Commit.Sha : null;
     internal int ShownLanes => shownLanes;
     internal int Built => built.Count;
     internal int Reads { get; private set; }
+    /// <summary>The most refresh reads ever in flight at once; coalescing keeps it at one through a rebase.</summary>
+    internal int PeakRefreshes { get; private set; }
+    private int refreshesInFlight;
     internal int CheckCalls { get; private set; }
     internal string? ProjectId => projectId;
     internal string? MessageText => message.IsVisible ? message.Text : null;
@@ -123,19 +146,53 @@ internal sealed partial class GraphPanel : UserControl
         if (previous is not null && reading) return;
         var ticket = previous is null ? ++generation : generation;
         reading = true;
+        if (previous is null) (refreshing, stale) = (true, false);
+        // A refresh reads again every row paged in so far, so a reader deep in history is not thrown back to the first page.
+        var take = previous is null ? history?.Rows.Count ?? 0 : 0;
         GitGraph page;
-        try { page = await context.RequestAsync(BranchGraphContract.Graph, new GitGraphParams(project, previous?.Rows.Count ?? 0)); }
+        if (previous is null) PeakRefreshes = Math.Max(PeakRefreshes, ++refreshesInFlight);
+        try { page = await context.RequestAsync(BranchGraphContract.Graph, new GitGraphParams(project, previous?.Rows.Count ?? 0, take)); }
         catch (PluginCallException error)
         {
-            if (ticket == generation) { reading = false; Message("Could not read the history.", failed: true); context.Log.Warn(error.Message); }
+            if (previous is null) refreshesInFlight--;
+            if (ticket != generation) return;
+            reading = false;
+            Message("Could not read the history.", failed: true);
+            context.Log.Warn(error.Message);
+            if (previous is null) Settled();
             return;
         }
+        if (previous is null) refreshesInFlight--;
         if (ticket != generation) return;
         reading = false;
         Reads++;
+        var anchor = previous is null ? Anchor() : null;
         var (rows, carry) = GraphLanes.Layout(page.Commits, previous?.Carry);
         history = new([.. previous?.Rows ?? [], .. rows], carry, previous?.Worktrees ?? page.Worktrees, page.HasMore);
         Show();
+        if (anchor is { } kept) Restore(kept.Sha, kept.Within);
+        if (previous is null) Settled();
+    }
+
+    // The commit at the top of the viewport and how far into its row the view starts; none at the very top, where new commits should show.
+    private (string Sha, double Within)? Anchor()
+    {
+        if (history is not { } current || scroll.Offset.Y <= 0) return null;
+        var index = (int)(scroll.Offset.Y / LaneArt.RowHeight);
+        return index < current.Rows.Count ? (current.Rows[index].Commit.Sha, scroll.Offset.Y - index * LaneArt.RowHeight) : null;
+    }
+
+    // Commits added above keep the reader's commit where it was on screen; a commit that left history leaves the offset as it was.
+    private void Restore(string sha, double within)
+    {
+        var rows = history!.Rows;
+        for (var index = 0; index < rows.Count; index++)
+        {
+            if (rows[index].Commit.Sha != sha) continue;
+            var offset = index * LaneArt.RowHeight + within;
+            if (offset != scroll.Offset.Y) scroll.Offset = new Vector(scroll.Offset.X, offset);
+            return;
+        }
     }
 
     private void MaybePage()

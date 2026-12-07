@@ -161,7 +161,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         ApplyAppearance(); appearanceFontSize = Preferences.FontSize;
         ActualThemeVariantChanged += (_, _) => ApplyTheme();
         Opened += async (_, _) => { StartupPhases.Mark("window-opened"); MacWindowChrome.Apply(this); MacDockIcon.Apply(); await StartAsync(); };
-        Activated += (_, _) => { if (WorkspaceMounted) { RefreshProjectWorkspaces(); MarkShownWorkspaceRead(); } };
+        Activated += (_, _) => { if (WorkspaceMounted) { RefreshProjectWorkspaces(); MarkShownWorkspaceRead(); VerifyRepository(); } };
         Closed += (_, _) =>
         {
             RememberGitSelection(); RememberFilesTree(); lifetime.Cancel(); StopWatching(); profile.Save();

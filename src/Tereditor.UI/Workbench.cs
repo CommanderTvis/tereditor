@@ -20,6 +20,7 @@ public sealed class Workbench : IDisposable
     private readonly Func<IProjectServices>? sessions;
     private readonly List<WorkbenchWindow> windows = [];
     private readonly Dictionary<string, int> workspaceRevisions = [];
+    private readonly Dictionary<string, int> gitRevisions = [];
     private readonly Dictionary<(string Workspace, string Path), int> fileRevisions = [];
     private readonly CancellationTokenSource lifetime = new();
     private readonly TaskCompletionSource<bool> terminalCatalogStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -140,6 +141,7 @@ public sealed class Workbench : IDisposable
     /// <summary>Raised when a watched file's revision advances.</summary>
     public event Action? RevisionsChanged;
     public IReadOnlyDictionary<string, int> WorkspaceRevisions => new Dictionary<string, int>(workspaceRevisions);
+    public IReadOnlyDictionary<string, int> GitRevisions => new Dictionary<string, int>(gitRevisions);
     public IReadOnlyList<WorkbenchWindow> Windows => windows;
     public bool CanOpenWindows => sessions is not null;
     /// <summary>How a window gets the session each of its workspaces keeps: the session factory, unless a check composes its own.</summary>
@@ -361,6 +363,13 @@ public sealed class Workbench : IDisposable
         workspaceRevisions[workspace] = workspaceRevisions.GetValueOrDefault(workspace) + 1;
         foreach (var path in paths) fileRevisions[(workspace, path)] = fileRevisions.GetValueOrDefault((workspace, path)) + 1;
         RevisionsChanged?.Invoke();
+        ProjectionChanged?.Invoke();
+    }
+
+    /// <summary>Advances a workspace's repository revision: a ref, a worktree's HEAD or the index moved, or anything may have.</summary>
+    internal void BumpGitRevision(string workspace)
+    {
+        gitRevisions[workspace] = gitRevisions.GetValueOrDefault(workspace) + 1;
         ProjectionChanged?.Invoke();
     }
 

@@ -327,8 +327,10 @@ plugin deleted from disk.
   window activation, layout and selection changes, terminal catalog snapshots and revision bumps, and `WatchHost` filters it.
 - Local and remote file revisions advance from the host's workspace change stream. Reconnecting or a
   rescan invalidates open document paths; workspace switches cancel the old stream and reject stale events.
-  Git-only batches advance workspace revisions while leaving file revisions unchanged, so Graph follows
-  branch/ref changes without making a PDF reread identical bytes.
+  Git-only batches advance workspace revisions while leaving file revisions unchanged, so a PDF does not
+  reread identical bytes. `Host().GitRevisions` advance only for a repository change (a ref, any worktree's
+  `HEAD`, the index), a rescan, readiness or a restored stream, and at once on the batch rather than after
+  the window's 250 ms refresh debounce; a file edit alone leaves them. Git Graph follows these.
 - `WatchWorkspaceAsync` keeps a workspace watched for the calling plugin's activation, like the fork's
   `watchWorkspaceForLiveContent`. The app owns one watch per workspace on its own project session from the
   workbench's session factory, never a mounted window's host; concurrent and repeated calls share it, and it

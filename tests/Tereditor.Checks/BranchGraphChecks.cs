@@ -214,7 +214,8 @@ internal static class BranchGraphChecks
         app.Click(firstRow, mouseButton: Avalonia.Input.MouseButton.Right);
         E2eWorkspace.Until(() => firstRow.ContextMenu!.IsOpen);
         var reads = panel.Reads;
-        File.WriteAllText(Path.Combine(repo, "graph-refresh-nudge.txt"), Guid.NewGuid().ToString());
+        // A repository change the graph does not draw (a ref outside branches) reads history again and finds it unchanged.
+        Git(repo, "update-ref", "refs/graph-nudge/" + Guid.NewGuid().ToString("N"), "HEAD");
         E2eWorkspace.Until(() => panel.Reads > reads);
         Require(firstRow.ContextMenu!.IsOpen && firstRow.GetLogicalAncestors().Contains(panel) &&
             ReferenceEquals(firstRow, window.GetLogicalDescendants().OfType<Button>().First(button => button.Name == "GraphCommit")),

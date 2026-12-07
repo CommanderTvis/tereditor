@@ -160,24 +160,39 @@ A read of a file that is gone throws `FileNotFoundException` (a remote client ge
   Local and remote windows consume the same stream; no initial scan or Git snapshot is required.
 - Watchers skip `.git`, `.tools` and `node_modules` but report `.tereditor` and everything inside it, so a new
   project config directory refreshes Git (see Panels.SPEC.md) and an edited `workspace.toml` refreshes Files.
-- Host batches settle for 50 ms, cap pending paths at 4096 and request a rescan on overflow or watcher error.
+- Host batches of file changes settle after 250 ms of quiet and come at least once a second; a batch carrying
+  a repository change settles after 100 ms and comes within half a second, so a commit shows while an agent
+  keeps writing files. Batches request a rescan on overflow or watcher error.
   Reconnection invalidates open documents to recover changes missed while disconnected.
 - The notification is an invalidation nudge, not data: the workbench re-reads through the same host
   reads, so a duplicate or coalesced event costs one extra read and never produces wrong state.
 - One set of watchers serves every subscription to a workspace root (`WorkspaceWatches`); each
   subscription keeps its own coalescing window and path set, and the set is released when its last
   subscriber cancels. Switching workspace or closing a window cancels its subscription. Frames cap paths at 100 and request a full rescan on
-  overflow, watcher errors, Git metadata changes and initial registration. The UI retries a failed
-  stream after one second, with a fresh registration rescan covering disconnected changes.
+  overflow, watcher errors and initial registration. `GitChanged` is set only for a repository change (or a rescan,
+  which covers one), never for a file edit alone. The UI retries a failed stream after one second, with a fresh
+  registration rescan covering disconnected changes.
 - One recursive watcher covers the workspace root, ignoring `.git`, `.tools`,
-  `node_modules` and `.DS_Store` events. Git metadata changes
-  (commit, checkout, branch switch) that leave the working tree unchanged are seen through a second,
-  non-recursive watcher on the worktree's Git directory (`HEAD`, `index`), the common directory's
-  `packed-refs`, and a recursive one on the common directory's `refs`. External staging and unstaging
-  therefore refresh Changes even without a file-content change. A linked worktree's Git directory is resolved by reading its `.git` file, never by
-  running Git.
+  `node_modules` and `.DS_Store` events. Repository changes, from the app, an agent's terminal or any other
+  process, in this worktree or another of the same repository, are seen through Git watchers (`GitMetadata.cs`):
+  the common directory itself (`HEAD`, `packed-refs`, the main worktree's `index`, and `worktrees` or `reftable`
+  appearing), recursive ones on `refs` and `reftable`, one on `worktrees` (each linked worktree's `HEAD`, worktrees
+  added and removed), and for a linked worktree its own Git directory (`HEAD`, `index`). So commit, amend, rebase,
+  reset, checkout, branch and tag create or delete, fetch, pull, push, stash, `pack-refs` and `worktree add|remove`
+  all reach every workspace of the repository, and external staging refreshes Changes without a file-content change.
+  The Git directories are found from the `.git` entry of the workspace or the nearest folder above it (a project
+  below the repository root), never by running Git. A folder that appears after the set started restarts it.
+  Git watchers start before the root's, so a root that cannot be watched (a full inotify table, a refused
+  FSEventStream) leaves repository changes watched. `--git-events` checks every operation above from the main
+  checkout, a linked worktree, a folder below the root and a WebSocket client; reftable only where Git can create one.
+- Safety net for file systems that drop events: `PrewarmWorkspaceAsync` also verifies the repository. It compares a
+  digest of the Git metadata's sizes and modification times (no Git process, no file content) with the one last
+  verified, and sends a repository change through the open streams when it moved. A Git watcher event clears the
+  digest, so only changes the watchers missed cause a second refresh. The workbench calls it when a window takes
+  focus; there is no polling.
 - Events coalesce into one refresh after 250 ms of quiet, and a storm still refreshes at least once a
-  second. A refresh re-lists loaded folders (leaving the tree untouched when nothing moved), refreshes
+  second; a batch with a repository change shortens the wait to 50 ms and advances the workspace's
+  repository revision (`Host().GitRevisions`) at once, which Git Graph follows. A refresh re-lists loaded folders (leaving the tree untouched when nothing moved), refreshes
   Specs when a Markdown file changed, reloads clean open documents in place, keeps unsaved editor text,
   and refreshes Changes and open diffs. Document, Git and folder reads start independently so folder
   enumeration cannot delay editor or Git updates. Directory invalidations include open descendants.

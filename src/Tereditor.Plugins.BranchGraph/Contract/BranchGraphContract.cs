@@ -16,7 +16,8 @@ public sealed record GitGraphWorktree(string Sha, string Name, string? Workspace
 /// <param name="HasMore">True when older commits follow this page.</param>
 public sealed record GitGraph(IReadOnlyList<GitGraphCommit> Commits, IReadOnlyList<GitGraphWorktree> Worktrees, bool HasMore);
 
-public sealed record GitGraphParams(string ProjectId, int Skip = 0);
+/// <param name="Take">How many commits to read when more than a page: a refresh asks for as many as are loaded, so a reader deep in history stays there.</param>
+public sealed record GitGraphParams(string ProjectId, int Skip = 0, int Take = 0);
 
 public sealed record GitPatchParams(string ProjectId, string Sha);
 

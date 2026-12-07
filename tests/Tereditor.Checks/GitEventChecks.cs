@@ -1,6 +1,11 @@
 using System.Diagnostics;
 using System.Net;
+using System.Text;
 using System.Threading.Channels;
+
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
 
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -11,6 +16,8 @@ using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
 using Tereditor.Host.Core;
 using Tereditor.Host.Remote;
+using Tereditor.Plugins.BranchGraph;
+using Tereditor.Plugins.BranchGraph.UI;
 
 namespace Tereditor.Checks;
 
@@ -287,5 +294,166 @@ internal static class GitEventChecks
             Require(await main.NextAsync(batch => batch.GitChanged) is not null, $"Reftable {name} reaches the main checkout.");
         }
         Console.WriteLine("PASS Git events: reftable repositories refresh like loose and packed refs");
+    }
+
+    // History older than the first page, dated in the past so new commits sort above it: enough to scroll and to page.
+    private static void Seed(string repo, int count)
+    {
+        var start = new ProcessStartInfo("git") { WorkingDirectory = repo, RedirectStandardInput = true, RedirectStandardError = true };
+        foreach (var argument in new[] { "fast-import", "--quiet" }) start.ArgumentList.Add(argument);
+        var stream = new StringBuilder();
+        var parent = Git(repo, "rev-parse", "main");
+        for (var index = 0; index < count; index++)
+        {
+            var message = $"old {index}\n";
+            stream.Append($"commit refs/heads/main\ncommitter Checks <checks@tereditor.invalid> {1_600_000_000 + index * 60} +0000\ndata {Encoding.UTF8.GetByteCount(message)}\n{message}");
+            stream.Append(index == 0 ? $"from {parent}\n\n" : "\n");
+        }
+        using var process = Process.Start(start)!;
+        var error = process.StandardError.ReadToEndAsync();
+        process.StandardInput.Write(stream.ToString());
+        process.StandardInput.Close();
+        process.WaitForExit();
+        Require(process.ExitCode == 0, "fast-import failed: " + error.GetAwaiter().GetResult());
+    }
+
+    private static int clock;
+
+    // Git under a committer date one second after the last, so the graph's date order never depends on how ties break.
+    private static string Dated(string directory, params string[] arguments)
+    {
+        var date = $"{1_700_000_000 + ++clock} +0000";
+        Environment.SetEnvironmentVariable("GIT_COMMITTER_DATE", date);
+        Environment.SetEnvironmentVariable("GIT_AUTHOR_DATE", date);
+        try { return Git(directory, arguments); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GIT_COMMITTER_DATE", null);
+            Environment.SetEnvironmentVariable("GIT_AUTHOR_DATE", null);
+        }
+    }
+
+    private static GraphPanel Panel(E2eWorkspace app) =>
+        app.Window.GetLogicalDescendants().OfType<GraphPanel>().Single(panel => panel.IsEffectivelyVisible);
+
+    private static IReadOnlyList<GraphCommitRow> Rows(GraphPanel panel) =>
+        [.. panel.GetLogicalDescendants().OfType<GraphCommitRow>().OrderBy(row => row.Bounds.Y)];
+
+    private static string Help(GraphCommitRow row) => Avalonia.Automation.AutomationProperties.GetHelpText(row) ?? "";
+
+    /// <summary>
+    /// An open Git Graph follows Git run outside the app, in the main checkout and in a linked worktree, with no manual
+    /// refresh: commits, refs, another worktree's HEAD, a rebase storm; a reader scrolled into history, paged past the
+    /// first page, stays on the commit they were reading.
+    /// </summary>
+    internal static void RunUi(string root)
+    {
+        foreach (var remote in new[] { false, true }) Ui(root, remote);
+    }
+
+    private static void Ui(string root, bool remote)
+    {
+        var mode = remote ? "remote" : "local";
+        var directory = Path.Combine(root, "git-events-ui", mode);
+        using var isolated = new IsolatedGit(Path.Combine(directory, "git"));
+        var fixture = Create(Path.Combine(directory, "fixture"));
+        var (repo, linked, _, _, _) = fixture;
+        Seed(repo, 450);
+        // Published, so a later pull rebases only the scenario's own commits.
+        Git(repo, "push", "-q", "origin", "main");
+        Git(fixture.Other, "pull", "-q", "--ff-only", "origin", "main");
+        var server = remote ? RemoteServer.Create(repo, IPAddress.Loopback, 0, "git-events-ui", Path.Combine(directory, "state")) : null;
+        try
+        {
+            if (server is not null) Task.Run(() => server.StartAsync()).GetAwaiter().GetResult();
+            using var app = server is null ? new E2eWorkspace(repo, profileRoot: Path.Combine(directory, "profile"))
+                : new E2eWorkspace(new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()), "git-events-ui", repo,
+                    Path.Combine(directory, "profile"), repo);
+            E2eWorkspace.Until(() => app.Window.WorkspaceMounted && app.Workbench.PluginLoader.Registry.Active.Contains(BranchGraphPlugin.Id));
+            E2eWorkspace.Until(() => app.Window.Layout.Tool("plugin:branch-graph:graph") is not null);
+            app.Window.Layout.RestoreTool("plugin:branch-graph:graph");
+            E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<GraphPanel>().Any(panel => panel.IsEffectivelyVisible && panel.Rows > 0));
+            var panel = Panel(app);
+            string Top() => Rows(panel)[0].Model.Commit.Subject;
+
+            // Each step is Git outside the app; the graph is never asked to refresh.
+            Dated(repo, "commit", "-q", "--allow-empty", "-m", "outside commit");
+            E2eWorkspace.Until(() => Top() == "outside commit");
+            Dated(linked, "commit", "-q", "--allow-empty", "-m", "linked commit");
+            E2eWorkspace.Until(() => Top() == "linked commit" && Help(Rows(panel)[0]).Contains("feature", StringComparison.Ordinal));
+            Git(repo, "tag", "ui-tag", "main");
+            E2eWorkspace.Until(() => Rows(panel).Any(row => row.Model.Commit.Subject == "outside commit" && Help(row).Contains("tag: ui-tag", StringComparison.Ordinal)));
+            Git(linked, "branch", "ui-branch");
+            E2eWorkspace.Until(() => Help(Rows(panel)[0]).Contains("ui-branch", StringComparison.Ordinal));
+            Git(repo, "branch", "-D", "ui-branch");
+            E2eWorkspace.Until(() => !Help(Rows(panel)[0]).Contains("ui-branch", StringComparison.Ordinal));
+            // A checkout in the linked worktree moves its mark in the main checkout's graph: only that worktree's HEAD changed.
+            Git(linked, "switch", "-q", "--detach", "main");
+            E2eWorkspace.Until(() => Rows(panel).Any(row => row.Model.Commit.Subject == "outside commit" && Help(row).Contains("linked", StringComparison.Ordinal)));
+            Git(linked, "switch", "-q", "feature");
+            E2eWorkspace.Until(() => Help(Rows(panel)[0]).Contains("linked", StringComparison.Ordinal));
+            Dated(repo, "commit", "-q", "--amend", "--allow-empty", "-m", "outside commit, amended");
+            E2eWorkspace.Until(() => Rows(panel).Any(row => row.Model.Commit.Subject == "outside commit, amended") && Rows(panel).All(row => row.Model.Commit.Subject != "outside commit"));
+            Console.WriteLine($"PASS Git Graph {mode}: commits, amend, tags, branches and another worktree's checkout show without a manual refresh");
+
+            // Another clone pushes; pull brings its commit in, push moves origin/main onto the tip.
+            var other = fixture.Other;
+            Dated(other, "commit", "-q", "--allow-empty", "-m", "from elsewhere");
+            Git(other, "push", "-q", "origin", "main");
+            Dated(repo, "pull", "-q", "--rebase", "--autostash", "origin", "main");
+            var elsewhere = Git(other, "rev-parse", "HEAD");
+            E2eWorkspace.Until(() => Enumerable.Range(0, panel.Rows).Any(index => panel.ShaAt(index) == elsewhere));
+            Git(repo, "push", "-q", "origin", "main");
+            E2eWorkspace.Until(() => Help(Rows(panel)[0]).Contains("origin/main", StringComparison.Ordinal));
+            // The graph draws branches, so a fetched commit no local branch holds, or a stash, only makes it read again.
+            Dated(other, "pull", "-q", "--rebase", "origin", "main");
+            Dated(other, "commit", "-q", "--allow-empty", "-m", "fetched only");
+            Git(other, "push", "-q", "origin", "main");
+            var reads = panel.Reads;
+            Git(repo, "fetch", "-q", "origin");
+            E2eWorkspace.Until(() => panel.Reads > reads);
+            File.WriteAllText(Path.Combine(linked, "stashed.txt"), "stashed\n");
+            Git(linked, "add", "stashed.txt");
+            reads = panel.Reads;
+            Dated(linked, "stash", "-q");
+            E2eWorkspace.Until(() => panel.Reads > reads);
+            Git(linked, "stash", "pop", "-q");
+            Git(linked, "reset", "-q", "--hard");
+            Console.WriteLine($"PASS Git Graph {mode}: pull, push, fetch and stash refresh the graph without a manual refresh");
+
+            // A reader paged past the first page and scrolled into history stays on the same commit while new ones arrive above.
+            var scroll = panel.GetLogicalDescendants().OfType<ScrollViewer>().Single();
+            scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
+            E2eWorkspace.Until(() => panel.Rows > 400);
+            scroll.Offset = new Vector(0, 420 * LaneArt.RowHeight + 13);
+            E2eWorkspace.Until(() => Rows(panel).Count > 0 && Math.Abs(scroll.Offset.Y - (420 * LaneArt.RowHeight + 13)) < 0.5);
+            var loaded = panel.Rows;
+            var reading = panel.ShaAt(420);
+            Dated(repo, "commit", "-q", "--allow-empty", "-m", "while reading");
+            var tipNow = Git(repo, "rev-parse", "HEAD");
+            E2eWorkspace.Until(() => panel.ShaAt(0) == tipNow);
+            Require(panel.Rows >= loaded && panel.ShaAt(421) == reading && Math.Abs(scroll.Offset.Y - (421 * LaneArt.RowHeight + 13)) < 0.5 &&
+                Rows(panel).Any(row => row.Model.Commit.Sha == reading),
+                $"A refresh keeps the reader on their commit, paged history included (offset {scroll.Offset.Y}).");
+            scroll.Offset = default;
+            E2eWorkspace.Until(() => Top() == "while reading");
+            Console.WriteLine($"PASS Git Graph {mode}: a refresh keeps paged history and the commit being read in place");
+
+            // A rebase writes HEAD and refs once per commit: one read at a time, ending on the rebased history.
+            for (var index = 0; index < 30; index++) Dated(linked, "commit", "-q", "--allow-empty", "-m", $"to rebase {index}");
+            E2eWorkspace.Until(() => Top() == "to rebase 29");
+            Dated(repo, "commit", "-q", "--allow-empty", "-m", "rebase base");
+            E2eWorkspace.Until(() => Top() == "rebase base");
+            var before = panel.Reads;
+            Dated(linked, "rebase", "-q", "--keep-empty", "main");
+            var tip = Git(linked, "rev-parse", "HEAD");
+            E2eWorkspace.Until(() => Rows(panel)[0].Model.Commit.Sha == tip);
+            Require(panel.PeakRefreshes == 1, $"Refreshes never overlap ({panel.PeakRefreshes} at once).");
+            Console.WriteLine($"PASS Git Graph {mode}: a 30-commit rebase took {panel.Reads - before} reads, one at a time, ending on its result");
+        }
+        finally
+        {
+            if (server is not null) Task.Run(async () => { await server.StopAsync(); await server.DisposeAsync(); }).GetAwaiter().GetResult();
+        }
     }
 }

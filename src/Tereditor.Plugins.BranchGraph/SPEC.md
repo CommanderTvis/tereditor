@@ -18,7 +18,8 @@ The host and UI assemblies reference only their plugin API entry and shared cont
 
 ## Contract and host
 
-- `graph({ projectId, skip? })` returns `{ commits, worktrees, hasMore }`. Each commit carries sha,
+- `graph({ projectId, skip?, take? })` returns `{ commits, worktrees, hasMore }`. `take` reads more than a page
+  (at most 20,000 commits): a refresh rereads as many commits as the panel has paged in. Each commit carries sha,
   shortSha, parents, refs, subject, author and committedAt. Worktrees carry sha, name and optional workspaceId.
 - `patch({ projectId, sha })` returns `{ patch }` from `git format-patch -1 -m <sha> --stdout`.
   Git revision expressions are accepted, matching the fork. Nothing in this plugin mutates a repository.
@@ -47,8 +48,20 @@ deleted from the graph.
 
 - `BranchGraphUI` registers `GraphPanel` under the manifest's tool. Its project is the one owning the panel's own workspace in the
   projection's `Workspaces`, not `ContextProjectId`: tereditor's projection follows the active window, while
-  each fork web client has its own, so this keeps a graph in a background window on its project. Workspace revision changes reread history from the tip. A project change resets history.
+  each fork web client has its own, so this keeps a graph in a background window on its project. A project change resets history.
   Late reads after a newer refresh or detach are discarded.
+- The graph is the repository's source of truth. It rereads history whenever `Host().GitRevisions` advances for any
+  workspace of its project: a ref, any worktree's `HEAD` or the index moved, however and wherever (the app, an
+  agent's terminal, another terminal, another worktree; loose refs, `packed-refs` or reftable). A file edit alone
+  reads nothing. The revision advances on the host's change stream (Files.SPEC.md, Change notification), locally
+  and over WebSocket alike, typically within 100 to 200 ms of the change. A window taking focus asks the host to
+  verify the refs, which catches changes a failing watcher missed.
+- One refresh is in flight at a time; changes while it runs ask for one more read when it lands, so a rebase's
+  burst of ref writes ends on the final history without overlapping reads. A refresh rereads every row paged in,
+  and unless the view is at the very top it keeps the commit at the top of the viewport where it was, so new
+  commits above do not move what the reader is looking at; at the top, new commits show.
+- The log draws local branches (`--branches`). Stashes and fetched commits that no local branch holds are not
+  drawn; fetching or stashing rereads history, so remote-tracking labels on drawn commits move.
 - Workspaces of the same repository reuse the graph, its rows and scroll position without rereading
   history merely for navigation. Commit actions target the currently mounted workspace; revisions from
   any workspace in the project refresh the shared history. Pending routing retains known workspace identity.
@@ -114,6 +127,11 @@ content despite worktree edits and the absence of historical Keep/revert actions
 orphan's `docs-site` chip) and gutter scenarios (one lane at the tip, widening on scroll into dated
 branches), and cover two windows on different projects (no re-read, Copy patch from the background
 window), project-switch reset, empty history and a failed read that recovers; they need no Git source.
+`--git-events` (`GitEventChecks.cs`) opens the graph on an isolated, unsigned fixture with 450 older commits, in local
+and WebSocket modes, and changes the repository only with Git from outside the app: commit, amend, tag, branch
+create and delete from the main checkout and a linked worktree, a checkout in the linked worktree moving its mark,
+pull, push, fetch, stash, a reader paged past 400 rows staying on their commit, and a 30-commit rebase read one
+refresh at a time. Waits are bounded and on graph state, never on time.
 `CommitChecksChecks` (in `--github-browser` and `--branch-graph`) cover each icon and tooltip, a click through the real pointer event (repo host first, browser as the fallback), the empty cases, batching, caching and back-off against canned gh output.
 The UI checks also cover Git-only
 ref refresh with retained focus/menu, disable into a dormant tool tab, re-enable/remount and Gitless withholding.

@@ -1295,3 +1295,5 @@ static Tereditor.Plugins.Api.UI.CompanionItem.operator !=(Tereditor.Plugins.Api.
 static Tereditor.Plugins.Api.UI.CompanionItem.operator ==(Tereditor.Plugins.Api.UI.CompanionItem? left, Tereditor.Plugins.Api.UI.CompanionItem? right) -> bool
 Tereditor.Plugins.Api.UI.TerminalOpenOptions.Title.get -> string?
 Tereditor.Plugins.Api.UI.TerminalOpenOptions.Title.init -> void
+Tereditor.Plugins.Api.UI.PluginHostProjection.GitRevisions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, int>!
+Tereditor.Plugins.Api.UI.PluginHostProjection.GitRevisions.init -> void

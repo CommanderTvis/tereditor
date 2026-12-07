@@ -723,9 +723,12 @@ to the current focus.
 ## Live refresh
 
 For local and remote hosts the window subscribes to host-owned filesystem watching of the workspace
-plus Git `HEAD` and refs. The host coalesces bursts (flushing at least once a second during a storm),
-and the window refreshes the Files tree, the Specs tree when a
-spec changed, open documents and the Git snapshot. Every refresh is stamped with the project request, so an answer that arrives
+plus the repository's refs, every worktree's `HEAD` and the index (Files.SPEC.md, Change notification). The
+host coalesces bursts (flushing at least once a second during a storm, within half a second for a repository
+change), and the window refreshes the Files tree, the Specs tree when a
+spec changed, open documents and the Git snapshot. A repository change made anywhere (another worktree, an
+agent's terminal, an outside terminal) therefore updates Changes, the branch name, ahead/behind, Review and
+Git Graph together, and a window taking focus asks the host to verify the refs for changes a watcher missed. Every refresh is stamped with the project request, so an answer that arrives
 after a switch is dropped. Refreshes preserve view state (expansion, selected rows). A diff tab whose file
 left the change set stays open: once its two sides are identical (an out-of-band commit, a revert) it says
 “No differences between the two sides.” in place of the diff and withdraws Revert file, and a diff that can

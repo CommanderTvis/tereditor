@@ -46,6 +46,7 @@ internal sealed class PluginWorkspaceWatches(Workbench workbench, Func<IProjectS
         var mounted = workbench.Windows.Any(window => window.WorkspaceMounted && window.WorkspaceRoot == watch.Workspace);
         if (!mounted && (broad || changes.Rescan)) workbench.InvalidateRevisions(watch.Workspace);
         else if (!mounted && (changes.Paths.Count > 0 || changes.GitChanged)) workbench.BumpRevisions(watch.Workspace, changes.Paths);
+        if (!mounted && (broad || changes.Rescan || changes.GitChanged)) workbench.BumpGitRevision(watch.Workspace);
         if (broad) watch.Ready.TrySetResult();
     }
 
