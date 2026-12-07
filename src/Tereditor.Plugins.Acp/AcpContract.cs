@@ -80,8 +80,8 @@ public sealed record AcpChatAgentsParams(string WorkspaceId);
 /// <summary>The agent entry id of each chat of the workspace that has chosen one, by chat id.</summary>
 public sealed record AcpChatAgents(IReadOnlyDictionary<string, string> Agents);
 
-/// <summary>Asks which tools tereditor's MCP server lists for a session in a workspace (the Capabilities tab).</summary>
-public sealed record AcpToolsParams(string WorkspaceId);
+/// <summary>Asks which tools tereditor's MCP server lists for a session in a workspace, and what the agent was last recorded to take (the Capabilities tab).</summary>
+public sealed record AcpToolsParams(string WorkspaceId, string AgentId = "");
 
 /// <summary>One tool tereditor offers: its name and the description its server lists.</summary>
 public sealed record AcpToolInfo(string Name, string Description);
@@ -89,8 +89,12 @@ public sealed record AcpToolInfo(string Name, string Description);
 /// <summary>The tools one source contributes: the host's own group or one enabled plugin, by the name the Plugins page shows.</summary>
 public sealed record AcpToolGroup(string Source, IReadOnlyList<AcpToolInfo> Tools);
 
-/// <summary>What the server lists, grouped by source in listed order; <paramref name="Error"/> is a plain sentence when it could not be read.</summary>
-public sealed record AcpToolList(IReadOnlyList<AcpToolGroup> Groups, string Error = "");
+/// <summary>
+/// What the server lists, grouped by source in listed order; <paramref name="Error"/> is a plain sentence when it could not be read;
+/// <paramref name="Support"/> is the agent's current <see cref="AcpAgentEntry.TereditorSupport"/> (null when the request named no known agent),
+/// so a chat that started after the pane read its agents still shows what it got.
+/// </summary>
+public sealed record AcpToolList(IReadOnlyList<AcpToolGroup> Groups, string Error = "", string? Support = null);
 
 /// <summary>Asks for the icon of one registry agent whose chat just started; the host fetches it when the disk has none.</summary>
 public sealed record AcpAgentIconParams(string AgentId);

@@ -25,12 +25,15 @@ public static class AgentToolsSection
     /// <summary>The longest description a row shows; the server's text is longer for the agent, which reads all of it.</summary>
     public const int ShortLength = 110;
 
+    // A period after these does not end the sentence.
+    private static readonly string[] Abbreviations = ["e.g", "i.e", "vs", "etc"];
+
     /// <summary>The first sentence of a tool's description, cut at a word and ended with an ellipsis when it is still long.</summary>
     public static string ShortDescription(string description)
     {
         var text = string.Join(' ', description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         for (var at = 0; at < text.Length - 1; at++)
-            if (text[at] is '.' or '!' or '?' && text[at + 1] == ' ') { text = text[..(at + 1)]; break; }
+            if (text[at] is '.' or '!' or '?' && text[at + 1] == ' ' && !Abbreviations.Any(word => text[..at].EndsWith(word, StringComparison.OrdinalIgnoreCase))) { text = text[..(at + 1)]; break; }
         if (text.Length <= ShortLength) return text;
         var cut = text.LastIndexOf(' ', ShortLength - 1);
         return text[..(cut > 40 ? cut : ShortLength - 1)].TrimEnd(',', ';', ':', '.') + "…";

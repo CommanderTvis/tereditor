@@ -233,7 +233,14 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
     }
 
     /// <summary>The tools tereditor's server lists for a session in this workspace, read through a probe address like the one Claude Code's MCP list uses.</summary>
-    internal async Task<AcpToolList> ToolsAsync(string workspaceId, CancellationToken cancellationToken)
+    internal async Task<AcpToolList> ToolsAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
+    {
+        var support = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId)?.TereditorSupport;
+        var read = await ToolsAsync(workspaceId, cancellationToken);
+        return read with { Support = support };
+    }
+
+    private async Task<AcpToolList> ToolsAsync(string workspaceId, CancellationToken cancellationToken)
     {
         string url;
         try { url = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new TerminalRef(workspaceId, AcpToolListing.ProbeChatId))}"; }
@@ -292,7 +299,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
     {
         context.Method(AcpContract.Agents, (_, _, _) => ValueTask.FromResult(WithProblems(ListAgents())));
         context.Method(AcpContract.AddAgent, (p, _, _) => ValueTask.FromResult(WithProblems(AddAgent(p))));
-        context.Method(AcpContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, ct));
+        context.Method(AcpContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, p.AgentId, ct));
         context.Method(AcpContract.Registry, async (p, _, ct) => (await Cache.LoadAsync(p.Refresh, ct)).View);
         context.Method(AcpContract.Icons, async (p, _, ct) => await IconsAsync(p, ct));
         context.Method(AcpContract.SignIn, async (p, _, ct) => await SignInAsync(p.AgentId, ct));

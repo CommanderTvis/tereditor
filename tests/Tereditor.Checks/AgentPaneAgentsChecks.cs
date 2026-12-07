@@ -297,7 +297,7 @@ internal static class AgentPaneAgentsChecks
             lock (requests) Require(requests.SequenceEqual(["signIn"]), "Nothing else was asked of the host: " + string.Join(",", requests));
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS agent pane ACP: each agent its own chip, default first, tabs link to Settings › ACP, nothing asked of the host but the Account sign-in check");
+        Console.WriteLine("PASS agent pane ACP: each agent its own chip, default first, tabs link to Settings › ACP, nothing asked of the host but the tool list on Capabilities and the Account sign-in check");
     }
 
     // Narrow, light and dark, into the checks root's artifacts, for a person to look at.

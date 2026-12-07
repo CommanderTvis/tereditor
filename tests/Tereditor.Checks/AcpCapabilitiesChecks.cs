@@ -55,6 +55,7 @@ internal static class AcpCapabilitiesChecks
             {
                 case nameof(IPluginHostContext.PublicBaseUrl): return "http://127.0.0.1:9/plugin/acp";
                 case nameof(IPluginHostContext.TerminalToken): return "probe-" + ((TerminalRef)args![0]!).WorkspaceId + "-" + ((TerminalRef)args![0]!).TabKey;
+                case nameof(IPluginHostContext.ReadState): return (string)args![0]! == "agents" ? new List<AcpAgentEntry> { new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "tools" } } : args![1];
                 case "get_Id": return AcpManifest.Id;
                 case "get_Log": return DispatchProxy.Create<IPluginLogger, PiChecks.Stub>().Also(log => ((PiChecks.Stub)(object)log).Handle = (_, _) => null);
             }
@@ -77,18 +78,20 @@ internal static class AcpCapabilitiesChecks
                 return reply!.ToJsonString();
             }
         };
-        var list = await host.ToolsAsync("/w", CancellationToken.None);
+        var list = await host.ToolsAsync("/w", "", CancellationToken.None);
         Require(list.Error.Length == 0 && posted.Single().EndsWith("/mcp/probe-/w-" + AcpToolListing.ProbeChatId, StringComparison.Ordinal), "The list is read through a probe address keyed to the workspace, never a real chat: " + string.Join(",", posted));
         Require(list.Groups.Select(group => group.Source).SequenceEqual(["Workspaces", "Processes", "Visualize", "Code intelligence", "Other"]), "The tools are grouped by the source the server names, in listed order: " + string.Join(",", list.Groups.Select(group => group.Source)));
         Require(list.Groups.SelectMany(group => group.Tools.Select(tool => tool.Name)).SequenceEqual(Table.Select(tool => tool.Name)), "Every tool the server lists is in the groups, once.");
         Require(list.Groups[0].Tools.Select(tool => tool.Name).SequenceEqual(["workspace_create", "set_title"]) && list.Groups[0].Tools[1].Description == "Titles this terminal once the task is clear.", "A group holds its tools with the description the server lists.");
         Require(list.Groups[^1].Tools.Single().Name == "stray", "A tool with no source goes to Other.");
 
+        Require((await host.ToolsAsync("/w", "copilot", CancellationToken.None)).Support == "tools" && (await host.ToolsAsync("/w", "nobody", CancellationToken.None)).Support is null, "The answer carries the agent's recorded support, and none for an agent the host does not know.");
+
         var broken = new AcpChatHost(HostContext([])) { PostMcp = (_, _, _) => Task.FromResult("not json") };
-        var failed = await broken.ToolsAsync("/w", CancellationToken.None);
+        var failed = await broken.ToolsAsync("/w", "", CancellationToken.None);
         Require(failed.Groups.Count == 0 && failed.Error.Length > 0, "A reply that is not a tool list is an error sentence, not an empty list.");
         var down = new AcpChatHost(HostContext([])) { PostMcp = (_, _, _) => throw new HttpRequestException("refused") };
-        Require((await down.ToolsAsync("/w", CancellationToken.None)).Error.Length > 0, "A server that does not answer is an error sentence.");
+        Require((await down.ToolsAsync("/w", "", CancellationToken.None)).Error.Length > 0, "A server that does not answer is an error sentence.");
         Console.WriteLine("PASS ACP tools list: read from the server's own tools/list through a probe address, grouped by source, errors said plainly");
     }
 
@@ -151,17 +154,26 @@ internal static class AcpCapabilitiesChecks
             var visualize = Texts(both, "AcpToolToolText")[3];
             Require(Texts(both, "AcpToolToolText")[1] == "Titles this terminal once the task is clear." && visualize.Length <= AgentToolsSection.ShortLength && visualize.EndsWith('…'), "A description is one short line, cut at a word with an ellipsis: " + visualize);
             Require(Texts(both, "AcpToolHeading").Single() == "TEREDITOR TOOLS (5)" && Texts(both, "AcpToolUnconfirmed").Count == 0, "The heading counts the tools; a known agent has no unconfirmed note.");
+            Require(AgentToolsSection.ShortDescription("Runs a tool, e.g. a build. Then stops.") == "Runs a tool, e.g. a build.", "A period after e.g. does not end the description.");
             lock (requests) Require(requests.SequenceEqual(["tools"]), "The tab asks the host once, for the tools: " + string.Join(",", requests));
 
             var fresh = Show(new("junie", "Junie", "/opt/junie"));
             Until(() => Texts(fresh, "AcpToolToolName").Count > 0);
             Require(Texts(fresh, "AcpToolUnconfirmed").Single().Contains("first chat", StringComparison.Ordinal) && Texts(fresh, "AcpAgentSupport").Single() == AcpEntryText.SupportLine(""), "Before its first chat the tools are listed with a note that support is not known yet.");
 
+            // A chat that started after the pane read its agents: the host's answer carries what the agent took, so a stale entry is corrected.
+            var stale = Show(new("copilot", "GitHub Copilot", "/opt/copilot"), () => Listed() with { Support = "tools" });
+            Until(() => Texts(stale, "AcpToolToolName").Count > 0);
+            Require(Texts(stale, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("tools") && Texts(stale, "AcpToolUnconfirmed").Count == 0, "A stale blank entry shows what the host last recorded, with no unconfirmed note.");
+            var staleNone = Show(new("copilot", "GitHub Copilot", "/opt/copilot"), () => new([], "", "none"));
+            Until(() => Texts(staleNone, "AcpToolNote").Count > 0 && Texts(staleNone, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("none"));
+            Require(Texts(staleNone, "AcpToolToolName").Count == 0, "A chat that found the agent takes no MCP turns the list into the plain note.");
+
             foreach (var support in new[] { "none", "instructions" })
             {
                 var without = Show(new("old", "Old Agent", "/opt/old") { TereditorSupport = support });
                 Dispatcher.UIThread.RunJobs();
-                Require(Texts(without, "AcpToolNote").Single() == "Old Agent cannot take MCP servers, so tereditor gives it no tools." && Texts(without, "AcpToolToolName").Count == 0, $"An agent with support '{support}' gets a plain note and no tool rows.");
+                Require(Texts(without, "AcpToolNote").Single() == "tereditor gives Old Agent no tools. The agent takes no MCP servers, or this host has none to give it." && Texts(without, "AcpToolToolName").Count == 0, $"An agent with support '{support}' gets a plain note and no tool rows.");
                 lock (requests) Require(requests.Count == 0, "An agent that takes no MCP servers makes no request.");
             }
 
