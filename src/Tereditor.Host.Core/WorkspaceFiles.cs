@@ -16,6 +16,7 @@ public sealed partial class ProjectServices
         var paths = new HashSet<string>(StringComparer.Ordinal);
         var gate = new object();
         var rescan = false;
+        var git = false;
         var lastChange = DateTime.UtcNow;
         void Changed(string? path)
         {
@@ -27,13 +28,24 @@ public sealed partial class ProjectServices
             }
             signals.Writer.TryWrite(true);
         }
+        void Repository()
+        {
+            lock (gate)
+            {
+                lastChange = DateTime.UtcNow;
+                git = true;
+            }
+            signals.Writer.TryWrite(true);
+        }
         // Subscriptions to one workspace share its watchers; each keeps its own coalescing window.
-        var subscription = WorkspaceWatches.Subscribe(directory, Changed);
+        var subscription = WorkspaceWatches.Subscribe(directory, Changed, git: Repository);
+        // The digest the safety net compares against later (PrewarmWorkspaceAsync); taken after the watchers run.
+        WorkspaceWatches.Verify(directory);
         var commonDirectory = ResolveGitDirectories(directory).CommonDirectory;
         // A fetch that moved this workspace's review target changed its diff without touching a file in it.
         void Moved(string common, string reference)
         {
-            if (common == commonDirectory && state?.Current.DiffBase(directory) == reference) signals.Writer.TryWrite(true);
+            if (common == commonDirectory && state?.Current.DiffBase(directory) == reference) Repository();
         }
         BaseMoved += Moved;
         try
@@ -47,15 +59,19 @@ public sealed partial class ProjectServices
                 {
                     await Task.Delay(50, cancellationToken);
                     DateTime last;
-                    lock (gate) last = lastChange;
-                    if (DateTime.UtcNow - last >= TimeSpan.FromMilliseconds(250) || DateTime.UtcNow - started >= TimeSpan.FromSeconds(1)) break;
+                    bool repository;
+                    lock (gate) (last, repository) = (lastChange, git || rescan);
+                    // A repository change settles sooner and waits at most half a second, so a commit shows while an agent
+                    // keeps writing files; a rebase's burst of ref writes still arrives as a few batches, the last one final.
+                    var (quiet, most) = repository ? (TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500)) : (TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(1));
+                    if (DateTime.UtcNow - last >= quiet || DateTime.UtcNow - started >= most) break;
                 }
                 WorkspaceFileChanges change;
                 lock (gate)
                 {
                     while (signals.Reader.TryRead(out _)) { }
-                    change = new(paths.ToArray(), GitChanged: true, Rescan: rescan);
-                    paths.Clear(); rescan = false;
+                    change = new(paths.ToArray(), GitChanged: git || rescan, Rescan: rescan);
+                    paths.Clear(); rescan = false; git = false;
                 }
                 yield return change;
             }
@@ -88,7 +104,10 @@ public sealed partial class ProjectServices
     public ValueTask PrewarmWorkspaceAsync(string path, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        WorkspaceWatches.Prewarm(ProjectPaths.Resolve(path));
+        var resolved = ProjectPaths.Resolve(path);
+        WorkspaceWatches.Prewarm(resolved);
+        // A client about to show the workspace, or one whose window took focus, also checks that no repository change went unseen.
+        WorkspaceWatches.Verify(resolved);
         return ValueTask.CompletedTask;
     }
 }

@@ -18,13 +18,17 @@ internal static partial class WorkspaceWatches
         public bool Failed { get; set; }
         public bool Gone { get; set; }
         public long StartedAt { get; set; }
-        public Dictionary<long, (string Owner, Action<string?> Changed)> Subscribers { get; } = [];
+        public Dictionary<long, (string Owner, Action<string?> Changed, Action? Git)> Subscribers { get; } = [];
         public List<FileSystemWatcher> Watchers { get; set; } = [];
         public HashSet<FileSystemWatcher> Enabled { get; } = [];
         public Dictionary<FileSystemWatcher, long> Identities { get; } = [];
         public DateTime Identity { get; set; }
         public int Generation { get; set; }
         public long Warmed { get; set; }
+        // The Git metadata digest last verified, null once a Git event told the subscribers about whatever followed it.
+        public long? Fingerprint { get; set; }
+        // Git folders that did not exist when the set started; the common directory's watcher reports them appearing.
+        public HashSet<string> Missing { get; } = new(StringComparer.Ordinal);
     }
 
     private sealed class Subscription(Entry entry, long id) : IDisposable
@@ -47,15 +51,19 @@ internal static partial class WorkspaceWatches
     private static long created;
     private static long disposed;
 
-    /// <summary>Calls <paramref name="changed"/> with a workspace-relative path, or null when everything must be re-read.</summary>
-    internal static IDisposable Subscribe(string root, Action<string?> changed, Action<FileSystemWatcher, Action<Exception>>? startWatcher = null, string owner = "project-stream")
+    /// <summary>
+    /// Calls <paramref name="changed"/> with a workspace-relative path, or null when everything must be re-read. A
+    /// repository change (a ref, a worktree's HEAD, the index) calls <paramref name="git"/> when given, else
+    /// <paramref name="changed"/> with null.
+    /// </summary>
+    internal static IDisposable Subscribe(string root, Action<string?> changed, Action<FileSystemWatcher, Action<Exception>>? startWatcher = null, string owner = "project-stream", Action? git = null)
     {
         root = Normalize(root);
         lock (Gate)
         {
             var entry = Ensure(root, startWatcher);
             var id = ++leaseId;
-            entry.Subscribers.Add(id, (owner, changed));
+            entry.Subscribers.Add(id, (owner, changed, git));
             WatcherTelemetry.Log.Lease("acquire", root, id, owner);
             return new Subscription(entry, id);
         }
@@ -76,6 +84,34 @@ internal static partial class WorkspaceWatches
             }
             var idle = Entries.Values.Where(entry => entry.Subscribers.Count == 0).OrderBy(entry => entry.Warmed).ToArray();
             foreach (var oldest in idle.Take(Math.Max(0, idle.Length - PrewarmLimit))) Remove(oldest);
+        }
+    }
+
+    /// <summary>
+    /// The safety net for a file system whose events go missing: compares the repository's metadata digest with the one
+    /// last verified and sends a repository change when it moved. The first call for a watcher set only records it. Runs
+    /// on the caller's thread and stats files, so callers are off the UI thread; the lock is never held across the reads.
+    /// </summary>
+    internal static void Verify(string root)
+    {
+        root = Normalize(root);
+        Entry? entry;
+        lock (Gate) entry = Entries.GetValueOrDefault(root);
+        if (entry is null) return;
+        var (gitDirectory, commonDirectory) = GitMetadata.Find(root);
+        var digest = GitMetadata.Fingerprint(gitDirectory, commonDirectory);
+        if (digest is null) return;
+        bool moved;
+        lock (Gate)
+        {
+            if (Entries.GetValueOrDefault(root) != entry) return;
+            moved = entry.Fingerprint is { } known && known != digest;
+            entry.Fingerprint = digest;
+        }
+        if (moved)
+        {
+            WatcherTelemetry.Log.Watcher("verified-change", root, commonDirectory!, entry.Generation, 0);
+            NotifyGit(entry, keep: true);
         }
     }
 
@@ -163,6 +199,20 @@ internal static partial class WorkspaceWatches
         entry.Identity = default;
         Console.Error.WriteLine($"Workspace watcher error for {entry.Root}: {error.Message}");
         var delay = TimeSpan.FromMilliseconds(Math.Min(30_000, 250 * Math.Pow(2, Math.Min(entry.Failures++, 7))));
+        Schedule(entry, delay);
+    }
+
+    // A Git folder appeared after the set started (the first linked worktree, a move to reftable): the set restarts off
+    // the watcher's callback so the folder is watched too, unless a retry is already due to do it.
+    private static void Rewatch(Entry entry)
+    {
+        lock (Gate)
+            if (Entries.GetValueOrDefault(entry.Root) == entry && entry.Retry is null && entry.Missing.Any(Directory.Exists))
+                Schedule(entry, TimeSpan.Zero);
+    }
+
+    private static void Schedule(Entry entry, TimeSpan delay)
+    {
         entry.Retry = new Timer(_ =>
         {
             lock (Gate)
@@ -205,7 +255,7 @@ internal static partial class WorkspaceWatches
         var root = entry.Root;
         entry.Identity = Identity(root);
         entry.Generation++;
-        void Watch(string path, bool recursive, Func<string, bool> relevant, bool workspace)
+        void Watch(string path, bool recursive, Func<string, bool> relevant, bool workspace, bool appears = false)
         {
             // A browser tab's runtime has no file system events: without a watcher the stream only rescans on request.
             if (OperatingSystem.IsBrowser() || entry.Failed || !Directory.Exists(path)) return;
@@ -216,7 +266,13 @@ internal static partial class WorkspaceWatches
             WatcherTelemetry.Log.Watcher("allocate", root, watcher.Path, entry.Generation, id);
             void Raise(string fullPath)
             {
-                if (relevant(fullPath)) Notify(entry, workspace ? Path.GetRelativePath(root, fullPath).Replace('\\', '/') : null);
+                if (!relevant(fullPath)) return;
+                if (workspace) Notify(entry, Path.GetRelativePath(root, fullPath).Replace('\\', '/'));
+                else
+                {
+                    NotifyGit(entry);
+                    if (appears) Rewatch(entry);
+                }
             }
             watcher.Created += (_, e) => Raise(e.FullPath);
             watcher.Changed += (_, e) => Raise(e.FullPath);
@@ -247,22 +303,38 @@ internal static partial class WorkspaceWatches
                 Error(error);
             }
         }
+        // Git watchers start first: a workspace root too big or busy to watch must not take repository changes down with it.
+        entry.Missing.Clear();
+        var (gitDirectory, commonDirectory) = GitMetadata.Find(root);
+        if (gitDirectory is not null)
+            foreach (var target in GitMetadata.Targets(gitDirectory, commonDirectory!))
+            {
+                if (!Directory.Exists(target.Directory)) entry.Missing.Add(target.Directory);
+                Watch(target.Directory, target.Recursive, target.Relevant, false, appears: target.Directory == commonDirectory);
+            }
         // The project's .tereditor is reported like any directory: its config is edited in Files and its appearance refreshes Git.
         Watch(root, true, path =>
             !Path.GetRelativePath(root, path).Replace('\\', '/').Split('/').Any(part => part is ".git" or ".tools" or "node_modules" or ".DS_Store" || part.StartsWith(ProjectServices.FileTransferPrefix, StringComparison.Ordinal)), true);
-        var (gitDirectory, commonDirectory) = ProjectServices.ResolveGitDirectories(root);
-        if (gitDirectory is not null)
-        {
-            Watch(gitDirectory, false, path => Path.GetFileName(path) is "HEAD" or "index", false);
-            Watch(commonDirectory!, false, path => Path.GetFileName(path) == "packed-refs", false);
-            Watch(Path.Combine(commonDirectory!, "refs"), true, _ => true, false);
-        }
     }
 
     private static void Notify(Entry entry, string? path)
     {
+        // A rescan (path null) covers the repository too; a subscriber's stream reports it as both.
         Action<string?>[] subscribers;
         lock (Gate) subscribers = entry.Subscribers.Values.Select(subscription => subscription.Changed).ToArray();
         foreach (var subscriber in subscribers) subscriber(path);
+    }
+
+    private static void NotifyGit(Entry entry, bool keep = false)
+    {
+        (Action<string?> Changed, Action? Git)[] subscribers;
+        lock (Gate)
+        {
+            if (!keep) entry.Fingerprint = null;
+            subscribers = entry.Subscribers.Values.Select(subscription => (subscription.Changed, subscription.Git)).ToArray();
+        }
+        foreach (var (changed, git) in subscribers)
+            if (git is null) changed(null);
+            else git();
     }
 }

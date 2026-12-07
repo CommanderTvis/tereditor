@@ -715,6 +715,11 @@ internal static class Program
             WatchChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--git-events"]))
+        {
+            GitEventChecks.RunAsync(root).GetAwaiter().GetResult();
+            return;
+        }
         if (args.SequenceEqual(["--specs"]))
         {
             SpecChecks.Run(root).GetAwaiter().GetResult();
@@ -1975,6 +1980,7 @@ internal static class Program
         Gate.Case("registry", () => WorkspaceRegistryChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("watcher-hygiene", () => WatcherHygieneChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("watchers", () => WatchChecks.Run(root).GetAwaiter().GetResult());
+        Gate.Case("git-events", () => GitEventChecks.RunAsync(root).GetAwaiter().GetResult());
         Gate.Case("reconnect", () => ReconnectChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("host-state", () => StateStoreChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("project-paths", () => ProjectPathChecks.Run(root).GetAwaiter().GetResult());
