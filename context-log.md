@@ -159,3 +159,9 @@ focused text field. Check: `--blueprint-ui` (find section, light and dark PNGs u
 ## 2026-12-07 — ACP detail: the version once
 
 A registry agent's detail page no longer repeats its version: the Version line is dropped where the source line names it (npm or PyPI spec), kept for a download with no versioned source, and an update reads "Installed X. Version Y is available." The Agent pane's Context tab follows the same rule. Checked: Release build, `--acp` (detail page renders light and dark, four fixtures), format. Not checked: full suite, macOS, the Pi and omp settings pages (their version lines sit beside managed-download notes, not a Source line).
+
+## 2026-12-07 — Forge Actions: filter row no longer overlaps
+
+- The runs table header (count, auto-refresh, filters) is one wrapping row; the sidebar hides below 560 px. Issues, pull requests and generic views already wrap their chips.
+- Checks: `--github-browser` (new width sweep, 1280 to 320 px, both themes, renders), format, full suite.
+- Not verified: macOS, Metal and packaging (CI only). Run rows at very narrow widths are still cramped.
