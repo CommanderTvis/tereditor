@@ -740,6 +740,9 @@ internal static class CodexE2E
         E2eWorkspace.Until(() => Has(app.Window, "NewCodex"));
         Launch(() => app.Click(One<Button>(app.Window, "NewCodex")));
         E2eWorkspace.Until(() => codex.Loader.Registry.Active.Contains(CodexManifest.Id));
+        // The model catalog arrives from the host after the plugin is active, and the menu is built from what is there when it opens.
+        var launcher = codex.Loader.Registry.LauncherList.Single(item => item.Id == CodexManifest.Id);
+        E2eWorkspace.Until(() => launcher.Models!().Count == 4);
         var launcherButton = One<Button>(app.Window, "NewCodex");
         app.Click(launcherButton, mouseButton: Avalonia.Input.MouseButton.Right);
         E2eWorkspace.Until(() => launcherButton.ContextMenu!.IsOpen);
@@ -777,7 +780,6 @@ internal static class CodexE2E
 
         // Start work: the launcher's command with a picked model, the saved permissions and the prompt.
         codex.Settings(new { permissionMode = "full-auto" });
-        var launcher = codex.Loader.Registry.LauncherList.Single(item => item.Id == CodexManifest.Id);
         var firstIcon = (ContentControl)launcher.CreateIcon!(14, Ui.Accent);
         var secondIcon = (ContentControl)launcher.CreateIcon!(20, Ui.TextBrush);
         Require(!ReferenceEquals(firstIcon, secondIcon) && firstIcon.Width == 14 && secondIcon.Width == 20,
