@@ -10,7 +10,7 @@ namespace Tereditor.Checks;
 /// temporary directory (<c>TEREDITOR_CHECKS_ROOT</c> names another parent), never under the checkout. The directory is
 /// deleted when the process ends; <c>TEREDITOR_CHECKS_KEEP=1</c> keeps it, and a failed gate keeps it as evidence
 /// until the next successful run in the checkout. Roots of processes that died without cleaning up are removed by the
-/// next run.
+/// next run. Its notices go to stderr: fixture processes of this binary speak a protocol on stdout.
 /// </summary>
 internal static class CheckRoot
 {
@@ -103,7 +103,7 @@ internal static class CheckRoot
         string? path;
         lock (Gate) { path = root; root = null; }
         if (path is null) return;
-        if (Environment.GetEnvironmentVariable(KeepVariable) == "1") { Console.WriteLine("Check fixtures kept in " + path); return; }
+        if (Environment.GetEnvironmentVariable(KeepVariable) == "1") { Console.Error.WriteLine("Check fixtures kept in " + path); return; }
         if (failed)
         {
             try
@@ -114,7 +114,7 @@ internal static class CheckRoot
                 File.AppendAllText(FailedRecord, path + "\n");
             }
             catch (IOException) { }
-            Console.WriteLine("Failed check fixtures kept in " + path + " (removed by the next successful run)");
+            Console.Error.WriteLine("Failed check fixtures kept in " + path + " (removed by the next successful run)");
             return;
         }
         TryDelete(path);
@@ -146,7 +146,7 @@ internal static class CheckRoot
                     if (DateTime.UtcNow - Directory.GetLastWriteTimeUtc(directory) > StaleAfter) freed += TryDelete(directory);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
-        if (freed > 0) Console.WriteLine($"Reclaimed {freed / 1024.0 / 1024.0:F1} MiB ({freed} bytes) of stale check fixtures");
+        if (freed > 0) Console.Error.WriteLine($"Reclaimed {freed / 1024.0 / 1024.0:F1} MiB ({freed} bytes) of stale check fixtures");
         return freed;
     }
 

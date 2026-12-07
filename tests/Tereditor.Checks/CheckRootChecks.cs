@@ -119,7 +119,7 @@ internal static class CheckRootChecks
         return string.Join('\n', output);
     }
 
-    private static (int Code, string Root, string Output) Child(string sandbox, string mode, bool wait = true)
+    private static (int Code, string Root, string Output, string Stdout) Child(string sandbox, string mode, bool wait = true)
     {
         var start = RunnerChecks.Self("--check-root-child", mode);
         start.WorkingDirectory = sandbox;
@@ -129,12 +129,15 @@ internal static class CheckRootChecks
         start.Environment[CheckRoot.RootVariable] = Path.Combine(sandbox, "temp");
         start.Environment.Remove(CheckRoot.KeepVariable);
         using var process = Process.Start(start)!;
+        // The root's own notices (kept, reclaimed) go to stderr, so a fixture's stdout carries only its protocol.
+        var errors = new System.Text.StringBuilder();
+        process.ErrorDataReceived += (_, e) => { if (e.Data is not null) lock (errors) errors.Append(e.Data).Append('\n'); };
+        process.BeginErrorReadLine();
         var output = Wait(process, out var root);
-        if (!wait) { process.Kill(true); process.WaitForExit(); return (process.ExitCode, root, output); }
+        if (!wait) { process.Kill(true); process.WaitForExit(); lock (errors) return (process.ExitCode, root, output + "\n" + errors, output); }
         output += process.StandardOutput.ReadToEnd();
-        process.StandardError.ReadToEnd();
         process.WaitForExit();
-        return (process.ExitCode, root, output);
+        lock (errors) return (process.ExitCode, root, output + "\n" + errors, output);
     }
 
     private static void Lifecycle(string sandbox)
@@ -162,5 +165,7 @@ internal static class CheckRootChecks
         Directory.SetLastWriteTimeUtc(killed.Root, DateTime.UtcNow - TimeSpan.FromHours(2));
         var recovery = Child(folder, "success");
         Require(!Directory.Exists(killed.Root) && recovery.Output.Contains("Reclaimed", StringComparison.Ordinal), "The next run reclaims the root of a killed run and says so. " + recovery.Output);
+        // A fixture process (a fake Codex app server, a fake language server) speaks its protocol on stdout; the notice must not land there.
+        Require(!recovery.Stdout.Contains("Reclaimed", StringComparison.Ordinal), "The reclaim notice goes to stderr, never into a fixture's stdout. " + recovery.Stdout);
     }
 }
