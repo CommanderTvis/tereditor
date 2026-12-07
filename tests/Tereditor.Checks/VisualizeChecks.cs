@@ -51,6 +51,7 @@ internal static class VisualizeChecks
         await Store();
         await Read();
         SourceFiles(Path.Combine(root, "visualize-sources"));
+        await Clear(Path.Combine(root, "visualize-clear"));
         await Module(Path.Combine(root, "visualize-host"));
         await Transport(Path.Combine(root, "visualize-transports"));
         Console.WriteLine("PASS visualize host: shape validation, revisions, render reports, rollback, session persistence and local/remote channels");
@@ -216,6 +217,7 @@ internal static class VisualizeChecks
             store.Connect(pushes.Add, (_, tab) => tab == "t1" ? "sess-1" : null);
             Require(store.AdoptForSession("w1", "t9", "sess-1")?.Title == "Kept" && store.Get("w1", "t9")?.Title == "Kept" && pushes.Count == 1,
                 "A resumed conversation reclaims its drawing in whatever tab it lands in.");
+            Require(store.Get("w1", "t9") is { Adopted: true, Detached: false }, "An adopted drawing is flagged so no pane is forced open for it.");
             Require(store.AdoptForSession("w1", "t9", "sess-1") is null && pushes.Count == 1, "Re-adopting a revision the tab holds is a no-op.");
             Require(store.AdoptForSession("w1", "t9", "sess-unknown") is null, "An unknown session adopts nothing.");
         }
@@ -261,6 +263,52 @@ internal static class VisualizeChecks
             var closedTab = await hosted.RunTool(chat, Comparison("H"));
             Require(hosted.Get("w1", "chat-1") is { Detached: true, Revision: 2 } && closedTab.Text.Contains("a Visualization tab", StringComparison.Ordinal), "Closing the chat tab returns its next drawing to a tab.");
         }
+    }
+
+    // visualize_clear: the caller's own view goes, in memory, in the stored session record and on disk; a later call draws again.
+    private static async Task Clear(string directory)
+    {
+        var records = new Dictionary<string, Dictionary<string, TerminalVisualization>>();
+        var pushes = new List<VisualizationsChanged>();
+        var store = new VisualizationStore();
+        store.Connect(pushes.Add, (_, tab) => tab is "t1" or "t2" ? "sess-" + tab : null, new MemoryPersistence(records));
+        var first = store.RunTool(new TerminalRef("w1", "t1"), Diagram("graph TD;A;", "One"));
+        store.ReportRender("w1", "t1", 1, null);
+        await first;
+        var second = store.RunTool(new TerminalRef("w1", "t2"), Diagram("graph TD;B;", "Two"));
+        store.ReportRender("w1", "t2", 1, null);
+        await second;
+        store.ReportSelection("w1", "t1", 1, "A");
+        Require(records["w1"].ContainsKey("sess-t1") && records["w1"].ContainsKey("sess-t2"), "Drawings are stored per agent session.");
+        var before = pushes.Count;
+        Require(store.Clear("w1", "t1"), "Clearing a shown view reports it was shown.");
+        Require(store.Get("w1", "t1") is null && store.Read("w1", "t1").ToJsonString() == """{"shown":false}""", "A cleared view reads as nothing shown.");
+        Require(pushes.Count == before + 1 && !pushes[^1].Visualizations.ContainsKey("t1") && pushes[^1].Visualizations.ContainsKey("t2"), "The clear is published without t1 and keeps t2.");
+        Require(!records["w1"].ContainsKey("sess-t1") && records["w1"].ContainsKey("sess-t2") && store.Get("w1", "t2")?.Title == "Two", "The stored record of t1 is gone, t2's stays.");
+        Require(store.AdoptForSession("w1", "t9", "sess-t1") is null, "A cleared drawing does not come back when its session resumes.");
+        Require(!store.Clear("w1", "t1") && pushes.Count == before + 1, "Clearing with nothing shown succeeds and publishes nothing.");
+        var again = store.RunTool(new TerminalRef("w1", "t1"), Diagram("graph TD;C;", "Three"));
+        store.ReportRender("w1", "t1", 1, null);
+        Require(!(await again).IsError && store.Read("w1", "t1")["title"]?.GetValue<string>() == "Three" && store.Get("w1", "t1")!.Revision == 1, "A later visualize call shows it again.");
+
+        // A Markdown drawing's file goes with the view.
+        var files = new VisualizationSourceFiles(directory, [], _ => { });
+        var filed = new VisualizationStore();
+        filed.Connect(null, null, null, null, files);
+        var drawn = filed.RunTool(new TerminalRef("w1", "t1"), new VisualizeParams(VisualizationType.Markdown) { Markdown = "# Hi" });
+        filed.ReportRender("w1", "t1", 1, null);
+        await drawn;
+        var path = filed.Get("w1", "t1")!.SourcePath!;
+        Require(File.Exists(path), "The Markdown drawing has its file.");
+        filed.Clear("w1", "t1");
+        Require(!File.Exists(path), "Clearing deletes the Markdown file.");
+        Console.WriteLine("PASS visualize_clear: own view only, stored record, file, publish, idempotent and redraw");
+    }
+
+    private sealed class MemoryPersistence(Dictionary<string, Dictionary<string, TerminalVisualization>> records) : VisualizationStore.IPersistence
+    {
+        public Dictionary<string, Dictionary<string, TerminalVisualization>> Read() => records.ToDictionary(entry => entry.Key, entry => new Dictionary<string, TerminalVisualization>(entry.Value));
+        public void Write(Dictionary<string, Dictionary<string, TerminalVisualization>> value) { records.Clear(); foreach (var entry in value) records[entry.Key] = entry.Value; }
     }
 
     // visualize_read: the caller's own view, as last drawn, with its verdict, last refusal and the user's selection.
@@ -387,6 +435,11 @@ internal static class VisualizeChecks
         Require(!other.Error && other.Text == """{"shown":false}""", "Another terminal's visualize_read cannot see t1's view: " + other.Text);
         var readNowhere = await runtime.McpTools(null, w1).Single(tool => tool.Name == "visualize_read").Call([], CancellationToken.None);
         Require(readNowhere.Error, "Outside a terminal visualize_read refuses.");
+        var clearNothing = await runtime.McpTools(new TerminalRef(w1, "t2"), w1).Single(tool => tool.Name == "visualize_clear").Call([], CancellationToken.None);
+        Require(!clearNothing.Error && (await read.Call([], CancellationToken.None)).Text.Contains("\"shown\":true", StringComparison.Ordinal),
+            "visualize_clear with nothing shown succeeds and leaves another terminal's view alone: " + clearNothing.Text);
+        var clearNowhere = await runtime.McpTools(null, w1).Single(tool => tool.Name == "visualize_clear").Call([], CancellationToken.None);
+        Require(clearNowhere.Error, "Outside a terminal visualize_clear refuses.");
         var nowhere = await runtime.McpTools(null, w1).Single(tool => tool.Name == "visualize").Call(JsonNode.Parse("""{"type":"diagram","mermaid":"graph TD;A;"}""")!.AsObject(), CancellationToken.None);
         Require(nowhere.Error && nowhere.Text.Contains("only available from a terminal", StringComparison.Ordinal), "Outside a terminal the tool refuses.");
 

@@ -20,6 +20,12 @@ public sealed record TerminalVisualization(string Title, JsonElement Args, int R
     public bool Detached { get; init; }
 
     /// <summary>
+    /// Whether the drawing was brought back for a resumed agent session rather than just drawn. The UI half opens no pane
+    /// for it, so a pane the user closed stays closed across a restart; one left open reopens with the saved layout.
+    /// </summary>
+    public bool Adopted { get; init; }
+
+    /// <summary>
     /// The absolute path, on the host, of a file holding a Markdown drawing's source exactly (null for other kinds, or when it could not be written).
     /// The pane reports a selection in the drawing as a selection in this file.
     /// </summary>

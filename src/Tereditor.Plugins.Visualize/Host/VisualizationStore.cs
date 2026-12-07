@@ -42,6 +42,11 @@ internal sealed class VisualizationStore(TimeSpan? verdictTimeout = null)
         "before editing a drawing you no longer have verbatim, or when the user refers to \"this node\" or " +
         "\"the selected option\". Only this terminal's own view is readable.";
 
+    internal const string ClearDescription =
+        "Remove this terminal's or chat's live visualize view: the pane (or Visualization tab content) goes away and the stored drawing is deleted, " +
+        "so it does not come back after a restart. visualize_read then reports nothing shown. Call visualize again to draw a new one. " +
+        "Succeeds when nothing is shown. Only this terminal's own view is cleared.";
+
     internal interface IPersistence
     {
         Dictionary<string, Dictionary<string, TerminalVisualization>> Read();
@@ -218,11 +223,36 @@ internal sealed class VisualizationStore(TimeSpan? verdictTimeout = null)
             }
             if (current is not null && current.Revision >= stored.Revision) return null;
             // Whatever tab adopts a drawing is a terminal.
-            if (stored.Detached) stored = stored with { Detached = false };
+            stored = stored with { Detached = false, Adopted = true };
             stored = Materialize(workspaceId, tabKey, stored);
             byTerminal[(workspaceId, tabKey)] = stored;
             publish?.Invoke(Snapshot(workspaceId));
             return stored;
+        }
+    }
+
+    /// <summary>Removes one terminal's drawing for good: the live view, its verdict, selection and refusal, its file and its session record. True when something was shown.</summary>
+    internal bool Clear(string workspaceId, string tabKey)
+    {
+        lock (gate)
+        {
+            var key = (workspaceId, tabKey);
+            var shown = byTerminal.Remove(key);
+            verdicts.Remove(key);
+            selections.Remove(key);
+            rejected.Remove(key);
+            sourceFiles?.Delete(workspaceId, tabKey);
+            if (sessionOf(workspaceId, tabKey) is { } sessionId)
+            {
+                var all = persisted.Read();
+                if (all.TryGetValue(workspaceId, out var sessions) && sessions.Remove(sessionId))
+                {
+                    if (sessions.Count == 0) all.Remove(workspaceId);
+                    persisted.Write(all);
+                }
+            }
+            if (shown) publish?.Invoke(Snapshot(workspaceId));
+            return shown;
         }
     }
 

@@ -117,7 +117,8 @@ tmux keeps working.
 ## Visualize
 
 An agent can show a Mermaid diagram or compare options in a companion pane beside the terminal, and update it as the
-discussion develops.
+discussion develops. The agent can also remove its view, and it stays gone after a restart until the agent draws again.
+You can close the pane yourself with its close button; it stays closed, and the button in the strip opens it again.
 
 <img src="screenshots/visualize.png" alt="Claude Code answering in a terminal while the companion pane beside it shows the diagram it drew of tereditor's layers" width="720">
 

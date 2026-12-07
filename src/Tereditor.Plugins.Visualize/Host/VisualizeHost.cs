@@ -10,7 +10,7 @@ public sealed class VisualizeHost : PluginHostModule
     internal VisualizationStore Store { get; } = new();
 
     /// <summary>The list item about <c>visualize</c> in the instructions agent plugins give sessions (H20).</summary>
-    internal const string Guidance = "`visualize`: Mermaid diagrams, hand-written SVG (theme colors via currentColor/var(--fg|--bg|--accent)) or option comparisons instead of ASCII art/tables when clearer. Each call replaces the live view; `visualize_read` returns what it shows and what the user selected.";
+    internal const string Guidance = "`visualize`: Mermaid diagrams, hand-written SVG (theme colors via currentColor/var(--fg|--bg|--accent)) or option comparisons instead of ASCII art/tables when clearer. Each call replaces the live view; `visualize_read` returns what it shows and what the user selected; `visualize_clear` removes the view.";
 
     public override PluginContract Contract => VisualizeContract.Contract;
 
@@ -67,6 +67,11 @@ public sealed class VisualizeHost : PluginHostModule
             ValueTask.FromResult(call.Terminal is { } terminal
                 ? new PluginToolResult(Store.Read(terminal.WorkspaceId, terminal.TabKey).ToJsonString())
                 : new PluginToolResult("visualize_read is only available from a terminal.") { IsError = true })));
+
+        context.Tool(new PluginTool<VisualizeClearParams>("visualize_clear", "Clear Visualization", VisualizationStore.ClearDescription, (_, call, _) =>
+            ValueTask.FromResult(call.Terminal is { } terminal
+                ? new PluginToolResult(Store.Clear(terminal.WorkspaceId, terminal.TabKey) ? "Cleared the visualization. Call visualize to draw a new one." : "Nothing was shown.")
+                : new PluginToolResult("visualize_clear is only available from a terminal.") { IsError = true })));
 
         return ValueTask.FromResult<PluginDisposer?>(() =>
         {

@@ -35,7 +35,7 @@ public sealed class VisualizeUI : PluginUIModule
 
         // The first drawing of a tab opens its pane; a later revision updates the drawing and leaves the pane as the user
         // left it (closed stays closed, the strip counts the drawings). A workspace's first snapshot is what the
-        // host already held, so it only opens companions; a detached drawing's tab is opened by a call made while this UI
+        // host already held, so it only opens companions (never one for an adopted drawing: the layout remembers whether the user closed it); a detached drawing's tab is opened by a call made while this UI
         // watches, and restores with the layout otherwise.
         void Apply(VisualizationsChanged payload)
         {
@@ -46,7 +46,7 @@ public sealed class VisualizeUI : PluginUIModule
             foreach (var tabKey in drawn)
             {
                 var drawing = payload.Visualizations[tabKey];
-                if (!drawing.Detached) { if (!had.Contains(tabKey)) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind); }
+                if (!drawing.Detached) { if (!had.Contains(tabKey) && !drawing.Adopted) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind); }
                 else if (!snapshot) Show(payload.WorkspaceId, tabKey, drawing.Title);
             }
         }

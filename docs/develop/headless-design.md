@@ -156,7 +156,7 @@ What is missing is a small executable that composes Core without Kestrel.
 | `spec_grep`, `spec_get`, `spec_graph`, `spec_create`, `spec_update`, `spec_delete`, `spec_validate` | SpecDialect plugin, `SpecTools.cs`, `context.Tool(...)` | no | yes |
 | `blueprint_check` | Blueprint plugin, `BlueprintHost.cs` | no | yes |
 | `context_search`, `context_status`, `context_index` | AirContext plugin, `AirContextHost.cs` | no UI at call time, but it needs a JetBrains sign-in and accepted terms that only a terminal and the UI can grant | no, off (see below) |
-| `visualize`, `visualize_read` | Visualize plugin, `VisualizeHost.cs` | the result is drawn by the UI | off |
+| `visualize`, `visualize_read`, `visualize_clear` | Visualize plugin, `VisualizeHost.cs` | the result is drawn by the UI | off |
 | `workspace_create`, `workspace_delete`, `workspace_emigrate`, `set_title` | `WorkspaceMcpTools`, only added in `LoopbackServer.McpAsync` | terminal identity | not offered |
 | `owned_process_report`, `owned_process_release`, `processes_status` | Processes plugin | terminal owner | off |
 

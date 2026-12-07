@@ -41,6 +41,13 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
   was refused and rolled back. It is a separate tool rather than an action on `visualize` because `visualize`'s
   schema, shared with the fork, requires `type`. Verdicts, refusals and selections are in-memory beside the store,
   forgotten with the workspace; an adopted drawing reads `pending` until a pane reports it.
+- `visualize_clear` (no arguments, bound to the calling terminal the same way, refused outside one) removes that
+  terminal's own view for good: the drawing, its verdict, selection and last refusal leave memory, its Markdown file is
+  deleted, its record under the agent session id is deleted (so a restart or a resume does not bring it back), and the
+  empty workspace map is published, so the companion pane disappears and `visualize_read` answers `shown: false`. A
+  detached drawing's Visualization tab stays open and shows its "No visualization" placeholder. With nothing shown it
+  succeeds and publishes nothing. A later `visualize` call draws again from revision 1. It is a separate tool, like
+  `visualize_read`, because `visualize`'s schema requires `type`. The plugin turned off removes the tool with the others.
 - The renderer decides, and the agent hears it. Mermaid is parsed where it is drawn, so whether a diagram is
   valid is not something the host can answer. The tool run therefore waits (5 s) for a client to report, through
   the `report` method, what it made of that revision, and answers with the parse error as an error result when
@@ -81,7 +88,7 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
   is also written under the agent session id the terminal's agent record carries. When `OnTerminal` delivers a
   `TerminalAgentChanged` naming a session that has one, the store re-attaches it to the tab now reporting and
   publishes it as if just drawn, so resuming that agent session finds its diagram whatever terminal it resumed
-  into, and a host restart does not lose it. Re-adopting is idempotent: a tab already holding that revision is
+  into, and a host restart does not lose it. An adopted drawing is flagged `Adopted`: the UI half does not open its pane (the saved layout keeps whether the user closed it, so closing by hand sticks across a restart); the next call draws normally and opens it. Re-adopting is idempotent: a tab already holding that revision is
   left alone. A tab that drew before it said which session it is is bound to that session when the event
   arrives, so the order of drawing and identifying never decides whether a resume can find it. Removing a
   workspace (`WorkspaceRemoved`) forgets both indexes.
@@ -157,7 +164,7 @@ companion while another window is active and leave unrelated terminals without a
 
 The focused checks also cover the Markdown file: exact content, privacy, no rewrite for unchanged text, one file per tab, removal on replacement, terminal close and workspace removal, the orphan sweep, the in-memory fallback, and in the companion the selection reaching the editor-event stream with that path and the source lines, then clearing.
 
-The focused checks cover `visualize_read` (nothing shown, diagram, comparison, failed parse, selection, another
+The focused checks cover `visualize_clear` (own view only, session record, Markdown file, publish, idempotent, redraw, refusal outside a terminal) and `visualize_read` (nothing shown, diagram, comparison, failed parse, selection, another
 terminal's and no terminal's call, over the runtime's MCP table), shape/schema fields, revisions, whole-workspace snapshots and streams, timeout,
 cancellation, immediate embedded reports, refusal/rollback and revision reuse, session binding/adoption,
 workspace removal and host restart, and chat callers: the flag and both answers, a registered chat tab being a pane host and its close returning to a tab, adoption by a terminal clearing it. The chat view inside the companion frame (pane arriving, close, reopen at the same width) is a headless Claude chat UI check; the strip and the window wiring (`FocusCompanion`, the layout key) need real windows and are not covered. Headless local and WebSocket RPC windows cover diagram/comparison companion
