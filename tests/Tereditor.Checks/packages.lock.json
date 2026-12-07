@@ -301,6 +301,14 @@
       "tereditor.a2ui": {
         "type": "Project"
       },
+      "tereditor.a2ui.avalonia": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.2.1, )",
+          "Tereditor.A2ui": "[1.0.0, )",
+          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
+        }
+      },
       "tereditor.forgefixture.ui": {
         "type": "Project",
         "dependencies": {

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Ghostty.Avalonia/Ghostty.Avalonia.csproj" />
     <Project Path="src/Tereditor.A2ui/Tereditor.A2ui.csproj" />
+    <Project Path="src/Tereditor.A2ui.Avalonia/Tereditor.A2ui.Avalonia.csproj" />
     <Project Path="src/Tereditor.Analyzers/Tereditor.Analyzers.csproj" />
     <Project Path="src/Tereditor.Host.Abstractions/Tereditor.Host.Abstractions.csproj" />
     <Project Path="src/Tereditor.Host.Client/Tereditor.Host.Client.csproj" />

@@ -1,0 +1,356 @@
+using System.Text.Json.Nodes;
+
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+using Tereditor.A2ui;
+using Tereditor.A2ui.Avalonia;
+using Tereditor.Plugins.UI.Kit;
+
+using static Tereditor.Checks.E2E.E2eWorkspace;
+
+namespace Tereditor.Checks;
+
+/// <summary>
+/// The A2UI Avalonia renderer: every basic catalog component and function is handled (a new catalog entry fails here
+/// until the renderer draws it), every official example draws without placeholders, a streaming update patches the
+/// controls (focus, caret and the control instances stay), web media waits for a click, an agent's link shows its
+/// address before it opens, and hostile input is bounded. With TEREDITOR_A2UI_GALLERY set, the examples are also saved
+/// as light, dark and narrow PNGs there.
+/// </summary>
+internal static class A2uiRenderChecks
+{
+    private const string Catalog = A2uiProtocol.BasicCatalogId;
+
+    internal static void Run()
+    {
+        Components();
+        Functions();
+        Examples();
+        Streaming();
+        Media();
+        Links();
+        Hostile();
+        Gallery();
+        Console.WriteLine("PASS a2ui render");
+    }
+
+    internal sealed class FakeHost : IA2uiViewHost
+    {
+        public List<JsonObject> Sent { get; } = [];
+        public List<(string Path, JsonNode? Value)> Edits { get; } = [];
+        public List<string> Loads { get; } = [];
+        public List<string> Opened { get; } = [];
+        public bool LoadWebMediaAutomatically { get; set; }
+        public byte[]? Bytes { get; set; }
+
+        public void Send(IReadOnlyList<JsonObject> messages) => Sent.AddRange(messages);
+        public void Edited(string surfaceId, string path, JsonNode? value) => Edits.Add((path, value));
+
+        public Task<A2uiMediaBytes?> LoadMediaAsync(string surfaceId, string url, CancellationToken token)
+        {
+            Loads.Add(url);
+            return Task.FromResult(Bytes is null ? null : new A2uiMediaBytes(Bytes, "image/png"));
+        }
+
+        public void OpenUrl(string url) => Opened.Add(url);
+        public void OpenMedia(string surfaceId, string url) => Opened.Add(url);
+    }
+
+    private static string Fixture(params string[] parts) => Path.Combine([AppContext.BaseDirectory, "Fixtures", "a2ui", .. parts]);
+
+    private static JsonObject Create(string surface) => new() { ["version"] = "1.0", ["createSurface"] = new JsonObject { ["surfaceId"] = surface, ["catalogId"] = Catalog } };
+
+    private static JsonObject Components(string surface, params JsonObject[] components) =>
+        new() { ["version"] = "1.0", ["updateComponents"] = new JsonObject { ["surfaceId"] = surface, ["components"] = new JsonArray([.. components]) } };
+
+    private static JsonObject Data(string surface, string path, JsonNode? value) =>
+        new() { ["version"] = "1.0", ["updateDataModel"] = new JsonObject { ["surfaceId"] = surface, ["path"] = path, ["value"] = value } };
+
+    private static JsonObject Node(string json) => JsonNode.Parse(json)!.AsObject();
+
+    private static (Window Window, A2uiSurfaceView View) Show(A2uiSession session, string surface, FakeHost host, double width = 480, double height = 640)
+    {
+        var view = new A2uiSurfaceView(session, surface, host);
+        var window = new Window { Width = width, Height = height, Content = view, Background = Ui.Surface };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return (window, view);
+    }
+
+    private static List<string> Placeholders(Control view) =>
+        [.. view.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Classes.Contains("a2ui-placeholder") && block.IsVisible).Select(block => block.Text ?? "")];
+
+    // Every component in the basic catalog has a control, not the unknown-component placeholder.
+    private static void Components()
+    {
+        var minimal = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Text"] = """{"text":"Hello"}""",
+            ["Image"] = """{"url":"data:image/png;base64,AAAA"}""",
+            ["Icon"] = """{"name":"home"}""",
+            ["Video"] = """{"url":"https://example.com/a.mp4"}""",
+            ["AudioPlayer"] = """{"url":"https://example.com/a.mp3"}""",
+            ["Row"] = """{"children":["leaf"]}""",
+            ["Column"] = """{"children":["leaf"]}""",
+            ["List"] = """{"children":["leaf"]}""",
+            ["Card"] = """{"child":"leaf"}""",
+            ["Tabs"] = """{"tabs":[{"title":"One","child":"leaf"}]}""",
+            ["Modal"] = """{"trigger":"leaf","content":"leaf2"}""",
+            ["Divider"] = "{}",
+            ["Button"] = """{"child":"leaf","action":{"event":{"name":"go"}}}""",
+            ["TextField"] = """{"label":"Name","value":{"@path":"/name"}}""",
+            ["CheckBox"] = """{"label":"Agree","value":{"@path":"/agree"}}""",
+            ["ChoicePicker"] = """{"options":[{"label":"A","value":"a"}],"value":{"@path":"/pick"}}""",
+            ["Slider"] = """{"min":0,"max":10,"value":{"@path":"/level"}}""",
+            ["DateTimeInput"] = """{"value":{"@path":"/when"},"enableDate":true,"enableTime":true}""",
+        };
+        var missing = A2uiCatalog.Basic.Components.Keys.Where(type => !minimal.ContainsKey(type)).ToArray();
+        Require(missing.Length == 0, $"The render checks have no sample for basic components: {string.Join(", ", missing)}.");
+        foreach (var (type, props) in minimal)
+        {
+            var session = new A2uiSession();
+            var root = Node(props);
+            root["id"] = "root";
+            root["component"] = type;
+            var errors = session.Process([Create("s"), Components("s", root, Node("""{"id":"leaf","component":"Text","text":"Leaf"}"""), Node("""{"id":"leaf2","component":"Text","text":"Inside"}"""))])
+                .Where(message => message["error"] is not null).ToArray();
+            Require(errors.Length == 0, $"{type}: the sample is valid, got {(errors.Length > 0 ? A2uiProtocol.Json(errors[0]) : "")}.");
+            var (window, view) = Show(session, "s", new FakeHost());
+            Require(Placeholders(view).Count == 0, $"{type}: the renderer draws it, got placeholders {string.Join("; ", Placeholders(view))}.");
+            Require(view.ControlFor("root") is { } control && !control.Classes.Contains("a2ui-placeholder"), $"{type}: the root has a control.");
+            window.Close();
+        }
+    }
+
+    // Every basic catalog function runs in the renderer's evaluator.
+    private static void Functions()
+    {
+        var samples = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["required"] = """{"value":"x"}""",
+            ["regex"] = """{"value":"abc","pattern":"^a"}""",
+            ["length"] = """{"value":"abc","min":1}""",
+            ["numeric"] = """{"value":3,"min":1}""",
+            ["email"] = """{"value":"a@b.co"}""",
+            ["formatString"] = """{"value":"Hi ${/name}"}""",
+            ["formatNumber"] = """{"value":3.14159,"decimals":2}""",
+            ["formatCurrency"] = """{"value":3,"currency":"USD"}""",
+            ["formatDate"] = """{"value":"2026-01-02T03:04:05Z","format":"yyyy-MM-dd"}""",
+            ["pluralize"] = """{"value":2,"one":"item","other":"items"}""",
+            ["openUrl"] = """{"url":"https://example.com"}""",
+            ["and"] = """{"values":[true,true]}""",
+            ["or"] = """{"values":[false,true]}""",
+            ["not"] = """{"value":false}""",
+        };
+        var missing = A2uiCatalog.Basic.Functions.Keys.Where(name => !samples.ContainsKey(name)).ToArray();
+        Require(missing.Length == 0, $"The render checks have no sample for basic functions: {string.Join(", ", missing)}.");
+        var session = new A2uiSession();
+        session.Process([Create("f"), Data("f", "/name", "Ada")]);
+        foreach (var (name, args) in samples)
+        {
+            var call = new JsonObject { ["@call"] = name, ["args"] = Node(args) };
+            var context = new A2uiContext(session.Surface("f")!.Data, null, Catalog).WithActivation();
+            try { session.Evaluator.Call(call, context, Catalog); }
+            catch (A2uiException error) { throw new InvalidOperationException($"Basic function '{name}' does not run: {error.Message}"); }
+        }
+    }
+
+    private static string[] ExampleFiles() => [.. Directory.GetFiles(Fixture("examples"), "*.json").Order(StringComparer.Ordinal)];
+
+    private static A2uiSession Example(string file)
+    {
+        var session = new A2uiSession();
+        session.Process(JsonNode.Parse(File.ReadAllText(file))!["messages"]!.AsArray().Select(message => message?.DeepClone()));
+        return session;
+    }
+
+    // Every official example draws without a placeholder and without a reported error.
+    private static void Examples()
+    {
+        foreach (var file in ExampleFiles())
+        {
+            var session = Example(file);
+            session.TakeOutbox();
+            foreach (var surface in session.Surfaces)
+            {
+                var host = new FakeHost();
+                var (window, view) = Show(session, surface.Id, host);
+                var name = Path.GetFileNameWithoutExtension(file);
+                Require(Placeholders(view).Count == 0, $"example {name}: no placeholders, got {string.Join("; ", Placeholders(view))}.");
+                var errors = host.Sent.Where(message => message["error"] is not null).Select(message => A2uiProtocol.Json(message)).ToArray();
+                Require(errors.Length == 0, $"example {name}: rendering reports no errors, got {string.Join("; ", errors)}.");
+                window.Close();
+            }
+        }
+    }
+
+    // A streaming update patches: the focused field keeps focus, caret and text; untouched controls are not recreated.
+    private static void Streaming()
+    {
+        var session = new A2uiSession();
+        session.Process([Create("s"), Data("s", "/name", "Ada"), Components("s",
+            Node("""{"id":"root","component":"Column","children":["title","name","status"]}"""),
+            Node("""{"id":"title","component":"Text","text":"Profile"}"""),
+            Node("""{"id":"name","component":"TextField","label":"Name","value":{"@path":"/name"}}"""),
+            Node("""{"id":"status","component":"Text","text":{"@path":"/status"}}"""))]);
+        var host = new FakeHost();
+        var (window, view) = Show(session, "s", host);
+        var box = view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single();
+        box.Focus();
+        box.CaretIndex = 2;
+        Dispatcher.UIThread.RunJobs();
+        Require(box.IsFocused, "The name field takes focus.");
+        var created = view.Created;
+        var title = view.ControlFor("title");
+
+        // The user types: the session and host see it, the field keeps its caret.
+        box.Text = "Adaa";
+        box.CaretIndex = 3;
+        Dispatcher.UIThread.RunJobs();
+        Require(session.Surface("s")!.Data["name"]?.GetValue<string>() == "Adaa", "Typing writes the bound path.");
+        Require(host.Edits.Any(edit => edit.Path == "/name"), "Typing reports the edit to the host.");
+
+        // The agent streams more: a new status, a changed title, a new component.
+        for (var step = 0; step < 5; step++)
+        {
+            session.Process([Data("s", "/status", $"Saving {step}"), Components("s",
+                Node($$"""{"id":"title","component":"Text","text":"Profile {{step}}"}"""),
+                Node("""{"id":"root","component":"Column","children":["title","name","status","note"]}"""),
+                Node("""{"id":"note","component":"Text","text":"Saved"}"""))]);
+            Dispatcher.UIThread.RunJobs();
+        }
+        var after = view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single();
+        Require(ReferenceEquals(after, box), "A streaming update keeps the same text box.");
+        Require(box.IsFocused, "A streaming update keeps focus in the field.");
+        Require(box.CaretIndex == 3 && box.Text == "Adaa", $"A streaming update keeps caret and text, got {box.CaretIndex} '{box.Text}'.");
+        Require(ReferenceEquals(view.ControlFor("title"), title), "A changed text patches its control.");
+        Require(view.Created == created + 1, $"Only the new component gets a control, got {view.Created - created}.");
+        Require(Avalonia.Automation.AutomationProperties.GetName(view.ControlFor("title")!) == "Profile 4", "The patched title shows.");
+
+        // An agent data change to the focused field's path shows without moving focus.
+        session.Process([Data("s", "/name", "Grace")]);
+        Dispatcher.UIThread.RunJobs();
+        Require(box.Text == "Grace" && box.IsFocused, "An agent value reaches the focused field and keeps focus.");
+        window.Close();
+    }
+
+    // Web media waits for a click unless the setting allows it; data: shows at once; disallowed schemes never load.
+    private static void Media()
+    {
+        var png = Png();
+        var session = new A2uiSession();
+        session.Process([Create("m"), Components("m",
+            Node("""{"id":"root","component":"Column","children":["web","data","bad","local"]}"""),
+            Node("""{"id":"web","component":"Image","url":"https://example.com/cat.png"}"""),
+            Node($$"""{"id":"data","component":"Image","url":"data:image/png;base64,{{Convert.ToBase64String(png)}}"}"""),
+            Node("""{"id":"bad","component":"Image","url":"javascript:alert(1)"}"""),
+            Node("""{"id":"local","component":"Image","url":"file:///tmp/cat.png"}"""))]);
+        var host = new FakeHost { Bytes = png };
+        var (window, view) = Show(session, "m", host);
+        Until(() => view.MediaFor("data")?.Loaded == true);
+        Require(view.MediaFor("web")?.Gated == true, "A web image waits for a click.");
+        Require(!host.Loads.Contains("https://example.com/cat.png"), "A web image is not fetched before the click.");
+        Require(view.MediaFor("bad") is (false, false) && !host.Loads.Any(url => url.StartsWith("javascript", StringComparison.Ordinal)), "A javascript: image is refused.");
+        Until(() => view.MediaFor("local")?.Loaded == true);
+        Require(host.Loads.Contains("/tmp/cat.png"), $"A local image loads through the host at once as a path, got {string.Join(", ", host.Loads)}.");
+        view.ClickMedia("web");
+        Until(() => view.MediaFor("web")?.Loaded == true);
+        Require(host.Loads.Contains("https://example.com/cat.png"), "A clicked web image loads through the host.");
+        window.Close();
+
+        var always = new FakeHost { Bytes = png, LoadWebMediaAutomatically = true };
+        var (second, auto) = Show(session, "m", always);
+        Until(() => auto.MediaFor("web")?.Loaded == true);
+        Require(!auto.MediaFor("web")?.Gated == true, "With the setting on, a web image loads at once.");
+        second.Close();
+    }
+
+    private static byte[] Png()
+    {
+        using var bitmap = new WriteableBitmap(new Avalonia.PixelSize(4, 4), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul);
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, PngBitmapEncoderOptions.Default);
+        return stream.ToArray();
+    }
+
+    // An action's openUrl shows the address first; only the user's Open reaches the host. Other schemes never do.
+    private static void Links()
+    {
+        var session = new A2uiSession();
+        session.Process([Create("l"), Components("l",
+            Node("""{"id":"root","component":"Column","children":["go","bad"]}"""),
+            Node("""{"id":"go","component":"Button","child":"goText","action":{"functionCall":{"@call":"openUrl","args":{"url":"https://example.com/docs"}}}}"""),
+            Node("""{"id":"goText","component":"Text","text":"Docs"}"""),
+            Node("""{"id":"bad","component":"Button","child":"badText","action":{"functionCall":{"@call":"openUrl","args":{"url":"file:///etc/passwd"}}}}"""),
+            Node("""{"id":"badText","component":"Text","text":"Bad"}"""))]);
+        var host = new FakeHost();
+        var (window, view) = Show(session, "l", host);
+        Click(view, "go");
+        Require(view.PendingLink == "https://example.com/docs" && host.Opened.Count == 0, "An agent link waits with its address shown.");
+        view.FollowLink(true);
+        Require(host.Opened.SequenceEqual(["https://example.com/docs"]), "Open sends the shown address to the host.");
+        Click(view, "bad");
+        Require(view.PendingLink is null && host.Opened.Count == 1, "A file: link never opens.");
+        Require(host.Sent.Any(message => message["error"] is not null), "A refused link reports an error to the agent.");
+        window.Close();
+    }
+
+    private static void Click(A2uiSurfaceView view, string key)
+    {
+        var button = (Button)view.ControlFor(key)!;
+        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    // Hostile input stays bounded: a huge text, a deep tree and an endless list render without hanging.
+    private static void Hostile()
+    {
+        var session = new A2uiSession();
+        var deep = new List<JsonObject> { Node("""{"id":"root","component":"Column","children":["d0","big","many"]}""") };
+        for (var level = 0; level < 80; level++) deep.Add(Node($$"""{"id":"d{{level}}","component":"Column","children":["d{{level + 1}}"]}"""));
+        deep.Add(Node("""{"id":"d80","component":"Text","text":"bottom"}"""));
+        deep.Add(Node($$"""{"id":"big","component":"Text","text":"{{new string('x', 200_000)}}"}"""));
+        deep.Add(Node("""{"id":"many","component":"List","children":{"path":"/items","componentId":"item"}}"""));
+        deep.Add(Node("""{"id":"item","component":"Text","text":{"@path":"name"}}"""));
+        var items = new JsonArray([.. Enumerable.Range(0, 20_000).Select(index => (JsonNode)new JsonObject { ["name"] = $"Item {index}" })]);
+        session.Process([Create("h"), Data("h", "/items", items), Components("h", [.. deep])]);
+        var started = Environment.TickCount64;
+        var (window, view) = Show(session, "h", new FakeHost());
+        Require(Environment.TickCount64 - started < 30_000, "A hostile surface renders in bounded time.");
+        Require(Placeholders(view).Any(text => text == "Too many components to show"),
+            $"A too-deep or too-large tree shows a limit placeholder, got {string.Join("; ", Placeholders(view).Take(3))}.");
+        window.Close();
+    }
+
+    // Light, dark and narrow PNGs of every example, for review; only when asked.
+    private static void Gallery()
+    {
+        if (Environment.GetEnvironmentVariable("TEREDITOR_A2UI_GALLERY") is not { Length: > 0 } folder) return;
+        Directory.CreateDirectory(folder);
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var (label, theme, width) in new[] { ("light", "light", 560d), ("dark", "dark", 560d), ("narrow", "dark", 320d) })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                foreach (var file in ExampleFiles())
+                {
+                    var session = Example(file);
+                    var surface = session.Surfaces[0].Id;
+                    var (window, view) = Show(session, surface, new FakeHost(), width, 760);
+                    Dispatcher.UIThread.RunJobs();
+                    using var frame = window.CaptureRenderedFrame();
+                    Require(frame is not null, "No rendered gallery frame.");
+                    frame!.Save(Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(file)}-{label}.png"), PngBitmapEncoderOptions.Default);
+                    window.Close();
+                }
+            }
+        }
+        finally { Ui.Apply(original); }
+    }
+}

@@ -5,6 +5,7 @@
     <AssemblyMetadata Include="TereditorRuntimeAsync" Value="$(TereditorRuntimeAsync)" />
     <ProjectReference Include="../../src/Tereditor.UI/Tereditor.UI.csproj" />
     <ProjectReference Include="../../src/Tereditor.A2ui/Tereditor.A2ui.csproj" />
+    <ProjectReference Include="../../src/Tereditor.A2ui.Avalonia/Tereditor.A2ui.Avalonia.csproj" />
     <ProjectReference Include="../../src/Tereditor.Host.Remote/Tereditor.Host.Remote.csproj" />
     <!-- Launched as a child process by the headless check; its output lands next to the checks. -->
     <ProjectReference Include="../../src/Tereditor.Host.Headless/Tereditor.Host.Headless.csproj" />

@@ -278,3 +278,6 @@ The A2UI checks vendor material from [a2ui-project/a2ui](https://github.com/a2ui
 copied unchanged), `catalogs/*.json` (conformance test catalogs, unchanged) and `conformance.json` (cases from
 `conformance/core/*.yaml`, converted from YAML to JSON and filtered to protocol 1.0). The A2UI engine
 (`src/Tereditor.A2ui`) implements the protocol from its published specification; it contains no upstream code.
+
+The A2UI renderer's icons (`src/Tereditor.A2ui.Avalonia/A2uiIcons.cs`) are path data from Remix Icon 4.9.0 under
+Remix Icon License 1.0 (`licenses/RemixIcon.txt`). They are drawn inside the app and are not offered as a standalone icon set.

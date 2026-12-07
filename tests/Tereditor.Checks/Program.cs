@@ -1109,6 +1109,13 @@ internal static class Program
             VisualizeSelectionChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--a2ui-render"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            A2uiRenderChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--a2ui-conformance"]))
         {
             A2uiConformanceChecks.Run();
@@ -2098,6 +2105,7 @@ internal static class Program
         Gate.Case("agent-consistency", () => { PiPackageChecks.Run(Path.Combine(root, "pi-packages")); AgentConsistencyChecks.Run(); });
         Gate.Case("diff-width", DiffWidthChecks.Run);
         Gate.Case("a2ui-conformance", A2uiConformanceChecks.Run);
+        Gate.Case("a2ui-render", A2uiRenderChecks.Run);
         // Last, so no earlier case changes shard (cases go to shards by ordinal).
         Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
         Gate.Case("acp-capabilities", () => { AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult(); AcpCapabilitiesChecks.RunUi(root); });
