@@ -48,7 +48,8 @@ internal sealed class ForgeRunsTab : Border
     private readonly TextBlock subtitle = Ui.Text("", Ui.Muted, 13);
     private readonly TextBlock count = Ui.Text("", Ui.TextBrush, 13);
     private readonly Button refreshButton = new() { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Name = "ForgeAutoRefresh" };
-    private readonly StackPanel chips = new() { Orientation = Orientation.Horizontal, Name = "ForgeRunFilters" };
+    private readonly List<Control> chips = [];
+    private readonly WrapPanel tableHead = new() { Margin = new Thickness(12, 8), Background = Ui.Header, Name = "ForgeRunTableHeader" };
     private readonly TextBox search = new() { Name = "ForgeRunSearch", PlaceholderText = "Search runs" };
     private readonly TextBlock centre = Ui.Text("Loading…", Ui.Muted, 14);
     private readonly ScrollViewer sidebarScroll;
@@ -92,11 +93,10 @@ internal sealed class ForgeRunsTab : Border
         search.KeyDown += (_, e) => { if (e.Key == Key.Enter) ApplySearch(); };
         var header = new StackPanel { Spacing = 8, Margin = new Thickness(24, 16, 24, 12), Children = { titleRow, subtitle, search } };
 
-        var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        left.Children.Add(count);
-        left.Children.Add(refreshButton);
-        var tableHead = new Grid { ColumnDefinitions = new("*,Auto"), Margin = new Thickness(12, 8), Background = Ui.Header, Name = "ForgeRunTableHeader" };
-        tableHead.Children.Add(left); Grid.SetColumn(chips, 1); tableHead.Children.Add(chips);
+        // One wrapping row: the count, the auto-refresh button and every filter. A narrow pane moves what does not fit to the next line, so no two controls overlap or clip.
+        count.VerticalAlignment = VerticalAlignment.Center; count.Margin = new Thickness(0, 0, 12, 0);
+        refreshButton.VerticalAlignment = VerticalAlignment.Center;
+        tableHead.Children.Add(count); tableHead.Children.Add(refreshButton);
         var headBorder = new Border { Background = Ui.Header, BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = tableHead };
 
         var list = new ItemsControl
@@ -118,6 +118,8 @@ internal sealed class ForgeRunsTab : Border
         var root = new Grid { ColumnDefinitions = new("Auto,*") };
         var side = new Grid { Children = { sidebar, collapsed }, IsVisible = site.Forge.Capabilities.RunGroups };
         root.Children.Add(side); Grid.SetColumn(main, 1); root.Children.Add(main);
+        // A narrow pane gives the table all its width: the Workflow filter still picks a workflow.
+        root.SizeChanged += (_, e) => side.IsVisible = site.Forge.Capabilities.RunGroups && e.NewSize.Width >= SidebarMinWidth;
         freshness = new(root, () => { if (!busy) _ = PollAsync(); }, ForgeWebLink.Key(site, workspace, ForgeMethods.Runs), site);
         Child = freshness;
         UpdateRefreshButton();
@@ -270,8 +272,9 @@ internal sealed class ForgeRunsTab : Border
         subtitle.Text = view.Subtitle;
         count.Text = view.Summary;
         if (view.Groups.Count > 0 && !view.Groups.SequenceEqual(workflows)) { workflows = view.Groups; BuildSidebar(); }
-        chips.Children.Clear();
-        foreach (var filter in view.Filters) chips.Children.Add(Dropdown(filter));
+        foreach (var chip in chips) tableHead.Children.Remove(chip);
+        chips.Clear();
+        foreach (var filter in view.Filters) { var chip = Dropdown(filter); chip.VerticalAlignment = VerticalAlignment.Center; chips.Add(chip); tableHead.Children.Add(chip); }
     }
 
     /// <summary>Applies a poll's page one: a run that did not change keeps its row, a changed one is replaced, a new one is inserted.</summary>
@@ -390,6 +393,8 @@ internal sealed class ForgeRunsTab : Border
         sidebar.Child = grid;
         collapsed.Child = new Border { Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Top, Child = Ui.IconButton(ForgeIcons.LayoutLeft, "Expand sidebar", () => SetSidebar(true)) };
     }
+
+    private const double SidebarMinWidth = 560;
 
     internal void SetSidebar(bool open) { sidebar.IsVisible = open; collapsed.IsVisible = !open; }
 

@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Headless;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -75,6 +76,72 @@ internal static partial class GitHubActionsChecks
             3 => new(id, "Update dependencies", "success", "Dependabot Updates", "6", "dynamic/dependabot/dependabot-updates", 77, "dynamic", "dependabot[bot]", "", "main", "2026-11-16T09:00:00Z", "30s", "https://github.com/o/r/actions/runs/" + id),
             _ => new(id, "Run " + index + suffix, index % 7 == 0 ? "failure" : "success", "CI", "5", ".github/workflows/ci.yml", 400 - index, "pull_request", "ann", "abcdef1234", "main", "2026-11-10T09:00:00Z", "1m 1s", "https://github.com/o/r/actions/runs/" + id)
         };
+    }
+
+    /// <summary>The widths the filter-row sweep visits, from a wide pane down to the narrowest the workbench allows.</summary>
+    internal static readonly int[] SweepWidths = [1280, 1000, 800, 640, 520, 440, 380, 320];
+
+    /// <summary>Asserts that no two visible children of a row intersect and none is cut off by the row or by its own box.</summary>
+    internal static List<string> Overlaps(Panel row, string where)
+    {
+        var problems = new List<string>();
+        Action<bool, string> Check = (ok, message) => { if (!ok) problems.Add(where + ": " + message); };
+        static string Name(Control c) => c.Name ?? c.GetType().Name;
+        var kids = row.Children.Where(c => c.IsVisible && c.Bounds.Width > 0).ToList();
+        Check(kids.Count > 0, "the row has controls");
+        foreach (var kid in kids)
+        {
+            Check(kid.Bounds.Left >= -0.5 && kid.Bounds.Right <= row.Bounds.Width + 0.5, Name(kid) + " fits in the row (" + kid.Bounds + " of " + row.Bounds.Width + ")");
+            Check(kid.DesiredSize.Deflate(kid.Margin) is var want && want.Width <= kid.Bounds.Width + 0.5 && want.Height <= kid.Bounds.Height + 0.5, Name(kid) + " is not clipped (wants " + kid.DesiredSize.Deflate(kid.Margin) + ", has " + kid.Bounds.Size + ")");
+        }
+        for (var a = 0; a < kids.Count; a++)
+            for (var b = a + 1; b < kids.Count; b++)
+                Check(!kids[a].Bounds.Deflate(0.5).Intersects(kids[b].Bounds.Deflate(0.5)), Name(kids[a]) + " and " + Name(kids[b]) + " overlap");
+        return problems;
+    }
+
+    /// <summary>Headless Skia: the runs header at every width wraps its count, auto-refresh and filters without overlap, and saves PNGs (wide and narrow, light and dark).</summary>
+    internal static void RunSweep()
+    {
+        SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+        static Task<ForgeView> Load(ForgeViewParams p, CancellationToken token)
+        {
+            var runs = Enumerable.Range(0, 3).Select(i => Make(i, "")).ToList();
+            ForgeRunGroup[] known = [new("5", "CI", ".github/workflows/ci.yml", "active"), new("6", "Dependabot Updates", "dynamic/dependabot/dependabot-updates", "active")];
+            return Task.FromResult(new ForgeView(false, "r", "All workflows", "Showing runs from all workflows", "none", [], [],
+                [new("group", "Workflow", [.. known.Select(w => w.Name)], ""), new("event", "Event", ["push"], ""), new("status", "Status", ["failure"], ""), new("branch", "Branch", ["main"], ""), new("actor", "Actor", ["ann"], "")], false, "5,000 workflow runs")
+            { Runs = runs, Groups = known, RepoUrl = "https://github.com/o/r", Total = 3 });
+        }
+        var problems = new List<string>();
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                foreach (var width in SweepWidths)
+                {
+                    var tab = new ForgeRunsTab(null, GitHubUI.Site, "w", Load, () => DateTimeOffset.Parse("2026-11-18T14:00:00Z"), TimeZoneInfo.Utc);
+                    var window = new Window { Width = width, Height = 600, Content = tab, Background = Ui.Terminal, RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark };
+                    window.Show();
+                    Pump(() => tab.RunCount >= 3 && Named(tab, "ForgeChipActor") is not null, "the runs at " + width);
+                    Layout(window);
+                    AvaloniaHeadlessPlatform.ForceRenderTimerTick(); Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+                    if (width is 1280 or 520 or 320)
+                    {
+                        using var frame = window.CaptureRenderedFrame();
+                        var path = CheckRoot.Artifact("forge-runs-filter-row", theme + "-" + width + ".png");
+                        frame?.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                        Console.WriteLine("RENDER " + path);
+                    }
+                    problems.AddRange(Overlaps((Panel)Named(tab, "ForgeRunTableHeader")!, theme + " " + width + "px"));
+                    window.Close();
+                }
+            }
+        }
+        finally { Ui.Apply(original); }
+        Require(problems.Count == 0, string.Join("\n", problems));
+        Console.WriteLine("PASS Actions filter row: no two controls overlap and none is clipped from " + SweepWidths[0] + " down to " + SweepWidths[^1] + " px, in both themes");
     }
 
     public static void Run()
