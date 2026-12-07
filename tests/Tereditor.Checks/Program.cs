@@ -2058,8 +2058,6 @@ internal static class Program
         Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
-        Gate.Case("acp-capabilities-ui", () => AcpCapabilitiesChecks.RunUi(root));
-        Gate.Case("acp-capabilities", () => AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult());
         Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("setting-words", SettingWordsChecks.Run);
         Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.CheckBoxIndicators(); ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); ChangesReviewToolbarChecks.OutlineTree(); });
@@ -2076,6 +2074,7 @@ internal static class Program
         Gate.Case("diff-width", DiffWidthChecks.Run);
         // Last, so no earlier case changes shard (cases go to shards by ordinal).
         Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
+        Gate.Case("acp-capabilities", () => { AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult(); AcpCapabilitiesChecks.RunUi(root); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

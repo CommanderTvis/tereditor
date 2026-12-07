@@ -312,3 +312,4 @@ memory-switches
 agent-consistency
 diff-width
 memory-leaks
+acp-capabilities
