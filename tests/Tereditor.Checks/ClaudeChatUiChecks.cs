@@ -356,6 +356,55 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(Behaviour), Behaviour);
         T(nameof(CompanionSplit), CompanionSplit);
         T(nameof(PromptInsert), PromptInsert);
+        T(nameof(InlineA2ui), InlineA2ui);
+    }
+
+    // A tool result carrying A2UI draws its surface inline under the card, with live controls; a streamed update patches it
+    // (the field keeps its instance, focus and caret); a button press puts the action in the composer, unsent.
+    private static void InlineA2ui()
+    {
+        const string Catalog = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
+        var payload = string.Join("\n",
+            $$$"""{"version":"1.0","createSurface":{"surfaceId":"inline","catalogId":"{{{Catalog}}}"}}""",
+            """{"version":"1.0","updateComponents":{"surfaceId":"inline","components":[{"id":"root","component":"Column","children":["name","go"]},{"id":"name","component":"TextField","label":"Name","value":{"@path":"/name"}},{"id":"go","component":"Button","child":"goText","action":{"event":{"name":"pick","context":{"name":{"@path":"/name"}}}}},{"id":"goText","component":"Text","text":"Pick"}]}}""");
+        var found = ChatA2ui.FromText("[" + payload.Replace("\n", ",", StringComparison.Ordinal) + "]");
+        Require(found == payload, $"Tool text that is only A2UI messages is found, got '{found}'.");
+        Require(ChatA2ui.FromText("[1, 2]") is null && ChatA2ui.FromText("{\"version\":\"1.0\",\"rm\":{}}") is null, "Other JSON output is not taken for A2UI.");
+        var resource = System.Text.Json.Nodes.JsonNode.Parse($$$"""{"type":"resource","resource":{"uri":"a2ui://x","mimeType":"{{{ChatA2ui.MimeType}}}","text":{{{JsonValue.Create(payload).ToJsonString()}}}}}""");
+        Require(ChatA2ui.FromBlock(resource) == payload, "An application/a2ui+json resource block is found.");
+
+        var chat = new FakeChat();
+        chat.Snapshot.Add(Item(new ChatUserItem("u1", 1, "Show a form")));
+        var input = System.Text.Json.JsonDocument.Parse("{}").RootElement.Clone();
+        var tool = new ChatToolItem("t1", 2, "mcp__demo__form", input, ChatToolState.Done) { Output = "form", A2ui = payload };
+        chat.Snapshot.Add(Item(tool));
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+        var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Frame(window); Frame(window);
+            var surface = view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().SingleOrDefault();
+            Require(surface is { IsEffectivelyVisible: true } && surface.Bounds.Height > 40, "The tool result's surface shows inline.");
+            var box = surface!.GetVisualDescendants().OfType<TextBox>().Single();
+            box.Focus();
+            box.Text = "Ada";
+            box.CaretIndex = 2;
+            Frame(window);
+
+            // The agent streams another message: the same controls patch.
+            chat.Push(Item(tool with { A2ui = payload + "\n" + """{"version":"1.0","updateComponents":{"surfaceId":"inline","components":[{"id":"goText","component":"Text","text":"Pick this"}]}}""" }));
+            Frame(window); Frame(window);
+            Require(ReferenceEquals(view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(candidate => candidate.Name != "ChatInput" && candidate.FindAncestorOfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>() is not null), box) && box.IsFocused && box.CaretIndex == 2 && box.Text == "Ada",
+                "A streamed update keeps the inline field, its focus, caret and text.");
+
+            var button = surface!.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Classes.Contains("a2ui-button"));
+            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Frame(window);
+            Require(view.Input.Text?.Contains("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) == true && view.Input.Text.Contains("\"Ada\"", StringComparison.Ordinal), $"The action lands in the composer, got '{view.Input.Text}'.");
+            Require(chat.Sends.Count == 0, "The action is not sent.");
+        }
+        finally { window.Close(); }
     }
 
     // An Agent UI action with no waiting tool call joins the chat's draft, unsent, and syncs like typed text; a chat not

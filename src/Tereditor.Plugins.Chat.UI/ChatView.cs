@@ -159,7 +159,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         ide = ideInitial;
         Name = "ChatView";
         InitZoom();
-        list = new ChatList(transcript, this) { KnownFile = KnownFile };
+        list = new ChatList(transcript, this) { KnownFile = KnownFile, Inline = new ChatInlineA2ui(InsertPrompt) { Opener = OpenUrl } };
         jump = new Button
         {
             Name = "ChatJumpToLatest",
@@ -238,6 +238,15 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     {
         menu.IsOpen = false;
         ChatPopup.CloseAll();
+    }
+
+    /// <summary>Text for the user to send (an inline A2UI action): it joins the draft and the composer takes focus; nothing is sent.</summary>
+    internal void InsertPrompt(string text)
+    {
+        var current = input.Text ?? "";
+        input.Text = current.Length == 0 ? text : current.TrimEnd() + " " + text;
+        input.CaretIndex = input.Text.Length;
+        input.Focus();
     }
 
     // The system opener for a link, falling back to the host's.

@@ -267,7 +267,17 @@ internal sealed class ChatRowLayout : IDisposable
     /// <summary>A human prompt draws its own bubble at the row's edge; every other row is a text column inset to line up with the bubble's text.</summary>
     private static bool IsBubble(ChatItem item) => item is ChatUserItem { Origin: null or { Kind: "human" } };
 
-    public static ChatRowLayout Build(ChatRow row, double width, bool expandable, Func<string, bool>? known = null)
+    /// <summary>Where the row's inline A2UI surfaces sit: their top within the row, or a negative value when it has none.</summary>
+    internal double EmbedTop { get; private set; } = -1;
+
+    internal double EmbedHeight { get; private set; }
+
+    internal double EmbedLeft => left;
+
+    internal double EmbedWidth => inner;
+
+    /// <param name="embed">The height of the row's inline A2UI surfaces at a width (0 for none); the layout reserves it under the row's content.</param>
+    public static ChatRowLayout Build(ChatRow row, double width, bool expandable, Func<string, bool>? known = null, Func<ChatRow, double, double>? embed = null)
     {
         var layout = IsBubble(row.Item)
             ? new ChatRowLayout(Pad + row.Depth * Indent, width, known)
@@ -291,6 +301,13 @@ internal sealed class ChatRowLayout : IDisposable
             case ChatNoticeItem notice: layout.Notice(notice, row.Expanded); break;
             case ChatQuestionItem question: layout.Question(question); break;
         }
+        if (embed is not null && row.Item is ChatAssistantItem { A2ui: not null } or ChatToolItem { A2ui: not null } && embed(row, layout.inner) is > 0 and var height)
+        {
+            layout.y += 6;
+            layout.EmbedTop = layout.y;
+            layout.EmbedHeight = height;
+            layout.y += height + 4;
+        }
         layout.content = new Rect(layout.left, 4, layout.inner, Math.Max(0, layout.y - layout.trimmed - 4));
         layout.y += 4;
         Interlocked.Increment(ref live);
@@ -302,7 +319,7 @@ internal sealed class ChatRowLayout : IDisposable
     /// <summary>A row with nothing to show: a reply without text, a prompt without text or attachments.</summary>
     internal static bool IsEmpty(ChatItem item) => item switch
     {
-        ChatAssistantItem { Streaming: false } assistant => string.IsNullOrWhiteSpace(assistant.Text),
+        ChatAssistantItem { Streaming: false } assistant => string.IsNullOrWhiteSpace(assistant.Text) && assistant.A2ui is null,
         ChatUserItem user => string.IsNullOrWhiteSpace(user.Text) && user.Attachments is not { Count: > 0 },
         // A request is answered in the panel above the composer; the tool's own card is what stays in the list.
         ChatPermissionItem => true,

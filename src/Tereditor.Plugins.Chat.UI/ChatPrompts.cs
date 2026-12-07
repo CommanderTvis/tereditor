@@ -20,11 +20,7 @@ public static class ChatPrompts
     public static bool Insert(string workspaceId, string chatId, string text)
     {
         if (!mounted.TryGetValue((workspaceId, chatId), out var view)) return false;
-        var input = view.Input;
-        var current = input.Text ?? "";
-        input.Text = current.Length == 0 ? text : current.TrimEnd() + " " + text;
-        input.CaretIndex = input.Text.Length;
-        input.Focus();
+        view.InsertPrompt(text);
         return true;
     }
 }

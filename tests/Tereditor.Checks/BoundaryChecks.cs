@@ -52,7 +52,8 @@ internal static class BoundaryChecks
         [Kit] = [Scintilla],
         // The chat contract and the chat view are shared by the plugins that offer a chat.
         [Chat] = [Api],
-        [ChatUi] = [Api, ApiUi, Kit, Chat, "Tereditor.Plugins.Agent.UI"],
+        // The chat view draws A2UI surfaces a reply carries inline, with the engine and its renderer.
+        [ChatUi] = [Api, ApiUi, Kit, Chat, "Tereditor.Plugins.Agent.UI", A2ui, A2uiUi],
         ["Tereditor.Plugins.Agent.UI"] = [Api, ApiUi, Kit],
         // Host code that agent plugins share.
         [AgentHost] = [Api, ApiHost],

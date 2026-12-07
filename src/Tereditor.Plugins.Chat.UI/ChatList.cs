@@ -77,6 +77,42 @@ internal sealed class ChatList : ScrollViewer
     private DispatcherTimer? edgeTimer;
     private readonly Dictionary<(string Id, int Revision), string> rowTexts = [];
 
+    /// <summary>The rows' inline A2UI surfaces; set by the view. Null draws none.</summary>
+    internal ChatInlineA2ui? Inline
+    {
+        get => inline;
+        set
+        {
+            inline = value;
+            if (value is not null) value.Resized += Remeasure;
+        }
+    }
+
+    private ChatInlineA2ui? inline;
+
+    private double Embed(ChatRow row, double contentWidth) =>
+        inline?.For(row.Id, row.Item, surface) is { } embed ? ChatInlineA2ui.Measure(embed, contentWidth) : 0;
+
+    /// <summary>A row whose inline surfaces changed height is laid out again; its neighbors keep their place.</summary>
+    private void Remeasure(string id)
+    {
+        foreach (var key in layouts.Keys.Where(key => key.Id == id).ToArray())
+        {
+            layouts[key].Dispose();
+            layouts.Remove(key);
+            recent.Remove(key);
+        }
+        foreach (var key in measured.Keys.Where(key => key.Id == id).ToArray()) measured.Remove(key);
+        var index = IndexOfId(id);
+        if (index < 0) return;
+        var row = rows[index];
+        current[index] = LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(width))).Height;
+        topsDirty = true;
+        surface.InvalidateMeasure();
+        surface.InvalidateArrange();
+        surface.Redraw();
+    }
+
     internal ChatList(ChatTranscript transcript, IChatRowActions actions)
     {
         this.actions = actions;
@@ -182,12 +218,18 @@ internal sealed class ChatList : ScrollViewer
                 break;
             case NotifyCollectionChangedAction.Remove:
                 current.RemoveRange(e.OldStartingIndex, e.OldItems!.Count);
+                foreach (var gone in e.OldItems.OfType<ChatRow>()) inline?.Drop(gone.Id, surface);
                 break;
             case NotifyCollectionChangedAction.Replace:
                 for (var k = 0; k < e.NewItems!.Count; k++) current[e.NewStartingIndex + k] = HeightFor((ChatRow)e.NewItems[k]!);
                 break;
             default:
                 Reset();
+                if (inline is not null)
+                {
+                    var ids = rows.Select(row => row.Id).ToHashSet(StringComparer.Ordinal);
+                    foreach (var (id, _) in inline.All.ToArray()) if (!ids.Contains(id)) inline.Drop(id, surface);
+                }
                 break;
         }
         topsDirty = true;
@@ -450,7 +492,7 @@ internal sealed class ChatList : ScrollViewer
     {
         if (!layouts.TryGetValue(key, out var layout))
         {
-            layout = ChatRowLayout.Build(row, width, true, KnownFile);
+            layout = ChatRowLayout.Build(row, width, true, KnownFile, Embed);
             layouts[key] = layout;
         }
         recent.Remove(key);
@@ -513,7 +555,7 @@ internal sealed class ChatList : ScrollViewer
         for (var i = Math.Max(0, first); i < Math.Min(rows.Count, first + count); i++)
         {
             var key = (rows[i].Id, rows[i].Revision, (int)Math.Round(width));
-            using var layout = ChatRowLayout.Build(rows[i], width, true, KnownFile);
+            using var layout = ChatRowLayout.Build(rows[i], width, true, KnownFile, Embed);
             measured[key] = layout.Height;
             current[i] = layout.Height;
         }
@@ -761,7 +803,7 @@ internal sealed class ChatList : ScrollViewer
         else
         {
             // A row that is not near the viewport is laid out only to read its text, and let go at once.
-            using var transient = ChatRowLayout.Build(row, this.width, true, KnownFile);
+            using var transient = ChatRowLayout.Build(row, this.width, true, KnownFile, Embed);
             text = transient.SelectableText();
         }
         if (rowTexts.Count > 60_000) rowTexts.Clear();
@@ -946,11 +988,12 @@ internal sealed class ChatList : ScrollViewer
             Focusable = true;
             ClipToBounds = false;
             Background = Brushes.Transparent;
-            PointerPressed += (_, e) => owner.Pressed(e);
+            // An inline A2UI surface handles its own pointer and keys; the list's selection and shortcuts leave them alone.
+            PointerPressed += (_, e) => { if (!ChatInlineA2ui.Inside(e.Source)) owner.Pressed(e); };
             PointerMoved += (_, e) => owner.Moved(e);
-            PointerReleased += (_, e) => owner.Released(e);
+            PointerReleased += (_, e) => { if (!ChatInlineA2ui.Inside(e.Source)) owner.Released(e); };
             PointerExited += (_, _) => owner.Left();
-            KeyDown += (_, e) => owner.Key(e);
+            KeyDown += (_, e) => { if (!ChatInlineA2ui.Inside(e.Source)) owner.Key(e); };
             GotFocus += (_, _) => Redraw();
             LostFocus += (_, _) => Redraw();
         }
@@ -1009,7 +1052,23 @@ internal sealed class ChatList : ScrollViewer
                 item.Arrange(new Rect(0, owner.tops[i], finalSize.Width, Math.Max(1, owner.current[i])));
             }
             while (stubs.Count > count) { Children.Remove(stubs[^1]); stubs.RemoveAt(stubs.Count - 1); }
+            ArrangeEmbeds(first, first + count);
             return finalSize;
+        }
+
+        // Rows in range place their inline surfaces in the slot their layout reserved; the rest stay alive but hidden.
+        private void ArrangeEmbeds(int from, int to)
+        {
+            if (owner.inline is not { } inline) return;
+            var slots = new Dictionary<string, Rect>(StringComparer.Ordinal);
+            for (var i = from; i < to && i < owner.rows.Count; i++)
+            {
+                var row = owner.rows[i];
+                if (ChatInlineA2ui.PayloadOf(row.Item) is null) continue;
+                var layout = owner.LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(owner.width)));
+                if (layout.EmbedTop >= 0) slots[row.Id] = new Rect(layout.EmbedLeft, owner.tops[i] + layout.EmbedTop, layout.EmbedWidth, layout.EmbedHeight);
+            }
+            foreach (var (id, embed) in inline.All.ToArray()) inline.Arrange(id, embed, slots.TryGetValue(id, out var slot) ? slot : null);
         }
 
         protected override AutomationPeer OnCreateAutomationPeer() => new ListPeer(this);

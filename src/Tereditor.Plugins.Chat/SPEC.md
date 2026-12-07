@@ -283,6 +283,22 @@ Text starts at the same x in every kind of row. A prompt's bubble sits `Pad` (12
 
 Search history is a row of the composer's "+" menu, not a button in the prompt box; it opens the same prompt and conversation search. It has no keyboard shortcut.
 
+## Inline A2UI
+
+A reply or tool result may carry A2UI 1.0 messages (`application/a2ui+json`). `ChatA2ui` finds them: an ACP or MCP
+`resource` block with that MIME type (`text`, or a base64 `blob`), or tool output that is nothing but A2UI messages
+(each with `"version": "1.0"` and one known kind). ACP folds both into `ChatAssistantItem.A2ui` or `ChatToolItem.A2ui`;
+the Claude Code and Pi folders read tool results the same way. The payload is JSON Lines, at most 512 KB; a streamed
+block appends. Unverified: whether Claude Code's stream-json and Pi's RPC pass an MCP `resource` block through as such;
+a resource flattened to text is still found when the text is only A2UI messages.
+
+`ChatInlineA2ui` draws the surfaces under the row with the A2UI renderer: the row layout reserves the embed's measured
+height (`ChatRowLayout.EmbedTop`), the list places the live control in that slot and hides it out of range, and a
+height change lays out that row again. Each row keeps its engine session and views, so a grown payload patches in
+place and keeps focus and caret. The list's selection and keys leave the embed alone. An action goes into the composer
+through `ChatView.InsertPrompt`, unsent; `ChatPrompts.Insert` does the same for the Agent UI plugin. Edits stay local,
+web images wait for a click, and local files do not load inline.
+
 ## Checks
 
 The view is covered by `--claude-chat-ui` and `--claude-chat-e2e` (two views of one host for the shared draft), the records and the Claude Code host by `--claude-chat-host`, and the

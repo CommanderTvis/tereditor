@@ -208,7 +208,9 @@ internal sealed class AcpFolder
 
     private void Chunk(JsonObject update, bool user = false, bool thought = false)
     {
-        var text = BlockText(update["content"]);
+        // An A2UI block draws under the reply instead of reading as its JSON.
+        var a2ui = user || thought ? null : ChatA2ui.FromBlock(update["content"]);
+        var text = a2ui is null ? BlockText(update["content"]) : "";
         if (user)
         {
             // A replayed user turn arrives in pieces; they join while no other kind of item came between.
@@ -221,12 +223,12 @@ internal sealed class AcpFolder
         if (streaming is { } id)
         {
             // A subagent's words and its parent's can interleave; a chunk only grows the item of its own thread.
-            if (!thought && Get<ChatAssistantItem>(id) is { } message && message.ParentId == parent) { Put(message with { Text = message.Text + text }); return; }
+            if (!thought && Get<ChatAssistantItem>(id) is { } message && message.ParentId == parent) { Put(message with { Text = message.Text + text, A2ui = ChatA2ui.Append(message.A2ui, a2ui) }); return; }
             if (thought && Get<ChatThinkingItem>(id) is { } thinking && thinking.ParentId == parent) { Put(thinking with { Text = thinking.Text + text }); return; }
         }
         CloseStreaming();
         var next = "a" + ++counter;
-        Put(thought ? new ChatThinkingItem(next, Next(), text) { Streaming = true, ParentId = parent } : new ChatAssistantItem(next, Next(), text) { Streaming = true, ParentId = parent });
+        Put(thought ? new ChatThinkingItem(next, Next(), text) { Streaming = true, ParentId = parent } : new ChatAssistantItem(next, Next(), text) { Streaming = true, ParentId = parent, A2ui = a2ui });
         streaming = next;
     }
 
@@ -264,14 +266,19 @@ internal sealed class AcpFolder
         var state = update.ContainsKey("status") ? StateOf(Str(update, "status")) : existing?.State ?? ChatToolState.Pending;
         var path = (update["locations"] as JsonArray)?.OfType<JsonObject>().Select(location => Str(location, "path")).FirstOrDefault(p => p.Length > 0) ?? existing?.FilePath;
         string? output = existing?.Output;
+        var a2ui = existing?.A2ui;
         if (update["content"] is JsonArray content)
         {
+            a2ui = null;
             var text = new StringBuilder();
             foreach (var block in content.OfType<JsonObject>())
             {
                 switch (Str(block, "type"))
                 {
-                    case "content": text.AppendLine(BlockText(block["content"])); break;
+                    case "content":
+                        if (ChatA2ui.FromBlock(block["content"]) is { } found) a2ui = ChatA2ui.Append(a2ui, found);
+                        else text.AppendLine(BlockText(block["content"]));
+                        break;
                     case "diff":
                         path = Str(block, "path") is { Length: > 0 } diffPath ? diffPath : path;
                         text.AppendLine("--- " + Str(block, "path")).AppendLine("+++ " + Str(block, "path"));
@@ -287,7 +294,7 @@ internal sealed class AcpFolder
         var truncated = output is { } o && o.Length > ChatContract.OutputLimit;
         if (truncated) full[id] = output!;
         var summary = existing?.Summary ?? (subagent is not null && Str(update, "title") is { Length: > 0 } described ? described : path is { Length: > 0 } ? path : null);
-        Put(new ChatToolItem(id, existing?.Seq ?? Next(), name, input, state) { ParentId = ParentOf(update) ?? existing?.ParentId, Summary = summary, Output = truncated ? output![..ChatContract.OutputLimit] : output, OutputTruncated = truncated, FilePath = path });
+        Put(new ChatToolItem(id, existing?.Seq ?? Next(), name, input, state) { ParentId = ParentOf(update) ?? existing?.ParentId, Summary = summary, Output = truncated ? output![..ChatContract.OutputLimit] : output, OutputTruncated = truncated, FilePath = path, A2ui = a2ui ?? ChatA2ui.FromText(output) });
     }
 
     /// <summary>The id of the config option that sets the model, or null when the agent lists its models through <c>models</c> (set by <c>session/set_model</c>).</summary>

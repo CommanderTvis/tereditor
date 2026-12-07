@@ -648,6 +648,7 @@ internal sealed partial class ChatFolder
         if (Str(block, "tool_use_id") is not { } id || items.GetValueOrDefault(id) is not ChatToolItem tool) return;
         // One string per output: a large Read or Bash output would otherwise be copied three times onto the large-object heap.
         var all = "";
+        string? a2ui = null;
         if (block.TryGetProperty("content", out var content))
         {
             if (content.ValueKind == JsonValueKind.String) all = content.GetString()!;
@@ -656,14 +657,17 @@ internal sealed partial class ChatFolder
                 var text = new StringBuilder();
                 foreach (var part in content.EnumerateArray())
                     if (Str(part, "type") == "text") text.Append(Str(part, "text"));
+                    // An MCP tool's embedded A2UI resource, should the CLI pass it through as a block of its own.
+                    else if (Str(part, "type") == "resource") a2ui = ChatA2ui.Append(a2ui, ChatA2ui.FromBlock(part));
                 all = text.ToString();
             }
         }
+        a2ui ??= ChatA2ui.FromText(all);
         var shown = Cut(all, out var cut);
         if (cut) fullText[id] = all; else fullText.Remove(id);
         var failed = Flag(block, "is_error");
         SettleQuestion(id, all);
-        Put(tool with { Output = shown, OutputTruncated = cut, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done });
+        Put(tool with { Output = shown, OutputTruncated = cut, A2ui = a2ui, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done });
     }
 
     private Folded Result(JsonElement message)

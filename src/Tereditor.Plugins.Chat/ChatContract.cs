@@ -110,6 +110,8 @@ public sealed record ChatUserItem(string Id, long Seq, string Text) : ChatItem(I
 public sealed record ChatAssistantItem(string Id, long Seq, string Text) : ChatItem(Id, Seq)
 {
     public bool Streaming { get; init; }
+    /// <summary>A2UI 1.0 messages the reply carried as an <c>application/a2ui+json</c> block, as JSON Lines (<see cref="ChatA2ui"/>); drawn under the text.</summary>
+    public string? A2ui { get; init; }
 }
 
 public sealed record ChatThinkingItem(string Id, long Seq, string Text) : ChatItem(Id, Seq)
@@ -142,6 +144,8 @@ public sealed record ChatToolItem(string Id, long Seq, string Name, JsonElement 
     public IReadOnlyList<string>? WorkflowPhases { get; init; }
     /// <summary>For a Workflow call: the agents its script has spawned so far, in spawn order. Null when no progress arrived.</summary>
     public IReadOnlyList<ChatWorkflowAgent>? WorkflowAgents { get; init; }
+    /// <summary>A2UI 1.0 messages in the call's result (an <c>application/a2ui+json</c> resource, or output that is only A2UI messages), as JSON Lines; drawn under the card.</summary>
+    public string? A2ui { get; init; }
 }
 
 public enum ChatAgentState { Queued, Running, Done, Failed }

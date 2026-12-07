@@ -565,6 +565,8 @@
         "type": "Project",
         "dependencies": {
           "Avalonia": "[12.2.1, )",
+          "Tereditor.A2ui": "[1.0.0, )",
+          "Tereditor.A2ui.Avalonia": "[1.0.0, )",
           "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat": "[1.0.0, )",

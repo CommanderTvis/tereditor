@@ -123,7 +123,7 @@ internal sealed class PiFolder
                 Tool(line, ChatToolState.Running, ResultText(partial));
                 return true;
             case "tool_execution_end":
-                Tool(line, Bool(line, "isError") ? ChatToolState.Failed : ChatToolState.Done, line.TryGetProperty("result", out var result) ? ResultText(result) : "");
+                Tool(line, Bool(line, "isError") ? ChatToolState.Failed : ChatToolState.Done, line.TryGetProperty("result", out var result) ? ResultText(result) : "", line.TryGetProperty("result", out var finished) ? ResultA2ui(finished) : null);
                 return true;
             case "compaction_start":
                 Update(header => header with { Activity = "Compacting" });
@@ -224,7 +224,7 @@ internal sealed class PiFolder
         Put(item);
     }
 
-    private void Tool(JsonElement line, ChatToolState state, string? output)
+    private void Tool(JsonElement line, ChatToolState state, string? output, string? a2ui = null)
     {
         var id = Str(line, "toolCallId");
         if (id.Length == 0) return;
@@ -243,7 +243,7 @@ internal sealed class PiFolder
         }
         var cut = output is { Length: > ChatContract.OutputLimit };
         if (output is not null && cut) full[id] = output;
-        Put(existing with { State = state, Output = cut ? output![..ChatContract.OutputLimit] : output ?? existing.Output, OutputTruncated = cut });
+        Put(existing with { State = state, Output = cut ? output![..ChatContract.OutputLimit] : output ?? existing.Output, OutputTruncated = cut, A2ui = a2ui ?? existing.A2ui });
     }
 
     private void End(JsonElement message)
@@ -281,7 +281,7 @@ internal sealed class PiFolder
                 if (Get<ChatToolItem>(id) is { } tool && tool.State is ChatToolState.Pending or ChatToolState.Running)
                 {
                     var output = ResultText(message);
-                    Put(tool with { State = Bool(message, "isError") ? ChatToolState.Failed : ChatToolState.Done, Output = output.Length > ChatContract.OutputLimit ? output[..ChatContract.OutputLimit] : output, OutputTruncated = output.Length > ChatContract.OutputLimit });
+                    Put(tool with { State = Bool(message, "isError") ? ChatToolState.Failed : ChatToolState.Done, Output = output.Length > ChatContract.OutputLimit ? output[..ChatContract.OutputLimit] : output, OutputTruncated = output.Length > ChatContract.OutputLimit, A2ui = ResultA2ui(message) });
                     if (output.Length > ChatContract.OutputLimit) full[id] = output;
                 }
                 break;
@@ -333,6 +333,16 @@ internal sealed class PiFolder
         foreach (var part in content.EnumerateArray())
             if (Str(part, "type") == "text") text.Append(Str(part, "text"));
         return text.ToString();
+    }
+
+    /// <summary>A2UI messages in a tool result: an <c>application/a2ui+json</c> resource block, or text that is only A2UI messages.</summary>
+    private static string? ResultA2ui(JsonElement result)
+    {
+        if (!result.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array) return null;
+        string? found = null;
+        foreach (var part in content.EnumerateArray())
+            if (Str(part, "type") == "resource") found = ChatA2ui.Append(found, ChatA2ui.FromBlock(part));
+        return found ?? ChatA2ui.FromText(ResultText(result));
     }
 
     private static string? Summary(JsonElement input)
