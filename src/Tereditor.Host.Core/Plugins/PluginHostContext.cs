@@ -136,6 +136,12 @@ internal sealed partial class PluginHostContext(PluginRuntime runtime, PluginEnt
 
     public void WriteTerminal(TerminalRef terminal, string data) => runtime.Seams.Terminals?.Write(terminal, data);
 
+    public ValueTask StartTerminalAsync(TerminalRef terminal, string program, CancellationToken cancellationToken = default) =>
+        TerminalSeams.StartProgramAsync(terminal, program, cancellationToken);
+
+    public ValueTask CloseTerminalAsync(TerminalRef terminal, CancellationToken cancellationToken = default) =>
+        TerminalSeams.CloseTerminalAsync(terminal, cancellationToken);
+
     public IProcessHost? Processes => processHost ??= new ProcessHostSeam(runtime.Seams.State);
 
     private IProcessHost? processHost;

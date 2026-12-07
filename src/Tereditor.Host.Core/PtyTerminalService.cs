@@ -768,6 +768,28 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         lock (gate) return Mint(SessionOf(terminal), Path.GetFullPath(terminal.WorkspaceId), terminal);
     }
 
+    // A teammate's terminal (Claude Code agent teams) starts when the lead asks for it, before any client shows it: the host
+    // attaches as its own client with the program, at a common grid, and lets go at once, as a client that closed its window.
+    public async ValueTask StartProgramAsync(TerminalRef terminal, string program, CancellationToken cancellationToken)
+    {
+        string session;
+        lock (gate) session = SessionOf(terminal);
+        var attachment = await AttachAsync(new TerminalAttachRequest(session, terminal.WorkspaceId, "host:program", 120, 32)
+        {
+            TabKey = terminal.TabKey,
+            Program = program,
+            Yield = true
+        }, cancellationToken);
+        await attachment.DisposeAsync();
+    }
+
+    public async ValueTask CloseTerminalAsync(TerminalRef terminal, CancellationToken cancellationToken)
+    {
+        string session;
+        lock (gate) session = SessionOf(terminal);
+        await CloseAsync(session, cancellationToken);
+    }
+
     public TerminalRef? ForToken(string token) => owners.TryGetValue(token, out var owner) ? owner.Terminal : null;
 
     public void Write(TerminalRef terminal, string data)

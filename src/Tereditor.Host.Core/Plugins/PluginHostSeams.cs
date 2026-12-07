@@ -28,6 +28,15 @@ public interface IPluginTerminalSeams
     Func<TerminalRef, TerminalPrefill, Action?>? ReviveGate { get; set; }
     /// <summary>A session was closed: its id, and its tab when an attach named it.</summary>
     Action<string, TerminalRef?>? SessionClosed { get; set; }
+    /// <summary>
+    /// Starts the terminal's shell running <paramref name="program"/> with no client attached, as an attach with that program
+    /// would; a terminal whose shell already runs is left as it is. Its tab need not be in the catalog.
+    /// </summary>
+    ValueTask StartProgramAsync(TerminalRef terminal, string program, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This host cannot start terminals by itself.");
+    /// <summary>Ends the terminal's shell, as a client's close of its session does.</summary>
+    ValueTask CloseTerminalAsync(TerminalRef terminal, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This host cannot close terminals by itself.");
 }
 
 /// <summary>

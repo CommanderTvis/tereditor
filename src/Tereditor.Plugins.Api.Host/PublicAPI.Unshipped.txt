@@ -1168,3 +1168,5 @@ Tereditor.Plugins.Api.Host.RepoHostRemote.Provider.init -> void
 Tereditor.Plugins.Api.Host.RepoHostRemote.RepoHostRemote(string! Name, string! Url, string! Provider) -> void
 Tereditor.Plugins.Api.Host.RepoHostRemote.Url.get -> string!
 Tereditor.Plugins.Api.Host.RepoHostRemote.Url.init -> void
+Tereditor.Plugins.Api.Host.IPluginHostContext.StartTerminalAsync(Tereditor.Plugins.Api.TerminalRef! terminal, string! program, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Tereditor.Plugins.Api.Host.IPluginHostContext.CloseTerminalAsync(Tereditor.Plugins.Api.TerminalRef! terminal, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask

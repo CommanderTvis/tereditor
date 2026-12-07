@@ -71,6 +71,8 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspaceForProcess(System.Int32
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspacesAsync(System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WriteState``1(System.String,``0)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WriteTerminal(Tereditor.Plugins.Api.TerminalRef,System.String)
+M:Tereditor.Plugins.Api.Host.IPluginHostContext.StartTerminalAsync(Tereditor.Plugins.Api.TerminalRef,System.String,System.Threading.CancellationToken)
+M:Tereditor.Plugins.Api.Host.IPluginHostContext.CloseTerminalAsync(Tereditor.Plugins.Api.TerminalRef,System.Threading.CancellationToken)
 P:Tereditor.Plugins.Api.Host.IPluginHostContext.AssetsDirectory
 P:Tereditor.Plugins.Api.Host.IPluginHostContext.Id
 P:Tereditor.Plugins.Api.Host.IPluginHostContext.Log

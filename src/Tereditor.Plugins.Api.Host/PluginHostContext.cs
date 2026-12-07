@@ -196,6 +196,27 @@ public interface IPluginHostContext
     [PluginPermission("terminal.input")]
     void WriteTerminal(TerminalRef terminal, string data);
 
+    /// <summary>
+    /// Starts a terminal's shell host-side running <paramref name="program"/>, before any client shows it, as an attach with that
+    /// program would (H10). The tab need not be in the catalog; a client that attaches later with its key shows the same session.
+    /// A terminal whose shell already runs is left as it is.
+    /// </summary>
+    /// <param name="terminal">The terminal.</param>
+    /// <param name="program">A command line the shell runs as its program.</param>
+    /// <param name="cancellationToken">Cancels the start.</param>
+    /// <returns>Completes once the shell runs.</returns>
+    [PluginPermission("terminal.input")]
+    ValueTask StartTerminalAsync(TerminalRef terminal, string program, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This host cannot start terminals by itself.");
+
+    /// <summary>Ends a terminal's shell host-side, as a client's close of its session does (H10).</summary>
+    /// <param name="terminal">The terminal.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>Completes once the shell ended.</returns>
+    [PluginPermission("terminal.input")]
+    ValueTask CloseTerminalAsync(TerminalRef terminal, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This host cannot close terminals by itself.");
+
     /// <summary>Lists the host's open projects (H12).</summary>
     /// <returns>The projects.</returns>
     [PluginAmbient, PluginCrossing(PluginCrossing.Mirrored)]
