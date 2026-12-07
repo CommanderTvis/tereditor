@@ -152,13 +152,17 @@ internal sealed partial class GraphPanel : UserControl
         GitGraph page;
         if (previous is null) PeakRefreshes = Math.Max(PeakRefreshes, ++refreshesInFlight);
         try { page = await context.RequestAsync(BranchGraphContract.Graph, new GitGraphParams(project, previous?.Rows.Count ?? 0, take)); }
-        catch (PluginCallException error)
+        // Any failure releases the read, so a later repository change always reads again; a cancellation shows nothing.
+        catch (Exception error)
         {
             if (previous is null) refreshesInFlight--;
             if (ticket != generation) return;
             reading = false;
-            Message("Could not read the history.", failed: true);
-            context.Log.Warn(error.Message);
+            if (error is not OperationCanceledException)
+            {
+                Message("Could not read the history.", failed: true);
+                context.Log.Warn(error.Message);
+            }
             if (previous is null) Settled();
             return;
         }
