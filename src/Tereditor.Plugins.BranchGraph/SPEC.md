@@ -130,8 +130,8 @@ window), project-switch reset, empty history and a failed read that recovers; th
 `--git-events` (`GitEventChecks.cs`) opens the graph on an isolated, unsigned fixture with 450 older commits, in local
 and WebSocket modes, and changes the repository only with Git from outside the app: commit, amend, tag, branch
 create and delete from the main checkout and a linked worktree, a checkout in the linked worktree moving its mark,
-pull, push, fetch, stash, a reader paged past 400 rows staying on their commit, and a 30-commit rebase read one
-refresh at a time. Waits are bounded and on graph state, never on time.
+pull, push, fetch, stash, a reader paged past 400 rows staying on their commit, a 30-commit rebase read one
+refresh at a time, and (local) two ref changes during a held read costing exactly one more read. Waits are bounded and on graph state, never on time.
 `CommitChecksChecks` (in `--github-browser` and `--branch-graph`) cover each icon and tooltip, a click through the real pointer event (repo host first, browser as the fallback), the empty cases, batching, caching and back-off against canned gh output.
 The UI checks also cover Git-only
 ref refresh with retained focus/menu, disable into a dormant tool tab, re-enable/remount and Gitless withholding.
