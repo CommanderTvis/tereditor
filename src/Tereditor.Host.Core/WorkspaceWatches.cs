@@ -28,7 +28,6 @@ internal static partial class WorkspaceWatches
         // The Git metadata digest last verified, null once a Git event told the subscribers about whatever followed it.
         public long? Fingerprint { get; set; }
         // Git folders that did not exist when the set started; the common directory's watcher reports them appearing.
-        public HashSet<string> Missing { get; } = new(StringComparer.Ordinal);
     }
 
     private sealed class Subscription(Entry entry, long id) : IDisposable
@@ -202,12 +201,12 @@ internal static partial class WorkspaceWatches
         Schedule(entry, delay);
     }
 
-    // A Git folder appeared after the set started (the first linked worktree, a move to reftable): the set restarts off
-    // the watcher's callback so the folder is watched too, unless a retry is already due to do it.
+    // A watched Git folder appeared or went away (the first linked worktree added, the last removed, a move to reftable):
+    // the set restarts off the watcher's callback so it watches what is there now, unless a retry is already due to.
     private static void Rewatch(Entry entry)
     {
         lock (Gate)
-            if (Entries.GetValueOrDefault(entry.Root) == entry && entry.Retry is null && entry.Missing.Any(Directory.Exists))
+            if (Entries.GetValueOrDefault(entry.Root) == entry && entry.Retry is null)
                 Schedule(entry, TimeSpan.Zero);
     }
 
@@ -271,7 +270,7 @@ internal static partial class WorkspaceWatches
                 else
                 {
                     NotifyGit(entry);
-                    if (appears) Rewatch(entry);
+                    if (appears && Path.GetFileName(fullPath) is "worktrees" or "reftable") Rewatch(entry);
                 }
             }
             watcher.Created += (_, e) => Raise(e.FullPath);
@@ -284,6 +283,12 @@ internal static partial class WorkspaceWatches
                     if (Entries.GetValueOrDefault(root) == entry && entry.Watchers.Contains(watcher))
                     {
                         entry.Enabled.Remove(watcher);
+                        // A Git folder that went away is no failure: the set restarts without it and watches for it to return.
+                        if (!workspace && !Directory.Exists(path))
+                        {
+                            if (entry.Retry is null) Schedule(entry, TimeSpan.Zero);
+                            return;
+                        }
                         Failed(entry, error);
                     }
             }
@@ -304,14 +309,10 @@ internal static partial class WorkspaceWatches
             }
         }
         // Git watchers start first: a workspace root too big or busy to watch must not take repository changes down with it.
-        entry.Missing.Clear();
         var (gitDirectory, commonDirectory) = GitMetadata.Find(root);
         if (gitDirectory is not null)
             foreach (var target in GitMetadata.Targets(gitDirectory, commonDirectory!))
-            {
-                if (!Directory.Exists(target.Directory)) entry.Missing.Add(target.Directory);
                 Watch(target.Directory, target.Recursive, target.Relevant, false, appears: target.Directory == commonDirectory);
-            }
         // The project's .tereditor is reported like any directory: its config is edited in Files and its appearance refreshes Git.
         Watch(root, true, path =>
             !Path.GetRelativePath(root, path).Replace('\\', '/').Split('/').Any(part => part is ".git" or ".tools" or "node_modules" or ".DS_Store" || part.StartsWith(ProjectServices.FileTransferPrefix, StringComparison.Ordinal)), true);

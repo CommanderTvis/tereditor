@@ -218,7 +218,21 @@ internal static class GitEventChecks
         main.Drain();
         Git(linked, "commit", "-q", "--allow-empty", "-m", "detached in the first worktree");
         Require(await main.NextAsync(batch => batch.GitChanged) is not null, "A detached commit in the first linked worktree reaches the main checkout.");
-        Console.WriteLine("PASS Git events: the first linked worktree is watched from the moment it appears");
+        // Removing the only linked worktree deletes the watched worktrees folder: the set restarts without it rather than
+        // failing, so later changes still arrive, and a worktree added again is watched again.
+        main.Drain();
+        Git(repo, "worktree", "remove", linked);
+        Require(await main.NextAsync(batch => batch.Rescan && batch.GitChanged) is not null, "Removing the last linked worktree restarts the watchers without the worktrees folder.");
+        main.Drain();
+        Git(repo, "branch", "after-last-worktree");
+        Require(await main.NextAsync(batch => batch.GitChanged) is not null, "A branch made after the last worktree went away reaches the main checkout.");
+        main.Drain();
+        Git(repo, "worktree", "add", "-q", "--detach", linked, "main");
+        Require(await main.NextAsync(batch => batch.Rescan && batch.GitChanged) is not null, "A worktree added again restarts the watchers.");
+        main.Drain();
+        Git(linked, "commit", "-q", "--allow-empty", "-m", "detached in the returning worktree");
+        Require(await main.NextAsync(batch => batch.GitChanged) is not null, "A detached commit in a worktree added again reaches the main checkout.");
+        Console.WriteLine("PASS Git events: linked worktrees are watched as the first appears, the last goes and one returns");
     }
 
     // Where no watcher event ever arrives (a network file system, a dropped event stream), a client checking in, as a window
