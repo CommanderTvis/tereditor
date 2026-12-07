@@ -168,7 +168,7 @@ internal static class CompanionStrip
             var header = new DockPanel { LastChildFill = true, MinWidth = 220 };
             if (StatusLabel(entry.Status) is { } state)
             {
-                var badge = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                var badge = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
                 badge.Children.Add(new Avalonia.Controls.Shapes.Ellipse { Width = 7, Height = 7, Fill = StatusBrush(entry.Status), VerticalAlignment = VerticalAlignment.Center });
                 badge.Children.Add(Ui.Text(state, Ui.Muted, 12));
                 DockPanel.SetDock(badge, Dock.Right);
