@@ -358,3 +358,36 @@ static Tereditor.Plugins.Agent.UI.Account.Version(string! version, bool managed)
 static Tereditor.Plugins.Agent.UI.Account.Missing(string! product, bool managed, bool installing, string! progress, string! error, string? detail) -> string!
 static Tereditor.Plugins.Agent.UI.Account.MissingNote(string! command, bool managed) -> string!
 const Tereditor.Plugins.Agent.UI.AgentCapabilities.RowClass = "agent-capability-row" -> string!
+Tereditor.Plugins.Agent.UI.AgentTool
+Tereditor.Plugins.Agent.UI.AgentTool.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentTool!
+Tereditor.Plugins.Agent.UI.AgentTool.AgentTool(string! Name, string! Description) -> void
+Tereditor.Plugins.Agent.UI.AgentTool.Deconstruct(out string! Name, out string! Description) -> void
+Tereditor.Plugins.Agent.UI.AgentTool.Description.get -> string!
+Tereditor.Plugins.Agent.UI.AgentTool.Description.init -> void
+Tereditor.Plugins.Agent.UI.AgentTool.Equals(Tereditor.Plugins.Agent.UI.AgentTool? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentTool.Name.get -> string!
+Tereditor.Plugins.Agent.UI.AgentTool.Name.init -> void
+Tereditor.Plugins.Agent.UI.AgentToolGroup
+Tereditor.Plugins.Agent.UI.AgentToolGroup.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentToolGroup!
+Tereditor.Plugins.Agent.UI.AgentToolGroup.AgentToolGroup(string! Source, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentTool!>! Tools) -> void
+Tereditor.Plugins.Agent.UI.AgentToolGroup.Deconstruct(out string! Source, out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentTool!>! Tools) -> void
+Tereditor.Plugins.Agent.UI.AgentToolGroup.Equals(Tereditor.Plugins.Agent.UI.AgentToolGroup? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentToolGroup.Source.get -> string!
+Tereditor.Plugins.Agent.UI.AgentToolGroup.Source.init -> void
+Tereditor.Plugins.Agent.UI.AgentToolGroup.Tools.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentTool!>!
+Tereditor.Plugins.Agent.UI.AgentToolGroup.Tools.init -> void
+Tereditor.Plugins.Agent.UI.AgentToolsSection
+const Tereditor.Plugins.Agent.UI.AgentToolsSection.ShortLength = 110 -> int
+override Tereditor.Plugins.Agent.UI.AgentTool.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentTool.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentTool.ToString() -> string!
+override Tereditor.Plugins.Agent.UI.AgentToolGroup.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentToolGroup.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentToolGroup.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentTool.operator !=(Tereditor.Plugins.Agent.UI.AgentTool? left, Tereditor.Plugins.Agent.UI.AgentTool? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentTool.operator ==(Tereditor.Plugins.Agent.UI.AgentTool? left, Tereditor.Plugins.Agent.UI.AgentTool? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentToolGroup.operator !=(Tereditor.Plugins.Agent.UI.AgentToolGroup? left, Tereditor.Plugins.Agent.UI.AgentToolGroup? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentToolGroup.operator ==(Tereditor.Plugins.Agent.UI.AgentToolGroup? left, Tereditor.Plugins.Agent.UI.AgentToolGroup? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentToolsSection.Create(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.AgentToolsSection.Note(string! text, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.AgentToolsSection.ShortDescription(string! description) -> string!

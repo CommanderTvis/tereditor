@@ -1772,10 +1772,12 @@ internal static class Program
         {
             AcpChecks.SettingsText();
             AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult();
+            AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult();
             // The chat view after a sign-in runs on the headless dispatcher the ACP UI cases set up, never inside the async run above.
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             AcpSignInChecks.RunUi(Path.Combine(root, "acp"));
             AcpChecks.DetailPages();
+            AcpCapabilitiesChecks.RunUi(root);
             Console.WriteLine("PASS ACP checks");
             return;
         }
@@ -2056,6 +2058,8 @@ internal static class Program
         Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);
         Gate.Case("mise-lock", () => MiseLockChecks.Run());
         Gate.Case("acp-sign-in-ui", () => AcpSignInChecks.RunUi(Path.Combine(root, "acp")));
+        Gate.Case("acp-capabilities-ui", () => AcpCapabilitiesChecks.RunUi(root));
+        Gate.Case("acp-capabilities", () => AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult());
         Gate.Case("terminal-focus", () => E2E.TerminalFocusE2E.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("setting-words", SettingWordsChecks.Run);
         Gate.Case("review-toolbar", () => { ChangesReviewToolbarChecks.CheckBoxIndicators(); ChangesReviewToolbarChecks.Toolbar(); ChangesReviewToolbarChecks.Outline(); ChangesReviewToolbarChecks.OutlineTree(); });

@@ -36,6 +36,9 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
 
     public AcpFetch FetchIcon { get; init; } = AcpIconCache.HttpFetch;
 
+    /// <summary>Posts one JSON-RPC body to the host's MCP address and returns the reply text; a check replaces it with the real server's handler.</summary>
+    public Func<string, string, CancellationToken, Task<string>> PostMcp { get; init; } = AcpToolListing.HttpPost;
+
     private AcpAgentIcons? agentIcons;
 
     private AcpAgentIcons AgentIcons => agentIcons ??= new(Path.Combine(DataDirectory, "registry", "icons"), FetchIcon, Cache.CachedAsync, message => context.Log.Debug(message));
@@ -229,6 +232,20 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         return new(url, text, AcpBridgeCommand.Current());
     }
 
+    /// <summary>The tools tereditor's server lists for a session in this workspace, read through a probe address like the one Claude Code's MCP list uses.</summary>
+    internal async Task<AcpToolList> ToolsAsync(string workspaceId, CancellationToken cancellationToken)
+    {
+        string url;
+        try { url = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new TerminalRef(workspaceId, AcpToolListing.ProbeChatId))}"; }
+        catch (InvalidOperationException error) { return new([], "This host has no tools address: " + error.Message); }
+        try { return AcpToolListing.Parse(await PostMcp(url, AcpToolListing.Request, cancellationToken)); }
+        catch (Exception error) when ((error is HttpRequestException or JsonException or InvalidOperationException or TaskCanceledException or FormatException) && !cancellationToken.IsCancellationRequested)
+        {
+            context.Log.Warn("could not list tereditor's tools: " + error.Message);
+            return new([], "The tools could not be read from tereditor's server.");
+        }
+    }
+
     public AcpAgentList RemoveAgent(string id)
     {
         lock (recordsGate)
@@ -275,6 +292,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
     {
         context.Method(AcpContract.Agents, (_, _, _) => ValueTask.FromResult(WithProblems(ListAgents())));
         context.Method(AcpContract.AddAgent, (p, _, _) => ValueTask.FromResult(WithProblems(AddAgent(p))));
+        context.Method(AcpContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, ct));
         context.Method(AcpContract.Registry, async (p, _, ct) => (await Cache.LoadAsync(p.Refresh, ct)).View);
         context.Method(AcpContract.Icons, async (p, _, ct) => await IconsAsync(p, ct));
         context.Method(AcpContract.SignIn, async (p, _, ct) => await SignInAsync(p.AgentId, ct));

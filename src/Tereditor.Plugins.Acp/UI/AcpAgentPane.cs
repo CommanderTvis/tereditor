@@ -46,7 +46,7 @@ internal sealed class AcpAgents
     /// <summary>Takes a list the host returned, on the UI thread; when it differs, invalidates the plugin's contributions and raises <see cref="Changed"/>.</summary>
     public void Take(IPluginUIContext context, AcpAgentList read)
     {
-        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}"));
+        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}"));
         if (list is not null && next == key) return;
         list = read; key = next;
         context.Invalidate();
@@ -67,6 +67,7 @@ internal sealed class AcpAgentPane : DockPanel
     private string? agentId;
     private AgentPaneTab tab = AgentPaneTab.Context;
     private string rendered = "";
+    private AcpCapabilitiesView? capabilities;
 
     public AcpAgentPane(IPluginUIContext context, AcpAgents agents, string workspaceId)
     {
@@ -99,9 +100,11 @@ internal sealed class AcpAgentPane : DockPanel
     private void Render()
     {
         var entry = agents.Find(agentId);
-        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + workspaceId + "|" + agents.Loaded;
+        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + entry?.TereditorSupport + "|" + workspaceId + "|" + agents.Loaded;
         if (key == rendered) return;
         rendered = key;
+        capabilities?.Retire();
+        capabilities = null;
         var panel = new StackPanel { Margin = new Thickness(8, 4), Spacing = 6 };
         if (entry is null)
         {
@@ -130,7 +133,9 @@ internal sealed class AcpAgentPane : DockPanel
                 panel.Children.Add(SettingsLink());
                 break;
             case AgentPaneTab.Capabilities:
-                panel.Children.Add(Line(entry.Name + " has nothing here yet.", name: "AcpAgentNothing"));
+                var view = new AcpCapabilitiesView(context, entry, workspaceId);
+                capabilities = view;
+                panel.Children.Add(view);
                 panel.Children.Add(SettingsLink());
                 break;
             default:

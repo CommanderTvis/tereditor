@@ -23,7 +23,7 @@ namespace Tereditor.Checks;
 /// <summary>
 /// A plugin with several agents in the Agent pane (ACP): each agent is its own chip beside the others, appearing, renamed and removed at
 /// runtime; no chip twice; a focused chat selects its agent's chip; the chips wrap in a narrow pane; the way to add an agent; and the real
-/// ACP registration, whose chips and tabs ask the host for nothing but the sign-in check on Account.
+/// ACP registration, whose chips and tabs ask the host for nothing but the tool list on Capabilities and the sign-in check on Account.
 /// </summary>
 internal static class AgentPaneAgentsChecks
 {
@@ -271,7 +271,9 @@ internal static class AgentPaneAgentsChecks
             }
             Click(pane, "AgentTab_context");
             Require(pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Junie"), "Junie's chip shows Junie's own content.");
-            Require(requests.Count == 0, "Chips appearing and the Context, Settings and Capabilities tabs ask the host nothing: " + string.Join(",", requests));
+            Until(() => { lock (requests) return requests.Count > 0; });
+            lock (requests) Require(requests.SequenceEqual(["tools"]), "Chips appearing and the Context and Settings tabs ask the host nothing; the Capabilities tab asks only for the tool list: " + string.Join(",", requests));
+            lock (requests) requests.Clear();
             Click(pane, "AgentTab_account");
             Until(() => { lock (requests) return requests.Count > 0; });
             lock (requests) Require(requests.SequenceEqual(["signIn"]), "The Account tab only reads how the agent signs in, on this computer: " + string.Join(",", requests));
