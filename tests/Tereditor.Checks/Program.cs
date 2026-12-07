@@ -1983,7 +1983,6 @@ internal static class Program
         Gate.Case("registry", () => WorkspaceRegistryChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("watcher-hygiene", () => WatcherHygieneChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("watchers", () => WatchChecks.Run(root).GetAwaiter().GetResult());
-        Gate.Case("git-events", () => GitEventChecks.RunAsync(root).GetAwaiter().GetResult());
         Gate.Case("reconnect", () => ReconnectChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("host-state", () => StateStoreChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("project-paths", () => ProjectPathChecks.Run(root).GetAwaiter().GetResult());
@@ -2069,7 +2068,6 @@ internal static class Program
         Gate.Case("epub-reader", () => EpubChecks.Run(root));
         Gate.Case("environment", () => EnvironmentChecks.RunBlocking(root));
         Gate.Case("BranchGraphChecks-RunUi", () => BranchGraphChecks.RunUi(root));
-        Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
         Gate.Case("FileIconsChecks-UiChecks", () => FileIconsChecks.UiChecks(root));
         Gate.Case("codex-ui", () => E2E.CodexE2E.Run(root));
         Gate.Case("omp-ui", () => OmpChecks.RunUi(Path.Combine(root, "omp-ui")));
@@ -2157,6 +2155,11 @@ internal static class Program
         Gate.Case("agent-teams-ui", () => E2E.AgentTeamsE2E.Run(root));
         Gate.Case("disk-changes", () => DiskChangeChecks.Run(root));
         Gate.Case("chat-mentions", () => ChatMentionChecks.Run(root));
+        // New cases go after the last one, so no earlier case changes shard (cases go to shards by ordinal).
+        Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
+        // The host half runs on the pool: after the headless setup an await on this thread would wait on a dispatcher nobody pumps.
+        Gate.Case("git-events", () => Task.Run(() => GitEventChecks.RunAsync(root)).GetAwaiter().GetResult());
+        Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -322,3 +322,5 @@ agent-teams
 agent-teams-ui
 disk-changes
 chat-mentions
+git-events
+git-events-ui
