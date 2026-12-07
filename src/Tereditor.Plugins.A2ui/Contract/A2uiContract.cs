@@ -71,7 +71,7 @@ public static class A2uiContract
 
     public static readonly PluginContract Contract = PluginContract.Create<A2uiSettings>(Id, 1, [Get, Send, Edit, Media, Close], [Changed], A2uiJson.Default);
 
-    public static readonly PluginManifest Manifest = new(Id, "Agent UI", "layout", "0.1.0", PluginApi.Generation, 1)
+    public static readonly PluginManifest Manifest = new(Id, "Agent UI", "layout-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Documents,
         Description = "Shows forms, cards and other A2UI 1.0 surfaces an agent sends, beside its tab or in its chat.",
