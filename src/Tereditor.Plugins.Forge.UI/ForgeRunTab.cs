@@ -219,8 +219,8 @@ internal sealed class ForgeRunTab : Border
     {
         var margin = new Thickness(40, 0, 0, 8);
         Control Note(string text) { var note = Ui.Text(text, Ui.Muted, 13); note.Margin = margin; note.TextWrapping = TextWrapping.Wrap; note.TextTrimming = TextTrimming.None; return note; }
-        if (!logs.TryGetValue(job.Id, out var log)) return Note(job.State is "running" or "queued" ? NotReady(step) : "Loading the log…");
-        if (log.InProgress) return Note(NotReady(step));
+        if (!logs.TryGetValue(job.Id, out var log)) return Note(job.State is "running" or "queued" ? NotReady() : "Loading the log…");
+        if (log.InProgress) return Note(NotReady());
         if (log.Problem is not null) return Note(log.Problem);
         var found = log.Steps.FirstOrDefault(s => s.Number == StepNumber(step)) ?? (log.Steps.Count == 1 && log.Steps[0].Number == 0 ? log.Steps[0] : null);
         if (found is null || found.Lines.Count == 0) return Note(step.State is "skipped" ? "This step was skipped." : "This step wrote no log lines.");
@@ -233,11 +233,7 @@ internal sealed class ForgeRunTab : Border
         return view;
     }
 
-    private string NotReady(ForgeRow step)
-    {
-        var elapsed = step.State == "running" ? ForgeRuns.Elapsed(step.At, now()) : step.Right;
-        return "Not ready yet. The log is available when the job finishes." + (elapsed.Length > 0 ? " Step time so far: " + elapsed + "." : "");
-    }
+    private static string NotReady() => "Not ready yet. The log is available when the job finishes.";
 
     /// <summary>Opens or closes one step; the choice is kept by key across redraws and polls.</summary>
     internal void ToggleStep(string jobId, int number)

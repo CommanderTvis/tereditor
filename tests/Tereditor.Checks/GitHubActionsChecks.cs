@@ -273,7 +273,8 @@ internal static partial class GitHubActionsChecks
         running.ToggleStep("1", 2);
         running.SettleAsync().GetAwaiter().GetResult();
         Layout(second);
-        Require(Text(running).Contains("Not ready yet", StringComparison.Ordinal) && Text(running).Contains("Step time so far: 17s", StringComparison.Ordinal), "A step of a running job says its log is not ready, with the time so far");
+        Require(Text(running).Contains("Not ready yet", StringComparison.Ordinal) && Text(running).Contains("17s", StringComparison.Ordinal) && !Text(running).Contains("Step time so far", StringComparison.Ordinal),
+            "A running step shows its elapsed time in the row without repeating it in the log notice");
         second.Close();
         Console.WriteLine("PASS GitHub run page: jobs, steps, virtualized logs, expand state across refreshes, Collapse all, running job");
     }
