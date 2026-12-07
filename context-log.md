@@ -155,3 +155,7 @@ focused text field. Check: `--blueprint-ui` (find section, light and dark PNGs u
 ## 2026-12-03 — Claude Code: code mode remembered per session
 - Settings switch, launcher menu item, `TerminalAgentRecord.CodeMode` and `ChatRecord.CodeMode`; revive, continue, resume and chat resume set the variable to 1 or 0 from the session's own file or record, never the setting. Facts in the Claude Code SPEC.
 - Checks: see the commit report. Not run: a live code mode session, macOS, Windows.
+
+## 2026-12-07 — ACP detail: the version once
+
+A registry agent's detail page no longer repeats its version: the Version line is dropped where the source line names it (npm or PyPI spec), kept for a download with no versioned source, and an update reads "Installed X. Version Y is available." The Agent pane's Context tab follows the same rule. Checked: Release build, `--acp` (detail page renders light and dark, four fixtures), format. Not checked: full suite, macOS, the Pi and omp settings pages (their version lines sit beside managed-download notes, not a Source line).
