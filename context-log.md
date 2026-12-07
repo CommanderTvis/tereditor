@@ -51,3 +51,11 @@ A registry agent's detail page no longer repeats its version: the Version line i
 ## 2026-12-07 — Rail rows drag their path into shells, agents and chats
 - Workspace and project rows drag (mouse, past about 6 px; click unchanged) with `WorkspacePathFormat`; plain shells (new, also for Files pane entries), agent terminals (`FileDrop.InsertPath`) and chat composers (caret text, outlined) take the quoted host path, never Enter. `ITerminalBackend.Paste` brackets in Skia only.
 - Checks: `--path-drop` (new, rail drag, exact strings, invalid targets, light and dark renders), `--file-drop` updated. Not run: macOS, Windows, a live shell's bracketed paste, Android, browser drags.
+
+## 2026-12-03 — Claude Code agent teams: teammates as terminals
+- Settings › Claude Code › Agent teams (off, in the lead, as terminals) and a "With agent teams" launcher item. Teammates as
+  terminals answers Claude Code's `tmux -L claude-swarm-*` calls through a shim on the launch line's `PATH` and the plugin's
+  `tmux/<token>` route; `TMUX` stays unset (`--teammate-mode tmux`). Trace, commands and fragile points: Claude Code SPEC, Agent teams.
+- Teammates are a companion of the lead; companions with several items share one selector header (Plugins UI SPEC, W6).
+- Checks run on Linux: build, format, `--agent-teams` (replay, real tmux 3.4 oracle, shim end to end, drift against CLI
+  2.1.335, workbench companion and renders), `--claude-code`. Not run: macOS, Metal, Windows (in-process only), a real team in the app.
