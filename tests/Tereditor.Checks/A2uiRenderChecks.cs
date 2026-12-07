@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -35,6 +37,7 @@ internal static class A2uiRenderChecks
         Media();
         Links();
         Hostile();
+        Theme();
         Gallery();
         Console.WriteLine("PASS a2ui render");
     }
@@ -325,6 +328,29 @@ internal static class A2uiRenderChecks
         Require(Placeholders(view).Any(text => text == "Too many components to show"),
             $"A too-deep or too-large tree shows a limit placeholder, got {string.Join("; ", Placeholders(view).Take(3))}.");
         window.Close();
+    }
+
+    // Text and icons take the app's text token in a dark theme, not the window's own default text color.
+    private static void Theme()
+    {
+        var original = Ui.Theme;
+        try
+        {
+            Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve("dark"));
+            var session = new A2uiSession();
+            var errors = session.Process([Create("theme"), Components("theme",
+                Node("""{"id":"root","component":"Column","children":["title","glyph"]}"""),
+                Node("""{"id":"title","component":"Text","text":"Title","variant":"caption"}"""),
+                Node("""{"id":"glyph","component":"Icon","name":"home"}"""))]).Where(message => message["error"] is not null).ToArray();
+            Require(errors.Length == 0, $"The theme sample is valid, got {(errors.Length > 0 ? A2uiProtocol.Json(errors[0]) : "")}.");
+            var (window, view) = Show(session, "theme", new FakeHost());
+            var text = view.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => block.Classes.Contains("a2ui-text"));
+            var glyph = view.GetVisualDescendants().OfType<Control>().Single(control => control.GetType().Name == "A2uiGlyph");
+            Require(text.Foreground is ISolidColorBrush shown && shown.Color == Ui.TextBrush.Color, $"Text in a dark theme draws in the text token, got {text.Foreground}.");
+            Require(TextElement.GetForeground(glyph) is ISolidColorBrush drawn && drawn.Color == Ui.TextBrush.Color, "An icon in a dark theme draws in the text token.");
+            window.Close();
+        }
+        finally { Ui.Apply(original); }
     }
 
     // Light, dark and narrow PNGs of every example, for review; only when asked.
