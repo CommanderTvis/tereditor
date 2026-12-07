@@ -4,7 +4,7 @@ namespace Tereditor.Plugins.ClaudeCode;
 
 public static class ClaudeCodeManifest
 {
-    public static readonly PluginManifest Manifest = new(ClaudeCodeContract.Id, "Claude Code", "asset:claude.svg", "0.2.0", PluginApi.Generation, 4)
+    public static readonly PluginManifest Manifest = new(ClaudeCodeContract.Id, "Claude Code", "asset:claude.svg", "0.2.0", PluginApi.Generation, 5)
     {
         Category = PluginCategories.Agents,
         // Runs the claude CLI as a process on the host's operating system, which a browser tab does not have.

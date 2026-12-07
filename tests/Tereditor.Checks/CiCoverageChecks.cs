@@ -28,6 +28,7 @@ internal static partial class CiCoverageChecks
         ["--agent-marks"] = Cases("AgentTabMarksE2E", "RemoteAgentMarksE2E", "TerminalSessionIdE2E"),
         ["--agent-context"] = Cases("agent-context"),
         ["--agent-pane"] = Cases("agent-pane"),
+        ["--agent-teams"] = Cases("agent-teams"),
         ["--agent-session-ownership"] = Cases("agent-session-ownership"),
         ["--air-gateway"] = Cases("air-gateway", "air-gateway-ui"),
         ["--android"] = Cases("android-client"),

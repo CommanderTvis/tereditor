@@ -44,6 +44,8 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     private ContextUsageRunner? contextUsage;
     private FileSystemWatcher? claudeHomeWatch;
     private ClaudeUsagePoller? usagePoller;
+    private Teams.AgentTeams? teams;
+    private string? tmuxShimDirectory;
 
     internal IdeBridge.IdeBridge? Bridge => bridge;
 
@@ -310,6 +312,20 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             context.Log.Warn("could not start the IDE bridge: " + error.Message);
         }
 
+        teams = new Teams.AgentTeams(context);
+        context.Method(ClaudeCodeContract.TeammatesSnapshot, (p, _, _) => Done(teams.Snapshot(p.WorkspaceId)));
+        context.Method(ClaudeCodeContract.AgentTeamsGet, async (_, _, _) => await Task.Run(() => Teams.AgentTeamsLaunch.Probe(tmuxShimDirectory)));
+        // The shim tereditor puts first on PATH for a launch with teammates as terminals; written once per activation, off the caller.
+        tmuxShimDirectory = await Task.Run(() =>
+        {
+            if (OperatingSystem.IsWindows()) return null;
+            try { return Teams.TmuxShim.Install(Path.Combine(context.StateDirectory ?? Path.GetTempPath(), "tmux-shim")); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                context.Log.Warn("could not write the tmux shim for agent teams: " + error.Message);
+                return null;
+            }
+        });
         context.Route(Route);
 
         void WritePrompt()
@@ -354,6 +370,8 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             try { environment[ClaudeCodeContract.StatusUrlVariable] = $"{context.PublicBaseUrl()}/status/{context.TerminalToken(terminal)}"; }
             catch (InvalidOperationException) { }
             if (bridge?.Port is { } port) environment[IdeBridge.IdeBridge.SsePortVariable] = port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            // Only a path: a launch with teammates as terminals puts it first on PATH for that command, never the shell's own PATH.
+            if (tmuxShimDirectory is not null) environment[Teams.TmuxShim.DirectoryVariable] = tmuxShimDirectory;
             return environment;
         }
         context.TerminalEnvironment(LaunchEnvironment);
@@ -403,7 +421,13 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
                     PublishStatus(new ClaudeCodeStatusPush(prompt.Terminal.WorkspaceId, prompt.Terminal.TabKey,
                         new AgentStatusReport(prompt.AtPrompt ? "prompt_mark" : "command_mark"), next));
             }
-            else if (change is TerminalClosed or TerminalAgentChanged { Record: null })
+            if (change is TerminalClosed closed && teams is { } agentTeams)
+                _ = Task.Run(async () =>
+                {
+                    try { await agentTeams.ClosedAsync(closed.Terminal); }
+                    catch (Exception error) when (error is not OperationCanceledException) { context.Log.Warn("could not close a lead's teammates: " + error.Message); }
+                });
+            if (change is TerminalClosed or TerminalAgentChanged { Record: null })
             {
                 watch.Forget(change.Terminal.WorkspaceId, change.Terminal.TabKey);
                 ForgetTab(change.Terminal);
@@ -449,8 +473,10 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             // (and a value the user's own environment or settings already hold stays theirs).
             var resumeMode = $"{CodeModeEnvironment.Variable}={CodeModeEnvironment.Value(codeMode)} ";
             var freshMode = context.Settings<ClaudeCodeSettings>().CodeMode && !UserSetsCodeMode() ? $"{CodeModeEnvironment.Variable}={CodeModeEnvironment.Value(true)} " : "";
-            return new RevivePrefill(environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + resumeMode + offer)
-            { Program = true, Fresh = fresh is null ? null : environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + freshMode + fresh };
+            // A session started with agent teams keeps them: the switch and, for teammates as terminals, the shim on PATH.
+            var teamsPrefix = Teams.AgentTeamsLaunch.RevivePrefix(record.Command);
+            return new RevivePrefill(environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + resumeMode + teamsPrefix + offer)
+            { Program = true, Fresh = fresh is null ? null : environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + freshMode + teamsPrefix + fresh };
         });
     }
 
@@ -538,6 +564,9 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     // The hook plugin posts each Claude Code lifecycle event here, at the address stamped into the terminal.
     private ValueTask<PluginHttpResponse> Route(PluginHttpRequest request, CancellationToken cancellationToken)
     {
+        // Claude Code's tmux calls for its teammates, through the shim, with the lead terminal's token.
+        if (request.Subpath.StartsWith("tmux/", StringComparison.Ordinal) && teams is { } agentTeams)
+            return agentTeams.RouteAsync(request, request.Subpath["tmux/".Length..], cancellationToken);
         if (!request.Subpath.StartsWith("status/", StringComparison.Ordinal)) return ValueTask.FromResult(Text(404, "not found"));
         if (request.Method != "POST") return ValueTask.FromResult(Text(405, "method not allowed"));
         if (context.TerminalForToken(request.Subpath["status/".Length..]) is not { } owner) return ValueTask.FromResult(Text(404, "unknown terminal"));

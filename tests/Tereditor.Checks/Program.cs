@@ -1210,6 +1210,12 @@ internal static class Program
             Console.WriteLine("PASS Claude Code checks");
             return;
         }
+        if (args.SequenceEqual(["--agent-teams"]))
+        {
+            AgentTeamsChecks.Run(root).GetAwaiter().GetResult();
+            Console.WriteLine("PASS agent teams checks");
+            return;
+        }
         if (args.SequenceEqual(["--claude-chat-host"]))
         {
             ClaudeChatChecks.Run(root).GetAwaiter().GetResult();
@@ -1939,6 +1945,7 @@ internal static class Program
         Gate.Case("blueprint", () => BlueprintChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("claude-code", () => ClaudeCodeChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("claude-chat-host", () => ClaudeChatChecks.Run(root).GetAwaiter().GetResult());
+        Gate.Case("agent-teams", () => AgentTeamsChecks.Run(root).GetAwaiter().GetResult());
         Gate.Case("DiscordChecks-RunHostAsync", () => DiscordChecks.RunHostAsync(root).GetAwaiter().GetResult());
         Gate.Case("BranchGraphChecks-RunHostAsync", () => BranchGraphChecks.RunHostAsync(root).GetAwaiter().GetResult());
         Gate.Case("VisualizeChecks-Host", () => VisualizeChecks.Host(root).GetAwaiter().GetResult());

@@ -93,6 +93,7 @@ review-plugin
 blueprint
 claude-code
 claude-chat-host
+agent-teams
 DiscordChecks-RunHostAsync
 BranchGraphChecks-RunHostAsync
 VisualizeChecks-Host

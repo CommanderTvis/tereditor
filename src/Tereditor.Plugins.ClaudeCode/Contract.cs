@@ -426,6 +426,11 @@ public sealed record ClaudeCodeSettings
     public bool DebugMode { get; init; }
     /// <summary>How a tereditor launch is presented: the CLI's terminal UI, or the chat view driven over stream-json.</summary>
     public ClaudeCodeMode Mode { get; init; }
+    /// <summary>
+    /// Agent teams for sessions tereditor starts: off (the default; the feature is experimental), teammates inside the lead's
+    /// terminal, or each teammate in a terminal of its own. Set through the launch line and its environment, never in Claude's files.
+    /// </summary>
+    public ClaudeAgentTeams AgentTeams { get; init; }
     /// <summary>The chips under the input that Claude chats hide (the chat view's chip keys); null before the user chose, which hides the view's defaults.</summary>
     [JsonPropertyName("chatHiddenChips")]
     public IReadOnlyList<string>? ChatHiddenChips { get; init; }
@@ -515,6 +520,26 @@ public sealed record WriteFileParams(string WorkspaceId, string Path, string Con
 
 public sealed record StatusSnapshotParams(string WorkspaceId);
 
+/// <summary>One agent-team teammate that runs in a tereditor terminal: its tab key, the name Claude Code gave it and its colour (a tmux colour name).</summary>
+public sealed record Teammate(string TabKey, string Name, string Color)
+{
+    /// <summary>False while Claude Code holds the pane as a placeholder, before the teammate's command starts.</summary>
+    public bool Started { get; init; }
+}
+
+/// <summary>Every teammate a lead terminal started, in the order Claude Code made their panes; an empty list ends the lead's team.</summary>
+public sealed record TeammateList(string WorkspaceId, string LeadTabKey, IReadOnlyList<Teammate> Teammates);
+
+/// <summary>How tereditor starts Claude Code agent teams: off, teammates inside the lead's terminal, or each teammate in a terminal of its own.</summary>
+public enum ClaudeAgentTeams { Off, InLead, Terminals }
+
+/// <summary>Where agent teams are already on outside tereditor: the variable in the host's environment or Claude's settings files (null when off there).</summary>
+public sealed record AgentTeamsProbe(string? EnabledBy)
+{
+    /// <summary>Whether the host can open teammates as terminals (a POSIX host with its tmux shim written and curl on PATH).</summary>
+    public bool TeammateTerminals { get; init; }
+}
+
 public sealed record CommandPlan(IReadOnlyList<string> Command);
 
 public sealed record CommandsPlan(IReadOnlyList<IReadOnlyList<string>> Commands);
@@ -544,6 +569,9 @@ public static class ClaudeCodeContract
 
     /// <summary>Where the hook plugin posts its reports: this plugin's status route, with the terminal's token.</summary>
     public const string StatusUrlVariable = "TEREDITOR_AGENT_STATUS_URL";
+
+    /// <summary>The directory of tereditor's tmux shim for agent teams, in every terminal; only a launch with teammates as terminals puts it on PATH.</summary>
+    public const string TmuxShimDirectoryVariable = "TEREDITOR_CLAUDE_TMUX_DIR";
 
     public static readonly PluginMethod<WorkspaceParams, ClaudeConfigSnapshot> ConfigGet = new("configGet");
     public static readonly PluginMethod<AccountParams, ClaudeAccount> Account = new("account");
@@ -580,10 +608,16 @@ public static class ClaudeCodeContract
     public static readonly PluginMethod<IdeAtMention, IdeAtMentionResult> AtMention = new("atMention");
     public static readonly PluginMethod<IdeActionReply, Ack> ActionReply = new("actionReply");
     public static readonly PluginMethod<StatusSnapshotParams, IReadOnlyList<ClaudeCodeStatusPush>> StatusSnapshot = new("statusSnapshot");
+    /// <summary>The agent-team teammates of a workspace's lead terminals.</summary>
+    public static readonly PluginMethod<StatusSnapshotParams, IReadOnlyList<TeammateList>> TeammatesSnapshot = new("teammatesSnapshot");
+    /// <summary>Whether the user's own environment or Claude settings already turn agent teams on, so Settings can say so.</summary>
+    public static readonly PluginMethod<NoParams, AgentTeamsProbe> AgentTeamsGet = new("agentTeamsGet");
     /// <summary>The tab's context baseline from <c>claude /context</c>, measured in the background when missing or stale.</summary>
     public static readonly PluginMethod<ContextUsageParams, ClaudeContextUsage> ContextUsageGet = new("contextUsageGet");
 
     public static readonly PluginChannel<ClaudeCodeStatusPush> Status = PluginChannel<ClaudeCodeStatusPush>.State("status", StatusSnapshot, "workspaceId");
+    /// <summary>A lead terminal's teammates changed (one opened, got its name, started or closed).</summary>
+    public static readonly PluginChannel<TeammateList> Teammates = PluginChannel<TeammateList>.State("teammates", TeammatesSnapshot, "workspaceId");
     public static readonly PluginChannel<IdeActionRequest> IdeAction = PluginChannel<IdeActionRequest>.Event("ideAction");
     public static readonly PluginChannel<ContextUsageChanged> ContextUsage = PluginChannel<ContextUsageChanged>.Event("contextUsage");
     /// <summary>Every write the host makes to Claude's configuration; each open pane reads its snapshot again.</summary>
@@ -592,14 +626,17 @@ public static class ClaudeCodeContract
     /// <summary>A project's <c>.tereditor/instructions.toml</c> changed; open instruction views re-read their sections.</summary>
     public static readonly PluginChannel<InstructionSectionsChanged> InstructionsChanged = PluginChannel<InstructionSectionsChanged>.Event("instructionsChanged");
 
-    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 4,
+    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 5,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
             SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
-            AtMention, ActionReply, StatusSnapshot, ContextUsageGet],
-        [Status, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json);
+            AtMention, ActionReply, StatusSnapshot, ContextUsageGet, TeammatesSnapshot, AgentTeamsGet],
+        [Status, Teammates, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json);
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeEntryKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeEntryKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>), typeof(PluginJson.EnumConverter<ClaudeAgentTeams>)])]
+[JsonSerializable(typeof(TeammateList))]
+[JsonSerializable(typeof(IReadOnlyList<TeammateList>))]
+[JsonSerializable(typeof(AgentTeamsProbe))]
 [JsonSerializable(typeof(ClaudeCodeSettings))]
 [JsonSerializable(typeof(AccountParams))]
 [JsonSerializable(typeof(ClaudeAccount))]
