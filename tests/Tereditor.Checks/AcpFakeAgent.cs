@@ -85,6 +85,10 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     /// <summary>Advertises <c>mcpCapabilities.http</c> and <c>sessionCapabilities.systemPrompt</c>, as the pinned Claude and Codex adapters do.</summary>
     public bool McpHttp { get; init; }
     public bool SystemPrompt { get; init; }
+    /// <summary>The sessions <c>session/list</c> answers (id, title, updatedAt, cwd), two to a page; null leaves <c>sessionCapabilities.list</c> out, as an agent that cannot list does.</summary>
+    public IReadOnlyList<(string Id, string Title, string Updated, string Cwd)>? Listed { get; init; }
+    /// <summary>Advertises <c>sessionCapabilities.resume</c> and answers <c>session/resume</c> without replaying anything.</summary>
+    public bool CanResume { get; init; }
     public AcpOffer Offer { get; }
     /// <summary>The params of the last request of each method.</summary>
     public Dictionary<string, JsonNode?> Last { get; } = [];
@@ -223,6 +227,15 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     private Task Update(string session, JsonObject update) =>
         connection.NotifyAsync("session/update", new JsonObject { ["sessionId"] = session, ["update"] = update });
 
+    private JsonObject Capabilities()
+    {
+        var capabilities = new JsonObject();
+        if (SystemPrompt) capabilities["systemPrompt"] = new JsonObject();
+        if (Listed is not null) capabilities["list"] = new JsonObject();
+        if (CanResume) capabilities["resume"] = new JsonObject();
+        return capabilities;
+    }
+
     private static JsonObject Text(string text) => new() { ["type"] = "text", ["text"] = text };
 
     private async Task<JsonNode?> HandleAsync(string method, JsonNode? parameters, CancellationToken ct)
@@ -247,7 +260,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                 return new JsonObject
                 {
                     ["protocolVersion"] = ProtocolVersion,
-                    ["agentCapabilities"] = new JsonObject { ["loadSession"] = LoadSession, ["promptCapabilities"] = new JsonObject { ["image"] = Image, ["embeddedContext"] = EmbeddedContext }, ["mcpCapabilities"] = new JsonObject { ["http"] = McpHttp, ["sse"] = false }, ["sessionCapabilities"] = SystemPrompt ? new JsonObject { ["systemPrompt"] = new JsonObject() } : new JsonObject(), ["auth"] = AuthStatus ? new JsonObject { ["status"] = new JsonObject() } : null },
+                    ["agentCapabilities"] = new JsonObject { ["loadSession"] = LoadSession, ["promptCapabilities"] = new JsonObject { ["image"] = Image, ["embeddedContext"] = EmbeddedContext }, ["mcpCapabilities"] = new JsonObject { ["http"] = McpHttp, ["sse"] = false }, ["sessionCapabilities"] = Capabilities(), ["auth"] = AuthStatus ? new JsonObject { ["status"] = new JsonObject() } : null },
                     ["authMethods"] = TerminalType
                         ? new JsonArray(
                             new JsonObject { ["id"] = "term", ["name"] = "Sign in in a terminal", ["type"] = "terminal", ["args"] = new JsonArray("login", "--web"), ["env"] = new JsonObject { ["FAKE_LOGIN_MODE"] = "it's web" } },
@@ -277,6 +290,18 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
             case "session/new":
                 lock (Last) Last[method] = parameters;
                 return NewSession("sess-" + Interlocked.Increment(ref sessions));
+            case "session/list" when Listed is not null:
+                {
+                    lock (Last) Last[method] = parameters;
+                    var start = int.TryParse(parameters?["cursor"]?.GetValue<string>(), out var from) ? from : 0;
+                    var page = Listed.Skip(start).Take(2).Select(item => new JsonObject { ["sessionId"] = item.Id, ["cwd"] = item.Cwd, ["title"] = item.Title, ["updatedAt"] = item.Updated });
+                    var result = new JsonObject { ["sessions"] = new JsonArray(page.ToArray<JsonNode?>()) };
+                    if (start + 2 < Listed.Count) result["nextCursor"] = (start + 2).ToString();
+                    return result;
+                }
+            case "session/resume" when CanResume:
+                lock (Last) Last[method] = parameters;
+                return new JsonObject();
             case "session/load":
                 {
                     lock (Last) Last[method] = parameters;

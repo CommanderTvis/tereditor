@@ -22,14 +22,16 @@ The agent is untrusted code. It is never sandboxed by tereditor; the rules below
   concurrently so a waiting permission prompt never blocks reading; a request pending when the agent's output ends fails with
   `AcpClosedException`.
 - `initialize` sends `protocolVersion: 1`, the client capabilities (`fs.readTextFile`, `fs.writeTextFile`, `terminal`) and `clientInfo`. An
-  agent answering another version is refused by name (`AcpVersionException`). Agent capabilities read: `loadSession`, prompt capabilities
+  agent answering another version is refused by name (`AcpVersionException`). Agent capabilities read: `loadSession`, `sessionCapabilities.list` and `sessionCapabilities.resume`, prompt capabilities
   (`image`, `audio`, `embeddedContext`), `mcpCapabilities.http`, `sessionCapabilities.systemPrompt`, `authMethods`, `agentInfo`.
 - Messages to the agent are built as JSON nodes; the registry and icon cache records use the plugin's own
   source-generated metadata, never reflection, with the bytes the reflection serializer wrote.
 - Tereditor's tools and instructions (`AcpSessionSetup`): every session start, `session/new` and `session/load` alike, passes `mcpServers` and `systemPrompt` from what the agent advertised, never from its name. The host builds the setup off the UI thread when the session starts. Tools: when `mcpCapabilities.http` is true, one entry `{type: "http", name: "tereditor", url, headers: []}` whose url is the host's MCP address keyed to the chat (the same `/mcp/<token>` a Claude Code chat gets, token from `TerminalToken` for the chat's tab); otherwise, since every agent must take stdio, the stdio form `{name: "tereditor", command, args, env: [{name: "TEREDITOR_ACP_MCP_URL", value: url}]}` that runs the bridge (below); `mcpServers` is `[]` only when the host has no MCP address or cannot tell its own executable. Instructions: when `sessionCapabilities.systemPrompt` is a present object, `systemPrompt: {mode: "append", content: [{type: "text", text}]}` with the text the Claude Code and Codex plugins also compose (a header, the enabled plugins' tool guidance, the host's and plugins' sections, less those the project turns off), asked for agent id `acp`. `systemPrompt` is an unstable ACP field (adapters since claude-agent-acp 0.108 and codex-acp 2.7 take it; both pinned registry versions do), like `session/set_model` and `auth/status`. No first-prompt preamble and no `_meta` path stand in for an agent without it: that would fake a system prompt in the transcript. After `initialize` the host records what the agent can take in `AcpAgentEntry.TereditorSupport` (`both`, `tools`, `instructions`, `none`; blank before the first chat), kept across edits and reinstalls like `KnownModes`, and the agent's pane shows one line from it (`AcpEntryText.SupportLine`). The agent's Capabilities tab (`AcpCapabilitiesView`) shows that line, then the tools: the `tools` method (`AcpToolListing`) sends one `tools/list` to the probe address (`/mcp/<token>` keyed to the workspace and the chat id `acp-capabilities`, never a real chat), the same server and table a session gets, and groups the reply by each tool's `_meta["tereditor/source"]` (the host's Workspaces and Code intelligence groups, then each enabled plugin by its label; a tool with none is under Other). The shared `AgentToolsSection` (Agent.UI) draws the groups with each tool's name and the first sentence of its description (at most 110 characters). Support `instructions` or `none` shows one plain note and makes no request; blank support (before the first chat) lists the tools with a note that support is known after the first chat; a list that cannot be read is one error sentence. Check: `--acp` (`AcpCapabilitiesChecks`; `TEREDITOR_CHECKS_KEEP=1` renders the tab narrow and wide, light and dark, with and without MCP, under `artifacts/acp-capabilities`).
 - The stdio bridge (`AcpMcpBridge`): a hidden mode of the tereditor executable, `tereditor --acp-mcp-bridge` (the same kind of entry as `--terminal-relay`; under `dotnet` the host passes the entry assembly first). The host's MCP route is one POST per JSON-RPC message with JSON in and out, GET answers 405 and there is no SSE, so the bridge is a relay: each stdin line is posted to the URL in `TEREDITOR_ACP_MCP_URL` (the token never appears in arguments), the reply becomes one stdout line, and a notification (202 or an empty reply) writes nothing. Requests run at the same time. A failed post or an error status with no JSON body answers a request with a JSON-RPC error for its id so the agent never waits; stdin closing ends the bridge once running requests finish. Remote hosts: the address is the host's loopback address, and the agent and its bridge are started by the plugin's host process on that same machine, so the loopback address is reachable there; this holds for any host that is the tereditor desktop executable. A host binary without the mode (the headless host, where ACP is off) is not covered, and an agent a client starts on its own machine is not either.
 - Session: `session/new` (modes, models and config options of the answer fill the header), `session/load` when the agent advertises
-  `loadSession` and the chat has a stored session id (the replayed updates rebuild the transcript; otherwise a new session starts),
+  `loadSession` and the chat has a stored session id (the replayed updates rebuild the transcript), `session/resume` when it advertises only
+  `sessionCapabilities.resume` (no replay; the chat says the earlier messages are not shown), otherwise a new session starts. A start that
+  is refused for a sign-in keeps the session it was to open (`target`), so the retry opens it and never a new one,
   `session/prompt` for a turn, `session/cancel`, `session/set_mode`, `session/set_model`, `session/set_config_option`. Messages sent while the
   agent is starting or taking another turn are held in order and shown in the queue strip. They run when the agent is ready. The user can edit
   or remove them, or send one now, which interrupts the current turn and puts the chosen message first. A message stays visible if startup fails.
@@ -196,15 +198,62 @@ Each enabled ACP agent is its own chip in the Agent pane, with its own name and 
 - The keychain and any credential file of an agent other than Copilot: not looked up, because the facts are not verified.
 - The `preview` channel, the registry's `extensions` and per-agent `website` links are not used.
 - A plan record (plans are text), audio prompts from the composer, images in
-  agent output, `session/list` and `session/fork`, steering or queuing a message while a turn
+  agent output, `session/fork` and `session/close`, steering or queuing a message while a turn
   runs (the send is refused until the turn ends), and a headless UI check of the chat view with streamed ACP output (the chips and the
   approval card are covered by `--claude-chat-ui`; the ACP folding is covered by `--acp`). A thought level is an option chip, not the model menu's effort.
 - Unstable ACP methods and extensions other than the ones named above (`session/set_model`, `auth/status`, `systemPrompt`).
+
+## Earlier conversations
+
+Resume works for every agent that can open a stored session, the same way Claude Code and Pi chats do: the launcher's right-click menu and the
+chat's "Past conversations" list (the shared "+" menu row and the "Resume conversation" command) show the workspace's sessions, newest first,
+with title and time; a chosen session opens in a new chat tab of its agent and its history is replayed. A session another chat runs focuses that tab.
+
+- What the agent declares decides everything (`AcpAgentInfo.ResumeSupport`, kept on `AcpAgentEntry.Resume` after every `initialize`, preserved across
+  reinstalls): `list` (it can open a session and `sessionCapabilities.list` is present), `own` (it can open one, through `loadSession` or
+  `sessionCapabilities.resume`, but cannot list) and `none`. Blank means the agent has not started yet.
+- `none` shows nothing: the chat header carries `NoResume`, so the shared view leaves out the "Past conversations" row and the "Resume conversation" command, and the
+  launcher offers no item. A blank entry shows nothing in the launcher until the agent has started once (capabilities are only known from `initialize`); a chat's own list
+  is always there because the chat is connected.
+- Listing (`ChatContract.Sessions`, optional `ChatId` or `AgentId` in `ChatSessionsParams`; the agent is the one the chat chose, or the one named): for `list` the host starts
+  the agent apart from any chat (like a sign-in, no session, no client methods), sends `initialize`, then `session/list` with `cwd` set to the workspace folder, follows
+  `nextCursor` for at most ten pages, and ends it, all within 20 seconds. It also drops sessions whose `cwd` is another folder. A failure is logged and the list falls back to the
+  sessions tereditor knows. For `own` the list is those sessions: `AcpSessionNote` (workspace, agent, session id, title and time; the title is the first line of the first message, the time is the last message sent; 100 per agent and workspace, newest kept) in the plugin's state key `history`, written when a message is sent.
+  A row carries the agent (`ChatSessionInfo.AgentId`) and, when a chat of the workspace runs the session now, that chat.
+- Opening: the chat opens with `ResumeSessionId` and `AgentId` (`ChatOpenParams`); the host gives a chat that has no agent yet that one and stores the session id in the
+  chat's record before the start, so a start that fails keeps its target. The launcher chooses the agent (`chooseAgent`) first. The stored session id is opened again after a restart
+  (`session/load` on the new process), which is also how a closed tab comes back.
+- Registry agents, as read from `initialize` of the pinned versions (2026-12-07; no agent was signed in, so `session/load` against a real stored session was not run):
+
+| Agent (version) | `loadSession` | `sessionCapabilities` | Resume offered |
+| --- | --- | --- | --- |
+| github-copilot-cli 1.0.121 | yes | close, list | list |
+| claude-acp 0.115.0 | yes | additionalDirectories, close, delete, fork, list, options, resume, status, systemPrompt, title | list |
+| codex-acp 2.13.0 | yes | additionalDirectories, close, delete, fork, list, options, resume, systemPrompt, title | list |
+| pi-acp 0.0.35 | yes | delete, list | list |
+| auggie 0.37.0 | yes | list | list |
+| qwen-code 0.29.5 | yes | list, resume | list |
+| kimi-code 2.9.0 | yes | additionalDirectories, close, delete, fork, list, resume | list |
+| qoder 1.1.106 | yes | additionalDirectories, close, delete, fork, list, resume | list |
+| bob 2.1.0 | yes | close, delete, list, resume | list |
+| dimcode 0.5.38 | yes | close, fork, list, resume | list |
+| dirac 0.6.4 | yes | close, delete, fork, list, resume | list |
+| nova 1.1.70 | yes | agents, close, delete, fork, list, resume, search, tools | list |
+| minimax-code 0.8.4 | yes | close, fork, list, resume | list |
+| kilo 7.8.32 | yes | close, fork, list, resume | list |
+| glm-acp-agent 1.19.0 | yes | close, fork, list, resume | list |
+| gemini 0.72.0 | yes | none | own |
+| codebuddy-code 2.189.0 | yes | none | own |
+| deepagents 0.1.7 | yes | modes, commands (not session methods) | own |
+| agoragentic-acp 1.3.0 | no | none | none |
+| cline, grok-build, factory-droid | not known | no answer to `initialize` within 25 seconds | not known |
+- Not probed: agents shipped only as binaries or through uvx (amp, antigravity, autohand, cortex-code, corust, crow-cli, cursor, devin, fast-agent, goose, harn, junie, kimchi, kimi, kiro, minion-code, mistral-vibe, muse-code, opencode, poolside, stakpak, vtcode) and sigit; their support is read from `initialize` at their first start. Rows are from the registry's pinned versions started with `initialize` only, in a clean home. Not run: `session/load` replay against a real Copilot session (needs a sign-in).
+- GitHub Copilot CLI 1.0.121 (npm `@github/copilot`): `initialize` answers `loadSession: true` and `sessionCapabilities: {close, list}`; `session/list` answers `{sessions: []}` without a sign-in; `session/new` and `session/load` answer `-32000 Authentication required`; `session/resume` is method-not-found. Its sessions live under `~/.copilot` (a `session-state` name is in its binary; this was read, not observed, because no session could be created). tereditor already stored the session id and called `session/load`; what was missing was the list and the controls.
 
 ## Checks
 
 `--acp`: the manifest and Early support label; framing, version negotiation, session new, prompt streaming, cancel, load and crash against the
 in-process fake agent (`tests/Tereditor.Checks/AcpFakeAgent.cs`); the folded transcript; permission answers by option id and cancellation; the pickers for an agent that offers only config options, only modes or only models and the request each one sets; fs and terminal
 methods and their confinement (including a symbolic link and `..`); registry parsing against the fixture, the cache, offline fallback and
-seed; registry icons (url rules, unsafe SVGs, size cap, cache and offline, the generic glyph); the row model and search; the install confirmation facts; the agent list model, detail model and tags, the add popup's validation, checksum and trust checks, the launcher's default, removed default, turned-off agents and menu; install confirmation, version mismatch, checksum failure and unpacking; the settings page's text forms; the safety warning appearing once, the search pinned in the rail while the list scrolls, relative registry times; the Sign in with buttons, `authenticate` carrying only the chosen method id and never a terminal method, and a refusal in Junie's words. Checks never launch a real agent
+seed; registry icons (url rules, unsafe SVGs, size cap, cache and offline, the generic glyph); the row model and search; the install confirmation facts; the agent list model, detail model and tags, the add popup's validation, checksum and trust checks, the launcher's default, removed default, turned-off agents and menu; install confirmation, version mismatch, checksum failure and unpacking; the settings page's text forms; the safety warning appearing once, the search pinned in the rail while the list scrolls, relative registry times; the Sign in with buttons, `authenticate` carrying only the chosen method id and never a terminal method, and a refusal in Junie's words. `--acp` also runs `AcpResumeChecks`: an agent that lists (paged, another folder dropped) and loads, with the replay and the chat that runs a session named in the next list; one that loads but cannot list (its own sessions, titled by the first message, and no `session/list` sent); one that opens none (nothing offered, `NoResume`, the agent not started again to ask); one that only resumes (`session/resume`, no replay, the notice); a restart over the same state that loads the stored session; the launcher's rules and labels. Checks never launch a real agent
 or download from the registry.

@@ -47,6 +47,8 @@ public sealed record AcpAgentEntry(string Id, string Name, string Command)
     public IReadOnlyList<AcpKnownMode> KnownModes { get; set; } = [];
     /// <summary>What tereditor can give the agent, from its last start: "both", "tools" (MCP only), "instructions" (system prompt only) or "none"; blank before its first chat. The host fills it.</summary>
     public string TereditorSupport { get; set; } = "";
+    /// <summary>What the agent can do for earlier conversations, from its last start: "list" (it lists its sessions and opens one), "own" (it opens one but cannot list) or "none"; blank before its first start, when no resume control is shown. The host fills it.</summary>
+    public string Resume { get; set; } = "";
 
     /// <summary>The program that starts: the override when there is one.</summary>
     public string LaunchCommand() => CommandOverride.Length > 0 ? CommandOverride : Command;

@@ -11,9 +11,27 @@ internal sealed record AcpAgentInfo(int ProtocolVersion, bool LoadSession, bool 
     /// <summary>Whether the agent connects to MCP servers over HTTP (<c>mcpCapabilities.http</c>); tereditor's server is HTTP only.</summary>
     public bool McpHttp => (((Raw["agentCapabilities"] as JsonObject)?["mcpCapabilities"] as JsonObject)?["http"] as JsonValue)?.TryGetValue<bool>(out var on) == true && on;
 
+    /// <summary>Whether the agent can open a stored session without replaying it (<c>sessionCapabilities.resume</c>).</summary>
+    public bool CanResume => ((Raw["agentCapabilities"] as JsonObject)?["sessionCapabilities"] as JsonObject)?.ContainsKey("resume") == true;
+
+    /// <summary>
+    /// What the agent offers for earlier conversations: "none" (neither <c>loadSession</c> nor <c>resume</c>: it cannot open one), "list" (it can open one and
+    /// <c>session/list</c> names them) or "own" (it can open one but cannot list, so only sessions tereditor started are known). Kept on the agent's entry.
+    /// </summary>
+    public string ResumeSupport => !LoadSession && !CanResume ? AcpResume.None : CanListSessions ? AcpResume.List : AcpResume.Own;
+
     /// <summary>Whether the agent takes a client system prompt (<c>sessionCapabilities.systemPrompt</c>, an unstable field; a bare object means append mode).</summary>
     public bool SystemPromptAppend => ((Raw["agentCapabilities"] as JsonObject)?["sessionCapabilities"] as JsonObject)?["systemPrompt"] is JsonObject;
 }
+
+/// <summary>The values of <see cref="AcpAgentEntry.Resume"/>.</summary>
+internal static class AcpResume
+{
+    public const string None = "none", Own = "own", List = "list";
+}
+
+/// <summary>One entry of a <c>session/list</c> answer; a field the agent left out is empty.</summary>
+internal sealed record AcpListedSession(string SessionId, string Cwd, string Title, string UpdatedAt);
 
 /// <summary>
 /// A sign-in the agent offers. A terminal login is a method of <c>type</c> "terminal" (the client runs the agent program with <see cref="Args"/> and <see cref="Env"/>)
@@ -132,6 +150,22 @@ internal sealed class AcpClient : IAsyncDisposable
     /// <summary>Resumes a stored session; the agent replays the conversation as updates before this returns.</summary>
     public async Task<JsonObject> LoadSessionAsync(string sessionId, string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null) =>
         await connection.RequestAsync("session/load", SessionParams(new JsonObject { ["sessionId"] = sessionId, ["cwd"] = cwd }, mcpServers, systemPrompt), cancellationToken) as JsonObject ?? new JsonObject();
+
+    /// <summary>Opens a stored session without a replay (an agent that declares <c>sessionCapabilities.resume</c>); the result may carry modes, models and config options.</summary>
+    public async Task<JsonObject> ResumeSessionAsync(string sessionId, string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null) =>
+        await connection.RequestAsync("session/resume", SessionParams(new JsonObject { ["sessionId"] = sessionId, ["cwd"] = cwd }, mcpServers, systemPrompt), cancellationToken) as JsonObject ?? new JsonObject();
+
+    /// <summary>One page of <c>session/list</c> for a folder: the sessions and the cursor of the next page (null at the end).</summary>
+    public async Task<(IReadOnlyList<AcpListedSession> Sessions, string? Next)> ListSessionsAsync(string cwd, string? cursor, CancellationToken cancellationToken)
+    {
+        var parameters = new JsonObject { ["cwd"] = cwd };
+        if (cursor is not null) parameters["cursor"] = cursor;
+        var result = await connection.RequestAsync("session/list", parameters, cancellationToken) as JsonObject ?? new JsonObject();
+        var found = (result["sessions"] as JsonArray ?? []).OfType<JsonObject>()
+            .Select(item => new AcpListedSession(AcpFolder.Str(item, "sessionId"), AcpFolder.Str(item, "cwd"), AcpFolder.Str(item, "title"), AcpFolder.Str(item, "updatedAt")))
+            .Where(item => item.SessionId.Length > 0).ToArray();
+        return (found, AcpFolder.Str(result, "nextCursor") is { Length: > 0 } next ? next : null);
+    }
 
     // The MCP servers are always present (the field is required); the system prompt only when the agent takes one.
     private static JsonObject SessionParams(JsonObject parameters, JsonArray? mcpServers, JsonObject? systemPrompt)

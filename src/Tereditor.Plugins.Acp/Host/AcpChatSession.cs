@@ -27,6 +27,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private AcpClient? client;
     private AcpAgentInfo? agent;
     private string? sessionId;
+    // The stored session this chat is to open, kept while the start is refused (a sign-in) so the retry opens it and not a new one.
+    private string? target;
     private int requests;
     private bool flushing;
 
@@ -177,6 +179,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         {
             mine = run;
             if (started is not null) onStarted = started;
+            if (resume is { Length: > 0 }) target = resume;
         }
         if (mine is null) return Task.CompletedTask;
         return life.Start(mine, async () =>
@@ -209,39 +212,15 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             answered?.Invoke(new AcpAnswer(info.AuthMethods, await AccountsAsync(connected, info, mine.Token)));
             var setup = link?.Setup() ?? new AcpSessionSetup(null, null);
             link?.Seen(setup.Support(info));
-            JsonObject session;
-            if (resume is { Length: > 0 } && info.LoadSession)
-            {
-                lock (gate)
-                {
-                    if (Stale(mine)) return;
-                    folder.Clear();
-                    waitingShown = false;
-                    FlushNow();
-                }
-                session = await connected.LoadSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
-                lock (gate)
-                {
-                    if (Stale(mine)) return;
-                    sessionId = resume;
-                }
-            }
-            else
-            {
-                session = await connected.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
-                lock (gate)
-                {
-                    if (Stale(mine)) return;
-                    sessionId = AcpFolder.Str(session, "sessionId");
-                }
-            }
+            link?.Resumable?.Invoke(info.ResumeSupport);
+            if (await OpenSessionAsync(connected, info, setup, resume, mine) is not { } session) return;
             lock (gate)
             {
                 if (Stale(mine)) return;
                 folder.ApplyModes(session["modes"] as JsonObject);
                 folder.ApplyModels(session["models"] as JsonObject);
                 folder.ApplyConfig(session["configOptions"] as JsonArray);
-                folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name });
+                folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name, NoResume = info.ResumeSupport == AcpResume.None });
                 if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
                 // An agent that checks the sign-in at the prompt (Junie) opens a session anyway; only a prompt that works ends the wait for it.
                 if (waiting is null) (waitingSignIn, resuming) = (false, null);
@@ -271,6 +250,45 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 FlushNow();
             }
         }
+    }
+
+    /// <summary>
+    /// Opens the chat's session on a connected agent: the stored one when there is an id and the agent can open it (<c>session/load</c>, which replays
+    /// the conversation, else <c>session/resume</c>, which does not and says so in the chat), otherwise a new one. Null when this start is over.
+    /// </summary>
+    private async Task<JsonObject?> OpenSessionAsync(AcpClient connected, AcpAgentInfo info, AcpSessionSetup setup, string? resume, ChatRun mine)
+    {
+        if (resume is not { Length: > 0 } || !info.LoadSession && !info.CanResume)
+        {
+            var created = await connected.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
+            lock (gate)
+            {
+                if (Stale(mine)) return null;
+                sessionId = target = AcpFolder.Str(created, "sessionId");
+            }
+            return created;
+        }
+        var replay = info.LoadSession;
+        lock (gate)
+        {
+            if (Stale(mine)) return null;
+            if (replay)
+            {
+                folder.Clear();
+                waitingShown = false;
+                FlushNow();
+            }
+        }
+        var session = replay
+            ? await connected.LoadSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info))
+            : await connected.ResumeSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
+        lock (gate)
+        {
+            if (Stale(mine)) return null;
+            sessionId = target = resume;
+            if (!replay && folder.Items.Count == 0) folder.Notice(ChatNoticeLevel.Info, "This agent continues the conversation but does not show the earlier messages.");
+        }
+        return session;
     }
 
     /// <summary>The accounts the agent reports through auth/status, only when it says it answers that. A failure or an odd reply shows none.</summary>
@@ -801,15 +819,16 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             {
                 var info = agent!;
                 var setup = link?.Setup() ?? new AcpSessionSetup(null, null);
-                var session = await active.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
+                string? stored;
+                lock (gate) stored = target;
+                if (await OpenSessionAsync(active, info, setup, stored, mine) is not { } session) return false;
                 lock (gate)
                 {
                     if (Stale(mine)) return false;
-                    sessionId = AcpFolder.Str(session, "sessionId");
                     folder.ApplyModes(session["modes"] as JsonObject);
                     folder.ApplyModels(session["models"] as JsonObject);
                     folder.ApplyConfig(session["configOptions"] as JsonArray);
-                    folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name });
+                    folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name, NoResume = info.ResumeSupport == AcpResume.None });
                     folder.SetStatus(ChatStatus.Idle);
                     if (waiting is null) (waitingSignIn, resuming) = (false, null);
                     FlushNow();
@@ -842,7 +861,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         string? resume;
         lock (gate)
         {
-            resume = sessionId;
+            resume = sessionId ?? target;
             quietRefusal = quiet;
         }
         Begin();

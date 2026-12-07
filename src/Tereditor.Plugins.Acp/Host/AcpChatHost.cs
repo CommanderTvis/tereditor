@@ -16,7 +16,7 @@ internal sealed record AcpChatRecord(string WorkspaceId, string ChatId)
 }
 
 /// <summary>The registry of ACP chats and the handler of every <see cref="ChatContract"/> method.</summary>
-internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry, string, Task<IAcpTransport>>? connect = null)
+internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry, string, Task<IAcpTransport>>? connect = null)
 {
     private const string RecordsState = "chats";
     private const string AgentsState = "agents";
@@ -90,7 +90,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         var entry = await new AcpInstaller(Path.Combine(DataDirectory, "agents"), Download).InstallAsync(root, request, AcpRegistry.Platform(), cancellationToken);
         // An update or reinstall keeps what the user set on the agent.
         if (ListAgents().Agents.FirstOrDefault(existing => existing.Id == entry.Id) is { } before)
-            entry = entry with { Enabled = before.Enabled, CommandOverride = before.CommandOverride, UseDefaultArgs = before.UseDefaultArgs, ArgsOverride = before.ArgsOverride, Cwd = before.Cwd, DefaultMode = before.DefaultMode, KnownModes = before.KnownModes, TereditorSupport = before.TereditorSupport, Env = new Dictionary<string, string>(entry.Env).Concat(before.Env).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value) };
+            entry = entry with { Enabled = before.Enabled, CommandOverride = before.CommandOverride, UseDefaultArgs = before.UseDefaultArgs, ArgsOverride = before.ArgsOverride, Cwd = before.Cwd, DefaultMode = before.DefaultMode, KnownModes = before.KnownModes, TereditorSupport = before.TereditorSupport, Resume = before.Resume, Env = new Dictionary<string, string>(entry.Env).Concat(before.Env).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value) };
         failures.TryRemove(entry.Id, out _);
         return AddAgent(entry);
     }
@@ -173,7 +173,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         {
             var all = context.ReadState<List<AcpAgentEntry>>(AgentsState, []);
             // The modes are the host's own record, so an edit made from an older copy of the entry cannot wipe them.
-            if (all.FirstOrDefault(existing => existing.Id == entry.Id) is { } before) (entry.KnownModes, entry.TereditorSupport) = (before.KnownModes, before.TereditorSupport);
+            if (all.FirstOrDefault(existing => existing.Id == entry.Id) is { } before) (entry.KnownModes, entry.TereditorSupport, entry.Resume) = (before.KnownModes, before.TereditorSupport, before.Resume);
             all.RemoveAll(existing => existing.Id == entry.Id);
             all.Add(entry);
             context.WriteState(AgentsState, all);
@@ -348,7 +348,9 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         context.Method(ChatContract.Snapshot, async (p, _, _) => sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session) ? await session.SnapshotAsync() : []);
         context.Method(ChatContract.Send, async (p, _, _) =>
         {
-            await Session(p.WorkspaceId, p.ChatId).SendAsync(p.Text, p.Attachments);
+            var chat = Session(p.WorkspaceId, p.ChatId);
+            await chat.SendAsync(p.Text, p.Attachments);
+            NoteUse(p.WorkspaceId, chat.AgentId, chat.SessionId, p.Text);
             return new Ack();
         });
         context.Method(ChatContract.Interrupt, async (p, _, _) =>
@@ -394,7 +396,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         context.Method(ChatContract.Fork, (_, _, _) => throw Unsupported("ACP cannot fork yet."));
         context.Method(ChatContract.StopTask, (_, _, _) => throw Unsupported("ACP has no background tasks."));
         context.Method(ChatContract.ItemDetail, (p, _, _) => ValueTask.FromResult(new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId) ?? "")));
-        context.Method(ChatContract.Sessions, (_, _, _) => ValueTask.FromResult(new ChatSessionList([])));
+        context.Method(ChatContract.Sessions, async (p, _, ct) => await SessionsAsync(p, ct));
         context.Method(ChatContract.Files, async (p, _, ct) => await FindFilesAsync(p, ct));
         context.Method(ChatContract.CompletePath, async (p, _, ct) => await CompletePathAsync(p, ct));
     }
@@ -431,9 +433,14 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
     {
         if (sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var existing) && existing.Active) return existing.Header;
         var cwd = (await context.WorkspaceAsync(p.WorkspaceId, CancellationToken.None))?.Path ?? p.WorkspaceId;
+        if (p.AgentId is { Length: > 0 } chosen && (await Task.Run(() => LoadRecord(p.WorkspaceId, p.ChatId)))?.AgentId is not { Length: > 0 })
+            SaveRecord(p.WorkspaceId, p.ChatId, current => current with { AgentId = chosen });
         var record = await Task.Run(() => LoadRecord(p.WorkspaceId, p.ChatId));
         var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == record?.AgentId) ?? throw new InvalidOperationException("Choose an ACP agent for this chat first.");
         buffers.Client(p.WorkspaceId, call);
+        // A chat opened to resume a session of a given agent (the picker's) is that agent's from now on, and keeps the session it was asked
+        // for even when the start fails (a sign-in), so the next start opens it and not a new one.
+        if (p.ResumeSessionId is { Length: > 0 } resumed) SaveRecord(p.WorkspaceId, p.ChatId, current => current with { SessionId = resumed });
         // A chat still connecting to the same agent is left to it: a second connection would only replace the first. So is one that is
         // signing in or starting again after a sign-in: replacing it would end the sign-in and lose the prompt waiting for it.
         if (existing is { IsOpen: true } && existing.AgentId == entry.Id || existing is { Resuming: true }) return existing.Header;
@@ -444,7 +451,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
             id => created?.SessionId is { } own && own != id ? null : [cwd]);
         var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, cancellationToken => connect is null ? LaunchAsync(entry, cwd, cancellationToken) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
-            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId), support => RememberSupport(entry.Id, support)))
+            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume)))
         { AgentId = entry.Id };
         sessions[(p.WorkspaceId, p.ChatId)] = session;
         if (existing is not null) await existing.DisposeAsync();
@@ -453,7 +460,11 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         {
             if (session.Header.Status == ChatStatus.Failed) failures[entry.Id] = session.Header.Error ?? "the agent did not start";
             else failures.TryRemove(entry.Id, out _);
-            if (session.SessionId is { } id) SaveRecord(p.WorkspaceId, p.ChatId, current => current with { SessionId = id });
+            if (session.SessionId is { } id)
+            {
+                SaveRecord(p.WorkspaceId, p.ChatId, current => current with { SessionId = id });
+                NoteUse(p.WorkspaceId, entry.Id, id, null);
+            }
         });
         return header;
     }
@@ -476,5 +487,6 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
 }
 
 [JsonSerializable(typeof(Dictionary<string, AcpChatRecord>))]
+[JsonSerializable(typeof(Dictionary<string, AcpSessionNote>))]
 [JsonSerializable(typeof(List<AcpAgentEntry>))]
 internal sealed partial class AcpHostJson : JsonSerializerContext;

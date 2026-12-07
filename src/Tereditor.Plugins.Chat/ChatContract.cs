@@ -447,6 +447,8 @@ public sealed record ChatHeader(ChatStatus Status)
     public bool CanRunShell { get; init; }
     /// <summary>Whether the host keeps a debug log of this chat's raw traffic (<see cref="ChatContract.DebugLog"/>); the view offers the log only then.</summary>
     public bool DebugLog { get; init; }
+    /// <summary>Whether the agent can resume no earlier conversation at all; the view then offers no past conversations. False for hosts that do not say.</summary>
+    public bool NoResume { get; init; }
 }
 
 /// <summary>The runtime a failed start is missing: <paramref name="Kind"/> as the Runtimes page names it (<c>bun</c>, <c>uv</c>) and <paramref name="Name"/> for the user.</summary>
@@ -520,6 +522,8 @@ public sealed record ChatOpenParams(string WorkspaceId, string ChatId)
 {
     /// <summary>Resume this session instead of starting a new one.</summary>
     public string? ResumeSessionId { get; init; }
+    /// <summary>ACP: the agent a chat without one talks to, for a chat opened to resume a session of that agent.</summary>
+    public string? AgentId { get; init; }
     /// <summary>With <see cref="ResumeSessionId"/>: continue under a new session id.</summary>
     public bool? Fork { get; init; }
     public string? Model { get; init; }
@@ -611,7 +615,13 @@ public sealed record ChatRewindPreview(bool CanRewind)
     public int? Deletions { get; init; }
 }
 
-public sealed record ChatSessionsParams(string WorkspaceId);
+public sealed record ChatSessionsParams(string WorkspaceId)
+{
+    /// <summary>The chat that asks, for a host whose sessions depend on the chat's agent (ACP); other hosts ignore it.</summary>
+    public string? ChatId { get; init; }
+    /// <summary>The agent to list, for a launcher that has no chat yet (ACP); other hosts ignore it.</summary>
+    public string? AgentId { get; init; }
+}
 
 public sealed record ChatSessionInfo(string SessionId, string Title, string LastModified)
 {
@@ -620,6 +630,8 @@ public sealed record ChatSessionInfo(string SessionId, string Title, string Last
     public string? ChatId { get; init; }
     /// <summary>"chat" when a tereditor chat started the session (the host has its record); null when the host cannot say, as for a terminal session.</summary>
     public string? StartedIn { get; init; }
+    /// <summary>ACP: the agent that owns the session; the chat that resumes it opens with this agent (<see cref="ChatOpenParams.AgentId"/>).</summary>
+    public string? AgentId { get; init; }
 }
 
 public sealed record ChatSessionList(IReadOnlyList<ChatSessionInfo> Sessions);

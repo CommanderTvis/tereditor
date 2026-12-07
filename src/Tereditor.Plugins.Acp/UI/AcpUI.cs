@@ -65,8 +65,8 @@ public sealed class AcpUI : PluginUIModule
                 ToolTip.SetTip(button, Label + " (right-click to choose an agent)");
                 button.Click += (_, _) => _ = LaunchAsync(context, button, workspace, tabIcons, agents);
             }
-            menu.Opening += (_, _) => _ = FillMenuAsync(context, menu, workspace, tabIcons, agents);
-            _ = FillMenuAsync(context, menu, workspace, tabIcons, agents);
+            menu.Opening += (_, _) => _ = FillMenuAsync(context, menu, button, workspace, tabIcons, agents);
+            _ = FillMenuAsync(context, menu, button, workspace, tabIcons, agents);
             button.ContextMenu = menu;
             return button;
         }));
@@ -106,7 +106,7 @@ public sealed class AcpUI : PluginUIModule
     }
 
     /// <summary>Fills the right-click menu with every configured agent, the default marked, and a way to the settings. It shows the last list at once and refreshes while it opens.</summary>
-    private static async Task FillMenuAsync(IPluginUIContext context, ContextMenu menu, string workspace, AcpTabIcons tabIcons, AcpAgents agents)
+    private static async Task FillMenuAsync(IPluginUIContext context, ContextMenu menu, Control anchor, string workspace, AcpTabIcons tabIcons, AcpAgents agents)
     {
         AcpAgentList list;
         try { list = await Task.Run(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask()); }
@@ -123,6 +123,19 @@ public sealed class AcpUI : PluginUIModule
                 var item = new MenuItem { Name = "AcpLaunch_" + agent.Id, Header = isDefault ? agent.Name + " (default)" : agent.Name, Icon = AcpGlyph.For(icons.GetValueOrDefault(agent.Id), 14) };
                 item.Click += (_, _) => _ = StartAsync(context, workspace, agent, tabIcons);
                 menu.Items.Add(item);
+            }
+            // Resume is offered only for an agent known to open earlier conversations; before its first start it is not known, and nothing is shown.
+            var resumable = AcpLauncher.Resumable(list.Agents);
+            if (resumable.Count > 0) menu.Items.Add(new Separator());
+            foreach (var agent in resumable)
+            {
+                var (continueLabel, resumeLabel) = AcpLauncher.ResumeLabels(agent, resumable.Count > 1);
+                var again = new MenuItem { Name = "AcpContinue_" + agent.Id, Header = continueLabel, Icon = AcpGlyph.For(icons.GetValueOrDefault(agent.Id), 14) };
+                again.Click += (_, _) => _ = ContinueAsync(context, workspace, agent, tabIcons);
+                menu.Items.Add(again);
+                var pick = new MenuItem { Name = "AcpResume_" + agent.Id, Header = resumeLabel, Icon = AcpGlyph.For(icons.GetValueOrDefault(agent.Id), 14) };
+                pick.Click += (_, _) => _ = ResumeAsync(context, anchor, workspace, agent, tabIcons);
+                menu.Items.Add(pick);
             }
             if (list.Agents.Count > 0) menu.Items.Add(new Separator());
             var settings = new MenuItem { Name = "AcpLaunch_settings", Header = "ACP settings" };
@@ -196,7 +209,48 @@ public sealed class AcpUI : PluginUIModule
         catch (Exception error) when (error is not OperationCanceledException) { return new Dictionary<string, string>(); }
     }
 
-    private static async Task StartAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons)
+    /// <summary>The agent's earlier conversations in this workspace, newest first; null (after telling the user) when the host could not list them.</summary>
+    private static async Task<IReadOnlyList<ChatSessionInfo>?> SessionsOfAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent)
+    {
+        try { return (await Task.Run(() => context.RequestAsync(ChatContract.Sessions, new ChatSessionsParams(workspace) { AgentId = agent.Id }).AsTask())).Sessions; }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            context.Notify(PluginNotificationKind.Error, "Couldn't list sessions", error.Message);
+            return null;
+        }
+    }
+
+    /// <summary>What choosing a session does: one a chat here runs is focused; any other opens in a new chat tab of its agent.</summary>
+    private static async Task OpenSessionAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons, ChatSessionInfo session)
+    {
+        if (session.ChatId is { } running) await Dispatcher.UIThread.InvokeAsync(() => ChatDocuments.Open(context, AcpChat.Agent, workspace, running, session.Title));
+        else await StartAsync(context, workspace, agent, tabIcons, session);
+    }
+
+    private static async Task ContinueAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons)
+    {
+        if (await SessionsOfAsync(context, workspace, agent) is not { } found) return;
+        if (found.Count == 0) { context.Notify(PluginNotificationKind.Info, agent.Name + " has no earlier conversation in this folder."); return; }
+        await OpenSessionAsync(context, workspace, agent, tabIcons, found[0]);
+    }
+
+    private static async Task ResumeAsync(IPluginUIContext context, Control anchor, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons)
+    {
+        if (await SessionsOfAsync(context, workspace, agent) is not { } found) return;
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            var flyout = new Avalonia.Controls.Flyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
+            var width = Math.Clamp(TopLevel.GetTopLevel(anchor)?.ClientSize.Width - 32 ?? ChatView.MenuMaxWidth, 280, ChatView.MenuMaxWidth);
+            flyout.Content = ChatView.BuildSessionList(found, session =>
+            {
+                flyout.Hide();
+                _ = OpenSessionAsync(context, workspace, agent, tabIcons, session);
+            }, DateTime.Now, null, "", 360, width).Panel;
+            ChatPopup.Show(flyout, anchor);
+        });
+    }
+
+    private static async Task StartAsync(IPluginUIContext context, string workspace, AcpAgentEntry agent, AcpTabIcons tabIcons, ChatSessionInfo? resume = null)
     {
         var id = ChatDocuments.NewId();
         try { await Task.Run(() => context.RequestAsync(AcpContract.Choose, new AcpChooseParams(workspace, id, agent.Id)).AsTask()); }
@@ -207,6 +261,7 @@ public sealed class AcpUI : PluginUIModule
         }
         tabIcons.SetAgent(workspace, id, agent.Id);
         if (agent.Origin == "registry") _ = FetchAgentIconAsync(context, tabIcons, agent.Id);
-        await Dispatcher.UIThread.InvokeAsync(() => ChatDocuments.Open(context, AcpChat.Agent, workspace, id, agent.Name, new ChatOpenParams(workspace, id), null, []));
+        var open = new ChatOpenParams(workspace, id) { ResumeSessionId = resume?.SessionId };
+        await Dispatcher.UIThread.InvokeAsync(() => ChatDocuments.Open(context, AcpChat.Agent, workspace, id, resume?.Title ?? agent.Name, open, null, []));
     }
 }

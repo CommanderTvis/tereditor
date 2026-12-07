@@ -24,7 +24,7 @@ internal static class AcpAuthenticate
     }
 
     /// <summary>The client of a start that only signs in: the agent has no session, so it may not read files or run anything.</summary>
-    private sealed class Refusing : IAcpClientHandler
+    internal sealed class Refusing : IAcpClientHandler
     {
         public void Update(string sessionId, JsonObject update) { }
 

@@ -56,7 +56,8 @@ internal sealed record AcpBridgeCommand(string Command, IReadOnlyList<string> Ar
 /// <summary>How a chat gets its <see cref="AcpSessionSetup"/> and reports what the agent can take.</summary>
 /// <param name="Setup">Computed once per start, off the UI thread; it reads the project's instruction file.</param>
 /// <param name="Seen">Told the agent's support (<see cref="AcpSessionSetup.Support"/>) after <c>initialize</c>.</param>
-internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen);
+/// <param name="Resumable">Told what the agent can do for earlier conversations (<see cref="AcpAgentInfo.ResumeSupport"/>) after <c>initialize</c>.</param>
+internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen, Action<string>? Resumable = null);
 
 /// <summary>The text appended to an agent's own instructions: that it runs in tereditor, then the sections the host and enabled plugins contribute.</summary>
 internal static class AcpSystemPrompt

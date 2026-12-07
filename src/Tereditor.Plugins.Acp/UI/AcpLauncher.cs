@@ -29,4 +29,12 @@ internal static class AcpLauncher
     /// <summary>True when a default is set that no configured agent has.</summary>
     public static bool DefaultIsMissing(string defaultId, IReadOnlyList<AcpAgentEntry> agents) =>
         defaultId.Length > 0 && agents.All(agent => agent.Id != defaultId);
+
+    /// <summary>The enabled agents known to open earlier conversations (<see cref="AcpAgentEntry.Resume"/> "list" or "own"); an agent not started yet is not known and is left out.</summary>
+    public static IReadOnlyList<AcpAgentEntry> Resumable(IReadOnlyList<AcpAgentEntry> all) =>
+        [.. Enabled(all).Where(agent => agent.Resume is "list" or "own")];
+
+    /// <summary>The words of the two resume items: with one resumable agent they stand alone, with several they name the agent. The picker opens a list, so its label ends in an ellipsis.</summary>
+    public static (string Continue, string Resume) ResumeLabels(AcpAgentEntry agent, bool several) =>
+        several ? ("Continue with " + agent.Name, "Resume with " + agent.Name + "\u2026") : ("Continue the last conversation", "Resume a session\u2026");
 }

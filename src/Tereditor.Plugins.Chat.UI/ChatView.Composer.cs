@@ -1455,7 +1455,7 @@ internal sealed partial class ChatView
         // A row runs once the menu has closed and handed focus back, so the popup it opens or the focus it moves to the input stays.
         MenuItem Row(string name, string icon, string label, string? detail, Action run, string? tip = null, bool submenu = false) =>
             ChatPopup.Item(name, label, () => Dispatcher.UIThread.Post(run, DispatcherPriority.Background), detail, tip ?? (detail is { Length: > 0 } ? label + "\n" + detail : label), Ui.Icon(icon, Ui.Muted, 12), submenu, chevronSlot: true);
-        menu.Items.Add(Row("ChatSessions", "list", "Past conversations", "Resume a session", () => _ = ShowSessions(), submenu: true));
+        if (header?.NoResume != true) menu.Items.Add(Row("ChatSessions", "list", "Past conversations", "Resume a session", () => _ = ShowSessions(), submenu: true));
         menu.Items.Add(Row("ChatHistory", "search", "Search history", "Prompts and conversation", ShowHistory, submenu: true));
         menu.Items.Add(Row("ChatSkills", "sparkling", "Skills", null, ShowSkills, submenu: true));
         menu.Items.Add(Row("ChatCommandMenu", "terminal", "Command menu", "Slash commands", () =>
@@ -1818,7 +1818,7 @@ internal sealed partial class ChatView
             if (Matches(label)) Add(section, new MenuEntry(label, detail, "", from, to) { Run = run });
         }
         Action("Context", "Attach file\u2026", "Upload a file to include in conversation", () => _ = AttachFromPicker());
-        Action("Context", "Resume conversation", "Continue a previous conversation", () => _ = ShowSessions());
+        if (header.NoResume != true) Action("Context", "Resume conversation", "Continue a previous conversation", () => _ = ShowSessions());
         Action("Context", "New conversation", "Open a new conversation in a new tab or the sidebar", () => env.OpenChat("chat-" + Guid.NewGuid().ToString("N")[..12], env.Agent.Name, null));
         Action("Model", "Switch model\u2026", header.Model is { } model ? ModelLabel(model, header) : "", () => chips.Children.OfType<Button>().FirstOrDefault(chip => chip.Name == "TerminalAgentFact_model")?.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)));
         if (env.Agent.HelpUrl is { } helpUrl) Action("Support", "View help docs", "", () => OpenUrl(helpUrl));

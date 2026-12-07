@@ -238,7 +238,7 @@ An ACP agent needs no view change: its plugin supplies a `ChatAgent` and a host 
 
 | ACP | ChatContract |
 | --- | --- |
-| `initialize`, `session/new`, `session/load` | `Open` (new, resume by `ResumeSessionId`); `Sessions` lists loadable sessions; capabilities decide which items and methods exist |
+| `initialize`, `session/new`, `session/load` | `Open` (new, resume by `ResumeSessionId`, `AgentId` for a chat that has no agent yet); `Sessions` lists the agent's sessions (`session/list`) or the ones tereditor started; capabilities decide which items and methods exist, and `ChatHeader.NoResume` hides the past-conversations row and command for an agent that opens no session (ACP spec, "Earlier conversations") |
 | `session/prompt` turn | `Send`; `ChatStatus` Running for the turn, Idle on its stop reason (`end_turn`), a Failure notice for `refusal` or an error; `session/cancel` is `Interrupt` |
 | `agent_message_chunk` | a `ChatAssistantItem` with `Streaming` growing in place by id, then final |
 | `agent_thought_chunk` | `ChatThinkingItem` |

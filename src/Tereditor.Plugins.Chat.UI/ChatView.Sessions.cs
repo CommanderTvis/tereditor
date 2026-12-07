@@ -146,7 +146,7 @@ internal sealed partial class ChatView
     {
         if (session.SessionId == transcript.Header?.SessionId) return;
         if (session.ChatId is { } running && running != chatId) { env.OpenChat(running, session.Title, null); return; }
-        env.OpenChat("chat-" + Guid.NewGuid().ToString("N")[..12], session.Title, new ChatOpenParams(workspaceId, "") { ResumeSessionId = session.SessionId });
+        env.OpenChat("chat-" + Guid.NewGuid().ToString("N")[..12], session.Title, new ChatOpenParams(workspaceId, "") { ResumeSessionId = session.SessionId, AgentId = session.AgentId });
     }
 
     // Past conversations: a flyout with a search box over the sessions the host lists, newest first, in date buckets.
@@ -157,7 +157,7 @@ internal sealed partial class ChatView
         ChatPopup.Show(flyout, plus!);
         try
         {
-            var found = await env.Client.RequestAsync(ChatContract.Sessions, new ChatSessionsParams(workspaceId));
+            var found = await env.Client.RequestAsync(ChatContract.Sessions, new ChatSessionsParams(workspaceId) { ChatId = chatId });
             flyout.Content = BuildSessions(found.Sessions, session => { flyout.Hide(); ChooseSession(session); }, DateTime.Now).Panel;
             ChatPopup.Bare(flyout);
         }
