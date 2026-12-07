@@ -492,6 +492,58 @@ internal static class ClaudeContextChecks
 
     // A built-in tool's name opens its docs page on a real left click, the space beside it does not; an unknown or MCP tool's row does nothing. Every mapped tool
     // links under the docs URL, and every built-in tool the Context table lists is mapped.
+    // The skill links are a fixed table, so the check reads its form, not the network: each link is a docs page or section, or the commands
+    // table plus a text fragment (start, optionally ",-suffix") that is fully percent-encoded and starts with the skill's own name; and the
+    // opener keeps the fragment.
+    private static void SkillDocsTable()
+    {
+        const string fragment = ClaudeSkillDocs.ListUrl + ClaudeSkillDocs.TextFragment;
+        foreach (var (skill, url) in ClaudeSkillDocs.Urls)
+        {
+            Require(url.StartsWith("https://code.claude.com/docs/en/", StringComparison.Ordinal) && !url.Contains(' '), $"The {skill} link is a docs URL.");
+            if (url.Contains(ClaudeSkillDocs.TextFragment, StringComparison.Ordinal))
+            {
+                Require(url.StartsWith(fragment, StringComparison.Ordinal), $"The {skill} text fragment hangs off the commands table.");
+                var parts = url[fragment.Length..].Split(',');
+                Require(parts.Length is 1 or 2 && Encoded(parts[0]), $"The {skill} fragment is a start with an optional suffix, percent-encoded (a hyphen is %2D).");
+                var text = Uri.UnescapeDataString(parts[0]);
+                Require(text == "/" + skill || text.StartsWith("/" + skill + " ", StringComparison.Ordinal), $"The {skill} fragment starts with the command as the table writes it.");
+                Require(parts.Length == 1 || (parts[1].Length > 1 && parts[1][0] == '-' && Encoded(parts[1][1..])), $"The {skill} fragment suffix starts with a hyphen and is encoded.");
+            }
+            // .NET's AbsoluteUri turns %2D back into "-" (it unescapes unreserved characters), and a launcher may use it. That keeps the
+            // directive intact only while no text starts or ends with a hyphen, which the fragment syntax reserves for prefix and suffix.
+            var uri = ClaudeSkillDocs.ToUri(url);
+            Require(uri.OriginalString == url && uri.Fragment.StartsWith('#') == url.Contains('#') && uri.AbsoluteUri.Replace("-", "%2D", StringComparison.Ordinal) == url.Replace("-", "%2D", StringComparison.Ordinal) &&
+                uri.AbsoluteUri.Contains(ClaudeSkillDocs.TextFragment, StringComparison.Ordinal) == url.Contains(ClaudeSkillDocs.TextFragment, StringComparison.Ordinal), $"The opener keeps the {skill} link, text fragment included (got {uri.AbsoluteUri}).");
+            if (url.Contains(ClaudeSkillDocs.TextFragment, StringComparison.Ordinal))
+                foreach (var part in url[(url.IndexOf(ClaudeSkillDocs.TextFragment, StringComparison.Ordinal) + ClaudeSkillDocs.TextFragment.Length)..].Split(','))
+                {
+                    var text = Uri.UnescapeDataString(part.TrimStart('-'));
+                    Require(text.Length > 0 && !text.StartsWith('-') && !text.EndsWith('-'), $"The {skill} fragment text neither starts nor ends with a hyphen, so a launcher that unescapes %2D keeps the directive.");
+                }
+        }
+        Require(ClaudeSkillDocs.Url("dataviz") == fragment + "%2Fdataviz%20%5Brequest%5D", "The dataviz link lands on its row of the commands table.");
+        Require(ClaudeSkillDocs.Url("no-such-skill") is null, "A skill the docs do not list has no link.");
+    }
+
+    // Letters, digits and _.~ stand for themselves; everything else, "-" and "," included, is %XX with upper-case hex.
+    private static bool Encoded(string part)
+    {
+        if (part.Length == 0) return false;
+        for (var i = 0; i < part.Length; i++)
+        {
+            var c = part[i];
+            if (c == '%')
+            {
+                if (i + 2 >= part.Length) return false;
+                if (!Uri.IsHexDigit(part[i + 1]) || !Uri.IsHexDigit(part[i + 2]) || char.IsAsciiLetterLower(part[i + 1]) || char.IsAsciiLetterLower(part[i + 2])) return false;
+                i += 2;
+            }
+            else if (!(char.IsAsciiLetterOrDigit(c) || c is '_' or '.' or '~')) return false;
+        }
+        return true;
+    }
+
     private static void ToolDocsLinks()
     {
         Require(ClaudeToolDocs.Anchors.All(pair => ClaudeToolDocs.Url(pair.Key) is { } url && url.StartsWith(ClaudeToolDocs.DocsUrl, StringComparison.Ordinal) &&
@@ -504,6 +556,7 @@ internal static class ClaudeContextChecks
         Require(ClaudeSkillDocs.Urls.Values.All(url => url.StartsWith("https://code.claude.com/docs/", StringComparison.Ordinal)) && ClaudeSkillDocs.Url("dataviz") is not null &&
             ClaudeSkillDocs.Url("doctor") == ClaudeSkillDocs.SkillsUrl + "#check-your-setup-with-/doctor" && ClaudeSkillDocs.Url("example:review") is null && ClaudeSkillDocs.Url("mine") is null,
             "Every bundled skill maps under the docs, a plugin, user or unknown skill does not.");
+        SkillDocsTable();
         var skill = new ClaudeConfigPanel.BaselineEntry("skills/dataviz", "dataviz", "sparkling", 480, []);
         var fileSkill = new ClaudeConfigPanel.BaselineEntry("skills/debug", "debug", "sparkling", 20, []);
         var pluginSkill = new ClaudeConfigPanel.BaselineEntry("skills/example:review", "review", "sparkling", 20, []);
@@ -527,7 +580,7 @@ internal static class ClaudeContextChecks
         {
             E2eWorkspace.Settle();
             TextBlock Name(Control line) => line.GetLogicalDescendants().OfType<TextBlock>().Single(block => block.Name == "ClaudeContextName");
-            foreach (var (line, url) in new[] { (skillRow, ClaudeSkillDocs.ListUrl), (knownRow, ClaudeToolDocs.DocsUrl + "#edit-tool-behavior") })
+            foreach (var (line, url) in new[] { (skillRow, ClaudeSkillDocs.Url("dataviz")!), (knownRow, ClaudeToolDocs.DocsUrl + "#edit-tool-behavior") })
             {
                 opened.Clear();
                 LinkHitArea.Check(host, Name(line), () => opened.Count, $"The {line.Tag} row");

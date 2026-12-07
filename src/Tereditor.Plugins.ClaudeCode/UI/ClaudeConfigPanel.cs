@@ -769,7 +769,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         list.Children.Add(line);
         AttachRowActions(line, actions, Edit, where => OpenSource(where.Path!, where.KeyPath));
         var skillHasFile = entry.Key.StartsWith("skills/", StringComparison.Ordinal) && rowSkillFiles.ContainsKey(entry.Key["skills/".Length..]);
-        AttachToolLink(line, entry, IsOff(actions), url => TopLevel.GetTopLevel(line)?.Launcher.LaunchUriAsync(new Uri(url)), skillHasFile);
+        AttachToolLink(line, entry, IsOff(actions), url => TopLevel.GetTopLevel(line)?.Launcher.LaunchUriAsync(ClaudeSkillDocs.ToUri(url)), skillHasFile);
         if (entry.Key.StartsWith("skills/", StringComparison.Ordinal) && entry.Children.Count == 0 && rowSkillFiles.TryGetValue(entry.Key["skills/".Length..], out var skillFile))
             AttachNameLink(line, IsOff(actions), entry.Label + "\n" + skillFile, () => OpenSource(skillFile, null));
         if (entry.Children.Count == 0) return;
