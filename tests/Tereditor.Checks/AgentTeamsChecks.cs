@@ -118,7 +118,7 @@ internal static partial class AgentTeamsChecks
         var team = emulator.TeamsOf(lead).Single();
         Require(team.Panes.Single() is { Id: "%0", Title: "scout", Color: "blue", Started: true } pane &&
             pane.Terminal.TabKey == TmuxEmulator.TeammateKey(team, 0) && pane.Terminal.WorkspaceId == "/work",
-            "The remaining pane keeps its title, colour and a terminal key of the lead's workspace.");
+            "The remaining pane keeps its title, color and a terminal key of the lead's workspace.");
         // A second lead in the same workspace has a server of its own, even under the same -L name.
         var other = await emulator.RunAsync(new TerminalRef("/work", "terminal:other"), L("list-panes", "-t", "claude-swarm:swarm-view", "-F", "#{pane_id}"));
         Require(other is { Exit: 1, Err: "no server running on tereditor/" + Server + "\n" }, "Another lead's server is separate: " + other);
@@ -280,7 +280,7 @@ internal static partial class AgentTeamsChecks
             await WaitFor(() => pty.List().Count(terminal => terminal.Terminal.TabKey.StartsWith("terminal:teammate-", StringComparison.Ordinal)) == 1, "kill-pane to close the second teammate's terminal");
             Require(teams.Single() is { LeadTabKey: "terminal:lead" } list && list.Teammates.Select(teammate => teammate.Name).SequenceEqual(["scout"]) &&
                 list.Teammates[0] is { Color: "blue", Started: true },
-                "After kill-pane the lead's companions are its one remaining teammate, by name and colour: " + JsonSerializer.Serialize(teams));
+                "After kill-pane the lead's companions are its one remaining teammate, by name and color: " + JsonSerializer.Serialize(teams));
             File.WriteAllText(Path.Combine(directory, "checked"), "");
             await WaitFor(() => File.Exists(Path.Combine(directory, "lead.done")), "the lead to finish its calls");
             for (var index = 0; index < steps.Length; index++)

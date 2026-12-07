@@ -22,7 +22,7 @@ public sealed class TmuxPane(int number, TmuxWindow window, TerminalRef terminal
     /// <summary>The tereditor terminal the pane's program runs in, once a respawn started one.</summary>
     public TerminalRef Terminal { get; } = terminal;
     public string Title { get; set; } = "";
-    /// <summary>The colour Claude Code gave the pane's border (tmux names: blue, colour208…), empty before it set one.</summary>
+    /// <summary>The color Claude Code gave the pane's border (a tmux color name such as blue), empty before it set one.</summary>
     public string Color { get; set; } = "";
     /// <summary>True once a program started in the pane's terminal; a placeholder (<c>cat</c>) pane has none.</summary>
     public bool Started { get; set; }
@@ -324,7 +324,7 @@ public sealed partial class TmuxEmulator(ITeammateTerminals terminals, Action<st
                     if (Value(parsed, "t") is { } target && Target(team, target) is null)
                         return target.StartsWith('%') ? MissingPane(team, target) : MissingWindow(team, target);
                     if (parsed.Positional.Count == 0) return TmuxReply.Fail($"command {command}: too few arguments (need at least 1)");
-                    // Claude Code colours a pane's border with the teammate's colour; the companion uses it.
+                    // Claude Code colors a pane's border with the teammate's color; the companion uses it.
                     if (parsed.Positional[0] == "pane-border-style" && parsed.Positional.Count > 1 && Value(parsed, "t") is { } paneTarget && Pane(team, paneTarget) is { } colored)
                         colored.Color = parsed.Positional[1].StartsWith("fg=", StringComparison.Ordinal) ? parsed.Positional[1][3..] : parsed.Positional[1];
                     return TmuxReply.Ok();

@@ -520,7 +520,7 @@ public sealed record WriteFileParams(string WorkspaceId, string Path, string Con
 
 public sealed record StatusSnapshotParams(string WorkspaceId);
 
-/// <summary>One agent-team teammate that runs in a tereditor terminal: its tab key, the name Claude Code gave it and its colour (a tmux colour name).</summary>
+/// <summary>One agent-team teammate that runs in a tereditor terminal: its tab key, the name Claude Code gave it and its color (a tmux color name).</summary>
 public sealed record Teammate(string TabKey, string Name, string Color)
 {
     /// <summary>False while Claude Code holds the pane as a placeholder, before the teammate's command starts.</summary>
