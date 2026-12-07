@@ -355,6 +355,29 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(RuntimeOffer), RuntimeOffer);
         T(nameof(Behaviour), Behaviour);
         T(nameof(CompanionSplit), CompanionSplit);
+        T(nameof(PromptInsert), PromptInsert);
+    }
+
+    // An Agent UI action with no waiting tool call joins the chat's draft, unsent, and syncs like typed text; a chat not
+    // mounted here takes nothing.
+    private static void PromptInsert()
+    {
+        var chat = new FakeChat();
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+        var window = new Window { Width = 800, Height = 600, Content = view, Background = Ui.Surface };
+        Require(!ChatPrompts.Insert(Workspace, Chat, "early"), "A chat that is not mounted takes no prompt.");
+        window.Show();
+        try
+        {
+            Frame(window);
+            view.Input.Text = "Draft";
+            Require(ChatPrompts.Insert(Workspace, Chat, "[A2UI action \"go\" on surface s] {}"), "A mounted chat takes the prompt.");
+            Require(view.Input.Text == "Draft [A2UI action \"go\" on surface s] {}" && view.Input.CaretIndex == view.Input.Text.Length, $"The action joins the draft after the user's text, got '{view.Input.Text}'.");
+            Require(chat.Sends.Count == 0, "Inserting never sends.");
+            E2eWorkspace.Until(() => chat.DraftWrites.Any(text => text.Contains("A2UI action", StringComparison.Ordinal)), "the inserted text syncs as the draft");
+        }
+        finally { window.Close(); }
+        Require(!ChatPrompts.Insert(Workspace, Chat, "late"), "A closed chat takes no prompt.");
     }
 
     // A chat tab's body is a companion host like a terminal's: the chat stays the left column and the pane takes the right one, the close button folds it away and a later open restores the width.

@@ -116,6 +116,9 @@
     <Project Path="src/Tereditor.Plugins.SpecDialect/Host/Tereditor.Plugins.SpecDialect.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.SpecDialect/UI/Tereditor.Plugins.SpecDialect.UI.csproj" />
     <Project Path="src/Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
+    <Project Path="src/Tereditor.Plugins.A2ui/Contract/Tereditor.Plugins.A2ui.csproj" />
+    <Project Path="src/Tereditor.Plugins.A2ui/Host/Tereditor.Plugins.A2ui.Host.csproj" />
+    <Project Path="src/Tereditor.Plugins.A2ui/UI/Tereditor.Plugins.A2ui.UI.csproj" />
     <Project Path="src/Tereditor.Plugins.Visualize/Contract/Tereditor.Plugins.Visualize.csproj" />
     <Project Path="src/Tereditor.Plugins.Visualize/Host/Tereditor.Plugins.Visualize.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.Visualize/UI/Tereditor.Plugins.Visualize.UI.csproj" />

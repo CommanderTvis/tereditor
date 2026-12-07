@@ -1,0 +1,62 @@
+---
+id: module-plugin-a2ui
+type: module-design
+status: active
+title: Agent UI — A2UI 1.0 surfaces an agent sends, as a builtin plugin
+parent: group-plugins-viewers
+references: [module-plugin-api, module-plugin-ui-kit]
+tags: [plugins]
+---
+
+# Agent UI — A2UI 1.0 surfaces an agent sends, as a builtin plugin
+
+## Responsibility
+
+Let an agent in a terminal or chat show interactive [A2UI](https://a2ui.org) 1.0 surfaces (basic catalog v1.0, MIME
+type `application/a2ui+json`) and get the user's answers back. The `a2ui` MCP tool takes A2UI messages; the surfaces
+open as a companion pane of the calling tab. `a2ui_read` returns them with the user's edits. A2UI 0.9.x is refused.
+
+Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` and `.UI`. The protocol lives in
+`Tereditor.A2ui` (`src/Tereditor.A2ui/SPEC.md`), the drawing in `Tereditor.A2ui.Avalonia`. The plugin is builtin and on.
+
+## Host half
+
+- `A2uiStore` keeps one engine session per workspace and tab key (a terminal's tab, or a chat's id). The host engine
+  validates and stores every message, answers `callRendererFunction`, and holds the data model the user edits (`edit`).
+- `a2ui` (bound to the calling tab by its MCP token) takes `messages` (an array, one object, or a JSON Lines string, at
+  most 2 MB) and an optional `waitSeconds` (0 to 600). The result holds `surfaces` (id, component count, root present),
+  `messages` (errors and renderer function responses this call produced, in the protocol's shapes and codes),
+  `warnings` (integrity: dangling or unreachable components), `sinceLastCall` (client errors, agent function calls and
+  `surfaceClosed` notes the agent has not seen) and, when it waited, `action` or `waited`.
+- An action goes to the tab's waiting `a2ui` call. Without one, it becomes one line of text (`[A2UI action "name" on
+  surface id] {json}`, controls replaced, cut at 4000 characters): typed into a live terminal with no Enter, or handed
+  back to the client for the chat's composer. It is never sent on its own.
+- Each change publishes `changed` per workspace: per tab, the engine snapshot, a sequence number and the batch that made
+  the last step. Snapshots persist in plugin state (`surfaces`) with the agent's folder; a closed terminal's tab goes.
+- `media` loads an image for a client: a relative path, absolute path or `file:` URL only inside the agent's folder or
+  the workspace (symbolic links resolved), or a web address the client asked for after the user's click or setting.
+  Images only, at most 10 MB. `data:` URLs are decoded by the client.
+
+## UI half
+
+- `A2uiClients` keeps a client engine session per tab. A publish one step ahead applies its batch (a patch), any other
+  restores the snapshot; the renderer's view patches controls by key either way, so focus, caret and scroll stay.
+- The companion `Agent UI` is offered while a tab has surfaces; a tab's first surface opens it. `Items` lists the
+  surface titles (metadata `title`, else the id); a new surface comes to the front. The header's Close deletes the
+  surface on the host, and the agent learns it on its next call.
+- `A2uiPane.ViewHost` sends renderer output to the host off the UI thread. A returned prompt goes into the chat's
+  composer through `ChatPrompts.Insert` (the chat must be mounted in this client); otherwise it is copied to the
+  clipboard with a note.
+- Settings: `Always load web images` (`LoadWebMedia`, off). Off, a web image shows its address and a Load button.
+
+## Trust
+
+Agent surfaces are untrusted. They run no code: functions are the basic catalog's 14 plus `@index`, regexes run
+under the engine's limits, and there is no HTML. `openUrl` opens only http and https, and only after the user confirms
+the address in the pane. Video and audio have no player: a card shows the address and an Open button (web addresses
+open in the browser, local files are revealed). Sizes are bounded by the engine's limits (`A2uiProtocol`).
+
+## Checks
+
+`--a2ui-conformance` (engine), `--a2ui-render` (renderer), `--a2ui-plugin` (this plugin) and the chat check
+`PromptInsert` in `claude-chat-ui-transcript`.

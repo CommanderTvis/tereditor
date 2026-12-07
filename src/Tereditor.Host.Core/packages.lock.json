@@ -20,10 +20,27 @@
         "resolved": "2.10.1",
         "contentHash": "ykjOY3IpYmC4SpPcAZRTl/w2jTmhPMDydHq8xcV7tTBAQ22nKBsOkPqauIrZlMjHm03cmKfV23UOPscKp+J4Og=="
       },
+      "tereditor.a2ui": {
+        "type": "Project"
+      },
       "tereditor.host.abstractions": {
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.a2ui": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.a2ui.host": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.A2ui": "[1.0.0, )",
+          "Tereditor.Plugins.A2ui": "[1.0.0, )",
+          "Tereditor.Plugins.Api.Host": "[1.0.0, )"
         }
       },
       "tereditor.plugins.acp": {

@@ -106,7 +106,7 @@ internal static class BoundaryChecks
         var projects = new[] { "src", "tests" }.Select(area => Path.Combine(root, area)).Where(Directory.Exists)
             .SelectMany(Directory.EnumerateDirectories).SelectMany(directory => Directory.EnumerateFiles(directory, "*.csproj", SearchOption.AllDirectories).Where(project => !Path.GetRelativePath(directory, project).Split(Path.DirectorySeparatorChar).Any(part => Generated.Contains(part) || part.StartsWith('.')))).Order(StringComparer.Ordinal).ToArray();
         var rules = Allowed.ToDictionary();
-        foreach (var plugin in new[] { "Acp", "SpecDialect", "Blueprint", "ClaudeCode", "Discord", "BranchGraph", "Review", "Processes", "Runtimes", "Visualize", "Codex", "Omp", "Pi", "Providers", "OpenAi", "Bedrock", "Vertex", "AirGateway", "AirContext", "Tailscale", "Epub", "CodeIntelligence", "EnvMise", "EnvDirenv", "EnvPython", "EnvJavaScript", "EnvJvm", "Env", "GitHub" })
+        foreach (var plugin in new[] { "Acp", "SpecDialect", "Blueprint", "ClaudeCode", "Discord", "BranchGraph", "Review", "Processes", "Runtimes", "Visualize", "A2ui", "Codex", "Omp", "Pi", "Providers", "OpenAi", "Bedrock", "Vertex", "AirGateway", "AirContext", "Tailscale", "Epub", "CodeIntelligence", "EnvMise", "EnvDirenv", "EnvPython", "EnvJavaScript", "EnvJvm", "Env", "GitHub" })
         {
             var contract = "Tereditor.Plugins." + plugin;
             rules[contract] = [Api];
@@ -120,6 +120,12 @@ internal static class BoundaryChecks
             // A browser tab runs Pi's host in the page (TabPi), so the tab client names its host module.
             if (plugin is "Pi") rules[Browser] = [.. rules[Browser], contract + ".Host"];
             if (plugin is "Codex" or "Omp" or "Pi") rules[contract + ".Host"] = [.. rules[contract + ".Host"], AgentHost];
+            // Agent UI validates on the host with the A2UI engine and draws with its renderer; actions reach a chat's composer.
+            if (plugin is "A2ui")
+            {
+                rules[contract + ".Host"] = [.. rules[contract + ".Host"], A2ui];
+                rules[contract + ".UI"] = [.. rules[contract + ".UI"], A2ui, A2uiUi, ChatUi];
+            }
             if (plugin is "ClaudeCode" or "Pi" or "Acp")
             {
                 rules[contract] = [.. rules[contract], Chat];

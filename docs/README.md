@@ -6,6 +6,7 @@
 - [Using tereditor](using.md): projects, workspaces, editor, diffs and terminals.
 - [Agents](agents.md): agent panes, worktrees, environments, code intelligence, omp and Air Gateway.
 - [Plugins](plugins.md): what ships and how to add your own.
+- [Agent UI](agent-ui.md): forms and cards an agent shows you, and how your answers reach it.
 - [Headless tereditor](headless.md): run its language tools for an agent without a window, for example in a container.
 - [Headless tereditor in Claude Code on the web](headless-cloud.md): a setup script for a cloud environment.
 - [Terminal rendering](terminal.md): how terminals draw, with a comparison against Ghostty.

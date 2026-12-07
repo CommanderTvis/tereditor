@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Contract/Tereditor.Plugins.A2ui.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
+    <ProjectReference Include="../../Tereditor.A2ui/Tereditor.A2ui.csproj" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+  </ItemGroup>
+</Project>

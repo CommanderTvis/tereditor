@@ -313,6 +313,7 @@ agent-consistency
 diff-width
 a2ui-conformance
 a2ui-render
+a2ui-plugin
 memory-leaks
 acp-capabilities
 path-drop

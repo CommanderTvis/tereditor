@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+             x:Class="Tereditor.Plugins.A2ui.UI.A2uiSettingsView"
+             x:ClassModifier="internal"
+             Name="A2uiSettings">
+  <StackPanel Spacing="16">
+    <TextBlock Text="Agent UI" FontSize="14" FontWeight="SemiBold" Foreground="{x:Static kit:Ui.TextBrush}" />
+    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}"
+               Text="Agents can show forms, cards and choices beside their tab with A2UI. Their surfaces run no code. Links open only after you confirm the address." />
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="2">
+        <TextBlock Text="Always load web images" Foreground="{x:Static kit:Ui.TextBrush}" />
+        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}"
+                   Text="Off shows a web image only after you click it, so a surface cannot reach a server on its own. Local files always show." />
+      </StackPanel>
+      <kit:Switch x:Name="A2uiLoadWebMedia" Grid.Column="1" Label="Always load web images" VerticalAlignment="Center" />
+    </Grid>
+  </StackPanel>
+</UserControl>

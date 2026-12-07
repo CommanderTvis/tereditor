@@ -1,0 +1,266 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+using Avalonia.Controls;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+using Tereditor.A2ui;
+using Tereditor.A2ui.Avalonia;
+using Tereditor.Plugins.A2ui;
+using Tereditor.Plugins.A2ui.Host;
+using Tereditor.Plugins.A2ui.UI;
+using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.UI.Kit;
+
+using static Tereditor.Checks.E2E.E2eWorkspace;
+
+namespace Tereditor.Checks;
+
+/// <summary>
+/// The Agent UI plugin: the a2ui tool validates and stores a tab's surfaces and answers with errors and what the user
+/// did; an action reaches a waiting call, else is typed into the terminal unsent or handed back for the chat's
+/// composer; a2ui_read returns the user's edits; media stays inside the workspace and the agent's folder; and the
+/// client applies each publish as a patch that keeps focus.
+/// </summary>
+internal static class A2uiPluginChecks
+{
+    private const string Workspace = "/work/a2ui", Terminal = "term-1", ChatTab = "chat-1";
+    private const string Catalog = A2uiProtocol.BasicCatalogId;
+
+    internal static void RunHost(string root)
+    {
+        Task.Run(async () =>
+        {
+            await ToolRoundTrip();
+            Prompts();
+            Hostile();
+            Persistence();
+            await Media(Path.Combine(root, "a2ui-media"));
+        }).GetAwaiter().GetResult();
+        Console.WriteLine("PASS a2ui plugin host");
+    }
+
+    private sealed class Typed
+    {
+        public List<(TerminalRef Terminal, string Text)> Lines { get; } = [];
+    }
+
+    private static (A2uiStore Store, Typed Typed, List<A2uiChanged> Published) Store()
+    {
+        var store = new A2uiStore();
+        var typed = new Typed();
+        var published = new List<A2uiChanged>();
+        store.Connect(payload => { lock (published) published.Add(payload); }, (_, tab) => tab == Terminal, (terminal, text) => typed.Lines.Add((terminal, text)));
+        return (store, typed, published);
+    }
+
+    private static JsonElement Json(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
+
+    private static string Form(string surface = "form") => """
+        [{"version":"1.0","createSurface":{"surfaceId":"SURFACE","catalogId":"CATALOG","sendDataModel":true}},
+         {"version":"1.0","updateComponents":{"surfaceId":"SURFACE","components":[
+           {"id":"root","component":"Column","children":["name","go"]},
+           {"id":"name","component":"TextField","label":"Name","value":{"@path":"/name"}},
+           {"id":"go","component":"Button","child":"goText","action":{"event":{"name":"submit","context":{"name":{"@path":"/name"}}}}},
+           {"id":"goText","component":"Text","text":"Send"}]}},
+         {"version":"1.0","updateDataModel":{"surfaceId":"SURFACE","path":"/name","value":"Ada"}}]
+        """.Replace("SURFACE", surface).Replace("CATALOG", Catalog);
+
+    private static JsonObject Action(string surface, string name = "submit") => new()
+    {
+        ["version"] = "1.0",
+        ["action"] = new JsonObject { ["name"] = name, ["surfaceId"] = surface, ["sourceComponentId"] = "go", ["timestamp"] = "2026-01-01T00:00:00Z", ["context"] = new JsonObject { ["name"] = "Grace" } }
+    };
+
+    private static JsonElement Messages(params JsonObject[] messages) => Json(new JsonArray([.. messages]).ToJsonString());
+
+    private static async Task ToolRoundTrip()
+    {
+        var (store, _, published) = Store();
+        var first = JsonNode.Parse((await store.RunTool(new TerminalRef(Workspace, Terminal), "/work/a2ui", new A2uiToolParams(Json(Form())), CancellationToken.None)).Text)!;
+        Require(first["messages"]!.AsArray().Count == 0 && first["surfaces"]![0]!["surfaceId"]!.GetValue<string>() == "form", $"A valid form is stored without errors, got {first.ToJsonString()}.");
+        Require(published.Count == 1 && published[0].Tabs[Terminal].Seq == 1 && published[0].Tabs[Terminal].Batch is { ValueKind: JsonValueKind.Array }, "The first call publishes the tab with its batch.");
+
+        // Errors come back to the agent in the result, in the protocol's shape.
+        var bad = JsonNode.Parse((await store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json("""[{"version":"0.9","createSurface":{"surfaceId":"x","catalogId":"c"}},{"version":"1.0","updateComponents":{"surfaceId":"form","components":[{"id":"oops","component":"Text"}]}}]""")), CancellationToken.None)).Text)!;
+        var codes = bad["messages"]!.AsArray().Select(message => message!["error"]?["code"]?.GetValue<string>()).ToArray();
+        Require(codes.Contains("VALIDATION_FAILED") && bad["messages"]!.AsArray().Any(message => message!["error"]!["message"]!.GetValue<string>().Contains("0.9.x is not accepted", StringComparison.Ordinal)),
+            $"Version 0.9 and a missing required property are reported, got {bad.ToJsonString()}.");
+
+        // A waiting call gets the user's action as its result.
+        var waiting = store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json("[]")) { WaitSeconds = 30 }, CancellationToken.None).AsTask();
+        Require(published.Count >= 3, "The waiting call published before it waits.");
+        var delivery = store.Receive(Workspace, Terminal, Messages(Action("form")));
+        Require(delivery is { Delivered: true, Prompt: null }, "The action goes to the waiting call.");
+        var answered = JsonNode.Parse((await waiting).Text)!;
+        Require(answered["action"]?["action"]?["name"]?.GetValue<string>() == "submit" && answered["action"]!["action"]!["context"]!["name"]!.GetValue<string>() == "Grace", $"The waiting call returns the action, got {answered.ToJsonString()}.");
+
+        // A wait that sees no action ends at its bound and says so.
+        var quiet = JsonNode.Parse((await store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json("[]")) { WaitSeconds = 1 }, CancellationToken.None)).Text)!;
+        Require(quiet["waited"]?.GetValue<string>()?.Contains("No action", StringComparison.Ordinal) == true, "A quiet wait ends with a note.");
+
+        // The user's edits reach the host's data model; a2ui_read shows them.
+        Require(store.Edit(Workspace, Terminal, "form", "/name", Json("\"Grace\"")).Ok, "An edit applies.");
+        var read = store.Read(Workspace, Terminal);
+        Require(read["surfaces"]![0]!["dataModel"]!["name"]!.GetValue<string>() == "Grace", $"a2ui_read returns the edited value, got {read.ToJsonString()}.");
+        store.Edit(Workspace, Terminal, "form", "/name/x/y", Json("1"));
+
+        // Client errors wait for the agent's next call.
+        store.Receive(Workspace, Terminal, Messages(new JsonObject { ["version"] = "1.0", ["error"] = new JsonObject { ["code"] = "EXPRESSION_ERROR", ["message"] = "x", ["surfaceId"] = "form" } }));
+        Require(store.Read(Workspace, Terminal)["unseen"]!.AsArray().Count == 1, "a2ui_read lists unseen client messages.");
+        var next = JsonNode.Parse((await store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json("[]")), CancellationToken.None)).Text)!;
+        Require(next["sinceLastCall"]?.AsArray().Count == 1 && store.Read(Workspace, Terminal)["unseen"]!.AsArray().Count == 0, "The next call delivers the client's error once.");
+
+        // The user closes a surface: it goes and the agent hears of it.
+        Require(store.Close(Workspace, Terminal, "form").Ok && store.Read(Workspace, Terminal)["surfaces"]!.AsArray().Count == 0, "Closing deletes the surface.");
+        var after = JsonNode.Parse((await store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json("[]")), CancellationToken.None)).Text)!;
+        Require(after["sinceLastCall"]?.AsArray().Any(message => message!["surfaceClosed"] is not null) == true, "The agent learns the user closed the surface.");
+    }
+
+    private static void Prompts()
+    {
+        var (store, typed, _) = Store();
+        store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json(Form())), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        store.RunTool(new TerminalRef(Workspace, ChatTab), null, new A2uiToolParams(Json(Form("chat-form"))), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+
+        // A terminal agent gets the action typed into its prompt, on one line, never with Enter.
+        var action = Action("form");
+        action["action"]!["context"]!["note"] = "line one\nline two\r";
+        var terminal = store.Receive(Workspace, Terminal, Messages(action));
+        Require(terminal.Delivered && typed.Lines.Count == 1 && typed.Lines[0].Terminal == new TerminalRef(Workspace, Terminal), "With no waiting call, a terminal's action is typed into it.");
+        var line = typed.Lines[0].Text;
+        Require(!line.Contains('\r') && !line.Contains('\n') && line.StartsWith("[A2UI action \"submit\" on surface form]", StringComparison.Ordinal), $"The typed action is one line without Enter, got '{line}'.");
+
+        // A chat's action comes back for the client to put in the composer.
+        var chat = store.Receive(Workspace, ChatTab, Messages(Action("chat-form")));
+        Require(!chat.Delivered && chat.Prompt?.Contains("chat-form", StringComparison.Ordinal) == true && typed.Lines.Count == 1, "A chat's action is handed back as prompt text.");
+
+        // An action for a surface the tab does not have, or in another protocol version, is dropped.
+        var stray = Action("nope");
+        Require(store.Receive(Workspace, Terminal, Messages(stray)) is { Delivered: false, Prompt: null } && typed.Lines.Count == 1, "An action on an unknown surface is dropped.");
+        var old = Action("form");
+        old["version"] = "0.9";
+        Require(store.Receive(Workspace, Terminal, Messages(old)) is { Delivered: false, Prompt: null }, "An action in another version is dropped.");
+
+        // A huge action is cut to a bounded prompt.
+        var huge = Action("form");
+        huge["action"]!["context"]!["blob"] = new string('x', 50_000);
+        store.Receive(Workspace, Terminal, Messages(huge));
+        Require(typed.Lines[^1].Text.Length <= A2uiStore.MaxPromptChars + 60 && typed.Lines[^1].Text.EndsWith("a2ui_read for the full data)", StringComparison.Ordinal), "A huge action is cut.");
+    }
+
+    private static void Hostile()
+    {
+        var (store, _, _) = Store();
+        var big = JsonValue.Create(new string(' ', A2uiProtocol.MaxPayloadBytes + 10))!;
+        var result = store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json(big.ToJsonString())), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        Require(result.IsError && result.Text.Contains("larger than", StringComparison.Ordinal), "An oversized payload is refused.");
+        var garbage = store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json("42")), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        Require(garbage.IsError, "A number is not a message list.");
+        var many = new JsonArray([.. Enumerable.Range(0, 40).Select(index => (JsonNode)JsonNode.Parse($$$"""{"version":"1.0","createSurface":{"surfaceId":"s{{{index}}}","catalogId":"{{{Catalog}}}"}}""")!)]);
+        var surfaces = JsonNode.Parse(store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json(many.ToJsonString())), CancellationToken.None).AsTask().GetAwaiter().GetResult().Text)!;
+        Require(surfaces["surfaces"]!.AsArray().Count == A2uiProtocol.MaxSurfaces && surfaces["messages"]!.AsArray().Count > 0, "Surfaces past the limit are refused with an error.");
+    }
+
+    private sealed class Memory : A2uiStore.IPersistence
+    {
+        public Dictionary<string, Dictionary<string, A2uiStoredTab>> Value { get; set; } = [];
+        public Dictionary<string, Dictionary<string, A2uiStoredTab>> Read() => Value;
+        public void Write(Dictionary<string, Dictionary<string, A2uiStoredTab>> value) => Value = value;
+    }
+
+    private static void Persistence()
+    {
+        var memory = new Memory();
+        var store = new A2uiStore();
+        store.Connect(_ => { }, persistence: memory);
+        store.RunTool(new TerminalRef(Workspace, Terminal), "/work/a2ui", new A2uiToolParams(Json(Form())), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        var revived = new A2uiStore();
+        revived.Connect(_ => { }, persistence: memory);
+        var tab = revived.ForWorkspace(Workspace).Tabs[Terminal];
+        Require(tab.Snapshot.GetProperty("surfaces")[0].GetProperty("surfaceId").GetString() == "form" && revived.Cwd(Workspace, Terminal) == "/work/a2ui", "Surfaces and the agent's folder survive a restart.");
+        revived.TabClosed(Workspace, Terminal);
+        Require(memory.Value.Count == 0 && revived.ForWorkspace(Workspace).Tabs.Count == 0, "A closed terminal's surfaces go.");
+    }
+
+    private static async Task Media(string root)
+    {
+        var workspace = Path.Combine(root, "workspace");
+        var outside = Path.Combine(root, "outside");
+        Directory.CreateDirectory(workspace);
+        Directory.CreateDirectory(outside);
+        await File.WriteAllBytesAsync(Path.Combine(workspace, "cat.png"), [1, 2, 3]);
+        await File.WriteAllBytesAsync(Path.Combine(outside, "secret.png"), [4, 5, 6]);
+        File.CreateSymbolicLink(Path.Combine(workspace, "link.png"), Path.Combine(outside, "secret.png"));
+        string[] roots = [workspace];
+        var relative = await A2uiMediaLoader.LoadAsync("cat.png", roots, CancellationToken.None);
+        Require(relative.Base64 == Convert.ToBase64String([1, 2, 3]), "A relative path inside the workspace loads.");
+        var absolute = await A2uiMediaLoader.LoadAsync("file://" + Path.Combine(workspace, "cat.png"), roots, CancellationToken.None);
+        Require(absolute.Base64 is not null, "A file: URL inside the workspace loads.");
+        foreach (var url in new[] { "../outside/secret.png", Path.Combine(outside, "secret.png"), "link.png", "javascript:alert(1)", "data:image/png;base64,AAAA", "//evil/x.png" })
+            Require((await A2uiMediaLoader.LoadAsync(url, roots, CancellationToken.None)).Base64 is null, $"'{url}' does not load.");
+        var huge = Path.Combine(workspace, "huge.png");
+        await using (var stream = File.Create(huge)) stream.SetLength(A2uiMediaLoader.MaxBytes + 1);
+        Require((await A2uiMediaLoader.LoadAsync("huge.png", roots, CancellationToken.None)).Error?.Contains("10 MB", StringComparison.Ordinal) == true, "A file over 10 MB is refused.");
+    }
+
+    /// <summary>The client applies each publish as a patch: a focused field keeps focus and caret while the agent streams.</summary>
+    internal static void RunUi()
+    {
+        var (store, _, published) = Store();
+        var clients = new A2uiClients();
+        var host = new CompanionHost(Workspace, Terminal);
+        void Run(string messages) => store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Json(messages)), CancellationToken.None).AsTask().GetAwaiter().GetResult();
+        Run(Form());
+        clients.Apply(published[^1]);
+        var client = clients.Get(host)!;
+        var view = new A2uiSurfaceView(client.Session, "form", new A2uiRenderChecks.FakeHost());
+        var window = new Window { Width = 480, Height = 500, Content = view, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var box = view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single();
+            box.Focus();
+            box.CaretIndex = 1;
+            Dispatcher.UIThread.RunJobs();
+            var created = view.Created;
+            for (var step = 0; step < 4; step++)
+            {
+                Run($$$"""[{"version":"1.0","updateComponents":{"surfaceId":"form","components":[{"id":"goText","component":"Text","text":"Send {{{step}}}"}]}}]""");
+                clients.Apply(published[^1]);
+                Dispatcher.UIThread.RunJobs();
+            }
+            var same = view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single();
+            Require(ReferenceEquals(same, box) && box.IsFocused && box.CaretIndex == 1 && view.Created == created, "A published patch keeps the field, its focus and caret, and makes no controls.");
+
+            // A publish that skips a step restores the snapshot; the view still patches by key.
+            Run("""[{"version":"1.0","updateDataModel":{"surfaceId":"form","path":"/name","value":"Lin"}}]""");
+            Run("""[{"version":"1.0","updateComponents":{"surfaceId":"form","components":[{"id":"goText","component":"Text","text":"Done"}]}}]""");
+            clients.Apply(published[^1]);
+            Dispatcher.UIThread.RunJobs();
+            Require(box.Text == "Lin" && ReferenceEquals(view.ControlFor("name")!.GetVisualDescendants().OfType<TextBox>().Single(), box), $"A restored snapshot shows the latest state in the same controls, got '{box.Text}'.");
+
+            // A second surface comes to the front; selecting the first brings it back.
+            Run(Form("second"));
+            clients.Apply(published[^1]);
+            Require(client.Shown?.Id == "second" && client.Surfaces.Count == 2, "A new surface is shown first.");
+            clients.Select(host, 0);
+            Require(client.Shown?.Id == "form", "Selecting an item shows that surface.");
+
+            // The tab's surfaces all closing removes the client.
+            store.Close(Workspace, Terminal, "form");
+            store.Close(Workspace, Terminal, "second");
+            clients.Apply(published[^1]);
+            Require(clients.Get(host) is null, "A tab without surfaces has no pane.");
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS a2ui plugin ui");
+    }
+}

@@ -24,6 +24,7 @@
     <ProjectReference Include="../Tereditor.Plugins.Processes/Host/Tereditor.Plugins.Processes.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Runtimes/Host/Tereditor.Plugins.Runtimes.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Visualize/Host/Tereditor.Plugins.Visualize.Host.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.A2ui/Host/Tereditor.Plugins.A2ui.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Codex/Host/Tereditor.Plugins.Codex.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Omp/Host/Tereditor.Plugins.Omp.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Pi/Host/Tereditor.Plugins.Pi.Host.csproj" />
