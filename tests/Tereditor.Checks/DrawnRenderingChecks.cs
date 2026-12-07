@@ -178,7 +178,7 @@ internal static class DrawnRenderingChecks
             var blocks = list.Blocks.ToArray();
             Require(blocks.Length == 3 + 20 + 10 + 10, $"Large blocks split into chunks: {blocks.Length} top-level blocks.");
             Require(list.Children.Count < 8, $"Only chunks near the viewport mount: {list.Children.Count}.");
-            var tables = blocks.Select(block => (block as ScrollViewer)?.Content as Grid).OfType<Grid>().ToArray();
+            var tables = blocks.Select(block => ((block as Tereditor.Plugins.UI.Kit.Markdown.ZoomableTable)?.Scroll.Content as LayoutTransformControl)?.Child as Grid).OfType<Grid>().ToArray();
             Require(tables.Length == 20 && tables.All(table => table.ColumnDefinitions.Select(column => column.Width).SequenceEqual(tables[0].ColumnDefinitions.Select(column => column.Width))),
                 "Table chunks share their column widths.");
             Require(tables[0].Children.OfType<Border>().Count(cell => cell.Background == Ui.Elevated) == 2 && tables[1].Children.OfType<Border>().All(cell => cell.Background != Ui.Elevated),

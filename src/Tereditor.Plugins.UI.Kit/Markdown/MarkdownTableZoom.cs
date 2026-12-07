@@ -48,7 +48,7 @@ internal sealed class TableZoomStore
 /// A table's horizontal scroller with its own zoom. Pinch, Ctrl or Command with the wheel over the table scale the table's
 /// layout (text stays vector), as in a diagram; plain scrolling and everything outside the table are untouched.
 /// </summary>
-internal sealed class ZoomableTable : Grid
+internal sealed class ZoomableTable : Panel
 {
     private readonly TableZoomStore store;
     private readonly int ordinal;
