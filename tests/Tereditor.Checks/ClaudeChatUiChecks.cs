@@ -321,6 +321,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(NarrowChat), NarrowChat);
         T(nameof(AttachmentChipsContained), AttachmentChipsContained);
         T(nameof(StructuredContextChips), StructuredContextChips);
+        T(nameof(MentionMenus), MentionMenus);
         T(nameof(PasteImages), PasteImages);
         T(nameof(ImageTokens), ImageTokens);
         T(nameof(ImageHistoryRecall), ImageHistoryRecall);

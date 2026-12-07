@@ -1289,6 +1289,14 @@ internal static class Program
             Console.WriteLine("PASS Claude chat UI checks");
             return;
         }
+        if (args.SequenceEqual(["--chat-mentions"]))
+        {
+            ChatMentionChecks.Run(root);
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ClaudeChatUiChecks.MentionMenus();
+            return;
+        }
         if (args.SequenceEqual(["--chat-chips"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2107,6 +2115,7 @@ internal static class Program
         Gate.Case("font-fallback", FontFallbackChecks.Run);
         Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
         Gate.Case("chat-chips", () => ClaudeChatUiChecks.RunChips(root));
+        Gate.Case("chat-mentions", () => ChatMentionChecks.Run(root));
         Gate.Case("chat-lifecycle", ChatLifecycleChecks.Run);
         Gate.Case("threading-gates", () => ThreadingGateChecks.Run(root));
         Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);

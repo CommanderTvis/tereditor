@@ -1844,15 +1844,34 @@ internal sealed partial class ChatView
         if (bashMode) { menu.IsOpen = false; return; }
         var text = input.Text ?? "";
         var caret = Math.Min(input.CaretIndex, text.Length);
-        var start = caret;
-        while (start > 0 && !char.IsWhiteSpace(text[start - 1])) start--;
-        var token = text[start..caret];
+        var (start, token) = MentionToken(text, caret);
         if (token.StartsWith('/') && start == 0 && transcript.Header is { } header)
         {
             ShowMenu(SlashEntries(header, token[1..], start, caret));
         }
-        else if (token.StartsWith('@')) _ = SearchFiles(token[1..], start, caret);
+        else if (token.StartsWith('@')) _ = SearchFiles(token.StartsWith("@\"", StringComparison.Ordinal) ? token[2..] : token[1..], start, caret);
         else menu.IsOpen = false;
+    }
+
+    /// <summary>
+    /// The word the caret ends and where it starts. A quoted mention (<c>@"/a/My Docs/x</c>, its quote still open) is one word with its spaces, which
+    /// is how a folder with a space in its name can be entered level by level.
+    /// </summary>
+    internal static (int Start, string Token) MentionToken(string text, int caret)
+    {
+        var quote = text.LastIndexOf("@\"", Math.Max(caret - 1, 0), StringComparison.Ordinal);
+        if (caret >= 2 && quote >= 0 && quote + 2 <= caret && (quote == 0 || char.IsWhiteSpace(text[quote - 1])) && text.IndexOf('"', quote + 2, caret - quote - 2) < 0)
+            return (quote, text[quote..caret]);
+        var start = caret;
+        while (start > 0 && !char.IsWhiteSpace(text[start - 1])) start--;
+        return (start, text[start..caret]);
+    }
+
+    /// <summary>What choosing a path inserts: a folder leaves a quoted path open so the next level can follow, a file closes it and adds a space.</summary>
+    internal static string MentionInsert(string path, bool directory)
+    {
+        var quoted = TerminalFacts.QuoteAttachPath(path);
+        return directory ? "@" + (quoted == path ? path : quoted[..^1]) : "@" + quoted + " ";
     }
 
     // Path mode: an absolute, home or explicitly relative path (or a drive); other queries search the workspace's files.
@@ -1871,7 +1890,7 @@ internal sealed partial class ChatView
             if (entries is not { Count: > 0 } && !(pathFirst && entries is not null))
             {
                 var found = await env.Client.RequestAsync(ChatContract.Files, new ChatFilesParams(workspaceId, query), search.Token);
-                entries = [.. found.Paths.Take(50).Select(path => new MenuEntry("@" + path, "", "@" + TerminalFacts.QuoteAttachPath(path) + (path.EndsWith('/') ? "" : " "), from, to))];
+                entries = [.. found.Paths.Take(50).Select(path => new MenuEntry("@" + path, "", MentionInsert(path, path.EndsWith('/')), from, to) { Continue = path.EndsWith('/') })];
                 if (entries.Count == 0 && !pathFirst && query.AsSpan().IndexOfAny('/', '\\') >= 0) entries = await CompletePath(query, from, to, search.Token) ?? entries;
             }
             if (search.IsCancellationRequested) return;
@@ -1890,8 +1909,8 @@ internal sealed partial class ChatView
         {
             var listing = await env.Client.RequestAsync(ChatContract.CompletePath, new ChatPathParams(workspaceId, chatId, query), cancellationToken);
             return [.. listing.Entries.Take(50).Select(entry => entry.IsDirectory
-                ? new MenuEntry("@" + directoryText + entry.Name + "/", "", "@" + TerminalFacts.QuoteAttachPath(directoryText + entry.Name + "/"), from, to) { Continue = true }
-                : new MenuEntry("@" + directoryText + entry.Name, "", "@" + TerminalFacts.QuoteAttachPath(directoryText + entry.Name) + " ", from, to))];
+                ? new MenuEntry("@" + directoryText + entry.Name + "/", "", MentionInsert(directoryText + entry.Name + "/", true), from, to) { Continue = true }
+                : new MenuEntry("@" + directoryText + entry.Name, "", MentionInsert(directoryText + entry.Name, false), from, to))];
         }
         catch (Exception error) when (error is not OperationCanceledException) { return null; }
     }
