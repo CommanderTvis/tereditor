@@ -43,6 +43,7 @@ internal sealed partial class EpubViewer : UserControl
     private MarkdownPreview? preview;
     private EpubPages? pages;
     private int loads;
+    private int finished;
     // A TOC jump or link followed before the book finished rendering, taken once it has.
     private int? waiting;
     private int page;
@@ -110,6 +111,8 @@ internal sealed partial class EpubViewer : UserControl
         if (preview is null) Load();
     }
 
+    /// <summary>How many loads have ended, whatever they did, for the checks.</summary>
+    internal int Finished => finished;
     internal bool Paged { get; private set; }
     internal MarkdownPreview? Preview => preview;
     internal EpubBook? Book => book;
@@ -145,6 +148,9 @@ internal sealed partial class EpubViewer : UserControl
         {
             var opened = await Task.Run(async () => await context.RequestAsync(EpubContract.Open, new(workspace, path), token), token);
             if (opened.Error is { } error) { Fail("This EPUB could not be read: " + error); return; }
+            // The same book again (every open file reports a change when a project's watch restarts) keeps the pages, scroll and
+            // find on screen; a rebuilt preview would blink.
+            if (preview is not null && book is { } shown && shown.Markdown == opened.Markdown) return;
             var parsed = await Task.Run(() => MarkdownPreview.Parse(opened.Markdown), token);
             if (token.IsCancellationRequested || generation != loads) return;
             Show(opened, parsed);
@@ -154,6 +160,7 @@ internal sealed partial class EpubViewer : UserControl
         {
             if (!token.IsCancellationRequested && generation == loads) Fail("This EPUB could not be opened: " + error.Message);
         }
+        finally { finished++; }
     }
 
     private void Fail(string message)

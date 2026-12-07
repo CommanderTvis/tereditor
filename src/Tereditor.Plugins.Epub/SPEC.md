@@ -41,7 +41,8 @@ Settings › Plugins enables it. While it is disabled nothing claims `.epub` and
   URL and open through the kit's ordinary link path (the system browser on desktop).
 
 The host caches the last four converted books by absolute path, size and write time; a rewrite of the file
-misses the cache and the viewer reloads on the file's revision.
+misses the cache and the viewer reloads on the file's revision. A reload that returns the same Markdown (every open
+file reports a change when a project's watch restarts) keeps the rendered preview, scroll and Find instead of rebuilding it.
 
 ## Conversion
 

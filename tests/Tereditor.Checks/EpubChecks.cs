@@ -130,6 +130,12 @@ internal static class EpubChecks
         preview.Offset = default;
         E2eWorkspace.Until(() => preview.GetLogicalDescendants().OfType<Image>().Count(image => image.Name == "MarkdownImage" && image.Source is Bitmap) >= 2);
 
+        // A watch that restarts reports the open book as changed: the same book keeps its preview, pages and scroll.
+        var finished = viewer.Finished;
+        app.Workbench.BumpRevisions(window.WorkspaceRoot, ["book.epub"]);
+        E2eWorkspace.Until(() => viewer.Finished > finished);
+        Require(viewer.Preview == preview && viewer.Book == book, "An unchanged book keeps its rendered preview when its file reports a change.");
+
         // An in-book link jumps to its target; an external link is a link to its URL.
         var links = preview.GetLogicalDescendants().OfType<MarkdownLink>().ToList();
         var external = links.Single(link => Label(link) == "the web");
