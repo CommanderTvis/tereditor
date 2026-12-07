@@ -1293,3 +1293,5 @@ Tereditor.Plugins.Api.UI.CompanionRegistration.ItemDetails.init -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.EmbedTerminal(string! workspaceId, string! tabKey) -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Api.UI.CompanionItem.operator !=(Tereditor.Plugins.Api.UI.CompanionItem? left, Tereditor.Plugins.Api.UI.CompanionItem? right) -> bool
 static Tereditor.Plugins.Api.UI.CompanionItem.operator ==(Tereditor.Plugins.Api.UI.CompanionItem? left, Tereditor.Plugins.Api.UI.CompanionItem? right) -> bool
+Tereditor.Plugins.Api.UI.TerminalOpenOptions.Title.get -> string?
+Tereditor.Plugins.Api.UI.TerminalOpenOptions.Title.init -> void

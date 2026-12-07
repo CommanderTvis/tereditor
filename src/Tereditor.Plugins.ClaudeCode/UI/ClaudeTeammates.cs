@@ -36,11 +36,24 @@ internal sealed class ClaudeTeammates(IPluginUIContext context, ClaudeCodeStore 
     {
         foreach (var key in lists.Keys.Where(key => key.Workspace == workspaceId).ToArray()) { lists.Remove(key); chosen.Remove(key); }
         promoted.RemoveWhere(key => key.Workspace == workspaceId);
+        foreach (var key in shownStatus.Keys.Where(key => key.Workspace == workspaceId).ToArray()) shownStatus.Remove(key);
     }
 
-    /// <summary>Whether a terminal is a teammate of some lead: its status change redraws that lead's header.</summary>
-    public bool IsTeammate(string workspaceId, string tabKey) =>
-        lists.Values.Any(list => list.WorkspaceId == workspaceId && list.Teammates.Any(teammate => teammate.TabKey == tabKey));
+    private readonly Dictionary<(string Workspace, string TabKey), CompanionItemStatus> shownStatus = [];
+
+    /// <summary>
+    /// Whether a status report moved a teammate's shown status, which redraws its lead's header. Most reports (each tool call)
+    /// leave it as it was and redraw nothing, so an open list or a focused header is not rebuilt under the user.
+    /// </summary>
+    public bool StatusMoved(string workspaceId, string tabKey)
+    {
+        if (lists.Values.Where(list => list.WorkspaceId == workspaceId).SelectMany(list => list.Teammates).FirstOrDefault(teammate => teammate.TabKey == tabKey) is not { } teammate)
+            return false;
+        var status = StatusOf(teammate, store.Session(workspaceId, tabKey));
+        if (shownStatus.TryGetValue((workspaceId, tabKey), out var shown) && shown == status) return false;
+        shownStatus[(workspaceId, tabKey)] = status;
+        return true;
+    }
 
     public IReadOnlyList<Teammate> Of(CompanionHost host) => lists.GetValueOrDefault((host.WorkspaceId, host.TabKey))?.Teammates ?? [];
 
@@ -67,7 +80,7 @@ internal sealed class ClaudeTeammates(IPluginUIContext context, ClaudeCodeStore 
     {
         promoted.Add((host.WorkspaceId, teammate.TabKey));
         Changed?.Invoke(host);
-        try { await context.OpenTerminalAsync(host.WorkspaceId, new TerminalOpenOptions { TabKey = teammate.TabKey }); }
+        try { await context.OpenTerminalAsync(host.WorkspaceId, new TerminalOpenOptions { TabKey = teammate.TabKey, Title = teammate.Name }); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Log.Warn("Opening a teammate's tab failed: " + error.Message); }
     }
 
@@ -80,7 +93,7 @@ internal sealed class ClaudeTeammates(IPluginUIContext context, ClaudeCodeStore 
 
     /// <summary>A teammate's live state, from its own terminal's status reports.</summary>
     public static CompanionItemStatus StatusOf(Teammate teammate, ClaudeSessionState? session) =>
-        !teammate.Started ? CompanionItemStatus.Done : session?.Status switch
+        !teammate.Started ? CompanionItemStatus.None : session?.Status switch
         {
             ClaudeCodeStatus.Blocked or ClaudeCodeStatus.Idle => CompanionItemStatus.Waiting,
             ClaudeCodeStatus.Done or ClaudeCodeStatus.Failed => CompanionItemStatus.Done,

@@ -114,23 +114,40 @@ internal static class AgentTeamsE2E
             lead.Companion.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[0]));
         var researcherSession = TerminalLaunch.SessionFor(owner.WorkspaceId, teammateKeys[0]);
         Until(() => app.Terminals.Views.Any(view => view.SessionId == researcherSession && view.Text.Contains("researcher is reviewing the plan", StringComparison.Ordinal)));
+        // Typing in the pane reaches the teammate's own terminal: the view holds the session, it does not just watch.
+        var embedded = lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Single().View!;
+        Until(() => embedded.Backend is { Started.IsCompletedSuccessfully: true } && !embedded.IsWatching);
+        embedded.Write("typed-into-researcher");
+        Until(() => app.Terminals.Views.Any(view => view.SessionId == researcherSession && view.Text.Contains("typed-into-researcher", StringComparison.Ordinal)));
+        Require(!TerminalsE2E.TerminalTabs(app).Any(item => teammateKeys.Contains(item.Id)), "Teammates open no tab of their own until asked.");
         Settle();
         Capture(app, lead, "lead-two-teammates");
         CaptureList(app, lead);
 
-        // Keyboard: Down on the focused header moves to the tester, Up back to the researcher.
-        Key(app, lead, Avalonia.Input.Key.Down);
+        // Keyboard: focused once, Down moves to the tester, Down again wraps to the task board, Up twice returns to the researcher.
+        var toggle = (Button)Named(lead, Selector + "Toggle")!;
+        toggle.Focus();
+        Until(() => toggle.IsFocused);
+        Press(app, Avalonia.Input.Key.Down);
         Until(() => Texts(Named(lead, Selector)!).Contains("tester", StringComparison.Ordinal) &&
             lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[1]));
-        Key(app, lead, Avalonia.Input.Key.Up);
-        Until(() => Texts(Named(lead, Selector)!).Contains("researcher", StringComparison.Ordinal));
+        Require(Named(lead, Selector + "Toggle") is { IsFocused: true }, "The rebuilt header keeps the keyboard.");
+        Press(app, Avalonia.Input.Key.Down);
+        Until(() => Texts(Named(lead, Selector)!).Contains("Task board", StringComparison.Ordinal) && !lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any());
+        Press(app, Avalonia.Input.Key.Up);
+        Until(() => Texts(Named(lead, Selector)!).Contains("tester", StringComparison.Ordinal));
+        Press(app, Avalonia.Input.Key.Up);
+        Until(() => Texts(Named(lead, Selector)!).Contains("researcher", StringComparison.Ordinal) &&
+            lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[0]));
         Require(CompanionStrip.Step([], 1) is null, "An empty list has nothing to step to.");
 
         // Promote the researcher to a tab of its own: the tab joins the same session, and the pane points to it.
         app.Click(lead.Companion!.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeTeammateOpenTab"));
         Until(() => TerminalsE2E.TerminalTabs(app).Any(item => item.Id == teammateKeys[0]) &&
             lead.Companion?.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeTeammateInTab") == true);
-        var promoted = TerminalsE2E.View(app, TerminalsE2E.TerminalTabs(app).Single(item => item.Id == teammateKeys[0]));
+        var promotedTab = TerminalsE2E.TerminalTabs(app).Single(item => item.Id == teammateKeys[0]);
+        Until(() => TerminalsE2E.TerminalTabs(app).Single(item => item.Id == teammateKeys[0]).Title == "researcher");
+        var promoted = TerminalsE2E.View(app, promotedTab);
         Until(() => promoted.Backend is HostTerminal { Started.IsCompletedSuccessfully: true } host && host.Text.Contains("researcher is reviewing the plan", StringComparison.Ordinal));
         window.Layout.Select(window.Layout.State.Groups.Single(group => window.Layout.Tabs(group.Id).Any(item => item.Id == tab.Id)).Id, tab.Id);
 
@@ -163,11 +180,8 @@ internal static class AgentTeamsE2E
         item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
     }
 
-    private static void Key(E2eWorkspace app, Control lead, Key key)
+    private static void Press(E2eWorkspace app, Key key)
     {
-        var toggle = (Button)Named(lead, Selector + "Toggle")!;
-        toggle.Focus();
-        Until(() => toggle.IsFocused);
         app.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
         app.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
     }

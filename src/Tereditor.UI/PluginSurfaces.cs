@@ -494,6 +494,8 @@ public sealed partial class WorkbenchWindow
     private void FillCompanionStrips(Panel strips, string prefix, CompanionHost hostRef, PluginRow<CompanionRegistration>[] available, string? openKey,
         Action<PluginRow<CompanionRegistration>> toggle, Action<PluginRow<CompanionRegistration>> open)
     {
+        // A rebuild (a choice made from the keyboard, a status change) keeps the keyboard on the same button of the new row.
+        var focusedName = strips.IsKeyboardFocusWithin ? TopLevel.GetTopLevel(strips)?.FocusManager?.GetFocusedElement() is Control { Name: { } name } ? name : null : null;
         strips.Children.Clear();
         var entries = available.SelectMany(companion => CompanionEntries(companion, hostRef, openKey, () => open(companion))).ToArray();
         if (entries.Length <= 1)
@@ -507,8 +509,11 @@ public sealed partial class WorkbenchWindow
         var title = (lead.Value.InstanceTitle is { } instance ? Safely(() => instance(hostRef)) : null) ?? lead.Value.Title;
         var nouns = available.Where(row => entries.Any(entry => entry.Key.StartsWith(row.PluginId + "_" + row.Value.Kind + "_", StringComparison.Ordinal)))
             .Select(row => row.Value.Title.ToLowerInvariant()).Distinct().ToArray();
-        strips.Children.Add(CompanionStrip.CreateSelector(prefix + "Selector", PluginIcons.Resolve(lead.Value.Icon, Plugins.Entry(lead.PluginId), Ui.Muted, 14),
-            title, nouns.Length == 1 ? nouns[0] : "item", entries, shown is not null, shown is null ? null : () => toggle(shown)));
+        var selector = CompanionStrip.CreateSelector(prefix + "Selector", PluginIcons.Resolve(lead.Value.Icon, Plugins.Entry(lead.PluginId), Ui.Muted, 14),
+            title, nouns.Length == 1 ? nouns[0] : "item", entries, shown is not null, shown is null ? null : () => toggle(shown));
+        strips.Children.Add(selector);
+        if (focusedName is not null && selector.GetLogicalDescendants().OfType<Button>().FirstOrDefault(button => button.Name == focusedName) is { } again)
+            again.Focus(Avalonia.Input.NavigationMethod.Directional);
     }
 
     // A companion's entries for the selector: its detailed items, its titled items, or itself. Only the shown companion has a current item.
@@ -835,6 +840,11 @@ public sealed partial class WorkbenchWindow
             : leaves.Contains(Layout.View.FocusedCenter) ? Layout.View.FocusedCenter : leaves[0];
         if (options.Command is { } command) terminalCommands[workspaceRoot + ":" + tabKey] = command;
         Layout.NewTerminal(target, tabKey);
+        if (options.Title is { Length: > 0 and <= TerminalTab.MaxTitleLength } title)
+        {
+            Layout.Retitle(workspaceRoot, tabKey, title);
+            await ShareAsync(HostStateChange.TitleTerminal(new TerminalRef(workspaceRoot, tabKey), title));
+        }
         return tabKey;
     }
 

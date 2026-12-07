@@ -1076,22 +1076,26 @@ exit 1. `-V` answers `tmux 3.4` when there is no real tmux. Every other call `ex
 own directory, or fails with exit 127, so a real outer tmux keeps working. The token names the lead terminal; an unknown one
 is a 404.
 
-Traced from Claude Code 2.1.335 with a logging tmux (one teammate, then a second):
+Traced from Claude Code 2.1.335 with a logging tmux in front of a real tmux 3.4 (one teammate, `scout`; 16 calls):
 
-1. `-V`; `-L S has-session -t claude-swarm` (exit 1 the first time).
-2. `new-session -d -s claude-swarm -n swarm-view -P -F #{pane_id} -- cat` prints `%0`; later teammates
-   `list-windows -t claude-swarm -F #{window_name}` and `split-window -d -t <pane> -v|-h -P -F #{pane_id} -- cat`, then
-   `select-layout -t claude-swarm:swarm-view tiled`.
-3. `list-panes -t claude-swarm:swarm-view -F #{pane_id}`; `set-option -w … pane-border-status top`; `set-option -p -t %0`
-   `window-style`, `pane-border-style`, `pane-active-border-style`, `pane-border-format`, `remain-on-exit failed`;
-   `select-pane -t %0 -T <name>`; sometimes `show-options -Av -t %0 default-shell`.
+1. `-V`; `-L claude-swarm-<pid> has-session -t claude-swarm` (exit 1, no server yet).
+2. `new-session -d -s claude-swarm -n swarm-view -P -F #{pane_id} -- cat` prints `%0`.
+3. `list-panes -t claude-swarm:swarm-view -F #{pane_id}`; `set-option -w -t claude-swarm:swarm-view pane-border-status top`;
+   `set-option -p -t %0` `window-style`, `pane-border-style`, `pane-active-border-style`; `select-pane -t %0 -T scout`;
+   `set-option -p -t %0 pane-border-format …`; `list-panes` again; `set-option -p -t %0 remain-on-exit failed`.
 4. `respawn-pane -k -t %0 -- "cd <cwd> && env CLAUDECODE=1 CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 … claude --agent-id
    name@team --agent-name … --team-name … --agent-color … --parent-session-id … --lead-verify-key … --permission-mode …
    --model …"` replaces the `cat` placeholder with the teammate.
-5. `kill-pane -t %0` when the teammate is done; `kill-session`/`kill-server` at the end.
+5. `kill-pane -t %0` when the teammate is done.
+
+Inside a real tmux pane the teammate itself then sees `TMUX` and calls `show -gv focus-events` and a `display-message` of eight
+tab-separated fields; a tereditor teammate terminal has no `TMUX`, so it makes neither call. Read from the CLI's bundle, not
+traced: a second teammate calls `list-windows -t claude-swarm -F #{window_name}`, `split-window -d -t <pane> -v|-h -P -F
+#{pane_id} -- cat` and `select-layout … tiled`, and some paths call `show-options -Av -t <pane> default-shell`,
+`new-window` and `resize-pane`. The drift check lists the 14 commands the installed CLI's tmux backend names.
 
 `TmuxEmulator` keeps sessions, windows and panes per lead and server (numbers are never reused) and answers these and
-`new-window`, `display-message`, `send-keys` (key names typed), `capture-pane` (empty), `resize-pane`, `last-pane`,
+`display-message`, `send-keys` (key names typed), `capture-pane` (empty), `resize-pane`, `last-pane`,
 `kill-session`, `kill-server`, with tmux's own words for errors (`can't find pane: %9`, `duplicate session: x`,
 `no server running on …`). An unknown command fails as tmux does, `unknown command: x`, exit 1, and is logged. Replies are
 those of a UTF-8 client, as a tereditor terminal always is: tmux turns a tab or a non-ASCII letter into `_` only for a
@@ -1103,7 +1107,7 @@ terminal and need no pane tag. `kill-pane` closes the terminal; closing the lead
 
 The `teammates` channel (`TeammateList`, snapshot `teammatesSnapshot`) feeds the UI's companion: kind `teammates`, one item per
 teammate with its live status from its own status reports (Running; Waiting for input on a permission request or idle; Done
-when stopped or not started), the pane showing the chosen teammate's terminal (`EmbedTerminal`) under a bar with
+when stopped; no status while Claude Code holds the pane before the teammate starts), the pane showing the chosen teammate's terminal (`EmbedTerminal`) under a bar with
 Open as Tab. A teammate opened as a tab stays listed and the pane points to the tab.
 
 Fragile: the protocol is Claude Code's internal one (the version-drift check reads the installed CLI's tmux backend and fails

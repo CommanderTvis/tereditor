@@ -51,7 +51,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
             store.Apply(push);
             NotifyAway(context, store, push);
             // A teammate's status shows in its lead's companion header.
-            if (teammates.IsTeammate(push.WorkspaceId, push.TabKey)) context.Invalidate();
+            if (teammates.StatusMoved(push.WorkspaceId, push.TabKey)) context.Invalidate();
         });
         var teamChanges = context.Subscribe(ClaudeCodeContract.Teammates, teammates.Apply);
         context.Companion(teammates.Registration());

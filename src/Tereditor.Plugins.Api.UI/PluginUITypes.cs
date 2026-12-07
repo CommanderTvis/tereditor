@@ -329,6 +329,9 @@ public sealed record TerminalOpenOptions
 
     /// <summary>The centre group to place a new tab in; the last-focused centre group otherwise.</summary>
     public string? GroupId { get; init; }
+
+    /// <summary>The name of a new tab, held as the user's own name; an existing tab keeps its name.</summary>
+    public string? Title { get; init; }
 }
 
 /// <summary>Options for <see cref="IPluginUIContext.PickFileAsync"/>.</summary>
