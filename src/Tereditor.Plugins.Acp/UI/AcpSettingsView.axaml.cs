@@ -33,6 +33,8 @@ internal sealed partial class AcpSettingsView : Grid
     // The selected row ("registry:" and the id for a registry agent that is not installed) and the id its pane was built for; the pane is kept
     // across list refreshes so typing is not interrupted.
     private string? selectedId;
+    // Whether the user chose a row. Until then the default selection follows the installed agents, see RenderList.
+    private bool pickedByUser;
     private string? paneId;
     // Agents being updated right now, and why the last update of an agent failed.
     private readonly HashSet<string> updating = [];
@@ -53,7 +55,7 @@ internal sealed partial class AcpSettingsView : Grid
         this.context = context;
         defaultNote = this.FindControl<TextBlock>("AcpDefaultNote")!;
         master = new MasterDetail("AcpAgents");
-        master.Selected += id => { selectedId = id; ShowPane(true); };
+        master.Selected += id => { selectedId = id; pickedByUser = true; ShowPane(true); };
         status = new TextBlock { Name = "AcpRegistryStatus", FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
         search = new TextBox { Name = "AcpSearch", PlaceholderText = "Search agents", FontSize = 12 };
         Avalonia.Automation.AutomationProperties.SetName(search, "search agents");
@@ -211,7 +213,7 @@ internal sealed partial class AcpSettingsView : Grid
         }
         panel.Children.Add(Text(string.Join(" · ", AcpRows.Agents([entry], registry, problems, defaultId)[0].Tags), detail: true));
         if (detail.Description.Length > 0) panel.Children.Add(Text(detail.Description));
-        panel.Children.Add(Text(detail.Version, detail: true));
+        if (detail.VersionLine is { } versionLine) panel.Children.Add(Text(versionLine, detail: true));
         panel.Children.Add(Text(detail.SourceLine, detail: true));
         var links = new WrapPanel { Name = "AcpLinks" };
         if (Link(detail.Website, "Website ↗") is { } website) links.Children.Add(website);
@@ -459,6 +461,9 @@ internal sealed partial class AcpSettingsView : Grid
         if (registry is not null && combined.Available.Count == 0) notes.Add(string.IsNullOrWhiteSpace(search.Text) ? "Every registry agent is installed." : "No agent matches the search.");
         notesPanel.Children.Clear();
         foreach (var note in notes) notesPanel.Children.Add(Text(note, detail: true));
+        // The registry and the installed list arrive in either order. A registry row that was selected by default, before the installed agents
+        // were listed, gives way to the first installed agent; the user's own choice stays.
+        if (!pickedByUser && selectedId?.StartsWith(RegistryPrefix, StringComparison.Ordinal) == true && combined.Installed.Count > 0) selectedId = combined.Installed[0].Entry.Id;
         master.SetRows(rows, selectedId);
         var previous = selectedId;
         selectedId = master.SelectedId;

@@ -932,11 +932,18 @@ internal static class AcpChecks
         Require(Tereditor.Plugins.Acp.UI.AcpRows.Agents(entries, null, problems, "").Single(row => row.Entry.Id == "pi-acp").Tags.SequenceEqual(["Registry"]), "Without the registry list there is no Not recommended or Update available tag.");
 
         var detail = new Tereditor.Plugins.Acp.UI.AcpAgentDetail(entries[1], Tereditor.Plugins.Acp.UI.AcpRows.RegistryAgent(entries[1], view), problems["goose"]);
-        Require(detail is { IsRegistry: true, License: "Apache-2.0", Website: "https://goose.example/", CanReinstall: true, CanUpdate: false, UpdateTo: null } && detail.Version == "Version 1.57.0" && detail.SourceLine.Contains("example.invalid", StringComparison.Ordinal) && detail.InstallStatus.Contains("missing", StringComparison.Ordinal) && detail.Location == "/x/goose", "The detail of a registry agent shows its version, source, links, license, status and where the program is.");
+        Require(detail is { IsRegistry: true, License: "Apache-2.0", Website: "https://goose.example/", CanReinstall: true, CanUpdate: false, UpdateTo: null } && detail.VersionLine == "Version 1.57.0" && detail.SourceLine.Contains("example.invalid", StringComparison.Ordinal) && detail.InstallStatus.Contains("missing", StringComparison.Ordinal) && detail.Location == "/x/goose", "The detail of a registry agent shows its version, source, links, license, status and where the program is.");
         var pi = new Tereditor.Plugins.Acp.UI.AcpAgentDetail(entries[0], Tereditor.Plugins.Acp.UI.AcpRows.RegistryAgent(entries[0], view), null);
-        Require(pi is { CanUpdate: true, CanReinstall: false, UpdateTo: "0.0.34" } && pi.InstallStatus == "Version 0.0.34 is available." && (pi.Version + " " + pi.InstallStatus).Split(pi.Entry.Version!).Length == 2 && pi.Location.StartsWith("bunx ", StringComparison.Ordinal), "An older install offers an update, and an npx agent says what runs it.");
+        Require(pi is { CanUpdate: true, CanReinstall: false, UpdateTo: "0.0.34" } && pi.InstallStatus == "Installed 0.0.1. Version 0.0.34 is available." && pi.VersionLine == "Version 0.0.1" && pi.Location.StartsWith("bunx ", StringComparison.Ordinal), "An older install offers an update, and says both versions; an npx agent says what runs it.");
         var custom = new Tereditor.Plugins.Acp.UI.AcpAgentDetail(entries[2], null, null);
-        Require(custom is { IsRegistry: false, CanUpdate: false, CanReinstall: false, InstallStatus: "Custom" } && custom.SourceLine == "Added by you" && custom.CommandLine == "/bin/zed", "A custom agent has no update or reinstall.");
+        Require(custom is { IsRegistry: false, CanUpdate: false, CanReinstall: false, InstallStatus: "Custom" } && custom.SourceLine == "Added by you" && custom.CommandLine == "/bin/zed" && custom.VersionLine == "Custom agent: you provide the program", "A custom agent has no update or reinstall.");
+        // A registry install whose npm source names its version shows the version once, in the source line; a download with no versioned source keeps the Version line.
+        var pinned = new Tereditor.Plugins.Acp.UI.AcpAgentDetail(new AcpAgentEntry("copilot", "GitHub Copilot", "npx") { Origin = "registry", Version = "1.0.121", Source = "@github/copilot@1.0.121" }, null, null);
+        var unversioned = new Tereditor.Plugins.Acp.UI.AcpAgentDetail(new AcpAgentEntry("goose", "goose", "/x/goose") { Origin = "registry", Version = "1.0.121", Source = "https://example.invalid/goose/latest.tar.bz2" }, null, null);
+        Require(pinned.VersionLine is null && pinned.SourceLine.Contains("@github/copilot@1.0.121", StringComparison.Ordinal) && unversioned.VersionLine == "Version 1.0.121", "A source that names the version replaces the Version line; a source without one keeps it.");
+        Require(Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("@github/copilot@1.0.121", "1.0.121") && Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("foo-1.0.12.tar.gz", "1.0.12") && Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("npx -y pkg@1.0.12", "1.0.12")
+            && !Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("@x/y@1.0.121", "1.0.12") && !Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("pkg@1.0.12.1", "1.0.12") && !Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("https://example.invalid/latest.tgz", "1.0.12") && !Tereditor.Plugins.Acp.UI.AcpRows.NamesVersion("pkg@1.0.1", ""),
+            "A version counts only as a whole: 1.0.12 is not named by 1.0.121 or 1.0.12.1, and a missing version is never named.");
 
         var overridden = entries[1] with { CommandOverride = "/other/goose", UseDefaultArgs = false, ArgsOverride = ["acp", "--fast"], Args = ["acp"] };
         Require(overridden.LaunchCommand() == "/other/goose" && overridden.LaunchArgs().SequenceEqual(["acp", "--fast"]) && entries[1].LaunchCommand() == "/x/goose" && entries[1].LaunchArgs().Count == 0, "An executable override and own arguments replace the registry's; without them the registry's are used.");
@@ -1374,6 +1381,20 @@ internal static class AcpChecks
             return view;
         }
 
+        // A page over the given installs and registry, for the detail-page checks and renders.
+        internal static Avalonia.Controls.Control CreateWith(IReadOnlyList<AcpAgentEntry> entries, AcpRegistryView registry)
+        {
+            Requests = [];
+            Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            current = new([.. entries]);
+            registryView = registry;
+            return new Tereditor.Plugins.Acp.UI.AcpSettingsView(Create<IPluginUIContext, UpdateHost>());
+        }
+
+        private static AcpRegistryView registryView = new([
+            new("junie", "Junie", "4100.8.0", "JetBrains agent") { Installable = true, Kinds = ["npx"] },
+            new("github-copilot-cli", "GitHub Copilot", "1.0.112", "GitHub agent") { Installable = true, Kinds = ["npx"] }], "built-in");
+
         protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
         {
             switch (method!.Name)
@@ -1390,9 +1411,7 @@ internal static class AcpChecks
                         {
                             case "agents": result = current; break;
                             case "registry":
-                                result = new AcpRegistryView([
-                                    new("junie", "Junie", "4100.8.0", "JetBrains agent") { Installable = true, Kinds = ["npx"] },
-                                    new("github-copilot-cli", "GitHub Copilot", "1.0.112", "GitHub agent") { Installable = true, Kinds = ["npx"] }], "built-in");
+                                result = registryView;
                                 break;
                             case "installPlan":
                                 {
@@ -1423,6 +1442,71 @@ internal static class AcpChecks
     }
 
     private sealed record AcpSettingsViewHandle(Tereditor.Plugins.Acp.UI.AcpSettingsView View);
+
+    // Settings > ACP detail pages, light and dark, one fixture each: a registry install whose source names its version shows that version once;
+    // a source without a version keeps the Version line; an install behind the registry names both versions. Saves each window as a PNG
+    // (printed as RENDER paths; kept with TEREDITOR_CHECKS_KEEP=1).
+    internal static void DetailPages()
+    {
+        UiChecks.EnsureHeadlessApp();
+        var previousContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext(Avalonia.Threading.Dispatcher.UIThread, Avalonia.Threading.DispatcherPriority.Normal));
+        var application = Avalonia.Application.Current!;
+        var original = Ui.Theme;
+        var variant = application.RequestedThemeVariant;
+        var problems = new List<string>();
+        try
+        {
+            var copilot = new AcpAgentEntry("github-copilot-cli", "GitHub Copilot", "npx") { Origin = "registry", Version = "1.0.121", Source = "@github/copilot@1.0.121", Args = ["-y", "@github/copilot@1.0.121"] };
+            var goose = new AcpAgentEntry("goose", "goose", "/x/goose") { Origin = "registry", Version = "1.57.0", Source = "https://example.invalid/goose/latest/goose.tar.bz2" };
+            var junie = new AcpAgentEntry("junie", "Junie", "npx") { Origin = "registry", Version = "4020.10.0", Source = "@jetbrains/junie@4020.10.0", Args = ["-y", "@jetbrains/junie@4020.10.0"] };
+            var legacy = new AcpAgentEntry("pi-acp", "Pi", "npx") { Origin = "registry", Version = "0.0.1", Args = ["-y", "pi-acp@0.0.1"] };
+            var registry = new AcpRegistryView([
+                new("github-copilot-cli", "GitHub Copilot", "1.0.121", "GitHub agent") { Installable = true, Kinds = ["npx"] },
+                new("goose", "goose", "1.57.0", "Goose agent") { Installable = true, Kinds = ["binary"] },
+                new("junie", "Junie", "4100.8.0", "JetBrains agent") { Installable = true, Kinds = ["npx"] },
+                new("pi-acp", "Pi", "0.0.1", "Pi agent") { Installable = true, Kinds = ["npx"] }], "built-in");
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                application.RequestedThemeVariant = theme == "light" ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                foreach (var (entry, expectation) in new (AcpAgentEntry Entry, Func<List<string>, string?> Check)[]
+                {
+                    (copilot, texts => !texts.Contains("Version 1.0.121") && texts.Any(text => text.Contains("Source: @github/copilot@1.0.121", StringComparison.Ordinal)) ? null : "the source names the version and there is no Version line"),
+                    (goose, texts => texts.Contains("Version 1.57.0") && texts.Sum(text => text.Split("1.57.0").Length - 1) == 1 ? null : "a source without a version keeps the Version line"),
+                    (junie, texts => texts.Any(text => text.Contains("Installed 4020.10.0. Version 4100.8.0 is available.", StringComparison.Ordinal)) ? null : "an update names the installed and the available version"),
+                    (legacy, texts => texts.Contains("Version 0.0.1") ? null : "an install with no source to name the version keeps the Version line"),
+                })
+                {
+                    var view = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.CreateWith([entry], registry);
+                    var window = new Avalonia.Controls.Window { Width = 900, Height = 620, Background = Ui.Surface, Content = view };
+                    window.Show();
+                    void Settle() { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
+                    var pane = "AcpAgentDetail_" + entry.Id;
+                    // The agent list arrives from the host on a pool thread and is applied on the dispatcher, so wait for the pane with a generous bound.
+                    for (var tries = 0; tries < 3000 && view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().All(control => control.Name != pane); tries++) { Settle(); Thread.Sleep(10); }
+                    Settle();
+                    var panel = view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().FirstOrDefault(control => control.Name == pane);
+                    var texts = panel?.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Select(text => text.Text ?? "").ToList() ?? [];
+                    var picture = CheckRoot.Artifact("acp-detail", $"{entry.Id}-{theme}.png");
+                    using (var frame = window.CaptureRenderedFrame()) frame?.Save(picture, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                    Console.WriteLine("RENDER " + picture);
+                    window.Close();
+                    var problem = panel is null
+                        ? "the detail page is not shown; named: " + string.Join(",", view.GetVisualDescendants().OfType<Avalonia.Controls.Control>().Select(control => control.Name).Where(name => name?.StartsWith("Acp", StringComparison.Ordinal) == true))
+                        : expectation(texts);
+                    if (problem is not null) problems.Add($"{theme} {entry.Id}: {problem}. Texts: {string.Join(" | ", texts)}");
+                }
+            }
+        }
+        finally
+        {
+            application.RequestedThemeVariant = variant;
+            Ui.Apply(original);
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+        Require(problems.Count == 0, "The ACP detail pages: " + string.Join(" / ", problems));
+    }
 
     internal static void UpdateButton()
     {

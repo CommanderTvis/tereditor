@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Tereditor.Plugins.Acp.UI;
 
 /// <summary>One registry entry as the settings list shows it.</summary>
@@ -55,6 +57,13 @@ internal static class AcpRows
         return new AcpCombinedList(installed, available);
     }
 
+    /// <summary>
+    /// Whether <paramref name="text"/> names <paramref name="version"/> as a version of its own: "1.0.121" in "@github/copilot@1.0.121" yes, and
+    /// "1.0.12" in "@x/y@1.0.121" or "1.0.12.1" no.
+    /// </summary>
+    public static bool NamesVersion(string text, string version) =>
+        version.Length > 0 && Regex.IsMatch(text, @"(?<![\d.])" + Regex.Escape(version) + @"(?!\d|\.\d)", RegexOptions.CultureInvariant);
+
     /// <summary>The registry's own entry for an installed registry agent, when the registry list is loaded.</summary>
     public static AcpRegistryAgent? RegistryAgent(AcpAgentEntry entry, AcpRegistryView? view) =>
         entry.Origin == "registry" ? view?.Agents.FirstOrDefault(agent => agent.Id == entry.Id) : null;
@@ -78,13 +87,20 @@ internal sealed record AcpAgentDetail(AcpAgentEntry Entry, AcpRegistryAgent? Reg
     public string? Website => Entry.Website ?? Registry?.Website;
     public string? Repository => Entry.Repository ?? Registry?.Repository;
     public string? License => Entry.License ?? Registry?.License;
-    public string Version => IsRegistry ? "Version " + (Entry.Version ?? "unknown") : "Custom agent: you provide the program";
+    /// <summary>
+    /// The version line, or null when the source line already names the installed version (a registry install from an npm or PyPI package
+    /// spec, for example). A download with no versioned source keeps the line. A custom agent says it has no registry version.
+    /// </summary>
+    public string? VersionLine => !IsRegistry ? "Custom agent: you provide the program"
+        : Entry.Version is not { Length: > 0 } version ? "Version unknown"
+        : Entry.Source is { } source && AcpRows.NamesVersion(source, version) ? null
+        : "Version " + version;
     public string SourceLine => IsRegistry ? "From the ACP registry: " + Entry.Id + (Entry.Source is { } source ? "\nSource: " + source : "") : "Added by you";
     /// <summary>The newer version the registry offers, when there is one.</summary>
     public string? UpdateTo => Registry is { } registry && registry.Version != Entry.Version ? registry.Version : null;
     public bool CanUpdate => IsRegistry && UpdateTo is not null && Registry!.Installable;
     public bool CanReinstall => IsRegistry && UpdateTo is null && Registry is { Installable: true };
-    public string InstallStatus => !IsRegistry ? "Custom" : Problem is { } problem ? problem : UpdateTo is { } newer ? $"Version {newer} is available." : "Installed";
+    public string InstallStatus => !IsRegistry ? "Custom" : Problem is { } problem ? problem : UpdateTo is { } newer ? $"Installed {Entry.Version ?? "unknown"}. Version {newer} is available." : "Installed";
     /// <summary>Where the program is: the managed file, or the runner (Bun for npx entries, uvx) that fetches the pinned package.</summary>
     public string Location => Path.IsPathRooted(Entry.LaunchCommand()) ? Entry.LaunchCommand()
         : Entry is { Origin: "registry", CommandOverride.Length: 0, Command: "npx" } ? "bunx runs the package named above (npx only if Bun cannot be provided)" : Entry.LaunchCommand() + " runs the package named above";

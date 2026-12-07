@@ -115,8 +115,10 @@ internal sealed class AcpAgentPane : DockPanel
             case AgentPaneTab.Context:
                 panel.Children.Add(Ui.Text(entry.Name, Ui.TextBrush, 13));
                 if (entry.Description is { Length: > 0 } description) panel.Children.Add(Line(description));
-                if (entry.Version is { Length: > 0 } version) panel.Children.Add(Line("Version " + version, hint: true));
-                panel.Children.Add(Line("Runs: " + string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args)), hint: true, name: "AcpAgentRuns"));
+                // The Runs line names the package (npx pkg@1.2.3, for example); the version line is left out where it already does.
+                var runs = string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args));
+                if (entry.Version is { Length: > 0 } version && !AcpRows.NamesVersion(runs, version)) panel.Children.Add(Line("Version " + version, hint: true));
+                panel.Children.Add(Line("Runs: " + runs, hint: true, name: "AcpAgentRuns"));
                 panel.Children.Add(Line("Folder: " + (entry.Cwd.Length > 0 ? entry.Cwd : ScopedSetting.AbbreviateHomePath(workspaceId)), hint: true));
                 panel.Children.Add(Line("The agent reports its own context in the chat."));
                 panel.Children.Add(SettingsLink());
