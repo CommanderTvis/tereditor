@@ -584,8 +584,17 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
     }
     private TaskCompletionSource? watchGate;
     internal TaskCompletionSource HoldWatch() => watchGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private System.Threading.Channels.Channel<WorkspaceFileChanges>? watchFeed;
+    /// <summary>From now on the watcher reports only the batches a check writes here, never the real file system's.</summary>
+    internal System.Threading.Channels.ChannelWriter<WorkspaceFileChanges> FeedWatch() =>
+        (watchFeed = System.Threading.Channels.Channel.CreateUnbounded<WorkspaceFileChanges>()).Writer;
     public async IAsyncEnumerable<WorkspaceFileChanges> WatchFilesAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        if (Rules.watchFeed is { } feed)
+        {
+            await foreach (var batch in feed.Reader.ReadAllAsync(cancellationToken)) yield return batch;
+            yield break;
+        }
         var gate = Rules.watchGate; Rules.watchGate = null;
         if (gate is not null) await gate.Task.WaitAsync(cancellationToken);
         await foreach (var changes in inner.WatchFilesAsync(cancellationToken)) yield return changes;
@@ -609,12 +618,31 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
         if (Rules.ReadAnswer?.Invoke(path) is { } answer) return answer;
         Rules.gates.Remove(path, out var gate);
         var document = await inner.ReadFileAsync(path, ct);
-        if (gate is not null) await gate.Task.WaitAsync(ct);
+        if (gate is not null)
+        {
+            Interlocked.Increment(ref Rules.heldReads);
+            await gate.Task.WaitAsync(ct);
+        }
         return document;
     }
+    private int heldReads;
+    /// <summary>Reads that have read the file and now wait at a <see cref="Hold"/> gate (or waited there).</summary>
+    internal int HeldReads => Volatile.Read(ref Rules.heldReads);
     public ValueTask<IReadOnlyList<string>> ImportFilesAsync(FileTransferRequest request, CancellationToken cancellationToken = default) => inner.ImportFilesAsync(request, cancellationToken);
     public ValueTask<string> SavePromptImageAsync(byte[] data, CancellationToken cancellationToken = default) => inner.SavePromptImageAsync(data, cancellationToken);
-    public ValueTask SaveFileAsync(FileSaveRequest request, CancellationToken ct = default) => inner.SaveFileAsync(request, ct);
+    private TaskCompletionSource? saveGate;
+    private int savesWritten;
+    /// <summary>The next save writes the file, then holds its acknowledgement until the gate opens, as a slow remote host would.</summary>
+    internal TaskCompletionSource HoldSaveAck() => Rules.saveGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>Saves the host has carried out, acknowledged or not.</summary>
+    internal int SavesWritten => Volatile.Read(ref Rules.savesWritten);
+    public async ValueTask SaveFileAsync(FileSaveRequest request, CancellationToken ct = default)
+    {
+        var gate = Rules.saveGate; Rules.saveGate = null;
+        try { await inner.SaveFileAsync(request, ct); }
+        finally { Interlocked.Increment(ref Rules.savesWritten); }
+        if (gate is not null) await gate.Task.WaitAsync(ct);
+    }
     public async ValueTask<WorkspaceInfo> OpenProjectAsync(string path, CancellationToken ct = default)
     {
         var gate = Rules.openGate; Rules.openGate = null;

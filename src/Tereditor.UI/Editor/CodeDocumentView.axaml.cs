@@ -6,6 +6,19 @@ using Tereditor.Scintilla;
 
 namespace Tereditor.UI.Editor;
 
+/// <summary>What a fresh read of an open file means for its editor.</summary>
+internal enum DiskVerdict
+{
+    /// <summary>The disk holds the text this buffer last loaded, saved or is saving: nothing changed for it.</summary>
+    Same,
+    /// <summary>The disk holds exactly the buffer's unsaved text, written by someone else; the buffer took it as saved.</summary>
+    Adopted,
+    /// <summary>Someone else changed the file: reload a clean buffer, or warn over unsaved edits.</summary>
+    Changed,
+    /// <summary>The read may predate one of this buffer's own saves or reloads; read again instead of judging it.</summary>
+    Stale,
+}
+
 internal sealed partial class CodeDocumentView : UserControl, IDisposable
 {
     private readonly IProjectServices host;
@@ -24,6 +37,52 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
     internal string Workspace => workspace;
     internal bool IsDisposed => disposed;
     internal bool HasPendingChanges => saving || Editor.IsModified;
+
+    /// <summary>
+    /// Advances whenever this buffer's own idea of the disk text may move: a save starting or ending, or a reload. A
+    /// read of the file taken at one epoch is stale once the epoch moves, so <see cref="JudgeDisk"/> refuses to judge it.
+    /// </summary>
+    internal long DiskEpoch { get; private set; }
+
+    /// <summary>Whether a save of this buffer is in flight.</summary>
+    internal bool Saving => saving;
+
+    /// <summary>Asks to read the file again; <see cref="RecheckAfterSave"/> calls it once the save in flight ends.</summary>
+    internal Action? DiskRecheck { get; set; }
+    private bool recheckWhenSaved;
+
+    /// <summary>A read was dropped because a save was in flight; the file is read again when that save ends, so a change from someone else is not missed.</summary>
+    internal void RecheckAfterSave() => recheckWhenSaved = true;
+
+    /// <summary>
+    /// The one place that decides whether this file changed on disk under its editor. <paramref name="disk"/> was read
+    /// when <see cref="DiskEpoch"/> was <paramref name="epoch"/>. Text this buffer last loaded or saved, or now shows, is
+    /// never an external change; anything else is, whoever wrote it.
+    /// </summary>
+    internal DiskVerdict JudgeDisk(FileDocument disk, long epoch)
+    {
+        if (disposed) return DiskVerdict.Same;
+        // A save started, finished or a reload happened since the read: it may show the disk before our own write.
+        if (saving || epoch != DiskEpoch) return DiskVerdict.Stale;
+        if (disk.ImageData is null && disk.Info?.IsText != false)
+        {
+            if (disk.Text == original) return DiskVerdict.Same;
+            // Another tereditor view or a tool wrote exactly what this buffer holds: adopt it as saved.
+            if (disk.Text == Editor.Text) return DiskVerdict.Adopted;
+        }
+        return DiskVerdict.Changed;
+    }
+
+    /// <summary>Takes <paramref name="text"/>, equal to the buffer, as what is on disk now; the buffer becomes clean.</summary>
+    internal void AdoptDisk(string text)
+    {
+        if (disposed || saving || Editor.Text != text) return;
+        original = text;
+        DiskEpoch++;
+        Editor.MarkSaved();
+        ChangedOnDisk = false;
+        UpdateModified();
+    }
     private readonly Border deletedBanner, changedBanner;
     private readonly DetectedIndent? detectedIndent;
     private EditorConfigIndent? editorConfig;
@@ -86,6 +145,7 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
         if (saving || disposed || !Editor.IsModified) return null;
         saving = true;
         var text = Editor.Text;
+        DiskEpoch++;
         try
         {
             await host.SaveFileAsync(new(workspace, path, original, text, overwrite));
@@ -99,7 +159,12 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
             return null;
         }
         catch (Exception error) { return error; }
-        finally { saving = false; if (!disposed) UpdateModified(); }
+        finally
+        {
+            saving = false; DiskEpoch++;
+            if (!disposed) UpdateModified();
+            if (recheckWhenSaved && !disposed) { recheckWhenSaved = false; DiskRecheck?.Invoke(); }
+        }
     }
 
     /// <summary>
@@ -152,7 +217,7 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
         if (disposed) return;
         var line = Editor.FirstVisibleLine;
         reloading = true;
-        try { original = file.Text; Editor.Text = file.Text; Editor.MarkSaved(); }
+        try { original = file.Text; DiskEpoch++; Editor.Text = file.Text; Editor.MarkSaved(); }
         finally { reloading = false; }
         Editor.ScrollToLine(line);
         ChangedOnDisk = false;
@@ -169,7 +234,7 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
         if (disposed || HasPendingChanges || text == original) return false;
         var line = Editor.FirstVisibleLine;
         reloading = true;
-        try { original = text; Editor.Text = text; Editor.MarkSaved(); }
+        try { original = text; DiskEpoch++; Editor.Text = text; Editor.MarkSaved(); }
         finally { reloading = false; }
         Editor.ScrollToLine(line);
         UpdateModified();

@@ -358,6 +358,14 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
   each is asked in turn; a Cancel or Compare keeps the window open with the files already handled saved.
   The dialog's reads and saves run through the host adapters, never on the UI thread. A dirty editor whose
   file the watcher saw change shows a banner above its text until it is saved, reloaded or its edits undone.
+- Whether a watched file changed under an editor is decided in one place, `CodeDocumentView.JudgeDisk`, against
+  the text the editor last loaded or saved (never the hash from when it opened, which a save does not update).
+  That text, or exactly the buffer's own text (adopted as saved), is not a change; anything else is, whoever wrote
+  it, including an older version tereditor saved earlier. A save starting or ending, or a reload, moves the
+  editor's disk epoch: a read taken at an older epoch, or during a save, is not judged but read again (after the
+  save ends), so a late event for our own save neither warns nor rolls a clean buffer back, and an external edit
+  that lands during the save is still found. A clean editor reloads a real change; a dirty one shows the banner.
+  Nothing compares modification times. `--disk-changes` covers these sequences.
 - An open tab follows its file through a rename or move, of the file or of a folder above it: its path,
   title, tooltip, highlighting and language-server document (closed under the old path, opened under the
   new one on the next inspection) take the new path, and the persisted layout keeps it. The tab keeps its id,

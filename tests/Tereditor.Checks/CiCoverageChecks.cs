@@ -73,6 +73,7 @@ internal static partial class CiCoverageChecks
         ["--dialog-overlay"] = Cases("dialog-overlay"),
         ["--diff-virtualization"] = Cases("DiffVirtualizationChecks", "ChangesReviewChecks"),
         ["--diff-width"] = Cases("diff-width"),
+        ["--disk-changes"] = Cases("disk-changes"),
         ["--discord"] = Cases("DiscordChecks-RunHostAsync", "DiscordChecks-RunUi"),
         ["--dock-input"] = Cases("DockInputChecks"),
         ["--documents"] = Cases("documents"),

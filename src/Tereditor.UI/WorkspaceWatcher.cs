@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
 using Tereditor.UI.Docking;
+using Tereditor.UI.Editor;
 using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI;
@@ -27,6 +28,9 @@ public sealed partial class WorkbenchWindow
 
     /// <summary>Coalesced refreshes triggered by the workspace watcher, the native analogue of the reference's fsChanged frames.</summary>
     public int WatchRefreshes { get; private set; }
+
+    /// <summary>Reads of open documents applied after a watcher refresh; checks wait on it instead of on time.</summary>
+    internal int DocumentRereads { get; private set; }
 
     private void StopWatching()
     {
@@ -185,11 +189,15 @@ public sealed partial class WorkbenchWindow
                     deletedDocuments.Contains(workspace + ":" + tab.Id)))
             .ToArray();
         var refreshed = false;
+        var recheck = new List<string>();
         foreach (var tab in tabs)
         {
             var key = workspace + ":" + tab.Id;
             if (request != projectRequest) return;
             if (!documents.TryGetValue(key, out var known)) continue;
+            // The editor's own saves and reloads move its epoch; a read that straddles one is judged again later.
+            var editorAtRead = EditableDocument(documentContent.GetValueOrDefault(key));
+            var epoch = editorAtRead?.DiskEpoch ?? 0;
             await DocumentRequest(key).RunAsync(async token =>
             {
                 try { return new Reread(await Task.Run(async () => await session.ReadFileAsync(tab.Path, token), token)); }
@@ -203,14 +211,37 @@ public sealed partial class WorkbenchWindow
             }, read =>
             {
                 if (read is null || request != projectRequest || !LiveDocuments().Contains(key) || !documents.TryGetValue(key, out var current)) return;
-                var pending = Body<Editor.CodeDocumentView>(key) is { HasPendingChanges: true };
+                DocumentRereads++;
+                var editor = EditableDocument(documentContent.GetValueOrDefault(key));
+                var pending = editor is { HasPendingChanges: true };
                 if (read.File is not { } file) { Missing(key, tab, read.RenamedTo, pending); return; }
+                bool unchanged;
+                if (editor is not null)
+                {
+                    // The editor decides against the text it last loaded or saved, never against a hash from when it opened.
+                    var verdict = ReferenceEquals(editor, editorAtRead) ? editor.JudgeDisk(file, epoch) : DiskVerdict.Stale;
+                    if (verdict == DiskVerdict.Stale)
+                    {
+                        if (editor.Saving) editor.RecheckAfterSave(); else recheck.Add(tab.Path);
+                        return;
+                    }
+                    if (verdict == DiskVerdict.Adopted) editor.AdoptDisk(file.Text);
+                    unchanged = verdict != DiskVerdict.Changed;
+                    if (unchanged)
+                    {
+                        // The record takes the fresh read so its hash describes the file again.
+                        documents[key] = file;
+                        editor.ChangedOnDisk = false;
+                        MarkDeletedOnDisk(key, false);
+                        return;
+                    }
+                }
                 // Byte-only files read as empty text, so the hash decides whether anything changed.
-                var unchanged = file.Info?.Sha256 is { } hash ? hash == current.Info?.Sha256 : file.Text == current.Text && file.ImageData is null;
+                else unchanged = file.Info?.Sha256 is { } hash ? hash == current.Info?.Sha256 : file.Text == current.Text && file.ImageData is null;
                 // Unsaved edits are kept; the tab's editor says the file moved on so the conflict shows before Save is pressed.
                 if (pending)
                 {
-                    if (EditableDocument(documentContent.GetValueOrDefault(key)) is { } dirty) dirty.ChangedOnDisk = !unchanged;
+                    editor!.ChangedOnDisk = true;
                     return;
                 }
                 MarkDeletedOnDisk(key, false);
@@ -219,6 +250,7 @@ public sealed partial class WorkbenchWindow
             }, lifetime.Token);
         }
         if (refreshed && request == projectRequest) surface.RefreshContents();
+        if (recheck.Count > 0 && request == projectRequest) ScheduleWatchRefresh(recheck, false);
 
         void Missing(string key, DockTab tab, string? renamedTo, bool pending)
         {

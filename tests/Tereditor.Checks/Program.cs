@@ -1128,6 +1128,11 @@ internal static class Program
         if (args.SequenceEqual(["--a2ui-conformance"]))
         {
             A2uiConformanceChecks.Run();
+        if (args.SequenceEqual(["--disk-changes"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            DiskChangeChecks.Run(root);
             return;
         }
         if (args.SequenceEqual(["--visualize-host"]))
@@ -2130,6 +2135,7 @@ internal static class Program
         Gate.Case("path-drop", () => ClaudeChatUiChecks.PathDrops(root));
         Gate.Case("agent-teams", () => RunPumped(() => AgentTeamsChecks.Run(root)));
         Gate.Case("agent-teams-ui", () => E2E.AgentTeamsE2E.Run(root));
+        Gate.Case("disk-changes", () => DiskChangeChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

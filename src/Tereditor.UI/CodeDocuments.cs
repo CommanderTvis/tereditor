@@ -61,10 +61,18 @@ public sealed partial class WorkbenchWindow
                 Layout.Keep(group.Id, tabId);
                 if (focused) editor!.Focus();
             }
-        }, text => { documents[key] = document with { Text = text }; EmitSaved(key); }, () => { surface.RefreshModified(); SaveStateChanged?.Invoke(); }, Report, find);
+        }, text =>
+        {
+            // The record follows the saved text and any rename since it was opened. Its old hash no longer describes the
+            // file, so it is dropped and comparisons fall back to the text until the next read brings the new one.
+            var current = documents.GetValueOrDefault(key) ?? document;
+            documents[key] = current with { Text = text, Info = current.Info is { } info ? info with { Sha256 = null, ByteLength = null } : null };
+            EmitSaved(key);
+        }, () => { surface.RefreshModified(); SaveStateChanged?.Invoke(); }, Report, find);
         view.LanguageSourceServer = document.ReadOnly && IsDependencySource(document.Path) ? dependencySourceServers.GetValueOrDefault(workspaceRoot + "\0" + document.Path) ?? "" : "";
         ApplyEditorPreferences(view);
         view.DeletedOnDisk = deletedDocuments.Contains(key);
+        view.DiskRecheck = () => { if (view.Workspace == workspaceRoot) ScheduleWatchRefresh([view.FilePath], false); };
         ReportSelections(view.Editor, new DockTab(tabId, Path.GetFileName(document.Path), "file", document.Path));
         OfferFileActions(view.Editor, document.Path);
         if (view.Editor.ContextMenu is { } menu) view.AddLanguageMenu(menu);
