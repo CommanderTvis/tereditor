@@ -131,7 +131,7 @@ publish toggle automation changes without requesting another update.
     including while hovered or pressed, so selection stays distinct from pointer feedback.
   - Search and bounded document presentation. Find searches rendered text blocks or a Scintilla
     buffer within the supplied scope, selects and scrolls the current match, and restores the
-    opening control's focus on Escape.
+    opening control's focus on Escape. Enter / Shift+Enter and, while the bar is open, Mod+G / Mod+Shift+G step.
   - `Visualization.ZoomGesture` shares the fork's zoom bounds, toolbar step, Control/Command detection
     and bounded wheel delta math; Avalonia's upward-positive line delta is converted to pixels.
   - `ScopedSetting` provides configuration scope/source rows and their filter toolbar;

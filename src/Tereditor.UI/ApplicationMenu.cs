@@ -108,7 +108,7 @@ public static class ApplicationMenu
         // Mod+Z stays Undo's key equivalent; this item shows Ghostty's other undo chord and acts whatever has focus.
         edit.Items.Add(Follow(Item("Undo Close Tab", WindowShortcuts.UndoClose.Gesture, () => window.UndoClose()), WindowShortcuts.UndoClose, window));
         edit.Items.Add(new NativeMenuItemSeparator());
-        edit.Items.Add(Item("Find", Key.F, Command, () => Edit(window, Key.F, Command, _ => { })));
+        edit.Items.Add(Item("Find", Key.F, Command, () => Edit(window, Key.F, Command, box => Press(box, Key.F, Command))));
         edit.Items.Add(Shortcut("Go to File…", WindowShortcuts.GoToFile));
         edit.Items.Add(new NativeMenuItemSeparator());
         var language = Language(window);
@@ -254,6 +254,11 @@ public static class ApplicationMenu
         var focused = window.FocusManager?.GetFocusedElement();
         if (focused is TextBox box) { text(box); return; }
         if (key == Key.None || focused is not Interactive target) return;
+        Press(target, key, modifiers);
+    }
+
+    private static void Press(Interactive target, Key key, KeyModifiers modifiers)
+    {
         target.RaiseEvent(new KeyEventArgs
         {
             RoutedEvent = InputElement.KeyDownEvent,

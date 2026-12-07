@@ -15,7 +15,7 @@ using Tereditor.Scintilla;
 namespace Tereditor.Plugins.UI.Kit;
 
 /// <summary>
-/// Find in rendered text or an editor: Mod+F opens it, Enter / Shift+Enter step with wrap, a count shows
+/// Find in rendered text or an editor: Mod+F opens it, Enter / Shift+Enter (or Mod+G / Mod+Shift+G) step with wrap, a count shows
 /// <c>i/n</c>, and Escape closes it. The current match is selected and scrolled into view; the whole visible
 /// document is searched case-insensitively, and a match spanning two text blocks is not found.
 /// </summary>
@@ -57,12 +57,14 @@ public sealed class FindBar : Border
 
     public bool Missed => matches.Count == 0 && !string.IsNullOrEmpty(input.Text);
 
-    /// <summary>Routes Mod+F from <paramref name="host"/> to this bar.</summary>
+    /// <summary>Routes Mod+F from <paramref name="host"/> to this bar, and Mod+G / Mod+Shift+G to the next and previous match while it is open.</summary>
     public void Attach(Control host) => host.AddHandler(KeyDownEvent, (_, e) =>
     {
-        if (e.Key != Key.F || e.KeyModifiers is not (KeyModifiers.Meta or KeyModifiers.Control)) return;
-        e.Handled = true;
-        Open();
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var mod = e.KeyModifiers & ~KeyModifiers.Shift;
+        if (mod is not (KeyModifiers.Meta or KeyModifiers.Control)) return;
+        if (e.Key == Key.F && !shift) { e.Handled = true; Open(); }
+        else if (e.Key == Key.G && IsVisible) { e.Handled = true; Step(shift ? -1 : 1); }
     }, Avalonia.Interactivity.RoutingStrategies.Bubble);
 
     public void Open()
