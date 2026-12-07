@@ -172,7 +172,8 @@
         "Effort": "high",
         "LaunchedByUi": true,
         "AgentPid": null,
-        "AgentStarted": null
+        "AgentStarted": null,
+        "CodeMode": null
       }
     },
     {
@@ -189,7 +190,8 @@
         "Effort": null,
         "LaunchedByUi": null,
         "AgentPid": null,
-        "AgentStarted": null
+        "AgentStarted": null,
+        "CodeMode": null
       }
     }
   ],
