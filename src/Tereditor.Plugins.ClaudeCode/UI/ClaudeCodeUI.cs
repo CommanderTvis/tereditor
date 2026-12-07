@@ -13,6 +13,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
         var store = new ClaudeCodeStore();
+        var teammates = new ClaudeTeammates(context, store);
         var glyph = new ClaudeGlyph(context);
         var actions = new IdeActions(context);
         var chat = new PluginChatClient(context);
@@ -49,7 +50,11 @@ public sealed class ClaudeCodeUI : PluginUIModule
         {
             store.Apply(push);
             NotifyAway(context, store, push);
+            // A teammate's status shows in its lead's companion header.
+            if (teammates.IsTeammate(push.WorkspaceId, push.TabKey)) context.Invalidate();
         });
+        var teamChanges = context.Subscribe(ClaudeCodeContract.Teammates, teammates.Apply);
+        context.Companion(teammates.Registration());
 
 #pragma warning disable TDT001 // A workspace event reads its status; nothing awaits it, and it handles its own failures.
         async void Hydrate(string workspace)
@@ -60,6 +65,8 @@ public sealed class ClaudeCodeUI : PluginUIModule
             {
                 var rows = await context.RequestAsync(ClaudeCodeContract.StatusSnapshot, new(workspace));
                 if (!disposed) foreach (var row in rows) store.Apply(row);
+                var teams = await context.RequestAsync(ClaudeCodeContract.TeammatesSnapshot, new(workspace));
+                if (!disposed) foreach (var team in teams) teammates.Apply(team);
             }
             catch (Exception error) when (error is not OperationCanceledException) { }
         }
@@ -68,6 +75,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
             hydrated.Remove(workspace);
             actions.ForgetWorkspace(workspace);
             store.EvictWorkspace(workspace);
+            teammates.EvictWorkspace(workspace);
         });
         context.SettingsSection(new("Claude Code", "asset:claude.svg", () => new ClaudeCodeSettingsSection(context)));
         context.KeymapAction(new("OpenConfig", "Open Claude Code configuration", "Claude Code", () =>
@@ -177,7 +185,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
             catch (Exception error) when (error is not OperationCanceledException) { }
         }
         var ide = context.Subscribe(ClaudeCodeContract.IdeAction, request => _ = actions.HandleAsync(request));
-        return () => { disposed = true; probeOnSettings.Dispose(); status.Dispose(); editors.Dispose(); ide.Dispose(); actions.Dispose(); chatSelections.Dispose(); };
+        return () => { disposed = true; probeOnSettings.Dispose(); status.Dispose(); teamChanges.Dispose(); editors.Dispose(); ide.Dispose(); actions.Dispose(); chatSelections.Dispose(); };
     }
 
     // Only live pushes ask: a hydrated snapshot row is where a session already stood, not something that just happened.
