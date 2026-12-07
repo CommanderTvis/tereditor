@@ -213,6 +213,7 @@ mermaid-stroke
 mermaid-render
 markdown-images
 markdown-html-tables
+markdown-table-zoom
 drawn-rendering
 design
 design-roles

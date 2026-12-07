@@ -148,6 +148,7 @@ internal static partial class CiCoverageChecks
         ["--markdown-images"] = Cases("markdown-images"),
         ["--markdown-link-diffs"] = Cases("markdown-link-diffs"),
         ["--markdown-link-layout"] = Cases("drawn-rendering"),
+        ["--markdown-table-zoom"] = Cases("markdown-table-zoom"),
         ["--markdown-tables"] = Cases("markdown-table-diffs", "markdown-mermaid-diffs"),
         ["--menu-layout"] = Cases("MenuLayoutChecks", "menu-layout-real"),
         ["--menu-popups"] = Cases("menu-popups"),

@@ -1596,6 +1596,13 @@ internal static class Program
             MarkdownMermaidDiffChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--markdown-table-zoom"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            MarkdownTableZoomChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--markdown-link-diffs"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -1997,6 +2004,7 @@ internal static class Program
         Gate.Case("mermaid-render", MermaidRenderChecks.Run);
         Gate.Case("markdown-images", MarkdownImageChecks.Run);
         Gate.Case("markdown-html-tables", MarkdownHtmlTableChecks.Run);
+        Gate.Case("markdown-table-zoom", MarkdownTableZoomChecks.Run);
         Gate.Case("drawn-rendering", DrawnRenderingChecks.Run);
         Gate.Case("design", () => Design.DesignChecks.Run(write: false));
         Gate.Case("design-roles", () => { Design.RoleChecks.Run(); Design.OptionCardChecks.Run(); });

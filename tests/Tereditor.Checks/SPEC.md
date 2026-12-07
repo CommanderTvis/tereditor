@@ -940,3 +940,5 @@ server to verify endpoint-specific private routing, reconnect, route replacement
 owned-handler disposal. These fixtures require neither a real tailnet nor account login.
 
 The Git UI fixture waits for the exact remembered commit row after switching back to a workspace; mounting its frame alone does not mean its deferred commit catalog has reconciled.
+
+`MarkdownTableZoomChecks.cs` (`-- --markdown-table-zoom`, also in the default gate) checks that a zoom gesture over a Markdown table scales only that table (wheel, pinch), limits, reset, scrolling, the scale kept across a live edit, split tables, and 60, 100 and 160 percent in light and dark (`TEREDITOR_TABLE_ZOOM_CAPTURE=<folder>` saves the frames).

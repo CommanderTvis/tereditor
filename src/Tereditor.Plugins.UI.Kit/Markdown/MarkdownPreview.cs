@@ -42,6 +42,8 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
     private ThemeManifest? diagramTheme;
     private readonly bool renderDiagrams;
     private string? diffMark;
+    private readonly TableZoomStore tableZoom = new();
+    private int tableCount;
     public MarkdownDocument Document { get; }
 
     public MarkdownPreview(string text, string path, MarkdownContext context)
@@ -241,13 +243,7 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
                     grid.RowDefinitions.Add(new(GridLength.Auto));
                     for (var column = 0; column < rows[row].Count; column++) Ui.Place(grid, TableCellView(rows[row], row, column), row, column);
                 }
-                return new ScrollViewer
-                {
-                    Content = grid,
-                    HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
-                    Margin = new Thickness(0, 12)
-                };
+                return new ZoomableTable(tableZoom, tableCount++, grid, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto) { Margin = new Thickness(0, 12) };
             case AlertBlock alert:
                 var kind = alert.Kind.ToString().ToLowerInvariant();
                 var color = kind switch { "note" => Ui.Info, "tip" => Ui.Success, "warning" => Ui.Warning, "caution" => Ui.Danger, _ => Ui.Accent };

@@ -245,6 +245,7 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
         var restoreFocus = focused is not null && preview.IsKeyboardFocusWithin;
         next.RetainProperties(preview);
+        next.AdoptTableZoom(preview);
         preview.Dispose();
         body.Children.Remove(preview);
         preview = next;

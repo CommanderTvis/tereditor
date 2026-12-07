@@ -307,6 +307,17 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   drawing is light-themed; a stylesheet's dark media rule is not applied.
 - Paragraphs containing Markdown images or inline HTML images reserve the full image height,
   including inside table cells, rather than clipping pictures to a fixed text line height.
+- A zoom gesture over a Markdown table scales that table alone (`ZoomableTable`, `MarkdownTableZoom.cs`): trackpad pinch,
+  Control or Command with the wheel, and a two-finger pinch on touch (Android; the browser build gets the same
+  recognizer from touch pointer events but is unchecked on a device). It uses the diagrams' `ZoomGesture` step and the
+  25% to 600% limits, and scales layout through a `LayoutTransformControl`, so text stays vector, selection, find and
+  links work, and zooming out fits a wide table to the pane. Zoomed in, the table scrolls inside its own block; the page
+  never moves sideways and a plain wheel still scrolls the page. A small level chip (top right of a zoomed table) resets
+  it to 100%. Scales are kept per table position in the document and adopted by the preview that replaces one after an
+  edit or reload; a table inserted above shifts the positions. Chunks of a split table share one scale and virtualized
+  chunks take it when realized. Shown wherever `MarkdownPreview` renders: Markdown file previews and split view,
+  rendered diffs, Blueprint, Forge Markdown, Visualize cards, the EPUB viewer and chat request previews. Chat replies use
+  the chat view's own renderer and do not zoom tables. HTML tables zoom unless they use percentage widths.
 - Rendered Markdown diffs align pipe tables as complete blocks, then compare their rows and cell text.
   Insertion/deletion marks belong inside cells; pipes, alignment separators and container prefixes stay
   outside the marks so added and removed tables still render as tables. Changed headers and paired cells

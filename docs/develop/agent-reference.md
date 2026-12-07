@@ -180,6 +180,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--syntax` | TextMate coverage, incremental edits, Unicode, theme changes, attachment/disposal, diff syntax styling. |
 | `--documents` | Resource renderers and file/diff body translations. |
 | `--editor`, `--markdown`, `--markdown-find`, `--markdown-images`, `--markdown-chunks` | Editor integration, source editing, Settings › Editor's indentation (.editorconfig, detection, settings), font family with fallback and line height in editors and diffs, Markdown rendering and search; image loading; chunked large Markdown blocks. |
+| `--markdown-table-zoom` | Pinch or Ctrl/Cmd+wheel over a Markdown table scales that table only: limits, reset, scrolling, scale kept after an edit, split tables, 60/100/160 % light and dark. |
 | `--markdown-link-diffs` | Links in a rendered Markdown diff: a changed label is marked inside the link, a changed address shows the old link removed and the new one added; whole links, emphasis, linked images, reference links and autolinks, in the full and focused diff under every theme. `TEREDITOR_LINK_DIFF_CAPTURE=<folder>` saves a frame per case and theme. |
 | `--markdown-copy-link` | Copy link on a right-clicked Markdown link: web, relative, anchor, spec and HTML links; the menu keeps Copy and contributed actions; a right click does not follow the link. Also runs in `--ui`. |
 | `--agent-marks`, `--agent-launches` | Agent decorations through workspace switches and the terminal tab menu's Copy session ID; host and UI launch behavior. |

@@ -121,6 +121,7 @@ public sealed partial class MarkdownPreview
         var header = rows.TakeWhile(row => row.IsHeader).Count();
         var group = new HorizontalScrollGroup();
         var chunks = new List<Control>();
+        var ordinal = tableCount++;
         for (var start = header; start < rows.Length; start += TableChunkRows)
         {
             var end = Math.Min(rows.Length, start + TableChunkRows);
@@ -138,14 +139,11 @@ public sealed partial class MarkdownPreview
                     Ui.Place(grid, cell, line, column);
                 }
             }
-            var scroll = group.Add(new ScrollViewer
+            var scroll = new ZoomableTable(tableZoom, ordinal, grid, last ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden, shown.Length * (context.FontSize * 1.6 + 10))
             {
-                Content = grid,
-                HorizontalScrollBarVisibility = last ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
                 Margin = new Thickness(0, first ? 12 : 0, 0, last ? 12 : 0)
-            });
-            scroll.SetValue(MarkdownBlockList.EstimateProperty, shown.Length * (context.FontSize * 1.6 + 10));
+            };
+            group.Add(scroll.Scroll);
             chunks.Add(SourcedLines(scroll, first ? blockStart : rows[start].Line + 1, last ? blockEnd : rows[end - 1].Line + 1));
         }
         return chunks;

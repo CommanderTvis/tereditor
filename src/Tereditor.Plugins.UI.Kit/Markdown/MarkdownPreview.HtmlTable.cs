@@ -241,12 +241,7 @@ public sealed partial class MarkdownPreview
             CollapseMargins(title);
             panel.Children.Add(title);
         }
-        panel.Children.Add(percent ? grid : new ScrollViewer
-        {
-            Content = grid,
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
-        });
+        panel.Children.Add(percent ? grid : new ZoomableTable(tableZoom, tableCount++, grid, Avalonia.Controls.Primitives.ScrollBarVisibility.Auto));
         return panel;
     }
 }
