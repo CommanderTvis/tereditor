@@ -181,7 +181,8 @@ A read of a file that is gone throws `FileNotFoundException` (a remote client ge
   reset, checkout, branch and tag create or delete, fetch, pull, push, stash, `pack-refs` and `worktree add|remove`
   all reach every workspace of the repository, and external staging refreshes Changes without a file-content change.
   The Git directories are found from the `.git` entry of the workspace or the nearest folder above it (a project
-  below the repository root), never by running Git. A folder that appears after the set started restarts it.
+  below the repository root), never by running Git. `worktrees` or `reftable` appearing or going restarts the set (a watched Git folder that
+  vanishes is no failure), so the first linked worktree is watched and removing the last keeps changes arriving.
   Git watchers start before the root's, so a root that cannot be watched (a full inotify table, a refused
   FSEventStream) leaves repository changes watched. `--git-events` checks every operation above from the main
   checkout, a linked worktree, a folder below the root and a WebSocket client; reftable only where Git can create one.
