@@ -13,6 +13,7 @@ using Avalonia.VisualTree;
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.ClaudeCode;
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Plugins;
 using Tereditor.UI.Terminal;
@@ -50,6 +51,11 @@ internal static class AgentTeamsE2E
         var owner = new TerminalRef(lead.Launch.WorkspaceRoot, lead.Launch.TabKey);
         var shell = app.Terminals.Views.Last(view => view.SessionId == lead.Launch.SessionId);
         Until(() => shell.Started.IsCompletedSuccessfully);
+        // The launcher's own line, run in the lead's real shell: the variable is set and our tmux comes first on PATH.
+        var line = Tereditor.Plugins.ClaudeCode.UI.ClaudeLaunch.WithAgentTeams("sh -c 'echo TEAMS_PROBE:$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS:$(command -v tmux):'",
+            ClaudeAgentTeams.Terminals, "", HostPlatform.Linux, null, teammateTerminals: true);
+        lead.Write(line + "\r");
+        Until(() => System.Text.RegularExpressions.Regex.IsMatch(shell.Text, "TEAMS_PROBE:1:/[^:\\s]*/tmux-shim/tmux:"));
         T Wait<T>(Func<Task<T>> work) { var task = Task.Run(work); Until(() => task.IsCompleted); return task.GetAwaiter().GetResult(); }
 
         // One companion item: the visualization row as it always was.

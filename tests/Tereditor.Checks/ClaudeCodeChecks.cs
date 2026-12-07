@@ -1162,7 +1162,7 @@ internal static class ClaudeCodeChecks
         Directory.CreateDirectory(directory);
         var log = Path.Combine(directory, "launch.log");
         var fake = Path.Combine(directory, "fake-claude");
-        File.WriteAllText(fake, $"#!/bin/sh\nif [ \"$1\" = --help ]; then printf '%s\\n' '  --permission-mode <mode>   Permission mode to use (choices: \"acceptEdits\", \"manual\",' '      \"plan\", \"bypassPermissions\")'; exit 0; fi\nif [ \"$1\" = auth ]; then exit 1; fi\ncase \"$*\" in /context*|*' /usage') exit 1 ;; esac\nprintf 'teams=%s\\ntmux=%s\\n' \"$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS\" \"$(command -v tmux)\" > '{log}.teams'\nprintf '%s\\n' \"agent-view=$CLAUDE_CODE_DISABLE_AGENT_VIEW\" \"$@\" > '{log}.part' && mv '{log}.part' '{log}'\n");
+        File.WriteAllText(fake, $"#!/bin/sh\nif [ \"$1\" = --help ]; then printf '%s\\n' '  --permission-mode <mode>   Permission mode to use (choices: \"acceptEdits\", \"manual\",' '      \"plan\", \"bypassPermissions\")'; exit 0; fi\nif [ \"$1\" = auth ]; then exit 1; fi\ncase \"$*\" in /context*|*' /usage') exit 1 ;; esac\nprintf 'teams=%s\\ntmux=%s\\nshim=%s\\n' \"$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS\" \"$(command -v tmux)\" \"$TEREDITOR_CLAUDE_TMUX_DIR\" > '{log}.teams'\nprintf '%s\\n' \"agent-view=$CLAUDE_CODE_DISABLE_AGENT_VIEW\" \"$@\" > '{log}.part' && mv '{log}.part' '{log}'\n");
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         LineWidthE2E.HeldState? hold = null;
         using var app = new E2eWorkspace(Path.Combine(directory, "project"), openFiles: false, state: service => hold = new(service));
@@ -1277,11 +1277,13 @@ internal static class ClaudeCodeChecks
         Require(Launch("advisor-opus")[^2..].SequenceEqual(["--advisor", "opus"]), "A per-launch advisor passes --advisor.");
         Require(Launch("chrome")[^1] == "--chrome", "The Chrome toggle turns it on for one run.");
         Require(File.ReadAllText(log + ".teams").StartsWith("teams=\n", StringComparison.Ordinal), "A plain run leaves agent teams off.");
+        static string? ShimLine(string environment) => environment.Split('\n').FirstOrDefault(line => line.StartsWith("shim=", StringComparison.Ordinal))?["shim=".Length..];
         var teamsRun = Launch("agent-teams");
         var teamsEnvironment = File.ReadAllText(log + ".teams");
         var terminalsMode = Tereditor.Plugins.ClaudeCode.UI.ClaudeAgentTeamsState.TeammateTerminals;
         Require(teamsEnvironment.StartsWith("teams=1\n", StringComparison.Ordinal) && teamsRun[^2..].SequenceEqual(["--teammate-mode", terminalsMode ? "tmux" : "in-process"]) &&
-            (!terminalsMode || teamsEnvironment.Contains("tmux=" + Path.Combine("tmux-shim", "tmux"), StringComparison.Ordinal) || teamsEnvironment.Contains("/tmux-shim/tmux", StringComparison.Ordinal)),
+            // This workbench's terminals carry no plugin variables; where the shim directory is set, its tmux comes first.
+            (!terminalsMode || ShimLine(teamsEnvironment) is not { Length: > 0 } shimDirectory || teamsEnvironment.Contains("\ntmux=" + Path.Combine(shimDirectory, "tmux") + "\n", StringComparison.Ordinal)),
             "The menu's agent teams run sets the variable, the teammate mode and, for terminals, our tmux first on PATH: " + string.Join(" ", teamsRun) + " | " + teamsEnvironment);
         Require(ClaudeTerminalAccessory.Facts(new ClaudeSessionState(ClaudeCodeStatus.Idle), "claude --chrome").Any(fact => fact is { Kind: "chrome", Label: "chrome" }),
             "A run started with --chrome shows a lowercase chrome chip.");
