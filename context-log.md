@@ -151,3 +151,7 @@ Fixed the Android build's unresolved `TreeViewItem.Tag` cref by referencing inhe
 The Blueprint pane had no find bar. It now hosts the shared `FindBar` over its document; option and control text is selectable
 (no pointer input) so matches are marked. `FindBar` also steps with Mod+G / Mod+Shift+G, and Edit > Find reaches it from a
 focused text field. Check: `--blueprint-ui` (find section, light and dark PNGs under the check root). Not verified: macOS native menu.
+
+## 2026-12-03 — Claude Code: code mode remembered per session
+- Settings switch, launcher menu item, `TerminalAgentRecord.CodeMode` and `ChatRecord.CodeMode`; revive, continue, resume and chat resume set the variable to 1 or 0 from the session's own file or record, never the setting. Facts in the Claude Code SPEC.
+- Checks: see the commit report. Not run: a live code mode session, macOS, Windows.
