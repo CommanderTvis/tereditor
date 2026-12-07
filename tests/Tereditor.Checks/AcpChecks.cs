@@ -546,9 +546,29 @@ internal static class AcpChecks
         Require(prompt[2]!["uri"]!.GetValue<string>() == Uri(Full("docs")) + "/" && prompt[2]!["name"]!.GetValue<string>() == "docs/", $"A folder link ends with a slash ({prompt[2]}).");
         Require(prompt[3]!["size"]!.GetValue<long>() == 300_000, "A large file is linked with its size.");
 
-        // A typed @path inside the workspace is a link, with a range an excerpt; one outside the workspace stays text.
-        (prompt, _, _) = await Send(new AcpFakeAgent(), $"see @src/a.txt and @src/a.txt#L1-2 and @\"{Path.Combine(outside, "other.txt")}\" now");
-        Require(Types(prompt) == "text,resource_link,resource" && prompt[2]!["resource"]!["text"]!.GetValue<string>() == "src/a.txt:1-2\none\ntwo", $"Mentions inside the workspace become a link and an excerpt, one outside nothing ({prompt}).");
+        // A typed @path is sent the way the agent takes it. With embedded context a small text file is embedded and a range is an excerpt;
+        // a path outside the workspace is accepted too; "~" is the host's home and a path with spaces works in quotes.
+        var spaced = Path.Combine(outside, "My Docs");
+        Directory.CreateDirectory(spaced);
+        File.WriteAllText(Path.Combine(spaced, "note one.txt"), "spaced");
+        (prompt, notices, _) = await Send(new AcpFakeAgent(), $"see @src/a.txt and @src/a.txt#L1-2 and @\"{Path.Combine(outside, "other.txt")}\" and @\"{Path.Combine(spaced, "note one.txt")}\" and @docs/ now");
+        Require(Types(prompt) == "text,resource,resource,resource,resource,resource_link" && prompt[1]!["resource"]!["text"]!.GetValue<string>() == "one\ntwo\nthree\nfour" && prompt[2]!["resource"]!["text"]!.GetValue<string>() == "src/a.txt:1-2\none\ntwo"
+            && prompt[3]!["resource"]!["text"]!.GetValue<string>() == "elsewhere" && prompt[4]!["resource"]!["text"]!.GetValue<string>() == "spaced" && prompt[5]!["name"]!.GetValue<string>() == "docs/" && notices.Length == 0, $"Mentions are embedded text, an excerpt, a file outside the workspace, a file with spaces and a folder link ({prompt}; {string.Join(" | ", notices.Select(n => n.Text))}).");
+        (prompt, notices, _) = await Send(new AcpFakeAgent { EmbeddedContext = false }, $"see @src/a.txt and @\"{Path.Combine(outside, "other.txt")}\" and @./nothing-here");
+        Require(Types(prompt) == "text,resource_link,resource_link" && prompt[2]!["uri"]!.GetValue<string>() == Uri(Path.Combine(outside, "other.txt")) && notices.Count(n => n.Text.Contains("outside the workspace", StringComparison.Ordinal)) == 1
+            && notices.Count(n => n.Text.Contains("was not found", StringComparison.Ordinal)) == 1, $"Without embedded context mentions are links, a path outside the workspace is flagged and a missing explicit path is said so ({prompt}; {string.Join(" | ", notices.Select(n => n.Text))}).");
+        var realHome = Environment.GetEnvironmentVariable("HOME");
+        try
+        {
+            Environment.SetEnvironmentVariable("HOME", outside);
+            (prompt, _, _) = await Send(new AcpFakeAgent(), "see @~/other.txt");
+            Require(Types(prompt) == "text,resource" && prompt[1]!["resource"]!["text"]!.GetValue<string>() == "elsewhere", $"~ is the host's home ({prompt}).");
+        }
+        finally { Environment.SetEnvironmentVariable("HOME", realHome); }
+
+        // A file picked on the UI's machine that the host does not have (a remote host) is not sent as a link to nothing, and the chat says so.
+        (prompt, notices, _) = await Send(new AcpFakeAgent(), "look", new ChatAttachment("far.txt", "/Users/someone/far.txt"));
+        Require(Types(prompt) == "text" && notices.Single().Text == "far.txt was not sent: the machine that runs the agent has no file at that path.", $"A path the host lacks is explained ({string.Join(" | ", notices.Select(n => n.Text))}).");
 
         // An image goes inline only when the agent takes images; otherwise a file is linked and a paste is reported, and the prompt still goes.
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=");

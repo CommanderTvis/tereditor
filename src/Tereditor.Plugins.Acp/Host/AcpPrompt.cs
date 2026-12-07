@@ -40,25 +40,67 @@ internal static class AcpPromptBuilder
                     Inline(attachment, data, agent, cwd, blocks, notices, linked);
                     break;
                 default:
-                    if (attachment.Path.Length > 0) Link(blocks, linked, attachment.Name, Full(attachment.Path, cwd), null);
+                    if (attachment.Path.Length == 0) break;
+                    // A picked or dropped file is a path on the UI's machine; a host on another machine does not have it.
+                    var picked = Full(attachment.Path, cwd);
+                    if (File.Exists(picked) || Directory.Exists(picked)) Link(blocks, linked, attachment.Name, picked, null);
+                    else notices.Add((ChatNoticeLevel.Warning, $"{attachment.Name} was not sent: the machine that runs the agent has no file at that path."));
                     break;
             }
         }
 
-        // A finished @path in the text is a file reference; only a file inside the workspace becomes one (a path elsewhere stays plain text).
+        // A finished @path in the text is a file reference, as on the user's own machine: "~" is the host's home, a relative path starts at the
+        // workspace, and a path outside the workspace is accepted too (the user typed it). A file goes as text when the agent takes embedded
+        // context and it is small text; otherwise as a link, with a notice when the agent may not be able to open a link outside the workspace.
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         foreach (var (path, range, _, _) in ChatMentions.Parse(text + " "))
         {
-            var full = AcpClientMethods.Resolve(Full(path, cwd));
-            if (!Inside(root, full) || !(File.Exists(full) || Directory.Exists(full))) continue;
+            string full;
+            try { full = AcpClientMethods.Resolve(ChatFileSearch.Resolve(path, cwd, home)); }
+            catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
+            if (!File.Exists(full) && !Directory.Exists(full))
+            {
+                if (path.StartsWith('/') || path.StartsWith('~') || path.StartsWith("./", StringComparison.Ordinal) || path.StartsWith("../", StringComparison.Ordinal))
+                    notices.Add((ChatNoticeLevel.Warning, $"{path} was not found, so the agent got it as plain text."));
+                continue;
+            }
             if (range.Length > 0 && File.Exists(full) && ParseRange(range) is var (start, end))
                 await SelectionAsync(full, root, start, end, null, embedded, blocks, notices, linked, cancellationToken);
-            else Link(blocks, linked, Path.GetFileName(full), full, null);
+            else await MentionedAsync(full, root, embedded, blocks, notices, linked, cancellationToken);
         }
 
         var content = new JsonArray();
         if (text.Length > 0 || blocks.Count == 0) content.Add((JsonNode)new JsonObject { ["type"] = "text", ["text"] = text });
         foreach (var block in blocks) content.Add(block);
         return new AcpPrompt(content, notices);
+    }
+
+    /// <summary>A mentioned file or folder: small text goes embedded when the agent takes it, anything else as a link.</summary>
+    private static async Task MentionedAsync(string full, string root, bool embedded, List<JsonNode> blocks, List<(ChatNoticeLevel, string)> notices, HashSet<string> linked, CancellationToken cancellationToken)
+    {
+        full = full.Length > 1 ? full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : full;
+        var outside = !Inside(root, full);
+        if (embedded && File.Exists(full) && await TextOfAsync(full, cancellationToken) is { } body)
+        {
+            if (linked.Add("text:" + Uri(full)))
+                blocks.Add(new JsonObject { ["type"] = "resource", ["resource"] = new JsonObject { ["uri"] = Uri(full), ["mimeType"] = MimeOf(full) ?? "text/plain", ["text"] = body } });
+            return;
+        }
+        Link(blocks, linked, Path.GetFileName(full), full, null);
+        if (outside) notices.Add((ChatNoticeLevel.Warning, $"{Path.GetFileName(full)} is outside the workspace. This agent may not be able to open it."));
+    }
+
+    /// <summary>The text of a file that is small and not binary; null otherwise.</summary>
+    private static async Task<string?> TextOfAsync(string full, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (new FileInfo(full).Length > MaxEmbeddedChars) return null;
+            var bytes = await File.ReadAllBytesAsync(full, cancellationToken);
+            if (Array.IndexOf(bytes, (byte)0, 0, Math.Min(bytes.Length, 8192)) >= 0) return null;
+            return Encoding.UTF8.GetString(bytes);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static string Full(string path, string cwd) => Path.GetFullPath(path, cwd);
