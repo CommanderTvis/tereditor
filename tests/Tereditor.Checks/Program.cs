@@ -2115,7 +2115,6 @@ internal static class Program
         Gate.Case("font-fallback", FontFallbackChecks.Run);
         Gate.Case("threading-races", () => ThreadingRaces.Run(root, null, gate: true));
         Gate.Case("chat-chips", () => ClaudeChatUiChecks.RunChips(root));
-        Gate.Case("chat-mentions", () => ChatMentionChecks.Run(root));
         Gate.Case("chat-lifecycle", ChatLifecycleChecks.Run);
         Gate.Case("threading-gates", () => ThreadingGateChecks.Run(root));
         Gate.Case("markdown-link-diffs", MarkdownLinkDiffChecks.Run);
@@ -2145,6 +2144,7 @@ internal static class Program
         Gate.Case("agent-teams", () => RunPumped(() => AgentTeamsChecks.Run(root)));
         Gate.Case("agent-teams-ui", () => E2E.AgentTeamsE2E.Run(root));
         Gate.Case("disk-changes", () => DiskChangeChecks.Run(root));
+        Gate.Case("chat-mentions", () => ChatMentionChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
