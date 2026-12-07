@@ -151,10 +151,43 @@ public sealed record CompanionRegistration(string Kind, string Title, string Ico
     public Action<CompanionHost, int>? SelectItem { get; init; }
 
     /// <summary>
+    /// The items with an icon and a live status each, shown in the header's list in place of <see cref="Items"/> when set; the item marked
+    /// <see cref="CompanionItem.Current"/> is the one the pane shows. Re-evaluated on <see cref="IPluginUIContext.Invalidate"/>.
+    /// </summary>
+    public Func<CompanionHost, IReadOnlyList<CompanionItem>>? ItemDetails { get; init; }
+
+    /// <summary>
     /// Called on the UI thread when a document that hosts companions (<see cref="PluginDocumentRegistration.HostsCompanions"/>) mounts
     /// (<see langword="true"/>) or its tab goes away (<see langword="false"/>). Terminals are not reported.
     /// </summary>
     public Action<CompanionHost, bool>? HostChanged { get; init; }
+}
+
+/// <summary>The live state of a companion item, shown beside it in the header's list.</summary>
+public enum CompanionItemStatus
+{
+    /// <summary>No state to show.</summary>
+    None,
+    /// <summary>Working.</summary>
+    Running,
+    /// <summary>Waiting for the user's input.</summary>
+    Waiting,
+    /// <summary>Finished.</summary>
+    Done
+}
+
+/// <summary>One item of a companion, as the header's list shows it (W6).</summary>
+/// <param name="Title">The item's title.</param>
+public sealed record CompanionItem(string Title)
+{
+    /// <summary>A Remix Icon name or <c>asset:&lt;path&gt;</c>; <see langword="null"/> uses the companion's icon.</summary>
+    public string? Icon { get; init; }
+
+    /// <summary>The item's live state.</summary>
+    public CompanionItemStatus Status { get; init; }
+
+    /// <summary>Whether the pane shows this item now.</summary>
+    public bool Current { get; init; }
 }
 
 /// <summary>The icon or adornment a tab decorator returns for one tab (W8).</summary>

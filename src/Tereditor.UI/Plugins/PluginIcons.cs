@@ -28,6 +28,7 @@ public static class PluginIcons
         ["book-line"] = "book",
         ["bar-chart-box-line"] = "barChartBox",
         ["book-fill"] = "bookFill",
+        ["team-line"] = "group",
         ["book-open"] = "bookFill",
         ["book-open-line"] = "book",
         ["box-3-line"] = "box",

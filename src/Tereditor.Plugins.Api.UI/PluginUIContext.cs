@@ -333,6 +333,16 @@ public interface IPluginUIContext
     [PluginPermission("terminal.command", Condition = "options.Command is set")]
     ValueTask<string> OpenTerminalAsync(string workspaceId, TerminalOpenOptions? options = null);
 
+    /// <summary>
+    /// A view of a terminal tab's host session for a plugin's own surface, such as a companion pane (W13). It attaches when shown and
+    /// detaches when removed, never ending the session; while a tab or another client holds the session, it shows it read-only.
+    /// </summary>
+    /// <param name="workspaceId">The workspace.</param>
+    /// <param name="tabKey">The terminal's tab key.</param>
+    /// <returns>The view.</returns>
+    [PluginPermission("terminal.input"), PluginCrossing(PluginCrossing.LocalInRunner, IsolatedShape = "a placeholder control in the plugin's tree; the app composites the real terminal into its rectangle")]
+    Avalonia.Controls.Control EmbedTerminal(string workspaceId, string tabKey) => throw new NotSupportedException("This app cannot embed a terminal.");
+
     /// <summary>Enters a project's Default workspace in the active window (W13).</summary>
     /// <param name="projectId">The project.</param>
     /// <returns>The workspace, or <see langword="null"/> when the project cannot be opened.</returns>

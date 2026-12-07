@@ -456,10 +456,8 @@ public sealed partial class WorkbenchWindow
         foreach (var child in document.Accessories.Children.ToArray()) document.Accessories.Children.Remove(child);
         var available = Plugins.Companions.Where(row => Safely(() => row.Value.IsAvailable(hostRef))).ToArray();
         var openKey = slot.Companions.GetValueOrDefault(hostRef.WorkspaceId + "\n" + hostRef.TabKey);
-        document.Strips.Children.Clear();
-        foreach (var companion in available)
-            document.Strips.Children.Add(CompanionStripFor("DocumentCompanion_", companion, hostRef, openKey, () => ToggleCompanion(document, companion.PluginId, companion.Value.Kind),
-                () => OpenCompanion(document, companion.PluginId, companion.Value.Kind)));
+        FillCompanionStrips(document.Strips, "DocumentCompanion_", hostRef, available, openKey,
+            companion => ToggleCompanion(document, companion.PluginId, companion.Value.Kind), companion => OpenCompanion(document, companion.PluginId, companion.Value.Kind));
         var open = openKey;
         var shown = open is null ? null : available.FirstOrDefault(row => row.PluginId + ":" + row.Value.Kind == open);
         if (shown is null) document.Companion = null;
@@ -490,6 +488,45 @@ public sealed partial class WorkbenchWindow
         if (!widthSavers.TryGetValue(key, out var saver))
             widthSavers[key] = saver = width => { slot.CompanionWidths[key] = width; SaveProfile(); };
         return saver;
+    }
+
+    // One row per tab: the plain row while its companions hold one item between them, else one selector across all of them.
+    private void FillCompanionStrips(Panel strips, string prefix, CompanionHost hostRef, PluginRow<CompanionRegistration>[] available, string? openKey,
+        Action<PluginRow<CompanionRegistration>> toggle, Action<PluginRow<CompanionRegistration>> open)
+    {
+        strips.Children.Clear();
+        var entries = available.SelectMany(companion => CompanionEntries(companion, hostRef, openKey, () => open(companion))).ToArray();
+        if (entries.Length <= 1)
+        {
+            foreach (var companion in available)
+                strips.Children.Add(CompanionStripFor(prefix, companion, hostRef, openKey, () => toggle(companion), () => open(companion)));
+            return;
+        }
+        var shown = available.FirstOrDefault(row => openKey == row.PluginId + ":" + row.Value.Kind);
+        var lead = shown ?? available.FirstOrDefault(row => entries.Any(entry => entry.Current && entry.Key.StartsWith(row.PluginId + "_" + row.Value.Kind + "_", StringComparison.Ordinal))) ?? available[0];
+        var title = (lead.Value.InstanceTitle is { } instance ? Safely(() => instance(hostRef)) : null) ?? lead.Value.Title;
+        var nouns = available.Where(row => entries.Any(entry => entry.Key.StartsWith(row.PluginId + "_" + row.Value.Kind + "_", StringComparison.Ordinal)))
+            .Select(row => row.Value.Title.ToLowerInvariant()).Distinct().ToArray();
+        strips.Children.Add(CompanionStrip.CreateSelector(prefix + "Selector", PluginIcons.Resolve(lead.Value.Icon, Plugins.Entry(lead.PluginId), Ui.Muted, 14),
+            title, nouns.Length == 1 ? nouns[0] : "item", entries, shown is not null, shown is null ? null : () => toggle(shown)));
+    }
+
+    // A companion's entries for the selector: its detailed items, its titled items, or itself. Only the shown companion has a current item.
+    private IEnumerable<CompanionStrip.Entry> CompanionEntries(PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action open)
+    {
+        var shown = openKey == companion.PluginId + ":" + companion.Value.Kind;
+        var key = companion.PluginId + "_" + companion.Value.Kind + "_";
+        var entry = Plugins.Entry(companion.PluginId);
+        Action Select(int index) => () => { open(); if (companion.Value.SelectItem is { } select) Safely(() => select(hostRef, index)); };
+        if (companion.Value.ItemDetails is { } details && Safely(() => details(hostRef)) is { Count: > 0 } items)
+            return items.Select((item, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(item.Icon ?? companion.Value.Icon, entry, Ui.Muted, 14),
+                item.Title, item.Status, shown && item.Current, Select(index)));
+        IReadOnlyList<string> titles = companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
+        if (titles.Count > 0)
+            return titles.Select((title, index) => new CompanionStrip.Entry(key + index, () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14),
+                title, CompanionItemStatus.None, shown && titles.Count == 1, Select(index)));
+        var name = (companion.Value.InstanceTitle is { } instance ? Safely(() => instance(hostRef)) : null) ?? companion.Value.Title;
+        return [new CompanionStrip.Entry(key + "0", () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14), name, CompanionItemStatus.None, shown, open)];
     }
 
     private Border CompanionStripFor(string prefix, PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action toggle, Action open)
@@ -549,10 +586,8 @@ public sealed partial class WorkbenchWindow
         var hostRef = new CompanionHost(workspace, tabKey);
         var available = Plugins.Companions.Where(row => Safely(() => row.Value.IsAvailable(hostRef))).ToArray();
         var openKey = slot.Companions.GetValueOrDefault(workspace + "\n" + tabKey);
-        terminal.CompanionStrips.Children.Clear();
-        foreach (var companion in available)
-            terminal.CompanionStrips.Children.Add(CompanionStripFor("TerminalCompanion_", companion, hostRef, openKey, () => ToggleCompanion(terminal, companion.PluginId, companion.Value.Kind),
-                () => OpenCompanion(terminal, companion.PluginId, companion.Value.Kind)));
+        FillCompanionStrips(terminal.CompanionStrips, "TerminalCompanion_", hostRef, available, openKey,
+            companion => ToggleCompanion(terminal, companion.PluginId, companion.Value.Kind), companion => OpenCompanion(terminal, companion.PluginId, companion.Value.Kind));
         foreach (var accessory in Plugins.TerminalAccessories)
         {
             if (terminal.Accessories.Children.Any(child => Equals(child.Tag, accessory))) continue;
@@ -619,6 +654,12 @@ public sealed partial class WorkbenchWindow
     }
 
     private static IReadOnlyList<string> Safely(Func<IReadOnlyList<string>> items)
+    {
+        try { return items(); }
+        catch (Exception error) { Console.Error.WriteLine("Plugin companion items failed: " + error.Message); return []; }
+    }
+
+    private static IReadOnlyList<CompanionItem> Safely(Func<IReadOnlyList<CompanionItem>> items)
     {
         try { return items(); }
         catch (Exception error) { Console.Error.WriteLine("Plugin companion items failed: " + error.Message); return []; }

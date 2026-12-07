@@ -389,6 +389,8 @@ internal sealed class PluginUIContext : IPluginUIContext
         Workbench.ActiveWindow is { } window ? await window.OpenPluginTerminalAsync(workspaceId, options ?? new())
             : throw new InvalidOperationException("No window is open.");
 
+    public Avalonia.Controls.Control EmbedTerminal(string workspaceId, string tabKey) => new EmbeddedTerminal(workspaceId, tabKey);
+
     public async ValueTask<HostWorkspace?> EnterDefaultWorkspaceAsync(string projectId) =>
         Workbench.ActiveWindow is { } window ? await window.EnterDefaultWorkspaceAsync(projectId) : null;
 

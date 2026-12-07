@@ -73,6 +73,21 @@ public sealed partial class WorkbenchWindow
             OpenFileLink = link => OpenTerminalLinkAsync(workspace, link)
         };
 
+    /// <summary>A terminal view of a tab's session for a plugin surface: it yields to any holder and never starts a program.</summary>
+    internal Terminal.TerminalView EmbeddedTerminalView(string workspace, string tabKey)
+    {
+        var view = new Terminal.TerminalView(terminals, new TerminalLaunch(workspace, TerminalLaunch.SessionFor(workspace, tabKey), Path.Combine(profile.DirectoryPath, "clipboard"), terminalClient + "-embedded")
+        {
+            TabKey = tabKey,
+            // Its own client, so it yields to this window's tab of the same session instead of taking it as the same client would.
+            Yield = true,
+            ResolveCommitLinks = (text, token) => ResolveTerminalCommits(workspace, text, token),
+            OpenFileLink = link => OpenTerminalLinkAsync(workspace, link)
+        })
+        { Name = "TerminalSurface_" + tabKey.Replace(':', '_') };
+        return view;
+    }
+
     internal async Task OpenTerminalLinkAsync(string workspace, Ghostty.Avalonia.TerminalLink link)
     {
         if (workspaceRoot != workspace || !WorkspaceMounted || atHome) return;
