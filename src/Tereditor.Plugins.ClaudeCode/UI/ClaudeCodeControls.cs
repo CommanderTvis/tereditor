@@ -25,6 +25,8 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
     private readonly TextBlock permissionNote;
     private readonly ComboBox advisor;
     private readonly CheckBox chrome;
+    private readonly CheckBox codeMode;
+    private readonly TextBlock codeModeNote;
     private readonly CheckBox debugMode;
     private readonly CheckBox agentView;
     private readonly CheckBox systemPrompt;
@@ -86,6 +88,9 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         };
         chrome = this.FindControl<CheckBox>("ClaudeChrome")!;
         chrome.IsCheckedChanged += (_, _) => Update(settings => settings with { Chrome = chrome.IsChecked == true }, "Couldn't change the Claude in Chrome setting");
+        codeMode = this.FindControl<CheckBox>("ClaudeCodeMode")!;
+        codeModeNote = this.FindControl<TextBlock>("ClaudeCodeModeNote")!;
+        codeMode.IsCheckedChanged += (_, _) => Update(settings => settings with { CodeMode = codeMode.IsChecked == true }, "Couldn't change the code mode setting");
         debugMode = this.FindControl<CheckBox>("ClaudeDebugMode")!;
         debugMode.IsCheckedChanged += (_, _) => Update(settings => settings with { DebugMode = debugMode.IsChecked == true }, "Couldn't change the Debug mode setting");
         agentView = this.FindControl<CheckBox>("ClaudeDisableAgentView")!;
@@ -103,6 +108,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
             applying = true;
             FillPermissionModes(modes, context.Settings<ClaudeCodeSettings>().PermissionMode);
             FillAdvisors(modes);
+            ShowCodeMode(context.Settings<ClaudeCodeSettings>());
             advisor.SelectedItem = advisor.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, context.Settings<ClaudeCodeSettings>().Advisor));
             applying = false;
         };
@@ -123,6 +129,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         ShowPermissionNote(settings.PermissionMode);
         advisor.SelectedItem = advisor.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Advisor ?? "")) ?? advisor.Items.OfType<ComboBoxItem>().First();
         chrome.IsChecked = settings.Chrome;
+        ShowCodeMode(settings);
         debugMode.IsChecked = settings.DebugMode;
         agentView.IsChecked = settings.DisableAgentView;
         systemPrompt.IsChecked = settings.AppendSystemPrompt;
@@ -141,6 +148,27 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
             permissionMode.Items.Add(item);
         }
         permissionMode.SelectedItem = permissionMode.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, saved));
+    }
+
+    // A value the user's own launch command, environment or Claude settings already give is theirs: the switch shows it and cannot change it.
+    private void ShowCodeMode(ClaudeCodeSettings settings)
+    {
+        var wasApplying = applying;
+        applying = true;
+        if (ClaudeLaunch.UserCodeMode(settings.Command, PermissionModeSource.Current) is { } own)
+        {
+            codeMode.IsChecked = own.On;
+            codeMode.IsEnabled = false;
+            codeModeNote.Text = $"Set to {(own.On ? "on" : "off")} by {own.Source}. Tereditor leaves it as it is.";
+            codeModeNote.IsVisible = true;
+        }
+        else
+        {
+            codeMode.IsChecked = settings.CodeMode;
+            codeMode.IsEnabled = true;
+            codeModeNote.IsVisible = false;
+        }
+        applying = wasApplying;
     }
 
     // "None" names the advisor the user's own Claude settings choose, since it leaves the flag off and that one applies.
@@ -210,20 +238,36 @@ internal static class ClaudeLauncherAction
         Control? anchor = null;
         // A null mode is the saved default; an empty one is Claude Code's own, so the flag is left off for this run.
         // Advisor: null is the saved one, empty none. Chrome: null follows the setting, a value overrides it for this run.
-        void Launch(string args = "", string? mode = null, string? advisor = null, bool? chrome = null)
+        // Code mode: null follows the setting, true starts this one session in code mode. A session picked up again keeps the mode it ran in.
+        void Launch(string args = "", string? mode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null) =>
+            _ = LaunchAsync(args, mode, advisor, chrome, codeMode);
+        async Task LaunchAsync(string args, string? mode, string? advisor, bool? chrome, bool? codeMode)
         {
             var settings = context.Settings<ClaudeCodeSettings>();
             // Chat mode opens a conversation tab; presets a chat cannot honour (teleport, free-form flags) still start the terminal.
             if (settings.Mode == ClaudeCodeMode.Chat && chat is not null && ChatLauncher.Handles(args))
             {
-                _ = ChatLauncher.StartAsync(context, chat, workspaceId, args, mode ?? settings.PermissionMode, anchor!, advisor, chrome);
+                _ = ChatLauncher.StartAsync(context, chat, workspaceId, args, mode ?? settings.PermissionMode, anchor!, advisor, chrome, codeMode);
                 return;
+            }
+            // The newest session of the folder or a named one is looked up on the host (its file says how it ran); the picker's choice
+            // is not known before it is made, so it takes the setting like a new session.
+            var userSets = ClaudeLaunch.UserCodeMode(settings.Command, PermissionModeSource.Current) is not null;
+            var launchMode = ClaudeLaunch.NewSessionCodeMode(codeMode, settings.CodeMode, userSets);
+            if (ClaudeLaunch.ResumeTarget(args) is { } target)
+            {
+                try
+                {
+                    var found = await Task.Run(async () => await context.RequestAsync(ClaudeCodeContract.SessionMode, new SessionModeParams(workspaceId) { SessionId = target.Id }));
+                    if (found.SessionId is not null) launchMode = found.CodeMode ?? false;
+                }
+                catch (Exception error) when (error is not OperationCanceledException) { }
             }
             var started = ClaudeLaunch.SessionCommand(settings.Command, args, settings.DisableAgentView, settings.AppendSystemPrompt,
                 context.Host().HostPlatform, model: settings.Model, effort: settings.Effort, contributions: context.AgentLaunchContributions("claude"),
-                sessionId: ClaudeLaunch.NewSessionId(args), permissionMode: mode ?? settings.PermissionMode, advisor: advisor ?? settings.Advisor, chrome: chrome ?? (settings.Chrome ? true : null));
+                sessionId: ClaudeLaunch.NewSessionId(args), permissionMode: mode ?? settings.PermissionMode, advisor: advisor ?? settings.Advisor, chrome: chrome ?? (settings.Chrome ? true : null), codeMode: launchMode);
             if (started.Length == 0) return;
-            _ = context.OpenTerminalAsync(workspaceId, new TerminalOpenOptions { Command = started, GroupId = groupId }).AsTask();
+            await context.OpenTerminalAsync(workspaceId, new TerminalOpenOptions { Command = started, GroupId = groupId });
         }
         var button = new Button
         {
@@ -301,6 +345,10 @@ internal static class ClaudeLauncherAction
         menu.Opening += (_, _) => ShowChrome();
         chromeRun.Click += (_, _) => Launch(chrome: !context.Settings<ClaudeCodeSettings>().Chrome);
         menu.Items.Add(chromeRun);
+        // One session in code mode (experimental), whatever the Settings switch says.
+        var codeRun = new MenuItem { Name = "ClaudeLaunch_codemode", Header = "In code mode (experimental)" };
+        codeRun.Click += (_, _) => Launch(codeMode: true);
+        menu.Items.Add(codeRun);
         // Any flags the presets do not cover, typed per run; the last ones typed come back prefilled.
         menu.Items.Add(new Separator());
         var custom = new MenuItem { Name = "ClaudeLaunch_custom", Header = "With custom arguments…" };

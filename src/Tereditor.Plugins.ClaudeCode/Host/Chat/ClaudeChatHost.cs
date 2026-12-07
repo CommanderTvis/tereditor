@@ -232,7 +232,8 @@ internal sealed class ClaudeChatHost
                 Effort = p.Effort ?? Empty(settings.Effort),
                 PermissionMode = p.PermissionMode ?? Empty(settings.PermissionMode),
                 Chrome = p.Chrome,
-                Advisor = p.Advisor
+                Advisor = p.Advisor,
+                CodeMode = NewChatCodeMode(p, settings, cwd)
             };
             record = p.Fork == true && p.ResumeSessionId is { } source ? fresh with { ForkOf = source, SessionId = null } : fresh;
             SaveRecord(record);
@@ -243,6 +244,22 @@ internal sealed class ClaudeChatHost
         _ = session.StartAsync(spawn, transcript, record.ForkOf is null ? null : record.ForkBefore);
         return header;
     }
+
+    // The mode a new chat record keeps. A chat that resumes or forks a session takes that session's own mode (its file says it; a saved
+    // file without the line is an ordinary session). A new chat takes the menu's one-shot choice, else a value the user's own command,
+    // environment or Claude settings give, else the setting.
+    private static bool NewChatCodeMode(ChatOpenParams p, ClaudeCodeSettings settings, string cwd)
+    {
+        if (p.ResumeSessionId is { } resumed && AgentResume.IsSessionId(resumed))
+        {
+            if (AgentResume.SessionCodeMode(cwd, resumed) is { } recorded) return recorded;
+            if (AgentResume.SessionExists(cwd, resumed)) return false;
+        }
+        return p.CodeMode ?? Configured(settings) ?? settings.CodeMode;
+    }
+
+    private static bool? Configured(ClaudeCodeSettings settings) => CodeModeEnvironment.Configured(ClaudeCommandLine.Parse(settings.Command).Environment,
+        Environment.GetEnvironmentVariable(CodeModeEnvironment.Variable), PermissionModeProbe.UserSetting("env", CodeModeEnvironment.Variable))?.On;
 
     private static string? Empty(string value) => value.Length == 0 ? null : value;
 
@@ -271,6 +288,7 @@ internal sealed class ClaudeChatHost
             PermissionMode = source.PermissionMode,
             Chrome = source.Chrome,
             Advisor = source.Advisor,
+            CodeMode = source.CodeMode,
             Title = source.Title is { } title ? title + " (fork)" : null,
             ForkOf = source.SessionId ?? source.ChatId,
             ForkBefore = p.Uuid
@@ -388,6 +406,9 @@ internal sealed class ClaudeChatHost
             [ClaudeCodeContract.StatusUrlVariable] = ""
         };
         if (settings.DisableAgentView) own["CLAUDE_CODE_DISABLE_AGENT_VIEW"] = "true";
+        // The chat's own session decides code mode, set or cleared outright; a record without the field reads as off.
+        var codeMode = record.CodeMode ?? false;
+        own[CodeModeEnvironment.Variable] = CodeModeEnvironment.Value(codeMode);
 
         var line = ClaudeCommandLine.Parse(settings.Command);
         var contributions = context.AgentLaunchContributions("claude");
@@ -406,6 +427,13 @@ internal sealed class ClaudeChatHost
             if (contributed.Add(name)) environment[name] = value;
         foreach (var (name, value) in own) environment[name] = value;
         arguments.AddRange(line.Arguments);
+        // A headless run reads the variable only from the env block of --settings (Claude Code says so itself), and two --settings may not merge.
+        if (codeMode)
+        {
+            if (arguments.Any(word => word.Trim('\'', '"') is var bare && (bare == "--settings" || bare.StartsWith("--settings=", StringComparison.Ordinal))))
+                throw new InvalidOperationException("This chat runs in code mode, which needs a --settings argument of its own. The launch already has one, from the launch command or the model source. Start a new chat without code mode, or remove the other --settings.");
+            arguments.AddRange(["--settings", CodeModeEnvironment.SettingsArgument(true)]);
+        }
         if (ClaudeToolPolicy.FlagFor([.. contributions.SelectMany(contribution => contribution.Arguments), .. line.Arguments]) is { } denial) arguments.Add(denial);
         // No -p: the Agent SDK starts the CLI the same way, and piped stdin keeps it out of the TUI (ChatProcess redirects stdin).
         arguments.AddRange(["--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--include-partial-messages", "--replay-user-messages", "--permission-prompt-tool=stdio"]);

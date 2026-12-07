@@ -13,6 +13,8 @@ internal sealed record ChatRecord(string WorkspaceId, string ChatId)
     public string? PermissionMode { get; init; }
     public bool? Chrome { get; init; }
     public string? Advisor { get; init; }
+    /// <summary>Whether the chat's session runs in code mode, which it can be resumed in only when it is on again. Null reads as off.</summary>
+    public bool? CodeMode { get; init; }
     public string? Title { get; init; }
     /// <summary>A fork that has not started yet: the session it continues from and the prompt it branches before.</summary>
     public string? ForkOf { get; init; }

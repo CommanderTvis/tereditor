@@ -138,7 +138,8 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
             Cwd = agent.Record.Cwd ?? "",
             Model = agent.Record.Model ?? "",
             Effort = agent.Record.Effort ?? "",
-            LaunchedByUi = agent.Record.LaunchedByUi
+            LaunchedByUi = agent.Record.LaunchedByUi,
+            CodeMode = agent.Record.CodeMode
         }).ToList(),
         TerminalTitles = state.TerminalTitles.Select(title => new TerminalTitleMessage
         { WorkspaceId = title.Terminal.WorkspaceId, TabKey = title.Terminal.TabKey, Title = title.Title, Source = (int)title.Source }).ToList(),

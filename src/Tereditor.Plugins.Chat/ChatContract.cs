@@ -525,6 +525,8 @@ public sealed record ChatOpenParams(string WorkspaceId, string ChatId)
     public bool? Chrome { get; init; }
     /// <summary>Claude Code only: the advisor model for this chat; null is the saved one, empty none.</summary>
     public string? Advisor { get; init; }
+    /// <summary>Claude Code only: starts this new chat in code mode whatever the setting says; null follows the setting. A chat that resumes a session keeps that session's mode.</summary>
+    public bool? CodeMode { get; init; }
 }
 
 public sealed record ChatSendParams(string WorkspaceId, string ChatId, string Text)

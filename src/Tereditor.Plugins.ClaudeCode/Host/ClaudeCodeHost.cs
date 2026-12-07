@@ -102,6 +102,19 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
 
     private static ValueTask<T> Done<T>(T value) => ValueTask.FromResult(value);
 
+    // Whether the user's own launch command, environment or Claude settings already say what code mode is.
+    private bool UserSetsCodeMode() => CodeModeEnvironment.Configured(ClaudeCommandLine.Parse(context.Settings<ClaudeCodeSettings>().Command).Environment,
+        Environment.GetEnvironmentVariable(CodeModeEnvironment.Variable), PermissionModeProbe.UserSetting("env", CodeModeEnvironment.Variable)) is not null;
+
+    // Whether this process runs in code mode, as Claude Code reads it: the process's own variable, else the env block of the user's
+    // settings file. A session tereditor did not start is read the same way. Where the environment cannot be read (Windows) the record keeps its value.
+    private static bool? CodeModeOf(int pid, TerminalAgentRecord? existing)
+    {
+        var (readable, value) = ProcessTree.CaptureEnvironmentValue(pid, CodeModeEnvironment.Variable);
+        if (!readable) return existing?.CodeMode;
+        return CodeModeEnvironment.Parse(value) ?? CodeModeEnvironment.Parse(PermissionModeProbe.UserSetting("env", CodeModeEnvironment.Variable)) ?? false;
+    }
+
     public async Task StartAsync()
     {
         foreach (var workspace in await context.WorkspacesAsync()) workspaces[workspace.Id] = workspace;
@@ -130,6 +143,11 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             failed => context.Publish(ClaudeCodeContract.AccountUsage, new AccountUsageChanged(failed)));
         usagePoller.Start();
         context.Method(ClaudeCodeContract.PermissionModesGet, async (_, _, _) => await permissionModes.GetAsync(Command()));
+        context.Method(ClaudeCodeContract.SessionMode, async (p, _, ct) => await Task.Run(() =>
+        {
+            var id = p.SessionId ?? AgentResume.LatestSessionId(p.WorkspaceId);
+            return new SessionModeResult(id, id is null ? null : AgentResume.SessionCodeMode(p.WorkspaceId, id));
+        }, ct));
         context.Method(ClaudeCodeContract.Installed, async (_, _, _) => await Task.Run(() => AgentExecutable.Probe(Command())));
         context.Method(ClaudeCodeContract.SystemPromptGet, (_, _, _) => Done(new SystemPromptFile(SystemPrompt.FilePath(), SystemPrompt.IgnoredEdits())));
         // The project's disable-list is the only way to shape the instructions; the generated files are never edited.
@@ -364,6 +382,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
                     SessionId = AgentResume.LaunchedSessionId(command) ?? existing?.SessionId,
                     Model = existing?.Model,
                     Effort = existing?.Effort,
+                    CodeMode = CodeModeOf(agentPid, existing),
                     LaunchedByUi = ProcessTree.CaptureUiLaunch(agentPid),
                     // Kept across restarts: a revived tab whose Claude outlived tereditor recognises it as its own.
                     AgentPid = agentPid,
@@ -403,6 +422,10 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             if (record.Kind != "claude") return null;
             // A tab that knows its session resumes exactly that one, never the directory's latest; a session that never
             // saved a transcript starts afresh under the same id. Only a legacy record without an id continues.
+            // The same session must come back in the mode it ran in: what its own file says, else what tereditor recorded, else off.
+            // The setting is for new sessions and has no say here.
+            var codeMode = record.SessionId is { } known && AgentResume.IsSessionId(known)
+                ? AgentResume.SessionCodeMode(terminal.WorkspaceId, known) ?? record.CodeMode ?? false : record.CodeMode ?? false;
             var offer = record.SessionId is { } id && AgentResume.IsSessionId(id)
                 ? AgentResume.SessionExists(terminal.WorkspaceId, id)
                     ? AgentResume.ResumeCommand(record.Command, id, record.Model, record.Effort, HookPluginDirectory)
@@ -422,8 +445,12 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             var agentView = context.Settings<ClaudeCodeSettings>().DisableAgentView ? "CLAUDE_CODE_DISABLE_AGENT_VIEW=true " : "";
             // The setting's own NAME=value words go first, so tereditor's marker and agent-view variable win over them.
             var environment = ClaudeCommandLine.Parse(context.Settings<ClaudeCodeSettings>().Command).ShellPrefix(false, null);
-            return new RevivePrefill(environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + offer)
-            { Program = true, Fresh = fresh is null ? null : environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + fresh };
+            // Code mode is set or cleared outright for the resumed session. Start fresh is a new session, so the setting decides it
+            // (and a value the user's own environment or settings already hold stays theirs).
+            var resumeMode = $"{CodeModeEnvironment.Variable}={CodeModeEnvironment.Value(codeMode)} ";
+            var freshMode = context.Settings<ClaudeCodeSettings>().CodeMode && !UserSetsCodeMode() ? $"{CodeModeEnvironment.Variable}={CodeModeEnvironment.Value(true)} " : "";
+            return new RevivePrefill(environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + resumeMode + offer)
+            { Program = true, Fresh = fresh is null ? null : environment + "TEREDITOR_UI_LAUNCH=claude " + agentView + freshMode + fresh };
         });
     }
 

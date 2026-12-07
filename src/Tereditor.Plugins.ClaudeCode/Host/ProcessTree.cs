@@ -169,6 +169,25 @@ internal static partial class ProcessTree
         catch (Exception error) when (error is ArgumentException or InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception) { return null; }
     }
 
+    /// <summary>
+    /// What a live process's environment holds for <paramref name="name"/>: whether it could be read at all (not on Windows, nor for
+    /// a process of another user), and the value, null when it is not set. Linux reads <c>/proc</c>; macOS asks <c>ps</c>.
+    /// </summary>
+    internal static (bool Readable, string? Value) CaptureEnvironmentValue(int pid, string name)
+    {
+        if (pid <= 0 || OperatingSystem.IsWindows()) return (false, null);
+        var prefix = name + "=";
+        try
+        {
+            if (OperatingSystem.IsLinux())
+                return (true, File.ReadAllText($"/proc/{pid}/environ").Split('\0').LastOrDefault(entry => entry.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..]);
+            var environment = Run("ps", "-Eww", "-o", "args=", "-p", pid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return string.IsNullOrWhiteSpace(environment) ? (false, null)
+                : (true, environment.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).LastOrDefault(entry => entry.StartsWith(prefix, StringComparison.Ordinal))?[prefix.Length..]);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return (false, null); }
+    }
+
     internal static bool? CaptureUiLaunch(int pid)
     {
         if (pid <= 0 || OperatingSystem.IsWindows()) return null;

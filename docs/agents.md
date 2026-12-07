@@ -15,6 +15,15 @@ Claude Code and Codex get their own side panes. For Claude Code the pane has fou
 - Account shows your usage windows and the CLI version. When Air Gateway launches Claude Code, it shows that
   source's account instead.
 
+Claude Code's code mode is experimental and off by default. Turn it on in Settings › Claude Code, or right-click the
+Claude Code start button and choose "In code mode (experimental)" to start one session in it. In code mode Claude writes
+and runs JavaScript that calls its tools. A session keeps the mode it started in, and Claude Code can resume a code mode
+session only with code mode on. tereditor remembers the mode of each session and uses it again when you resume it, continue
+the last session or reopen a terminal or chat after a restart, even if you changed the setting since. If your launch
+command, your environment or `~/.claude/settings.json` already sets `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE`, tereditor leaves
+it alone and the switch shows that value. The "Resume a session" picker cannot know the mode before you choose, so it uses
+the setting; if that is wrong, Claude Code tells you and you can start it again from the menu.
+
 <img src="screenshots/claude-code-context.png" alt="The Claude Code pane's Context tab with instruction files, system prompt, tools and skills, each with its token count" width="360">
 <img src="screenshots/claude-code-account.png" alt="The Claude Code pane's Account tab with session and weekly usage bars and the CLI version" width="360">
 

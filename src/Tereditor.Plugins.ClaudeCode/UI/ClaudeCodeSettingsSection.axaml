@@ -49,6 +49,13 @@
         <TextBlock Text="Launch sessions with --chrome. The launcher's right-click menu overrides it for one run." />
       </StackPanel>
     </CheckBox>
+    <CheckBox x:Name="ClaudeCodeMode">
+      <StackPanel Spacing="2">
+        <TextBlock Classes="heading" Text="Code mode (experimental)" />
+        <TextBlock Text="Claude writes and runs JavaScript that calls its tools, instead of calling them one at a time. This is an early experiment and can change. Claude in Chrome, Remote Control and computer use are off in it. New sessions launch with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1. A session keeps its mode: it can be resumed only with code mode on, so tereditor remembers it for each session. The launcher's right-click menu starts one session in code mode." />
+        <TextBlock x:Name="ClaudeCodeModeNote" IsVisible="False" />
+      </StackPanel>
+    </CheckBox>
     <CheckBox x:Name="ClaudeDisableAgentView">
       <StackPanel Spacing="2">
         <TextBlock Classes="heading" Text="Start Claude Code without its own agent view" />

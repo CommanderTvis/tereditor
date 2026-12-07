@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.ClaudeCode.UI;
@@ -68,21 +69,48 @@ internal static partial class ClaudeLaunch
     private static bool Windows(HostPlatform? platform) => platform == HostPlatform.Windows;
 
     /// <summary>One variable, set for this command only, in the syntax of the shell that will read it.</summary>
-    public static string WithLaunchEnvironment(string line, HostPlatform? platform = null, string? windowsShell = null)
-    {
-        if (line.Length == 0) return line;
-        if (!Windows(platform)) return $"{AgentViewVariable}=true {line}";
-        return windowsShell == "cmd" ? $"set \"{AgentViewVariable}=true\" && {line}" : $"$env:{AgentViewVariable}='true'; {line}";
-    }
+    public static string WithLaunchEnvironment(string line, HostPlatform? platform = null, string? windowsShell = null) =>
+        line.Length == 0 ? line : Assign(AgentViewVariable, "true", platform, windowsShell) + line;
+
+    /// <summary>One <c>NAME=value</c> for the command that follows it, with a trailing space or its shell's own separator.</summary>
+    public static string Assign(string name, string value, HostPlatform? platform = null, string? windowsShell = null) =>
+        !Windows(platform) ? $"{name}={value} " : windowsShell == "cmd" ? $"set \"{name}={value}\" && " : $"$env:{name}='{value}'; ";
 
     /// <summary>Other plugins' launch contributions (a wrapper, variables, arguments) applied to the configured command; a custom command that is not <c>claude</c> is left alone.</summary>
-    public static string Contribute(string command, IReadOnlyList<AgentLaunchContribution>? contributions, HostPlatform? platform, string? windowsShell = null)
+    public static string Contribute(string command, IReadOnlyList<AgentLaunchContribution>? contributions, HostPlatform? platform, string? windowsShell = null, bool? codeMode = null)
     {
         // Leading NAME=value words stay in front: the contributions are applied to the command that starts at the executable,
         // and their variables follow the setting's, so they win.
         var line = ClaudeCommandLine.Parse(command);
         var applied = contributions is { Count: > 0 } ? AgentLaunchComposition.Apply(line.Rest, "claude", contributions, Windows(platform)) : line.Rest;
-        return applied.Length == 0 ? "" : line.ShellPrefix(Windows(platform), windowsShell) + applied;
+        // Code mode follows the setting's own assignments, so what the session needs wins over a value written there.
+        var mode = codeMode is { } on ? Assign(CodeModeEnvironment.Variable, CodeModeEnvironment.Value(on), platform, windowsShell) : "";
+        return applied.Length == 0 ? "" : line.ShellPrefix(Windows(platform), windowsShell) + mode + applied;
+    }
+
+    /// <summary>
+    /// What a launch that starts a new conversation passes for code mode: the run's own choice (the menu's code mode item), else the setting
+    /// unless the user's own command, environment or Claude settings already name a value (then it stays theirs). Null passes nothing.
+    /// </summary>
+    public static bool? NewSessionCodeMode(bool? chosen, bool setting, bool userSets) => chosen ?? (setting && !userSets ? true : null);
+
+    /// <summary>The value the user's own launch command, environment or Claude settings give for code mode, with where it is set.</summary>
+    public static (bool On, string Source)? UserCodeMode(string command, PermissionModesResult? host) =>
+        CodeModeEnvironment.Configured(ClaudeCommandLine.Parse(command).Environment, host?.HostCodeMode, host?.ConfiguredCodeMode);
+
+    /// <summary>The mode an open terminal recorded for this session (tereditor saw it run), for a resume built where no host call can wait; null when no tab knows it.</summary>
+    public static bool? KnownSessionMode(IPluginUIContext context, string sessionId) =>
+        context.Host().Terminals.Values.SelectMany(tabs => tabs).Select(tab => tab.Agent)
+            .FirstOrDefault(agent => agent is { Kind: "claude" } && string.Equals(agent.SessionId, sessionId, StringComparison.OrdinalIgnoreCase))?.CodeMode;
+
+    /// <summary>The existing conversation a launch's arguments pick: the newest of the folder (<c>--continue</c>), a named id (<c>--resume &lt;id&gt;</c>), or null for a new one or the picker.</summary>
+    public static (bool Latest, string? Id)? ResumeTarget(string args)
+    {
+        var words = args.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Contains("--continue") || words.Contains("-c")) return (true, null);
+        for (var index = 0; index + 1 < words.Length; index++)
+            if (words[index] is "--resume" or "-r" && Guid.TryParse(words[index + 1].Trim('\'', '"'), out var id)) return (false, id.ToString());
+        return null;
     }
 
     // Arguments that pick an existing conversation, or leave its id to the CLI, rather than start a new one.
@@ -114,11 +142,12 @@ internal static partial class ClaudeLaunch
     /// <summary>
     /// A whole session line: the prompt file first, so it can never be read as the value of <c>--resume</c> or
     /// <c>--teleport</c>, then the caller's arguments, then the agent-view prefix unless the setting turned it off.
+    /// <paramref name="codeMode"/> null leaves code mode to the user's own environment; a value sets <c>CLAUDE_CODE_EXPERIMENTAL_CODE_MODE</c> to 1 or 0.
     /// </summary>
     public static string SessionCommand(string command, string args, bool disableAgentView = true, bool appendSystemPrompt = true,
         HostPlatform? platform = null, string? windowsShell = null, string? model = null, string? effort = null,
         IReadOnlyList<AgentLaunchContribution>? contributions = null, string? sessionId = null,
-        string? permissionMode = null, string? advisor = null, bool? chrome = null)
+        string? permissionMode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null)
     {
         var promptFile = appendSystemPrompt ? $"--append-system-prompt-file {EnvironmentReference(ClaudeCodeContract.PromptFileVariable, platform, windowsShell)}" : "";
         var defaults = string.Join(' ', new[]
@@ -132,7 +161,7 @@ internal static partial class ClaudeLaunch
             advisor is { Length: > 0 } && !HasOption(args, "--advisor") ? "--advisor " + ShellQuotePath(advisor) : "",
             chrome is { } withChrome && !HasOption(args, "--chrome") && !HasOption(args, "--no-chrome") ? withChrome ? "--chrome" : "--no-chrome" : ""
         }.Where(part => part.Length > 0));
-        var line = LaunchCommand(Contribute(command, contributions, platform, windowsShell), string.Join(' ', new[] { promptFile, "--plugin-dir " + EnvironmentReference(ClaudeCodeContract.PluginDirectoryVariable, platform, windowsShell), "--add-dir " + EnvironmentReference(ClaudeCodeContract.ScratchVariable, platform, windowsShell), defaults, args }.Where(part => part.Length > 0)));
+        var line = LaunchCommand(Contribute(command, contributions, platform, windowsShell, codeMode), string.Join(' ', new[] { promptFile, "--plugin-dir " + EnvironmentReference(ClaudeCodeContract.PluginDirectoryVariable, platform, windowsShell), "--add-dir " + EnvironmentReference(ClaudeCodeContract.ScratchVariable, platform, windowsShell), defaults, args }.Where(part => part.Length > 0)));
         if (disableAgentView) line = WithLaunchEnvironment(line, platform, windowsShell);
         return !Windows(platform) && line.Length > 0 ? "TEREDITOR_UI_LAUNCH=claude " + line : line;
     }

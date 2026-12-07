@@ -21,7 +21,14 @@ internal sealed class PermissionModeProbe
         var modes = await probe.Value;
         // A CLI that could not be read (not installed yet, timed out) is asked again next time rather than remembered.
         if (modes.Count == 0) probes.TryRemove(new(binary, probe));
-        return new(modes.Count > 0 ? modes : ClaudePermissionModes.Fallback) { FromCli = modes.Count > 0, ConfiguredDefault = UserSetting("permissions", "defaultMode"), ConfiguredAdvisor = UserSetting(null, "advisorModel") };
+        return new(modes.Count > 0 ? modes : ClaudePermissionModes.Fallback)
+        {
+            FromCli = modes.Count > 0,
+            ConfiguredDefault = UserSetting("permissions", "defaultMode"),
+            ConfiguredAdvisor = UserSetting(null, "advisorModel"),
+            HostCodeMode = Environment.GetEnvironmentVariable(CodeModeEnvironment.Variable),
+            ConfiguredCodeMode = UserSetting("env", CodeModeEnvironment.Variable)
+        };
     }
 
     private static async Task<IReadOnlyList<string>> ProbeAsync(string binary, IReadOnlyDictionary<string, string> environment)

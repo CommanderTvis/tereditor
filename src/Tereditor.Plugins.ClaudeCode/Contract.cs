@@ -420,6 +420,8 @@ public sealed record ClaudeCodeSettings
     public string Advisor { get; set; } = "";
     /// <summary>Adds <c>--chrome</c> to every tereditor launch; off adds nothing, so the CLI's own Chrome setting applies.</summary>
     public bool Chrome { get; init; }
+    /// <summary>Starts new sessions with Claude Code's experimental code mode (<c>CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1</c>). Each session keeps the mode it started in.</summary>
+    public bool CodeMode { get; init; }
     /// <summary>Debug mode: a chat keeps a log of the raw JSON it exchanges with the Claude process (credentials hidden, memory only) and shows it in a Debug panel. Read when a chat starts.</summary>
     public bool DebugMode { get; init; }
     /// <summary>How a tereditor launch is presented: the CLI's terminal UI, or the chat view driven over stream-json.</summary>
@@ -433,6 +435,15 @@ public sealed record WorkspaceParams(string WorkspaceId)
 {
     public string? TabKey { get; init; }
 }
+
+public sealed record SessionModeParams(string WorkspaceId)
+{
+    /// <summary>The session to look up; null asks for the newest one of the folder.</summary>
+    public string? SessionId { get; init; }
+}
+
+/// <summary>The session that was looked up and whether its file records code mode; <paramref name="CodeMode"/> is null when the session or the record is not there.</summary>
+public sealed record SessionModeResult(string? SessionId, bool? CodeMode);
 
 public sealed record AccountParams
 {
@@ -562,6 +573,8 @@ public static class ClaudeCodeContract
     public static readonly PluginMethod<ClaudeApplyRequest, ClaudeEditPlan> ApplyEdit = new("applyEdit");
     /// <summary>The permission modes the host's CLI accepts, read once from its help, and the user's configured default.</summary>
     public static readonly PluginMethod<NoParams, PermissionModesResult> PermissionModesGet = new("permissionModesGet");
+    /// <summary>Whether a session of the workspace's folder ran in code mode, from its own session file; with no id, the newest session, which <c>--continue</c> picks up.</summary>
+    public static readonly PluginMethod<SessionModeParams, SessionModeResult> SessionMode = new("sessionMode");
     public static readonly PluginMethod<IdeSelectionChanged, Ack> SelectionChanged = new("selectionChanged");
     public static readonly PluginMethod<IdeDocumentClosed, Ack> DocumentClosed = new("documentClosed");
     public static readonly PluginMethod<IdeAtMention, IdeAtMentionResult> AtMention = new("atMention");
@@ -579,9 +592,9 @@ public static class ClaudeCodeContract
     /// <summary>A project's <c>.tereditor/instructions.toml</c> changed; open instruction views re-read their sections.</summary>
     public static readonly PluginChannel<InstructionSectionsChanged> InstructionsChanged = PluginChannel<InstructionSectionsChanged>.Event("instructionsChanged");
 
-    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 3,
+    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 4,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
-            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SelectionChanged, DocumentClosed,
+            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
             AtMention, ActionReply, StatusSnapshot, ContextUsageGet],
         [Status, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json);
 }
@@ -610,6 +623,8 @@ public static class ClaudeCodeContract
 [JsonSerializable(typeof(CommandOutput))]
 [JsonSerializable(typeof(NoParams))]
 [JsonSerializable(typeof(PermissionModesResult))]
+[JsonSerializable(typeof(SessionModeParams))]
+[JsonSerializable(typeof(SessionModeResult))]
 [JsonSerializable(typeof(SystemPromptFile))]
 [JsonSerializable(typeof(AgentInstall))]
 [JsonSerializable(typeof(PluginMoveParams))]

@@ -108,6 +108,12 @@ public sealed record TerminalAgentRecord(string Kind, string Command)
 
     /// <summary>The start time of <see cref="AgentPid"/> in UTC ticks; null or 0 when unknown, which never matches.</summary>
     public long? AgentStarted { get; init; }
+
+    /// <summary>
+    /// Whether the agent's session runs in the agent's experimental code mode, which a session can be resumed in only when it is on
+    /// again. Null when unknown or not recorded, which reads as off.
+    /// </summary>
+    public bool? CodeMode { get; init; }
 }
 
 /// <summary>A known project, as a plugin sees it.</summary>

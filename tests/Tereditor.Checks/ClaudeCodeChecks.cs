@@ -1573,6 +1573,47 @@ internal static class ClaudeCodeChecks
     }
 
     /// <summary>The launch command setting: leading variables, quoting, a path with spaces, empty, and every use of it.</summary>
+    private static void CodeModeLines()
+    {
+        const string name = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE";
+        Require(CodeModeEnvironment.Parse("1") == true && CodeModeEnvironment.Parse("0") == false && CodeModeEnvironment.Parse(" ") == false
+            && CodeModeEnvironment.Parse(null) is null && CodeModeEnvironment.Parse("maybe") is null, "Code mode values are read as Claude Code reads them.");
+        static string Line(string command, string args, bool? mode, HostPlatform? platform = null, string? shell = null) =>
+            ClaudeLaunch.SessionCommand(command, args, false, false, platform, shell, codeMode: mode);
+        Require(!Line("claude", "", null).Contains(name, StringComparison.Ordinal), "A new session passes no code mode variable unless asked.");
+        Require(Line("claude", "", true).StartsWith($"TEREDITOR_UI_LAUNCH=claude {name}=1 claude ", StringComparison.Ordinal), "A code mode session sets the variable to 1: " + Line("claude", "", true));
+        foreach (var args in new[] { "--continue", "--resume", "--resume 11111111-2222-3333-4444-555555555555", "--resume --fork-session" })
+        {
+            Require(Line("claude", args, true).Contains($"{name}=1 claude ", StringComparison.Ordinal) && Line("claude", args, false).Contains($"{name}=0 claude ", StringComparison.Ordinal),
+                "Continue and resume set the variable outright from the session's mode: " + args);
+        }
+        // The setting's own assignment comes first, so the session's mode wins in the shell.
+        var own = Line($"{name}=0 claude", "", true);
+        Require(own.IndexOf($"{name}=0 ", StringComparison.Ordinal) < own.IndexOf($"{name}=1 ", StringComparison.Ordinal), "The session's mode follows the command setting's own assignment: " + own);
+        Require(Line("claude", "", true, HostPlatform.Windows, "cmd").Contains($"set \"{name}=1\" && claude ", StringComparison.Ordinal)
+            && Line("claude", "", false, HostPlatform.Windows).Contains($"$env:{name}='0'; claude ", StringComparison.Ordinal), "Windows shells get their own syntax for code mode.");
+        Require(ClaudeLaunch.NewSessionCodeMode(null, false, false) is null && ClaudeLaunch.NewSessionCodeMode(null, true, false) == true && ClaudeLaunch.NewSessionCodeMode(true, false, false) == true
+            && ClaudeLaunch.NewSessionCodeMode(null, true, true) is null, "The setting starts new sessions in code mode, the menu item does it once, and the user's own value stays theirs.");
+        Require(ClaudeLaunch.UserCodeMode($"{name}=1 claude", null) is { On: true } && ClaudeLaunch.UserCodeMode("claude", new(["plan"]) { ConfiguredCodeMode = "0" }) is { On: false, Source: "~/.claude/settings.json" }
+            && ClaudeLaunch.UserCodeMode("claude", new(["plan"])) is null, "The user's own code mode value is found in the command, the environment or the settings file.");
+        Require(ClaudeLaunch.ResumeTarget("--continue") is { Latest: true } && ClaudeLaunch.ResumeTarget("--resume 11111111-2222-3333-4444-555555555555") is { Id: "11111111-2222-3333-4444-555555555555" }
+            && ClaudeLaunch.ResumeTarget("--resume") is null && ClaudeLaunch.ResumeTarget("--model opus") is null, "Only a named or newest session is looked up before launch.");
+        Require(ClaudeLaunch.Menu.SelectMany(group => group).All(preset => preset.Id != "codemode"), "The code mode item is the launcher's own, outside the preset list.");
+        // The session file's own marker: the last line wins, other sessions' lines and damaged lines are skipped.
+        var file = Path.Combine(Path.GetTempPath(), "cm-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        const string id = "11111111-2222-3333-4444-555555555555";
+        try
+        {
+            File.WriteAllText(file, "{\"type\":\"user\",\"text\":\"{\\\"type\\\":\\\"repl-mode\\\"}\"}\n");
+            Require(AgentResume.ReadCodeMode(file, id) is null, "A session with no marker is not code mode.");
+            File.AppendAllText(file, $"{{\"type\":\"repl-mode\",\"replMode\":true,\"sessionId\":\"{id}\"}}\nnot json\n{{\"type\":\"repl-mode\",\"replMode\":false,\"sessionId\":\"99999999-2222-3333-4444-555555555555\"}}\n");
+            Require(AgentResume.ReadCodeMode(file, id) == true, "The session's own marker is read; another session's is not.");
+            File.AppendAllText(file, $"{{\"type\":\"repl-mode\",\"replMode\":false,\"sessionId\":\"{id}\"}}\n");
+            Require(AgentResume.ReadCodeMode(file, id) == false, "The last marker wins.");
+        }
+        finally { File.Delete(file); }
+    }
+
     private static void CommandLine()
     {
         var plain = ClaudeCommandLine.Parse("CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 claude");
@@ -1612,6 +1653,7 @@ internal static class ClaudeCodeChecks
     public static async Task Run(string root)
     {
         CommandLine();
+        CodeModeLines();
         var directory = Path.Combine(root, "claude-code");
         using var environment = new IsolatedEnvironment(directory);
         var project = Path.Combine(directory, "project");
@@ -1774,10 +1816,33 @@ internal static class ClaudeCodeChecks
             "Revival restores the session's latest model and effort, including updates without a session id and sparse later reports.");
         // The record above says manual: a revival is tereditor's own launch whatever started the session it resumes.
         // The environment is not in the process table the command is rebuilt from, so revival reapplies the agent-view setting too.
-        Require(OperatingSystem.IsWindows() || terminals.RevivePrefill!(terminal)?.Text.StartsWith("TEREDITOR_UI_LAUNCH=claude CLAUDE_CODE_DISABLE_AGENT_VIEW=true claude ", StringComparison.Ordinal) == true,
+        Require(OperatingSystem.IsWindows() || terminals.RevivePrefill!(terminal)?.Text.StartsWith("TEREDITOR_UI_LAUNCH=claude CLAUDE_CODE_DISABLE_AGENT_VIEW=true CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 claude ", StringComparison.Ordinal) == true,
             "A revived session is launched by tereditor, never labeled manual, with the agent view off as the setting says: " + terminals.RevivePrefill!(terminal)?.Text);
         Require(terminals.RevivePrefill!(terminal)?.Text.Contains("--continue", StringComparison.Ordinal) == true,
             "A Claude terminal with no surviving transcript gets the fork's continue offer.");
+        // Code mode: the record decides a revival, never the current setting, in both directions.
+        var recorded = state.Current.TerminalAgents.Single().Record;
+        var original = state.Current.PluginSettings["claude-code"].GetRawText();
+        async Task Setting(bool codeModeOn)
+        {
+            var settings = System.Text.Json.Nodes.JsonNode.Parse(original)!.AsObject();
+            settings["codeMode"] = codeModeOn;
+            await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", settings.ToJsonString())]);
+        }
+        const string codeOn = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 ", codeOff = "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 ";
+        if (!OperatingSystem.IsWindows())
+        {
+            state.SetTerminalAgent(terminal, recorded with { CodeMode = true });
+            await Setting(false);
+            Require(terminals.RevivePrefill!(terminal)?.Text.Contains(codeOn + "claude ", StringComparison.Ordinal) == true, "A code mode session revives in code mode with the setting off: " + terminals.RevivePrefill!(terminal)?.Text);
+            state.SetTerminalAgent(terminal, recorded with { CodeMode = false });
+            await Setting(true);
+            Require(terminals.RevivePrefill!(terminal)?.Text.Contains(codeOff + "claude ", StringComparison.Ordinal) == true, "An ordinary session revives without code mode with the setting on.");
+            state.SetTerminalAgent(terminal, recorded with { CodeMode = null });
+            Require(terminals.RevivePrefill!(terminal)?.Text.Contains(codeOff + "claude ", StringComparison.Ordinal) == true, "A record without the field means off.");
+            await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", original)]);
+            state.SetTerminalAgent(terminal, recorded);
+        }
         await SessionIdRevival(state, terminals, terminal, Report);
         Require(ClaudePermissionModes.Parse("  --permission-mode <mode>   Permission mode to use for the session\n      (choices: \"acceptEdits\", \"auto\",\n      \"bypassPermissions\", \"plan\")\n  --print").SequenceEqual(["acceptEdits", "auto", "bypassPermissions", "plan"]) &&
             ClaudePermissionModes.Parse("no such option").Count == 0, "Permission modes are read from the help's choices, wrapped or not.");

@@ -4323,6 +4323,7 @@ internal static class RpcCodec
         if (value.Model is { } field7) writer.String(7, field7);
         if (value.LaunchedByUi is { } field8) writer.Bool(8, field8);
         if (value.Effort is { } field9) writer.String(9, field9);
+        if (value.CodeMode is { } field10) writer.Bool(10, field10);
     }
 
     private static TerminalAgentMessage ReadTerminalAgentMessage(ref ProtoReader reader, TerminalAgentMessage? value)
@@ -4341,6 +4342,7 @@ internal static class RpcCodec
                 case 7: value.Model = reader.String(); break;
                 case 8: value.LaunchedByUi = reader.Bool(); break;
                 case 9: value.Effort = reader.String(); break;
+                case 10: value.CodeMode = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }

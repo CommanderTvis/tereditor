@@ -156,4 +156,46 @@ internal static partial class AgentResume
     }
 
     public static bool SessionExists(string cwd, string sessionId) => TranscriptPath(cwd, sessionId) is not null;
+
+    /// <summary>
+    /// Whether the session ran in code mode, as Claude Code wrote it into the session file: a line <c>{"type":"repl-mode","replMode":true,"sessionId":…}</c>
+    /// (the last one counts). Null when the file is missing or has no such line, which is how a session that never used code mode looks.
+    /// </summary>
+    public static bool? SessionCodeMode(string cwd, string sessionId) => TranscriptPath(cwd, sessionId) is { } path ? ReadCodeMode(path, sessionId) : null;
+
+    internal static bool? ReadCodeMode(string path, string sessionId)
+    {
+        bool? found = null;
+        try
+        {
+            foreach (var line in File.ReadLines(path))
+            {
+                if (!line.StartsWith("{\"type\":\"repl-mode\"", StringComparison.Ordinal)) continue;
+                try
+                {
+                    using var entry = System.Text.Json.JsonDocument.Parse(line);
+                    var root = entry.RootElement;
+                    if (root.TryGetProperty("sessionId", out var owner) && owner.ValueKind == System.Text.Json.JsonValueKind.String
+                        && !string.Equals(owner.GetString(), sessionId, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (root.TryGetProperty("replMode", out var mode) && mode.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False)
+                        found = mode.GetBoolean();
+                }
+                catch (System.Text.Json.JsonException) { }
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return found; }
+        return found;
+    }
+
+    /// <summary>The newest session of the directory, which <c>--continue</c> picks up; null when there is none.</summary>
+    public static string? LatestSessionId(string cwd)
+    {
+        if (ExpectedTranscriptPath(cwd, Guid.Empty.ToString()) is not { } sample || Path.GetDirectoryName(sample) is not { } directory || !Directory.Exists(directory)) return null;
+        try
+        {
+            return new DirectoryInfo(directory).EnumerateFiles("*.jsonl").OrderByDescending(file => file.LastWriteTimeUtc)
+                .Select(file => Path.GetFileNameWithoutExtension(file.Name)).FirstOrDefault(IsSessionId);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
 }

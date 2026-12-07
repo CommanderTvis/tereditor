@@ -248,6 +248,7 @@ public sealed class TerminalAgentMessage
     [ProtoMember(7)] public string Model { get; set; } = "";
     [ProtoMember(8)] public bool? LaunchedByUi { get; set; }
     [ProtoMember(9)] public string Effort { get; set; } = "";
+    [ProtoMember(10)] public bool? CodeMode { get; set; }
 }
 
 [ProtoContract]

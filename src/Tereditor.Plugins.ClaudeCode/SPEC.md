@@ -89,6 +89,27 @@ refuse one at start). None omits the flag, and its entry names `advisorModel` fr
 submenu picks one for a run, and its Chrome toggle adds `--chrome` for a run, or `--no-chrome` while
 the setting is on. Arguments of the run's own win. Revival keeps both from the recorded command, and
 the terminal shows an advisor chip and a Chrome chip read from that command. The terminal's chip row reads, left to right: folder, model, effort, IDE context, then the conditional Chrome chip and the plan, then spending (the `↑in ↓out` usage chip), advisor and attach file (`ClaudeTerminalAccessory.RowOrder`; absent chips are skipped). While the tab runs Claude the row declares all nine kinds under the shared agent ids, so the strip's gear menu lists them even before a chip appears, and a kind the user hid there stays hidden. Environment chips are their own row below. The model, effort and advisor chips are plain text with no leading icon (the Claude mark stays on the tab and launcher only); the Chrome chip reads lowercase `chrome` and leads with the kit's `chrome` icon (12 px, muted); the other chips are unchanged.
+Code mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE`, Claude Code 2.1.335, experimental). Settings has a "Code mode" switch (`ClaudeCodeSettings.CodeMode`, off) and
+the launcher menu an item that starts one session in it. New sessions get `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1` in the environment of that one
+launch (after the command setting's own assignments); the user's Claude settings file is never written. A value the launch command, the host's
+environment or the `env` block of `~/.claude/settings.json` already holds is the user's: the switch shows it and is disabled, and new launches pass
+nothing (`CodeModeEnvironment.Configured`, read through `PermissionModesResult`). The mode is per session, because Claude Code refuses to resume a
+code mode session with code mode off: "This session was started in Code Mode (experimental), which is off, so it can't be resumed." (terminal), or in
+a headless run "…which is off in this run, so it can't be resumed. To resume it, set CLAUDE_CODE_EXPERIMENTAL_CODE_MODE to 1 in the env block of
+--settings". The reverse is not an error: resuming an ordinary session with it on prints "Code Mode is on, but this session isn't using it, so it
+continues with the ordinary tools". Claude Code writes `{"type":"repl-mode","replMode":true|false,"sessionId":…}` lines to the session file (last
+one wins; a session that never used code mode has none). Tereditor keeps the mode in `TerminalAgentRecord.CodeMode` (set when the process poll
+sees the claude process, from its own environment, else the user settings `env`; kept where the environment cannot be read) and in
+`ChatRecord.CodeMode`. A record without the field is off. Revival, resume and continue use, in order: the session file's own line
+(`AgentResume.SessionCodeMode`), the record, off. They set the variable to 1 or 0 outright and never read the setting; Start fresh is a new session
+and follows the setting. The launcher looks up the newest session or a named id on the host (`sessionMode`) before building `--continue` or
+`--resume <id>`; the bare `--resume` picker is chosen inside Claude Code, so it follows the setting. A chat child is headless: it gets the variable
+in its environment and, when on, `--settings '{"env":{"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":"1"}}'` (the only place a headless run reads it); a launch
+that already has a `--settings` (the command setting, a model source's settings file) is refused with a plain reason, since two may not merge. A new
+chat records the mode at creation; a chat that resumes or forks takes the session's own. Claude Code itself refuses code mode with an API key
+helper, a gateway, or some policies; then the session runs with ordinary tools and still records the mode it was asked for. A Windows host revives
+a terminal as typed text and sets no variable there. Verified against the 2.1.335 bundle and headless runs; a live code mode session was not run.
+
 Unset launch defaults persist as empty strings so a merged settings update can clear an earlier override.
 Wire version 2 covers these added settings: the strict settings schema would make older UI halves
 fall back to defaults, so mismatched host/UI halves stay dormant.

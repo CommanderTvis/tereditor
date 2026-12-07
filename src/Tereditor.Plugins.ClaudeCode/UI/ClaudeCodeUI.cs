@@ -28,6 +28,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
         {
             try
             {
+                _ = PermissionModeSource.RefreshAsync(context);
                 var read = await context.RequestAsync(ClaudeCodeContract.Installed, new NoParams());
                 if (!disposed) Dispatcher.UIThread.Post(() => { install = read; context.Invalidate(); });
             }
@@ -84,10 +85,14 @@ public sealed class ClaudeCodeUI : PluginUIModule
                 parts.Add(ClaudeLaunch.ShellQuotePath(string.Join("\n\n", new[] { options.InitialPrompt }
                     .Concat(options.Images.Select(path => "Read the attached image: " + path)).Where(text => !string.IsNullOrWhiteSpace(text)))));
             var args = string.Join(' ', parts);
+            // A resumed session goes back in the mode it ran in; a new one follows the setting.
+            var userSets = ClaudeLaunch.UserCodeMode(command, PermissionModeSource.Current) is not null;
+            var codeMode = options.ResumeSessionId is { } resumed && ClaudeLaunch.KnownSessionMode(context, resumed) is { } known ? known
+                : ClaudeLaunch.NewSessionCodeMode(null, settings.CodeMode, userSets);
             return ClaudeLaunch.SessionCommand(command, args, settings.DisableAgentView,
                 settings.AppendSystemPrompt, context.Host().HostPlatform, model: options.Model is null ? settings.Model : null, effort: settings.Effort,
                 contributions: context.AgentLaunchContributions("claude"), sessionId: ClaudeLaunch.NewSessionId(args),
-                permissionMode: settings.PermissionMode, advisor: settings.Advisor, chrome: settings.Chrome ? true : null);
+                permissionMode: settings.PermissionMode, advisor: settings.Advisor, chrome: settings.Chrome ? true : null, codeMode: codeMode);
         }, () => LauncherAvailability.Of(context.AgentLaunchContributions("claude"), install?.Reason("Claude Code"), install?.Installed))
         { CreateIcon = glyph.Create, Open = (workspace, options) => ChatLauncher.OpenFromLauncher(context, workspace, options), Models = () => [.. ClaudeLaunch.Models.Select(model => new LauncherModel(model.Id, model.Label, "asset:claude.svg"))] });
         context.AgentPane(new("claude", "Claude Code", "asset:claude.svg", workspace =>

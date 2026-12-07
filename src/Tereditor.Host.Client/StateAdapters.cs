@@ -161,7 +161,8 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
             Cwd = agent.Cwd.Length == 0 ? null : agent.Cwd,
             Model = agent.Model.Length == 0 ? null : agent.Model,
             Effort = agent.Effort.Length == 0 ? null : agent.Effort,
-            LaunchedByUi = agent.LaunchedByUi
+            LaunchedByUi = agent.LaunchedByUi,
+            CodeMode = agent.CodeMode
         })).ToArray(),
         TerminalTitles = reply.TerminalTitles.Select(title => new TerminalTitle(new(title.WorkspaceId, title.TabKey), title.Title,
             Enum.IsDefined((TerminalTitleSource)title.Source) ? (TerminalTitleSource)title.Source : TerminalTitleSource.User)).ToArray(),
