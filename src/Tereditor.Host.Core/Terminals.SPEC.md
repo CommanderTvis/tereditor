@@ -144,7 +144,10 @@ their MCP identities. The host waits for shell shutdown before completing the pr
   command line). Stopping the host disposes every terminal this way. A SIGKILL or crash of the host cannot do it; the
   stray is then found by the next resume (Plugins.SPEC), by its tab's recorded agent pid and start time even after its
   shell is gone. Processes that daemonised out of the tree are not found.
-- Not tmux: no extra dependency, no competing tab model.
+- Not tmux: sessions are never hosted in tmux, so there is no extra dependency and no competing tab model. Claude Code's
+  agent teams still get terminals of their own: the Claude Code plugin answers the tmux commands Claude Code sends for its
+  teammates (`TmuxEmulator`, see the plugin's SPEC, Agent teams) and starts each teammate with `StartProgramAsync`. The
+  user's own tmux keeps working: only calls for Claude Code's teammate server reach the plugin.
 
 ## Windows processes
 

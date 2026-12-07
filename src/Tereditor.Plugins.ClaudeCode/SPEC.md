@@ -1049,3 +1049,65 @@ user-disabled settings are respected and reported. A delegating parent MUST put 
 rules and a requirement to report its `lsp_navigate`/`lsp_diagnostics` call counts into the brief, and MUST reject a report with
 none for code work. Air Context's paragraph (only while enabled) adds MUST `context_search` first. `PromptChecks` asserts these
 phrases in both agents and their absence with the feature or plugin off.
+
+## Agent teams
+
+Settings › Claude Code › Agent teams is Off (the default), Teammates in the lead terminal, or Teammates as terminals. When it
+is on, the launch line sets `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS="${CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS-1}"` (a user's own
+value wins; pwsh and cmd lines test the variable the same way) and passes `--teammate-mode in-process` or `--teammate-mode
+tmux` (`ClaudeLaunch.WithAgentTeams`). The user's `~/.claude/settings*.json` is never written. The host's `agentTeamsGet`
+(`AgentTeamsProbe`) says where agent teams are already on (the variable, or `env` in Claude's settings files), which the
+settings note shows, and whether teammates can be terminals here: not on Windows, and not without `curl` on the host's
+`PATH`. Otherwise Terminals falls back to in-process. The launcher's right-click menu has "With agent teams" (Agent.UI
+`AgentLaunchMenu.AgentTeams`), one run with teams on in the best mode the host allows. The revive prefill carries the same
+prefix for a revived teams session.
+
+Teammates as terminals. Claude Code 2.1 picks its tmux backend only when `TMUX` is set, or with `--teammate-mode tmux`.
+tereditor never sets `TMUX`: with it, Claude Code assumes a real tmux client, caps colors at 256, wraps its escape sequences
+in tmux passthrough, turns off the kitty keyboard protocol and synchronized output, and probes the server with
+`display-message`, `show-environment` and `set -as terminal-features`. With `--teammate-mode tmux` and no `TMUX` it uses
+external session mode instead: a server of its own, `tmux -L claude-swarm-<pid>`, which is the only server the shim answers.
+The launch line puts `$TEREDITOR_CLAUDE_TMUX_DIR` first on `PATH` for that command only, so rc files that reorder `PATH`
+cannot hide it, and a hand-typed `claude` without the launcher's prefix uses the user's own tmux.
+
+The shim (`TmuxShim`, written to `<state>/tmux-shim/tmux` at activation, mode 755) answers `-L claude-swarm-*` calls by posting
+the arguments, NUL-terminated, to `tmux/<token>` beside the terminal's status URL; 200 is stdout and exit 0, 422 is stderr and
+exit 1. `-V` answers `tmux 3.4` when there is no real tmux. Every other call `exec`s the next `tmux` on `PATH` after the shim's
+own directory, or fails with exit 127, so a real outer tmux keeps working. The token names the lead terminal; an unknown one
+is a 404.
+
+Traced from Claude Code 2.1.335 with a logging tmux (one teammate, then a second):
+
+1. `-V`; `-L S has-session -t claude-swarm` (exit 1 the first time).
+2. `new-session -d -s claude-swarm -n swarm-view -P -F #{pane_id} -- cat` prints `%0`; later teammates
+   `list-windows -t claude-swarm -F #{window_name}` and `split-window -d -t <pane> -v|-h -P -F #{pane_id} -- cat`, then
+   `select-layout -t claude-swarm:swarm-view tiled`.
+3. `list-panes -t claude-swarm:swarm-view -F #{pane_id}`; `set-option -w … pane-border-status top`; `set-option -p -t %0`
+   `window-style`, `pane-border-style`, `pane-active-border-style`, `pane-border-format`, `remain-on-exit failed`;
+   `select-pane -t %0 -T <name>`; sometimes `show-options -Av -t %0 default-shell`.
+4. `respawn-pane -k -t %0 -- "cd <cwd> && env CLAUDECODE=1 CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 … claude --agent-id
+   name@team --agent-name … --team-name … --agent-color … --parent-session-id … --lead-verify-key … --permission-mode …
+   --model …"` replaces the `cat` placeholder with the teammate.
+5. `kill-pane -t %0` when the teammate is done; `kill-session`/`kill-server` at the end.
+
+`TmuxEmulator` keeps sessions, windows and panes per lead and server (numbers are never reused) and answers these and
+`new-window`, `display-message`, `send-keys` (key names typed), `capture-pane` (empty), `resize-pane`, `last-pane`,
+`kill-session`, `kill-server`, with tmux's own words for errors (`can't find pane: %9`, `duplicate session: x`,
+`no server running on …`). An unknown command fails as tmux does, `unknown command: x`, exit 1, and is logged. Replies are
+those of a UTF-8 client, as a tereditor terminal always is: tmux turns a tab or a non-ASCII letter into `_` only for a
+non-UTF-8 client. A pane is a terminal with tab key `terminal:teammate-<hash of lead and server>-<n>`: `respawn-pane` starts the
+command in it through the host (`StartTerminalAsync`, Plugin API H10) after adding `--plugin-dir` and
+`--append-system-prompt-file` from the terminal's variables, which Claude Code leaves off a teammate's line. Each teammate
+terminal has its own token, status URL and `THINKRAIL_MCP_URL`, so hooks, status, Account, Processes and MCP work as for any
+terminal and need no pane tag. `kill-pane` closes the terminal; closing the lead closes its teammates.
+
+The `teammates` channel (`TeammateList`, snapshot `teammatesSnapshot`) feeds the UI's companion: kind `teammates`, one item per
+teammate with its live status from its own status reports (Running; Waiting for input on a permission request or idle; Done
+when stopped or not started), the pane showing the chosen teammate's terminal (`EmbedTerminal`) under a bar with
+Open as Tab. A teammate opened as a tab stays listed and the pane points to the tab.
+
+Fragile: the protocol is Claude Code's internal one (the version-drift check reads the installed CLI's tmux backend and fails
+on a command the emulator does not know); teams live in host memory and are lost on a host restart; a teammate whose
+process exits by itself leaves a shell in its terminal. Checks: `--agent-teams` (trace replay byte for byte, a real tmux
+oracle when tmux is installed, the shim and host end to end with fake teammates, version drift, the workbench companion and
+header, light and dark renders under `artifacts/agent-teams`); `--claude-code` covers the setting and the launcher item.

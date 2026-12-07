@@ -203,7 +203,14 @@ and roster registration still precede reconciliation, preserving dormant tools a
   button that clears that selection, leaving its terminal and its strip available to reopen it.
   A companion shows as a slim strip at the very top of the tab body, full width (a pane header strip tall, so its divider meets the neighboring pane header's), above the transcript or terminal: its icon, the
   drawing's title and "· N visualizations", in muted text on the tab's own background with a divider below. Pressing the strip
-  opens or closes the pane; with several items a chevron lists them and choosing one shows it in the pane. The strip exists only
+  opens or closes the pane. While a tab's companions hold one item between them the strip looks exactly so; with two or more, across
+  every companion (a visualization and Claude Code's teammates, say), one selector row replaces the strips: the open companion's
+  title stays where it was, the count names the items ("· 3 items", or the one companion's noun), and pressing the row or its
+  chevron lists every item with its icon and live status (Running, Waiting for input, Done: `CompanionRegistration.ItemDetails`,
+  `CompanionItem`), the current one in bold, then Close Pane while one is open. Choosing an item opens its companion and selects it;
+  Up and Down on the focused row switch to the previous or next item, wrapping. `IPluginUIContext.EmbedTerminal` gives a
+  companion a view of a terminal tab's host session: its own client id, always yielding, so a tab of the same session keeps it
+  and the view watches; it attaches when shown and only detaches when removed. The strip exists only
   while the tab has something to show (no strip, no gap), and is the same on terminals and chat tabs; there is no chip.
   The pane's width is saved per tab with the open state, and below 560 px the pane stacks below the body (bounded share, the body keeps a usable minimum) instead of squeezing it. A pane belongs to its tab: it can be closed but not moved elsewhere (a drawing the agent detaches opens as its own tab instead).
   The companion frame clips its content to keep oversized plugin drawings inside its split.

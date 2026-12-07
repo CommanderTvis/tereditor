@@ -100,6 +100,20 @@ Optional semantic search runs through [JetBrains Air Context](https://www.jetbra
 - It is off until you enable it per workspace.
 - Indexing sends source to JetBrains.
 
+## Agent teams
+
+Claude Code can run a team: a lead session that starts teammates. Turn it on in Settings › Claude Code › Agent teams, or
+right-click the Claude Code button and choose With agent teams for one run.
+
+- Teammates in the lead terminal keeps every teammate inside the lead, as Claude Code does by default.
+- Teammates as terminals gives each teammate a terminal of its own. It shows beside the lead, in the same pane as a
+  visualization. Choose a teammate from the list at the top; each one shows whether it is running, waiting for input or done.
+  Open as Tab moves a teammate to a tab of its own.
+
+tereditor does not change your Claude settings. If you already turned agent teams on yourself, Settings says so and keeps
+your value. Teammates as terminals needs macOS or Linux and `curl`; on Windows teammates stay in the lead terminal. Your own
+tmux keeps working.
+
 ## Visualize
 
 An agent can show a Mermaid diagram or compare options in a companion pane beside the terminal, and update it as the
