@@ -21,6 +21,7 @@ internal static partial class CiCoverageChecks
 
     private static readonly Dictionary<string, Cover> Modes = new()
     {
+        ["--a2ui-conformance"] = Cases("a2ui-conformance"),
         ["--about"] = Cases("AboutChecks"),
         ["--acp"] = Cases("acp"),
         ["--agent-consistency"] = Cases("agent-consistency"),

@@ -17,13 +17,15 @@ internal static class BoundaryChecks
         Chat = "Tereditor.Plugins.Chat", ChatUi = "Tereditor.Plugins.Chat.UI", ApiHost = "Tereditor.Plugins.Api.Host", ApiUi = "Tereditor.Plugins.Api.UI", Kit = "Tereditor.Plugins.UI.Kit", Android = "Tereditor.Android", Browser = "Tereditor.Browser",
         Wire = "Tereditor.Wire", Isolation = "Tereditor.Plugins.Isolation", IsolationUi = "Tereditor.Plugins.Isolation.UI",
         IsolationGenerator = "Tereditor.Plugins.Isolation.Generator", Runner = "Tereditor.Plugins.Runner",
-        AgentHost = "Tereditor.Plugins.Agent.Host";
+        AgentHost = "Tereditor.Plugins.Agent.Host", A2ui = "Tereditor.A2ui";
 
     /// <summary>Every project and what it may reach, directly or through a reference. A new project needs its own entry.</summary>
     private static readonly Dictionary<string, string[]> Allowed = new()
     {
         [Abstractions] = [Api],
         [Wire] = [],
+        // The A2UI protocol engine: no UI, no host, no plugin API (src/Tereditor.A2ui/SPEC.md).
+        [A2ui] = [],
         [Protocol] = [Wire],
         // The host runs an external plugin's runner through the plugin channel (Security.SPEC.md).
         [Core] = [Abstractions, Api, ApiHost, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
@@ -41,7 +43,7 @@ internal static class BoundaryChecks
         [Android] = [Abstractions, Core, Client, Scintilla, Ghostty, UI, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         [Browser] = [Abstractions, Core, Client, Scintilla, Ghostty, UI, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         [Checks] = [Abstractions, Wire, Protocol, Core, Client, Headless, Remote, Scintilla, Ghostty, UI, Android, Api, ApiHost, ApiUi, Kit,
-            "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex", "Tereditor.Plugins.Agent.UI", "Tereditor.PluginFixture.Host", "Tereditor.PluginFixture.UI", "Tereditor.PluginFixture.Outsider.UI", Isolation, IsolationUi, IsolationGenerator, Runner, AgentHost],
+            "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex", "Tereditor.Plugins.Agent.UI", "Tereditor.PluginFixture.Host", "Tereditor.PluginFixture.UI", "Tereditor.PluginFixture.Outsider.UI", Isolation, IsolationUi, IsolationGenerator, Runner, AgentHost, A2ui],
         [Api] = [],
         [ApiHost] = [Api],
         [ApiUi] = [Api],

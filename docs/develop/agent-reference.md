@@ -153,6 +153,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--rename-follows` | Open editor and Markdown preview tabs follow a rename from the Files tree and an outside `mv`: unsaved edits, selection and focus kept, title and highlighting path updated, saves go to the new path; deleting still marks the tab. |
 | `--file-drop` | Workspace file drag representations, transfers, attachment gestures. |
 | `--path-drop` | Rail rows dragged into shells, agent terminals and chat composers: exact quoted text, invalid targets, highlight in light and dark. |
+| `--a2ui-conformance` | The A2UI 1.0 engine against the official conformance cases vendored in `Fixtures/a2ui` (function evaluation, `formatString` parsing, message processing with resolved surfaces, checks and renderer errors; three composition-constraint cases skipped with their reason) and the 43 basic-catalog examples, which must process with no error and resolve every component. |
 | `--about` | About screen: version fallback, runtime and copy text, links, application menu (About, Settings), the frog in the real About dialog (whole at 48 px, inside its clipping ancestors, the other dialog buttons 32 px, a press on its top edge and Enter show the bubble; `TEREDITOR_ABOUT_CAPTURE=<file.png>` saves the dialog), Escape. |
 | `--connection-errors` | Connection failure details and retry. |
 | `--windows` | Windows host, desktop and native renderer checks (Windows only). Under `check:packaged` it starts with the `--packaged` checks. |

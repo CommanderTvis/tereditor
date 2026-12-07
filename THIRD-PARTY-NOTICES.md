@@ -271,3 +271,10 @@ Bun 1.4.4 (https://github.com/oven-sh/bun, MIT License; its release also carries
 among them JavaScriptCore under the LGPL-2.1) is not bundled. tereditor downloads the official release archive for the platform
 on first use into its managed cache, after checking its pinned SHA-256, and starts it as a separate program to run the JavaScript
 language servers and the ACP plugin's npx agents.
+
+The A2UI checks vendor material from [a2ui-project/a2ui](https://github.com/a2ui-project/a2ui) at commit
+`aaf3b14ece0688a1818bd968cf2991ed85899d8e` (Copyright 2024 Google LLC, Apache-2.0, `licenses/Apache-2.0.txt`):
+`tests/Tereditor.Checks/Fixtures/a2ui/catalog.json` and `examples/*.json` (the v1.0 basic catalog and its examples,
+copied unchanged), `catalogs/*.json` (conformance test catalogs, unchanged) and `conformance.json` (cases from
+`conformance/core/*.yaml`, converted from YAML to JSON and filtered to protocol 1.0). The A2UI engine
+(`src/Tereditor.A2ui`) implements the protocol from its published specification; it contains no upstream code.

@@ -311,6 +311,7 @@ state-change-waits
 memory-switches
 agent-consistency
 diff-width
+a2ui-conformance
 memory-leaks
 acp-capabilities
 path-drop

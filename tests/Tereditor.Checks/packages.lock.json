@@ -298,6 +298,9 @@
           "Tereditor.Host.Core": "[1.0.0, )"
         }
       },
+      "tereditor.a2ui": {
+        "type": "Project"
+      },
       "tereditor.forgefixture.ui": {
         "type": "Project",
         "dependencies": {
