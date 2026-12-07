@@ -219,6 +219,17 @@ internal static class GitEventChecks
         main.Drain();
         Git(linked, "commit", "-q", "--allow-empty", "-m", "detached in the first worktree");
         Require(await main.NextAsync(batch => batch.GitChanged) is not null, "A detached commit in the first linked worktree reaches the main checkout.");
+        // Once the worktrees folder exists, more worktrees coming and going change no watched folder: the set does not
+        // restart (a parent reporting its child as changed is not a folder appearing), so no rescan storm follows.
+        var generation = WorkspaceWatches.Inspect(repo)?.Generation;
+        var second = Path.Combine(directory, "second");
+        Git(repo, "worktree", "add", "-q", "--detach", second, "main");
+        Git(second, "commit", "-q", "--allow-empty", "-m", "detached in the second worktree");
+        Git(repo, "worktree", "remove", "--force", second);
+        main.Drain();
+        Git(repo, "branch", "after-second-worktree");
+        Require(await main.NextAsync(batch => batch.GitChanged) is not null, "A branch made after the second worktree went reaches the main checkout.");
+        Require(WorkspaceWatches.Inspect(repo)?.Generation == generation, $"Worktrees coming and going beside an existing one restart nothing (generation {generation} → {WorkspaceWatches.Inspect(repo)?.Generation}).");
         // Removing the only linked worktree deletes the watched worktrees folder: the set restarts without it rather than
         // failing, so later changes still arrive, and a worktree added again is watched again.
         main.Drain();
@@ -474,18 +485,18 @@ internal static class GitEventChecks
                 var revision = () => app.Workbench.GitRevisions.Values.Sum();
                 var release = held.Hold();
                 var calls = held.Calls;
-                Dated(repo, "commit", "-q", "--allow-empty", "-m", "held first");
+                // Each change is one ref write, so each arrives as one repository change.
+                Git(linked, "branch", "held-first");
                 E2eWorkspace.Until(() => held.Calls == calls + 1);
                 var seen = revision();
-                Dated(repo, "commit", "-q", "--allow-empty", "-m", "held second");
+                Git(linked, "branch", "held-second");
                 E2eWorkspace.Until(() => panel.Behind && revision() > seen);
                 seen = revision();
-                Dated(repo, "commit", "-q", "--allow-empty", "-m", "held third");
+                Git(linked, "branch", "held-third");
                 E2eWorkspace.Until(() => revision() > seen);
                 Require(held.Calls == calls + 1, $"No read starts while one is out ({held.Calls - calls} started).");
                 release();
-                var last = Git(repo, "rev-parse", "HEAD");
-                E2eWorkspace.Until(() => panel.ShaAt(0) == last && !panel.Behind && held.Pending == 0);
+                E2eWorkspace.Until(() => Help(Rows(panel)[0]).Contains("held-third", StringComparison.Ordinal) && !panel.Behind && held.Pending == 0);
                 Require(held.Calls == calls + 2, $"Two changes during a read cost exactly one more read ({held.Calls - calls - 1} more).");
                 Console.WriteLine($"PASS Git Graph {mode}: changes during a read coalesce into one more read that shows the last");
             }

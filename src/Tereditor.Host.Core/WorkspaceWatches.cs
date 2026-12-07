@@ -21,6 +21,8 @@ internal static partial class WorkspaceWatches
         public Dictionary<long, (string Owner, Action<string?> Changed, Action? Git)> Subscribers { get; } = [];
         public List<FileSystemWatcher> Watchers { get; set; } = [];
         public HashSet<FileSystemWatcher> Enabled { get; } = [];
+        /// <summary>Each Git folder the set watches and whether it existed when the set started.</summary>
+        public Dictionary<string, bool> GitFolders { get; } = new(StringComparer.Ordinal);
         public Dictionary<FileSystemWatcher, long> Identities { get; } = [];
         public DateTime Identity { get; set; }
         public int Generation { get; set; }
@@ -203,10 +205,12 @@ internal static partial class WorkspaceWatches
 
     // A watched Git folder appeared or went away (the first linked worktree added, the last removed, a move to reftable):
     // the set restarts off the watcher's callback so it watches what is there now, unless a retry is already due to.
+    // Only a folder whose existence changed counts: a parent reporting its child as changed restarts nothing.
     private static void Rewatch(Entry entry)
     {
         lock (Gate)
-            if (Entries.GetValueOrDefault(entry.Root) == entry && entry.Retry is null)
+            if (Entries.GetValueOrDefault(entry.Root) == entry && entry.Retry is null &&
+                entry.GitFolders.Any(folder => Directory.Exists(folder.Key) != folder.Value))
                 Schedule(entry, TimeSpan.Zero);
     }
 
@@ -310,9 +314,13 @@ internal static partial class WorkspaceWatches
         }
         // Git watchers start first: a workspace root too big or busy to watch must not take repository changes down with it.
         var (gitDirectory, commonDirectory) = GitMetadata.Find(root);
+        entry.GitFolders.Clear();
         if (gitDirectory is not null)
             foreach (var target in GitMetadata.Targets(gitDirectory, commonDirectory!))
+            {
+                entry.GitFolders[target.Directory] = Directory.Exists(target.Directory);
                 Watch(target.Directory, target.Recursive, target.Relevant, false, appears: target.Directory == commonDirectory);
+            }
         // The project's .tereditor is reported like any directory: its config is edited in Files and its appearance refreshes Git.
         Watch(root, true, path =>
             !Path.GetRelativePath(root, path).Replace('\\', '/').Split('/').Any(part => part is ".git" or ".tools" or "node_modules" or ".DS_Store" || part.StartsWith(ProjectServices.FileTransferPrefix, StringComparison.Ordinal)), true);
