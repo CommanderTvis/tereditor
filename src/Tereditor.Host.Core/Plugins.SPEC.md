@@ -277,7 +277,8 @@ throws, failing the activation;
 `tools/call` deserializes the arguments strictly, runs the tool with the token's terminal and workspace as its
 `PluginToolContext`, and counts the run toward the activation's drain. A tool name clashing with core's or
 another active plugin's is refused at registration with a logged reason. Disabling a plugin removes its tools
-from future listings and calls; a run already executing finishes.
+from future listings and calls; a run already executing finishes. A tool handle listed before the plugin stopped
+answers an error naming the plugin as off and never reaches the old activation.
 
 ## Terminals
 

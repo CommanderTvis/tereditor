@@ -1126,6 +1126,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                 object parameters;
                 try { parameters = Convert(tool.ParametersType, PluginJson.SerializeToElement(arguments), error => new ArgumentException(error)); }
                 catch (ArgumentException error) { return ($"Invalid arguments for {tool.Name} — {error.Message}", true); }
+                // A tool listed before its plugin was turned off (or restarted) answers nothing from the old activation.
+                if (!IsLive(active.Entry, active.Tables)) return ($"{tool.Name} is not available: the {active.Entry.Manifest.Label} plugin is off.", true);
                 active.Tables.Enter();
                 try
                 {
