@@ -292,12 +292,15 @@ the Claude Code and Pi folders read tool results the same way. The payload is JS
 block appends. Unverified: whether Claude Code's stream-json and Pi's RPC pass an MCP `resource` block through as such;
 a resource flattened to text is still found when the text is only A2UI messages.
 
-`ChatInlineA2ui` draws the surfaces under the row with the A2UI renderer: the row layout reserves the embed's measured
-height (`ChatRowLayout.EmbedTop`), the list places the live control in that slot and hides it out of range, and a
-height change lays out that row again. Each row keeps its engine session and views, so a grown payload patches in
-place and keeps focus and caret. The list's selection and keys leave the embed alone. An action goes into the composer
-through `ChatView.InsertPrompt`, unsent; `ChatPrompts.Insert` does the same for the Agent UI plugin. Edits stay local,
-web images wait for a click, and local files do not load inline.
+The chat view does not render A2UI itself: `ChatInline` gives each row with a payload a slot, and the renderer the
+Agent UI plugin registers while it is on (`ChatInlineRenderers.RegisterA2ui`, a `ChatInlineRenderer`) fills it. With no
+renderer registered, the slot shows the payload as plain text (`ChatPlainPayload`, at most 4000 characters): nothing is
+parsed, loaded or run. A registration or its end makes every embed again with the new renderer, without a restart.
+The row layout reserves the embed's measured height (`ChatRowLayout.EmbedTop`), the list places the control in that
+slot and hides it out of range, and a height change lays out that row again. Embeds are kept across layouts (at most 50
+per list), so a grown payload patches in place and keeps focus and caret. The list's selection and keys leave the
+embed alone. A renderer reaches the composer and the link opener through `IChatInlineHost` (`ChatView.InsertPrompt`,
+unsent); `ChatPrompts.Insert` does the same for the Agent UI pane. Chat.UI references no A2UI project.
 
 ## Checks
 

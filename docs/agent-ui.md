@@ -24,3 +24,13 @@ Version 0.9 is not accepted.
 - Images from your workspace show at once. Web images show only after you click Load image, unless you turn on
   Settings, Agent UI, Always load web images.
 - Video and audio show as a card with an Open button. tereditor has no player for them.
+
+## Turning it off
+
+Agent UI is a plugin. Turn it off in Settings, Plugins. While it is off:
+
+- Agents do not get the `a2ui` tools.
+- No Agent UI pane opens, and its settings are gone.
+- A2UI content in chats shows as plain text. Nothing loads from the web.
+
+Turn it on again to get all of this back. No restart is needed. Surfaces an agent made before stay saved.

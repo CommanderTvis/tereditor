@@ -1,9 +1,10 @@
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat.UI;
 
 namespace Tereditor.Plugins.A2ui.UI;
 
-/// <summary>The UI half: a companion pane per agent tab with surfaces, and the settings section.</summary>
+/// <summary>The UI half: a companion pane per agent tab with surfaces, live A2UI in chats, and the settings section.</summary>
 public sealed class A2uiUI : PluginUIModule
 {
     internal const string Kind = "a2ui";
@@ -38,6 +39,8 @@ public sealed class A2uiUI : PluginUIModule
         WatchAll(context.Host());
         var watching = context.WatchHost(host => host.Workspaces, (_, _) => WatchAll(context.Host()));
 
+        // While the plugin is on, chats draw A2UI in replies and tool results; off, they show it as plain text.
+        var renderer = ChatInlineRenderers.RegisterA2ui(new A2uiChatRenderer(() => context.Settings<A2uiSettings>().LoadWebMedia));
         context.SettingsSection(new("Agent UI", A2uiContract.Manifest.Icon, () => new A2uiSettingsView(context)));
         context.Companion(new CompanionRegistration(Kind, "Agent UI", A2uiContract.Manifest.Icon, host =>
         {
@@ -51,6 +54,7 @@ public sealed class A2uiUI : PluginUIModule
         });
         return () =>
         {
+            renderer.Dispose();
             watching.Dispose();
             foreach (var subscription in subscriptions.Values) subscription.Dispose();
             subscriptions.Clear();

@@ -159,7 +159,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         ide = ideInitial;
         Name = "ChatView";
         InitZoom();
-        list = new ChatList(transcript, this) { KnownFile = KnownFile, Inline = new ChatInlineA2ui(InsertPrompt) { Opener = OpenUrl } };
+        list = new ChatList(transcript, this) { KnownFile = KnownFile, Inline = new ChatInline(new InlineHost(this)) };
         jump = new Button
         {
             Name = "ChatJumpToLatest",
@@ -247,6 +247,12 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         input.Text = current.Length == 0 ? text : current.TrimEnd() + " " + text;
         input.CaretIndex = input.Text.Length;
         input.Focus();
+    }
+
+    private sealed class InlineHost(ChatView view) : IChatInlineHost
+    {
+        public void Prompt(string text) => view.InsertPrompt(text);
+        public void OpenUrl(string url) => view.OpenUrl(url);
     }
 
     // The system opener for a link, falling back to the host's.

@@ -77,8 +77,8 @@ internal sealed class ChatList : ScrollViewer
     private DispatcherTimer? edgeTimer;
     private readonly Dictionary<(string Id, int Revision), string> rowTexts = [];
 
-    /// <summary>The rows' inline A2UI surfaces; set by the view. Null draws none.</summary>
-    internal ChatInlineA2ui? Inline
+    /// <summary>The rows' inline A2UI payloads (live when a plugin renders them, else plain text); set by the view. Null draws none.</summary>
+    internal ChatInline? Inline
     {
         get => inline;
         set
@@ -88,10 +88,22 @@ internal sealed class ChatList : ScrollViewer
         }
     }
 
-    private ChatInlineA2ui? inline;
+    private ChatInline? inline;
 
     private double Embed(ChatRow row, double contentWidth) =>
-        inline?.For(row.Id, row.Item, surface) is { } embed ? ChatInlineA2ui.Measure(embed, contentWidth) : 0;
+        inline?.For(row.Id, row.Item, surface) is { } embed ? ChatInline.Measure(embed, contentWidth) : 0;
+
+    // The Agent UI plugin turned on or off: every embed is made again by the new renderer (or as plain text).
+    private void RenderersChanged()
+    {
+        if (inline is null) return;
+        inline.Clear(surface);
+        DropLayouts();
+        measured.Clear();
+        Reset();
+        InvalidateMeasure();
+        surface.Redraw();
+    }
 
     /// <summary>A row whose inline surfaces changed height is laid out again; its neighbors keep their place.</summary>
     private void Remeasure(string id)
@@ -469,6 +481,7 @@ internal sealed class ChatList : ScrollViewer
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        ChatInlineRenderers.Changed -= RenderersChanged;
         remembered = ReadingPosition();
         // A hidden tab keeps no text layouts; they are laid out again when it is shown.
         DropLayouts();
@@ -478,6 +491,7 @@ internal sealed class ChatList : ScrollViewer
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        ChatInlineRenderers.Changed += RenderersChanged;
         // A tab that was hidden comes back where the user left it, or at the newest item when it was following.
         Dispatcher.UIThread.Post(() =>
         {
@@ -989,11 +1003,11 @@ internal sealed class ChatList : ScrollViewer
             ClipToBounds = false;
             Background = Brushes.Transparent;
             // An inline A2UI surface handles its own pointer and keys; the list's selection and shortcuts leave them alone.
-            PointerPressed += (_, e) => { if (!ChatInlineA2ui.Inside(e.Source)) owner.Pressed(e); };
+            PointerPressed += (_, e) => { if (!ChatInline.Inside(e.Source)) owner.Pressed(e); };
             PointerMoved += (_, e) => owner.Moved(e);
-            PointerReleased += (_, e) => { if (!ChatInlineA2ui.Inside(e.Source)) owner.Released(e); };
+            PointerReleased += (_, e) => { if (!ChatInline.Inside(e.Source)) owner.Released(e); };
             PointerExited += (_, _) => owner.Left();
-            KeyDown += (_, e) => { if (!ChatInlineA2ui.Inside(e.Source)) owner.Key(e); };
+            KeyDown += (_, e) => { if (!ChatInline.Inside(e.Source)) owner.Key(e); };
             GotFocus += (_, _) => Redraw();
             LostFocus += (_, _) => Redraw();
         }
@@ -1064,7 +1078,7 @@ internal sealed class ChatList : ScrollViewer
             for (var i = from; i < to && i < owner.rows.Count; i++)
             {
                 var row = owner.rows[i];
-                if (ChatInlineA2ui.PayloadOf(row.Item) is null) continue;
+                if (ChatInline.PayloadOf(row.Item) is null) continue;
                 var layout = owner.LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(owner.width)));
                 if (layout.EmbedTop >= 0) slots[row.Id] = new Rect(layout.EmbedLeft, owner.tops[i] + layout.EmbedTop, layout.EmbedWidth, layout.EmbedHeight);
             }

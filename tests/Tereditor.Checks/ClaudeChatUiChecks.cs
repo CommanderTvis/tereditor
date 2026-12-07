@@ -359,8 +359,9 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(InlineA2ui), InlineA2ui);
     }
 
-    // A tool result carrying A2UI draws its surface inline under the card, with live controls; a streamed update patches it
-    // (the field keeps its instance, focus and caret); a button press puts the action in the composer, unsent.
+    // Without the Agent UI plugin a tool result's A2UI shows as plain text. With it, the surface draws inline under the card
+    // with live controls; a streamed update patches it (the field keeps its instance, focus and caret); a button press puts
+    // the action in the composer, unsent. Turning the plugin off again brings the plain text back.
     private static void InlineA2ui()
     {
         // A chat of its own, so no earlier test's draft is in its composer.
@@ -386,6 +387,14 @@ internal static partial class ClaudeChatUiChecks
         try
         {
             Frame(window); Frame(window);
+            Require(ChatInlineRenderers.A2ui is null, "No A2UI renderer is registered before the plugin is on.");
+            SelectableTextBlock? Plain() => view.GetVisualDescendants().OfType<SelectableTextBlock>().SingleOrDefault(block => block.Classes.Contains("chat-a2ui-plain"));
+            var plain = Plain();
+            Require(plain is { IsEffectivelyVisible: true } && plain.Text!.Contains("\"createSurface\"", StringComparison.Ordinal),
+                $"Without the plugin the payload shows as plain text, got {(plain is null ? "none" : $"visible={plain.IsEffectivelyVisible} '{plain.Text}'")}.");
+            Require(!view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().Any(), "Without the plugin no A2UI controls are made.");
+            using var registration = ChatInlineRenderers.RegisterA2ui(new Tereditor.Plugins.A2ui.UI.A2uiChatRenderer(() => false));
+            Frame(window); Frame(window);
             var surface = view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().SingleOrDefault();
             Require(surface is { IsEffectivelyVisible: true } && surface.Bounds.Height > 40, "The tool result's surface shows inline.");
             var box = surface!.GetVisualDescendants().OfType<TextBox>().Single();
@@ -405,6 +414,13 @@ internal static partial class ClaudeChatUiChecks
             Frame(window);
             Require(view.Input.Text?.StartsWith("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) == true && view.Input.Text.Contains("\"Ada\"", StringComparison.Ordinal), $"The action lands in the composer, got '{view.Input.Text}'.");
             Require(chat.Sends.Count == 0, "The action is not sent.");
+            view.Input.Text = "";
+
+            // The plugin turns off: the live surface goes and the plain text comes back.
+            registration.Dispose();
+            Frame(window); Frame(window);
+            Require(ChatInlineRenderers.A2ui is null && Plain() is { IsEffectivelyVisible: true } && !view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().Any(),
+                "Turning the plugin off shows the payload as plain text again.");
         }
         finally { window.Close(); }
     }

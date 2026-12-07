@@ -48,6 +48,17 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   composer through `ChatPrompts.Insert` (the chat must be mounted in this client); otherwise it is copied to the
   clipboard with a note.
 - Settings: `Always load web images` (`LoadWebMedia`, off). Off, a web image shows its address and a Load button.
+- `A2uiChatRenderer` is registered with `ChatInlineRenderers` for the activation: chats draw A2UI in replies and tool
+  results with a client session per row. An action goes into the composer, edits stay local, web images follow
+  `LoadWebMedia`, and local files do not load inline.
+
+## Turning it off
+
+The plugin is on by default and depends on no other plugin. Off in Settings › Plugins: the runtime lists neither tool
+and refuses a call through a tool handle listed earlier; the companion, its strip and the settings section go; chats
+show A2UI payloads as plain text (no parsing, no controls, no network). The host's stored surfaces stay on disk and
+come back when it is turned on again, without a restart. Outside this plugin, only the builtin lists (`BuiltinPlugins`
+in Host.Core and the UI) name it; the chat folders' `ChatA2ui` only recognizes the MIME type and is chat data.
 
 ## Trust
 
@@ -58,5 +69,6 @@ open in the browser, local files are revealed). Sizes are bounded by the engine'
 
 ## Checks
 
-`--a2ui-conformance` (engine), `--a2ui-render` (renderer), `--a2ui-plugin` (this plugin) and the chat check
-`PromptInsert` in `claude-chat-ui-transcript`.
+`--a2ui-conformance` (engine), `--a2ui-render` (renderer), `--a2ui-plugin` (this plugin, and `A2uiToggleE2E`: off and
+on again in a workbench through the Settings › Plugins switch) and the chat checks `PromptInsert` and `InlineA2ui`
+(plain text without the renderer) in `claude-chat-ui-transcript`.
