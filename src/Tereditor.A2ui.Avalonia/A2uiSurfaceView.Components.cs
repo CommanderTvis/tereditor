@@ -94,6 +94,7 @@ public sealed partial class A2uiSurfaceView
                     var button = new Button { Classes = { "a2ui-button", "a2ui-leaf" } };
                     var entry = new Entry(type, button);
                     button.Click += (_, _) => Act(entry);
+                    button.AddHandler(ContextRequestedEvent, (_, args) => OfferLinkMenu(button, entry, args), RoutingStrategies.Tunnel);
                     return entry;
                 }
             case "TextField":

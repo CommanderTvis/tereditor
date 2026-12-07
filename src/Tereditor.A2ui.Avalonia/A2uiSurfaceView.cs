@@ -7,10 +7,13 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+
+using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.A2ui.Avalonia;
 
@@ -261,6 +264,34 @@ public sealed partial class A2uiSurfaceView : Grid
         try { A2uiTree.Act(session, entry.Node, DateTimeOffset.UtcNow); }
         finally { session.OpenUrlHandler = previous; }
         Flush();
+    }
+
+    /// <summary>
+    /// The address a button's action opens when it is a plain openUrl call, or null. A right click on such a button (a link)
+    /// offers "Copy link" and "Open link"; the button's own text would otherwise answer with its text menu.
+    /// </summary>
+    private string? LinkOf(A2uiNode node)
+    {
+        if (node.Definition?["action"]?["functionCall"] is not JsonObject call || call["@call"]?.GetValue<string>() != "openUrl") return null;
+        try { return A2uiUrls.Link(session.Evaluator.String(call["args"]?["url"], node.Context)); }
+        catch (A2uiException) { return null; }
+    }
+
+    private void OfferLinkMenu(Button button, Entry entry, ContextRequestedEventArgs args)
+    {
+        if (LinkOf(entry.Node) is not { } url) return;
+        var menu = button.ContextMenu ??= new ContextMenu { Name = "A2uiLinkMenu" };
+        menu.Items.Clear();
+        menu.Items.Add(Ui.Menu("Copy link", () => _ = CopyLinkAsync(url)));
+        // Open link asks first, like a click does.
+        menu.Items.Add(Ui.Menu("Open link", () => AskToOpen(url), button.IsEnabled));
+        menu.Open(button);
+        args.Handled = true;
+    }
+
+    private async Task CopyLinkAsync(string url)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(url);
     }
 
     /// <summary>The address an action asked to open and now waits for the user, or null (for checks).</summary>

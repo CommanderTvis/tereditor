@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -36,6 +37,7 @@ internal static class A2uiRenderChecks
         Streaming();
         Media();
         Links();
+        LinkMenu();
         Hostile();
         Theme();
         Gallery();
@@ -301,6 +303,72 @@ internal static class A2uiRenderChecks
         Require(view.PendingLink is null && host.Opened.Count == 1, "A file: link never opens.");
         Require(host.Sent.Any(message => message["error"] is not null), "A refused link reports an error to the agent.");
         window.Close();
+    }
+
+    // A right click on a link button offers Copy link and Open link, light and dark; Copy link puts the address on the clipboard,
+    // Open link asks first, and a button that is not an openable link keeps no menu. Frames are saved when TEREDITOR_A2UI_GALLERY is set.
+    private static void LinkMenu()
+    {
+        var session = new A2uiSession();
+        session.Process([Create("m"), Components("m",
+            Node("""{"id":"root","component":"Column","children":["go","plain","bad"]}"""),
+            Node("""{"id":"go","component":"Button","variant":"borderless","child":"goText","action":{"functionCall":{"@call":"openUrl","args":{"url":"https://example.com/a?b=1#top"}}}}"""),
+            Node("""{"id":"goText","component":"Text","text":"Docs link"}"""),
+            Node("""{"id":"plain","component":"Button","child":"plainText","action":{"event":{"name":"go"}}}"""),
+            Node("""{"id":"plainText","component":"Text","text":"Plain"}"""),
+            Node("""{"id":"bad","component":"Button","child":"badText","action":{"functionCall":{"@call":"openUrl","args":{"url":"file:///etc/passwd"}}}}"""),
+            Node("""{"id":"badText","component":"Text","text":"Bad"}"""))]);
+        var original = Ui.Theme;
+        var frames = new List<byte[]>();
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                var host = new FakeHost();
+                var (window, view) = Show(session, "m", host, 360, 200);
+                Dispatcher.UIThread.RunJobs();
+                var link = (Control)view.ControlFor("go")!;
+                var inner = link.GetVisualDescendants().OfType<SelectableTextBlock>().First();
+                var args = new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent, Source = inner };
+                inner.RaiseEvent(args);
+                Dispatcher.UIThread.RunJobs();
+                Require(args.Handled, $"{theme}: the link answers a right click with its own menu.");
+                var menu = ((Button)link).ContextMenu?.Items.OfType<MenuItem>().ToArray() ?? [];
+                Require(menu.Select(item => item.Header as string).SequenceEqual(["Copy link", "Open link"]), $"{theme}: a right click on a link offers Copy link and Open link, got [{string.Join(", ", menu.Select(item => item.Header))}].");
+                Require(host.Opened.Count == 0 && view.PendingLink is null, $"{theme}: a right click does not follow the link.");
+                menu[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                Until(() => window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() == "https://example.com/a?b=1#top");
+                menu[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                Require(view.PendingLink == "https://example.com/a?b=1#top" && host.Opened.Count == 0, $"{theme}: Open link waits for the user's confirmation.");
+                view.FollowLink(false);
+                foreach (var key in new[] { "plain", "bad" })
+                {
+                    var other = (Control)view.ControlFor(key)!;
+                    var text = other.GetVisualDescendants().OfType<SelectableTextBlock>().First();
+                    var otherArgs = new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent, Source = text };
+                    text.RaiseEvent(otherArgs);
+                    Require(((Button)other).ContextMenu is null, $"{theme}: '{key}' is not a link and keeps its own menu.");
+                }
+                Click(view, "go");
+                view.FollowLink(false);
+                using var frame = window.CaptureRenderedFrame();
+                Require(frame is not null, $"{theme}: no frame.");
+                using var stream = new MemoryStream();
+                frame!.Save(stream, PngBitmapEncoderOptions.Default);
+                frames.Add(stream.ToArray());
+                if (Environment.GetEnvironmentVariable("TEREDITOR_A2UI_GALLERY") is { Length: > 0 } folder)
+                {
+                    Directory.CreateDirectory(folder);
+                    File.WriteAllBytes(Path.Combine(folder, $"link-menu-{theme}.png"), frames[^1]);
+                }
+                window.Close();
+            }
+        }
+        finally { Ui.Apply(original); }
+        Require(!frames[0].SequenceEqual(frames[1]), "The link draws differently in light and dark.");
     }
 
     private static void Click(A2uiSurfaceView view, string key)
