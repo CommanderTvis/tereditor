@@ -23,6 +23,9 @@ public static class AgentLaunchMenu
     /// <summary>Pick a past session in the agent's own selector (Pi's and omp's <c>-r</c>).</summary>
     public static AgentLaunchPreset Resume { get; } = new("resume", "Resume a session") { Icon = ActionIcon.Resume };
 
+    /// <summary>Start one session with the agent's agent teams on, whatever its setting (Claude Code's experimental teams).</summary>
+    public static AgentLaunchPreset AgentTeams { get; } = new("agent-teams", "With agent teams");
+
     /// <summary>
     /// Gives <paramref name="button"/> its menu, named <paramref name="menuName"/>, with items named <c>{menuName}_{id}</c>. The presets are read each
     /// time the menu opens, so they follow the settings; <paramref name="start"/> gets null for a plain start.

@@ -43,6 +43,16 @@
       <ComboBox x:Name="ClaudeDefaultAdvisor" HorizontalAlignment="Stretch" AutomationProperties.Name="Claude Code default advisor" />
       <TextBlock Text="Launch sessions with --advisor. The launcher's right-click menu overrides it for one run." />
     </StackPanel>
+    <StackPanel Spacing="4">
+      <TextBlock Classes="heading" Text="Agent teams" />
+      <ComboBox x:Name="ClaudeAgentTeams" HorizontalAlignment="Stretch" AutomationProperties.Name="Claude Code agent teams">
+        <ComboBoxItem Tag="Off" Content="Off" />
+        <ComboBoxItem Tag="InLead" Content="Teammates in the lead terminal" />
+        <ComboBoxItem Tag="Terminals" Content="Teammates as terminals" />
+      </ComboBox>
+      <TextBlock x:Name="ClaudeAgentTeamsNote" TextWrapping="Wrap"
+                 Text="Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams." />
+    </StackPanel>
     <CheckBox x:Name="ClaudeChrome">
       <StackPanel Spacing="2">
         <TextBlock Classes="heading" Text="Claude in Chrome: always enable" />

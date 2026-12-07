@@ -147,7 +147,8 @@ internal static partial class ClaudeLaunch
     public static string SessionCommand(string command, string args, bool disableAgentView = true, bool appendSystemPrompt = true,
         HostPlatform? platform = null, string? windowsShell = null, string? model = null, string? effort = null,
         IReadOnlyList<AgentLaunchContribution>? contributions = null, string? sessionId = null,
-        string? permissionMode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null)
+        string? permissionMode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null,
+        ClaudeAgentTeams agentTeams = ClaudeAgentTeams.Off, bool teammateTerminals = false)
     {
         var promptFile = appendSystemPrompt ? $"--append-system-prompt-file {EnvironmentReference(ClaudeCodeContract.PromptFileVariable, platform, windowsShell)}" : "";
         var defaults = string.Join(' ', new[]
@@ -159,12 +160,46 @@ internal static partial class ClaudeLaunch
             permissionMode is { Length: > 0 } && !HasOption(args, "--permission-mode") && !HasOption(args, "--dangerously-skip-permissions")
                 ? "--permission-mode " + ShellQuotePath(permissionMode) : "",
             advisor is { Length: > 0 } && !HasOption(args, "--advisor") ? "--advisor " + ShellQuotePath(advisor) : "",
-            chrome is { } withChrome && !HasOption(args, "--chrome") && !HasOption(args, "--no-chrome") ? withChrome ? "--chrome" : "--no-chrome" : ""
+            chrome is { } withChrome && !HasOption(args, "--chrome") && !HasOption(args, "--no-chrome") ? withChrome ? "--chrome" : "--no-chrome" : "",
+            TeammateModeFlag(agentTeams, args, platform, teammateTerminals)
         }.Where(part => part.Length > 0));
         var line = LaunchCommand(Contribute(command, contributions, platform, windowsShell, codeMode), string.Join(' ', new[] { promptFile, "--plugin-dir " + EnvironmentReference(ClaudeCodeContract.PluginDirectoryVariable, platform, windowsShell), "--add-dir " + EnvironmentReference(ClaudeCodeContract.ScratchVariable, platform, windowsShell), defaults, args }.Where(part => part.Length > 0)));
         if (disableAgentView) line = WithLaunchEnvironment(line, platform, windowsShell);
+        line = WithAgentTeams(line, agentTeams, args, platform, windowsShell, teammateTerminals);
         return !Windows(platform) && line.Length > 0 ? "TEREDITOR_UI_LAUNCH=claude " + line : line;
     }
+
+    /// <summary>Claude Code's switch for agent teams (experimental), set for the one command tereditor starts.</summary>
+    public const string AgentTeamsVariable = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS";
+
+    /// <summary>
+    /// The teammate mode a launch with agent teams passes, unless the arguments name one: in the lead's terminal (in-process),
+    /// or as terminals (<c>tmux</c>, answered by tereditor's shim). A Windows host, or one whose shim cannot run, keeps teammates
+    /// in the lead. <c>tmux</c> rather than <c>auto</c>: auto picks tmux only when <c>TMUX</c> is set, and a set <c>TMUX</c>
+    /// changes how Claude Code draws (256 colors, wrapped escape sequences), so tereditor leaves it unset.
+    /// </summary>
+    public static string TeammateModeFlag(ClaudeAgentTeams agentTeams, string args, HostPlatform? platform, bool teammateTerminals) =>
+        agentTeams == ClaudeAgentTeams.Off || HasOption(args, "--teammate-mode") ? ""
+            : agentTeams == ClaudeAgentTeams.Terminals && teammateTerminals && !Windows(platform) ? "--teammate-mode tmux" : "--teammate-mode in-process";
+
+    /// <summary>
+    /// The variables a launch with agent teams sets in front of the command: the feature switch, kept when the user's own
+    /// environment already sets it, and for teammates as terminals the shim directory first on PATH, for this command only.
+    /// </summary>
+    public static string WithAgentTeams(string line, ClaudeAgentTeams agentTeams, string args, HostPlatform? platform, string? windowsShell, bool teammateTerminals)
+    {
+        if (line.Length == 0 || agentTeams == ClaudeAgentTeams.Off) return line;
+        if (Windows(platform))
+            return windowsShell == "cmd"
+                ? $"if not defined {AgentTeamsVariable} set \"{AgentTeamsVariable}=1\" & {line}"
+                : $"if (-not $env:{AgentTeamsVariable}) {{ $env:{AgentTeamsVariable}='1' }}; {line}";
+        var path = TeammateModeFlag(agentTeams, args, platform, teammateTerminals) == "--teammate-mode tmux" || HasTmuxMode(args) && teammateTerminals
+            ? $"PATH=\"${{{ClaudeCodeContract.TmuxShimDirectoryVariable}:+${ClaudeCodeContract.TmuxShimDirectoryVariable}:}}$PATH\" " : "";
+        return $"{AgentTeamsVariable}=\"${{{AgentTeamsVariable}-1}}\" {path}{line}";
+    }
+
+    private static bool HasTmuxMode(string args) => ArgumentWord().Matches(args).Select(match => match.Value).ToArray() is var words &&
+        Enumerable.Range(0, words.Length).Any(index => words[index] == "--teammate-mode=tmux" || words[index] == "--teammate-mode" && index + 1 < words.Length && words[index + 1] == "tmux");
 
     private static bool HasOption(string args, string name) => ArgumentWord().Matches(args)
         .Any(match => match.Value == name || match.Value.StartsWith(name + "=", StringComparison.Ordinal));

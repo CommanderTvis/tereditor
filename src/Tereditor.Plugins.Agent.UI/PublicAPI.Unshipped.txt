@@ -391,3 +391,4 @@ static Tereditor.Plugins.Agent.UI.AgentToolGroup.operator ==(Tereditor.Plugins.A
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.Create(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.Note(string! text, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.ShortDescription(string! description) -> string!
+static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.AgentTeams.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!

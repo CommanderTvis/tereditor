@@ -24,6 +24,8 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
     private readonly ComboBox permissionMode;
     private readonly TextBlock permissionNote;
     private readonly ComboBox advisor;
+    private readonly ComboBox agentTeams;
+    private readonly TextBlock agentTeamsNote;
     private readonly CheckBox chrome;
     private readonly CheckBox codeMode;
     private readonly TextBlock codeModeNote;
@@ -86,6 +88,15 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
             if (advisor.SelectedItem is ComboBoxItem { Tag: string value } && value != context.Settings<ClaudeCodeSettings>().Advisor)
                 Update(settings => settings with { Advisor = value }, "Couldn't change the default advisor");
         };
+        agentTeams = this.FindControl<ComboBox>("ClaudeAgentTeams")!;
+        agentTeamsNote = this.FindControl<TextBlock>("ClaudeAgentTeamsNote")!;
+        agentTeams.SelectionChanged += (_, _) =>
+        {
+            if (agentTeams.SelectedItem is ComboBoxItem { Tag: string value } && Enum.TryParse<ClaudeAgentTeams>(value, out var chosen) &&
+                chosen != context.Settings<ClaudeCodeSettings>().AgentTeams)
+                Update(settings => settings with { AgentTeams = chosen }, "Couldn't change the agent teams setting");
+        };
+        AttachedToVisualTree += async (_, _) => ShowAgentTeamsNote(await ClaudeAgentTeamsState.RefreshAsync(context));
         chrome = this.FindControl<CheckBox>("ClaudeChrome")!;
         chrome.IsCheckedChanged += (_, _) => Update(settings => settings with { Chrome = chrome.IsChecked == true }, "Couldn't change the Claude in Chrome setting");
         codeMode = this.FindControl<CheckBox>("ClaudeCodeMode")!;
@@ -128,12 +139,24 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         permissionMode.SelectedItem = permissionMode.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.PermissionMode));
         ShowPermissionNote(settings.PermissionMode);
         advisor.SelectedItem = advisor.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Advisor ?? "")) ?? advisor.Items.OfType<ComboBoxItem>().First();
+        agentTeams.SelectedItem = agentTeams.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.AgentTeams.ToString()));
         chrome.IsChecked = settings.Chrome;
         ShowCodeMode(settings);
         debugMode.IsChecked = settings.DebugMode;
         agentView.IsChecked = settings.DisableAgentView;
         systemPrompt.IsChecked = settings.AppendSystemPrompt;
         applying = false;
+    }
+
+    private const string AgentTeamsText = "Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams.";
+
+    // What the user already set outside tereditor is named, and a host that cannot open teammates as terminals says so.
+    private void ShowAgentTeamsNote(AgentTeamsProbe? probe)
+    {
+        var text = AgentTeamsText;
+        if (probe?.EnabledBy is { } enabledBy) text += " Agent teams are already on in your setup (" + enabledBy + "); tereditor keeps that value.";
+        if (probe is { TeammateTerminals: false }) text += " This host cannot open teammates as terminals, so they stay in the lead terminal.";
+        agentTeamsNote.Text = text;
     }
 
     // Rebuilt in place from the modes the host's CLI lists; the caller holds `applying` so the rebuild saves nothing.
@@ -239,13 +262,14 @@ internal static class ClaudeLauncherAction
         // A null mode is the saved default; an empty one is Claude Code's own, so the flag is left off for this run.
         // Advisor: null is the saved one, empty none. Chrome: null follows the setting, a value overrides it for this run.
         // Code mode: null follows the setting, true starts this one session in code mode. A session picked up again keeps the mode it ran in.
-        void Launch(string args = "", string? mode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null) =>
-            _ = LaunchAsync(args, mode, advisor, chrome, codeMode);
-        async Task LaunchAsync(string args, string? mode, string? advisor, bool? chrome, bool? codeMode)
+        // Agent teams: null follows the setting, a value overrides it for this run (always in a terminal: a chat has no teammates).
+        void Launch(string args = "", string? mode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null, ClaudeAgentTeams? teams = null) =>
+            _ = LaunchAsync(args, mode, advisor, chrome, codeMode, teams);
+        async Task LaunchAsync(string args, string? mode, string? advisor, bool? chrome, bool? codeMode, ClaudeAgentTeams? teams)
         {
             var settings = context.Settings<ClaudeCodeSettings>();
             // Chat mode opens a conversation tab; presets a chat cannot honour (teleport, free-form flags) still start the terminal.
-            if (settings.Mode == ClaudeCodeMode.Chat && chat is not null && ChatLauncher.Handles(args))
+            if (settings.Mode == ClaudeCodeMode.Chat && chat is not null && teams is null && ChatLauncher.Handles(args))
             {
                 _ = ChatLauncher.StartAsync(context, chat, workspaceId, args, mode ?? settings.PermissionMode, anchor!, advisor, chrome, codeMode);
                 return;
@@ -265,7 +289,8 @@ internal static class ClaudeLauncherAction
             }
             var started = ClaudeLaunch.SessionCommand(settings.Command, args, settings.DisableAgentView, settings.AppendSystemPrompt,
                 context.Host().HostPlatform, model: settings.Model, effort: settings.Effort, contributions: context.AgentLaunchContributions("claude"),
-                sessionId: ClaudeLaunch.NewSessionId(args), permissionMode: mode ?? settings.PermissionMode, advisor: advisor ?? settings.Advisor, chrome: chrome ?? (settings.Chrome ? true : null), codeMode: launchMode);
+                sessionId: ClaudeLaunch.NewSessionId(args), permissionMode: mode ?? settings.PermissionMode, advisor: advisor ?? settings.Advisor, chrome: chrome ?? (settings.Chrome ? true : null), codeMode: launchMode,
+                agentTeams: teams ?? settings.AgentTeams, teammateTerminals: ClaudeAgentTeamsState.TeammateTerminals);
             if (started.Length == 0) return;
             await context.OpenTerminalAsync(workspaceId, new TerminalOpenOptions { Command = started, GroupId = groupId });
         }
@@ -349,6 +374,11 @@ internal static class ClaudeLauncherAction
         var codeRun = new MenuItem { Name = "ClaudeLaunch_codemode", Header = "In code mode (experimental)" };
         codeRun.Click += (_, _) => Launch(codeMode: true);
         menu.Items.Add(codeRun);
+        // Agent teams for this run, whatever the setting: teammates as terminals where the host can, else in the lead.
+        var teamsRun = new MenuItem { Name = "ClaudeLaunch_" + AgentLaunchMenu.AgentTeams.Id, Header = AgentLaunchMenu.AgentTeams.Label };
+        teamsRun.Click += (_, _) => Launch(teams: ClaudeAgentTeamsState.TeammateTerminals ? ClaudeAgentTeams.Terminals : ClaudeAgentTeams.InLead);
+        menu.Opening += (_, _) => _ = ClaudeAgentTeamsState.RefreshAsync(context);
+        menu.Items.Add(teamsRun);
         // Any flags the presets do not cover, typed per run; the last ones typed come back prefilled.
         menu.Items.Add(new Separator());
         var custom = new MenuItem { Name = "ClaudeLaunch_custom", Header = "With custom arguments…" };
