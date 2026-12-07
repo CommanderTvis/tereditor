@@ -197,6 +197,12 @@ public sealed partial class GhosttySkiaView
         e.Handled = true;
     }
 
+    /// <summary>Pastes text as the clipboard's Paste does: bracketed when the program enabled it, with unsafe control characters replaced.</summary>
+    public void Paste(string text)
+    {
+        if (!disposed && text.Length > 0) Typed(vt.Paste(text));
+    }
+
     // Typing returns a scrolled-back viewport to the prompt.
     private void Typed(ReadOnlySpan<byte> bytes, bool text = false)
     {

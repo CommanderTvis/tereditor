@@ -419,6 +419,7 @@ public sealed partial class WorkbenchWindow
         if (Plugins.Document(scheme) is not { } owner) return Ui.Text($"This document needs the plugin that owns \"{scheme}\".", Ui.Muted, 12);
         var props = new PluginDocumentProps(workspaceRoot, split < 0 ? "" : tab.Path[(split + 1)..], tab.Title);
         var content = Mount(owner.PluginId, () => owner.Value.Create(props));
+        WirePathDrop(content);
         pluginDocuments[key] = (owner.Value, props);
         if (owner.Value.HostsCompanions)
         {

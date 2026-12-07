@@ -287,6 +287,8 @@ internal sealed class SkiaTerminal : Border, ITerminalBackend, ITerminalResumeHi
 
     public void Write(string data) { if (!Watching) { if (data.Length > 0) ResumeHint.Dismiss(); input.Writer.TryWrite(System.Text.Encoding.UTF8.GetBytes(data)); } }
 
+    public void Paste(string text) { if (!Watching && text.Length > 0) { ResumeHint.Dismiss(); terminal.Paste(text); } }
+
     public string ReadScreen() => terminal.ReadScreen();
 
     public string ReadScreen(bool omitFaint) => omitFaint ? terminal.ReadViewport(omitFaint: true) : terminal.ReadScreen();

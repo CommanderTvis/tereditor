@@ -699,6 +699,16 @@ be dropped together; the plugin owns their syntax. The surface highlights accept
 progress with Cancel. Completion checks the current workspace, accessory and terminal ownership again;
 a failed, exited, detached or watching terminal never accepts a drop or takes over implicitly.
 
+A workspace row or project row dragged from the Projects rail (and a Files pane entry) carries its absolute host path, in the
+in-process `WorkspacePathFormat` (`WorkspaceFileFormat` for the file), never as a native file. Over a terminal with an agent
+accessory a row goes through the kit's `FileDrop.InsertPath` (Claude Code: `@` and the quoted absolute path; Codex: the quoted
+path; no `InsertPath`: the `Attach` callback), a file through `Attach` as before. Over a plain shell, which accepted nothing
+before, the quoted path and one space are pasted with `ITerminalBackend.Paste` (bracketed where the renderer tracks the mode,
+else typed), never with Enter: POSIX hosts leave plain paths bare and single-quote the rest, Windows hosts use double quotes
+(single quotes when the path has `$` or a backtick). A path with a control character, a path from another workbench and
+an external native file refuse (no highlight, effect None). The surface outline is the file-drop outline. Android and the
+phone layout have no drag (pointer type mouse only); Copy path covers them.
+
 Where nothing can be dropped (Android and the phone layout), a terminal running a Claude Code or Codex
 session (its accessory accepts files, which the plugins derive from the host's agent record) shows an
 Attach button above its accessories. Plain shells, exited, failed, detached and watching terminals hide

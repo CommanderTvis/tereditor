@@ -421,8 +421,9 @@ public sealed partial class WorkbenchWindow
         Ui.Place(row, toggle);
         var select = new Button { Name = "ProjectName", Tag = project };
         select.Classes.Add("project-name");
-        select.Click += (_, _) => _ = RailWorkspaces(project) is { } trees && !HasWorkspaceRows(project, trees)
-            ? OpenProjectAsync(project) : OpenProjectHomeAsync(project);
+        // A project row drags its Default checkout, the folder the project was added from.
+        var afterDrag = WirePathDragSource(select, () => RailWorkspaces(project).FirstOrDefault(tree => tree.Kind == WorkspaceKinds.Default)?.Path ?? project);
+        select.Click += (_, _) => { if (!afterDrag()) _ = RailWorkspaces(project) is { } trees && !HasWorkspaceRows(project, trees) ? OpenProjectAsync(project) : OpenProjectHomeAsync(project); };
         AutomationProperties.SetName(select, state.Current.ProjectName(project));
         var projectLabel = new Grid { ColumnDefinitions = new ColumnDefinitions("14,4,*,Auto") };
         var folder = Ui.Icon("folderFill", Ui.Muted, 14);
@@ -635,7 +636,8 @@ public sealed partial class WorkbenchWindow
         };
         AutomationProperties.SetName(button, name);
         ToolTip.SetTip(button, worktree.Path);
-        button.Click += (_, _) => _ = OpenWorkspaceAsync(worktree.Path, worktree.ProjectRoot != projectRoot);
+        var afterDrag = WirePathDragSource(button, () => button.IsEnabled && !removingWorkspaces.Contains(worktree.Path) ? worktree.Path : null);
+        button.Click += (_, _) => { if (!afterDrag()) _ = OpenWorkspaceAsync(worktree.Path, worktree.ProjectRoot != projectRoot); };
         var item = new Grid { Name = "WorkspaceItem", Tag = worktree.Path, Margin = new Thickness(24, 0, 0, 0), ColumnDefinitions = new ColumnDefinitions("*,Auto"), Background = Avalonia.Media.Brushes.Transparent };
         // The line tying a grouped workspace to the creator above it; shown only while it is grouped.
         var nestGuide = new Border { Name = "WorkspaceNestGuide", Width = 1, Margin = new Thickness(-8, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, Background = Ui.BorderBrush, IsHitTestVisible = false, IsVisible = false };

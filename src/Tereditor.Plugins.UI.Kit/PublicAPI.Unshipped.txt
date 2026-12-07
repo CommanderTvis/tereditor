@@ -521,6 +521,8 @@ static Tereditor.Plugins.UI.Kit.Visualization.MermaidRenderer.RenderAsync(string
 Tereditor.Plugins.UI.Kit.FileDrop
 static readonly Tereditor.Plugins.UI.Kit.FileDrop.AcceptsProperty -> Avalonia.AttachedProperty<System.Func<bool>?>!
 static readonly Tereditor.Plugins.UI.Kit.FileDrop.AttachProperty -> Avalonia.AttachedProperty<System.Action<System.Collections.Generic.IReadOnlyList<string!>!>?>!
+static readonly Tereditor.Plugins.UI.Kit.FileDrop.InsertPathProperty -> Avalonia.AttachedProperty<System.Action<string!>?>!
+static readonly Tereditor.Plugins.UI.Kit.FileDrop.ActiveProperty -> Avalonia.AttachedProperty<bool>!
 const Tereditor.Plugins.UI.Kit.LayoutRoles.LocationIconSlot = 16 -> double
 const Tereditor.Plugins.UI.Kit.LayoutRoles.PanelHeaderControl = 24 -> double
 const Tereditor.Plugins.UI.Kit.LayoutRoles.PanelHeaderRow = 28 -> double

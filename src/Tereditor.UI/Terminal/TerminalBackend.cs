@@ -51,6 +51,9 @@ public interface ITerminalBackend : IDisposable
     void FocusTerminal();
     // Types into the shell as a user would; plugin accessories write through it.
     void Write(string data);
+    // Pastes text as the clipboard would: bracketed when the program asked for it, so it never runs. Renderers that do not
+    // track that mode type it, so callers send no line break.
+    void Paste(string text) => Write(text);
     // The screen and scrollback as plain text.
     string ReadScreen();
     // The visible screen with faint cells (an agent's placeholder or suggestion) blanked. Renderers that cannot see

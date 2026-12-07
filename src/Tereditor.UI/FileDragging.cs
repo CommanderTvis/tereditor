@@ -226,10 +226,12 @@ public sealed partial class WorkbenchWindow
                 finally { Refresh(); }
             }
         }
+        // A dragged host path (a rail row or a Files pane entry) goes to an agent's prompt or, in a plain shell, to the prompt line quoted.
+        bool Accepts(IDataTransfer data) => DraggedHostPath(data) is { } path ? Receiver() is not null || ShellQuotePath(path) is not null
+            : Receiver() is not null && data.TryGetValue(WorkspaceFileFormat) is null && data.Contains(DataFormat.File);
         terminal.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            var source = e.DataTransfer.TryGetValue(WorkspaceFileFormat);
-            var valid = !progress.Busy && Ready() && Receiver() is not null && (source is null ? e.DataTransfer.Contains(DataFormat.File) : ReferenceEquals(source.Owner, workbench));
+            var valid = !progress.Busy && Ready() && Accepts(e.DataTransfer);
             e.DragEffects = valid ? DragDropEffects.Copy : DragDropEffects.None;
             terminal.FileDropActive = valid;
             e.Handled = true;
@@ -239,22 +241,37 @@ public sealed partial class WorkbenchWindow
         {
             terminal.FileDropActive = false;
             var receiver = Receiver();
-            if (progress.Busy || !Ready() || receiver is null) return;
-            var source = e.DataTransfer.TryGetValue(WorkspaceFileFormat);
+            if (progress.Busy || !Ready() || !Accepts(e.DataTransfer)) return;
+            var path = DraggedHostPath(e.DataTransfer);
+            var row = e.DataTransfer.TryGetValue(WorkspacePathFormat) is not null;
             var files = e.DataTransfer.TryGetFiles()?.ToArray() ?? [];
             var workspace = terminal.Launch.WorkspaceRoot;
             e.Handled = true;
             try
             {
-                if (source is not null)
+                if (path is not null)
                 {
-                    if (!ReferenceEquals(source.Owner, workbench)) return;
-                    Insert(receiver, workspace, [Path.Combine(source.Root, source.Path)]);
+                    if (receiver is null)
+                    {
+                        // A plain shell: the quoted path is pasted (bracketed where the shell asked for it) with a space after it and no Enter.
+                        if (workspace != workspaceRoot || switchingWorkspace || ShellQuotePath(path) is not { } quoted) return;
+                        terminal.Paste(quoted + " ");
+                        terminal.FocusTerminal();
+                    }
+                    // A worktree stays absolute in an agent prompt; a file keeps the form the agent gives any attachment.
+                    else if (row && receiver.GetValue(FileDrop.InsertPathProperty) is { } insert)
+                    {
+                        if (workspace != workspaceRoot || switchingWorkspace || !Ready() || !ReferenceEquals(receiver, Receiver())) return;
+                        insert(path);
+                        terminal.FocusTerminal();
+                    }
+                    else Insert(receiver, workspace, [path]);
                     return;
                 }
                 if (files.Length == 0) return;
                 var local = files.Select(item => item.TryGetLocalPath()).ToArray();
-                if (!remote && local.All(path => path is not null)) Insert(receiver, workspace, local.Select(path => path!).ToArray());
+                if (receiver is null) return;
+                if (!remote && local.All(file => file is not null)) Insert(receiver, workspace, local.Select(file => file!).ToArray());
                 else await Upload(receiver, workspace, token => ReadDroppedFilesAsync(files, token));
             }
             catch (OperationCanceledException) { }

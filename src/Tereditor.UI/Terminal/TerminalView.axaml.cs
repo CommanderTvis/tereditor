@@ -542,6 +542,12 @@ public sealed partial class TerminalView : UserControl, IDisposable
         if (Backend is { } backend && backend.Started.IsCompletedSuccessfully && !IsExited && !IsDetached && !IsWatching) backend.Write(data);
     }
 
+    /// <summary>Pastes text into the shell without running it; ignored until the shell has started.</summary>
+    public void Paste(string text)
+    {
+        if (Backend is { } backend && backend.Started.IsCompletedSuccessfully && !IsExited && !IsDetached && !IsWatching) backend.Paste(text);
+    }
+
     /// <summary>The surface's screen and scrollback as text, oldest line first.</summary>
     public string ReadScreen() => Backend is { } backend && backend.Started.IsCompletedSuccessfully ? backend.ReadScreen() : "";
 

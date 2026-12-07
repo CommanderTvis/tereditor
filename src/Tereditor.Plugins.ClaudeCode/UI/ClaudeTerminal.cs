@@ -29,6 +29,7 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
     {
         this.context = context; this.store = store; this.terminal = terminal;
         SetValue(FileDrop.AcceptsProperty, () => RunsClaude);
+        SetValue(FileDrop.InsertPathProperty, path => terminal.Write("@" + TerminalFacts.QuoteAttachPath(path) + " "));
         SetValue(FileDrop.AttachProperty, paths => terminal.Write(string.Join(" ", paths.Select(path => "@" + TerminalFacts.QuoteAttachPath(TerminalFacts.AttachPath(path, terminal.WorkspaceId, State?.Cwd)))) + " "));
         Name = "ClaudeTerminalAccessory";
         Margin = new Thickness(8, 0);

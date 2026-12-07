@@ -297,6 +297,16 @@ internal sealed partial class ChatView
         input.PropertyChanged += (_, e) => { if (e.Property == TextBox.CaretIndexProperty) Dispatcher.UIThread.Post(SnapCaret); };
         SetValue(FileDrop.AcceptsProperty, () => true);
         SetValue(FileDrop.AttachProperty, paths => { foreach (var path in paths) AddAttachment(path); });
+        SetValue(FileDrop.InsertPathProperty, InsertPath);
+        // A valid path drag outlines the composer, as a dragged file outlines a terminal.
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property != FileDrop.ActiveProperty) return;
+            var active = GetValue(FileDrop.ActiveProperty);
+            shell.BorderBrush = active ? Ui.Accent : Ui.ControlBorder;
+            shell.BorderThickness = new Thickness(active ? 2 : 1);
+            shell.Padding = active ? new Thickness(13, 9, 9, 9) : new Thickness(14, 10, 10, 10);
+        };
         UpdateSend();
         return root;
     }
@@ -867,6 +877,23 @@ internal sealed partial class ChatView
     };
 
     /// <summary>A file: a path the CLI reads, except an image or PDF, whose bytes are read here (off the UI thread) and sent inline.</summary>
+    /// <summary>
+    /// Writes a dragged absolute host path at the caret (over the selection), quoted like a mention when it has spaces or quotes, with
+    /// a space after it; a space also goes before it when text touches the caret. Nothing is sent.
+    /// </summary>
+    internal void InsertPath(string path)
+    {
+        var text = TerminalFacts.QuoteAttachPath(path) + " ";
+        var current = input.Text ?? "";
+        var start = Math.Clamp(Math.Min(input.SelectionStart, input.SelectionEnd), 0, current.Length);
+        var end = Math.Clamp(Math.Max(input.SelectionStart, input.SelectionEnd), start, current.Length);
+        if (start == end) start = end = Math.Clamp(input.CaretIndex, 0, current.Length);
+        if (start > 0 && !char.IsWhiteSpace(current[start - 1])) text = " " + text;
+        input.Text = current[..start] + text + current[end..];
+        input.CaretIndex = start + text.Length;
+        input.Focus();
+    }
+
     internal void AddAttachment(string path)
     {
         var name = path.Replace('\\', '/').Split('/')[^1];

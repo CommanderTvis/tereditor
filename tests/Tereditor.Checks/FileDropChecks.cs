@@ -162,6 +162,12 @@ internal static class FileDropChecks
             accepts = false;
             terminal.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, moved, terminal, new Point(30, 30), KeyModifiers.None));
             Require(attached.Count == 2, "An accessory for an inactive agent cannot accept files.");
+            // With no agent the terminal is a plain shell: a workspace file is pasted quoted, with a space and no Enter; an external file is refused.
+            var shellPath = WorkbenchWindow.ShellQuotePath(Path.Combine(app.Root, "styles/notes.txt")) + " ";
+            Require(backend.Writes.SequenceEqual([shellPath]) && !shellPath.Contains('\n'), "A plain shell takes the workspace file's path as quoted text: " + string.Join("|", backend.Writes));
+            backend.Writes.Clear();
+            terminal.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, external, terminal, new Point(30, 30), KeyModifiers.None));
+            Require(backend.Writes.Count == 0, "A plain shell takes no external file, which has no host path.");
             accepts = true; backend.Displace(); Dispatcher.UIThread.RunJobs();
             Until(() => terminal.IsWatching);
             terminal.RaiseEvent(new DragEventArgs(DragDrop.DropEvent, moved, terminal, new Point(30, 30), KeyModifiers.None));

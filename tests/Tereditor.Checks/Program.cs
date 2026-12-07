@@ -194,6 +194,17 @@ internal static class Program
             finally { Directory.Delete(root, true); }
             return;
         }
+        if (args.SequenceEqual(["--path-drop"]))
+        {
+            try
+            {
+                AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+                SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+                ClaudeChatUiChecks.PathDrops(root);
+            }
+            finally { Directory.Delete(root, true); }
+            return;
+        }
         if (args.SequenceEqual(["--project-host"]))
         {
             ProjectChecks.Run(root).GetAwaiter().GetResult();
@@ -1977,6 +1988,7 @@ internal static class Program
         Gate.Case("plugin-surface-remote", () => PluginSurfaceRemoteChecks.Run(root));
         Gate.Case("file-drop-ui", () => FileDropChecks.WorkbenchDrops(root));
         Gate.Case("file-drop-gestures", FileDropChecks.Gestures);
+        Gate.Case("path-drop", () => ClaudeChatUiChecks.PathDrops(root));
         Gate.Case("file-manager", FileManagerChecks.Run);
         Gate.Case("file-reveal-ui", () => E2E.FileRevealE2E.Run(root));
         Gate.Case("listing-git-stall", () => Task.Run(() => ListingGitStallChecks.Run(root)).GetAwaiter().GetResult());
