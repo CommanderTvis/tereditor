@@ -454,6 +454,23 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         finally { to.Writer.Release(); }
     }
 
+    /// <summary>
+    /// Pi's RPC prompt has no file field (its own "@file" is a command-line form), so each finished @path that exists goes out as an absolute host
+    /// path Pi's read tool opens: "~" and relative forms are resolved here, on the machine Pi runs on. A path outside the folder is fine for Pi.
+    /// </summary>
+    internal static void AppendMentions(StringBuilder message, string text, string cwd)
+    {
+        if (cwd.Length == 0) return;
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (path, _, _, _) in ChatMentions.Parse(text + " "))
+        {
+            string? full = null;
+            try { full = ChatFileSearch.Resolve(path, cwd, home); } catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { }
+            if (full is not null && (File.Exists(full) || Directory.Exists(full)) && seen.Add(full)) message.Append("\n\nAttached: ").Append(full);
+        }
+    }
+
     public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments, string? clientId = null)
     {
         ClearDraft(clientId);
@@ -463,8 +480,10 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         {
             if (attachment.Data is { Length: > 0 } data && attachment.MediaType?.StartsWith("image/", StringComparison.Ordinal) == true)
                 images.Add((JsonNode)new JsonObject { ["type"] = "image", ["data"] = Convert.ToBase64String(data), ["mimeType"] = attachment.MediaType });
-            else if (attachment.Path.Length > 0) message.Append("\n\nAttached: ").Append(attachment.Path);
+            else if (attachment.Path.Length > 0 && (File.Exists(attachment.Path) || Directory.Exists(attachment.Path))) message.Append("\n\nAttached: ").Append(attachment.Path);
+            else if (attachment.Path.Length > 0) lock (gate) { folder.Notice(ChatNoticeLevel.Warning, $"{attachment.Name} was not sent: the machine that runs Pi has no file at that path."); ScheduleFlush(); }
         }
+        AppendMentions(message, text, Header.Cwd ?? "");
         var command = new JsonObject { ["type"] = "prompt", ["message"] = message.ToString() };
         if (images.Count > 0) command["images"] = images;
         bool busy;
