@@ -718,7 +718,13 @@ internal static class CodexE2E
             }
             var args = WithoutLauncherMcp(Args(argsLog));
             Require(args.SequenceEqual(expected), "launch arguments: " + string.Join(" ", args));
-            E2eWorkspace.Settle(100);
+            // The fixture exits after it logs its arguments, but not at once; closing a terminal while it still runs asks first.
+            E2eWorkspace.Until(() =>
+            {
+                var checks = TerminalsE2E.TerminalTabs(app).Select(tab => TerminalsE2E.View(app, tab).IsBusyAsync().AsTask()).ToArray();
+                E2eWorkspace.Until(() => checks.All(check => check.IsCompleted));
+                return checks.All(check => !check.Result);
+            }, "the Codex fixture's process has exited");
             // Closing a live terminal resolves asynchronously and ignores closes asked meanwhile, so ask until none remain.
             E2eWorkspace.Until(() =>
             {
