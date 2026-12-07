@@ -60,6 +60,12 @@ once with no loading state and no new rasterization. The revision watch lives un
 hidden marks the viewer stale and it reloads on return, as it does for a read the detach cut short. Closing the tab
 disposes the viewer, which releases bytes, bitmaps and the watch. Memory while open is the file's bytes plus one
 raster per page at the current zoom, the same as while visible.
+A reload never presents blank paper. Switching project restarts the workspace watch, whose first batch reports every
+open file as changed, so the viewer reads the file again; bytes equal to the ones shown (compared off the UI thread)
+end the load with the pages, bitmaps, zoom and scroll untouched. Changed bytes are parsed and rasterized first, at
+the current zoom, and the pages replace the old ones together with their bitmaps in one UI turn; a zoom during that
+render restarts the render, not the load. The cost is the old and new rasters alive together for that moment (one extra
+set of page bitmaps), and no rendering runs on the UI thread.
 Text and character boxes are indexed together from PDFium's Unicode values so omitted characters do
 not shift the selection geometry.
 
@@ -116,6 +122,10 @@ minimal one-page fixture generated with correct offsets for each text:
 - bytes that stop being a PDF and come back keep the same preview and zoom while the fallback toggle changes;
 - a tab switch away and back keeps the same page bitmap, render count and zoom with no loading state; an edit
   while hidden reloads on return; closing the tab releases bytes, rasters and the watch;
+- a project switch away and back: every layout pass with the PDF on screen has its page bitmaps and no loading text,
+  the first frames show the page's landmark pixels, and the same preview, bitmap, render count, zoom and scroll
+  remain once the workspace watch has reported (waited on by `WatchRefreshes`, no sleeps); a rewrite while visible
+  swaps pages without a bitmap-less layout pass;
 - a selection across a multi-word line paints one rectangle spanning first to last glyph; two ragged lines paint
   two non-overlapping rectangles;
 - a held file-watch subscription: render the original PDF, rewrite before watching starts, then

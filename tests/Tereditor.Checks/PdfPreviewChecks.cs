@@ -82,6 +82,98 @@ internal static class PdfPreviewChecks
         DelayedWatch(root);
         LegacyTab(root);
         ForcedRestore(root);
+        ProjectSwitch(root);
+    }
+
+    /// <summary>
+    /// Returning to a project whose active tab is a PDF paints the page in the first frame the preview is on screen:
+    /// the same preview, bitmap, zoom and scroll, no loading text and no blank paper. Every pump of the wait is a frame.
+    /// </summary>
+    private static void ProjectSwitch(string root)
+    {
+        var first = Path.Combine(root, "pdf-project-switch", "first");
+        var second = Path.Combine(root, "pdf-project-switch", "second");
+        foreach (var project in new[] { first, second }) { Directory.CreateDirectory(project); File.WriteAllBytes(Path.Combine(project, "doc.pdf"), PagesPdf(["Landmarks"], landmarks: true)); File.WriteAllText(Path.Combine(project, "notes.txt"), "notes"); }
+        using var app = new E2eWorkspace(first);
+        var window = app.Window;
+        window.Width = 1000;
+        window.Height = 600;
+        app.Open("doc.pdf", keep: true);
+        Wait(window, "the first project's PDF to render", () => Rendered(window));
+        var preview = window.GetLogicalDescendants().OfType<PdfPreview>().Single();
+        app.Click(Find<Button>(window, "PdfZoomIn"));
+        Wait(window, "the first project's PDF to settle at its zoom", () => preview.Scale > 1 && Rendered(window));
+        var viewport = Find<ScrollViewer>(window, "PdfPreviewScroll");
+        viewport.Offset = new Vector(viewport.Offset.X, 10);
+        var (offset, scale, renders, image) = (viewport.Offset, preview.Scale, preview.Renders, Find<Image>(window, "PdfPage").Source);
+        Require(offset.Y > 0, $"The first project's PDF can scroll (offset {offset}).");
+
+        var opening = window.OpenProjectAsync(second);
+        E2eWorkspace.Until(() => opening.IsCompleted && window.WorkspaceMounted && window.ProjectRoot == second);
+        opening.GetAwaiter().GetResult();
+        app.Open("notes.txt", keep: true);
+        Wait(window, "the second project's notes to show", () => window.GetLogicalDescendants().OfType<PdfPreview>().All(item => item == preview && TopLevel.GetTopLevel(item) is null));
+
+        var frames = 0;
+        string? blank = null;
+        // Each layout pass is a frame about to be drawn: a page without its bitmap, or the loading text, is a blink.
+        var gaps = new List<string>();
+        void Gap(object? sender, EventArgs e)
+        {
+            if (TopLevel.GetTopLevel(preview) is null) return;
+            var bare = preview.GetLogicalDescendants().OfType<Image>().Count(item => item.Name == "PdfPage" && item.Source is null);
+            if (bare > 0 || preview.Loading) gaps.Add($"{bare} pages without a bitmap, loading {preview.Loading}");
+        }
+        preview.LayoutUpdated += Gap;
+        var refreshes = window.WatchRefreshes;
+        opening = window.OpenProjectAsync(first);
+        Wait(window, "the first project's PDF to show again", () =>
+        {
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            if (TopLevel.GetTopLevel(preview) is null || !preview.IsEffectivelyVisible) return false;
+            frames++;
+            blank ??= Painted(window, preview) is { } problem ? problem : null;
+            return opening.IsCompleted && window.WorkspaceMounted && window.ProjectRoot == first && window.WatchRefreshes > refreshes && preview.Idle;
+        });
+        opening.GetAwaiter().GetResult();
+        Require(frames > 0, "The first project's PDF preview was on screen after the switch.");
+        Require(gaps.Count == 0, "No frame after a project switch shows the PDF without its page: " + string.Join("; ", gaps.Distinct()));
+        Require(blank is null, "Every frame with the PDF on screen after a project switch shows its page: " + blank);
+        Require(window.GetLogicalDescendants().OfType<PdfPreview>().Single() == preview && Find<Image>(window, "PdfPage").Source == image
+            && preview.Renders == renders && preview.Scale == scale && viewport.Offset == offset,
+            $"A project switch keeps the preview, bitmap, zoom and scroll (renders {renders}->{preview.Renders}, scale {scale}->{preview.Scale}, offset {offset}->{viewport.Offset}).");
+        // A rewrite while the PDF is on screen also swaps whole pages: the old ones stay until the new ones are drawn.
+        var kept = Find<Image>(window, "PdfPage").Source;
+        File.WriteAllBytes(Path.Combine(first, "doc.pdf"), PagesPdf(["Rewritten"], landmarks: true));
+        Wait(window, "the rewritten PDF to replace the page", () => Rendered(window, "Rewritten") && !ReferenceEquals(Find<Image>(window, "PdfPage").Source, kept));
+        preview.LayoutUpdated -= Gap;
+        Require(gaps.Count == 0, "No frame after a rewrite shows the PDF without its page: " + string.Join("; ", gaps.Distinct()));
+        Console.WriteLine($"PASS PDF project switch paints the page in every frame ({frames} frames), keeping bitmap, zoom and scroll; a rewrite swaps pages without a blank frame");
+    }
+
+    // Null when the frame shows the page: no loading text and the page's red landmark inside the viewport; else what is missing.
+    private static string? Painted(Window window, PdfPreview preview)
+    {
+        if (preview.Loading) return "the loading text is shown";
+        var images = preview.GetLogicalDescendants().OfType<Image>().Where(image => image.Name == "PdfPage").ToArray();
+        if (images.Length == 0 || images.Any(image => image.Source is not Bitmap)) return "a page has no bitmap";
+        var viewport = preview.GetLogicalDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "PdfPreviewScroll");
+        var area = new Rect(viewport.TranslatePoint(default, window)!.Value, viewport.Bounds.Size);
+        using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No frame was rendered.");
+        var pixels = new byte[frame.PixelSize.Width * frame.PixelSize.Height * 4];
+        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try { frame.CopyPixels(new PixelRect(frame.PixelSize), pinned.AddrOfPinnedObject(), pixels.Length, frame.PixelSize.Width * 4); }
+        finally { pinned.Free(); }
+        var red = frame.Format == Avalonia.Platform.PixelFormat.Rgba8888 ? 0 : 2;
+        var blue = 2 - red;
+        for (var y = (int)area.Top; y < Math.Min((int)area.Bottom, frame.PixelSize.Height); y++)
+            for (var x = (int)area.Left; x < Math.Min((int)area.Right, frame.PixelSize.Width); x++)
+            {
+                var offset = (y * frame.PixelSize.Width + x) * 4;
+                if (pixels[offset + red] > 220 && pixels[offset + 1] < 40 && pixels[offset + blue] < 40) return null;
+            }
+        return $"the page's red landmark is not in the frame (viewport {area}, offset {viewport.Offset})";
     }
 
     // The restore of a document tab is forced into each order it could be missed in; every case gates on a completion source.

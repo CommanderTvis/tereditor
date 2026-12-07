@@ -154,11 +154,21 @@ internal sealed partial class PdfPreview : UserControl, IResourceBody, IDisposab
             loadStage = "read";
             var read = await this.read(cancel.Token);
             loadStage = "parse";
+            // Bytes that did not change keep the pages, bitmaps, zoom and scroll on screen: a project switch or a watch that
+            // restarts reports every open file as changed, and redrawing an identical document would only blink.
+            if (shown.Count > 0 && bytes is { } current && await Task.Run(() => current.AsSpan().SequenceEqual(read), cancel.Token)) return;
             var parsed = await PdfEngine.ReadAsync(read, cancel.Token);
-            if (cancel.IsCancellationRequested) return;
+            // The new pages are drawn before they replace the old ones, so the swap never presents blank paper.
+            double target;
+            IReadOnlyList<PdfRaster>? rasters;
+            // A zoom while the pages are drawn cancels that render; only this load's own cancel ends it.
+            do { target = scale; rasters = await RenderAsync(read, target); }
+            while (rasters is null && !cancel.IsCancellationRequested);
+            if (cancel.IsCancellationRequested || rasters is null) return;
             bytes = read;
             Show(parsed);
-            await RasterizeAsync();
+            Apply(rasters);
+            if (target != scale) await RasterizeAsync();
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         catch (DllNotFoundException) { Fail("PDF rendering is not available on this platform."); }
@@ -218,26 +228,37 @@ internal sealed partial class PdfPreview : UserControl, IResourceBody, IDisposab
         }
     }
 
-    private async Task RasterizeAsync()
+    // Renders every page of source at a zoom, null when a newer render, zoom or detach canceled it.
+    private async Task<IReadOnlyList<PdfRaster>?> RenderAsync(byte[] source, double target)
     {
-        if (bytes is not { } source || shown.Count == 0) return;
-        var target = scale;
         var density = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        IReadOnlyList<PdfRaster> rasters;
         // A render for a scale or a file that has moved on would only hold the PDFium lock against the next read.
         rendering?.Cancel();
         var cancel = rendering = new CancellationTokenSource();
         rasterizing++;
-        try { rasters = await PdfEngine.RenderAsync(source, target * density, cancel.Token); }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return; }
+        try { return await PdfEngine.RenderAsync(source, target * density, cancel.Token); }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { return null; }
         finally
         {
             rasterizing--;
             if (ReferenceEquals(rendering, cancel)) rendering = null;
             cancel.Dispose();
         }
+    }
+
+    private async Task RasterizeAsync()
+    {
+        if (bytes is not { } source || shown.Count == 0) return;
+        var target = scale;
+        if (await RenderAsync(source, target) is not { } rasters) return;
         // A newer read or zoom has superseded this one.
         if (!ReferenceEquals(source, bytes) || target != scale || rasters.Count != shown.Count) return;
+        Apply(rasters);
+    }
+
+    private void Apply(IReadOnlyList<PdfRaster> rasters)
+    {
+        if (rasters.Count != shown.Count) return;
         for (var index = 0; index < rasters.Count; index++)
         {
             var raster = rasters[index];
