@@ -40,7 +40,7 @@ internal static class AgentTeamsE2E
         using var app = new E2eWorkspace(workspace, pluginTerminals: true);
         var window = app.Window;
         window.Width = 1600;
-        app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = "/usr/bin/false" }))]).AsTask().Wait();
+        StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = "/usr/bin/false" }))]));
         Until(() => app.Workbench.PluginLoader.Registry.Active.Contains("claude-code") && app.Workbench.PluginLoader.Registry.Active.Contains("visualize"));
         var runtime = app.PluginRuntime!;
         var before = TerminalsE2E.TerminalTabs(app).Select(tab => tab.Id).ToHashSet();
