@@ -259,7 +259,7 @@ internal sealed class A2uiStore
             var delete = new JsonObject { ["version"] = A2uiProtocol.Version, ["deleteSurface"] = new JsonObject { ["surfaceId"] = surfaceId } };
             tab.Session.Process([delete]);
             tab.Seq++;
-            tab.Batch = [delete];
+            tab.Batch = [(JsonNode)delete];
             tab.Inbox.Add(new JsonObject { ["version"] = A2uiProtocol.Version, ["surfaceClosed"] = new JsonObject { ["surfaceId"] = surfaceId, ["by"] = "user" } });
             if (tab.Session.Surfaces.Count == 0) tab.Waiter?.TrySetCanceled(CancellationToken.None);
             changed = Payload(workspaceId);
