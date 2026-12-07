@@ -75,12 +75,17 @@ internal static class StartupChecks
         Pump(() => host.Requests.Count == 3);
         Require(first.Token.IsCancellationRequested && window.WorkspaceRoot == other && window.WorkspaceMounted,
             "A pending Git refresh blocked project switching or escaped cancellation.");
-        var second = host.Requests.Last();
         Await(window.OpenDocumentAsync("hello.txt", true));
         var tab = window.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Tab_file_hello.txt");
         tab.Focus();
-        second.Result.SetResult(new(true, "new-branch", [], [], []));
-        Pump(() => Branch(window) == "new-branch");
+        // The watcher's first batch refreshes Git too and may supersede this request; every pending read of the other
+        // workspace answers the same, so whichever is newest sets the branch.
+        Pump(() =>
+        {
+            foreach (var request in host.Requests.Skip(2).Where(request => !request.Result.Task.IsCompleted))
+                request.Result.SetResult(new(true, "new-branch", [], [], []));
+            return Branch(window) == "new-branch";
+        });
         Require(tab.IsFocused && window.GetLogicalDescendants().Contains(tab), "Deferred Git replaced the tab strip or lost keyboard focus.");
         first.Result.SetResult(new(true, "stale-branch", [], [], []));
         Await(staleRefresh);
