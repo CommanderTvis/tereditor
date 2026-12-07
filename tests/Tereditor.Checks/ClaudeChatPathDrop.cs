@@ -7,9 +7,9 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 using Tereditor.Checks.E2E;
+using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
 using Tereditor.Plugins.Chat.UI;
-using Tereditor.Plugins.Api.UI;
 using Tereditor.UI;
 using Tereditor.UI.Terminal;
 

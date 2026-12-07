@@ -181,6 +181,11 @@ text only: no carets, selections or typing indicators are shared, and two people
 shared: they may be bytes held in the client's memory (`ChatAttachment.Data`, up to 8 MB), so each client keeps its own and the draft
 record's `Attachments` stays null (reserved for path-only attachments later).
 
+A workspace row dragged from the rail, or a Files pane entry, dropped on a chat writes its absolute host path at the caret (over a
+selection), quoted like a mention when it has spaces or quotes, with a space around it as needed; it is never sent and makes no
+attachment chip. The chat sets the kit's `FileDrop.InsertPath`; the workbench accepts only paths from its own rail or Files pane and
+outlines the composer (`FileDrop.Active`) while one is over. Files from outside the app are not accepted yet.
+
 - Record. `ChatDraft(Text, Revision)` with `Attachments` (reserved, null) and `Origin`. `Revision` is a monotonic long per chat that
   never goes back, also across a clear and a host restart; revision 0 is "the host has never stored a draft for this chat".
 - Reading. The `chatSnapshot` list starts with a `ChatDraftPush` (kind `draft`: workspace, chat, draft), also for a chat whose child is not running; later changes

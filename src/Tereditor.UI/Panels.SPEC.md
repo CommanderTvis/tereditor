@@ -43,6 +43,10 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 
 ## Projects
 
+- A workspace row or a project row starts a drag after the pointer moves about 6 px with the left mouse button down (touch never
+  drags); a press and release stay a click, and a drag does not also open the row. The drag carries the row's absolute host path
+  (a project row: its Default checkout) in `WorkspacePathFormat` for terminals and chat composers; no other target accepts it
+  (`--path-drop`; Terminal/SPEC.md, Dropped attachments). Rows have no reordering.
 - Each project row is a compact 28px row: always-visible chevron, folder icon and name, a collapsed-only
   plain count of the project's workspaces other than Default, and, on the shown project, a Start work
   `+` in a fixed right-edge column, the same
