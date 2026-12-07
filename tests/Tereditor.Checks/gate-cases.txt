@@ -320,3 +320,4 @@ acp-capabilities
 path-drop
 agent-teams
 agent-teams-ui
+disk-changes
