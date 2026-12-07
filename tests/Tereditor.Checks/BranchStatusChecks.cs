@@ -194,6 +194,8 @@ internal static class BranchStatusChecks
             .Get<Microsoft.AspNetCore.Hosting.Server.Features.IServerAddressesFeature>()!.Addresses.Single();
         using var remote = new RemoteProjectAdapter(new Uri(address), "branch-test");
         await remote.OpenProjectAsync(work);
+        // The server activates its plugins after it starts listening; GitHub must be routing before the answers can match.
+        await server.Services.GetRequiredService<Tereditor.Host.Core.Plugins.PluginRuntime>().Started;
         var local = await host.GetBranchStatusAsync(false);
         var over = await remote.GetBranchStatusAsync(false);
         Require(over is not null && local is not null && over with { Review = null } == local with { Review = null } &&
