@@ -355,40 +355,19 @@ internal sealed class ClaudeChatHost
         return null;
     }
 
-    // One level of the directory the typed prefix names: no recursion, links listed as what they point to, nothing on failure.
+    // One level of the directory the typed prefix names, listed on this host with its own home (see ChatFileSearch.ListPath).
     private ChatPathList CompletePath(ChatPathParams p, CancellationToken cancellationToken)
     {
-        var prefix = p.Prefix;
-        if (prefix.Contains('\0')) return new([]);
-        var cut = prefix.LastIndexOfAny(['/', '\\']);
-        var directoryText = cut < 0 ? "" : prefix[..(cut + 1)];
-        var name = prefix[(cut + 1)..];
         var cwd = LoadRecord(p.WorkspaceId, p.ChatId)?.Cwd ?? p.WorkspaceId;
-        try
-        {
-            var directory = directoryText.StartsWith("~/", StringComparison.Ordinal) || directoryText.StartsWith(@"~\", StringComparison.Ordinal)
-                ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), directoryText[2..])
-                : Path.IsPathFullyQualified(directoryText) || directoryText.StartsWith('/') ? directoryText : Path.Combine(cwd, directoryText);
-            if (!Directory.Exists(directory)) return new([]);
-            var entries = new List<ChatPathEntry>();
-            foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos())
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!entry.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase) || entry.Name.StartsWith('.') && !name.StartsWith('.')) continue;
-                entries.Add(new(entry.Name, entry is DirectoryInfo || entry.LinkTarget is not null && Directory.Exists(entry.FullName)));
-            }
-            return new([.. entries.OrderByDescending(entry => entry.IsDirectory).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).Take(50)]);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return new([]); }
+        return ChatFileSearch.ListPath(p.Prefix, cwd, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), 50, cancellationToken);
     }
 
-    private async ValueTask<ChatFileList> FindFilesAsync(ChatFilesParams p, CancellationToken cancellationToken)
-    {
-        var listing = await context.GitAsync(p.WorkspaceId, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), cancellationToken);
-        // Outside a Git repository the folder itself is walked, as the terminal does.
-        var paths = await Task.Run(() => ChatFileSearch.Rank(listing.Ok ? listing.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries) : ChatFileSearch.Walk(p.WorkspaceId, 20_000, cancellationToken), p.Query, 50), cancellationToken);
-        return new([.. paths]);
-    }
+    private async ValueTask<ChatFileList> FindFilesAsync(ChatFilesParams p, CancellationToken cancellationToken) =>
+        await ChatFileSearch.FindAsync(async token =>
+        {
+            var listing = await context.GitAsync(p.WorkspaceId, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), token);
+            return (listing.Ok, listing.Out);
+        }, p.WorkspaceId, p.Query, cancellationToken);
 
     // The child gets what a terminal launch gets: the plugin's environment (prompt file, IDE bridge port, scratch and
     // worktree directories), the host's MCP address keyed to this chat, and every other plugin's launch contribution.

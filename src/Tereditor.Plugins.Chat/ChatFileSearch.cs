@@ -1,14 +1,14 @@
-namespace Tereditor.Plugins.ClaudeCode.Host.Chat;
+namespace Tereditor.Plugins.Chat;
 
 /// <summary>
 /// The <c>@</c> mention search, shaped like Claude Code's own: files and the directories above them, matched fuzzily (the query's characters
 /// in order, so <c>@msrc</c> finds <c>src/main.c</c>), best first: the name equals the query, starts with it, contains it, the path contains
 /// it, then the query as a subsequence of the name, then of the whole path. An empty query lists the top level. Directories end in a slash.
 /// </summary>
-internal static class ChatFileSearch
+public static class ChatFileSearch
 {
     /// <summary>The ranked matches for <paramref name="query"/> among <paramref name="files"/> (repository-relative, forward slashes).</summary>
-    internal static IReadOnlyList<string> Rank(IEnumerable<string> files, string query, int take)
+    public static IReadOnlyList<string> Rank(IEnumerable<string> files, string query, int take)
     {
         query = query.Trim().Replace('\\', '/');
         var candidates = new HashSet<string>(StringComparer.Ordinal);
@@ -28,7 +28,7 @@ internal static class ChatFileSearch
     private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase) { ".git", ".hg", ".svn", "node_modules", "bin", "obj", "target", "dist", "build", ".venv", "__pycache__", ".idea", ".DS_Store" };
 
     /// <summary>The files below <paramref name="root"/> (relative, forward slashes) for a folder that is not a Git repository, skipping dependency and build directories and capped at <paramref name="limit"/>.</summary>
-    internal static IReadOnlyList<string> Walk(string root, int limit, CancellationToken cancellationToken)
+    public static IReadOnlyList<string> Walk(string root, int limit, CancellationToken cancellationToken)
     {
         var found = new List<string>();
         var pending = new Queue<string>();
@@ -83,5 +83,58 @@ internal static class ChatFileSearch
             if (best is null || span < best) best = span;
         }
         return best;
+    }
+
+    /// <summary>The most directory entries one path completion looks at, so a huge directory answers at once.</summary>
+    public const int MaxScanned = 5000;
+
+    /// <summary>The part of a typed path that names a directory (up to the last separator) and the name typed after it.</summary>
+    public static (string Directory, string Name) SplitPrefix(string prefix)
+    {
+        if (prefix == "~") prefix = "~/";
+        var cut = prefix.LastIndexOfAny(['/', '\\']);
+        return (cut < 0 ? "" : prefix[..(cut + 1)], prefix[(cut + 1)..]);
+    }
+
+    /// <summary>Resolves a typed path against the agent's folder and the host's own home (never the client's): <c>~</c>, absolute and relative forms.</summary>
+    public static string Resolve(string path, string cwd, string home)
+    {
+        if (path == "~") return home;
+        if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith(@"~\", StringComparison.Ordinal)) return Path.GetFullPath(Path.Combine(home, path[2..]));
+        return Path.GetFullPath(path, cwd);
+    }
+
+    /// <summary>
+    /// One level of the directory the typed prefix names, directories first: no recursion, links listed as what they point to, hidden names only
+    /// when the typed name starts with a dot, at most <see cref="MaxScanned"/> entries looked at and <paramref name="take"/> returned, nothing on failure.
+    /// </summary>
+    public static ChatPathList ListPath(string prefix, string cwd, string home, int take, CancellationToken cancellationToken)
+    {
+        if (prefix.Contains('\0')) return new([]);
+        var (directoryText, name) = SplitPrefix(prefix);
+        try
+        {
+            var directory = directoryText.Length == 0 ? cwd : Resolve(directoryText, cwd, home);
+            if (!Directory.Exists(directory)) return new([]);
+            var entries = new List<ChatPathEntry>();
+            var scanned = 0;
+            foreach (var entry in new DirectoryInfo(directory).EnumerateFileSystemInfos())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++scanned > MaxScanned) break;
+                if (!entry.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase) || entry.Name.StartsWith('.') && !name.StartsWith('.')) continue;
+                entries.Add(new(entry.Name, entry is DirectoryInfo || entry.LinkTarget is not null && Directory.Exists(entry.FullName)));
+            }
+            return new([.. entries.OrderByDescending(entry => entry.IsDirectory).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase).Take(take)]);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return new([]); }
+    }
+
+    /// <summary>The workspace file search every chat host answers: Git's file list, or a walk of a folder outside Git, ranked fuzzily.</summary>
+    public static async ValueTask<ChatFileList> FindAsync(Func<CancellationToken, ValueTask<(bool Ok, string Out)>> gitFiles, string root, string query, CancellationToken cancellationToken)
+    {
+        var listing = await gitFiles(cancellationToken);
+        var paths = await Task.Run(() => Rank(listing.Ok ? listing.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries) : Walk(root, 20_000, cancellationToken), query, 50), cancellationToken);
+        return new([.. paths]);
     }
 }

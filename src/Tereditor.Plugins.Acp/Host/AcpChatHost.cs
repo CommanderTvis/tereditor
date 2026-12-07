@@ -396,6 +396,7 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
         context.Method(ChatContract.ItemDetail, (p, _, _) => ValueTask.FromResult(new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId) ?? "")));
         context.Method(ChatContract.Sessions, (_, _, _) => ValueTask.FromResult(new ChatSessionList([])));
         context.Method(ChatContract.Files, async (p, _, ct) => await FindFilesAsync(p, ct));
+        context.Method(ChatContract.CompletePath, async (p, _, ct) => await CompletePathAsync(p, ct));
     }
 
     private static NotSupportedException Unsupported(string message) => new(message);
@@ -459,14 +460,18 @@ internal sealed class AcpChatHost(IPluginHostContext context, Func<AcpAgentEntry
 
     private async ValueTask<ChatFileList> FindFilesAsync(ChatFilesParams p, CancellationToken cancellationToken)
     {
-        var listing = await context.GitAsync(p.WorkspaceId, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), cancellationToken);
-        if (!listing.Ok) return new([]);
-        var query = p.Query.Trim();
-        var paths = listing.Out.Split('\n', StringSplitOptions.RemoveEmptyEntries)
-            .Where(path => query.Length == 0 || path.Contains(query, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(path => Path.GetFileName(path).Contains(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(path => path.Length)
-            .Take(50);
-        return new([.. paths]);
+        var root = (await context.WorkspaceAsync(p.WorkspaceId, cancellationToken))?.Path ?? p.WorkspaceId;
+        return await ChatFileSearch.FindAsync(async token =>
+        {
+            var listing = await context.GitAsync(root, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), token);
+            return (listing.Ok, listing.Out);
+        }, root, p.Query, cancellationToken);
+    }
+
+    private async ValueTask<ChatPathList> CompletePathAsync(ChatPathParams p, CancellationToken cancellationToken)
+    {
+        var cwd = (await context.WorkspaceAsync(p.WorkspaceId, cancellationToken))?.Path ?? p.WorkspaceId;
+        return await Task.Run(() => ChatFileSearch.ListPath(p.Prefix, cwd, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), 50, cancellationToken), cancellationToken);
     }
 }
 
