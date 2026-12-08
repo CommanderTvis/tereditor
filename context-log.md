@@ -9,6 +9,16 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-08 — Diffs: language navigation and hover
+
+Source diffs (diff tabs, Changes review, proposed changes; inline and side by side) offer Go to Declaration, Type
+Declaration, Implementation and Find Usages (menu, chords, macOS menu bar), Command-click and hover. Rows map to the
+current file (the window's editor buffer, else disk) through the modified side; removed, changed or out-of-date lines
+say why and send nothing. Opening a diff asks nothing. The editor gained Command-click and hover too; its results
+chooser is now the shared `LanguageResultsPopup`. Back returns to the diff. Checked on Linux: build, format,
+`--diff-lsp`, `--lsp-ui` and other focused modes, Browser build, full suite (`agent-teams` fails on this image's Claude Code
+CLI, unrelated). Not checked: macOS menu bar, Android, real language servers, `--live-diffs` (needs a Git source).
+
 ## 2026-12-08 — ACP: tools popup and the user's MCP servers
 
 ACP Capabilities shows tereditor's tools as one counted line that opens a popup (only ACP listed them inline; Claude Code, Codex, Pi and omp list none). The user can add, edit, disable and remove MCP servers for one ACP agent or all of them; they are kept in plugin state under ~/.tereditor (removed with their agent) and passed in `session/new`/`session/load` (stdio always, HTTP/SSE only when declared), taking effect for chats started or reopened afterward. The form is shared with Claude Code's Add an MCP server dialog (`AgentMcpForm`). Checked on Linux: build, `--acp`, `--agent-pane`, format, full suite. Not checked: macOS, a real ACP agent connecting to a user's server.
@@ -122,7 +132,3 @@ through a renderer the plugin registers; with the plugin off, chats show the pay
 Checks: `--a2ui-conformance`, `--a2ui-render`, `--a2ui-plugin`, `--plugins`, chat transcript case, full suite,
 browser build. Not verified: Android, NativeAOT, macOS and Metal; the Claude Code and Pi resource shapes come from
 their docs, not live sessions. Video and audio show a card with an Open button, no player.
-
-## 2026-12-07 — Claude Code: bundled skill docs links land on their row
-
-Skill names in the Capabilities list now link to the right docs: own page (chrome, code-review-local), skills-page section, or the commands table with a `:~:text=` fragment per row (hyphen as `%2D`). Skills the docs list nowhere get no link. Fragments were checked against the live docs in headless Chromium by hand; the check covers only form, encoding and that `ClaudeSkillDocs.ToUri` keeps the URL. Not checked: the OS launchers on macOS, Windows, Android and browser.
