@@ -10,7 +10,7 @@ public sealed class A2uiHost : PluginHostModule
     internal A2uiStore Store { get; } = new();
 
     /// <summary>The list item about <c>a2ui</c> in the instructions agent plugins give sessions.</summary>
-    internal const string Guidance = "`a2ui`: an interactive A2UI 1.0 surface (form, card, choices, buttons) beside your tab when you need structured input or want to show structured results. Later calls patch it in place; set `waitSeconds` to get the user's button press back in the result, else it is sent to you as a prompt when you are idle. `a2ui_read` returns the surfaces and the values the user entered.";
+    internal const string Guidance = "`a2ui`: an interactive A2UI 1.0 surface (form, card, choices, buttons) beside your tab when you need structured input or want to show structured results. Later calls patch it in place; set `waitSeconds` to get the user's button press back in the result, else it is sent to you as a prompt when you are idle. `a2ui_read` returns the surfaces and the values the user entered. A `Text` shows simple Markdown, and also Markdown tables (a header row, then a `|---|---|` row).";
 
     public override PluginContract Contract => A2uiContract.Contract;
 

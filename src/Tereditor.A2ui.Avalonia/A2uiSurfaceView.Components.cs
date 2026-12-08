@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
+using Tereditor.Plugins.UI.Kit.Markdown;
 
 namespace Tereditor.A2ui.Avalonia;
 
@@ -25,9 +26,8 @@ public sealed partial class A2uiSurfaceView
                 return new Entry(type, new TextBlock { Classes = { "a2ui-placeholder", "a2ui-leaf" }, TextWrapping = TextWrapping.Wrap });
             case "Text":
                 {
-                    var block = new SelectableTextBlock { Classes = { "a2ui-text", "a2ui-leaf" }, TextWrapping = TextWrapping.Wrap };
-                    WireTextLinks(block);
-                    return new Entry(type, block);
+                    // The host stays the entry's control while the text changes between prose and tables.
+                    return new Entry(type, new StackPanel { Classes = { "a2ui-text-host", "a2ui-leaf" } }) { State = new List<(string Signature, Control Control)>() };
                 }
             case "Image":
                 {
@@ -205,13 +205,14 @@ public sealed partial class A2uiSurfaceView
             case "Text":
                 {
                     var text = Text(node, "text");
-                    var block = (SelectableTextBlock)entry.Root;
+                    var host = (StackPanel)entry.Root;
                     if (entry.Text != text)
                     {
                         entry.Text = text;
-                        entry.DefaultName = A2uiText.Fill(block, text);
+                        entry.DefaultName = FillText(host, (List<(string Signature, Control Control)>)entry.State!, text);
                     }
-                    Classify(block, "a2ui-text-", Enum(node, "variant", "body"));
+                    var variant = Enum(node, "variant", "body");
+                    foreach (var block in host.Children.OfType<SelectableTextBlock>()) Classify(block, "a2ui-text-", variant);
                     break;
                 }
             case "Image":
@@ -355,6 +356,85 @@ public sealed partial class A2uiSurfaceView
                 ShowChecks(entry);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Shows a text as prose blocks and tables in the host. A part whose kind and text did not change keeps its control, so a
+    /// selection in it survives a patch that touched another part. Returns the plain text for the accessible name.
+    /// </summary>
+    private string FillText(StackPanel host, List<(string Signature, Control Control)> shown, string text)
+    {
+        var parts = A2uiText.Parts(text);
+        var plain = new List<string>();
+        for (var index = 0; index < parts.Count; index++)
+        {
+            var part = parts[index];
+            var signature = part switch
+            {
+                A2uiText.Table table => "t" + string.Join('\u001f', table.Header.Concat(table.Rows.SelectMany(row => row)).Append(string.Concat(table.Alignments.Select(a => (int)a)))),
+                A2uiText.Prose prose => "p" + prose.Text,
+                _ => ""
+            };
+            if (index < shown.Count && shown[index].Signature == signature)
+            {
+                plain.Add(PlainOf(part, shown[index].Control));
+                continue;
+            }
+            var control = part is A2uiText.Table grid ? TextTable(grid, out var tablePlain) : TextProse((A2uiText.Prose)part, out tablePlain);
+            plain.Add(tablePlain);
+            if (index < shown.Count)
+            {
+                host.Children[index] = control;
+                shown[index] = (signature, control);
+            }
+            else
+            {
+                host.Children.Add(control);
+                shown.Add((signature, control));
+            }
+        }
+        while (shown.Count > parts.Count)
+        {
+            host.Children.RemoveAt(shown.Count - 1);
+            shown.RemoveAt(shown.Count - 1);
+        }
+        return string.Join('\n', plain).TrimEnd();
+    }
+
+    private static string PlainOf(A2uiText.Part part, Control control) => part switch
+    {
+        A2uiText.Table table => string.Join('\n', new[] { table.Header }.Concat(table.Rows).Select(row => string.Join(" | ", row))),
+        _ => ((SelectableTextBlock)control).Inlines?.Text ?? ""
+    };
+
+    private SelectableTextBlock TextProse(A2uiText.Prose prose, out string plain)
+    {
+        var block = new SelectableTextBlock { Classes = { "a2ui-text" }, TextWrapping = TextWrapping.Wrap };
+        WireTextLinks(block);
+        plain = A2uiText.Fill(block, prose.Text);
+        return block;
+    }
+
+    private Control TextTable(A2uiText.Table table, out string plain)
+    {
+        var rows = new List<IReadOnlyList<Control>>();
+        foreach (var cells in new[] { table.Header }.Concat(table.Rows).Select((row, line) => (row, header: line == 0)))
+        {
+            var controls = new List<Control>();
+            for (var column = 0; column < cells.row.Count; column++)
+            {
+                var block = new SelectableTextBlock { Classes = { "a2ui-text", "a2ui-table-cell" }, TextWrapping = TextWrapping.Wrap, TextAlignment = table.Alignments[column] };
+                WireTextLinks(block);
+                A2uiText.Fill(block, cells.row[column], cells.header ? FontWeight.SemiBold : null);
+                controls.Add(block);
+            }
+            rows.Add(controls);
+        }
+        plain = PlainOf(table, null!);
+        var view = MarkdownTables.Create(rows);
+        view.Margin = new Thickness(0, 4);
+        AutomationProperties.SetName(view, "Table");
+        return view;
     }
 
     private void UpdateTabs(Entry entry, A2uiNode node)

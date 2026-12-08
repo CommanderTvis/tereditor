@@ -865,3 +865,5 @@ static Tereditor.Plugins.UI.Kit.SettingWords.Number(System.Text.Json.JsonElement
 static Tereditor.Plugins.UI.Kit.SettingWords.Plain(System.Text.Json.JsonElement value, System.Func<string!, string!>? words = null) -> string!
 Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.get -> bool
 Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.init -> void
+static Tereditor.Plugins.UI.Kit.Markdown.MarkdownTables.Create(System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<Avalonia.Controls.Control!>!>! rows) -> Avalonia.Controls.Control!
+Tereditor.Plugins.UI.Kit.Markdown.MarkdownTables

@@ -170,21 +170,8 @@ public sealed partial class MarkdownPreview
     private Border TableCellView(TableRow row, int index, int column)
     {
         var contents = Container((TableCell)row[column]);
-        foreach (var child in contents.Children)
-        {
-            child.Margin = new Thickness(0);
-            if (row.IsHeader && child is SelectableTextBlock cellText) cellText.FontWeight = FontWeight.SemiBold;
-        }
-        return new Border
-        {
-            Child = contents,
-            BorderBrush = Ui.BorderBrush,
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(8, 4),
-            Background = row.IsHeader ? Ui.Elevated : (index % 2 == 0 ? Ui.Surface : Ui.Sidebar),
-            MinWidth = 100,
-            MaxWidth = 360
-        };
+        foreach (var child in contents.Children) child.Margin = new Thickness(0);
+        return MarkdownTables.Cell(contents, row.IsHeader, index);
     }
 
     /// <summary>

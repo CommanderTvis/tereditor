@@ -64,6 +64,11 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   waits or goes in unsent), else into the composer; edits stay local, web images follow `LoadWebMedia`, and local
   files do not load inline.
 
+- A Text component shows simple Markdown, and GFM tables as our extension (the basic catalog has no table component). A
+  table needs a header row and a delimiter row (`|---|:-:|`); alignment follows the colons. It draws with the Markdown
+  preview's table (`MarkdownTables`: borders, header and zebra fills, theme colors, light and dark) and scrolls sideways in a
+  narrow pane. Cell text is A2UI text: links ask before they open, text is selectable. Tables of more than 200 rows or 24
+  columns stay plain text. The Text control is a host panel, so a patch between prose and tables keeps the same control.
 - Tabs headers use the size and density of the app's other tab strips: 12 px text in a 28 px row, one row that scrolls
   sideways when the tabs do not fit (`A2uiStyles.axaml`). Every tab stays reachable by scroll or keyboard.
 

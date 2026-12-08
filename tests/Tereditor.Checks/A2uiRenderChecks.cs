@@ -41,6 +41,7 @@ internal static class A2uiRenderChecks
         LinkMenu();
         TextLinks();
         TabHeaders();
+        TextTables();
         Hostile();
         Theme();
         Gallery();
@@ -339,6 +340,70 @@ internal static class A2uiRenderChecks
         Require(scroller.Extent.Width > scroller.Viewport.Width && scroller.Viewport.Width <= 260, "tabs: the strip scrolls sideways when the tabs do not fit.");
         Require(items.All(item => item.IsEffectivelyVisible), "tabs: every header is reachable.");
         window.Close();
+    }
+
+    // A GFM table in Text draws as a table in the Markdown preview's style (light and dark), scrolls sideways in a narrow pane without
+    // clipped cells, keeps A2UI's links and selection in its cells, and a patch keeps the control instances. The Markdown stays raw
+    // without a delimiter row, and a hostile table stays prose.
+    private static void TextTables()
+    {
+        const string Table = "Intro line.\n\n| dir | merged | [docs](https://example.com/docs) |\n|:---|---:|:-:|\n| alpha | 12 | **bold** |\n| beta | 7 | x |\n\nAfter the table.";
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                var session = new A2uiSession();
+                session.Process([Create("tt"), Components("tt",
+                    Node("""{"id":"root","component":"Column","children":["body"]}"""),
+                    new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = Table })]);
+                var host = new FakeHost();
+                var (window, view) = Show(session, "tt", host, 260, 360);
+                Dispatcher.UIThread.RunJobs();
+                var texts = view.GetVisualDescendants().OfType<SelectableTextBlock>().Select(block => block.Inlines?.Text ?? block.Text ?? "").ToArray();
+                Require(!texts.Any(text => text.Contains("---", StringComparison.Ordinal) || text.Contains("| dir", StringComparison.Ordinal)), $"{theme}: no raw pipes show, got {string.Join(" / ", texts)}.");
+                Require(texts.Contains("alpha") && texts.Contains("After the table.") && texts.Any(text => text.StartsWith("Intro", StringComparison.Ordinal)), $"{theme}: the prose and the cells show.");
+                var table = view.GetVisualDescendants().OfType<Panel>().Single(panel => panel.Name == "MarkdownTable");
+                var scroller = table.GetVisualDescendants().OfType<ScrollViewer>().First();
+                Require(scroller.Extent.Width > scroller.Viewport.Width + 1 && table.Bounds.Width <= 260, $"{theme}: a wide table scrolls sideways inside the pane (extent {scroller.Extent.Width}, viewport {scroller.Viewport.Width}).");
+                var cells = table.GetVisualDescendants().OfType<Border>().Where(border => border.Child is SelectableTextBlock).ToArray();
+                Require(cells.Length == 9 && cells.All(cell => cell.Bounds.Width >= 99 && ((SelectableTextBlock)cell.Child!).Bounds.Width > 0), $"{theme}: nine cells with room, none clipped.");
+                Require(ReferenceEquals(cells[0].Background, Ui.Elevated) && cells[0].BorderBrush == Ui.BorderBrush, $"{theme}: the header takes the preview's header fill and borders.");
+                Require(ReferenceEquals(cells[3].Background, Ui.Sidebar) && ReferenceEquals(cells[6].Background, Ui.Surface), $"{theme}: body rows alternate like the preview's.");
+                Require(((SelectableTextBlock)cells[0].Child!).Inlines!.OfType<Run>().All(run => run.FontWeight == FontWeight.SemiBold) && ((SelectableTextBlock)cells[4].Child!).TextAlignment == TextAlignment.Right,
+                    $"{theme}: the header is semibold and the column alignment holds.");
+                // A link in a cell asks first, like a link in other A2UI text.
+                var linkCell = cells.Select(cell => (SelectableTextBlock)cell.Child!).First(block => block.Inlines!.OfType<Run>().Any(run => run.GetValue(A2uiText.UrlProperty) is not null));
+                linkCell.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                var rect = linkCell.TextLayout.HitTestTextPosition(1);
+                var at = linkCell.TranslatePoint(new Point(rect.X + 2, rect.Y + rect.Height / 2), window)!.Value;
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Require(view.PendingLink == "https://example.com/docs" && host.Opened.Count == 0, $"{theme}: a click on a link in a cell asks before it opens.");
+                view.FollowLink(false);
+                var alpha = cells.Select(cell => (SelectableTextBlock)cell.Child!).First(block => block.Inlines!.Text == "alpha");
+                alpha.SelectAll();
+                Require(alpha.SelectedText == "alpha", $"{theme}: cell text is selectable.");
+                // A patch that changes only the closing line keeps the table and the instances.
+                var instance = view.ControlFor("body");
+                session.Process([Components("tt", new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = Table.Replace("After the table.", "After it.", StringComparison.Ordinal) })]);
+                Dispatcher.UIThread.RunJobs();
+                Require(ReferenceEquals(view.ControlFor("body"), instance) && table.GetVisualAncestors().Contains(view) && alpha.SelectedText == "alpha", $"{theme}: a patch keeps the Text control, the table and its selection.");
+                // A text with no table becomes one and goes back, on the same control.
+                session.Process([Components("tt", new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = "Just text | with a pipe\n--- not a table" })]);
+                Dispatcher.UIThread.RunJobs();
+                Require(ReferenceEquals(view.ControlFor("body"), instance) && !view.GetVisualDescendants().OfType<Panel>().Any(panel => panel.Name == "MarkdownTable"), $"{theme}: without a delimiter row the Markdown stays text.");
+                var rows = string.Join("\n", Enumerable.Range(0, 300).Select(index => $"| r{index} | v |"));
+                session.Process([Components("tt", new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = "| a | b |\n|---|---|\n" + rows })]);
+                Dispatcher.UIThread.RunJobs();
+                Require(!view.GetVisualDescendants().OfType<Panel>().Any(panel => panel.Name == "MarkdownTable"), $"{theme}: a table with too many rows stays text.");
+                window.Close();
+            }
+        }
+        finally { Ui.Apply(original); }
     }
 
     // Markdown links inside a Text component are real links, light and dark, with real pointer events: a click asks first (the
