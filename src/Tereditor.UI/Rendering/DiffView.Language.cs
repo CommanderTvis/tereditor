@@ -2,6 +2,7 @@ using Avalonia.Controls;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Scintilla;
 using Tereditor.UI.Editor;
 
 namespace Tereditor.UI.Rendering;
@@ -22,6 +23,9 @@ internal sealed partial class DiffView
     private (string Diff, Task<string> Text)? modifiedSide;
     // A request from this diff found the file's server running, so hovering may ask it.
     private bool languageRunning;
+    private readonly Dictionary<ScintillaEditor, (EditorFrame Frame, LanguageRows Rows)> languageEditors = [];
+    // The editor the chooser last answered for; a scope change searches there again.
+    private (EditorFrame Frame, LanguageRows Rows)? lastLanguage;
 
     internal const string RemovedLine = "This line was removed, so it is not in the current file. Language features work on unchanged and added lines.";
     internal const string NotCode = "Place the caret on a line of code to use language features.";
@@ -30,6 +34,17 @@ internal sealed partial class DiffView
     internal const string NotInFile = "This line is not in the current file, so language features cannot resolve it from this diff.";
 
     private bool ServesLanguage => language is not null && LanguageSupport.Serves(language.Path);
+
+    /// <summary>Whether this diff offers the navigation actions now, which the macOS menu bar follows.</summary>
+    internal bool LanguageAvailable => ServesLanguage && !disposed;
+
+    /// <summary>Runs a navigation action at the caret of <paramref name="editor"/>, one of this diff's editors, as its menu item does.</summary>
+    internal void RunLanguageOperation(ScintillaEditor editor, string operation)
+    {
+        if (LanguageAvailable && languageEditors.TryGetValue(editor, out var target) && frames.Contains(target.Frame) &&
+            CodeDocumentView.NavigationOperations.Any(entry => entry.Operation == operation))
+            _ = RunLanguageAsync(target.Frame, target.Rows, operation);
+    }
 
     /// <summary>The language chooser of this diff, once a language action has run; for checks.</summary>
     internal LanguageResultsPopup? LanguageResults => languageResults;
@@ -45,6 +60,7 @@ internal sealed partial class DiffView
         if (language is null) return;
         var editor = frame.Editor;
         var rows = new LanguageRows(modified, [.. side.Syntax.Select(line => line.PrefixLength)], side.Text.ToString().Split('\n'), side.Styles);
+        languageEditors[editor] = (frame, rows);
         void Run(string operation) => _ = RunLanguageAsync(frame, rows, operation);
         LanguageKeys.Attach(editor, CodeDocumentView.NavigationOperations, () => ServesLanguage, Run);
         var menu = new ContextMenu { Name = "DiffLanguageMenu" };
@@ -72,6 +88,10 @@ internal sealed partial class DiffView
         var results = languageResults = new LanguageResultsPopup { Name = "DiffLanguagePopup", Navigate = language!.Navigate };
         Children.Add(results);
         results.Closed += (_, _) => languageRequest?.Cancel();
+        results.Rerun += operation =>
+        {
+            if (lastLanguage is { } last && frames.Contains(last.Frame)) _ = RunLanguageAsync(last.Frame, last.Rows, operation);
+        };
         return results;
     }
 
@@ -83,7 +103,7 @@ internal sealed partial class DiffView
         var token = cancellation.Token;
         var results = Results();
         results.Anchor = frame.Editor;
-        results.Rerun -= Rerun; results.Rerun += Rerun;
+        lastLanguage = (frame, rows);
         var diff = text;
         var selection = frame.Editor.Selection;
         try
@@ -101,11 +121,6 @@ internal sealed partial class DiffView
         {
             if (ReferenceEquals(languageRequest, cancellation)) languageRequest = null;
             cancellation.Dispose();
-        }
-
-        void Rerun(string again)
-        {
-            if (frames.Contains(frame)) _ = RunLanguageAsync(frame, rows, again);
         }
     }
 
@@ -155,5 +170,7 @@ internal sealed partial class DiffView
     {
         languageRequest?.Cancel();
         if (languageResults is not null) languageResults.IsOpen = false;
+        languageEditors.Clear();
+        lastLanguage = null;
     }
 }

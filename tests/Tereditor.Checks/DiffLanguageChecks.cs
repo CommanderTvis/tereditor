@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -138,8 +139,49 @@ internal static class DiffLanguageChecks
         E2E.E2eWorkspace.Until(() => requests.Count == 1 && view.LanguageResults!.FindControl<ListBox>("LanguageItems")!.ItemCount == 2);
         requests.TryDequeue(out var references);
         Require(references is { Operation: "references", Line: 2, Column: 31, Scope: "workspace" }, $"Find Usages must ask about file line 2: {references}");
-        view.LanguageResults!.IsOpen = false;
         Console.WriteLine("PASS Find Usages from a diff's menu lists the usages in the shared chooser");
+        // Changing the scope searches once more, however many searches this diff ran before.
+        for (var again = 0; again < 2; again++)
+        {
+            Press(inline, KeymapActions.FindUsages);
+            E2E.E2eWorkspace.Until(() => requests.Count == 1);
+            requests.TryDequeue(out _);
+        }
+        E2E.E2eWorkspace.Until(() => view.LanguageResults!.IsOpen && view.LanguageResults.FindControl<ComboBox>("LanguageScope")!.IsVisible);
+        view.LanguageResults!.FindControl<ComboBox>("LanguageScope")!.SelectedIndex = 0;
+        E2E.E2eWorkspace.Until(() => requests.Count >= 1);
+        for (var round = 0; round < 40; round++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        Require(requests.Count == 1 && requests.TryDequeue(out var scoped) && scoped is { Operation: "references", Scope: "file", Line: 2 },
+            "A scope change must search exactly once with the new scope, sent " + requests.Count);
+        view.LanguageResults!.FindControl<ComboBox>("LanguageScope")!.SelectedIndex = 1;
+        E2E.E2eWorkspace.Until(() => requests.Count == 1);
+        requests.TryDequeue(out _);
+        view.LanguageResults!.IsOpen = false;
+        Console.WriteLine("PASS a scope change in a diff's usages searches once, in the new scope");
+
+        // Command-click (Ctrl-click off macOS) goes to the declaration under the pointer.
+        var clickRow = Row(inline, " export function use() { return alpha + beta; }");
+        var y = inline.LineTop(clickRow) + 4;
+        var x = Enumerable.Range(0, 800).Select(step => step / 2.0).First(candidate => inline.PointAt(new(candidate, y)) is { Column: >= 33 });
+        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+        var command = Tereditor.Scintilla.PlatformCommand.Modifier;
+        var raw = command == KeyModifiers.Meta ? RawInputModifiers.Meta : RawInputModifiers.Control;
+        // Pointer positions are given in the window and read back relative to the editor.
+        var top = TopLevel.GetTopLevel(inline)!;
+        var at = inline.TranslatePoint(new(x, y), top)!.Value;
+        inline.RaiseEvent(new PointerPressedEventArgs(inline, pointer, top, at, 1,
+            new PointerPointProperties(raw | RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), command, 1));
+        inline.RaiseEvent(new PointerReleasedEventArgs(inline, pointer, top, at, 2,
+            new PointerPointProperties(raw, PointerUpdateKind.LeftButtonReleased), command, MouseButton.Left));
+        for (var round = 0; round < 40 && requests.IsEmpty; round++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+        Require(!requests.IsEmpty, $"Command-click sent nothing: x={x} y={y} caret={inline.Selection.StartLine}:{inline.Selection.StartColumn} popup={view.LanguageResults?.IsOpen} {view.LanguageResults?.Status.Text} command={command}");
+        requests.TryDequeue(out var clicked);
+        Require(clicked is { Operation: "definition", Line: 2, Column: >= 32 }, $"Command-click must go to the declaration at the click: {clicked}");
+        E2E.E2eWorkspace.Until(() => app.Window.Layout.Selected(app.Window.Layout.View.FocusedCenter) is { Kind: "file", Path: "Example.ts" });
+        var backAgain = app.Window.GoBackAsync();
+        E2E.E2eWorkspace.Until(() => backAgain.IsCompleted && app.Window.Layout.Selected(app.Window.Layout.View.FocusedCenter)?.Kind == "proposed-diff");
+        inline = Editor(view, "DiffInlineText");
+        Console.WriteLine("PASS Command-click in a diff goes to the declaration under the pointer");
 
         // Hover asks the server once a request found it running, and shows plain text.
         Caret(inline, 0, 0);
@@ -175,6 +217,15 @@ internal static class DiffLanguageChecks
         Require(editorHover.GetAwaiter().GetResult() == "const alpha: 1" && requests.TryDequeue(out var fromEditor) && fromEditor is { Operation: "hover", Line: 2, Column: 7 } && fromEditor.Text == code.Editor.Text,
             "The editor's hover must ask about its buffer at the pointer.");
         Console.WriteLine("PASS the file editor's hover asks about its buffer once its server runs");
+
+        // A Changes review is a diff tab too: Back from a declaration returns to it.
+        app.Window.Layout.Open(new Tereditor.UI.Docking.DockTab("changes:all:", "Changes", "changes", Scope: "all"), true);
+        E2E.E2eWorkspace.Until(() => app.Window.Location.Tab == "changes:all:");
+        var target = app.Window.OpenDocumentAsync("Example.ts", true);
+        E2E.E2eWorkspace.Until(() => target.IsCompleted && app.Window.Layout.Selected(app.Window.Layout.View.FocusedCenter)?.Kind == "file");
+        var toReview = app.Window.GoBackAsync();
+        E2E.E2eWorkspace.Until(() => toReview.IsCompleted && app.Window.Layout.Selected(app.Window.Layout.View.FocusedCenter)?.Id == "changes:all:");
+        Console.WriteLine("PASS Back returns to a Changes review tab");
     }
 
     // A diff whose new side is the working file maps rows line for line, and says so when the file moved on.

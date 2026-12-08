@@ -14,7 +14,7 @@ public sealed partial record WindowLocation(string Project = "", string Workspac
     public static readonly WindowLocation Main = new();
 
     /// <summary>
-    /// The id of an open diff tab the window shows, so Back returns to the diff a navigation started from. Only this
+    /// The id of an open diff or Changes review tab the window shows, so Back returns to the diff a navigation started from. Only this
     /// window's history keeps it; a serialized link never carries it.
     /// </summary>
     public string Tab { get; init; } = "";
@@ -93,7 +93,7 @@ public sealed partial class WorkbenchWindow
         Layout.Selected(Layout.View.FocusedCenter) switch
         {
             { Kind: "file" or "markdown" } tab => new(projectRoot, workspaceRoot, tab.Path),
-            { Kind: "diff" or ProposedDiffKind } tab => new(projectRoot, workspaceRoot) { Tab = tab.Id },
+            { Kind: "diff" or "changes" or ProposedDiffKind } tab => new(projectRoot, workspaceRoot) { Tab = tab.Id },
             _ => new(projectRoot, workspaceRoot)
         };
     public bool CanGoBack => history.CanGoBack;

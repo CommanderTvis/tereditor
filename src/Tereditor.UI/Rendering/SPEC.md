@@ -189,7 +189,9 @@ cannot load, the source is shown with an unavailability message. Rendered Markdo
   lines (common prefix and suffix, then a line LCS while the changed middle stays under 4 million cells); a line it
   cannot match is refused. Every refusal is a plain message in the chooser and sends nothing: a removed line, a line
   not in the current file, a line with unsaved edits, a diff older than the file, or a row that is not code.
-  `--diff-lsp` checks it with a fake server.
+  Only editors in the diff's own window count: an unsaved buffer of the same file in another window is what the host
+  answers from, while the diff maps against the disk, so a line it moved resolves to the disk's line there.
+  `--diff-lsp` checks it with a fake server, Command-click included.
 Large rendered Markdown previews and diffs share the UI kit's block virtualization,
 including chunked large tables/lists/code blocks, estimated offscreen heights, expanded unchanged
 runs as top-level blocks, whole-document selection/search and offscreen anchor realization; see the

@@ -289,7 +289,8 @@ A workbench window gets:
   Symbols, Workspace Problems, Language Server Status, Start / Retry Language Server, Stop Language Server).
   They are enabled only while the focused control is a code editor whose last language answer named a running
   (ready or initializing) server, the condition the context menu applies; the menu follows focus and the editor's
-  in-memory answers and never asks the host.
+  in-memory answers and never asks the host. In a focused source diff the four navigation actions are enabled while a
+  server owns the file type, as the diff's own context menu offers them; the others stay disabled.
   Last, where the terminal supports it, the Secure Keyboard Entry check item ([Terminals](Terminal/SPEC.md)).
 - View: Zoom In ⌘+, Zoom Out ⌘−, Actual Size ⌘0 (the zoom chords' commands).
 - Window: Minimize, Zoom, Host Settings… (Settings › Host), Connect to a Tailscale Host… (the same client launch as
@@ -509,7 +510,7 @@ own, so a pinch there zooms the page.
 
 A window's location (`WindowNavigation.cs`) is Welcome, a project's home, a workspace, or a file selected in
 the focused center group of a workspace; diff and terminal tabs are workspace-level. It is window-local and
-never host state. A diff tab's entry also remembers the tab (`WindowLocation.Tab`, kept in history only, never in a
+never host state. A diff, proposed-change or Changes review tab's entry also remembers the tab (`WindowLocation.Tab`, kept in history only, never in a
 link), so Back after a diff's Go to Declaration selects that diff again while it is open. `WindowLocation` serializes it to a versioned, host-relative link — `#/v1`,
 `#/v1/projects/<project>`, `…/workspaces/<workspace>`, `…/resources/<file>` — where each id is one
 percent-encoded segment: the project and workspace are their paths on the host and the file is

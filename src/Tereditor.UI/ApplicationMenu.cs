@@ -5,7 +5,9 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
+using Tereditor.Scintilla;
 using Tereditor.UI.Editor;
+using Tereditor.UI.Rendering;
 
 namespace Tereditor.UI;
 
@@ -151,11 +153,13 @@ public static class ApplicationMenu
 
     /// <summary>
     /// The editor context menu's language actions, enabled while the focused editor's file has a running server. They
-    /// follow focus and the editor's own last answer, held in memory, so the menu never asks the host.
+    /// follow focus and the editor's own last answer, held in memory, so the menu never asks the host. A focused source
+    /// diff enables its navigation actions while a server owns its file type, as its own context menu does.
     /// </summary>
     private static NativeMenuItem[] Language(WorkbenchWindow window)
     {
         CodeDocumentView? editor = null;
+        (DiffView View, ScintillaEditor Editor)? diff = null;
         var items = CodeDocumentView.LanguageOperations.Select(entry =>
         {
             var item = new NativeMenuItem(entry.Label) { IsEnabled = false };
@@ -164,10 +168,19 @@ public static class ApplicationMenu
             Gesture();
             ActiveKeymap.Changed += Gesture;
             window.Closed += (_, _) => ActiveKeymap.Changed -= Gesture;
-            item.Click += (_, _) => { if (editor is { LanguageAvailable: true } target) target.RunLanguageOperation(entry.Operation); };
+            item.Click += (_, _) =>
+            {
+                if (editor is { LanguageAvailable: true } target) target.RunLanguageOperation(entry.Operation);
+                else if (diff is { } focused && Navigates(entry.Operation)) focused.View.RunLanguageOperation(focused.Editor, entry.Operation);
+            };
             return item;
         }).ToArray();
-        void Refresh() { foreach (var item in items) item.IsEnabled = editor?.LanguageAvailable == true; }
+        static bool Navigates(string operation) => CodeDocumentView.NavigationOperations.Any(entry => entry.Operation == operation);
+        void Refresh()
+        {
+            foreach (var (item, entry) in items.Zip(CodeDocumentView.LanguageOperations))
+                item.IsEnabled = editor?.LanguageAvailable == true || diff is { View.LanguageAvailable: true } && Navigates(entry.Operation);
+        }
         window.AddHandler(InputElement.GotFocusEvent, (_, e) =>
         {
             var next = e.Source is Visual source && source.FindAncestorOfType<CodeDocumentView>(true) is { } view &&
@@ -178,6 +191,8 @@ public static class ApplicationMenu
                 editor = next;
                 if (editor is not null) editor.LanguageAvailabilityChanged += Refresh;
             }
+            diff = next is null && e.Source is Visual focused && focused.FindAncestorOfType<ScintillaEditor>(true) is { } code &&
+                code.FindAncestorOfType<DiffView>() is { } pane ? (pane, code) : null;
             Refresh();
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         return items;
