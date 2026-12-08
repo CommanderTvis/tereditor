@@ -421,6 +421,20 @@ public sealed class A2uiSession : IA2uiEffects
         return new JsonObject { ["version"] = A2uiProtocol.Version, ["surfaces"] = map };
     }
 
+    /// <summary>
+    /// The source of one surface as indented JSON: its component list and its data model as they stand now. Null when there is no such
+    /// surface. This is what a view-source toggle shows; it is not the wire format.
+    /// </summary>
+    public string? SourceText(string surfaceId)
+    {
+        if (Surface(surfaceId) is not { } surface) return null;
+        var source = new JsonObject { ["surfaceId"] = surface.Id };
+        if (surface.CatalogId is not null) source["catalogId"] = surface.CatalogId;
+        source["components"] = new JsonArray([.. surface.Components.Values.Select(component => (JsonNode)component.DeepClone())]);
+        source["dataModel"] = surface.Data.DeepClone();
+        return source.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+    }
+
     /// <summary>The whole state as JSON, for the wire and for persistence.</summary>
     public JsonObject Snapshot()
     {

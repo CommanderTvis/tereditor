@@ -425,6 +425,32 @@ public static partial class Ui
         return button;
     }
 
+    /// <summary>A view-mode button of a header bar (Preview, Source): the look of the Markdown view's. Show its state with <see cref="PaintMode"/>.</summary>
+    public static Button ModeButton(string name, string label)
+    {
+        var button = new Button
+        {
+            Name = name,
+            Content = label,
+            FontSize = 12,
+            MinHeight = 0,
+            Padding = new Thickness(8, 2),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(4),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(button, label);
+        PaintMode(button, false);
+        return button;
+    }
+
+    /// <summary>Marks a mode button as the shown one or not: the hover fill and the text color.</summary>
+    public static void PaintMode(Button button, bool active)
+    {
+        button.Background = active ? Hover : Brushes.Transparent;
+        button.Foreground = active ? TextBrush : Muted;
+    }
+
     /// <summary>The elevated, rounded chip that holds a path or a list value.</summary>
     public static Border Chip(Control child, Thickness? padding = null) => new()
     {

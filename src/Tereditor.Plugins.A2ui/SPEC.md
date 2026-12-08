@@ -69,6 +69,9 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   preview's table (`MarkdownTables`: borders, header and zebra fills, theme colors, light and dark) and scrolls sideways in a
   narrow pane. Cell text is A2UI text: links ask before they open, text is selectable. Tables of more than 200 rows or 24
   columns stay plain text. The Text control is a host panel, so a patch between prose and tables keeps the same control.
+- The pane header has Preview and Source buttons, the Markdown view's (`Ui.ModeButton`). Source shows the surface's component
+  list and data model as indented JSON (`A2uiSession.SourceText`) in the read-only, highlighted editor frame: selectable and
+  copyable. It follows later updates while it shows; Preview brings back the same drawn view. Chats do not have the toggle.
 - Tabs headers use the size and density of the app's other tab strips: 12 px text in a 28 px row, one row that scrolls
   sideways when the tabs do not fit (`A2uiStyles.axaml`). Every tab stays reachable by scroll or keyboard.
 

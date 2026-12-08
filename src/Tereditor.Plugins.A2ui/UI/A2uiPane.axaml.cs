@@ -11,13 +11,19 @@ using Tereditor.A2ui.Avalonia;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat.UI;
+using Tereditor.Plugins.UI.Kit;
+using Tereditor.Plugins.UI.Kit.Editor;
+using Tereditor.Plugins.UI.Kit.Markdown;
+using Tereditor.Scintilla;
 
 namespace Tereditor.Plugins.A2ui.UI;
 
 /// <summary>
 /// The companion pane: the tab's shown surface, drawn by the A2UI renderer over this client's session, with a header to
 /// close it. Actions, edits and media go to the host half. A button press no tool call waits for comes back and goes to
-/// the agent through <see cref="A2uiDelivery"/>; the note under the surface says when it waits or went in unsent.
+/// the agent through <see cref="A2uiDelivery"/>; the note under the surface says when it waits or went in unsent. The Preview and
+/// Source buttons (the Markdown view's) switch the body between the drawn surface and its JSON source, which follows the surface
+/// while it shows.
 /// </summary>
 internal sealed partial class A2uiPane : DockPanel
 {
@@ -33,6 +39,12 @@ internal sealed partial class A2uiPane : DockPanel
     private readonly ViewHost viewHost;
     private A2uiSurfaceView? view;
     private (A2uiSession Session, string Surface)? shown;
+    private readonly Button previewMode;
+    private readonly Button sourceMode;
+    private bool showingSource;
+    private Control? sourceBody;
+    private A2uiSession? watched;
+    private bool sourceScheduled;
 
     public A2uiPane(IPluginUIContext context, A2uiClients clients, A2uiDelivery delivery, CompanionHost host)
     {
@@ -45,6 +57,12 @@ internal sealed partial class A2uiPane : DockPanel
         note = this.FindControl<TextBlock>("A2uiNote")!;
         discard = this.FindControl<Button>("A2uiDiscard")!;
         this.FindControl<Button>("A2uiClose")!.Click += (_, _) => CloseShown();
+        previewMode = Ui.ModeButton("A2uiPreviewMode", "Preview");
+        sourceMode = Ui.ModeButton("A2uiSourceMode", "Source");
+        previewMode.Click += (_, _) => ShowSource(false);
+        sourceMode.Click += (_, _) => ShowSource(true);
+        this.FindControl<StackPanel>("A2uiModes")!.Children.AddRange([previewMode, sourceMode]);
+        PaintModes();
         discard.Click += (_, _) => delivery.Discard(host.WorkspaceId, host.TabKey);
     }
 
@@ -64,12 +82,86 @@ internal sealed partial class A2uiPane : DockPanel
 
     internal A2uiSurfaceView? View => view;
 
+    /// <summary>The Preview and Source buttons (for checks).</summary>
+    internal (Button Preview, Button Source) Modes => (previewMode, sourceMode);
+
+    /// <summary>The source control while the Source button is on (for checks), else null.</summary>
+    internal Control? SourceBody => showingSource ? sourceBody : null;
+
+    /// <summary>The JSON the source view shows now, or null when it is not showing (for checks).</summary>
+    internal string? SourceText => showingSource ? shown is { } current ? current.Session.SourceText(current.Surface) : null : null;
+
+    internal void ShowSource(bool source)
+    {
+        if (showingSource == source) return;
+        showingSource = source;
+        PaintModes();
+        Show();
+    }
+
+    private void PaintModes()
+    {
+        Ui.PaintMode(previewMode, !showingSource);
+        Ui.PaintMode(sourceMode, showingSource);
+    }
+
+    // The body is the drawn surface, or its source; the source follows the session's changes only while it shows.
+    private void Show()
+    {
+        Watch(showingSource ? shown?.Session : null);
+        if (shown is not { } current || view is null) return;
+        if (!showingSource) { body.Content = view; return; }
+        var text = current.Session.SourceText(current.Surface) ?? "";
+        if (sourceBody is EditorFrame { } frame && frame.Editor.Text != text)
+        {
+            frame.Editor.IsReadOnly = false;
+            frame.Editor.Text = text;
+            frame.Editor.IsReadOnly = true;
+        }
+        else if (sourceBody is not EditorFrame) sourceBody = null;
+        sourceBody ??= MakeSource(text);
+        if (sourceBody is ScrollViewer { Tag: string held } && held != text) sourceBody = MakeSource(text);
+        body.Content = sourceBody;
+    }
+
+    private static Control MakeSource(string text)
+    {
+        if (ScintillaEditor.IsSupported)
+        {
+            var frame = new EditorFrame(text, "A2uiSource");
+            frame.Highlight("surface.json");
+            frame.Editor.IsReadOnly = true;
+            return frame;
+        }
+        return new ScrollViewer { Name = "A2uiSource", Tag = text, Content = MarkdownPreview.Code(text), Margin = new Thickness(12), HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+    }
+
+    private void Watch(A2uiSession? session)
+    {
+        if (ReferenceEquals(watched, session)) return;
+        if (watched is not null) watched.Changed -= SourceChanged;
+        watched = session;
+        if (watched is not null) watched.Changed += SourceChanged;
+    }
+
+    private void SourceChanged()
+    {
+        if (sourceScheduled) return;
+        sourceScheduled = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            sourceScheduled = false;
+            if (showingSource) Show();
+        });
+    }
+
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
         clients.Changed += Refresh;
         delivery.Changed += ShowNote;
         Refresh();
+        if (showingSource) Show();
         ShowNote();
     }
 
@@ -78,6 +170,7 @@ internal sealed partial class A2uiPane : DockPanel
         base.OnDetachedFromVisualTree(e);
         clients.Changed -= Refresh;
         delivery.Changed -= ShowNote;
+        Watch(null);
     }
 
     private void Refresh()
@@ -89,6 +182,9 @@ internal sealed partial class A2uiPane : DockPanel
         {
             shown = null;
             view = null;
+            sourceBody = null;
+            Watch(null);
+            sourceMode.IsEnabled = previewMode.IsEnabled = false;
             body.Content = new TextBlock { Text = "The agent has closed its surfaces.", Classes = { "a2ui-status" }, Margin = new Thickness(12) };
             return;
         }
@@ -96,7 +192,9 @@ internal sealed partial class A2uiPane : DockPanel
         if (shown is { } current && ReferenceEquals(current.Session, client.Session) && current.Surface == surface.Id) return;
         shown = (client.Session, surface.Id);
         view = new A2uiSurfaceView(client.Session, surface.Id, viewHost);
-        body.Content = view;
+        sourceBody = null;
+        sourceMode.IsEnabled = previewMode.IsEnabled = true;
+        Show();
     }
 
     private void CloseShown()

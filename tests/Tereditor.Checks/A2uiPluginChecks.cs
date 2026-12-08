@@ -254,6 +254,38 @@ internal static class A2uiPluginChecks
         Require(strict.Error, "Unknown arguments are refused by strict deserialization.");
     }
 
+    // The Source button shows the surface's component JSON and data model, highlighted, selectable and read-only; it follows the surface's
+    // updates, and Preview brings the drawn surface back unchanged.
+    private static void SourceView(A2uiClients clients, CompanionHost host, Action<string> run, List<A2uiChanged> published)
+    {
+        var pane = new A2uiPane(null!, clients, new A2uiDelivery(), host);
+        var window = new Window { Width = 520, Height = 480, Content = pane };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var drawn = pane.View;
+            Require(drawn is not null && pane.SourceBody is null && pane.Modes.Source.IsEnabled, "The pane draws the surface and offers Source.");
+            pane.Modes.Source.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var frame = pane.SourceBody as Tereditor.Plugins.UI.Kit.Editor.EditorFrame;
+            Require(frame is not null && frame.Editor.IsReadOnly, "Source shows a read-only JSON editor.");
+            Require(frame!.Editor.Text.Contains("\"components\"", StringComparison.Ordinal) && frame.Editor.Text.Contains("\"dataModel\"", StringComparison.Ordinal) && frame.Editor.Text.Contains("Lin", StringComparison.Ordinal),
+                "The source holds the components and the data model as they stand.");
+            frame.Editor.SelectAll();
+            Require(frame.Editor.Selection.Text == frame.Editor.Text, "The source is selectable, so it can be copied.");
+            run("""[{"version":"1.0","updateDataModel":{"surfaceId":"form","path":"/name","value":"Zed"}}]""");
+            clients.Apply(published[^1]);
+            Dispatcher.UIThread.RunJobs();
+            Dispatcher.UIThread.RunJobs();
+            Require(pane.SourceBody is Tereditor.Plugins.UI.Kit.Editor.EditorFrame later && later.Editor.Text.Contains("Zed", StringComparison.Ordinal) && !later.Editor.Text.Contains("Lin", StringComparison.Ordinal), "The source follows a later update of the surface.");
+            pane.Modes.Preview.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Require(pane.SourceBody is null && ReferenceEquals(pane.View, drawn) && ReferenceEquals(window.GetVisualDescendants().OfType<A2uiSurfaceView>().FirstOrDefault(), drawn), "Preview brings back the same drawn surface.");
+        }
+        finally { window.Close(); }
+    }
+
     /// <summary>The client applies each publish as a patch: a focused field keeps focus and caret while the agent streams.</summary>
     internal static void RunUi()
     {
@@ -297,6 +329,8 @@ internal static class A2uiPluginChecks
             Require(client.Shown?.Id == "second" && client.Surfaces.Count == 2, "A new surface is shown first.");
             clients.Select(host, 0);
             Require(client.Shown?.Id == "form", "Selecting an item shows that surface.");
+
+            SourceView(clients, host, Run, published);
 
             // The tab's surfaces all closing removes the client.
             store.Close(Workspace, Terminal, "form");

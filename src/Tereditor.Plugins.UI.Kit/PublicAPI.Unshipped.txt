@@ -867,3 +867,5 @@ Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.get -> bool
 Tereditor.Plugins.UI.Kit.SettingEntry.ValueBelow.init -> void
 static Tereditor.Plugins.UI.Kit.Markdown.MarkdownTables.Create(System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<Avalonia.Controls.Control!>!>! rows) -> Avalonia.Controls.Control!
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownTables
+static Tereditor.Plugins.UI.Kit.Ui.ModeButton(string! name, string! label) -> Avalonia.Controls.Button!
+static Tereditor.Plugins.UI.Kit.Ui.PaintMode(Avalonia.Controls.Button! button, bool active) -> void

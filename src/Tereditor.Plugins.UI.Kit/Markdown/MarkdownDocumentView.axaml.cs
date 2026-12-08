@@ -305,11 +305,7 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
         else if (source is ScrollViewer scroll) scroll.Offset = new Vector(scroll.Offset.X, line * SourceLineHeight);
     }
 
-    private static void Paint(Button button, bool active)
-    {
-        button.Background = active ? Ui.Hover : Brushes.Transparent;
-        button.Foreground = active ? Ui.TextBrush : Ui.Muted;
-    }
+    private static void Paint(Button button, bool active) => Ui.PaintMode(button, active);
 
     public void ScrollToAnchor(string id) { if (mode == Mode.Source) Show(Mode.Preview); preview.ScrollToAnchor(id); }
     public void Dispose()
