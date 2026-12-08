@@ -27,8 +27,8 @@ call Core's.
   re-asks after workspace file changes.
 - Files: `SpecIndex` (traversal, is-a-spec rule, per-file cache, graph and validation),
   `SpecFrontmatter` (the frontmatter dialect), `SpecCatalog` (one index per root, evicted when
-  `WorkspaceRegistry` removes the worktree) and `SpecAuthoring` (create, update, delete and the path
-  rule). No host operation, RPC or tool calls `SpecAuthoring`. Only the `--specs` check uses it.
+  `WorkspaceRegistry` removes the worktree). Core does not write specs: the spec dialect plugin's `spec_*` tools
+  create, update and delete them ([Spec dialect](../Tereditor.Plugins.SpecDialect/SPEC.md)).
 - Forbidden: depending on an agent or tool package.
 
 ## Rules
@@ -52,18 +52,6 @@ call Core's.
   changed files and rebuilds the graph only when a file was parsed or left. An unchanged workspace
   returns the same graph object. An unreadable folder below the root hides only its own specs; an
   unreadable root fails the read. Reads run off the caller's thread and are cancellable.
-
-## Authoring (Core API only)
-
-- One path rule (`SpecAuthoring.ResolvePath`): root-relative, ending in `.md`, no `..`, no component in
-  an ignored directory, no symbolic link on the way, not a directory. Everything it accepts the traversal
-  can see.
-- Create writes `id`, `type`, `status`, `title`, `parent` and inline lists in that order, and refuses an
-  existing file or an id the index already knows. Delete and update find the file by id.
-- Update edits the frontmatter block only: set or remove scalars, add to or take from the list fields
-  (`depends-on`, `references`, `implements`, `covers`, `tags`). Untouched keys, comments, the body, the
-  line ending and a byte order mark survive byte for byte. `id` cannot be set, `id` and `type` cannot be
-  removed, and a list field is never set as a scalar.
 
 ## MCP server
 

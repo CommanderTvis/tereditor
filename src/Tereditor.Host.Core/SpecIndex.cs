@@ -37,9 +37,6 @@ internal sealed class SpecIndex(string root)
         }
     }
 
-    /// <summary>The file that currently defines <paramref name="id"/>, relative to the root.</summary>
-    internal string? PathOf(string id, CancellationToken cancellationToken) => Graph(cancellationToken).Specs.FirstOrDefault(spec => spec.Id == id)?.Path;
-
     private List<SpecFile> Scan(CancellationToken cancellationToken)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal);

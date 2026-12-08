@@ -118,10 +118,4 @@ internal static class SpecFrontmatter
         var inner = value[1..end];
         return value[0] == '\'' ? inner.Replace("''", "'") : inner.Replace("\\\"", "\"").Replace("\\\\", "\\");
     }
-
-    /// <summary>A scalar as it must be written so this dialect reads the same value back.</summary>
-    internal static string Write(string value) =>
-        value.Length == 0 || value != value.Trim() || value.AsSpan().IndexOfAny(":#[]{},\"'&*!|>%@`\n") >= 0 || value[0] is '-' or '?'
-            ? "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", " ") + "\""
-            : value;
 }
