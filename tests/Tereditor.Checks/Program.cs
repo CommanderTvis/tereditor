@@ -723,11 +723,6 @@ internal static class Program
             GitEventChecks.RunUi(root);
             return;
         }
-        if (args.SequenceEqual(["--specs"]))
-        {
-            SpecChecks.Run(root).GetAwaiter().GetResult();
-            return;
-        }
         if (args.SequenceEqual(["--files"]))
         {
             ProjectChecks.Run(root).GetAwaiter().GetResult();
@@ -857,11 +852,6 @@ internal static class Program
         if (args.SequenceEqual(["--process"]))
         {
             ProcessChecks.Run(root).GetAwaiter().GetResult();
-            return;
-        }
-        if (args.SequenceEqual(["--changes"]))
-        {
-            ChangeChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
         if (args.SequenceEqual(["--reconnect"]))
@@ -1490,6 +1480,7 @@ internal static class Program
         }
         if (args.SequenceEqual(["--specs"]))
         {
+            SpecChecks.Run(root).GetAwaiter().GetResult();
             SpecDialectChecks.Run(root).GetAwaiter().GetResult();
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
@@ -1499,7 +1490,7 @@ internal static class Program
             E2E.LayoutE2E.NoSpecsOpensFiles(e2e);
             E2E.MarkdownDocumentE2E.SpecDocuments(e2e);
             E2E.LiveRefreshE2E.Run(e2e);
-            Console.WriteLine("PASS spec dialect checks");
+            Console.WriteLine("PASS spec checks");
             return;
         }
         if (args.SequenceEqual(["--review-plugin"]))
@@ -1535,13 +1526,6 @@ internal static class Program
             E2E.NewWorkspaceShortcutE2E.Run(Path.Combine(root, "upstream-e2e"));
             E2E.NewWorkspaceE2E.Run(Path.Combine(root, "upstream-e2e"));
             Console.WriteLine("PASS new-workspace E2E checks");
-            return;
-        }
-        if (args.SequenceEqual(["--files"]))
-        {
-            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
-            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
-            E2E.FilesE2E.Run(Path.Combine(root, "upstream-e2e"));
             return;
         }
         if (args.SequenceEqual(["--github-tab-close"]))
@@ -1754,18 +1738,22 @@ internal static class Program
             Console.WriteLine("PASS Files modes checks");
             return;
         }
-        if (args.SequenceEqual(["--changes"]) || args.SequenceEqual(["--changes-menu"]))
+        if (args.SequenceEqual(["--changes"]))
+        {
+            ChangeChecks.Run(root).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            E2E.ChangesE2E.Run(Path.Combine(root, "upstream-e2e"));
+            E2E.ChangesScopeE2E.Run(Path.Combine(root, "upstream-e2e"));
+            Console.WriteLine("PASS Changes checks");
+            return;
+        }
+        if (args.SequenceEqual(["--changes-menu"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
-            if (args[0] == "--changes-menu")
-                E2E.ChangesScopeE2E.FailedRead(root, E2E.ChangesFixture.Source ?? throw new InvalidOperationException("Set TEREDITOR_TEST_GIT_SOURCE."));
-            else
-            {
-                E2E.ChangesE2E.Run(root);
-                E2E.ChangesScopeE2E.Run(root);
-            }
-            Console.WriteLine("PASS Changes checks");
+            E2E.ChangesScopeE2E.FailedRead(root, E2E.ChangesFixture.Source ?? throw new InvalidOperationException("Set TEREDITOR_TEST_GIT_SOURCE."));
+            Console.WriteLine("PASS Changes failed-read checks");
             return;
         }
         // Opt-in: the pinned omp itself (TEREDITOR_OMP_REAL_CLI, bun on PATH) against a fake provider, through a real terminal's IDE context address.

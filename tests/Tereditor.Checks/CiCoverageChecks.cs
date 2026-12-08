@@ -48,9 +48,9 @@ internal static partial class CiCoverageChecks
         ["--button-centering"] = Cases("button-centering"),
         ["--host-launch"] = Cases("host-launch"),
         ["--change-actions"] = Cases("ChangeActionChecks"),
-        ["--changes"] = Cases("changes"),
+        ["--changes"] = Cases("changes", "ChangesE2E", "ChangesScopeE2E"),
         ["--changes-branch-switch"] = Cases("ChangesBranchSwitchChecks"),
-        ["--changes-menu"] = Cases("ChangesE2E", "ChangesScopeE2E"),
+        ["--changes-menu"] = Cases("ChangesScopeE2E"),
         ["--chat-chips"] = Cases("chat-chips"),
         ["--chat-copy"] = Cases("chat-copy"),
         ["--chat-mentions"] = Cases("chat-mentions", "claude-chat-ui-composer"),
@@ -242,7 +242,7 @@ internal static partial class CiCoverageChecks
         ["--shared-terminals"] = Cases("TerminalsE2E"),
         ["--shell"] = Cases("ShellChecks"),
         ["--shell-integration"] = new Matrix("terminals"),
-        ["--specs"] = Cases("specs"),
+        ["--specs"] = Cases("specs", "spec-dialect", "spec-dialect-ui", "PreviewTabsE2E", "LayoutE2E", "MarkdownDocumentE2E", "LiveRefreshE2E"),
         ["--specs-panel"] = Cases("SpecsPanelE2E", "WelcomeE2E"),
         ["--stage-packaged"] = new Exempt("Helper, not a check: copies the check files next to a packaged app (scripts/tasks/check-packaged.cs)"),
         ["--startup"] = Cases("StartupChecks"),
@@ -324,6 +324,70 @@ internal static partial class CiCoverageChecks
                 foreach (Match literal in Literal().Matches(text)) found.Add(literal.Groups[1].Value);
             }
         return found;
+    }
+
+    [GeneratedRegex("SequenceEqual\\(\\[([^\\]]*)\\]\\)")]
+    private static partial Regex ExactMatch();
+
+    [GeneratedRegex("args is \\[\"(--[a-z0-9-]+)\"|args\\[0\\] == \"(--[a-z0-9-]+)\"")]
+    private static partial Regex PrefixMatch();
+
+    [GeneratedRegex("args\\.Contains\\(\"(--[a-z0-9-]+)\"\\)")]
+    private static partial Regex ContainsMatch();
+
+    private enum Accepts { Exact, Prefix, Containing }
+
+    /// <summary>
+    /// Every argument list that two dispatch lines of one switch both accept, where the later line can never run. A dispatch line is an
+    /// <c>if (args…)</c> at the switch's own indentation (nested sub-dispatch inside a mode is not one, nor is a negated guard); it accepts an exact
+    /// list (<c>SequenceEqual</c>), a first argument (<c>args is ["--x", …]</c>, <c>args[0] == "--x"</c>) or any list holding an argument (<c>Contains</c>).
+    /// </summary>
+    internal static List<string> DuplicateModes(string program, string runner)
+    {
+        var switchEnd = program.IndexOf("Gate.Case(\"packaged-app\"", StringComparison.Ordinal);
+        var mainStart = runner.IndexOf("public static int Main", StringComparison.Ordinal);
+        var mainEnd = runner.IndexOf("RunnerOptions options;", StringComparison.Ordinal);
+        if (switchEnd < 0 || mainStart < 0 || mainEnd < mainStart) throw new InvalidOperationException("The mode switch or the runner's Main moved; update CiCoverageChecks.DuplicateModes.");
+        var problems = new List<string>();
+        foreach (var (file, region, offset) in new[] { ("Program.cs", program[..switchEnd], 0), ("Runner.cs", runner[mainStart..mainEnd], runner[..mainStart].Count(c => c == '\n')) })
+        {
+            var lines = region.Split('\n');
+            var conditions = lines.Select((line, at) => (Text: line.TrimStart(), Indent: line.Length - line.TrimStart().Length, Line: offset + at + 1))
+                .Where(line => line.Text.StartsWith("if (args", StringComparison.Ordinal)).ToList();
+            if (conditions.Count == 0) continue;
+            var indent = conditions.Min(line => line.Indent);
+            var seen = new List<(Accepts Kind, string[] Arguments, int Line)>();
+            foreach (var condition in conditions.Where(line => line.Indent == indent))
+            {
+                var accepts = new List<(Accepts Kind, string[] Arguments)>();
+                // A list named by constants (a fixture's own argument) is not read; only literals name modes.
+                foreach (Match exact in ExactMatch().Matches(condition.Text))
+                    if (exact.Groups[1].Value.Split(',') is var items && items.All(item => Literal().IsMatch(item)))
+                        accepts.Add((Accepts.Exact, items.Select(item => Literal().Match(item).Groups[1].Value).ToArray()));
+                foreach (Match prefix in PrefixMatch().Matches(condition.Text))
+                    accepts.Add((Accepts.Prefix, [prefix.Groups[1].Success ? prefix.Groups[1].Value : prefix.Groups[2].Value]));
+                foreach (Match contains in ContainsMatch().Matches(condition.Text)) accepts.Add((Accepts.Containing, [contains.Groups[1].Value]));
+                var named = accepts.SelectMany(accept => accept.Arguments).ToHashSet(StringComparer.Ordinal);
+                if (Literal().Matches(condition.Text).Select(literal => literal.Groups[1].Value).FirstOrDefault(literal => !named.Contains(literal)) is { } unread)
+                    throw new InvalidOperationException($"{file}:{condition.Line} names {unread} in a form the duplicate check does not read; update CiCoverageChecks.DuplicateModes.");
+                foreach (var accept in accepts)
+                    foreach (var earlier in seen.Where(earlier => earlier.Line != condition.Line && Overlap(earlier.Kind, earlier.Arguments, accept.Kind, accept.Arguments)))
+                        problems.Add($"{string.Join(' ', accept.Arguments)} is matched twice in {file}, at lines {earlier.Line} and {condition.Line}: the later body never runs. Merge them into one mode.");
+                seen.AddRange(accepts.Select(accept => (accept.Kind, accept.Arguments, condition.Line)));
+            }
+        }
+        return problems;
+
+        // Whether some argument list satisfies both.
+        static bool Overlap(Accepts a, string[] first, Accepts b, string[] second) => (a, b) switch
+        {
+            (Accepts.Exact, Accepts.Exact) => first.SequenceEqual(second),
+            (Accepts.Exact, Accepts.Prefix) => first.Length > 0 && first[0] == second[0],
+            (Accepts.Prefix, Accepts.Exact) => second.Length > 0 && second[0] == first[0],
+            (Accepts.Exact, Accepts.Containing) => first.Contains(second[0]),
+            (Accepts.Containing, Accepts.Exact) => second.Contains(first[0]),
+            _ => first[0] == second[0],
+        };
     }
 
     /// <summary>
@@ -414,12 +478,14 @@ internal static partial class CiCoverageChecks
         var cases = new HashSet<string>(StringComparer.Ordinal);
         foreach (var file in new[] { program, ui })
             foreach (Match match in CaseName().Matches(file)) cases.Add(match.Groups[1].Value);
-        var modes = ModesIn(program, File.ReadAllText(Path.Combine(checks, "Runner.cs")));
-        var problems = Verify(modes, Modes, cases, name =>
+        var runner = File.ReadAllText(Path.Combine(checks, "Runner.cs"));
+        var modes = ModesIn(program, runner);
+        var problems = DuplicateModes(program, runner);
+        problems.AddRange(Verify(modes, Modes, cases, name =>
         {
             var path = Path.Combine(checkout, ".github", "workflows", name);
             return File.Exists(path) ? File.ReadAllText(path) : null;
-        });
+        }));
         var order = GateOrder(program, ui);
         if (OrderProblem(File.ReadAllLines(Path.Combine(checks, "gate-cases.txt")), order) is { } moved) problems.Add(moved);
         // A slow case leaves the merge gate, never the suite: a scheduled run and a dispatchable one must take the Slow lane, and the gate must take the Merge lane.
@@ -445,6 +511,19 @@ internal static partial class CiCoverageChecks
         Require(Verify(new HashSet<string> { "--j", "--m" }, job, cases, _ => "run: x -- --j\n mode: [m, n]").Count == 0, "A job and a matrix mode that the workflow names pass.");
         Require(Verify(new HashSet<string> { "--j", "--m" }, job, cases, _ => "mode: [n]").Count == 2, "A workflow that does not mention the mode fails.");
         Require(ModesIn("if (args.SequenceEqual([\"--x\"]))\nGate.Case(\"packaged-app\", x);", "public static int Main()\n if (args.Contains(\"--y\"))\nRunnerOptions options;").SequenceEqual(["--x", "--y"]), "Modes are read from condition lines of both files.");
+        const string main = "public static int Main()\nRunnerOptions options;";
+        Require(DuplicateModes("        if (args.SequenceEqual([\"--x\"]) || args.SequenceEqual([\"--x\", \"--update\"]))\n" +
+            "        if (args.SequenceEqual([\"--y\", \"--update\"]))\n            if (args[0] == \"--x\") a();\n        if (!args.Contains(\"--x\")) b();\nGate.Case(\"packaged-app\", x);", main).Count == 0,
+            "A shared flag, a nested sub-dispatch and a negated guard are not duplicates.");
+        foreach (var (first, second) in new[]
+        {
+            ("args.SequenceEqual([\"--x\"])", "args.SequenceEqual([\"--x\"])"),
+            ("args.Length > 0 && args[0] == \"--x\"", "args.SequenceEqual([\"--x\", \"--write\"])"),
+            ("args.Contains(\"--x\")", "args is [\"--x\", var y]"),
+            ("args.SequenceEqual([\"--y\", \"--x\"])", "args.Contains(\"--x\")"),
+        })
+            Require(DuplicateModes($"        if ({first}) a();\n        if ({second}) b();\nGate.Case(\"packaged-app\", x);", main) is [var twice] && twice.Contains("lines 1 and 2", StringComparison.Ordinal),
+                $"A mode matched twice fails: {first} then {second}.");
         Require(GateOrder("Gate.Case(\"packaged-app\", x); UiChecks.Run(root); Gate.Case(\"last\", x); PASS prototype checks",
             "void RunWorkspaceSuites() { Gate.Case(\"suite\", x); } void EnsureHeadlessApp() { } " +
             "void Run(string root, bool translations) { Gate.Case(\"first\", x); RunWorkspaceSuites(root); Gate.Case(\"then\", x); } void Workbench() { }")
