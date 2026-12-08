@@ -101,7 +101,7 @@ internal static class OmpChecks
         Require(resume == "omp --session-dir /s/abc -r /s/abc/x.jsonl --no-lsp", "a resume names the session file and drops the opening prompt: " + resume);
         Require(OmpLaunch.Line("omp", new() { Windows = true, SessionId = "0123456789abcdef0123456789abcdef", UiLaunch = true }) == "omp --profile tereditor --no-lsp",
             "Windows launches keep omp's own session store and no POSIX marker");
-        // The right-click presets: omp's -c continues, a bare -r opens omp's picker; neither names a fresh session folder, and a resume drops the opening prompt.
+        // The right-click presets: omp's -c continues; a bare -r (omp's own picker) is still a line the builder writes, though the menu lists sessions itself now. Neither names a fresh session folder, and a resume drops the opening prompt.
         Require(OmpUI.LaunchPresets.SequenceEqual([AgentLaunchMenu.Continue, AgentLaunchMenu.Resume]), "the menu is the shared Continue and Resume presets, nothing else");
         var presetLines = OmpUI.LaunchPresets.Select(preset => OmpLaunch.Line("omp", new() { Mcp = false, Continue = preset.Id == AgentLaunchMenu.Continue.Id, Resume = preset.Id == AgentLaunchMenu.Resume.Id, InitialPrompt = "ignored", Model = "@smol" })).ToArray();
         Require(presetLines.SequenceEqual(["omp -c --model @smol --no-lsp", "omp -r --model @smol --no-lsp"]), "the preset lines: " + string.Join(" | ", presetLines));

@@ -63,8 +63,11 @@ internal static class AgentResumeChecks
         Require(lines.SequenceEqual(["{\"a\":1}", "{\"b\":2}"]), "a line over the limit is skipped, the lines around it are read: " + string.Join("|", lines.Select(line => line.Length)));
         Require(AgentSessionScan.Lines(Path.Combine(root, "missing.jsonl"), 10, CancellationToken.None).Count() == 0, "a missing file reads as empty");
         Require(AgentSessionScan.Lines(big, 1, CancellationToken.None).Count() == 1, "the line count is bounded");
+        var endless = Path.Combine(root, "endless.jsonl");
+        Write(endless, new string('z', AgentSessionScan.FileBudget * 2), 0);
+        Require(AgentSessionScan.Lines(endless, 10, CancellationToken.None).Count() == 0, "a file with no line end is read only up to the budget");
         var many = Path.Combine(root, "many");
-        for (var index = 0; index < 450; index++) Write(Path.Combine(many, $"{index}.jsonl"), Header(Cwd), index);
+        for (var index = 0; index < AgentSessionScan.ScanLimit + 50; index++) Write(Path.Combine(many, $"{index}.jsonl"), Header(Cwd), index);
         Directory.CreateDirectory(Path.Combine(many, "sub"));
         Write(Path.Combine(many, "sub", "agent.jsonl"), Header(Cwd), 0);
         var newest = AgentSessionScan.Newest([many], AgentSessionScan.ScanLimit, CancellationToken.None);
@@ -87,9 +90,13 @@ internal static class AgentResumeChecks
         Write(Path.Combine(directory, "2026-01-01T00-00-00-000Z_aaa.jsonl"), "{\"type\":\"session\",\"id\":\"aaa\"}\n" + Message("fix the build"), 30);
         Write(Path.Combine(directory, "2026-01-02T00-00-00-000Z_bbb.jsonl"), "{\"type\":\"session\",\"id\":\"bbb\"}\n{\"type\":\"session_info\",\"name\":\"Named\"}\n", 5);
         Write(Path.Combine(directory, "2026-01-03T00-00-00-000Z_ccc.jsonl"), "{\"type\":\"session\",\"id\":\"ccc\"}\n{\"type\":\"message\",\"message\":{\"role\":\"user\",\"content\":\"" + new string('y', AgentSessionScan.LineLimit) + "\"}}\n", 10);
+        // A file as Pi 1.7.0 writes it (SessionManager.create, then a user and an assistant message).
+        Write(Path.Combine(directory, "2026-12-07T23-14-04-395Z_01a252c9-27ea-76c4-93fe-f50d60a9f636.jsonl"),
+            "{\"type\":\"session\",\"version\":3,\"id\":\"01a252c9-27ea-76c4-93fe-f50d60a9f636\",\"timestamp\":\"2026-12-07T23:14:04.395Z\",\"cwd\":\"" + Cwd + "\"}\n" +
+            "{\"type\":\"message\",\"id\":\"8ecc5d24\",\"parentId\":null,\"timestamp\":\"2026-12-07T23:14:04.395Z\",\"message\":{\"role\":\"user\",\"content\":\"real pi session prompt\",\"timestamp\":1}}\n", 60);
         var host = new PiChatHost(null!, () => root);
         var list = host.ListSessions(Cwd, CancellationToken.None).Sessions;
-        Require(list.Select(session => session.Title).SequenceEqual(["Named", "2026-01-03T00-00-00-000Z_ccc", "fix the build"]),
+        Require(list.Select(session => session.Title).SequenceEqual(["Named", "2026-01-03T00-00-00-000Z_ccc", "fix the build", "real pi session prompt"]),
             "Pi lists newest first, by name or first prompt; a prompt too large to read falls back to the file name: " + string.Join("|", list.Select(session => session.Title)));
         Require(list.All(session => Path.IsPathRooted(session.SessionId) && session.SessionId.EndsWith(".jsonl", StringComparison.Ordinal)), "a session is named by its file path, which pi --session opens");
         using var canceled = new CancellationTokenSource();
@@ -113,13 +120,21 @@ internal static class AgentResumeChecks
         Write(Path.Combine(roots[0], "-work-app", "foreign.jsonl"), Header(Cwd, origin: "web") + Message("another client"), 2);
         Write(Path.Combine(roots[0], "-work-app", "broken.jsonl"), "not json\n", 2);
         Write(Path.Combine(roots[0], "-work-app", "a", "subagent.jsonl"), Header(Cwd) + Message("a subagent"), 0);
+        // A file as omp 19.2.1 writes it (SessionManager.create, then a user name): the title slot comes before the session header.
+        Write(Path.Combine(roots[0], "-work-app", "real.jsonl"),
+            "{\"type\":\"title\",\"v\":1,\"title\":\"Named by omp\",\"source\":\"user\",\"updatedAt\":\"2026-12-07T23:13:39.886Z\",\"pad\":\"" + new string(' ', 120) + "\"}\n" +
+            "{\"type\":\"session\",\"version\":3,\"id\":\"01a252c8\",\"timestamp\":\"2026-12-07T23:13:39.852Z\",\"cwd\":\"" + Cwd + "\"}\n" +
+            "{\"type\":\"message\",\"id\":\"dfc06fa6\",\"parentId\":null,\"timestamp\":\"2026-12-07T23:13:39.856Z\",\"runtime\":{\"version\":\"19.2.1\"},\"message\":{\"role\":\"user\",\"content\":\"real omp session prompt\",\"timestamp\":1}}\n", 45);
+        // An empty slot (no title yet) leaves the first prompt to name the session.
+        Write(Path.Combine(roots[0], "-work-app", "untitled.jsonl"),
+            "{\"type\":\"title\",\"v\":1,\"title\":\"\",\"updatedAt\":\"2026\",\"pad\":\"\"}\n" + Header(Cwd) + Message("untitled prompt"), 50);
         Write(Path.Combine(roots[1], "-work-app", "p.jsonl"), Header(Cwd) + "{\"type\":\"message\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"from the\"},{\"type\":\"text\",\"text\":\" profile\"}]}}\n", 30);
         // tereditor's own starts: one folder per launch, named by 32 hex digits.
         Write(Path.Combine(launch, Folder, "2026_l.jsonl"), Header(Cwd + "/") + Message("  from   a launch\nfolder "), 10);
         var list = OmpSessions.List(Cwd, roots, CancellationToken.None).Sessions;
-        Require(list.Select(session => session.Title).SequenceEqual(["from a launch folder", "from the profile", "Own store, named"]),
+        Require(list.Select(session => session.Title).SequenceEqual(["from a launch folder", "from the profile", "Named by omp", "untitled prompt", "Own store, named"]),
             "omp lists both stores newest first, only this folder's sessions, no other client's and no subagent files: " + string.Join("|", list.Select(session => session.Title)));
-        Require(list.Select(session => OmpLaunch.LaunchFolderOf(session.SessionId)).SequenceEqual([Folder, null, null]), "a per-launch session is told from one in omp's own store");
+        Require(list.Select(session => OmpLaunch.LaunchFolderOf(session.SessionId)).SequenceEqual([Folder, null, null, null, null]), "a per-launch session is told from one in omp's own store");
         Require(OmpSessions.List("/never", roots, CancellationToken.None).Sessions.Count == 0 && OmpSessions.List(Cwd, [Path.Combine(root, "nothing")], CancellationToken.None).Sessions.Count == 0, "no sessions, or no store, lists none");
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
@@ -137,6 +152,7 @@ internal static class AgentResumeChecks
         Require(own == $"omp --session-dir /s/{Folder} -r {file} --no-lsp" && OmpLaunch.SessionIdOf(own) == Folder, "a per-launch session runs in its folder, so the tab records it: " + own);
         var spaced = OmpLaunch.Line("omp", new() { Mcp = false, ResumePath = "/h/Application Support/s/" + Folder + "/x.jsonl", SessionDirectory = "/h/Application Support/s/" + Folder });
         Require(OmpLaunch.SessionIdOf(spaced) == Folder, "the folder is found in a quoted path too: " + spaced);
+        Require(OmpLaunch.FolderOfFile(file) == $"/s/{Folder}" && OmpLaunch.FolderOfFile("C:\\s\\" + Folder + "\\a.jsonl") == "C:\\s\\" + Folder, "a session file's folder is cut at either kind of separator");
         Require(OmpLaunch.LaunchFolderOf("/h/.omp/agent/sessions/-work-app/a.jsonl") is null && OmpLaunch.LaunchFolderOf(file) == Folder && OmpLaunch.LaunchFolderOf("C:\\s\\" + Folder + "\\a.jsonl") == Folder,
             "only a 32-digit folder is a per-launch one");
         var pi = PiLaunch.Line("pi", new() { ResumeSession = "/p/--work-app--/2026_aaa.jsonl", SessionId = "ignored", InitialPrompt = "ignored" });

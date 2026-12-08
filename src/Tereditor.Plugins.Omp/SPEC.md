@@ -57,10 +57,10 @@ No real omp run backs them; the checks use a fixture `omp`.
   tereditor's list, `ChatSessionPicker`, the chat's Past conversations list, and runs `-r <file>` on the chosen session; `-r <path>` is the documented
   form in `omp --help` 19.2.1: "by ID prefix, path, or picker if omitted"). Continue goes through the download check and `OmpUI.LaunchLine` as the click does;
   it leaves out `--session-dir`: a fresh per-launch folder is empty, so `-c` would start a blank session. The list is read by the host (`OmpSessions`, over
-  `ChatContract.Sessions`, off the UI thread, canceled with the request, 50 newest of at most 400 files looked at) from omp's default store, tereditor's profile store
-  and the per-launch folders; it keeps the sessions whose header `cwd` is the workspace folder and skips another client's (`origin`) and subagent files (sub-folders). A session in
+  `ChatContract.Sessions`, off the UI thread, canceled with the request, 50 newest of the 1500 newest files looked at, which on a busy machine can push an old session out of the window) from omp's default store, tereditor's profile store
+  and the per-launch folders; it keeps the sessions whose header `cwd` is the workspace folder (the header is the first `session` line: omp 19.2.1 writes a `title` slot line before it once a session has a title, which then names the session; checked against files written by omp's own `SessionManager`, with `--session-dir` files directly in the folder) and skips another client's (`origin`) and subagent files (sub-folders). A session in
   a per-launch folder runs again in that folder (`--session-dir <folder> -r <file>`), so the tab records the folder as for any start of tereditor; a session in omp's own store runs
-  with `-r <file>` alone, its tab has no folder and its revive continues the newest session of omp's store, which is the one just touched. A tab that runs a per-launch
+  with `-r <file>` alone, its tab has no folder and its revive runs `-c` in omp's store, which opens that store's newest session for the folder (not verified to be the picked one when another session was written since). A tab that runs a per-launch
   folder is focused instead of starting a second omp on the same files; a session in omp's own store has no record to match, so a second start is not detected (limit). A fuller palette would add: resume a tab's own session folder, resume as a new
   session (`--fork`), a model per launch, the approval mode and `--advisor` per launch, and custom arguments, as Claude's menu has.
 - Settings: command (default `omp`), model, approval mode, advisor, "Give sessions tereditor's tools" (default on) and

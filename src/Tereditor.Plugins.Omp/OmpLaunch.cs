@@ -124,6 +124,9 @@ public static partial class OmpLaunch
         return name is { Length: 32 } && name.All(character => char.IsAsciiHexDigitLower(character)) ? name : null;
     }
 
+    /// <summary>The folder a session file is in, cut at the last separator of either kind: a client's separators need not be the host's.</summary>
+    public static string FolderOfFile(string file) => file[..Math.Max(file.LastIndexOfAny(['/', '\\']), 0)];
+
     [GeneratedRegex(@"--session-dir\s+(?:'[^']*?|\S*?)/([0-9a-f]{32})\b")]
     private static partial Regex SessionDir();
 }

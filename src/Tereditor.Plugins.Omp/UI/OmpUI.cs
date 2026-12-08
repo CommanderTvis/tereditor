@@ -36,7 +36,7 @@ public sealed class OmpUI : PluginUIModule
             Advisor = settings.Advisor,
             OwnCodeIntelligence = settings.OwnCodeIntelligence,
             SessionId = preset is not null || resumeFile is not null ? null : resume ?? OmpLaunch.NewSessionId(),
-            SessionDirectory = resumeFile is not null && OmpLaunch.LaunchFolderOf(resumeFile) is not null ? Path.GetDirectoryName(resumeFile) : null,
+            SessionDirectory = resumeFile is not null && OmpLaunch.LaunchFolderOf(resumeFile) is not null ? OmpLaunch.FolderOfFile(resumeFile) : null,
             ResumePath = resumeFile,
             Continue = resumeFile is null && (resume is not null || preset?.Id == AgentLaunchMenu.Continue.Id),
             Resume = resumeFile is null && preset?.Id == AgentLaunchMenu.Resume.Id,

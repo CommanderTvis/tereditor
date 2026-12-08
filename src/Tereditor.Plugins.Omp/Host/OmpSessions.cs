@@ -40,31 +40,40 @@ internal static class OmpSessions
         return new(found);
     }
 
-    /// <summary>The session's title when its header names this folder and the session is one a terminal lists; null otherwise.</summary>
+    /// <summary>
+    /// The session's title when its header names this folder and the session is one a terminal lists; null otherwise. omp (19.2.1) may write a
+    /// <c>title</c> slot line before the <c>session</c> header once a session has a title, so the header is the first <c>session</c> line, not the first line.
+    /// The title is the slot's, then the header's, then the first prompt, as omp's own picker names a session.
+    /// </summary>
     private static string? Read(string path, string cwd, CancellationToken cancellationToken)
     {
-        string? title = null;
-        var first = true;
+        string? slot = null, named = null, prompt = null;
+        var header = false;
         try
         {
             foreach (var line in AgentSessionScan.Lines(path, AgentSessionScan.TitleLines, cancellationToken))
             {
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
-                if (first)
+                var type = Str(root, "type");
+                if (type == "title" && !header) { slot = Clean(Str(root, "title")); continue; }
+                if (!header)
                 {
-                    first = false;
+                    if (type != "session") return null;
                     // A session another client started (header origin) is listed by that client only, as omp's own picker does.
-                    if (Str(root, "type") != "session" || !SameFolder(Str(root, "cwd"), cwd) || Str(root, "origin").Length > 0) return null;
-                    if (Clean(Str(root, "title")) is { Length: > 0 } named) return named;
+                    if (!SameFolder(Str(root, "cwd"), cwd) || Str(root, "origin").Length > 0) return null;
+                    header = true;
+                    named = Clean(Str(root, "title"));
+                    if (slot is { Length: > 0 } || named.Length > 0) break;
                     continue;
                 }
-                if (Str(root, "type") != "message" || !root.TryGetProperty("message", out var message) || Str(message, "role") != "user") continue;
-                if (Clean(UserText(message)) is { Length: > 0 } text) { title = text.Length > 80 ? text[..80] : text; break; }
+                if (type != "message" || !root.TryGetProperty("message", out var message) || Str(message, "role") != "user") continue;
+                if (Clean(UserText(message)) is { Length: > 0 } text) { prompt = text.Length > 80 ? text[..80] : text; break; }
             }
         }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { return first ? null : title ?? Path.GetFileNameWithoutExtension(path); }
-        return first ? null : title ?? Path.GetFileNameWithoutExtension(path);
+        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
+        if (!header) return null;
+        return slot is { Length: > 0 } ? slot : named is { Length: > 0 } ? named : prompt ?? Path.GetFileNameWithoutExtension(path);
     }
 
     private static bool SameFolder(string recorded, string cwd) =>

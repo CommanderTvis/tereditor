@@ -53,7 +53,7 @@ one today; the seams below are what a second agent protocol (the Agent Client Pr
 - An opened thinking block (`ChatThinkingItem`, whichever agent sent it: Claude Code, Pi, ACP) is read as Markdown with the reply's reader and the same link rules, in a quiet style: muted italic body, headings at body size in bold, bold stays bold, inline code and fenced code stay upright. It is laid out as blocks that are realized only near the viewport, like a reply. While it streams there is no caret, and a marker still open in the last block (`**Prepar`) closes at the end so no asterisks flicker in; a finished block keeps unclosed markers as written. Images are not fetched (there is no image syntax). Copy and selection return the text as shown, without markers or fences (they returned the raw text before). Check: `ThinkingMarkdown`.
 - Allowed dependencies: Chat -> Api; Chat.UI -> Chat, Api.UI, Kit, Agent.UI. Plugins depend on Chat (and their UI on Chat.UI); the host
   core, UI, Android, Browser and the checks reach it through them. The host never depends on Chat.UI.
-- The launcher (which presets start a chat, the resume menu) stays in the plugin: it knows the agent's command line, the view does not.
+- The launcher (which presets start a chat, the resume menu) stays in the plugin: it knows the agent's command line, the view does not. A launcher that has no chat view yet shows the sessions the host lists with `ChatSessionPicker` (Chat.UI): the Past conversations list at the start button, loaded off the UI thread and canceled by a newer request. Pi and omp do this; omp, which has no chat mode, references Chat and Chat.UI for that list and for `ChatContract.Sessions` only (the boundary check allows it).
 
 ## Session lifecycle
 

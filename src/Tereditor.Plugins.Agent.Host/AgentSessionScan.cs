@@ -9,14 +9,17 @@ namespace Tereditor.Plugins.Agent.Host;
 /// </summary>
 internal static class AgentSessionScan
 {
-    /// <summary>How many files one call looks at, newest first, before it stops; a bigger store is read only as far as this.</summary>
-    public const int ScanLimit = 400;
+    /// <summary>How many files one call looks at, newest first, before it stops. Omp's store holds every project of the machine, so a busy machine can push an old session of this folder out of the window.</summary>
+    public const int ScanLimit = 1500;
 
     /// <summary>The most characters one line may have to be used; a longer line is skipped, as it holds a pasted image or a tool result.</summary>
     public const int LineLimit = 64 * 1024;
 
     /// <summary>The most lines read from the start of a file when it looks for a title.</summary>
     public const int TitleLines = 200;
+
+    /// <summary>The most characters read from one file in all, lines that are skipped included.</summary>
+    public const int FileBudget = 512 * 1024;
 
     /// <summary>The top-level <c>*.jsonl</c> files of each directory, newest first, at most <paramref name="take"/>. A missing directory adds none. Sub-folders are not read: a subagent's files live there.</summary>
     public static IReadOnlyList<FileInfo> Newest(IEnumerable<string> directories, int take, CancellationToken cancellationToken)
@@ -70,8 +73,9 @@ internal static class AgentSessionScan
         {
             var line = new StringBuilder();
             var count = 0;
+            var read = 0;
             var tooLong = false;
-            while (count < maxLines)
+            while (count < maxLines && read++ < FileBudget)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 int next;
