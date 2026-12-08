@@ -28,8 +28,10 @@ internal sealed partial class ChatView
             }
             catch (Exception error) when (error is not OperationCanceledException) { env.Notify(PluginNotificationKind.Error, "Couldn't load a full output", ChatErrors.Text(error)); }
         }
-        string? Full(string id) => fetched.GetValueOrDefault(id) ?? (transcript.HasFull(id) ? transcript.Row(id)?.Full : null);
-        return await Task.Run(() => ChatConversationText.FormatAsync(items, Full, cancel), cancel);
+        // The transcript belongs to the UI thread: the whole outputs it already holds are read here, before formatting moves off it.
+        foreach (var tool in items.OfType<ChatToolItem>())
+            if (!fetched.ContainsKey(tool.Id) && transcript.HasFull(tool.Id) && transcript.Row(tool.Id)?.Full is { } known) fetched[tool.Id] = known;
+        return await Task.Run(() => ChatConversationText.FormatAsync(items, id => fetched.GetValueOrDefault(id), cancel), cancel);
     }
 
     async Task IChatRowActions.CopyConversationAsync()
