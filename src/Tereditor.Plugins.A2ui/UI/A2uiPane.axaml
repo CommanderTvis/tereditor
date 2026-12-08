@@ -5,8 +5,9 @@
            x:ClassModifier="internal"
            Name="A2uiPane">
   <DockPanel DockPanel.Dock="Top" Margin="12,8,12,4">
-    <Button x:Name="A2uiClose" DockPanel.Dock="Right" Content="Close" Classes="a2ui-button" Margin="8,0,0,0"
-            AutomationProperties.Name="Close this surface" />
+    <Button x:Name="A2uiClose" DockPanel.Dock="Right" Width="24" Height="24" Padding="4" Margin="8,0,0,0"
+            CornerRadius="4" Background="Transparent" BorderThickness="0"
+            ToolTip.Tip="Close this surface" AutomationProperties.Name="Close this surface" />
     <StackPanel x:Name="A2uiModes" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0" />
     <TextBlock x:Name="A2uiTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
                Foreground="{x:Static kit:Ui.TextBrush}" />

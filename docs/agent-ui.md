@@ -7,8 +7,8 @@ Version 0.9 is not accepted.
 ## Where it shows
 
 - An agent in a terminal or chat calls the `a2ui` tool. The surface opens in the Agent UI pane beside that tab.
-- When an agent has several surfaces, the pane's switcher lists them. Close removes the one you see, and the agent
-  learns that you closed it.
+- When an agent has several surfaces, the pane's switcher lists them. The × in the header removes the one you see, and the agent
+  learns that you closed it. The strip above the pane hides the pane and opens it again.
 - A chat reply that carries A2UI content shows it inline in the conversation.
 
 ## Your answers

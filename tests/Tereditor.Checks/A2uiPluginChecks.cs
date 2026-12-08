@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -255,10 +256,40 @@ internal static class A2uiPluginChecks
         Require(strict.Error, "Unknown arguments are refused by strict deserialization.");
     }
 
+    // The pane's header is one row: the title, Preview and Source, and one small × (an icon button, not a bordered "Close"). Inside the companion
+    // frame no second × is drawn, so the first thing in the pane is that row; a content without a header of its own gets a × that floats over it.
+    private static void HeaderOneRow(A2uiClients clients, CompanionHost host)
+    {
+        var pane = new A2uiPane(null!, clients, new A2uiDelivery(), host);
+        var framed = new Tereditor.UI.Plugins.CompanionPane(pane, () => { });
+        var plain = new Tereditor.UI.Plugins.CompanionPane(new Border { Name = "Plain", Height = 100 }, () => { });
+        var window = new Window { Width = 520, Height = 480, Content = new StackPanel { Children = { framed, plain } } };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            var buttons = framed.GetVisualDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && (button.Name == "A2uiClose" || button.Name == "CompanionClose")).ToArray();
+            Require(buttons.Length == 1 && buttons[0].Name == "A2uiClose", "The framed Agent UI pane shows exactly one close control, the header's.");
+            Require(buttons[0].Content is not string && buttons[0].Width <= 32 && buttons[0].Height <= 32, "The close control is the small × icon, not a bordered Close button.");
+            var title = framed.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "A2uiTitle");
+            var top = buttons[0].TranslatePoint(default, framed)!.Value.Y;
+            Require(title.TranslatePoint(default, framed)!.Value.Y < 40 && top < 40 && pane.Modes.Preview.TranslatePoint(default, framed)!.Value.Y < 40,
+                "The title, Preview, Source and × share the pane's first row, with no row above them.");
+            Require(Math.Abs(Mid(buttons[0], framed) - Mid(pane.Modes.Source, framed)) < 6 && Math.Abs(Mid(buttons[0], framed) - Mid(title, framed)) < 6, "The × sits on the same line as the title and the mode buttons.");
+            var plainClose = plain.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CompanionClose");
+            var content = plain.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Plain");
+            Require(plainClose.IsVisible && content.TranslatePoint(default, plain)!.Value.Y == 0, "A pane without a header still has one ×, floating over its content, which starts at the top.");
+        }
+        finally { window.Close(); }
+
+        static double Mid(Control control, Visual to) => control.TranslatePoint(new Point(0, control.Bounds.Height / 2), to)!.Value.Y;
+    }
+
     // The Source button shows the surface's component JSON and data model, highlighted, selectable and read-only; it follows the surface's
     // updates, and Preview brings the drawn surface back unchanged.
     private static void SourceView(A2uiClients clients, CompanionHost host, Action<string> run, List<A2uiChanged> published)
     {
+        HeaderOneRow(clients, host);
         var pane = new A2uiPane(null!, clients, new A2uiDelivery(), host);
         var window = new Window { Width = 520, Height = 480, Content = pane };
         window.Show();

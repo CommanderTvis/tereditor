@@ -20,8 +20,9 @@ using Tereditor.Scintilla;
 namespace Tereditor.Plugins.A2ui.UI;
 
 /// <summary>
-/// The companion pane: the tab's shown surface, drawn by the A2UI renderer over this client's session, with a header to
-/// close it. Actions, edits and media go to the host half. A button press no tool call waits for comes back and goes to
+/// The companion pane: the tab's shown surface, drawn by the A2UI renderer over this client's session, with one
+/// header row: the title, Preview and Source, and one × that closes the shown surface (the agent hears of it; the strip hides the pane
+/// itself). Actions, edits and media go to the host half. A button press no tool call waits for comes back and goes to
 /// the agent through <see cref="A2uiDelivery"/>; the note under the surface says when it waits or went in unsent. The Preview and
 /// Source buttons (the Markdown view's) switch the body between the drawn surface and its JSON source, which follows the surface
 /// while it shows. Text the user selects in the drawn surface is reported like a selection in a file (<see cref="ReportSelection"/>).
@@ -37,6 +38,7 @@ internal sealed partial class A2uiPane : DockPanel
     private readonly DockPanel noteRow;
     private readonly TextBlock note;
     private readonly Button discard;
+    private readonly Button close;
     private readonly ViewHost viewHost;
     private A2uiSurfaceView? view;
     private (A2uiSession Session, string Surface)? shown;
@@ -60,7 +62,11 @@ internal sealed partial class A2uiPane : DockPanel
         noteRow = this.FindControl<DockPanel>("A2uiNoteRow")!;
         note = this.FindControl<TextBlock>("A2uiNote")!;
         discard = this.FindControl<Button>("A2uiDiscard")!;
-        this.FindControl<Button>("A2uiClose")!.Click += (_, _) => CloseShown();
+        // The header's × is the pane's only close control: the companion frame draws none around a pane that owns it.
+        CompanionChrome.SetOwnsClose(this, true);
+        close = this.FindControl<Button>("A2uiClose")!;
+        close.Content = Ui.Icon("close");
+        close.Click += (_, _) => CloseShown();
         previewMode = Ui.ModeButton("A2uiPreviewMode", "Preview");
         sourceMode = Ui.ModeButton("A2uiSourceMode", "Source");
         previewMode.Click += (_, _) => ShowSource(false);
@@ -231,7 +237,7 @@ internal sealed partial class A2uiPane : DockPanel
             sourceBody = null;
             Watch(null);
             ReportSelection();
-            sourceMode.IsEnabled = previewMode.IsEnabled = false;
+            sourceMode.IsEnabled = previewMode.IsEnabled = close.IsEnabled = false;
             body.Content = new TextBlock { Text = "The agent has closed its surfaces.", Classes = { "a2ui-status" }, Margin = new Thickness(12) };
             return;
         }
@@ -241,7 +247,7 @@ internal sealed partial class A2uiPane : DockPanel
         view = new A2uiSurfaceView(client.Session, surface.Id, viewHost);
         view.Refreshed += ReportSelection;
         sourceBody = null;
-        sourceMode.IsEnabled = previewMode.IsEnabled = true;
+        sourceMode.IsEnabled = previewMode.IsEnabled = close.IsEnabled = true;
         Show();
     }
 

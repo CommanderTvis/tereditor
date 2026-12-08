@@ -869,3 +869,7 @@ static Tereditor.Plugins.UI.Kit.Markdown.MarkdownTables.Create(System.Collection
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownTables
 static Tereditor.Plugins.UI.Kit.Ui.ModeButton(string! name, string! label) -> Avalonia.Controls.Button!
 static Tereditor.Plugins.UI.Kit.Ui.PaintMode(Avalonia.Controls.Button! button, bool active) -> void
+Tereditor.Plugins.UI.Kit.CompanionChrome
+static Tereditor.Plugins.UI.Kit.CompanionChrome.GetOwnsClose(Avalonia.Controls.Control! control) -> bool
+static Tereditor.Plugins.UI.Kit.CompanionChrome.SetOwnsClose(Avalonia.Controls.Control! control, bool value) -> void
+static readonly Tereditor.Plugins.UI.Kit.CompanionChrome.OwnsCloseProperty -> Avalonia.AttachedProperty<bool>!

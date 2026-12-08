@@ -44,8 +44,10 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
 - `A2uiClients` keeps a client engine session per tab. A publish one step ahead applies its batch (a patch), any other
   restores the snapshot; the renderer's view patches controls by key either way, so focus, caret and scroll stay.
 - The companion `Agent UI` is offered while a tab has surfaces; a tab's first surface opens it. `Items` lists the
-  surface titles (metadata `title`, else the id); a new surface comes to the front. The header's Close deletes the
-  surface on the host, and the agent learns it on its next call.
+  surface titles (metadata `title`, else the id); a new surface comes to the front. The pane's header is one row: the title,
+  Preview and Source, and the only close control, a small ×. It deletes the shown surface on the host, and the agent learns it
+  on its next call; the next surface, if any, comes to the front. It sets `CompanionChrome.OwnsClose`, so the frame draws no ×
+  of its own. The strip above the pane hides and reopens the pane itself.
 - `A2uiPane.ViewHost` sends renderer output to the host off the UI thread. It asks the host to hand an action back
   only for the user's own Button press (`IA2uiViewHost.Send`'s `userAction`, set by the renderer's click handler alone)
   and only when `AgentPrompts.Find` has a target for the tab here. That text goes to `A2uiDelivery`. Any other returned
