@@ -17,7 +17,7 @@ public static class AntigravityManifest
     public static readonly PluginManifest Manifest = new(Id, "Google Antigravity", "code-s-slash-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Agents,
-        Description = "Shows Google Antigravity's rules, skills, hooks, MCP servers, settings and sign-in in the ACP agent pane.",
+        Description = "Antigravity's rules, skills, hooks and login in ACP's pane.",
         Support = PluginSupportLevels.Early,
         // It does nothing until ACP is on and an Antigravity agent is set up.
         EnabledByDefault = true,
