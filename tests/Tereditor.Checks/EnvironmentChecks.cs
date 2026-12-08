@@ -358,6 +358,7 @@ internal static partial class EnvironmentChecks
         File.WriteAllText(Path.Combine(home, ".nvm", "alias", "default"), "lts/iron\n");
         Make(".sdkman/candidates/java/21.0.2-tem/bin", "java");
         Make(".sdkman/candidates/java/21.0.5-tem/bin", "java");
+        Make(".sdkman/candidates/java/21.0.10-tem/bin", "java");
         Make(".sdkman/candidates/java/17.0.9-tem/bin", "java");
         var linked = Make("jdks/temurin-21/bin", "java");
         Directory.CreateDirectory(Path.Combine(home, ".jenv", "versions"));
@@ -440,7 +441,7 @@ internal static partial class EnvironmentChecks
         Require(result["JAVA_HOME"] == Path.Combine(candidates, "21.0.2-tem") && result["PATH"].StartsWith(Path.Combine(candidates, "21.0.2-tem", "bin") + Path.PathSeparator), ".sdkmanrc selects its sdkman candidate.");
         Require(!(await resolve(Project("jvm-missing", (".sdkmanrc", "java=99.0.0-tem\n")))).ContainsKey("JAVA_HOME") && log.Has("warn", "sdk env install"), "An uninstalled candidate selects nothing and says how to install it.");
         Require((await resolve(Project("jvm-jenv", (".java-version", "temurin64-21\n"))))["JAVA_HOME"] == Path.Combine(home, "jdks", "temurin-21"), "A .java-version names a jenv version, resolved through its link to the JDK's home.");
-        Require((await resolve(Project("jvm-prefix", (".java-version", "21\n"))))["JAVA_HOME"] == Path.Combine(candidates, "21.0.5-tem"), "A major version without a jenv entry selects the highest sdkman candidate it prefixes.");
+        Require((await resolve(Project("jvm-prefix", (".java-version", "21\n"))))["JAVA_HOME"] == Path.Combine(candidates, "21.0.10-tem"), "A major version without a jenv entry selects the highest sdkman candidate it prefixes, by version: 21.0.10 over 21.0.5.");
         Require(!(await resolve(Project("jvm-none", (".java-version", "8\n")))).ContainsKey("JAVA_HOME") && log.Has("warn", "neither jenv nor sdkman"), "An unavailable version selects nothing.");
         // Homebrew's sdkman is found with no SDKMAN_DIR, the way an app started from the dock has it.
         var brew = Path.GetFullPath(Path.Combine(directory, "brew"));

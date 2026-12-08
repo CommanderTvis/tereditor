@@ -27,7 +27,7 @@ has: see [Env](../Tereditor.Plugins.Env/SPEC.md), which also holds the shared li
   Linuxbrew), because an app started from the dock has no `SDKMAN_DIR`.
 - Otherwise `.java-version`: its first entry names a jenv version (`$JENV_ROOT/versions/<name>`, default `~/.jenv`),
   whose link is followed to the JDK's home; a name jenv does not have selects the highest sdkman candidate it is a
-  prefix of (`21` selects `21.0.5-tem` over `21.0.2-tem`).
+  prefix of, comparing numbers as numbers (`21` selects `21.0.10-tem` over `21.0.5-tem`).
 - A candidate counts only when its `bin/java` exists. The choice sets `JAVA_HOME`, puts its `bin` first on PATH and
   reports `JDK <directory name>`.
 - A choice that is not installed selects nothing and the log says so, with `sdk env install` for sdkman.

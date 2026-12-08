@@ -70,7 +70,40 @@ public sealed class EnvJvmHost : PluginHostModule
     private static string? Newest(string sdkman, string version) =>
         !Directory.Exists(sdkman) ? null : Directory.EnumerateDirectories(sdkman)
             .Where(directory => Path.GetFileName(directory) is var name && (name == version || name.StartsWith(version + ".", StringComparison.Ordinal) || name.StartsWith(version + "-", StringComparison.Ordinal)))
-            .OrderByDescending(Path.GetFileName, StringComparer.Ordinal).Select(Valid).FirstOrDefault(home => home is not null);
+            .OrderByDescending(Path.GetFileName, CandidateOrder.Instance).Select(Valid).FirstOrDefault(home => home is not null);
+
+    /// <summary>
+    /// sdkman candidate names in version order: <c>21.0.10-tem</c> after <c>21.0.5-tem</c>. Runs of digits compare as numbers and anything else
+    /// ordinally, so ids that are not plain versions (<c>22.3.r19-grl</c>, <c>21.0.2.fx-zulu</c>) still sort; equal versions fall back to the whole name.
+    /// </summary>
+    internal sealed class CandidateOrder : IComparer<string?>
+    {
+        public static readonly CandidateOrder Instance = new();
+
+        public int Compare(string? x, string? y)
+        {
+            if (x is null || y is null) return x is null ? y is null ? 0 : -1 : 1;
+            var (i, j) = (0, 0);
+            while (i < x.Length && j < y.Length)
+            {
+                if (char.IsAsciiDigit(x[i]) && char.IsAsciiDigit(y[j]))
+                {
+                    var (startX, startY) = (i, j);
+                    while (i < x.Length && char.IsAsciiDigit(x[i])) i++;
+                    while (j < y.Length && char.IsAsciiDigit(y[j])) j++;
+                    var a = x.AsSpan(startX, i - startX).TrimStart('0');
+                    var b = y.AsSpan(startY, j - startY).TrimStart('0');
+                    var order = a.Length != b.Length ? a.Length.CompareTo(b.Length) : a.SequenceCompareTo(b);
+                    if (order != 0) return order;
+                    continue;
+                }
+                if (x[i] != y[j]) return x[i].CompareTo(y[j]);
+                i++; j++;
+            }
+            var rest = (x.Length - i).CompareTo(y.Length - j);
+            return rest != 0 ? rest : string.CompareOrdinal(x, y);
+        }
+    }
 
     private static string? Value(string file, string key)
     {
