@@ -11,22 +11,23 @@ parent: module-ui
 ## Responsibility
 
 The client side of host-owned shells: the terminal tab body (`TerminalView`), the backend seam that
-attaches it to a host session (`ITerminalBackend`, `TerminalFactory`), the Ghostty native view
-(`DirectGhosttyTerminal` for local sessions, `GhosttyTerminal` for remote sessions)
-and the remote `--terminal-relay` child mode (`TerminalRelay`). PTY lifetime, output
-recording and replay belong to the host (`Host.Core/PtyTerminalService.cs` behind
-`ITerminalService`); tab placement belongs to the window's workspace view (see
-[Docking/SPEC.md](../Docking/SPEC.md)).
+attaches it to a host session (`ITerminalBackend`, `TerminalFactory`, built by `TerminalBackends`), the
+renderers (`SkiaTerminal` over libghostty-vt; the Metal texture through `DirectGhosttyTerminal` for local
+sessions and `GhosttyTerminal` for remote ones), the remote `--terminal-relay` child mode (`TerminalRelay`)
+and the app's local wiring of the host terminal service (`LoopbackTerminals`). The controls themselves live
+in the independent `Ghostty.Avalonia` project, whose design is its
+[README](../../Ghostty.Avalonia/README.md). PTY lifetime, output recording, replay and file-link resolution
+belong to the host ([Terminals.SPEC.md](../../Tereditor.Host.Core/Terminals.SPEC.md)); tab placement belongs
+to the window's workspace view (see [Docking/SPEC.md](../Docking/SPEC.md)).
 
 ## Plugin accessories and companions
 
 `TerminalView` hosts what plugins contribute to a terminal (W6, W11 in the plugin API). Accessory rows sit below
 the surface; a companion pane opens in an embedded split beside it, never as a tab of its own, and which companion
 is open per terminal is the window's view state (`WindowProfile.Companions`). Available companions are offered as a
-row of buttons above the accessories. `ITerminalBackend.Write` types into the shell as a user would and
-`ReadScreen` returns the screen and scrollback as text: the Ghostty backend uses the bridge's existing
-`sr_terminal_input` and `sr_terminal_read`, and the checks' headless backend writes to its PTY session and reads its
-plain-text view.
+row of buttons above the accessories. `ITerminalBackend.Write` queues text on the backend's input path to the
+host session, as typed keys go, and `ReadScreen` returns the renderer's screen and scrollback as text; the
+checks' headless backend writes to its PTY session and reads its plain-text view.
 
 A gear chip ("Choose chips") is the last chip of the strip: it sits right after the last visible chip, on that chip's line, one
 chip gap after it, and moves with the flow as chips show, hide or wrap. When that line has no room left it wraps to a line of its
@@ -82,8 +83,8 @@ it over. Center file-tab previews still follow the client's tabs-in-Projects set
 
 ## Resume offer
 
-A revived agent tab shows its host `TerminalResumeOffer` in a row above the surface: “Claude session <first 8 of
-the id> was running here.” with Resume (Alt+R) and Start fresh (Alt+F) buttons, which take keyboard focus like any
+A revived agent tab shows its host `TerminalResumeOffer` in a row above the surface (`ResumeOffers.cs`):
+“<Agent> session <first 8 of the id> was running here.” (Claude, Codex, omp or Pi) with Resume (Alt+R) and Start fresh (Alt+F) buttons, which take keyboard focus like any
 button. Either answer goes to the host as `HostStateChange.AnswerResume`, so every window and remote client shows
 and settles the same offer. When the host finds the session open in another tab, window or tereditor instance the
 row names the owner (pid, age, tty: “…is open in pid 4463 (started 2 days ago, ttys003). The tereditor instance that
@@ -223,13 +224,10 @@ once. Re-attaching a view (a tab switch) is not a gesture: the Metal view applie
   the complete replay rather than a clipped initial screen.
 - A host that predates watching returns a watch attach detached: the body is then hidden and the same bar
   reads "This terminal is in use by another client." (or "This terminal is open somewhere else." for the
-  previous holder) with the same button, which is the earlier behavior.
-- Output goes to the holder and to every watcher. A fresh view receives a bounded snapshot of the main
-  screen, preceded by the observed private modes except mouse tracking. If the live shell is on the
-  alternate screen, the host also supplies its retained live output and modes; watchers do not require
-  the foreground program to redraw. A reconnecting client
-  resumes from its last output position. Replay and the switch to live output are atomic, so nothing is
-  shown twice.
+  previous holder) with the same button.
+- Output goes to the holder and to every watcher. What a fresh, watching or reconnecting view receives is the
+  host's replay ([Terminals.SPEC.md](../../Tereditor.Host.Core/Terminals.SPEC.md#replay)); a watcher never needs
+  the foreground program to redraw.
 - Local Metal texture tabs use Ghostty's external I/O backend. The app-owned PTY service attaches
   through direct calls; output enters Ghostty's parser under its renderer lock, while input and resize
   callbacks feed an ordered managed queue. No relay child, socket, HTTP/2, protobuf or RPC is involved,
@@ -313,10 +311,9 @@ A body is created only when its tab is selected in a visible, unfolded group, so
 same tab. By default an exited shell's tab closes like Ghostty's: the host removes it from the catalog, so
 it leaves every client without the busy confirmation, its group shrinks, and a focused terminal hands
 focus to the tab its group selects next (`TerminalTabs.cs`). An abnormal exit (Host Core `Terminals.SPEC.md`,
-Exit) or Settings › Terminal › "When the shell exits" set to keep leaves the tab saying so with its exit code. A shell that exits while detached keeps its
-final output and status for the next attach. Removing a workspace's worktree ends every shell started in
-it: the composition root passes the host's removal signal to the terminal service, in the local app and
-in a remote host alike. Closing a tab whose shell runs a foreground process asks
+Exit) or Settings › Terminal › "When the shell exits" set to keep leaves the tab saying so with its exit code.
+The host decides when shells end without a tab close, such as for a removed worktree
+([Terminals.SPEC.md](../../Tereditor.Host.Core/Terminals.SPEC.md#decisions)). Closing a tab whose shell runs a foreground process asks
 first through the docking removal veto (`TerminalTabs.cs`); an idle or exited tab closes immediately.
 Removing a group moves terminal tabs but preserves their session identity.
 A terminal tab belongs to its workspace for life: layout moves act on the active workspace's view only, and the
@@ -389,12 +386,8 @@ stay dirty until then. Link state shares two cursors and assigns one only on a c
 `Cursor` owns a native platform cursor released only by its finalizer through a dispatcher post.
 `--native-frame-pump` measures this: two terminals stream at a fixed rate for 20 s (in-process
 8 KB per 2 ms each, then two embedded-host PTYs running a fixed-rate producer), one shown and one
-hidden. Recorded 2026-10-22 on an Apple M4 Pro (ProMotion), two runs each, before → after: shown
-view posts 221–230/s → 95–107/s (equal to its composited frames/s); hidden view 113–119/s → 0;
-in-process allocation 1.24 → 0.75 MiB/s; host-path allocation 20.0–20.4 → 13.4–16.9 MiB/s, gen0
-2.8–2.9/s → 1.9–2.4/s, GC pause 71–72 ms → 58–59 ms per 20 s; longest dispatcher stall
-17–30 ms → 10–15 ms. The remaining host-path garbage is output byte arrays copied per PTY read and
-per recorder push in the host, not UI notifications. The compositor
+hidden. On an Apple M4 Pro the shown view posts as often as it is composited (about 100/s) and the
+hidden view posts nothing. The compositor
 wraps a leased source texture for each draw and waits for its GPU read to finish;
 this favors bounded memory and explicit ownership over maximum GPU overlap.
 A texture view that is hidden (its own `IsVisible` false) or detached tells Ghostty it is occluded, which stops
@@ -412,10 +405,9 @@ occluded and Ghostty frees its whole swap chain. The one texture it still holds 
 tab flip shows content at once; after 30 seconds hidden (`DefaultDropDelay`, `gav_texture_drop`) the view lets that go too, so a
 terminal left alone owns no GPU memory. Showing it again draws a fresh frame, and until that completes (a few milliseconds) the
 view paints nothing: only a terminal hidden for 30 seconds or more can show one blank frame, a quick flip never does.
-To verify in the running app (the checks that open windows are not run by agents): restart `mise run native`, open six
-terminals in different workspaces or projects, view one, wait 35 seconds, then run `footprint <pid>` (or `vmmap -summary <pid>`)
-and compare "owned unmapped (graphics)" and IOSurface with the same state before this change (about 35 MB per kept terminal frame).
-`--native-surface-memory` measures the same properties with a fixed set of views (steps c4 to c7). The latest completed target and in-flight readers remain bounded by Ghostty's
+By hand in the running app: open six terminals in different workspaces or projects, view one, wait 35 seconds, then
+`footprint <pid>` (or `vmmap -summary <pid>`) shows "owned unmapped (graphics)" and IOSurface without the about 35 MB each
+kept frame would cost. `--native-surface-memory` measures the same properties with a fixed set of views (steps c4 to c7). The latest completed target and in-flight readers remain bounded by Ghostty's
 three render targets. Resize, remount and disposal must release old targets. The native Ghostty build preserves enlarged scrollback
 page allocations when recycling them, without reducing retained history limits.
 Reusing the latest target must leave a completed frame available to the compositor
@@ -426,12 +418,13 @@ at the bottom must not expose blank terminal frames or disable ordinary scrollin
 
 In Skia mode, libghostty-vt owns terminal state and input encoding; Avalonia draws
 changed rows into retained Skia pixels and owns focus, clipboard, selection and composition input. On macOS,
-Option–Left/Right send ESC b/f for word navigation, matching Ghostty's bindings. The
+Option–Left/Right send ESC b/f for word navigation, matching Ghostty's bindings, and Option composes characters
+unless the host setting `terminal-option-as-alt` (Settings › Terminal, macOS) makes it Alt in both renderers. The
 adapter attaches directly to `ITerminalService`, queues input in order, uses the
 arranged grid size and propagates exit/takeover to `TerminalView`. No relay child
-is needed. Windows x64 and ARM64 also build the VT library and always selects Skia, for
-both local and remote hosts, even with a saved Metal preference. Its local host
-owns ConPTY sessions. Native Metal libraries remain macOS-only.
+is needed. Every platform but macOS (Windows and Linux desktop, Android, the browser fallback) always selects Skia,
+for local and remote hosts alike, even with a saved Metal preference; the Settings renderer choice shows only on
+macOS. Native Metal libraries remain macOS-only.
 
 Terminal file links are made workspace-relative using the host's path syntax,
 without interpreting a remote Windows or POSIX path through the client's filesystem.
@@ -447,8 +440,10 @@ Metal scans dirty viewports at most five times per second. Output changes, detac
 superseded work. Modifier-click and a plain click on an underlined reference revalidate the target
 and open the existing kept continuous Changes tab for that commit. Hover results are bounded to
 16 logical lines for one second and reject superseded requests. Leaving the workspace or closing
-the renderer prevents stale navigation. Restty's canvas runtime has no custom link-provider seam;
-these commit links apply to the browser's Skia fallback, not its Restty renderer.
+the renderer prevents stale navigation. Validated commit underlines on unchanged visible lines survive
+asynchronous viewport refreshes and scrolling, with offsets remapped to those lines; changed lines keep only the
+references still whole on them (see File references); detach clears retained results. Restty's canvas runtime has
+no custom link-provider seam; these commit links apply to the browser's Skia fallback, not its Restty renderer.
 
 The Skia renderer reuses unchanged row pictures and framebuffer pixels, including
 when only the cursor moves. Theme, font, geometry, selection and preedit changes
@@ -520,11 +515,12 @@ hovered target, across soft wraps, and shows the target as the view's tooltip; C
 link: `file:` targets to the document tab through the host's resolver, web and other schemes to the system launcher
 without a confirmation, as Metal does. OSC 8 cells take precedence over text-detected URLs, which keep working beside
 them. The separate restty canvas
-has no exposed point-to-link query and does not yet offer this action. Ordinary clicks and drags retain terminal selection behavior.
+has no exposed point-to-link query and does not yet offer this action. Ordinary clicks and drags retain terminal selection
+behavior; holding a selection drag above or below the grid scrolls the history in both renderers
+([Ghostty.Avalonia README](../../Ghostty.Avalonia/README.md)).
 
-Host checks cover attach idempotency, takeover and displaced-client rejection, watching, replay without the
-alternate screen or mouse modes, resume without duplication, busy detection and close. `--terminals` runs
-them with terminal translations and checks for empty startup and explicit tab-group placement over local and remote hosts. Native acceptance
+`--terminals` runs the host's terminal checks ([Terminals.SPEC.md](../../Tereditor.Host.Core/Terminals.SPEC.md))
+with terminal translations and checks for empty startup and explicit tab-group placement over local and remote hosts. Native acceptance
 additionally requires live shell output with nonuniform pixels in Ghostty's IOSurface, keyboard input,
 resizing and disposal (`scripts/mise run check:terminal`, `--native-terminal`); headless docking checks alone do
 not establish terminal execution. `--ghostty-skia` verifies real rendered colors,
@@ -543,30 +539,22 @@ It verifies zero local HTTP requests, shell retention, input, resize, takeover a
 `--texture-fallback` forces software composition and requires automatic Skia
 fallback while preserving the local/remote shell and its exit status.
 
-## Not built
-
-- `TerminalKeyEncoding.AgentNewline`: the bridge has no key-encoding switch, so `SetKeyEncoding` is a no-op and
-  Shift+Return keeps Ghostty's own encoding.
-
 ## File references
 
 Claude Code, Codex and ordinary shells share the terminal's file-link interaction. Holding Command
 on macOS (Ctrl elsewhere) over an existing file underlines it; modifier-click opens its source in
 tereditor, positioning the caret at the supplied one-based line and column. Ordinary selection stays
-unchanged. Relative paths and bare filenames resolve against the shell's current working directory;
-there is no recursive filename search. Absolute paths, home-relative paths, local `file://` URLs,
-`:line`, `:line:column`, `:start-end` and `: (line, column)` positions are accepted. The start of a
-range is the navigation target. A directory links only where the text names it absolutely (an absolute
-or `~/` path, or a `file://` URL), anywhere on the host; bare folder names stay plain. Clicking one inside
+unchanged. The host finds and resolves the references: accepted forms, positions and the directories
+relative names resolve against are in
+[Terminals.SPEC.md](../../Tereditor.Host.Core/Terminals.SPEC.md#file-references-in-terminal-output). The
+client keeps a directory only where the text names it absolutely (an absolute or `~/` path, or a `file://`
+URL), anywhere on the host; bare and relative folder names stay plain. Clicking one inside
 the workspace shows the Files pane and selects the folder there (its ancestors are listed in the background
 first; the workspace root only shows the pane). Clicking one outside the workspace, which Files cannot
 show, opens the host folder browser at it, and a file picked there opens in a document tab like any other link.
-Bare and relative names also resolve against the absolute directories named earlier in the same
-resolved text (the visible viewport, so the window is what is on screen), as when an agent prints
-`/…/apps/web/src/chat` and then lists `Composer.tsx`: the most recently named of the last four is tried
-first, since the text refers to it, then older ones, then the shell's directory. Only files count in a
-named directory, and a directory named after a word does not resolve it. These context links come from
-the viewport underline pass; the modifier-hover pass submits one line and so sees only the shell's directory.
+The viewport underline pass submits the visible viewport, so a bare name can resolve against a directory an
+agent printed above it (`/…/apps/web/src/chat`, then `Composer.tsx`); the modifier-hover pass submits one line
+and so sees only the shell's directory.
 Existing files, including bare names such as `DEVELOPMENT.md` and `./DEVELOPMENT.md`, are also
 underlined throughout the visible viewport without a modifier, through the same visible-text
 resolution, debounce and cache as commit ids; files take precedence over commits. Words that do not
@@ -575,11 +563,10 @@ A plain click (without dragging) on an underlined file opens it the same way as 
 tereditor document tab at its line and column; files outside the workspace open as other external
 files do. Selection and mouse reporting still receive the press.
 
-A terminal link never opens a file in Finder or another application. Ghostty's own links (Command-click
-on an OSC 8 hyperlink: `file://` URLs that `ls --hyperlink` and hyperlink-aware tools print) used to reach
-NSWorkspace and opened Finder or the file's default application; the Metal bridge now hands every such
-URL to the view, which opens `file:` URLs through the terminal host's resolver and the document tab and
-sends only web and other schemes to the system launcher. No explicit "Reveal in Finder" action exists.
+A terminal link never opens a file in Finder or another application. The Metal bridge hands Ghostty's own
+links (Command-click on an OSC 8 hyperlink, such as the `file://` URLs hyperlink-aware tools print) to the
+view instead of NSWorkspace; the view opens `file:` URLs through the terminal host's resolver and the document
+tab and sends only web and other schemes to the system launcher. No explicit "Reveal in Finder" action exists.
 
 Underlines are part of the rendered frame on every renderer, so they stay on their text while output
 streams, the view scrolls or resizes. Skia marks cells of the snapshot it paints, and does not present a
@@ -598,19 +585,11 @@ remote) passes what it read and the linked cells to Ghostty's renderer, which ke
 same rules while building each frame and draws the underlines with the cell's style in that frame, so an edited line
 does not wait for the next viewport pass (a 200 ms timer). It takes a resolution only for lines that still show the
 text it resolved. Two differences from Skia: the renderer compares a cell's base codepoint, not its combining marks,
-and it knows a line whose start scrolled away by its whole text. The earlier Avalonia overlay was positioned on a
-200 ms timer from whatever cell state was current then, so it lagged and jumped against the Metal texture.
+and it knows a line whose start scrolled away by its whole text. An overlay drawn by Avalonia on a timer would lag
+and jump against the Metal texture, which is why the renderer draws them.
 
-The terminal host runs a bounded character scanner and checks filesystem existence off the dispatcher.
-Relative names resolve against the terminal process's directory (the shell's, unaffected by a
-foreground agent such as Claude Code), falling back to the launch directory on POSIX when the probe
-fails; Windows, where the directory is never known, links absolute paths only. Absolute paths outside
-the workspace and `~/` paths link whenever the host can read them, files and directories alike; relative
-directories and nonexistent names stay plain. Remote sessions resolve on their host, including
-home expansion; the client never probes its own filesystem for them. The scanner follows the general
-approach of [IntelliJ's terminal filters at bf3ace2df](https://github.com/JetBrains/intellij-community/tree/bf3ace2df/plugins/terminal/backend/src/com/intellij/terminal/backend/hyperlinks/filter),
-without a regex path matcher. Spaces in absolute paths retain the longest existing candidate; prose
-punctuation is excluded from the highlighted span.
+Absolute paths outside the workspace and `~/` paths link whenever the host can read them. Remote sessions
+resolve on their host, including home expansion; the client never probes its own filesystem for them.
 
 Only the hovered logical line is submitted after a short debounce. Both renderers map Unicode text
 and soft wraps back to cells. Hover results are cached for at most one second in a bounded cache;
@@ -632,11 +611,11 @@ no call to the system launcher seam. It then Command-clicks an OSC 8 `file://hos
 Metal view (no mouse tracking) and requires the document callback, not the launcher, while a web
 hyperlink still reaches the launcher; and it streams red link lines and wheel-scrolls Metal and Skia
 views, capturing the check window repeatedly: every underline run in each captured frame must be the
-link's own color (drawn by the renderer) with link text directly above it in that frame. Before the
-fix the Metal frames carried the foreground-colored overlay. Every `ITerminalService` wrapper must forward `FindFileLinksAsync`: the interface's
-empty default once silently disabled all links in the app while direct-host checks passed. `--loopback-terminals`
+link's own color (drawn by the renderer) with link text directly above it in that frame. Every
+`ITerminalService` wrapper must forward `FindFileLinksAsync`: the interface's empty default would silently
+disable all links in the app while direct-host checks pass. `--loopback-terminals`
 requires `LoopbackTerminals` and `LocalTerminalAdapter` to implement every `ITerminalService` member themselves
-(the throwing `SaveClipboardImageAsync` default once refused every local clipboard image) and pastes a PNG
+(the throwing `SaveClipboardImageAsync` default would refuse every local clipboard image) and pastes a PNG
 through the app's local wiring. `--native-file-links` verifies Metal Unicode and wrapped-line detection, modifier-click coordinates,
 stale-link clearing and retained web-link hover.
 
@@ -660,8 +639,8 @@ own terminal state keeps, so local and remote terminals behave alike.
   non-blank row before the next prompt; prompt and input rows select nothing. Metal answers through
   `gav_ghostty_command_output` (Native/prompt-surface.zig, prompts.zig; the native Ghostty did not apply the gesture to events
   the view forwards, so the view selects on Avalonia's third click itself); Skia uses libghostty-vt's
-  `ghostty_terminal_select_output` and the gesture's output behavior. Skia's repeat clicks now carry Ghostty's 500 ms
-  interval and one-cell distance; without them double and triple clicks never counted.
+  `ghostty_terminal_select_output` and the gesture's output behavior. Skia counts repeat clicks with Ghostty's 500 ms
+  interval and one-cell distance.
 - Click to move (Ghostty's `cursor-click-to-move`, default true; a plain click since Ghostty's current docs, Option+click in
   older Ghostty): a plain click without dragging or selecting, on the input line while the shell waits for input (OSC 133 B
   written, C not yet), sends the left or right arrows (cursor-keys mode respected) that move the shell's cursor there; a
@@ -669,8 +648,8 @@ own terminal state keeps, so local and remote terminals behave alike.
   command runs. Skia follows Ghostty's `Screen.promptClickLine` over libghostty-vt's input cells (`gav_vt_prompt_click`);
   Metal's Ghostty marks rows, not input cells, so `gav_ghostty_prompt_click` counts the cells of the cursor's soft-wrapped line
   and cannot tell prompt text on that row from input (a click on the prompt moves to the input's start, where the shell
-  stops). Both views expose `ClickToMoveCursor`. A Skia release now ends the selection gesture before releasing the
-  pointer capture, which had reset it first.
+  stops). Both views expose `ClickToMoveCursor`. A Skia release ends the selection gesture before releasing the
+  pointer capture, since releasing the capture resets it.
 
 - Failed commands: a command whose OSC 133 D carries a non-zero exit code gets a small badge (the theme's ANSI red,
   3 px) in the left gutter beside its command line, which follows it as it scrolls; successful and unreported exits get
@@ -730,15 +709,6 @@ with exactly three choices, each inserting through the same callback without sub
 until the shown workspace has an attach-ready (running, held) agent terminal: the most recently focused one, or the only
 one; with several and none focused they wait. On Android a pasted clipboard image is saved through the
 host terminal service, as in the browser client, so the pasted path exists where the agent runs.
-
-## Native memory
-
-The earlier multi-gigabyte scrollback growth was traced to enlarged Ghostty pages recycled with a
-smaller allocation layout. Preserving allocation size/capacity fixed that native leak; export-buffer
-pooling alone did not. Removing copy/snapshot textures then reduced steady graphics storage. Neither
-change implies that all graphics-driver caches return to the cold baseline on disposal.
-
-Validated commit underlines on unchanged visible lines survive asynchronous viewport refreshes and scrolling, with offsets remapped to those lines. Changed lines keep only the references still whole on them (see the underline rules above); detach clears retained results.
 
 ## Titles and pointer shapes
 

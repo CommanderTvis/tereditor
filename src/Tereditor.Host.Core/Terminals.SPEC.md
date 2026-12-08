@@ -33,9 +33,13 @@ their MCP identities. The host waits for shell shutdown before completing the pr
 
 ## Decisions
 
-- POSIX shell selection: an existing `SHELL` wins, else `/bin/zsh` on macOS, else `/bin/sh`. It starts as a
+- POSIX shell selection: an existing `SHELL` file wins, else `/bin/zsh` on macOS, else `/bin/sh`. It starts as a
   login shell (`-l`) in the workspace root, matching Terminal.app; the PTY supplies interactivity. The
-  environment is the host's minus `TEREDITOR_TOKEN` and any `TEREDITOR_*_STATUS_URL`/`THINKRAIL_*_STATUS_URL` or `TEREDITOR_*_IDE_URL`/`THINKRAIL_*_IDE_URL` (an outer tereditor's per-terminal identity, which would make an inner agent report to the outer tab; plugins add their own after), with 256-color/truecolor `TERM` and a UTF-8 locale
+  environment is the host's minus `TEREDITOR_TOKEN`, any `TEREDITOR_*_STATUS_URL`/`THINKRAIL_*_STATUS_URL` or
+  `TEREDITOR_*_IDE_URL`/`THINKRAIL_*_IDE_URL` (an outer tereditor's per-terminal identity, which would make an inner
+  agent report to the outer tab; plugins add their own after), the Claude Code session markers of an app started
+  from inside Claude Code (`CLAUDECODE`, `CLAUDE_CODE_SESSION_ID` and the like, which would make a new Claude take
+  itself for a child and stop saving transcripts) and allocator diagnostics, with 256-color/truecolor `TERM` and a UTF-8 locale
   when none is set. `USER` and `LOGNAME` are stamped from the uid: the PTY registers no utmpx record, so a
   login shell without `LOGNAME` would ask `getlogin()`, which reads whatever stale record the reused device
   carries and can name another user.
@@ -168,10 +172,8 @@ takeover and catalog persistence are shared with the POSIX backend.
 Windows has no POSIX foreground process group: any live child of the shell means
 busy, including background jobs. Process ancestry for plugin workspace resolution
 comes from a Toolhelp snapshot. Current-directory discovery is unavailable, so
-terminal file links resolve absolute paths only; the initial workspace is not
-misreported as the shell's directory after a `cd`. On POSIX hosts a failed
-directory probe falls back to the session's launch directory, where agent
-terminals start.
+without an OSC 7 report terminal file links resolve absolute paths only; the
+initial workspace is not misreported as the shell's directory after a `cd`.
 
 ConPTY lifetime follows Microsoft's
 [pseudoconsole guidance](https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session),
@@ -217,6 +219,10 @@ including draining output while closing the pseudoconsole.
   `TEREDITOR_TOKEN`), `RevivePrefill` may hand the creating attachment a `TerminalPrefill` (or a program, below), and `Lifecycle`
   hears `TerminalSpawned` with the shell's pid and later `TerminalExited`. Closing a session calls
   `SessionClosed` with its id and, when known, its tab.
+- `StartProgramAsync` starts a tab's shell running a program with no client attached (the host attaches as its own
+  yielding client at 120x32 and lets go at once); a tab whose shell runs is left alone and the tab need not be in the
+  catalog. Claude Code's agent-team teammates start this way. `CloseTerminalAsync` ends a tab's shell as `CloseAsync`
+  does. Both throw `NotSupportedException` on a host without them.
 - `Write` types into a tab's shell host-side, ignoring attachment; `List` is the process table of known tabs
   (pid null once exited) and `WorkspaceForProcess` walks a pid's ancestors (`/proc` on Linux, one `ps` on
   macOS) to a live shell's workspace.
@@ -270,17 +276,17 @@ Sampling uses system calls and the process filesystem; no process is launched pe
 
 Limits, the Processes plugin's settings (Settings › Processes), on by default and shared by every client of the host:
 
-- A per-terminal limit for the whole tree: automatic is a third of physical memory, never under 4 GiB and never over 32 GiB, or a fixed size. A quarter (6 GB on a 24 GB machine) stopped ordinary compiles: ILC and csc legitimately use 4 to 8 GB, and 8 GB on 24 GB still leaves the system room.
+- A per-terminal limit for the whole tree: automatic is a third of physical memory, never under 4 GiB and never over 32 GiB, or a fixed size. ILC and csc legitimately use 4 to 8 GB, and 8 GB on 24 GB still leaves the system room.
 - A total limit across all terminals of the host: automatic is 60% of physical memory, or a fixed size.
 - Settings and the status tool name an automatic limit in this host's numbers, worded by the code that enforces it (`TerminalMemoryLimits.Describe*`):
   "8 GB (a third of 24 GB)", "14 GB (60% of 24 GB)", and with a bound "4 GB, the minimum (a third of 8 GB is only 2.7 GB)" or "32 GB, the maximum (a third
   of 128 GB would be 43 GB)". The machine's memory keeps one decimal ("15.5 GB"). Physical memory is `PtyTerminalService.PhysicalBytes`, the guard's own
   source, so a remote or browser client shows the host's numbers; a host that does not know its memory (a browser tab) gives no wording, never a guess.
-- System memory pressure makes the guard act on the single biggest terminal, only when the platform reports it as critical (macOS pressure level 4, not the level-2 warning that ordinary load reaches; under 5% of memory available on Linux; the runtime's high-load threshold elsewhere) for 5 samples in a row (about 15 s). The event names the measurement ("the system is nearly out of memory (macOS memory pressure level 4 (critical), 5 samples in a row, this terminal uses 5 GB)"). The old rule acted on level 2 at one sample, which fired at ordinary load. It acts on but only when that terminal uses at least half its own limit, so an
+- System memory pressure makes the guard act on the single biggest terminal, only when the platform reports it as critical (macOS pressure level 4, not the level-2 warning that ordinary load reaches; under 5% of memory available on Linux; the runtime's high-load threshold elsewhere) for 5 samples in a row (about 15 s). The event names the measurement ("the system is nearly out of memory (macOS memory pressure level 4 (critical), 5 samples in a row, this terminal uses 5 GB)"). It acts only when that terminal uses at least half its own limit, so an
   unrelated memory hog does not cost the user a small editor session. Its victim is chosen as under "Which process": the largest process that is neither protected, an agent nor a spared build tool.
 - Build tools are protected by default: dotnet, csc, VBCSCompiler, MSBuild, cl, link, ld, clang, clang++, rustc, cargo, go, javac, kotlinc, gradle, and java with a gradle ancestor (by executable name, `.exe` ignored; node and bun are not listed, since a process name does not tell a build from a server). The per-terminal limit and system pressure only warn about them (the "Protected" event, once per episode) unless the tool runs away: its terminal is over twice the limit, or has been over the limit for 15 minutes. Settings › Processes lists them. The user's `protect` names add to them and are never ended.
 - A grace period (10 s, `graceSeconds`, no control in Settings) between asking a process to stop and killing it, and a list of protected program names.
-- Stored as `memoryGuard`, `perTerminalMb`, `totalMb`, `graceSeconds` and `protect` in the plugin's settings. A value out of range reads as its default. The host setting `terminal-memory` (wire member 34) of protocol 22 and below moved there at protocol 24: its values are copied once when the state file loads, a value the plugin already holds wins, and the old key leaves the file.
+- Stored as `memoryGuard`, `perTerminalMb`, `totalMb`, `graceSeconds` and `protect` in the plugin's settings. A value out of range reads as its default. A state file that still holds the retired host setting `terminal-memory` (wire member 34) has its values copied once into the plugin's settings when it loads; a value the plugin already holds wins, and the old key leaves the file.
 
 Escalation, never silent. Each terminal is in one of four states.
 
@@ -406,8 +412,9 @@ What the guard cannot do, honestly.
   heard of records the client's tabs, keeping an empty list when it brings none; a known
   workspace only gains tabs it lacks and never that key again, so closing the initial terminal is final
   for every client. A workspace whose terminals were all closed stays known and empty. This replaces
-  upstream's pending marker on the workspace record, which tereditor's path-keyed workspaces do not have,
-  and lets a client that predates the catalog bring its existing tabs.
+  upstream's pending marker: the workspace record's `InitialTerminalPending` exists but the catalog does not
+  consume it ([Workspaces.SPEC.md](Workspaces.SPEC.md)). It also lets a client that predates the catalog bring
+  its existing tabs.
 - Every change returns the complete snapshot it produced, and `WatchAsync` yields the current one and then
   each later one, keeping only the latest for a slow watcher.
 - `CloseTabForUndoAsync` (the remote request's `Undoable` flag) is a user's close of a live tab: the tab
@@ -492,9 +499,9 @@ signals. `MemoryTerminalCatalog` has no shells and reports `NotSupportedExceptio
 - An attachment whose reader stops reading keeps at most the resume window (1 MiB) queued. Beyond that the
   holder pauses the PTY read pump until space is available, preserving every byte. Detach, takeover and
   explicit close release a stalled pump; it never waits while holding the terminal output lock.
-- A remote terminal connection is pinged while a terminal call is open (every 15 s, 10 s to answer). A
-  connection that stays open but carries nothing — a slept machine, a dropped route — fails within that
-  time and the session reconnects and resumes from its position; the attachment it left behind is displaced
+- An RPC connection sends a heartbeat every 15 s (`RpcPeer`; the remote terminal adapter can set the interval)
+  and fails when nothing answered for three intervals. A connection that stays open but carries nothing (a
+  slept machine, a dropped route) fails within that time and the session reconnects and resumes from its position; the attachment it left behind is displaced
   by the resume and was bounded meanwhile.
 - `TerminalBackpressureChecks.cs` floods a session nobody reads, locally and remotely, and stalls a proxied
   connection without closing it.
@@ -521,16 +528,17 @@ signals. `MemoryTerminalCatalog` has no shells and reports `NotSupportedExceptio
 
 - With a recordings directory, `DisposeAsync` saves the snapshot of every session, exited ones included,
   and every recording still pending, before ending the shells. Writes are atomic (temporary file, then
-  rename) and best effort; a recording over 1 MiB (the largest replay size) plus the mode preamble, or with an unreadable name, is
-  ignored, and at most 256 recordings load, newest first, the rest being deleted.
+  rename) and best effort. At start only the names are listed: an empty recording, one over 1 MiB (the largest
+  replay size) plus the mode preamble, one with an unreadable name and all but the newest 256 are deleted.
+  A recording's bytes are read when its session attaches, outside the service lock, so screens nobody reopens
+  cost no memory.
 - An attach that is canceled or fails while the revival is prepared lets go of what it took: the shell keeps running
   with no holder, so its output drains into the recording and the next attach, yielding or not, holds it.
-- Loaded recordings wait in a pending table. The first attach of a session id starts a new shell and only
-  then consumes its entry: `TerminalRecorder.Restore` re-parses the bytes like live output, so modes are
+- Listed recordings wait in a pending set. The first attach of a session id reads its file, starts a new shell and only
+  then consumes the entry: `TerminalRecorder.Restore` re-parses the bytes like live output, so modes are
   tracked again rather than copied and the alternate screen and mouse modes stay absent. The attach reports
-  `Created` and replays the old picture; no redraw nudge runs. A failed spawn keeps the pending recording.
-- Replay strips historical cursor, color and capability queries so their replies cannot enter the new
-  shell. Live reconnect output retains its query bytes.
+  `Created` and replays the old picture (queries filtered as under Replay); no redraw nudge runs. A failed spawn
+  keeps the pending recording.
 - Revival is keyed to the catalog. Membership is on disk after every change, so an unclean exit gives back
   the right tabs with blank screens. On start, once a catalog file exists, a recording that no cataloged
   tab names is deleted rather than left for the cap to evict; a directory that never had a catalog keeps
@@ -575,9 +583,8 @@ signals. `MemoryTerminalCatalog` has no shells and reports `NotSupportedExceptio
 
 - An accepted-input activity signal carrying the owning workspace to the host lifecycle. Input that
   actually reaches the PTY counts; displaced, exited or otherwise ignored writes must not reactivate
-  a workspace (see [Workspaces.SPEC.md](Workspaces.SPEC.md#not-built)).
-- Windows shells (PowerShell / cmd selection, its Settings picker and the per-shell start guidance). The
-  host is POSIX only and a Windows PTY cannot be verified on the machines this port is built on.
+  a workspace ([Workspaces.SPEC.md](Workspaces.SPEC.md) owns the lifecycle).
+- A Settings shell picker. The shell is chosen automatically (see Decisions and Windows processes).
 - A streaming variant of the bounded child runner that relays output while the child runs, closing the
   stream only after a zero exit and failing it after a nonzero exit, expiry or failed launch, so a
   truncated relay is never mistaken for a complete one, and canceling it kills the child. Nothing here
@@ -585,16 +592,28 @@ signals. `MemoryTerminalCatalog` has no shells and reports `NotSupportedExceptio
 
 ## File references in terminal output
 
-A session's file-link operation scans one bounded logical line on a worker, checking the host's
-filesystem. Relative paths use the live shell process's working directory (Darwin process info or
-Linux `/proc`); inability to read it disables relative candidates. Home paths use the host's home.
-The result carries UTF-16 spans, absolute paths, one-based line/column and file kind through both
-adapters. Unknown sessions yield no links. Parsing never invokes the shell or recursively searches.
+`FindFileLinksAsync` scans a bounded text (at most 16,384 characters: a hovered line or the visible viewport)
+on a worker with a character scanner (`TerminalFileLinks`, after the approach of
+[IntelliJ's terminal filters at bf3ace2df](https://github.com/JetBrains/intellij-community/tree/bf3ace2df/plugins/terminal/backend/src/com/intellij/terminal/backend/hyperlinks/filter),
+without a regex path matcher) and checks each candidate on the host's filesystem. Parsing never invokes the
+shell or searches recursively.
+
+- Accepted forms: absolute paths, `~/` paths (the host's home), local `file://` URLs, relative paths and bare
+  names, each optionally followed by `:line`, `:line:column`, `:start-end` (the start is the target) or
+  `: (line, column)`. HTTP(S) URLs are skipped. Spaces in absolute paths keep the longest existing candidate;
+  prose punctuation is left out of the span.
+- Relative names resolve first against the absolute directories named earlier in the same text (the last
+  four, most recent first, files only), then against the directory the shell last reported (OSC 7, see
+  Decisions), then the shell process's own (Darwin process info or Linux `/proc`, so a foreground agent does
+  not change it), then on POSIX the launch directory. Windows without a report links absolute paths only.
+- The result carries UTF-16 spans, absolute paths, one-based line/column and whether the target is a
+  directory, through both adapters; which directories to show is the client's choice. Unknown sessions
+  yield no links.
 Exact files found for a session are admitted for document reading and saving in its workspace,
 including files outside it; unrelated paths retain the ordinary containment checks.
 Those external-file admissions expire when the terminal session closes or the host stops.
 
-The terminal service accepts bounded PNG clipboard uploads for an existing session and writes a unique
+The terminal service accepts PNG clipboard uploads (up to 16 MiB) for an existing session and writes a unique
 file under the host profile clipboard directory with private permissions. The response is a host path;
 browser-local files are never offered to host shells.
 
