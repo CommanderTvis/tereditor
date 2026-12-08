@@ -874,3 +874,7 @@ Tereditor.Plugins.UI.Kit.CompanionChrome
 static Tereditor.Plugins.UI.Kit.CompanionChrome.GetOwnsClose(Avalonia.Controls.Control! control) -> bool
 static Tereditor.Plugins.UI.Kit.CompanionChrome.SetOwnsClose(Avalonia.Controls.Control! control, bool value) -> void
 static readonly Tereditor.Plugins.UI.Kit.CompanionChrome.OwnsCloseProperty -> Avalonia.AttachedProperty<bool>!
+Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock
+Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock.MermaidBlock(string! source, System.Func<string!, Avalonia.Controls.Control!>! sourceView) -> void
+Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock.Source.get -> string!
+Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock.Rendered -> System.Action?

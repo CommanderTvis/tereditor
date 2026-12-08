@@ -11,6 +11,7 @@ using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.Plugins.UI.Kit.Markdown;
+using Tereditor.Plugins.UI.Kit.Visualization;
 
 namespace Tereditor.A2ui.Avalonia;
 
@@ -385,6 +386,7 @@ public sealed partial class A2uiSurfaceView
             var control = part switch
             {
                 A2uiText.Table grid => TextTable(grid, out tablePlain),
+                A2uiText.Code { Language: "mermaid" } diagram => TextDiagram(diagram, out tablePlain),
                 A2uiText.Code code => TextCode(code, out tablePlain),
                 _ => TextProse((A2uiText.Prose)part, out tablePlain)
             };
@@ -427,6 +429,16 @@ public sealed partial class A2uiSurfaceView
     /// A fenced code block: the Markdown preview's code text (code font, its lines kept, no wrapping) in a framed box that scrolls
     /// sideways, so a narrow pane never reflows it. The text is selectable.
     /// </summary>
+    /// <summary>
+    /// A ```mermaid block: the diagram drawn locally (<see cref="MermaidBlock"/>: theme colors, zoom, pan, full screen, a narrow pane
+    /// fits it to its width), or, when it does not render, why and its source as code. Its plain text is the source.
+    /// </summary>
+    private static Control TextDiagram(A2uiText.Code code, out string plain)
+    {
+        plain = code.Text;
+        return new MermaidBlock(code.Text, text => TextCode(code with { Text = text }, out _)) { Margin = new Thickness(0, 4) };
+    }
+
     private static Control TextCode(A2uiText.Code code, out string plain)
     {
         plain = code.Text;

@@ -43,6 +43,7 @@ internal static class A2uiRenderChecks
         TabHeaders();
         TextTables();
         TextCode();
+        TextMermaid();
         Hostile();
         Theme();
         Gallery();
@@ -445,6 +446,50 @@ internal static class A2uiRenderChecks
                 Require(selection.Text.Contains("Teleport Proxy", StringComparison.Ordinal) && selection.Transcript.Contains("Kubernetes Cluster", StringComparison.Ordinal), $"{theme}: code is selectable and part of what the agent reads.");
                 window.Close();
             }
+        }
+        finally { Ui.Apply(original); }
+    }
+
+    // A ```mermaid block in Text draws as a diagram through the app's own renderer (no network), fitted to a narrow pane, with zoom and
+    // full screen; it renders again in the other theme's colors when the theme changes while it shows. A broken diagram says why and
+    // shows its source as code.
+    private static void TextMermaid()
+    {
+        if (Tereditor.Plugins.UI.Kit.Visualization.MermanNative.Version is null) throw new InvalidOperationException("mermaid: the Merman library must load for this check.");
+        const string Text = "Topology:\n\n```mermaid\ngraph TD\n  Mac --> Proxy\n  Proxy --> Cluster\n  Proxy --> Portal\n```\n\nBroken:\n\n```mermaid\nnot a diagram at all\n```";
+        var original = Ui.Theme;
+        try
+        {
+            Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve("light"));
+            var session = new A2uiSession();
+            session.Process([Create("tm"), Components("tm",
+                Node("""{"id":"root","component":"Column","children":["body"]}"""),
+                new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = Text })]);
+            var (window, view) = Show(session, "tm", new FakeHost(), 240, 700);
+            var blocks = view.GetVisualDescendants().OfType<Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock>().ToArray();
+            Require(blocks.Length == 2, $"mermaid: both fences become diagram blocks, got {blocks.Length}.");
+            var renders = 0;
+            blocks[0].Rendered += () => renders++;
+            void Settle(Func<bool> done, string what)
+            {
+                var deadline = DateTime.UtcNow.AddSeconds(20);
+                while (!done() && DateTime.UtcNow < deadline) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
+                Require(done(), "mermaid: " + what);
+            }
+            Control? Named(Control root, string name) => root.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name);
+            Settle(() => Named(blocks[0], "MermaidInline") is not null && Named(blocks[1], "MermaidError") is not null, "the diagram renders and the broken one fails.");
+            Settle(() => Named(blocks[0], "MermaidInline")!.Bounds.Width > 0, "the diagram is laid out.");
+            Require(Named(blocks[0], "MermaidInline")!.Bounds.Width <= 240 && Named(blocks[0], "MermaidFullscreen") is not null && Named(blocks[0], "MermaidZoomIn") is not null,
+                "mermaid: the diagram fits the narrow pane and offers zoom and full screen.");
+            var broken = Named(blocks[1], "MermaidError")!;
+            Require(broken.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("Diagram failed to render", StringComparison.Ordinal) == true)
+                && Named(broken, "A2uiCode")?.GetVisualDescendants().OfType<SelectableTextBlock>().Single().Inlines?.Text?.Contains("not a diagram at all", StringComparison.Ordinal) == true,
+                "mermaid: a broken diagram says why and shows its source as code.");
+            Require(!view.GetVisualDescendants().OfType<SelectableTextBlock>().Any(text => (text.Inlines?.Text ?? text.Text ?? "").Contains("```", StringComparison.Ordinal)), "mermaid: no fence shows as text.");
+            var before = renders;
+            Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve("dark"));
+            Settle(() => renders > before && Named(blocks[0], "MermaidInline") is not null, "a theme change renders the diagram again in the new colors.");
+            window.Close();
         }
         finally { Ui.Apply(original); }
     }

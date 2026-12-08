@@ -75,6 +75,11 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   same length, an unclosed fence runs to the end, a fence inside a line is inline code) are also our extension. They draw as the
   Markdown preview's code text (`MarkdownPreview.Code`: code font, lines and indents kept, no wrapping) in a framed box that
   scrolls sideways in a narrow pane. The code is selectable and part of the selection transcript. `--a2ui-render` checks it.
+- A ```mermaid block in Text draws as a diagram, also our extension, in the pane and in chats: `MermaidBlock` (UI kit) renders it
+  with the app's Merman renderer off the UI thread (no download, no network; the browser build uses its own platform renderer) in
+  the theme's colors, renders again when the theme changes while it shows, and shows it as the Markdown preview does: natural
+  width up to the pane's, at most 480 px tall, Ctrl or Cmd with the wheel to zoom, drag to pan, and full screen. A diagram that
+  does not render says why and shows its source as a code block. `--a2ui-render` checks both, light and dark.
 - The pane header has Preview and Source buttons, the Markdown view's (`Ui.ModeButton`). Source shows the surface's component
   list and data model as indented JSON (`A2uiSession.SourceText`) in the read-only, highlighted editor frame: selectable and
   copyable. It follows later updates while it shows; Preview brings back the same drawn view. Chats do not have the toggle.
