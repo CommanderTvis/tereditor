@@ -234,8 +234,8 @@ The keys:
   opaque to the host and stored distinct in ordinal order; an id longer than 128 characters or holding a control
   character rejects the change, and such a loaded value reads as empty. See
   [Terminals.SPEC.md](Terminals.SPEC.md).
-- Layout. `vertical-tabs` and `tabs-in-projects` set the center tab-strip mode for all clients
-  ([Host.Abstractions SPEC](../Tereditor.Host.Abstractions/SPEC.md)). `group-workspaces-under-creator` (default off)
+- Layout. `vertical-tabs` and `tabs-in-projects` are legacy tab-mode fields kept for compatibility; clients store
+  them but they select no layout (tabs always live in Projects, see [UI State SPEC](../Tereditor.UI/State/SPEC.md)). `group-workspaces-under-creator` (default off)
   lists a workspace under the terminal or chat that created it in every client's Projects.
 - Language services. `lsp-enabled` (default on; turning it off suspends the servers), `java-kotlin-provider`
   (`standard` or a server that replaces others), `language-server:<id>`, `language-tool:<program>`,

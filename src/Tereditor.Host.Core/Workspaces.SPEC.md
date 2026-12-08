@@ -283,7 +283,7 @@ forgetting removes its row while leaving the checkout in place. The Default work
 ## Not built
 
 - Renaming an already named managed workspace branch; later label renames stay independent of Git.
-- A host terminal catalog that consumes `InitialTerminalPending`: the first terminal is still reserved in
-  each window's layout, and the marker is only kept and cleared by the host.
+- A use for `InitialTerminalPending`: the host sets and clears the marker, but nothing reads it; the terminal
+  catalog opens a workspace's first terminal itself ([Terminals.SPEC.md](Terminals.SPEC.md)).
 - Seeding the scratch directory of a user-owned workspace when a session starts there.
 - Prefetching a picked non-default base from the creation dialog, off the create's critical path.

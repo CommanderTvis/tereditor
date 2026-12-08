@@ -459,8 +459,8 @@ process registry counters, exact lease/instance IDs and the macOS native FSEvent
 ## Workspace environment pipeline (H22, H23)
 
 The host owns the mechanism, because terminals need the environment before any plugin UI loads; the `Env` plugin
-owns the policy ([Env](../Tereditor.Plugins.Env/SPEC.md)): the order of steps, how their variables merge, what a
-failing or timed-out step means, and the chips. Without an active `Env` there is no policy, no step runs and every
+owns the policy ([Env](../Tereditor.Plugins.Env/SPEC.md)): the order of steps and the chips.
+Without an active `Env` there is no policy, no step runs and every
 shell gets the plain environment (the host's own, minus `TEREDITOR_TOKEN`).
 
 Step providers register with `WorkspaceEnvironmentStep(id, step)` (H23); `Env` registers the policy with
@@ -524,12 +524,6 @@ Gitea or anything else is another plugin, with no host change.
 
 W28 is the UI side: a provider's UI half contributes its Review panel section (the header's status area carries no pull request), an optional part of the Forge pane (`Forge`: the remotes it serves and the pane content, [Forge](../Tereditor.Plugins.Forge/SPEC.md)) and an optional `OpenLink` that opens one of its links in its own tab (`IPluginUIContext.OpenRepoHostLinkAsync` routes to the active provider and answers false when none takes the link, so the caller opens the browser)
 (Plugin API W28, W23, W4).
-
-## Language server refactoring hook (planned)
-
-A `LanguageServerSpec` may declare `Refactorings` (`KindAliases`, `Commands`, `Unsupported`) so the host maps a
-server's code actions and custom commands onto normalized refactoring ids and names alternatives in errors. It is
-optional and read-only metadata; see [Language/Refactoring.SPEC.md](Language/Refactoring.SPEC.md).
 
 ## Not built
 
