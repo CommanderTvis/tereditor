@@ -523,8 +523,9 @@ target a catalog server in the selected workspace; polling never restarts a stop
 
 The inventory includes every supported server, with detected languages first. A blank detection path
 means no matching file was found. Lifecycle requests can select a catalog server id without a source
-file; no dummy file is created. Workspace diagnostics query only initialized sessions and never start
-or provision a server. With no running servers they report unavailable coverage, not a clean workspace.
+file; no dummy file is created. Workspace diagnostics (`scope` `workspace`) start servers on demand like
+file scans; only the post-edit check (`DiagnoseRunningAsync`) reads running servers alone and starts none.
+A file no server could check is reported unavailable, never clean.
 
 The agent instructions (Plugin API H20) read the same bounded discovery walk as a census
 (`ProjectLanguages.cs`): files per server, a chosen replacement standing in for the servers it replaces,

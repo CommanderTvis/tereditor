@@ -118,9 +118,9 @@ interchangeable adapter choices. Wire DTOs live in `Tereditor.Host.Protocol`, im
 Settings are host state, changed with `HostStateChange.Setting(key, value)`; clients never write the state file.
 
 - `HostSettings.VerticalCenterTabs` and `VerticalTabsInProjects` (keys `vertical-tabs` and `tabs-in-projects`)
-  share the tab-strip mode between clients. They are nullable so an older host leaves local preferences intact;
-  pane arrangement and strip width are client-local. Local hosts seed missing values from desktop preferences,
-  otherwise default to false.
+  are legacy tab-mode fields kept for compatibility: clients store them but they select no layout (tabs always
+  live in Projects). They are nullable so an older host leaves local preferences intact. Local hosts seed missing
+  values from desktop preferences, otherwise default to false.
 - `HostSettings.CustomHighlighting` (`custom-highlighting`) carries custom TextMate grammars and filename patterns as
   a JSON array. The UI owns grammar semantics; Core validates the bounded transport/persistence shape.
 - The core file-type icon setting is enabled by default and independent of the plugin roster. `FileTypeIconStyle` is
