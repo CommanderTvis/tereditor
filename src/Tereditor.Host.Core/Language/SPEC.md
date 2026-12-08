@@ -105,12 +105,12 @@ Partial downloads are removed and successful installs have a completion marker.
 | Shell | bash-language-server | Bun (pinned, downloaded on first use) |
 | C# | Roslyn language server | .NET SDK |
 | C, C++, Objective-C | clangd | Release archive; project compile commands improve analysis |
-| Java | Eclipse JDT LS | JDK 21+ through JAVA_HOME |
+| Java | Eclipse JDT LS | JDK 21+ (the user's, or the pinned Temurin 21 from Runtimes for tooling) |
 | Kotlin | JetBrains Kotlin LSP | Installed server or platform release archive |
 | Ruby | Ruby LSP | Ruby/gem |
 | Go | gopls | Go |
 | Rust | rust-analyzer | Release archive; project Rust toolchain |
-| Scala | Metals | Coursier and JDK |
+| Scala | Metals | Coursier and a JDK 11, 17 or 21 (the user's, or the pinned Temurin 21) |
 | R | languageserver | R/Rscript |
 | PowerShell | PowerShell Editor Services | PowerShell |
 | Swift | SourceKit-LSP | Swift/Xcode SDK includes the server |
@@ -144,13 +144,12 @@ The managed installation is the default for every server that has one. A PATH ex
 unpinned and unverified, and a workspace can influence what PATH finds (an activated virtualenv,
 `node_modules/.bin`, relative entries, repository-planted binaries), so PATH is never a default
 and never a silent fallback. Running one is a per-server opt-in in host state
-(`LanguageServerOptions.AllowPath`, Settings > Code Intelligence "Use the executable on PATH instead
+(`LanguageServerOptions.AllowPath`, Settings › Code Intelligence "Use the executable on PATH instead
 of the managed installation"), shown with an "unverified binary" warning. There is no global switch.
 Swift and Dart have no managed installation (the SDK ships the server), so they report
 `needs an installation: ... allow PATH for this server` until the user opts in. R, PowerShell and
 IntelliJ are not PATH-capable: their PATH executable is only a runtime or has its own distribution.
-`LanguageServerOptions` replaced the former `Managed` flag without migration; a stored `managed`
-property is ignored.
+A stored `managed` property is ignored.
 
 Whenever PATH is used (opt-in, or to find the tools installers need such as `npm`, `go`, `gem`,
 `dotnet`) the search ignores empty and relative entries and never uses the workspace as working
@@ -183,9 +182,9 @@ each with a name, a one-line install hint, whether only the installation needs i
 | powershell | `pwsh` |
 | r | `Rscript` |
 | ruby | `gem` (install only) |
-| scala | `cs` (install only) |
+| scala | `cs` (install only), `java` (11 or newer), `JAVA_HOME` first |
 | csharp | `dotnet`, `DOTNET_ROOT` first |
-| java | `java`, `JAVA_HOME` first |
+| java | `java` (21 or newer), `JAVA_HOME` first |
 
 A tool resolves from the user's host-wide path for it (host setting `LanguageTools`, JSON of executable to absolute
 path, changed through `language-tool:<executable>`; empty clears), then its home variable (`home/bin`, `home`), then the
@@ -227,8 +226,8 @@ download.
 ### Managed runtimes
 
 The tools servers need can also come from pinned runtimes in the cache, so a slim headless image carries none of them.
-`ManagedRuntimes` holds one entry per runtime kind (the .NET SDK, Bun, uv and a Temurin JDK 21 now; Python is a table entry to
-add) and one pin per version and platform: exact version, URL on an allow-listed host, the SHA-256 the host verifies
+`ManagedRuntimes` holds one entry per runtime kind (the .NET SDK, Bun, uv and a Temurin JDK 21) and one pin per version
+and platform: exact version, URL on an allow-listed host, the SHA-256 the host verifies
 before extraction, and the publisher's SHA-512 recorded beside it. Installation reuses `ArtifactInstaller`: hash
 first, bounded extraction, an atomic move into `runtimes/<id>/<version>-<hash prefix>`, nothing left behind on a
 mismatch, and a repeated install is a no-op. The cache root is the host's language directory, or
@@ -259,7 +258,7 @@ the working directory, so every Bun run gets `BUN_OPTIONS` pointing at an empty 
 A musl Linux has no pinned Bun: use a Bun of your own (Use path…) or set a server's runtime to `node`. All five servers
 passed `initialize`, a symbol request and a hover under Bun like under Node.
 
-uv (`uv` and `uvx`) is pinned the same way (0.13.9; macOS arm64, Linux x64 and arm64 as glibc builds, Windows x64 and arm64; tar.gz and zip, SHA-256 from the release's
+uv (`uv` and `uvx`) is pinned the same way (0.13.9; macOS arm64 and x64, Linux x64 and arm64 as glibc builds, Windows x64 and arm64; tar.gz and zip, SHA-256 from the release's
 `.sha256` files, matched against our own hash of the download). No language server needs it; the ACP plugin's uvx agents do. uv reads `uv.toml`,
 `pyproject.toml` and `.env` from the working directory, so every uv run gets `UV_NO_CONFIG=1` and `UV_NO_ENV_FILE=1`; the downloaded copy
 also keeps its cache, tools and Pythons in `uv-home` of the cache (`UV_CACHE_DIR`, `UV_TOOL_DIR`, `UV_PYTHON_INSTALL_DIR`), next to `bun-home`.
@@ -344,7 +343,7 @@ server again.
 The host-wide `running` operation lists every running server (workspace, state, busy/editor open/idle,
 idle seconds, memory, started by) with a summary (budget, whether automatic, total, physical memory,
 pressure, limits, default caps); `release` (workspace + server) stops one the same way, refusing a busy
-one. The Code Intelligence tool window's Running section shows the list; Settings › Code Intelligence reads the summary only for the budget and default caps (UI SPEC).
+one. The Code Intelligence tool window's Running section shows the list; Settings › Code Intelligence reads the summary only for the budget and default caps ([Code Intelligence plugin](../../Tereditor.Plugins.CodeIntelligence/SPEC.md)).
 
 Process hygiene: every launch carries `TEREDITOR_LANGUAGE_REGISTRY`, and its pid, start time and process
 name are recorded in `language/processes/<host pid>-<host start ms>.pids` until it exits. On Unix the first
@@ -403,7 +402,7 @@ Candidates that are all declarations of one type are one symbol, not a choice: t
 type (confirmed by the server's definition of the first listing them all) and that type's own
 constructors in the same project (server container names) resolve to the type. Types in different
 projects, or anything else sharing the name, stay ambiguous.
-A qualified name whose member the server's workspace search does not list (a server may index only types, as the IntelliJ server may for Java methods) is found through its owner: the owner is searched by name and the member is selected in that file's outline. A start that stops for terms is dropped and started again when those terms are accepted (in every workspace), so a row never keeps "accept the terms" after acceptance. Provisioning and startup are bounded by the 15 minute deadline even when a provider ignores its token; the row then ends in an error naming the server and the tools to check, never in installing. The Settings card shows the version once, its facts and notes in one style, and ends the terms line in a result or "Terms unavailable".
+A qualified name whose member the server's workspace search does not list (a server may index only types, as the IntelliJ server may for Java methods) is found through its owner: the owner is searched by name and the member is selected in that file's outline. A start that stops for terms is dropped and started again when those terms are accepted (in every workspace), so a row never keeps "accept the terms" after acceptance. Provisioning and startup are bounded by the 15 minute deadline even when a provider ignores its token; the row then ends in an error naming the server and the tools to check, never in installing.
 No match is `notFound` naming the `workspaceSymbols` call. Other operations with a query and no
 path search workspace symbols and say so in `detail`; that search is `ready` when any server
 answered, with servers missing for other languages listed in `detail` rather than failing the
@@ -505,7 +504,7 @@ the previous one.
 
 ## Agents
 
-The agent tools are compared with OMP's LSP tool and the JetBrains MCP in `Refactoring.SPEC.md`, section "Comparison with OMP and the JetBrains MCP". Call hierarchy, the capability dump, read-only raw requests, diagnostic globs with `minSeverity` and a late-diagnostics wait, and file renames through `workspace/willRenameFiles` are operations of the existing tools.
+The agent tools are compared with OMP's LSP tool and the JetBrains MCP in [Refactoring.SPEC.md](Refactoring.SPEC.md#comparison-with-omp-and-the-jetbrains-mcp). Call hierarchy, the capability dump, read-only raw requests, diagnostic globs with `minSeverity` and a late-diagnostics wait, and file renames through `workspace/willRenameFiles` are operations of the existing tools.
 
 Terminal-authenticated MCP exposes `lsp_navigate`, `lsp_diagnostics` and `lsp_status` (read-only) and the write tools
 `lsp_code_actions`, `lsp_rename` and `lsp_format` (preview by default, `apply` writes inside the workspace),
@@ -518,7 +517,7 @@ and instructions to delegated agents. Checks after edits supplement the project'
 
 ## Management pane
 
-The workspace LSP tool lists all supported servers without starting them. Listing is cancellable,
+The Code Intelligence tool pane lists all supported servers without starting them. Listing is cancellable,
 bounded by the same discovery limit, and reports stopped and failed sessions. Start/Retry and Stop
 target a catalog server in the selected workspace; polling never restarts a stopped server.
 
@@ -538,19 +537,23 @@ A chosen replacing server (IntelliJ) serves only while it works: its terms are a
 
 ## Explicit diagnostic scans
 
-Agents can select `paths` containing every edited file, or `scope: "workspace"` to enumerate
-project source files, including unopened files. MCP diagnostics with no path defaults to the latter;
-`path` is a one-file selection. Only already-running sessions are used. The pane's passive Problems
-request retains its existing behavior and never starts servers.
+Agents can select `paths` containing every edited file (globs such as `src/**/*.ts` work, 20 files at
+most), or `scope: "workspace"` to enumerate project source files, including unopened files (one
+`workspace/diagnostic` request where a server offers it, else file by file). MCP diagnostics with no
+path defaults to the latter; `path` is a one-file selection. The servers that own the files start on
+demand as for every `lsp_*` call (Agent tool calls above). Errors come first, `minSeverity` hides less
+severe diagnostics and says what it hid, and each file names the method that produced its
+diagnostics. The pane's passive Problems request and the agent edit hook never start servers.
 
 Project scans use tracked and non-ignored untracked files in Git, or visible files outside Git,
 and select recognized language files. Explicit selections can include ignored files. Validate
 containment before dispatching an explicit selection; workspace symlinks are reported skipped.
 Each file is synchronized from disk or an active dirty editor buffer and queried separately,
-without requesting semantic tokens or treating other open-file reports as its results. Push reports
-have a bounded one-second wait; unversioned/pending results remain incomplete. Stop beginning new
-file analysis after two minutes and list remaining files as pending for explicit retry. Cancellation
-flows to enumeration, synchronization and server requests.
+without requesting semantic tokens or treating other open-file reports as its results. A push-only
+server gets a bounded wait per server for late reports (12 s, or the call's `timeout` of 5 to 300 s,
+which also extends the call's deadline); unversioned/pending results remain incomplete. Stop beginning
+new file analysis after two minutes (plus any `timeout`) and list remaining files as pending for
+explicit retry. Cancellation flows to enumeration, synchronization and server requests.
 
 Results expose per-file checked/pending/skipped/error state, freshness and explanation. Missing,
 unsupported and non-running-server files never count as checked. Diagnostics are restricted to the
@@ -559,10 +562,10 @@ coverage means LSP document analysis, not compiler/build validation or whole-pro
 
 ## Host settings
 
-Settings > LSP writes per-server launcher choices through host state. A server-specific change
+Settings › Code Intelligence writes per-server launcher choices through host state. A server-specific change
 merges with other servers’ settings under the state gate. UI-configured choices override that
 server’s legacy `language/servers.json` entry; untouched servers retain the file-based fallback.
-Enablement, PATH opt-in, command and arguments apply on next start/retry, without
+PATH opt-in, command and arguments apply on next start/retry, without
 restarting active servers. Arguments require an executable override. A null argument list uses server defaults; an empty list passes none.
 The host-wide `catalog` request exposes supported ids, versions and storage without a workspace
 or process startup, including when language execution is disabled.
@@ -576,7 +579,7 @@ When PATH is allowed for TypeScript, selection checks for a compiler in the work
 resolved PATH launcher. A standalone language-server executable falls back to the managed pair
 of TypeScript and its language server. Explicit executable overrides remain authoritative unless they resolve inside the workspace.
 
-The workspace-free catalog identifies the default implementation/provider in each server detail. Agent MCP exposes catalog and workspace inventories plus explicit server-id startup/status, allowing multiple language sessions concurrently without UI interaction. Mixed-language file scans route each file separately and never implicitly install servers.
+The workspace-free catalog identifies the default implementation/provider in each server detail. Agent MCP exposes catalog and workspace inventories plus explicit server-id startup/status, allowing multiple language sessions concurrently without UI interaction. Mixed-language file scans route each file separately.
 
 ## Agent retrieval
 
@@ -608,8 +611,7 @@ MCP replies omit irrelevant empty collections. Navigation includes paging metada
 include analysis freshness, aggregate coverage counts and independently paged diagnostic/file
 lists. The shared result-item character budget is 28,000, separate from envelope metadata;
 text fields and symbol bodies are bounded. Output truncation never changes analysis freshness
-or silently hides that more results exist. Diagnostic scans remain read-only, do not start
-servers, and prefer explicit edited-file selections over repeated workspace scans.
+or silently hides that more results exist. Diagnostic scans remain read-only and prefer explicit edited-file selections over repeated workspace scans.
 
 Workspace server configuration is persisted in host metadata and isolated by workspace path and
 server id. Agents and clients can read saved/active configuration, save without starting, or restart
@@ -710,10 +712,8 @@ record lacks an answer to a current question, or whose agreement text changed, m
 review offers the user's earlier answers, which the user still confirms by accepting. The recorded answers reach the
 launch as `ILanguageServerInstallation.AcceptedTerms.Answers`.
 
-Settings shows a server's terms in three states. While the acceptance is not yet known it says the terms are being
-checked and offers no review button; only a known "not accepted" offers Review and accept terms, and a known acceptance
-shows its date and version. The last known acceptance is kept per server so reopening the pane shows it at once while
-the host is read again, and a new server version drops it.
+How Settings shows a server's terms (checking, accepted, not accepted, unavailable) is in the
+[Code Intelligence plugin spec](../../Tereditor.Plugins.CodeIntelligence/SPEC.md).
 
 ### Provisioning and execution
 
@@ -760,13 +760,7 @@ acknowledged Java/Kotlin launch, dirty buffers, exit-7 invalidation and no autom
 process-launch checks run on Unix, while archive/protocol checks are portable. No actual JetBrains
 terms were accepted or server executed by the harness. Real server compatibility, current artifact
 eligibility, paid activation and live entitlement transitions remain unverified.
-
-The 2026-10-16 official-client-flow batch passed the checkout-local Release build with zero warnings
-and errors, touched-file whitespace verification, focused `--lsp`/`--lsp-ui` checks, and the full
-141-case four-lane gate. The rendered settings and Accept and start dialogs were inspected. The
-expiry fixture also verifies workspace-wide Problems reports expiry rather than a clean/ready result.
-No LSP MCP diagnostic tool was exposed in this session, so an all-edited-files LSP scan was not run.
-Browser, Android and real JetBrains server acceptance were not run.
+The expiry fixture also verifies that workspace-wide Problems reports expiry rather than a clean or ready result.
 
 ## Headless validation and named settings
 
@@ -821,7 +815,9 @@ repaired on the next attempt.
 
 ## Import failure
 
-A provider may name its server's log files (`LogFiles`) and the line that says the project import failed (`ImportFailure`). The session then reads the last 128 KiB of those files and its in-memory server lines (`ImportAsync`) and keeps the first failure until it ends, writing it once to the language log. A failed import never reads as a clean answer: agent tool answers for the servers a call used carry `ImportState = failed`, the error line in the detail, freshness `partial` where it would be `current`, and the MCP response a `projectImport` object; `status` says so in detail and coverage, a server row of `servers` prefixes its detail (refreshed from a pool thread, so a listing never reads files), and `projects` marks the provider's projects `importFailed`. A progress line that names an import (`import`, Gradle, Maven) is `importing`; any other loading is the index building, and the status coverage says which. A rename at a position the server cannot rename, or one the server refuses because the file is under no content root (`NotUnderContentRoot`), answers `notInModule` and names the failed import. Other operations on such a file cannot be told from an empty result, so a failed import marks all of them. A workspace-wide symbol search names the servers that found nothing while another server found symbols. Check: `--language-stall`.
+A provider may name its server's log files (`LogFiles`) and the line that says the project import failed (`ImportFailure`). The session then reads the last 128 KiB of those files and its in-memory server lines (`ImportAsync`) and keeps the first failure until it ends, writing it once to the language log. A failed import never reads as a clean answer: agent tool answers for the servers a call used carry `ImportState = failed`, the error line in the detail, freshness `partial` where it would be `current`, and the MCP response a `projectImport` object; `status` says so in detail and coverage, a server row of `servers` prefixes its detail (refreshed from a pool thread, so a listing never reads files), and `projects` marks the provider's projects `importFailed`. A progress line that names an import (`import`, Gradle, Maven) is `importing`; any other loading is the index building, and the status coverage says which. A rename at a position the server cannot rename, or one the server refuses because the file is under no content root (`NotUnderContentRoot`), answers `notInModule` and names the failed import. Other operations on such a file cannot be told from an empty result, so a failed import marks all of them. A workspace-wide symbol search names the servers that found nothing while another server found symbols.
+
+A progress line that stays the same for 5 minutes (`StallAfter`) makes the status, the loading detail of held-back answers and the server row say the server looks stuck; a Gradle line adds the usual causes. The note carries a block with the server's own log directory and its last 20 output lines, and is written once to the language log. Check: `--language-stall`.
 
 ## Detected project-root metadata
 
@@ -900,7 +896,7 @@ client of the project agrees; a remote host reads its own copy) holds the projec
 language-server choices, committed and edited by the team and agents. The directory holds only
 shareable configuration: tereditor writes nothing else into it and never creates a `.gitignore`
 there. The one exception is the opt-in headless run log, `.tereditor/runs/`, written only when the project's
-`mcp.toml` enables it ([headless design](../../../docs/develop/headless-design.md)). Nothing is written until Settings > Code Intelligence saves with "Share with the project"
+`mcp.toml` enables it ([headless design](../../../docs/develop/headless-design.md)). Nothing is written until a server's configuration window (Code Intelligence pane) saves with "Share with the project"
 checked; opening a project, saving workspace-local settings and agent `configure` never create it.
 
 ```toml
