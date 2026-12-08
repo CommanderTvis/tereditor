@@ -68,13 +68,22 @@ reads JSON with comments and trailing commas, and a file it cannot read that way
 (above), with a note when `AGY_ACP_DISABLE_WORKSPACE_TRUST` is set, and whether the folder has an `.aiexclude` (the agent also reads them in
 subfolders). `.aiexclude` and `.antigravityignore` are protected like the five folders: the agent itself write-protects them.
 
+## Account (`AntigravityAccount`)
+
+Below ACP's sign-in list: `<home>/antigravity-acp/acp_token.json` (Google login) and `acp_business_token.json` (Gemini Enterprise) by
+existence only, the path as text, never opened, read or exposed to the editor; and `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
+`GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` as set or not set. These are the profile's credential variables: ACP sends the child only
+the names of those set and not empty (the entry's own value first, then the host's), never a value. Nothing is marked as tried first: the
+agent picks the method. The plan name is slice 1's.
+
 ## Gaps against the Claude Code plugin
 
 `AntigravityGaps` is the one list; the pane shows each under its tab. Context: rule files are the guide's, not confirmed for ACP; imports are
 not listed. Capabilities: workspace hooks wait for trust; no subagents and no tool filter, and tereditor cannot turn items on or off (edit the
 files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
 to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize` and
-was not seen to read the `telemetry.*` settings, so they may not turn it off.
+was not seen to read the `telemetry.*` settings, so they may not turn it off. Account: no quota numbers and no cost (only the text of `/usage`); a login in
+the macOS keychain is not seen.
 
 ## Checks
 
@@ -87,4 +96,6 @@ offer and its creation, a refused path, a child that never answers, and the head
 link and by the variable), servers by program or bare address with names only, a `serverUrl`-only entry, the plugin mark, a sentinel in
 every argument, value, header and address part that reaches no answer, and the headless tab's sections and shared rows. Settings: missing
 files, the values with comments and trailing commas, no values from an Hjson-only file, the trust verdict, `.aiexclude`, a protected
-`.aiexclude` write, and the headless tab's rows.
+`.aiexclude` write, and the headless tab's rows. Account: a login file with a sentinel token shows as saved and never opens, `GEMINI_HOME`
+moves it, a key in the entry's environment shows as set with its value nowhere, the host's environment is empty in the fixture, and the
+headless tab draws no link for a login file.

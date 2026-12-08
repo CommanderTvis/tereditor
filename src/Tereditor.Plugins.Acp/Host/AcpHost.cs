@@ -14,13 +14,18 @@ public sealed class AcpHost : PluginHostModule
     /// <summary>Starts an agent for a chat or a sign-in instead of running its program; only checks set it.</summary>
     internal Func<AcpAgentEntry, string, Task<IAcpTransport>>? Connect { get; init; }
 
+    /// <summary>Reads the host's environment; a check gives an empty one so the machine's variables cannot change its answers.</summary>
+    internal Func<string, string?> EnvironmentVariable { get; init; } = System.Environment.GetEnvironmentVariable;
+
     public override PluginContract Contract => AcpContract.Contract;
 
     public override IJsonTypeInfoResolver Json => AcpHostJson.Default;
 
     public override ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
     {
-        var chats = DataDirectory is { } directory ? new AcpChatHost(context, Connect) { DataDirectory = directory } : new AcpChatHost(context, Connect);
+        var chats = DataDirectory is { } directory
+            ? new AcpChatHost(context, Connect) { DataDirectory = directory, EnvironmentVariable = EnvironmentVariable }
+            : new AcpChatHost(context, Connect) { EnvironmentVariable = EnvironmentVariable };
         chats.Register();
         // Turning ACP off deletes what it downloaded; quitting does not. The disposer has already ended the chats, so no agent runs from these folders.
         context.OnUserDisabled(() =>

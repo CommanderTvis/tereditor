@@ -133,6 +133,8 @@ Defaults taken: every open question's default below. Status by slice:
    `AgentCapabilities` rows, read-only, each opening its file; the item files are exposed to the editor too.
 4. Built. `AcpChildAnswer.Values` (`AcpChildValue`: tab, label, value, the file, whether it may open, a note). The Settings tab draws each as
    an `Account.Row` with the file as a link (or plain text when it must not open) and the note.
+5. Built. `AcpChildProfile.CredentialVariables` and `AcpChildAsk.SetVariables` (names of those set and not empty, never values); the
+   Account tab draws the child's values below the sign-in list the same way. Login files show as text and are never exposed to the editor.
 
 ## Open questions
 

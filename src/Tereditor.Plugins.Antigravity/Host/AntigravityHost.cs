@@ -64,7 +64,7 @@ public sealed class AntigravityHost : PluginHostModule
         {
             Files = files,
             Items = AntigravityCapabilities.Read(place, trust),
-            Values = AntigravitySettings.Read(place, trust),
+            Values = [.. AntigravitySettings.Read(place, trust), .. AntigravityAccount.Read(place, ask.SetVariables)],
             Offers = offers,
             Notes = AntigravityGaps.All
         };

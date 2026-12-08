@@ -118,6 +118,7 @@ internal static class AcpChildrenChecks
         var host = new AcpHost
         {
             DataDirectory = Path.Combine(directory, "data"),
+            EnvironmentVariable = _ => null,
             Connect = (entry, _) =>
             {
                 var agent = fixture!.Agents[entry.Id]();
@@ -212,7 +213,11 @@ internal static class AcpChildrenChecks
         var (home, _, folder) = Tree(Path.Combine(root, "acp-children-ui"));
         var answer = AntigravityHost.Answer(new AcpChildAsk("q", AntigravityManifest.Id, Agy.Id, "/w", folder, new Dictionary<string, string>()), home);
         var requests = new List<string>();
-        var answers = new Dictionary<string, Func<object>> { [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", answer) };
+        var answers = new Dictionary<string, Func<object>>
+        {
+            [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", answer),
+            [AcpContract.SignIn.Name] = () => new AcpSignInInfo(Agy.Id, [], "", [])
+        };
         var window = new Window { Width = 360, Height = 700 };
         window.Show();
         try
@@ -243,6 +248,14 @@ internal static class AcpChildrenChecks
             var values = settings.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").Select(control => (string)control.Tag!).ToList();
             Require(values.SequenceEqual(answer.Values.Where(value => value.Tab == "settings").Select(value => value.Label)), "The Settings tab draws the child's values: " + string.Join(", ", values));
             lock (requests) requests.Clear();
+            var account = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Account);
+            window.Content = account;
+            Dispatcher.UIThread.RunJobs();
+            E2E.E2eWorkspace.Until(() => account.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "AcpChildValue"));
+            var logins = account.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").ToList();
+            Require(logins.Select(control => (string)control.Tag!).SequenceEqual(answer.Values.Where(value => value.Tab == "account").Select(value => value.Label)), "The Account tab draws the sign-in sources.");
+            Require(!logins.SelectMany(control => control.GetLogicalDescendants()).OfType<Control>().Any(control => control.Name == "AcpChildValueOpen"), "No login file is a link.");
+            lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
             window.Content = plain;
             Dispatcher.UIThread.RunJobs();
@@ -251,7 +264,7 @@ internal static class AcpChildrenChecks
             window.Content = off;
             Dispatcher.UIThread.RunJobs();
             lock (requests) Require(requests.Count == 0, "No child, no request: the Context tab reads memory only.");
-            Console.WriteLine("PASS ACP children UI: the Context, Capabilities and Settings tabs draw the child's files and items with the shared parts, and ask nothing without a child");
+            Console.WriteLine("PASS ACP children UI: every tab draws what the child says with the shared parts, and asks nothing without a child");
         }
         finally { window.Content = null; window.Close(); }
     }
@@ -386,6 +399,7 @@ internal static class AcpChildrenChecks
         Require(list.Children.Count == 1 && list.Children[AntigravityProfile.AgentId] == "Google Antigravity", "The agent list names the child of each agent it serves, and only those.");
         Require((await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, "plain"))).Label.Length == 0, "An agent without a child gets an empty answer and no ask.");
 
+        Write(Path.Combine(home, ".gemini", "antigravity-acp", "acp_token.json"), "{\"token\": \"SENTINEL-KEY-41c2\"}");
         var info = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
         Require(info.Label == "Google Antigravity" && info.Answer is not null, "The child answers ACP's ask: " + info.Error);
         var files = info.Answer!.Files;
@@ -406,6 +420,11 @@ internal static class AcpChildrenChecks
         await fixture.Call(AcpContract.AddAgent, entry with { Env = new Dictionary<string, string> { [AntigravityProfile.HomeVariable] = moved, ["GEMINI_API_KEY"] = "SENTINEL-KEY-41c2" } });
         var relocated = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
         Require(relocated.Answer!.Files[0].Path == Path.Combine(moved, "GEMINI.md"), "GEMINI_HOME moves the global file: " + relocated.Answer.Files[0].Path);
+        static string Account(AcpChildAnswer answer) => string.Join("; ", answer.Values.Where(value => value.Tab == "account").Select(value => value.Label + "=" + value.Value + (value.Open ? " (opens)" : "")));
+        Require(Account(info.Answer) == "Google login=Saved; Gemini Enterprise login=None; GEMINI_API_KEY=Not set; GOOGLE_API_KEY=Not set; GOOGLE_CLOUD_PROJECT=Not set; GOOGLE_CLOUD_LOCATION=Not set",
+            "The Account tab: login files by existence, never opened, variables by name: " + Account(info.Answer));
+        Require(Account(relocated.Answer).StartsWith("Google login=None", StringComparison.Ordinal) && Account(relocated.Answer).Contains("GEMINI_API_KEY=Set", StringComparison.Ordinal),
+            "GEMINI_HOME moves the login files, and a key in the agent's environment shows as set: " + Account(relocated.Answer));
         Require(!fixture.Log.Any(line => line.Contains("SENTINEL", StringComparison.Ordinal)) && !System.Text.Json.JsonSerializer.Serialize(relocated.Answer, AcpChildrenJson.Default.AcpChildAnswer).Contains("SENTINEL", StringComparison.Ordinal), "A key in the agent's environment reaches neither the answer nor the log.");
 
         // A folder with no rules of its own is offered an AGENTS.md; creating it makes it, inside the folder only.
@@ -436,7 +455,7 @@ internal static class AcpChildrenChecks
         await fixture.Enable(AntigravityManifest.Id, false);
         Require((await fixture.Call(AcpContract.Agents, new AcpNoParams())).Children.ContainsKey(entry.Id) is false, "With the child off, the list names no child for the agent.");
         Require((await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id))).Label.Length == 0, "With the child off, the pane gets nothing to draw.");
-        Console.WriteLine("PASS ACP children: Antigravity's rule files from the home and the repository, the cut, GEMINI_HOME, the AGENTS.md offer, a silent child");
+        Console.WriteLine("PASS ACP children: Antigravity's rule files from the home and the repository, the cut, GEMINI_HOME, the sign-in sources, the AGENTS.md offer, a silent child");
     }
 
     // ACP is off by default and the child on: the child waits for ACP, registers each time it activates and withdraws each time it stops.

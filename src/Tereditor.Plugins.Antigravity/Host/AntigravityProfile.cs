@@ -23,6 +23,7 @@ internal static class AntigravityProfile
         AgentIds = [AgentId],
         AgentNames = [AgentId],
         LaunchVariables = [HomeVariable, TrustOffVariable],
+        CredentialVariables = [.. AntigravityAccount.Variables.Select(variable => variable.Name)],
         InstructionsAdvertised = "agentCapabilities._meta.antigravity.systemPrompt.append",
         InstructionsPath = "_meta.antigravity.systemPrompt.append",
         PlanPath = "_meta.antigravity.tier.name",

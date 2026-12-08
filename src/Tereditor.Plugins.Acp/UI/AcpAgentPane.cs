@@ -151,6 +151,7 @@ internal sealed class AcpAgentPane : DockPanel
                 break;
             default:
                 panel.Children.Add(new AcpSignInSection(context, entry.Id));
+                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "account"));
                 panel.Children.Add(SettingsLink());
                 break;
         }
