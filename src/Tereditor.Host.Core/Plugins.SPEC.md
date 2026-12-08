@@ -41,6 +41,13 @@ implemented here and never redeclared.
 | `PluginDiscovery.cs` | manifest intake and the scan of plugin roots |
 | `WorkspaceFileWatcher.cs` | one activation's coalescing lease on the shared workspace watcher pool (`OnFilesChanged`); idempotent admission, released on removal, project close and deactivation |
 | `BuiltinPlugins.cs` | Builtin plugin manifests and their optional host modules; PDF preview and file icons are core functionality |
+| `PluginHostContext.Language.cs` | the language settings and service calls the Code Intelligence page makes through its host half |
+| `PluginSuspension.cs` | the `suspendedBy` mark a dependency cascade leaves in a dependent's settings ([Settings namespaces](#settings-namespaces)) |
+| `PluginRuntime.Isolation.cs`, `Isolation/` | external UI-only plugins in a runner process and the relay of their surfaces ([No external code](#no-external-code)) |
+| `WorkspaceEnvironments.cs` | the workspace environment pipeline ([H22, H23](#workspace-environment-pipeline-h22-h23)) |
+| `AgentSessionOwnership.cs` | who has an agent session open on this machine, for the revive gate ([Terminals](#terminals)) |
+| `CorePrompt.cs`, `ProjectInstructionsFile.cs` | the host's own instruction sections and the project's `.tereditor/instructions.toml` ([Agent instruction sections](#agent-instruction-sections)) |
+| `ProcessHostSeam.cs` | the Web Worker usage a browser host lends the Processes plugin where there is no process table |
 
 The runtime runs where the host runs: in the app's process for its own host, inside `Tereditor.Host.Remote` for a
 remote host, and inside `tereditor-headless` (`Tereditor.Host.Headless`) for headless tereditor. A remote client never runs a host half. Only builtin host halves run: an external plugin is listed
@@ -118,8 +125,7 @@ from any client schedules a run; it never acts inline.
 Repeated/concurrent reads own one activation lease per workspace. The shared workspace
 watch registry owns native streams, startup-failure recovery and accounting. Project/workspace
 removal and activation teardown release those leases. See Files.SPEC.md for the registry,
-native FSEvents verification and the focused watcher hygiene checks. This ownership supersedes
-the earlier per-activation native-watcher implementation and its duplicate resource fixture.
+native FSEvents verification and the focused watcher hygiene checks.
 
 ## Activation ids, drain, and the bounded disposer
 
@@ -435,16 +441,7 @@ Activation-scoped `ExternalFiles` providers supply exact absolute paths per work
 access. `ProjectServices` routes a permitted absolute path through its ordinary text read and compare-and-swap
 save without depending on any plugin id.
 
-## Not built
-
-- Agent extensions and skills from a plugin's `pi` block, and the agent tool surface: tereditor has no
-  in-process agent.
-- Workspace auto-naming hints.
-- `WorkspaceUpdated` for a branch switch: the host learns of workspace changes only from the published
-  workspace lists and labels, so it fires on creation, removal and relabeling.
-- Serving a plugin's static assets on its HTTP route; the app reads assets
-  through `ReadFileAsync` instead.
-- Loading an external plugin's host half, in process or isolated: a plugin with one is listed and refused.
+## Tailscale and watch admission
 
 The builtin factory accepts the Tailscale plugin's serving bridge from composition. Its host module owns
 bootstrap pairing and grants; Core only constructs it alongside the other builtins. Ordinary plugin
@@ -458,6 +455,7 @@ an immediate close/disable cannot be lost as the observer's first snapshot. Both
 producer and plugin observer continue without the starting synchronization context, so UI-owned startup
 and synchronous window teardown never make host cancellation depend on a blocked UI dispatcher. See `Files.SPEC.md` for
 process registry counters, exact lease/instance IDs and the macOS native FSEvents lifetime check.
+
 ## Workspace environment pipeline (H22, H23)
 
 The host owns the mechanism, because terminals need the environment before any plugin UI loads; the `Env` plugin
@@ -532,3 +530,14 @@ W28 is the UI side: a provider's UI half contributes its Review panel section (t
 A `LanguageServerSpec` may declare `Refactorings` (`KindAliases`, `Commands`, `Unsupported`) so the host maps a
 server's code actions and custom commands onto normalized refactoring ids and names alternatives in errors. It is
 optional and read-only metadata; see [Language/Refactoring.SPEC.md](Language/Refactoring.SPEC.md).
+
+## Not built
+
+- Agent extensions and skills from a plugin's `pi` block, and the agent tool surface: tereditor has no
+  in-process agent.
+- Workspace auto-naming hints.
+- `WorkspaceUpdated` for a branch switch: the host learns of workspace changes only from the published
+  workspace lists and labels, so it fires on creation, removal and relabeling.
+- Serving a plugin's static assets on its HTTP route; the app reads assets
+  through `ReadFileAsync` instead.
+- Loading an external plugin's host half, in process or isolated: a plugin with one is listed and refused.

@@ -41,22 +41,16 @@ observe the PowerShell prompt and command results through the terminal service;
 printing them to the parent process is not successful terminal output. Runtime
 acceptance remains gated by the Windows runner, not a macOS build.
 
-Custom highlighting is persisted host state. The `custom-highlighting` setting accepts
-an empty value or a JSON array of unique scopes, names, filename patterns and grammar
-JSON, bounded to 2 Mi characters in total, 64 entries, 512 Ki characters per grammar,
-and 32 filename patterns of 200 characters per entry. Scopes must agree with their
-grammar's `scopeName`; malformed values are rejected atomically. Core performs no
-tokenization and remains independent of the editor/UI.
-
-
 ## Boundary
 
 - Owns filesystem access, project sessions, shared state, Git operations, bounded child processes,
   terminal sessions and their recorded output, and the raw-terminal support used by the relay.
 - Public operations follow the host abstraction contracts; implementation helpers stay internal.
-- Allowed deps: `Tereditor.Host.Abstractions`, `Tereditor.Plugins.Api.Host`, the .NET base library, the
-  `git` executable and libc.
-- Forbidden: any UI, Avalonia, Protocol, Remote or Client reference; any AI/agent dependency.
+- Allowed deps: `Tereditor.Host.Abstractions`, `Tereditor.Plugins.Api.Host`, `Tereditor.Plugins.Isolation`,
+  the builtin plugins' host halves it composes (agent plugins included), Tomlyn, the .NET base library,
+  the `git` executable and libc.
+- Forbidden: any UI, Avalonia, Protocol, Remote or Client reference, and any plugin's UI half. Agent
+  behavior reaches Core only through plugin host halves and the plugin API.
 
 ## Areas of responsibility
 
@@ -66,7 +60,7 @@ tokenization and remains independent of the editor/UI.
 | Workspaces | Task folders have stable identities and safe lifecycle operations | [Workspaces](Workspaces.SPEC.md) |
 | Git | Change lists and diffs use consistent comparisons | [Git](Git.SPEC.md) |
 | Files | Reads and saves stay within the workspace boundary | [Files](Files.SPEC.md) |
-| Specs | The builtin dialect plugin owns indexing and spec tools | [Specs](Specs.SPEC.md) |
+| Specs | A read-only spec index for Welcome and the MCP protocol server; spec tools are the dialect plugin's | [Specs](Specs.SPEC.md) |
 | Terminals | Shells survive detached views and retain recent output | [Terminals](Terminals.SPEC.md) |
 | Plugins | Features register through explicit host integration points | [Plugins](Plugins.SPEC.md) |
 
@@ -83,7 +77,7 @@ terminal service directly. The separate loopback server supplies MCP and plugin 
 before the first shell or when a plugin first needs its URL.
 
 The remote server composes the same services under `TEREDITOR_STATE_DIR`. Each request's root header
-selects its project session; bearer authentication protects the five RPC services. Workspace removal
+selects its project session; bearer authentication protects the RPC services. Workspace removal
 ends that workspace's shells. Server shutdown disposes the plugin runtime before the remaining host
 services. Changes flow back through state snapshots and terminal attachments, never UI callbacks.
 
@@ -158,12 +152,6 @@ or shutdown. No language process runs in a client UI or requires a local RPC hop
 
 ## Workspace Context integration
 
-The host owns [optional Context search](../Tereditor.Plugins.AirContext/SPEC.md): consent-guarded pinned
-provisioning, explicit workspace enablement, automatic tereditor agent-launch indexing,
-managed processes/logs and workspace-bound semantic MCP tools. Local and remote clients
-share the implementation. No global agent setup or vendor watcher controls are invoked.
-The module spec records account/cache sharing, current artifact assumptions and the
-limits of fixture versus real authenticated compatibility verification.
-
-The `air-context-hidden` host setting controls client pane visibility only; Context
-workspace enablement and process management remain independent.
+Context search is the builtin [Air Context plugin](../Tereditor.Plugins.AirContext/SPEC.md), composed like
+any other host half. Core only migrates the old `AirContextHidden` setting and workspace list into that
+plugin's settings and state once, when it loads an older state file.

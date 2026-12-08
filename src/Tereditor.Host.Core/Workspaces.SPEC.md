@@ -53,8 +53,8 @@ forgetting removes its row while leaving the checkout in place. The Default work
 ## Terminal tools
 
 - The host exposes `workspace_create` over each authenticated terminal's MCP endpoint, independently
-  of enabled plugins, for both local and remote hosts. It accepts a required task description, an
-  optional new branch and an optional base (default: the calling workspace's HEAD). It uses the host's
+  of enabled plugins, for both local and remote hosts. It accepts a required `description`, an
+  optional new `branch` and an optional `baseBranch` (default: the calling workspace's HEAD). It uses the host's
   suggested managed path, publishes the worktree catalog and persists the description as the display
   label. It returns path, branch and description without switching the terminal's workspace.
   An omitted base or an explicit `HEAD` is resolved to a commit in the calling checkout before creation
@@ -94,13 +94,8 @@ forgetting removes its row while leaving the checkout in place. The Default work
   checkout is the tool's error and nothing changes. The calling terminal's own workspace, the Default
   workspace, an external worktree, another project's workspace and an unknown path are refused; the branch
   is kept.
-- `owned_process_report` (`pid`, optional `description`) and `owned_process_release` (`pid`) let any agent that uses the
-  tereditor MCP hand tereditor a long-running process it started (dev server, watcher, `run_in_background` command), so
-  that closing tereditor or the terminal does not leave it behind. They are tools of the Processes plugin (enabled by default; [its SPEC](../Tereditor.Plugins.Processes/SPEC.md)) and are absent while it is disabled. Only a process
-  an agent reports is ever stopped. The tools refuse pid 1 and below, the host itself and any terminal's shell, a pid
-  that is not live, and a process of another user; the registry and its stopping rules are in
-  [Terminals SPEC](Terminals.SPEC.md#owned-processes). The `plugin.processes.owned-processes` prompt section tells agents to report
-  and to release.
+- `owned_process_report` and `owned_process_release` belong to the Processes plugin, not to this module; see
+  [its SPEC](../Tereditor.Plugins.Processes/SPEC.md) and [Terminals SPEC](Terminals.SPEC.md#owned-processes).
 - `workspace_emigrate` (`path`, optional `reason`) moves only the calling terminal's tab into a workspace and relaunches
   its agent there, resumed. workspace_create records the calling terminal as the new workspace's creator (persisted in
   `state.json` and published to clients as `WorkspaceCreators`) only for that call; a workspace made any other way has none, and the entry goes when the workspace leaves the registry, so a reused path starts without one. The tool refuses, changing nothing, unless the caller is a Claude Code or Codex
@@ -154,6 +149,7 @@ forgetting removes its row while leaving the checkout in place. The Default work
   detached HEAD.
 - The same list call returns the worktrees that could still be attached: every linked worktree on disk
   that no record or open project represents; a detached one is listed without a branch.
+
 ## Attaching and creating
 
 - Attach revalidates the path against Git's worktree list, refuses a detached HEAD, a path that is an
@@ -209,12 +205,17 @@ forgetting removes its row while leaving the checkout in place. The Default work
   trace warning. clangd uses it to carry the Default checkout's background index over (see its plugin SPEC); its index
   cannot be listed in `workspace.toml` instead, because a copied shard is never read under another path.
   IntelliJ uses it to copy a running source session's index into the target's state (see its plugin SPEC).
+- A new non-Default record copies its project's Default workspace language configuration once into its
+  own host metadata, with `autoStart` dropped (`HostStateStore.ChangeWorkspaces`): a created workspace
+  starts servers on demand or from `workspace_create`'s `languageServers`. Later Default edits do not
+  change existing workspaces; removal drops their configuration.
 
 ## Initial terminal
 
 - Every record first written by create, attach or the Default ensure carries `InitialTerminalPending`;
   `reserve-terminal` clears it once, persists and publishes. Adopted records and ones that predate the
   marker count as complete, so an upgrade cannot bring back a terminal the user closed.
+
 ## Forgetting, removing and reclaiming
 
 - Forget drops the record of a managed or external workspace and keeps its worktree; the Default
@@ -249,9 +250,10 @@ forgetting removes its row while leaving the checkout in place. The Default work
   The Projects row starts the measurement when the pointer rests on it for a quarter of a second, and the context menu
   asks when it opens: the Remove item reads `Remove worktree (measuring)…` until the size arrives, shows a size seen in
   the last 30 seconds at once, and drops an answer that comes after the menu closed or the removal was confirmed
-  (`--workspace-clone`; `--project` covers the wire).
+  (`--workspace-clone`; `--project-host` covers the wire).
 - A record that leaves the registry loses its label in the same publish, so every window's rail converges
   on the broadcast rather than on per-window optimism.
+
 ## Labels and external editors
 
 - Labels are display-only and may repeat; the branch beneath disambiguates. An empty label, or one equal
@@ -285,8 +287,3 @@ forgetting removes its row while leaving the checkout in place. The Default work
   each window's layout, and the marker is only kept and cleared by the host.
 - Seeding the scratch directory of a user-owned workspace when a session starts there.
 - Prefetching a picked non-default base from the creation dialog, off the create's critical path.
-
-New workspace records copy their project's Default workspace language configuration once into
-independent host metadata. Managed workspace creation starts copied AutoStart servers in the
-background without delaying creation. Later Default edits do not alter existing workspaces;
-removal drops their configuration. Diagnostics and server listing never trigger these starts.
