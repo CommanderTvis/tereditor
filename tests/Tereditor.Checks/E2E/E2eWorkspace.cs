@@ -541,14 +541,20 @@ internal sealed class E2eWorkspace : IDisposable
         remoteState?.Dispose();
         remotePlugins?.Dispose();
         lock (remoteSessions) foreach (var session in remoteSessions) session.Dispose();
-        if (pluginRuntime is not null || loopback is not null)
+        // As the app's exit does: plugins first, then the loopback server, then the host's language service and its timers.
+        if (pluginRuntime is not null || loopback is not null || State is not null)
             Task.Run(async () =>
             {
                 if (Workbench.Listener is { } listener) await listener.DisposeAsync();
                 if (pluginRuntime is not null) await pluginRuntime.DisposeAsync();
                 if (loopback is not null) await loopback.DisposeAsync();
+                if (State is not null) await State.StopLanguagesAsync();
             }).GetAwaiter().GetResult();
         if (ownsTerminals) Terminals.Quit();
+        // Checks share one headless PTY host, which outlives this store: subscribed to it, the store would keep this
+        // workbench and its windows alive for the rest of the process, and every later theme change would walk them.
+        if (State is not null) State.Terminals = null;
+        if (latest == Window) latest = null;
     }
 }
 
