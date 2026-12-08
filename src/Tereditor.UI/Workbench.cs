@@ -176,6 +176,7 @@ public sealed class Workbench : IDisposable
         window.Closed += (_, _) =>
         {
             windows.Remove(window);
+            if (activeWindow == window) activeWindow = null;
             ProjectionChanged?.Invoke();
             if (!ShuttingDown && windows.Count > 0) Profile.Data.Windows.Remove(window.Slot);
             Profile.Save();

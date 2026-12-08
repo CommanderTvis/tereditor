@@ -163,7 +163,7 @@ internal static class SecureInputChecks
             // The Edit menu is the way to toggle_secure_input.
             Require(!secure.Manual, "The toggle starts off.");
             b.FocusTerminal(); Settle();
-            var native = Tereditor.UI.ApplicationMenu.SecureKeyboardEntry(secure);
+            var native = Tereditor.UI.ApplicationMenu.SecureKeyboardEntry(secure, window);
             secure.Toggle();
             Until(() => secure.Manual && secure.Enabled);
             Require(viewB.SecureInputShown, "The manually toggled terminal shows the lock while it has focus.");

@@ -118,7 +118,7 @@ public static class ApplicationMenu
         if (Terminal.SecureInput.Shared.Supported)
         {
             edit.Items.Add(new NativeMenuItemSeparator());
-            edit.Items.Add(SecureKeyboardEntry(Terminal.SecureInput.Shared));
+            edit.Items.Add(SecureKeyboardEntry(Terminal.SecureInput.Shared, window));
         }
         NativeMenu view =
         [
@@ -198,14 +198,19 @@ public static class ApplicationMenu
         return items;
     }
 
-    /// <summary>Ghostty's toggle_secure_input, the only menu entry for it. Checked while on.</summary>
-    internal static NativeMenuItem SecureKeyboardEntry(Terminal.SecureInput secure)
+    /// <summary>
+    /// Ghostty's toggle_secure_input, the only menu entry for it. Checked while on. It follows the app-wide toggle until
+    /// <paramref name="window"/> closes, so a closed window's menu does not keep the window alive.
+    /// </summary>
+    internal static NativeMenuItem SecureKeyboardEntry(Terminal.SecureInput secure, Window window)
     {
         var item = Item(Terminal.TerminalView.SecureInputMenuHeader, Key.None, KeyModifiers.None, secure.Toggle);
         item.ToggleType = MenuItemToggleType.CheckBox;
         void Refresh() => item.IsChecked = secure.Manual;
+        void Changed() => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
         Refresh();
-        secure.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(Refresh);
+        secure.Changed += Changed;
+        window.Closed += (_, _) => secure.Changed -= Changed;
         return item;
     }
 

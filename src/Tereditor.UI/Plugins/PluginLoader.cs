@@ -46,16 +46,20 @@ public sealed class PluginLoader : IDisposable
         if (started) return;
         started = true;
         foreach (var (manifest, _) in builtins) Registry.RegisterManifest(manifest);
-        PluginIcons.ReadAsset = async (id, path, token) => Service is { } service ? await service.ReadFileAsync(id, path, token) : null;
+        PluginIcons.ReadAsset = readAsset = async (id, path, token) => Service is { } service ? await service.ReadFileAsync(id, path, token) : null;
         workbench.State.Changed += SharedChanged;
         workbench.State.ConnectionChanged += ConnectionChanged;
         ApplyRoster(workbench.State.Current.Plugins, force: true);
     }
 
+    private Func<string, string, CancellationToken, Task<byte[]?>>? readAsset;
+
     public void Stop()
     {
         if (stopped) return;
         stopped = true;
+        // The icon reader is app-wide; left set, it would keep this stopped loader and its workbench alive.
+        if (PluginIcons.ReadAsset == readAsset) PluginIcons.ReadAsset = null;
         workbench.State.Changed -= SharedChanged;
         workbench.State.ConnectionChanged -= ConnectionChanged;
         foreach (var id in activations.Keys.ToArray()) Unmount(id);

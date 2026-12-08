@@ -166,6 +166,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         {
             RememberGitSelection(); RememberFilesTree(); lifetime.Cancel(); StopWatching(); profile.Save();
             ClearDocumentContent(); ClearRetainedTools();
+            // Settings left open unsubscribes from app-wide events only when it closes; open, it would keep this window alive.
+            openSettings?.Close();
         };
         // App zoom chords win over whatever has focus, a terminal included: on the way down, before a renderer encodes them.
         AddHandler(KeyDownEvent, (_, e) => { if (RunZoomShortcut(e)) e.Handled = true; }, RoutingStrategies.Tunnel);
