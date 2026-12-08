@@ -63,43 +63,76 @@ internal static class AntigravityCapabilities
 
     private static string Short(string text) => text.Length <= 200 ? text : text[..199] + "…";
 
-    /// <summary>The global hooks file, then the four workspace ones (no walk up). Workspace hooks run only in a trusted workspace.</summary>
+    /// <summary>
+    /// The global hooks file, then the four workspace ones (no walk up), merged as the agent merges them (<c>merge_hooks_configs</c>): the workspace
+    /// files in order, then the global file over them. A hook name defined again takes the later file's <c>enabled</c> (true unless given), and an event
+    /// keeps the first file's handlers, so a later file's handlers for it are not loaded. Workspace hooks load only in a trusted workspace.
+    /// </summary>
     public static IEnumerable<AcpChildItem> Hooks(AntigravityPlace place, string trust)
     {
-        var global = Path.Combine(place.Config, "hooks.json");
-        foreach (var item in HookFile(global, "user", "")) yield return item;
-        var mark = trust == AntigravityTrust.Trusted ? "" : "needs trust";
-        foreach (var folder in HookFolders)
-            foreach (var item in HookFile(Path.Combine(place.Folder, folder, "hooks.json"), "project", mark)) yield return item;
+        var global = HookFile(Path.Combine(place.Config, "hooks.json"), "user");
+        var workspace = HookFolders.SelectMany(folder => HookFile(Path.Combine(place.Folder, folder, "hooks.json"), "project")).ToList();
+        var trusted = trust == AntigravityTrust.Trusted;
+        var loaded = trusted ? [.. workspace, .. global] : global;
+        // The last definition's enabled, and the first definition of each event.
+        var enabled = new Dictionary<string, bool>(StringComparer.Ordinal);
+        var owner = new Dictionary<(string, string), RawHook>();
+        foreach (var hook in loaded)
+        {
+            enabled[hook.Name] = hook.Enabled;
+            foreach (var (name, _) in hook.Events) owner.TryAdd((hook.Name, name), hook);
+        }
+        foreach (var hook in global.Concat(workspace))
+            foreach (var (name, entries) in hook.Events)
+            {
+                var mark = !trusted && hook.Scope == "project" ? "needs trust"
+                    : owner[(hook.Name, name)] != hook ? "not loaded"
+                    : !enabled[hook.Name] ? "off" : "";
+                foreach (var item in Handlers(hook.Name, name, entries, Path.GetDirectoryName(hook.File)!, hook.File, hook.Scope, mark)) yield return item;
+            }
     }
 
-    private static IEnumerable<AcpChildItem> HookFile(string file, string scope, string mark)
+    private sealed record RawHook(string Name, bool Enabled, IReadOnlyList<(string Event, JsonElement[] Entries)> Events, string File, string Scope);
+
+    // One file as the agent normalizes it (load_single_hooks_file).
+    private static List<RawHook> HookFile(string file, string scope)
     {
-        if (Read(file) is not { RootElement: { ValueKind: JsonValueKind.Object } root } document) yield break;
+        if (Read(file) is not { } document) return [];
         using (document)
         {
-            var directory = Path.GetDirectoryName(file)!;
+            var root = document.RootElement.Clone();
+            if (root.ValueKind != JsonValueKind.Object) return [];
             // The Gemini CLI form: one hook named "default" made of the BeforeTool groups.
             if (root.TryGetProperty("hooks", out var cli) && cli.ValueKind == JsonValueKind.Object)
             {
-                var groups = cli.TryGetProperty("BeforeTool", out var before) ? before.ValueKind == JsonValueKind.Array ? [.. before.EnumerateArray()] : new[] { before } : [];
-                foreach (var item in Handlers("default", "PreToolUse", groups, true, directory, file, scope, mark)) yield return item;
-                yield break;
+                JsonElement[] groups = cli.TryGetProperty("BeforeTool", out var before) ? before.ValueKind == JsonValueKind.Array ? [.. before.EnumerateArray()] : [before] : [];
+                return [new("default", true, [("PreToolUse", groups)], file, scope)];
             }
+            var hooks = new List<RawHook>();
             foreach (var hook in root.EnumerateObject().Where(hook => hook.Value.ValueKind == JsonValueKind.Object))
             {
-                var enabled = !hook.Value.TryGetProperty("enabled", out var flag) || flag.ValueKind != JsonValueKind.False && !(flag.ValueKind == JsonValueKind.Number && flag.GetDouble() == 0);
+                var events = new List<(string, JsonElement[])>();
                 foreach (var name in Events)
-                {
-                    if (!hook.Value.TryGetProperty(name, out var value)) continue;
-                    var entries = value.ValueKind == JsonValueKind.Array ? [.. value.EnumerateArray()] : value.ValueKind == JsonValueKind.Object ? new[] { value } : [];
-                    foreach (var item in Handlers(hook.Name, name, entries, enabled, directory, file, scope, enabled ? mark : "off")) yield return item;
-                }
+                    if (hook.Value.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.Array or JsonValueKind.Object)
+                        events.Add((name, value.ValueKind == JsonValueKind.Array ? [.. value.EnumerateArray()] : [value]));
+                hooks.Add(new(hook.Name, !hook.Value.TryGetProperty("enabled", out var flag) || Truthy(flag), events, file, scope));
             }
+            return hooks;
         }
     }
 
-    private static IEnumerable<AcpChildItem> Handlers(string hook, string name, JsonElement[] entries, bool enabled, string directory, string file, string scope, string mark)
+    // Python's bool() of a JSON value, as the agent reads "enabled".
+    private static bool Truthy(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.False or JsonValueKind.Null => false,
+        JsonValueKind.Number => value.GetDouble() != 0,
+        JsonValueKind.String => value.GetString()!.Length > 0,
+        JsonValueKind.Array => value.GetArrayLength() > 0,
+        JsonValueKind.Object => value.EnumerateObject().Any(),
+        _ => true
+    };
+
+    private static IEnumerable<AcpChildItem> Handlers(string hook, string name, JsonElement[] entries, string directory, string file, string scope, string mark)
     {
         foreach (var entry in entries.Where(entry => entry.ValueKind == JsonValueKind.Object))
         {
@@ -147,7 +180,8 @@ internal static class AntigravityCapabilities
                 var config = server.Value;
                 if (config.TryGetProperty("command", out var command))
                 {
-                    var detail = new List<string> { "Runs " + Program(command.ValueKind == JsonValueKind.String ? command.GetString()! : command.ToString(), Path.GetDirectoryName(file)!) };
+                    // Only a string names a program; anything else could carry the arguments, so it is not shown.
+                    var detail = new List<string> { command.ValueKind == JsonValueKind.String ? "Runs " + Program(command.GetString()!, Path.GetDirectoryName(file)!) : "Has a command that is not text." };
                     if (Names(config, "env") is { Length: > 0 } variables) detail.Add("Variables: " + variables);
                     yield return new("mcp", server.Name, file, "user") { Detail = detail };
                 }
@@ -170,10 +204,10 @@ internal static class AntigravityCapabilities
     private static string Names(JsonElement config, string property) =>
         config.TryGetProperty(property, out var map) && map.ValueKind == JsonValueKind.Object ? string.Join(", ", map.EnumerateObject().Select(pair => pair.Name)) : "";
 
-    /// <summary>An address without its user, password, query or fragment, which can hold a token.</summary>
+    /// <summary>An address's scheme, host and port only: a user, password, path, query or fragment can hold a token.</summary>
     internal static string SafeUrl(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"
-            ? uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped)
+            ? uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)
             : "an address that is not http or https";
 
     /// <summary>Plugin bundles as the harness guide places them: <c>plugins/&lt;name&gt;/plugin.json</c> in the home's config and the project's .agents.</summary>

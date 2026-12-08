@@ -304,10 +304,15 @@ internal static class AcpChildrenChecks
              "quiet": {"enabled": false, "Stop": [{"type": "command", "command": "notify-send done"}]}}
             """);
         Write(Path.Combine(folder, ".agents", "hooks.json"), """{"hooks": {"BeforeTool": [{"matcher": "*", "hooks": [{"type": "command", "command": "./check.sh"}]}]}}""");
+        Write(Path.Combine(folder, ".agent", "hooks.json"), """
+            {"guard": {"enabled": false, "PreToolUse": [{"matcher": "x", "hooks": [{"type": "command", "command": "ws-guard"}]}]},
+             "quiet": {"PostInvocation": [{"type": "command", "command": "ws-quiet"}]}}
+            """);
         Write(Path.Combine(gemini, "config", "mcp_config.json"), $$$$$"""
             {"mcpServers": {
               "local": {"command": "npx", "args": ["-y", "server", "{{{{Secret}}}}"], "env": {"API_TOKEN": "{{{{Secret}}}}"}},
-              "remote": {"url": "https://user:{{{{Secret}}}}@mcp.example.com/v1?key={{{{Secret}}}}#{{{{Secret}}}}", "headers": {"Authorization": "Bearer {{{{Secret}}}}"}},
+              "remote": {"url": "https://user:{{{{Secret}}}}@mcp.example.com/v1/{{{{Secret}}}}?key={{{{Secret}}}}#{{{{Secret}}}}", "headers": {"Authorization": "Bearer {{{{Secret}}}}"}},
+              "list": {"command": ["npx", "{{{{Secret}}}}"]},
               "old": {"serverUrl": "https://old.example.com/?k={{{{Secret}}}}"}}}
             """);
         Write(Path.Combine(gemini, "config", "plugins", "kit", "plugin.json"), """{"name": "kit", "description": "A bundle."}""");
@@ -331,12 +336,15 @@ internal static class AcpChildrenChecks
         Require(hooks.SequenceEqual([
                 "hook guard user [] PreToolUse, tools matching run_command | Runs /usr/bin/guard",
                 "hook quiet user [off] Stop | Runs notify-send",
-                "hook default project [needs trust] PreToolUse, tools matching * | Runs " + Path.Combine(folder, ".agents", "check.sh")]),
-            "Hooks: events, matchers, the program only, off, and the workspace hook waits for trust: " + string.Join("; ", hooks));
+                "hook default project [needs trust] PreToolUse, tools matching * | Runs " + Path.Combine(folder, ".agents", "check.sh"),
+                "hook guard project [needs trust] PreToolUse, tools matching x | Runs ws-guard",
+                "hook quiet project [needs trust] PostInvocation | Runs ws-quiet"]),
+            "Hooks: events, matchers, the program only, off, and the workspace hooks wait for trust: " + string.Join("; ", hooks));
         var servers = items.Where(item => item.Kind == "mcp").Select(Line).ToList();
         Require(servers.SequenceEqual([
                 "mcp local user [] Runs npx | Variables: API_TOKEN",
-                "mcp remote user [] Connects to https://mcp.example.com/v1 | Headers: Authorization",
+                "mcp remote user [] Connects to https://mcp.example.com | Headers: Authorization",
+                "mcp list user [] Has a command that is not text.",
                 "mcp old user [not loaded] Has serverUrl, which the ACP server does not read; it needs url."]),
             "MCP servers: the program or the bare address, and names only: " + string.Join("; ", servers));
         Require(items.Single(item => item.Kind == "plugin") is { Name: "kit", Mark: "not confirmed" } plugin && plugin.Path == Path.Combine(config, "plugins", "kit", "plugin.json"), "Plugins are listed and marked not confirmed.");
@@ -346,13 +354,15 @@ internal static class AcpChildrenChecks
 
         // Trust: the agent's list by real path, or the variable that turns trust off.
         Write(Path.Combine(home, ".gemini", "antigravity-acp", "trusted_workspaces.json"), JsonEscape(AntigravityTrust.Canonical(folder)));
-        Require(Ask().Items.Single(item => item.Kind == "hook" && item.Scope == "project").Mark.Length == 0, "A trusted workspace's hooks lose the mark.");
+        var merged = Ask().Items.Where(item => item.Kind == "hook").Select(item => item.Name + " " + item.Scope + " [" + item.Mark + "]").ToList();
+        Require(merged.SequenceEqual(["guard user [not loaded]", "quiet user [off]", "default project []", "guard project []", "quiet project [off]"]),
+            "Trusted, the files merge as the agent merges them: the global file sets enabled, the first file keeps an event: " + string.Join("; ", merged));
         var link = Path.Combine(directory, "link");
         Directory.CreateSymbolicLink(link, Path.GetDirectoryName(folder)!);
         var linked = AntigravityHost.Answer(new AcpChildAsk("q", AntigravityManifest.Id, Agy.Id, "/w", Path.Combine(link, "app"), new Dictionary<string, string>()), home);
-        Require(linked.Items.Single(item => item.Kind == "hook" && item.Scope == "project").Mark.Length == 0, "Trust matches the real path behind a link.");
+        Require(linked.Items.Single(item => item.Kind == "hook" && item.Name == "default").Mark.Length == 0, "Trust matches the real path behind a link.");
         File.Delete(Path.Combine(home, ".gemini", "antigravity-acp", "trusted_workspaces.json"));
-        Require(Ask(new Dictionary<string, string> { [AntigravityProfile.TrustOffVariable] = "Yes" }).Items.Single(item => item.Kind == "hook" && item.Scope == "project").Mark.Length == 0,
+        Require(Ask(new Dictionary<string, string> { [AntigravityProfile.TrustOffVariable] = "Yes" }).Items.Single(item => item.Kind == "hook" && item.Name == "default").Mark.Length == 0,
             "AGY_ACP_DISABLE_WORKSPACE_TRUST trusts every workspace.");
         // GEMINI_HOME with a leading ~ is under the user's home.
         Require(Ask(new Dictionary<string, string> { [AntigravityProfile.HomeVariable] = "~/.gemini" }).Items.Count == items.Count, "A leading ~ in GEMINI_HOME is the user's home.");
