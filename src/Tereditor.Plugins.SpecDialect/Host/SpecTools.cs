@@ -10,6 +10,18 @@ internal static partial class SpecTools
 {
     private static readonly ConcurrentDictionary<string, SpecIndex> Indexes = new(StringComparer.Ordinal);
     private static SpecIndex Index(string cwd) => Indexes.GetOrAdd(cwd, root => new(root));
+
+    /// <summary>Drops the indexes of a removed workspace: its root and any folder inside it a caller's terminal ran from.</summary>
+    internal static void Forget(string workspace)
+    {
+        var root = Path.TrimEndingDirectorySeparator(workspace);
+        foreach (var key in Indexes.Keys)
+            if (key == root || key.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal) || key.StartsWith(root + '/', StringComparison.Ordinal))
+                Indexes.TryRemove(key, out _);
+    }
+
+    /// <summary>Whether a tool call has an index for <paramref name="root"/>, for the checks.</summary>
+    internal static bool IsIndexed(string root) => Indexes.ContainsKey(root);
     private static PluginToolResult Error(string message) => new("Error: " + message) { IsError = true, Details = new { Error = message } };
     private static PluginToolResult Result(string text, object details) => new(text) { Details = details };
     private static string EnumName<T>(T value) => PluginJson.SerializeToElement(value).GetString()!;

@@ -139,6 +139,13 @@ internal static class SpecDialectChecks
         Console.WriteLine("PASS fork plugin-spec-dialect host: graph rejects an unknown workspace");
 
         Require((await Graph(worktree)).Nodes.Single().Id == "wt", "A worktree workspace reads its own tree.");
+        // A terminal's spec tool keeps its own index of the folder it runs in, which must go with the workspace too.
+        var inWorktree = Directory.CreateDirectory(Path.Combine(worktree, "sub")).FullName;
+        foreach (var cwd in new[] { worktree, inWorktree })
+        {
+            var validated = await runtime.McpTools(new TerminalRef(worktree, "tab"), cwd).Single(tool => tool.Name == "spec_validate").Call(new JsonObject(), CancellationToken.None);
+            Require(!validated.Error && SpecTools.IsIndexed(cwd), $"A spec tool call in {cwd} indexes it: {validated.Text}");
+        }
         trees[project] = [new(project, "main", true, false)];
         // The runtime watches the latest snapshot, so a listing and its removal published together can coalesce.
         await Until(async () =>
@@ -152,6 +159,7 @@ internal static class SpecDialectChecks
             try { await Graph(worktree); return false; }
             catch (PluginCallException error) when (error.Message.Contains("Unknown workspace", StringComparison.Ordinal)) { return true; }
         }, "a removed workspace's cached index is evicted");
+        await Until(() => Task.FromResult(!SpecTools.IsIndexed(worktree) && !SpecTools.IsIndexed(inWorktree)), "a removed workspace's spec tool indexes are evicted");
         Console.WriteLine("PASS fork plugin-spec-dialect host: removing a workspace evicts its cached index");
 
         var tools = runtime.McpTools(new TerminalRef(project, "tab"), project);

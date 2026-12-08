@@ -3,5 +3,6 @@
     <PackageReference Include="YamlDotNet" />
     <ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
     <ProjectReference Include="../Contract/Tereditor.Plugins.SpecDialect.csproj" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
   </ItemGroup>
 </Project>

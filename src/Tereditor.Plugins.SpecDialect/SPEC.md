@@ -22,7 +22,8 @@ Settings › Plugins › Specs can disable it on local or remote hosts. Disablin
 seven MCP tools from listings and rejects new calls; re-enabling restores them. Projects
 without specs do not need a spec workflow.
 Graph reads name a workspace; unknown workspaces fail. The host resolves its current identity,
-watches its files and caches an index for it. Removing the workspace evicts that index. A spec
+watches its files and caches an index for it. The `spec_*` tools keep their own index per folder a call runs in.
+Removing the workspace evicts its graph index and every tool index at or under its root (`--specs`). A spec
 without a title uses its id as the display title.
 
 ## Boundary

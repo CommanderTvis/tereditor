@@ -36,7 +36,9 @@ public sealed class SpecDialectHost : PluginHostModule
         context.Method(SpecDialectContract.Graph, (parameters, _, ct) => GraphAsync(parameters.WorkspaceId, ct));
         context.OnWorkspace(change =>
         {
-            if (change is WorkspaceRemoved removed) indexes.TryRemove(removed.Id, out _);
+            if (change is not WorkspaceRemoved removed) return;
+            indexes.TryRemove(removed.Id, out _);
+            SpecTools.Forget(removed.Id);
         });
         // A tool works on the caller's own checkout unless it names another workspace of the same project.
         async ValueTask<(string? Root, string? Error)> ResolveRoot(PluginToolContext call, string? workspace, CancellationToken ct)
