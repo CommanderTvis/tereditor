@@ -10,10 +10,12 @@ namespace Tereditor.Plugins.A2ui.UI;
 
 /// <summary>
 /// Draws A2UI in chat replies and tool results as live controls while the plugin is on. Each row owns a client engine
-/// session and its surface views; a streamed payload that grows applies only its new messages. An action goes into the
-/// composer, unsent. Edits stay local. Web images follow the plugin's setting; local files do not load here. UI thread only.
+/// session and its surface views; a streamed payload that grows applies only its new messages. A button press goes to
+/// the chat through <see cref="A2uiDelivery"/> like the pane's (sent when the chat is idle, held while it works or asks
+/// something), with a notification when it waits; without a mounted chat it goes into the composer, unsent. Edits stay
+/// local. Web images follow the plugin's setting; local files do not load here. UI thread only.
 /// </summary>
-internal sealed class A2uiChatRenderer(Func<bool> loadWebMedia) : ChatInlineRenderer
+internal sealed class A2uiChatRenderer(Func<bool> loadWebMedia, A2uiDelivery delivery, Action<string> notify) : ChatInlineRenderer
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30), MaxResponseContentBufferSize = 10 * 1024 * 1024 };
 
@@ -27,7 +29,7 @@ internal sealed class A2uiChatRenderer(Func<bool> loadWebMedia) : ChatInlineRend
         public Dictionary<string, A2uiSurfaceView> Views { get; } = new(StringComparer.Ordinal);
     }
 
-    public override Control Create(IChatInlineHost host) => new Embed(new Host(host, loadWebMedia));
+    public override Control Create(IChatInlineHost host) => new Embed(new Host(host, loadWebMedia, delivery, notify));
 
     public override void Update(Control control, string payload)
     {
@@ -64,14 +66,24 @@ internal sealed class A2uiChatRenderer(Func<bool> loadWebMedia) : ChatInlineRend
         return text.Length <= 4000 ? text : text[..4000] + "…";
     }
 
-    private sealed class Host(IChatInlineHost chat, Func<bool> loadWebMedia) : IA2uiViewHost
+    private sealed class Host(IChatInlineHost chat, Func<bool> loadWebMedia, A2uiDelivery delivery, Action<string> notify) : IA2uiViewHost
     {
         public bool LoadWebMediaAutomatically => loadWebMedia();
 
-        public void Send(IReadOnlyList<JsonObject> messages)
+        public void Send(IReadOnlyList<JsonObject> messages, bool userAction)
         {
             foreach (var message in messages)
-                if (message["action"] is JsonObject action) chat.Prompt(PromptText(action));
+            {
+                if (message["action"] is not JsonObject action) continue;
+                if (userAction && A2uiDelivery.Delivers(chat.WorkspaceId, chat.ChatId)) _ = Deliver(PromptText(action));
+                else chat.Prompt(PromptText(action));
+            }
+        }
+
+        private async Task Deliver(string text)
+        {
+            await delivery.Add(chat.WorkspaceId, chat.ChatId, text);
+            if (delivery.Note(chat.WorkspaceId, chat.ChatId) is { } note) notify(note);
         }
 
         public void Edited(string surfaceId, string path, JsonNode? value) { }

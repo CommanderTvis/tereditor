@@ -16,27 +16,47 @@ namespace Tereditor.Plugins.A2ui.UI;
 
 /// <summary>
 /// The companion pane: the tab's shown surface, drawn by the A2UI renderer over this client's session, with a header to
-/// close it. Actions, edits and media go to the host half; an action no tool call waits for lands in the chat's composer.
+/// close it. Actions, edits and media go to the host half. A button press no tool call waits for comes back and goes to
+/// the agent through <see cref="A2uiDelivery"/>; the note under the surface says when it waits or went in unsent.
 /// </summary>
 internal sealed partial class A2uiPane : DockPanel
 {
     private readonly IPluginUIContext context;
     private readonly A2uiClients clients;
+    private readonly A2uiDelivery delivery;
     private readonly CompanionHost host;
     private readonly TextBlock title;
     private readonly ContentControl body;
+    private readonly DockPanel noteRow;
+    private readonly TextBlock note;
+    private readonly Button discard;
     private readonly ViewHost viewHost;
     private A2uiSurfaceView? view;
     private (A2uiSession Session, string Surface)? shown;
 
-    public A2uiPane(IPluginUIContext context, A2uiClients clients, CompanionHost host)
+    public A2uiPane(IPluginUIContext context, A2uiClients clients, A2uiDelivery delivery, CompanionHost host)
     {
-        this.context = context; this.clients = clients; this.host = host;
-        viewHost = new ViewHost(context, host, this);
+        this.context = context; this.clients = clients; this.delivery = delivery; this.host = host;
+        viewHost = new ViewHost(context, host, delivery, this);
         AvaloniaXamlLoader.Load(this);
         title = this.FindControl<TextBlock>("A2uiTitle")!;
         body = this.FindControl<ContentControl>("A2uiBody")!;
+        noteRow = this.FindControl<DockPanel>("A2uiNoteRow")!;
+        note = this.FindControl<TextBlock>("A2uiNote")!;
+        discard = this.FindControl<Button>("A2uiDiscard")!;
         this.FindControl<Button>("A2uiClose")!.Click += (_, _) => CloseShown();
+        discard.Click += (_, _) => delivery.Discard(host.WorkspaceId, host.TabKey);
+    }
+
+    /// <summary>The note under the surface, or null when none shows (for checks).</summary>
+    internal string? NoteText => noteRow.IsVisible ? note.Text : null;
+
+    private void ShowNote()
+    {
+        var text = delivery.Note(host.WorkspaceId, host.TabKey);
+        note.Text = text;
+        noteRow.IsVisible = text is not null;
+        discard.IsVisible = delivery.Held(host.WorkspaceId, host.TabKey) > 0;
     }
 
     internal A2uiSurfaceView? View => view;
@@ -45,13 +65,16 @@ internal sealed partial class A2uiPane : DockPanel
     {
         base.OnAttachedToVisualTree(e);
         clients.Changed += Refresh;
+        delivery.Changed += ShowNote;
         Refresh();
+        ShowNote();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         clients.Changed -= Refresh;
+        delivery.Changed -= ShowNote;
     }
 
     private void Refresh()
@@ -84,7 +107,7 @@ internal sealed partial class A2uiPane : DockPanel
     }
 
     /// <summary>The renderer's way out: every call that waits goes through the host half off the UI thread.</summary>
-    internal sealed class ViewHost(IPluginUIContext context, CompanionHost host, Control anchor) : IA2uiViewHost
+    internal sealed class ViewHost(IPluginUIContext context, CompanionHost host, A2uiDelivery delivery, Control anchor) : IA2uiViewHost
     {
         // Edits and actions reach the host in the order the user made them, so a2ui_read ends on the final value.
         private Task tail = Task.CompletedTask;
@@ -102,20 +125,27 @@ internal sealed partial class A2uiPane : DockPanel
 
         public bool LoadWebMediaAutomatically => context.Settings<A2uiSettings>().LoadWebMedia;
 
-        public void Send(IReadOnlyList<JsonObject> messages)
+        public void Send(IReadOnlyList<JsonObject> messages, bool userAction)
         {
             var json = new JsonArray([.. messages.Select(message => (JsonNode)message.DeepClone())]).ToJsonString();
+            // Only the user's own press is sent on their behalf, and only where this client sees the agent's prompt.
+            var delivers = userAction && A2uiDelivery.Delivers(host.WorkspaceId, host.TabKey);
             Enqueue(async () =>
             {
                 JsonElement element;
                 using (var document = JsonDocument.Parse(json)) element = document.RootElement.Clone();
-                var result = await context.RequestAsync(A2uiContract.Send, new A2uiSendParams(host.WorkspaceId, host.TabKey, element));
-                if (result.Prompt is { } prompt) Dispatcher.UIThread.Post(() => Prompt(prompt));
+                var result = await context.RequestAsync(A2uiContract.Send, new A2uiSendParams(host.WorkspaceId, host.TabKey, element) { ClientDelivers = delivers });
+                if (result.Prompt is { } prompt) Dispatcher.UIThread.Post(() => Deliver(prompt, delivers));
             });
         }
 
-        private void Prompt(string text)
+        private void Deliver(string text, bool delivers)
         {
+            if (delivers)
+            {
+                _ = delivery.Add(host.WorkspaceId, host.TabKey, text);
+                return;
+            }
             if (ChatPrompts.Insert(host.WorkspaceId, host.TabKey, text)) return;
             context.CopyText(text, "The action was copied. Paste it into the agent's prompt.");
         }

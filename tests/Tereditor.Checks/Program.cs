@@ -1133,6 +1133,13 @@ internal static class Program
             E2E.A2uiToggleE2E.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--a2ui-submit"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            A2uiSubmitChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--a2ui-conformance"]))
         {
             A2uiConformanceChecks.Run();
@@ -2161,6 +2168,7 @@ internal static class Program
         // The host half runs on the pool: after the headless setup an await on this thread would wait on a dispatcher nobody pumps.
         Gate.Case("git-events", () => Task.Run(() => GitEventChecks.RunAsync(root)).GetAwaiter().GetResult());
         Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
+        Gate.Case("a2ui-submit", A2uiSubmitChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -14,8 +14,17 @@ Version 0.9 is not accepted.
 ## Your answers
 
 - What you type into fields goes to the agent's copy of the surface. The agent can read it with `a2ui_read`.
-- When you press a button, the agent gets the action. If the agent is waiting for it, it gets it at once. If not, the
-  action is typed into the agent's prompt. Nothing is sent until you press Enter or Send.
+- When you press a button, the agent gets the action. If the agent is waiting for it, it gets it at once.
+- If not, tereditor sends the action to the agent as a message, with Enter, when the agent waits at an empty prompt.
+- If the agent is working or shows a question, a permission request or another dialog, nothing is typed. The action
+  waits and is sent when the agent is done. A note under the surface says so, and Discard drops it. A Claude Code chat
+  queues messages safely, so there the action is queued at once while a turn runs.
+- If you have a draft in the prompt, the action goes after your draft, unsent. Your draft is never sent for you. In a
+  chat, the action is sent on its own and your draft stays in the box.
+- If tereditor can't tell what the agent is doing, the action goes into the prompt unsent. Press Enter to send it.
+- Only your own button presses are sent. A surface can't press a button by itself.
+- Claude Code and Codex terminals and agent chats work this way. In other agent terminals, and when the agent's tab is
+  not open in this window, the action is typed into the prompt unsent, as before.
 
 ## Safety
 

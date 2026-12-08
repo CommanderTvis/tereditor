@@ -9,8 +9,9 @@ namespace Tereditor.Plugins.A2ui.Host;
 /// <summary>
 /// The A2UI surfaces of every agent tab, keyed by workspace and tab key. The host engine validates and stores what an
 /// agent sends, answers its renderer function calls and keeps the data model the UI edits; clients render the
-/// published snapshot and patch it with each batch. An action goes to a waiting <c>a2ui</c> call, else into the
-/// agent's prompt (typed into its terminal, or put in its chat's composer by the client), never sent on its own.
+/// published snapshot and patch it with each batch. An action goes to a waiting <c>a2ui</c> call, else back to the
+/// client that pressed the button, which sends it to the agent when it is idle at an empty prompt. Without such a
+/// client it is typed into the agent's terminal unsent.
 /// </summary>
 internal sealed class A2uiStore
 {
@@ -35,8 +36,9 @@ internal sealed class A2uiStore
         "Components: Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, " +
         "ChoicePicker, Slider, DateTimeInput. Later calls patch the same surfaces in place. The result lists errors (VALIDATION_FAILED, " +
         "INTEGRITY_ERROR, …), renderer function responses and what the user did since your last call. Set `waitSeconds` to wait for the " +
-        "user's next action (a Button event) and get it in the result; without a waiting call, the action is typed into your prompt " +
-        "unsent. Web images show only after the user clicks them unless they chose otherwise; links open only after the user confirms.";
+        "user's next action (a Button event) and get it in the result. Without a waiting call, the user's button press is sent to you " +
+        "as a prompt line starting with [A2UI action, once you are idle (it waits while you work or show a dialog, and goes into the " +
+        "prompt unsent when the user has a draft there; where tereditor cannot see your prompt, it is typed in unsent). Web images show only after the user clicks them unless they chose otherwise; links open only after the user confirms.";
 
     internal const string ReadDescription =
         "Read this tab's A2UI surfaces as JSON: each surface's id, catalog, components and current data model (with the user's edits), " +
@@ -189,8 +191,8 @@ internal sealed class A2uiStore
         }
     }
 
-    /// <summary>Messages a client's renderer produced. Actions go to a waiting call or into the agent's prompt.</summary>
-    internal A2uiSendResult Receive(string workspaceId, string tabKey, JsonElement messages)
+    /// <summary>Messages a client's renderer produced. Actions go to a waiting call, else back to a client that delivers them, else into the agent's prompt.</summary>
+    internal A2uiSendResult Receive(string workspaceId, string tabKey, JsonElement messages, bool clientDelivers = false)
     {
         if (messages.ValueKind != JsonValueKind.Array || messages.GetRawText().Length > A2uiProtocol.MaxPayloadBytes) return new A2uiSendResult(false);
         var prompts = new List<string>();
@@ -221,7 +223,7 @@ internal sealed class A2uiStore
         }
         if (prompts.Count == 0) return new A2uiSendResult(delivered);
         var text = string.Join(" ", prompts);
-        if (isTerminal(workspaceId, tabKey) && typeInto is { } type)
+        if (!clientDelivers && isTerminal(workspaceId, tabKey) && typeInto is { } type)
         {
             type(new TerminalRef(workspaceId, tabKey), text);
             return new A2uiSendResult(true);

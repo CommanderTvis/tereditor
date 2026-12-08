@@ -10,7 +10,7 @@ public sealed class A2uiHost : PluginHostModule
     internal A2uiStore Store { get; } = new();
 
     /// <summary>The list item about <c>a2ui</c> in the instructions agent plugins give sessions.</summary>
-    internal const string Guidance = "`a2ui`: an interactive A2UI 1.0 surface (form, card, choices, buttons) beside your tab when you need structured input or want to show structured results. Later calls patch it in place; set `waitSeconds` to get the user's button press back in the result, else it is typed into your prompt. `a2ui_read` returns the surfaces and the values the user entered.";
+    internal const string Guidance = "`a2ui`: an interactive A2UI 1.0 surface (form, card, choices, buttons) beside your tab when you need structured input or want to show structured results. Later calls patch it in place; set `waitSeconds` to get the user's button press back in the result, else it is sent to you as a prompt when you are idle. `a2ui_read` returns the surfaces and the values the user entered.";
 
     public override PluginContract Contract => A2uiContract.Contract;
 
@@ -24,12 +24,12 @@ public sealed class A2uiHost : PluginHostModule
             // Only a terminal running an agent gets text typed in: a bare shell would take it as a command line.
             (workspaceId, tabKey) => context.Terminals().Any(item => item.Terminal.WorkspaceId == workspaceId && item.Terminal.TabKey == tabKey)
                 && context.AgentRecord(new TerminalRef(workspaceId, tabKey)) is not null,
-            // No carriage return: the text waits in the agent's prompt for the user to send.
+            // The fallback when no client delivers it: no carriage return, the text waits in the agent's prompt.
             (terminal, text) => context.WriteTerminal(terminal, text),
             new Persistence(context));
 
         context.Method(A2uiContract.Get, (query, _, _) => ValueTask.FromResult(Store.ForWorkspace(query.WorkspaceId)));
-        context.Method(A2uiContract.Send, (send, _, _) => ValueTask.FromResult(Store.Receive(send.WorkspaceId, send.TabKey, send.Messages)));
+        context.Method(A2uiContract.Send, (send, _, _) => ValueTask.FromResult(Store.Receive(send.WorkspaceId, send.TabKey, send.Messages, send.ClientDelivers)));
         context.Method(A2uiContract.Edit, (edit, _, _) => ValueTask.FromResult(Store.Edit(edit.WorkspaceId, edit.TabKey, edit.SurfaceId, edit.Path, edit.Value)));
         context.Method(A2uiContract.Close, (close, _, _) => ValueTask.FromResult(Store.Close(close.WorkspaceId, close.TabKey, close.SurfaceId)));
         context.Method(A2uiContract.Media, async (media, _, cancellationToken) =>

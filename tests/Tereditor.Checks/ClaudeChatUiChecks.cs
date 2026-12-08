@@ -361,8 +361,8 @@ internal static partial class ClaudeChatUiChecks
     }
 
     // Without the Agent UI plugin a tool result's A2UI shows as plain text. With it, the surface draws inline under the card
-    // with live controls; a streamed update patches it (the field keeps its instance, focus and caret); a button press puts
-    // the action in the composer, unsent. Turning the plugin off again brings the plain text back.
+    // with live controls; a streamed update patches it (the field keeps its instance, focus and caret); a button press is
+    // sent to the idle chat as its own message and the user's draft stays. Turning the plugin off again brings the plain text back.
     private static void InlineA2ui()
     {
         // A chat of its own, so no earlier test's draft is in its composer.
@@ -394,7 +394,8 @@ internal static partial class ClaudeChatUiChecks
             Require(plain is { IsEffectivelyVisible: true } && plain.Text!.Contains("\"createSurface\"", StringComparison.Ordinal),
                 $"Without the plugin the payload shows as plain text, got {(plain is null ? "none" : $"visible={plain.IsEffectivelyVisible} '{plain.Text}'")}.");
             Require(!view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().Any(), "Without the plugin no A2UI controls are made.");
-            using var registration = ChatInlineRenderers.RegisterA2ui(new Tereditor.Plugins.A2ui.UI.A2uiChatRenderer(() => false));
+            var notes = new List<string>();
+            using var registration = ChatInlineRenderers.RegisterA2ui(new Tereditor.Plugins.A2ui.UI.A2uiChatRenderer(() => false, new Tereditor.Plugins.A2ui.UI.A2uiDelivery(), notes.Add));
             Frame(window); Frame(window);
             var surface = view.GetVisualDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().SingleOrDefault();
             Require(surface is { IsEffectivelyVisible: true } && surface.Bounds.Height > 40, "The tool result's surface shows inline.");
@@ -410,11 +411,13 @@ internal static partial class ClaudeChatUiChecks
             Require(ReferenceEquals(view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(candidate => candidate.Name != "ChatInput" && candidate.FindAncestorOfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>() is not null), box) && box.IsFocused && box.CaretIndex == 2 && box.Text == "Ada",
                 "A streamed update keeps the inline field, its focus, caret and text.");
 
+            view.Input.Text = "my draft";
             var button = surface!.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Classes.Contains("a2ui-button"));
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Frame(window);
-            Require(view.Input.Text?.StartsWith("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) == true && view.Input.Text.Contains("\"Ada\"", StringComparison.Ordinal), $"The action lands in the composer, got '{view.Input.Text}'.");
-            Require(chat.Sends.Count == 0, "The action is not sent.");
+            E2eWorkspace.Until(() => chat.Sends.Count == 1, "the inline button press is sent");
+            Require(chat.Sends[0].StartsWith("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) && chat.Sends[0].Contains("\"Ada\"", StringComparison.Ordinal) && chat.SendParams[0].DraftRevision is null,
+                $"The idle chat gets the action as its own message, got '{chat.Sends[0]}'.");
+            Require(view.Input.Text == "my draft" && notes.Count == 0, $"The user's draft stays in the composer and nothing needs saying, got '{view.Input.Text}' and {notes.Count} notes.");
             view.Input.Text = "";
 
             // The plugin turns off: the live surface goes and the plain text comes back.
@@ -424,6 +427,82 @@ internal static partial class ClaudeChatUiChecks
                 "Turning the plugin off shows the payload as plain text again.");
         }
         finally { window.Close(); }
+    }
+
+    // An Agent UI button press reaches a mounted chat through its AgentPrompts target: sent as its own message when the
+    // chat is idle, or while a turn runs where the host queues prompts; held while a permission request waits or a turn
+    // runs on a host that does not queue, and sent once the chat is idle; put in the composer unsent when the chat failed.
+    // The user's draft never goes with it.
+    internal static void SubmitToChat()
+    {
+        const string SubmitChat = "chat-a2ui-submit";
+        var chat = new FakeChat();
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, SubmitChat);
+        var window = new Window { Width = 800, Height = 600, Content = view, Background = Ui.Surface };
+        var clock = DateTime.UtcNow;
+        var delivery = new Tereditor.Plugins.A2ui.UI.A2uiDelivery(() => clock);
+        Require(!Tereditor.Plugins.A2ui.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A chat that is not mounted is not a target.");
+        window.Show();
+        try
+        {
+            Frame(window);
+            Require(Tereditor.Plugins.A2ui.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A mounted chat is a target.");
+            void Header(ChatHeader header) { chat.Push(new ChatHeaderPush(Workspace, SubmitChat, header)); Frame(window); }
+            void Press(string text)
+            {
+                clock += TimeSpan.FromSeconds(10);
+                var pressed = delivery.Add(Workspace, SubmitChat, text);
+                E2eWorkspace.Until(() => pressed.IsCompleted, "the press is offered");
+                Frame(window);
+            }
+            void Retry()
+            {
+                clock += TimeSpan.FromSeconds(10);
+                var retried = delivery.Retry();
+                E2eWorkspace.Until(() => retried.IsCompleted, "held presses are offered again");
+                Frame(window);
+            }
+            Header(new ChatHeader(ChatStatus.Idle));
+            view.Input.Text = "my draft";
+
+            // Idle: sent at once, on its own; the draft stays.
+            Press("idle");
+            Require(chat.Sends.SequenceEqual(["idle"]) && view.Input.Text == "my draft" && delivery.Held(Workspace, SubmitChat) == 0 && delivery.Note(Workspace, SubmitChat) is null,
+                $"An idle chat gets the press as its own message and keeps the draft, got sends [{string.Join(", ", chat.Sends)}], draft '{view.Input.Text}'.");
+
+            // A permission request: held, said so, then sent once the chat is idle again.
+            Header(new ChatHeader(ChatStatus.AwaitingPermission));
+            Press("dialog");
+            Require(chat.Sends.Count == 1 && delivery.Held(Workspace, SubmitChat) == 1 && delivery.Note(Workspace, SubmitChat)?.Contains("is asking you something", StringComparison.Ordinal) == true,
+                $"A permission request holds the press, got note '{delivery.Note(Workspace, SubmitChat)}'.");
+            Header(new ChatHeader(ChatStatus.Idle));
+            Retry();
+            Require(chat.Sends.SequenceEqual(["idle", "dialog"]) && delivery.Held(Workspace, SubmitChat) == 0, "The held press goes once the chat is idle.");
+
+            // Busy on a host that does not queue: held until idle.
+            Header(new ChatHeader(ChatStatus.Running));
+            Press("busy");
+            Require(chat.Sends.Count == 2 && delivery.Note(Workspace, SubmitChat)?.Contains("is working", StringComparison.Ordinal) == true, "A running turn without a queue holds the press.");
+            Header(new ChatHeader(ChatStatus.Idle));
+            Retry();
+            Require(chat.Sends.SequenceEqual(["idle", "dialog", "busy"]), "The press goes when the turn ends.");
+
+            // Busy on a host that queues prompts as their own items: sent at once.
+            Header(new ChatHeader(ChatStatus.Running) { CanSendQueuedNow = true });
+            Press("queued");
+            Require(chat.Sends.SequenceEqual(["idle", "dialog", "busy", "queued"]) && delivery.Held(Workspace, SubmitChat) == 0, "A host that queues takes the press during a turn.");
+
+            // A failed chat: nothing is sent; the press waits in the composer after the draft.
+            Header(new ChatHeader(ChatStatus.Failed));
+            Press("failed");
+            Require(chat.Sends.Count == 4 && view.Input.Text == "my draft failed" && delivery.Note(Workspace, SubmitChat)?.Contains("unsent", StringComparison.Ordinal) == true,
+                $"A failed chat gets the press in the composer, unsent, got '{view.Input.Text}'.");
+            Require(chat.SendParams.All(sent => sent.DraftRevision is null), "No press claims the user's draft.");
+            view.Input.Text = "";
+            Frame(window);
+        }
+        finally { window.Close(); }
+        Require(!Tereditor.Plugins.A2ui.UI.A2uiDelivery.Delivers(Workspace, SubmitChat), "A closed chat is no longer a target.");
     }
 
     // An Agent UI action with no waiting tool call joins the chat's draft, unsent, and syncs like typed text; a chat not

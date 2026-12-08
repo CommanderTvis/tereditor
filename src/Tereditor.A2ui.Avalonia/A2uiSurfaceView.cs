@@ -155,13 +155,13 @@ public sealed partial class A2uiSurfaceView : Grid
             entries[stale].Media?.Cancel();
             entries.Remove(stale);
         }
-        Flush();
+        Flush(userAction: false);
     }
 
-    private void Flush()
+    private void Flush(bool userAction)
     {
         var outbox = session.TakeOutbox();
-        if (outbox.Count > 0) host.Send(outbox);
+        if (outbox.Count > 0) host.Send(outbox, userAction);
     }
 
     /// <summary>The control for a node: the one made for its key last time, patched, or a new one.</summary>
@@ -263,7 +263,7 @@ public sealed partial class A2uiSurfaceView : Grid
         session.OpenUrlHandler = AskToOpen;
         try { A2uiTree.Act(session, entry.Node, DateTimeOffset.UtcNow); }
         finally { session.OpenUrlHandler = previous; }
-        Flush();
+        Flush(userAction: true);
     }
 
     /// <summary>
@@ -327,7 +327,7 @@ public sealed partial class A2uiSurfaceView : Grid
         catch (A2uiException error)
         {
             session.ReportError(error.Code, error.Message, SurfaceId);
-            Flush();
+            Flush(userAction: false);
             return;
         }
         host.Edited(SurfaceId, absolute, value?.DeepClone());

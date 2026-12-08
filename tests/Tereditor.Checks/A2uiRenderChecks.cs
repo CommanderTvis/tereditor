@@ -53,7 +53,14 @@ internal static class A2uiRenderChecks
         public bool LoadWebMediaAutomatically { get; set; }
         public byte[]? Bytes { get; set; }
 
-        public void Send(IReadOnlyList<JsonObject> messages) => Sent.AddRange(messages);
+        /// <summary>For each sent message, whether it came from the user's own press of a Button.</summary>
+        public List<bool> UserAction { get; } = [];
+
+        public void Send(IReadOnlyList<JsonObject> messages, bool userAction)
+        {
+            Sent.AddRange(messages);
+            UserAction.AddRange(messages.Select(_ => userAction));
+        }
         public void Edited(string surfaceId, string path, JsonNode? value) => Edits.Add((path, value));
 
         public Task<A2uiMediaBytes?> LoadMediaAsync(string surfaceId, string url, CancellationToken token)

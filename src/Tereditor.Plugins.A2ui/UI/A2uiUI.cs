@@ -12,6 +12,7 @@ public sealed class A2uiUI : PluginUIModule
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
         var clients = new A2uiClients();
+        var delivery = new A2uiDelivery();
         var subscriptions = new Dictionary<string, IDisposable>();
 
         void Watch(string workspaceId)
@@ -26,6 +27,7 @@ public sealed class A2uiUI : PluginUIModule
         {
             var snapshot = !clients.Knows(payload.WorkspaceId);
             var opened = clients.Apply(payload);
+            delivery.Keep(payload.WorkspaceId, payload.Tabs.Keys);
             context.Invalidate();
             if (!snapshot)
                 foreach (var tabKey in opened) context.FocusCompanion(new CompanionHost(payload.WorkspaceId, tabKey), Kind);
@@ -40,13 +42,14 @@ public sealed class A2uiUI : PluginUIModule
         var watching = context.WatchHost(host => host.Workspaces, (_, _) => WatchAll(context.Host()));
 
         // While the plugin is on, chats draw A2UI in replies and tool results; off, they show it as plain text.
-        var renderer = ChatInlineRenderers.RegisterA2ui(new A2uiChatRenderer(() => context.Settings<A2uiSettings>().LoadWebMedia));
+        var renderer = ChatInlineRenderers.RegisterA2ui(new A2uiChatRenderer(() => context.Settings<A2uiSettings>().LoadWebMedia, delivery,
+            note => context.Notify(PluginNotificationKind.Info, note)));
         context.SettingsSection(new("Agent UI", A2uiContract.Manifest.Icon, () => new A2uiSettingsView(context)));
         context.Companion(new CompanionRegistration(Kind, "Agent UI", A2uiContract.Manifest.Icon, host =>
         {
             Watch(host.WorkspaceId);
             return clients.Get(host) is not null;
-        }, host => new A2uiPane(context, clients, host))
+        }, host => new A2uiPane(context, clients, delivery, host))
         {
             InstanceTitle = host => clients.Get(host)?.Shown is { } surface ? A2uiClients.Title(surface) : null,
             Items = host => clients.Get(host) is { } client ? [.. client.Surfaces.Select(A2uiClients.Title)] : [],
@@ -56,6 +59,7 @@ public sealed class A2uiUI : PluginUIModule
         {
             renderer.Dispose();
             watching.Dispose();
+            foreach (var workspace in subscriptions.Keys) delivery.Keep(workspace, []);
             foreach (var subscription in subscriptions.Values) subscription.Dispose();
             subscriptions.Clear();
         };

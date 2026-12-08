@@ -22,11 +22,18 @@ public sealed record A2uiChanged(string WorkspaceId, IReadOnlyDictionary<string,
 public sealed record A2uiQuery(string WorkspaceId);
 
 /// <summary>Renderer-to-agent messages a client produced (actions, errors, agent function calls), as a JSON array.</summary>
-public sealed record A2uiSendParams(string WorkspaceId, string TabKey, JsonElement Messages);
+public sealed record A2uiSendParams(string WorkspaceId, string TabKey, JsonElement Messages)
+{
+    /// <summary>
+    /// The client delivers an action no call waits for itself: it pressed the button in this client and can see the
+    /// agent's prompt here, so the host hands the text back instead of typing it into the terminal.
+    /// </summary>
+    public bool ClientDelivers { get; init; }
+}
 
 /// <summary>
 /// What became of the messages. Delivered: a waiting <c>a2ui</c> call took the action, or the host typed it into the
-/// agent's terminal. Otherwise <see cref="Prompt"/> is the text the client puts in the chat's composer, unsent.
+/// agent's terminal, unsent. Otherwise <see cref="Prompt"/> is the text the client delivers to the agent's tab.
 /// </summary>
 public sealed record A2uiSendResult(bool Delivered)
 {

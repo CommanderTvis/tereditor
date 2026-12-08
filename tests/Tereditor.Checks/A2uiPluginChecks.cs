@@ -20,8 +20,8 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// The Agent UI plugin: the a2ui tool validates and stores a tab's surfaces and answers with errors and what the user
-/// did; an action reaches a waiting call, else is typed into the terminal unsent or handed back for the chat's
-/// composer; a2ui_read returns the user's edits; media stays inside the workspace and the agent's folder; and the
+/// did; an action reaches a waiting call, else goes back to a client that delivers it, else is typed into the terminal
+/// unsent or handed back for the chat's composer; a2ui_read returns the user's edits; media stays inside the workspace and the agent's folder; and the
 /// client applies each publish as a patch that keeps focus.
 /// </summary>
 internal static class A2uiPluginChecks
@@ -132,7 +132,12 @@ internal static class A2uiPluginChecks
         store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Objects(Form())), CancellationToken.None).AsTask().GetAwaiter().GetResult();
         store.RunTool(new TerminalRef(Workspace, ChatTab), null, new A2uiToolParams(Objects(Form("chat-form"))), CancellationToken.None).AsTask().GetAwaiter().GetResult();
 
-        // A terminal agent gets the action typed into its prompt, on one line, never with Enter.
+        // A client that delivers the press itself (it sees the agent's prompt) gets the text back; nothing is typed.
+        var handed = store.Receive(Workspace, Terminal, Messages(Action("form")), clientDelivers: true);
+        Require(!handed.Delivered && handed.Prompt?.StartsWith("[A2UI action \"submit\" on surface form]", StringComparison.Ordinal) == true && typed.Lines.Count == 0,
+            "A terminal's action comes back to a client that delivers it, and the host types nothing.");
+
+        // Without such a client, a terminal agent gets the action typed into its prompt, on one line, never with Enter.
         var action = Action("form");
         action["action"]!["context"]!["note"] = "line one\nline two\r";
         var terminal = store.Receive(Workspace, Terminal, Messages(action));

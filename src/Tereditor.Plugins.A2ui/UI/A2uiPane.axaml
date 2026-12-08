@@ -10,5 +10,10 @@
     <TextBlock x:Name="A2uiTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
                Foreground="{x:Static kit:Ui.TextBrush}" />
   </DockPanel>
+  <DockPanel x:Name="A2uiNoteRow" DockPanel.Dock="Bottom" Margin="12,4,12,8" IsVisible="False">
+    <Button x:Name="A2uiDiscard" DockPanel.Dock="Right" Content="Discard" Classes="a2ui-button" Margin="8,0,0,0" VerticalAlignment="Top"
+            AutomationProperties.Name="Discard the button presses that wait" />
+    <TextBlock x:Name="A2uiNote" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{x:Static kit:Ui.Muted}" />
+  </DockPanel>
   <ContentControl x:Name="A2uiBody" />
 </DockPanel>

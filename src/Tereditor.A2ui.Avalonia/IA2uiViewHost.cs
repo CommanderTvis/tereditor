@@ -11,8 +11,13 @@ public sealed record A2uiMediaBytes(byte[] Bytes, string? MimeType);
 /// </summary>
 public interface IA2uiViewHost
 {
-    /// <summary>Renderer-to-agent messages the user caused: actions, routed function calls and render errors.</summary>
-    void Send(IReadOnlyList<JsonObject> messages);
+    /// <summary>Renderer-to-agent messages: actions, routed function calls and render errors.</summary>
+    /// <param name="messages">The messages, in order.</param>
+    /// <param name="userAction">
+    /// True only for the messages a user's own press of a Button produced, never for what the surface emitted while it
+    /// drew; only such an action may be submitted to the agent on the user's behalf.
+    /// </param>
+    void Send(IReadOnlyList<JsonObject> messages, bool userAction);
 
     /// <summary>A two-way binding wrote <paramref name="value"/> at <paramref name="path"/> of a surface's data model.</summary>
     void Edited(string surfaceId, string path, JsonNode? value);

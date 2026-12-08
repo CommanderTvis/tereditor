@@ -29,8 +29,10 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   `warnings` (integrity: dangling or unreachable components), `sinceLastCall` (client errors, agent function calls and
   `surfaceClosed` notes the agent has not seen) and, when it waited, `action` or `waited`.
 - An action goes to the tab's waiting `a2ui` call. Without one, it becomes one line of text (`[A2UI action "name" on
-  surface id] {json}`, controls replaced, cut at 4000 characters): typed into a live terminal with no Enter, or handed
-  back to the client for the chat's composer. It is never sent on its own.
+  surface id] {json}`, controls replaced, cut at 4000 characters, always starting with `[`, so it is never a slash or
+  shell command). When the client says it delivers it (`A2uiSendParams.ClientDelivers`: the user pressed the button in
+  that client, which has the tab's `AgentPrompts` target), the text is handed back. Otherwise it is typed into a live
+  agent terminal with no Enter, or handed back for the chat's composer.
 - Each change publishes `changed` per workspace: per tab, the engine snapshot, a sequence number and the batch that made
   the last step. Snapshots persist in plugin state (`surfaces`) with the agent's folder; a closed terminal's tab goes.
 - `media` loads an image for a client: a relative path, absolute path or `file:` URL only inside the agent's folder or
@@ -44,13 +46,22 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
 - The companion `Agent UI` is offered while a tab has surfaces; a tab's first surface opens it. `Items` lists the
   surface titles (metadata `title`, else the id); a new surface comes to the front. The header's Close deletes the
   surface on the host, and the agent learns it on its next call.
-- `A2uiPane.ViewHost` sends renderer output to the host off the UI thread. A returned prompt goes into the chat's
-  composer through `ChatPrompts.Insert` (the chat must be mounted in this client); otherwise it is copied to the
-  clipboard with a note.
+- `A2uiPane.ViewHost` sends renderer output to the host off the UI thread. It asks the host to hand an action back
+  only for the user's own Button press (`IA2uiViewHost.Send`'s `userAction`, set by the renderer's click handler alone)
+  and only when `AgentPrompts.Find` has a target for the tab here. That text goes to `A2uiDelivery`. Any other returned
+  prompt goes into the chat's composer through `ChatPrompts.Insert` (the chat must be mounted in this client);
+  otherwise it is copied to the clipboard with a note.
+- `A2uiDelivery` (one per activation) queues presses per tab and offers each in order through `AgentPrompts.StepAsync`
+  (the rule is in the Agent UI kit's spec): idle at an empty prompt sends it (a terminal: bracketed paste, 250 ms, then
+  Enter); a draft or an unknown state puts it in unsent; busy without a safe queue, a dialog or no prompt on screen
+  writes nothing and keeps it. Kept presses are offered again every second; after a send the next waits 3 seconds, so
+  the hooks can report the turn it started. A tab that loses its surfaces drops what waits. The pane shows the note for
+  its tab under the surface, with Discard while presses wait.
 - Settings: `Always load web images` (`LoadWebMedia`, off). Off, a web image shows its address and a Load button.
 - `A2uiChatRenderer` is registered with `ChatInlineRenderers` for the activation: chats draw A2UI in replies and tool
-  results with a client session per row. An action goes into the composer, edits stay local, web images follow
-  `LoadWebMedia`, and local files do not load inline.
+  results with a client session per row. A press goes through `A2uiDelivery` to the chat (a notification when it
+  waits or goes in unsent), else into the composer; edits stay local, web images follow `LoadWebMedia`, and local
+  files do not load inline.
 
 ## Turning it off
 
@@ -71,6 +82,7 @@ open in the browser, local files are revealed). Sizes are bounded by the engine'
 
 ## Checks
 
-`--a2ui-conformance` (engine), `--a2ui-render` (renderer), `--a2ui-plugin` (this plugin, and `A2uiToggleE2E`: off and
+`--a2ui-conformance` (engine), `--a2ui-render` (renderer), `--a2ui-submit` (sending a press: idle, busy, dialog,
+draft, unknown, discard, chats, user presses only), `--a2ui-plugin` (this plugin, and `A2uiToggleE2E`: off and
 on again in a workbench through the Settings › Plugins switch) and the chat checks `PromptInsert` and `InlineA2ui`
 (plain text without the renderer) in `claude-chat-ui-transcript`.

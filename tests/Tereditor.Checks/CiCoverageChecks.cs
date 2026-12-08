@@ -24,6 +24,7 @@ internal static partial class CiCoverageChecks
         ["--a2ui-conformance"] = Cases("a2ui-conformance"),
         ["--a2ui-render"] = Cases("a2ui-render"),
         ["--a2ui-plugin"] = Cases("a2ui-plugin"),
+        ["--a2ui-submit"] = Cases("a2ui-submit"),
         ["--about"] = Cases("AboutChecks"),
         ["--acp"] = Cases("acp"),
         ["--agent-consistency"] = Cases("agent-consistency"),
