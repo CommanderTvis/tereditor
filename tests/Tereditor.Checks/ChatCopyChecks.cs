@@ -18,6 +18,11 @@ internal static class ChatCopyChecks
         public bool CanCopyConversation => offers;
     }
 
+    // The product formats on the thread pool (ChatView.Copy.cs); so does this check. Blocking on the UI thread's context instead
+    // would hang the gate: the formatter's yield posts back to a dispatcher that nothing pumps while this thread waits.
+    private static string Format(IEnumerable<ChatItem> items, Func<string, string?> full) =>
+        Task.Run(() => ChatConversationText.FormatAsync(items, full)).GetAwaiter().GetResult();
+
     internal static void Run()
     {
         var input = JsonDocument.Parse("""{"command":"echo ```hi```"}""").RootElement.Clone();
@@ -36,7 +41,7 @@ internal static class ChatCopyChecks
             new ChatNoticeItem("n1", 9, ChatNoticeLevel.Info, "This agent continues the conversation but does not show the earlier messages."),
             new ChatResultItem("r1", 10, false),
         };
-        var text = ChatConversationText.FormatAsync(items, id => id == "t2" ? "the whole output" : null).GetAwaiter().GetResult();
+        var text = Format(items, id => id == "t2" ? "the whole output" : null);
         var order = new[] { "## You", "Look at this", "[image]", "[attachment: n.txt]", "### Thinking", "I should run it.", "## Assistant", "### Tool: Bash", "echo ```hi```", "four ticks", "### Tool: Read", "the whole output", "### Tool: Bash (subagent)", "### Notice", "does not show the earlier messages" };
         var at = -1;
         foreach (var part in order)
@@ -48,17 +53,13 @@ internal static class ChatCopyChecks
         Require(!text.Contains("queued later") && !text.Contains("cutx") && text.Split("### Thinking").Length == 2, "A queued message, a cut output with the whole one known, and an empty thinking block stay out.");
         Require(text.Contains("Here is `code`:\n\n```cs\nvar x = 1;\n```"), "A reply is copied as its Markdown source.");
         Require(text.Contains("````bash\necho ```hi```\n````") && text.Contains("`````\nhi\n````\nfour ticks\n`````"), "A fence is longer than any run of backticks inside it.");
-        var cut = ChatConversationText.FormatAsync(items, _ => null).GetAwaiter().GetResult();
+        var cut = Format(items, _ => null);
         Require(cut.Contains("cutx") && cut.Contains("[output cut"), "An output still cut says so instead of passing as whole.");
         Require(ChatConversationText.NeedingFull(items, _ => null).Select(tool => tool.Id).SequenceEqual(["t2"]) && ChatConversationText.NeedingFull(items, id => "x").Count == 0, "Only a cut output without its whole text needs a fetch.");
 
-        // A long conversation is built without holding the caller (the yield lets a pending continuation run).
+        // A long conversation is built in slices that yield, and is still whole and in order.
         var many = Enumerable.Range(0, 5000).Select(n => (ChatItem)new ChatAssistantItem("m" + n, n, "reply " + n)).ToList();
-        var done = false;
-        var task = ChatConversationText.FormatAsync(many, _ => null);
-        _ = task.ContinueWith(_ => done = true, TaskScheduler.Default);
-        var big = task.GetAwaiter().GetResult();
-        Require(done || big.Length > 0, "A long conversation formats.");
+        var big = Format(many, _ => null);
         Require(big.Contains("reply 0") && big.Contains("reply 4999") && big.IndexOf("reply 4999", StringComparison.Ordinal) > big.IndexOf("reply 10\n", StringComparison.Ordinal), "A long conversation is whole and in order.");
     }
 
