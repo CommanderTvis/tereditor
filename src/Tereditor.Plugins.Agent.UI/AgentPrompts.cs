@@ -165,8 +165,8 @@ public sealed class TerminalPromptTarget(ITerminalAccessoryApi terminal, string 
     /// <inheritdoc />
     public string AgentName => agentName;
 
-    /// <inheritdoc />
-    public bool Serves => serves();
+    /// <summary>Whether the agent runs in the terminal and this view can write to it (not while it only watches another client's).</summary>
+    public bool Serves => serves() && terminal.AcceptsInput;
 
     /// <inheritdoc />
     public AgentInputStatus Status => status();

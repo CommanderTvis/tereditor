@@ -32,6 +32,8 @@ internal sealed class A2uiDelivery
     }
 
     private readonly Dictionary<(string Workspace, string Tab), Tab> tabs = [];
+    // Tabs the host has listed with surfaces; a chat that only shows inline A2UI is never listed.
+    private readonly HashSet<(string Workspace, string Tab)> listed = [];
     private readonly Func<DateTime> now;
     private DispatcherTimer? timer;
 
@@ -58,7 +60,16 @@ internal sealed class A2uiDelivery
         return Pump(key, tab);
     }
 
-    /// <summary>Drops the tab's held presses; nothing is written.</summary>
+    /// <summary>Shows a note for the tab without a press of its own, such as the host typing one in unsent.</summary>
+    internal void Say(string workspaceId, string tabKey, string text)
+    {
+        var key = (workspaceId, tabKey);
+        if (!tabs.TryGetValue(key, out var tab)) tabs[key] = tab = new Tab();
+        tab.Note = text;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Drops the tab's held presses and its note; nothing is written.</summary>
     internal void Discard(string workspaceId, string tabKey)
     {
         if (!tabs.TryGetValue((workspaceId, tabKey), out var tab)) return;
@@ -71,15 +82,28 @@ internal sealed class A2uiDelivery
     /// <summary>The tab is gone: its held presses go with it.</summary>
     internal void Forget(string workspaceId, string tabKey)
     {
-        if (tabs.Remove((workspaceId, tabKey))) Changed?.Invoke();
+        if (tabs.Remove((workspaceId, tabKey), out var tab))
+        {
+            // A press being offered right now sees it is no longer wanted.
+            tab.Waiting.Clear();
+            Changed?.Invoke();
+        }
         UpdateTimer();
     }
 
-    /// <summary>Keeps only the workspace's tabs that still have surfaces; a press for a tab that lost them goes.</summary>
+    /// <summary>
+    /// The host's tabs with surfaces in a workspace: a tab it listed before and lists no more (closed, or its surfaces
+    /// deleted) drops what waits. A tab it never listed, such as a chat with only inline A2UI, is left alone.
+    /// </summary>
     internal void Keep(string workspaceId, IEnumerable<string> tabKeys)
     {
-        var kept = tabKeys.ToHashSet(StringComparer.Ordinal);
-        foreach (var key in tabs.Keys.Where(key => key.Workspace == workspaceId && !kept.Contains(key.Tab)).ToArray()) Forget(key.Workspace, key.Tab);
+        var kept = tabKeys.Select(tab => (workspaceId, tab)).ToHashSet();
+        foreach (var key in listed.Where(key => key.Workspace == workspaceId && !kept.Contains(key)).ToArray())
+        {
+            listed.Remove(key);
+            Forget(key.Workspace, key.Tab);
+        }
+        listed.UnionWith(kept);
     }
 
     /// <summary>Offers every held press again; the timer calls it, and so can a check.</summary>
@@ -123,6 +147,9 @@ internal sealed class A2uiDelivery
             UpdateTimer();
         }
     }
+
+    /// <summary>The note when the host typed a press into a terminal this client cannot deliver to.</summary>
+    internal const string TypedNote = "The button press was typed into the agent's prompt, unsent. Press Enter to send it.";
 
     private static string Held(Tab tab, string text) => tab.Waiting.Count > 1 ? $"{text} {tab.Waiting.Count} button presses wait." : text;
 

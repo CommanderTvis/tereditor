@@ -39,6 +39,7 @@ internal static class A2uiSubmitChecks
     {
         Rule();
         Terminal();
+        RealTerminal();
         ClaudeChatUiChecks.SubmitToChat();
         UserActionOnly();
         Console.WriteLine("PASS a2ui submit: idle sends with Enter; busy, a dialog or no prompt waits; a draft or an unknown state inserts unsent; only real presses");
@@ -86,6 +87,7 @@ internal static class A2uiSubmitChecks
 
         public string WorkspaceId => Workspace;
         public string TabKey => Tab;
+        public bool AcceptsInput { get; set; } = true;
         public void Write(string data) => Events.Add("write:" + data);
         public void Paste(string text) => Events.Add("paste:" + text);
 
@@ -223,13 +225,60 @@ internal static class A2uiSubmitChecks
         Retry();
         Require(Since(mark).Length == 0 && Held() == 0 && Note() is null, "A discarded press is never written.");
 
+        // A view that only watches another client's terminal cannot write: no target, so the host types instead.
+        terminal.AcceptsInput = false;
+        Require(!A2uiDelivery.Delivers(Workspace, Tab), "A terminal this view cannot write to is not a target.");
+        terminal.AcceptsInput = true;
+
+        // The host's own unsent typing is said in the pane, and Dismiss hides it.
+        delivery.Say(Workspace, Tab, A2uiDelivery.TypedNote);
+        Require(Note() == A2uiDelivery.TypedNote && Held() == 0, "The host's unsent typing has a note.");
+        delivery.Discard(Workspace, Tab);
+        Require(Note() is null, "Dismiss hides the note.");
+
+        // A tab the host never listed (a chat with only inline A2UI) keeps what waits when another tab publishes.
+        status = AgentInputStatus.Busy;
+        Press("inline");
+        delivery.Keep(Workspace, ["other-tab"]);
+        Require(Held() == 1, "A publish for another tab leaves an unlisted tab's presses alone.");
+        delivery.Discard(Workspace, Tab);
+        status = AgentInputStatus.Idle;
+
         // A terminal whose agent is gone is no target; a press held for it stays held.
         serves = false;
         Require(!A2uiDelivery.Delivers(Workspace, Tab), "A terminal without the agent is not a target.");
         Press("gone");
         Require(Since(mark).Length == 0 && Held() == 1, "A press for a tab without a target waits.");
+        delivery.Keep(Workspace, [Tab]);
         delivery.Keep(Workspace, []);
-        Require(Held() == 0, "A tab that lost its surfaces drops what waits.");
+        Require(Held() == 0, "A listed tab that lost its surfaces drops what waits.");
+    }
+
+    // The real terminal view: a paste and Enter written under an input hold reach the shell (the hold keeps out only the
+    // user's own keys), and a view that only watches writes nothing and says so.
+    private static void RealTerminal()
+    {
+        var backend = new FileDropChecks.RecordingTerminal();
+        using var terminal = new Tereditor.UI.Terminal.TerminalView(_ => backend, new(Workspace, "a2ui-submit-real", "", "a2ui-submit-client"));
+        var window = new Window { Content = terminal, Width = 400, Height = 200 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        try
+        {
+            Require(terminal.AcceptsInput, "A started terminal this view holds accepts input.");
+            using (terminal.HoldInput())
+            {
+                Require(terminal.InputHeld, "The hold is on.");
+                terminal.Paste("[A2UI action]");
+                terminal.Write("\r");
+            }
+            Require(backend.Writes.SequenceEqual(["[A2UI action]", "\r"]), $"A paste and Enter under a hold reach the shell, got [{string.Join("|", backend.Writes)}].");
+            backend.Displace();
+            Until(() => !terminal.AcceptsInput, "a view that only watches does not accept input");
+            terminal.Write("late");
+            Require(backend.Writes.Count == 2, "A view that only watches writes nothing.");
+        }
+        finally { window.Close(); }
     }
 
     private sealed class FlagHost : IA2uiViewHost

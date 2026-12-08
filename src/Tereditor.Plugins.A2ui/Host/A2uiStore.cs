@@ -226,7 +226,7 @@ internal sealed class A2uiStore
         if (!clientDelivers && isTerminal(workspaceId, tabKey) && typeInto is { } type)
         {
             type(new TerminalRef(workspaceId, tabKey), text);
-            return new A2uiSendResult(true);
+            return new A2uiSendResult(true) { Typed = true };
         }
         return new A2uiSendResult(delivered) { Prompt = text };
     }

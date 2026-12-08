@@ -230,6 +230,12 @@ public interface ITerminalAccessoryApi
     void Paste(string text) => Write(text);
 
     /// <summary>
+    /// Whether <see cref="Write"/> and <see cref="Paste"/> reach the shell now. They are ignored while the shell has not
+    /// started or has exited, and while another client holds the terminal and this view only watches it.
+    /// </summary>
+    bool AcceptsInput => true;
+
+    /// <summary>
     /// Holds the user's keys, text and paste out of the terminal until the handle is disposed, so a command the plugin
     /// is typing is not interleaved with theirs. Keystrokes during a hold are dropped, not queued; <see cref="Write"/>
     /// is unaffected. A hold ends by itself after thirty seconds, when the terminal restarts or its shell exits, and when

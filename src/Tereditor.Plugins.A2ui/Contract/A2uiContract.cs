@@ -38,6 +38,9 @@ public sealed record A2uiSendParams(string WorkspaceId, string TabKey, JsonEleme
 public sealed record A2uiSendResult(bool Delivered)
 {
     public string? Prompt { get; init; }
+
+    /// <summary>The host typed the action into the agent's terminal, unsent, because no client delivers it.</summary>
+    public bool Typed { get; init; }
 }
 
 /// <summary>A two-way bound value the user changed, so the host's data model (and a2ui_read) follows the UI.</summary>

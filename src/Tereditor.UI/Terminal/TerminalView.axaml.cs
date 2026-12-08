@@ -536,16 +536,19 @@ public sealed partial class TerminalView : UserControl, IDisposable
         Grid.SetRowSpan(companionSplitter, companion.IsVisible && !stacked ? 5 : 1);
     }
 
-    /// <summary>Types into the shell as if typed; ignored until the shell has started.</summary>
+    /// <summary>Whether <see cref="Write"/> and <see cref="Paste"/> reach the shell: it has started, runs, and this view holds it.</summary>
+    public bool AcceptsInput => Backend is { } backend && backend.Started.IsCompletedSuccessfully && !IsExited && !IsDetached && !IsWatching;
+
+    /// <summary>Types into the shell as if typed; ignored unless <see cref="AcceptsInput"/>.</summary>
     public void Write(string data)
     {
-        if (Backend is { } backend && backend.Started.IsCompletedSuccessfully && !IsExited && !IsDetached && !IsWatching) backend.Write(data);
+        if (AcceptsInput) Backend!.Write(data);
     }
 
-    /// <summary>Pastes text into the shell without running it; ignored until the shell has started.</summary>
+    /// <summary>Pastes text into the shell without running it; ignored unless <see cref="AcceptsInput"/>.</summary>
     public void Paste(string text)
     {
-        if (Backend is { } backend && backend.Started.IsCompletedSuccessfully && !IsExited && !IsDetached && !IsWatching) backend.Paste(text);
+        if (AcceptsInput) Backend!.Paste(text);
     }
 
     /// <summary>The surface's screen and scrollback as text, oldest line first.</summary>

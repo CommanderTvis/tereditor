@@ -690,6 +690,8 @@ public sealed partial class WorkbenchWindow
 
         public void Paste(string text) => terminal.Paste(text);
 
+        public bool AcceptsInput => terminal.AcceptsInput;
+
         public IDisposable HoldInput() => terminal.HoldInput();
 
         public Task<IReadOnlyList<string>> ReadScreenTailAsync(int lines) => Task.Run<IReadOnlyList<string>>(() =>

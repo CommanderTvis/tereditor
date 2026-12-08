@@ -32,7 +32,7 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   surface id] {json}`, controls replaced, cut at 4000 characters, always starting with `[`, so it is never a slash or
   shell command). When the client says it delivers it (`A2uiSendParams.ClientDelivers`: the user pressed the button in
   that client, which has the tab's `AgentPrompts` target), the text is handed back. Otherwise it is typed into a live
-  agent terminal with no Enter, or handed back for the chat's composer.
+  agent terminal with no Enter (`A2uiSendResult.Typed`, which the pane states), or handed back for the chat's composer.
 - Each change publishes `changed` per workspace: per tab, the engine snapshot, a sequence number and the batch that made
   the last step. Snapshots persist in plugin state (`surfaces`) with the agent's folder; a closed terminal's tab goes.
 - `media` loads an image for a client: a relative path, absolute path or `file:` URL only inside the agent's folder or
@@ -55,8 +55,9 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   (the rule is in the Agent UI kit's spec): idle at an empty prompt sends it (a terminal: bracketed paste, 250 ms, then
   Enter); a draft or an unknown state puts it in unsent; busy without a safe queue, a dialog or no prompt on screen
   writes nothing and keeps it. Kept presses are offered again every second; after a send the next waits 3 seconds, so
-  the hooks can report the turn it started. A tab that loses its surfaces drops what waits. The pane shows the note for
-  its tab under the surface, with Discard while presses wait.
+  the hooks can report the turn it started. A tab the host listed with surfaces and lists no more drops what waits; a
+  tab it never listed (a chat with only inline A2UI) is left alone. The pane shows the note for its tab under the
+  surface, with Discard while presses wait and Dismiss otherwise.
 - Settings: `Always load web images` (`LoadWebMedia`, off). Off, a web image shows its address and a Load button.
 - `A2uiChatRenderer` is registered with `ChatInlineRenderers` for the activation: chats draw A2UI in replies and tool
   results with a client session per row. A press goes through `A2uiDelivery` to the chat (a notification when it

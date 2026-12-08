@@ -141,7 +141,7 @@ internal static class A2uiPluginChecks
         var action = Action("form");
         action["action"]!["context"]!["note"] = "line one\nline two\r";
         var terminal = store.Receive(Workspace, Terminal, Messages(action));
-        Require(terminal.Delivered && typed.Lines.Count == 1 && typed.Lines[0].Terminal == new TerminalRef(Workspace, Terminal), "With no waiting call, a terminal's action is typed into it.");
+        Require(terminal.Delivered && terminal.Typed && typed.Lines.Count == 1 && typed.Lines[0].Terminal == new TerminalRef(Workspace, Terminal), "With no waiting call, a terminal's action is typed into it.");
         var line = typed.Lines[0].Text;
         Require(!line.Contains('\r') && !line.Contains('\n') && line.StartsWith("[A2UI action \"submit\" on surface form]", StringComparison.Ordinal), $"The typed action is one line without Enter, got '{line}'.");
 

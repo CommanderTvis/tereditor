@@ -56,7 +56,10 @@ internal sealed partial class A2uiPane : DockPanel
         var text = delivery.Note(host.WorkspaceId, host.TabKey);
         note.Text = text;
         noteRow.IsVisible = text is not null;
-        discard.IsVisible = delivery.Held(host.WorkspaceId, host.TabKey) > 0;
+        // Discard drops presses that wait; with none waiting the same button only hides the note.
+        var waiting = delivery.Held(host.WorkspaceId, host.TabKey) > 0;
+        discard.Content = waiting ? "Discard" : "Dismiss";
+        Avalonia.Automation.AutomationProperties.SetName(discard, waiting ? "Discard the button presses that wait" : "Dismiss this note");
     }
 
     internal A2uiSurfaceView? View => view;
@@ -136,6 +139,7 @@ internal sealed partial class A2uiPane : DockPanel
                 using (var document = JsonDocument.Parse(json)) element = document.RootElement.Clone();
                 var result = await context.RequestAsync(A2uiContract.Send, new A2uiSendParams(host.WorkspaceId, host.TabKey, element) { ClientDelivers = delivers });
                 if (result.Prompt is { } prompt) Dispatcher.UIThread.Post(() => Deliver(prompt, delivers));
+                else if (result.Typed && userAction) Dispatcher.UIThread.Post(() => delivery.Say(host.WorkspaceId, host.TabKey, A2uiDelivery.TypedNote));
             });
         }
 
