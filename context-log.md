@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-08 — Chat: Copy Whole Conversation
+
+Right-click in any chat copies the whole conversation as Markdown, images as "[image]". Checked on Linux: build, format, `--chat-copy`. Not checked: `--claude-chat-ui`, full suite, macOS.
+
 ## 2026-12-08 — Chat: queue, stop line, A2UI presses, monospaced commands
 
 A queued message shows only above the composer. ACP Stop shows only "Interrupted". An A2UI press goes at once (steers Claude Code and Pi; stops the ACP turn). Long commands are monospaced and bounded. Checked on Linux: focused chat modes. Not checked: macOS, real CLIs, a real Antigravity cancel.
@@ -120,11 +124,3 @@ the file again and cleared its pages, so blank paper showed until the new raster
 Unchanged bytes (PDF) or an unchanged book (EPUB) now keep everything on screen, and a changed PDF is drawn before it
 replaces the old pages. Checked: `--pdf-preview` (new project-switch case, red before the fix) and `--epub`. Not
 verified: macOS GPU frames, the full suite on the final tip is in the report.
-
-## 2026-12-07 — Editor: no false "changed on disk" after own saves
-
-The editor now judges watcher reads against its last loaded or saved text with a save epoch (`CodeDocumentView.JudgeDisk`);
-real causes were the open-time hash never updated by a save, an event read during an unacknowledged save, and a
-read older than a newer save (which also rolled a clean buffer back). New mode and gate case `--disk-changes`.
-Checked on Linux: build, format, `--disk-changes`, `--editor`, `--files`, `--documents`, `--rename-follows`, full suite.
-macOS, Windows and a real remote host unchecked.
