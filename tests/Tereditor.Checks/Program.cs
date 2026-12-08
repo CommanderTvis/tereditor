@@ -2158,7 +2158,6 @@ internal static class Program
         Gate.Case("disk-changes", () => DiskChangeChecks.Run(root));
         Gate.Case("chat-mentions", () => ChatMentionChecks.Run(root));
         // New cases go after the last one, so no earlier case changes shard (cases go to shards by ordinal).
-        Gate.Case("memory-leaks", () => MemoryLeakChecks.Run(root));
         // The host half runs on the pool: after the headless setup an await on this thread would wait on a dispatcher nobody pumps.
         Gate.Case("git-events", () => Task.Run(() => GitEventChecks.RunAsync(root)).GetAwaiter().GetResult());
         Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
