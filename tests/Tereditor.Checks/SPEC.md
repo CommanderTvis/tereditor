@@ -774,6 +774,12 @@ It also runs with `--drawn-rendering` and the default gate.
 `--markdown-code` isolates fenced-code Copy geometry at wide/narrow widths and with
 long first lines, horizontal scrolling and exact clipboard content. It also runs with
 `--drawn-rendering` and the default gate.
+`--window-release` (gate case `window-release`) closes a second workbench window with Settings open, its menu bar built
+and last active, then disposes the app, and waits for both windows to be collected. Cases share one process: a closed
+window that stays reachable stays subscribed to application resources, and every later `Ui.Apply` walks its tree for
+each resource it writes. Before `E2eWorkspace.Dispose` detached its store from the shared headless PTY host and stopped
+its language service, about 120 closed workbenches piled up by `markdown-link-diffs`, whose theme changes then outran
+the case limit in an unsharded run.
 `--markdown-link-diffs` (gate case `markdown-link-diffs`) merges before and after Markdown with changed links and
 renders the full and the focused diff under every theme, checking the marks inside link labels, removed and added links
 for a changed address, and that a marked link still opens; `TEREDITOR_LINK_DIFF_CAPTURE=<folder>` saves the frames.

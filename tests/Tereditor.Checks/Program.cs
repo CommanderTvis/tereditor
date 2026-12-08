@@ -210,6 +210,12 @@ internal static class Program
             ProjectChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--window-release"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            WindowReleaseChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--processes"]))
         {
             ProcessesChecks.Run(root).GetAwaiter().GetResult();
@@ -2196,6 +2202,7 @@ internal static class Program
         Gate.Case("acp-resume", () => Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult());
         Gate.Case("acp-children", () => Task.Run(() => AcpChildrenChecks.Run(Path.Combine(root, "acp-children"))).GetAwaiter().GetResult());
         Gate.Case("acp-children-ui", () => { AcpChildrenChecks.RunUi(root); AcpChildrenChecks.Attention(); });
+        Gate.Case("window-release", () => WindowReleaseChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

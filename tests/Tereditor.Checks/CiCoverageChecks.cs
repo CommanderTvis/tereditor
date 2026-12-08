@@ -284,6 +284,7 @@ internal static partial class CiCoverageChecks
         ["--watcher-hygiene"] = Cases("watcher-hygiene"),
         ["--watchers"] = Cases("watchers"),
         ["--welcome"] = Cases("WelcomeE2E"),
+        ["--window-release"] = Cases("window-release"),
         ["--windows"] = new Job("ci.yml", "--windows"),
         ["--workspace-clone"] = Cases("workspace-clone"),
         ["--workspace-create-stall"] = new Exempt("Wall-clock budget (50 ms longest dispatcher wait, TEREDITOR_CREATE_STALL_BUDGET_MS) that a shared CI runner stretches; flaky checks are not tolerated (AGENTS.md)"),
