@@ -42,8 +42,8 @@ Tailscale Serve configuration, DNS changes or installation of another VPN is nee
 
 Every user-facing Headscale choice and note carries the words "(experimental, untested)"
 (`TailscaleControlServer.Label`), whatever the checks show. Nodes that tereditor runs itself (Android, browser) take an
-optional control server; empty means Tailscale's own server and leaves start options, stored state and the sign-in
-filter exactly as before. The choice is made on the Tailscale screen before connecting (`TailscaleControlServerView`)
+optional control server; empty means Tailscale's own server, with the default start options, stored state and sign-in
+filter. The choice is made on the Tailscale screen before connecting (`TailscaleControlServerView`)
 and kept with the client: `tailscale-control-server` beside Android's node directory, the `tailscale-control-server`
 local storage key in the browser. `TailscaleControlServer.TryParse` accepts only an https origin (no user info, path,
 query, fragment, whitespace, backslash or trailing-dot host) and normalizes it to scheme, lowercase punycode host and
@@ -57,7 +57,7 @@ out where the old server answers (best effort), stops it, deletes its identity, 
 endpoint token, and saves the choice. Android starts again at once; a browser tab runs one node for its life, so a change
 after start asks for a reload. The sign-in filter (`TailscalePeers.LoginUrl`) uses the server the running node was started
 with, never the field: with a control server only https pages on its exact host and port open (hosts compared in punycode,
-user info refused) and Tailscale's pages no longer do; navigation and redirects after opening are the system browser's.
+user info refused) and Tailscale's pages do not; navigation and redirects after opening are the system browser's.
 A refused page shows a plain message instead of waiting. Observed against Headscale 0.29.5 (session of 2026-12-01, a
 tsnet node without an auth key): the sign-in page is `<server_url>/register/<id>` and asks an administrator to run
 `headscale auth register`; `/ts2021` accepts a WebSocket upgrade from a foreign origin, but `/key` sends no
@@ -82,7 +82,7 @@ and a pass, a sign-in page or a running node clears it. It replaces the "Finish 
 not changed. CORS does not apply to its native node, but its screen reads the same status (`NeedsLogin` with no sign-in
 page shows nothing, then "Finish signing in"), so an unreachable server probably looks just as silent there. Nobody
 checked this.
-The browser module and Android library are unchanged: they already took `controlURL`/`controlUrl`.
+The browser module and the Android library take the server as `controlURL`/`controlUrl`.
 
 Where tereditor uses the installed CLI (desktop picker, host), the user signs that Tailscale in to Headscale
 (`tailscale login --login-server ...`); tereditor never runs a sign-in or changes it. Settings › Tailscale and the desktop
@@ -163,7 +163,7 @@ on the host, where Settings › Tailscale shows it until a device connects. Any 
 failed identity check, shows its cause there too, recorded before the device gets its answer. The client also explains a host it cannot
 reach, a bare 503, 403 or 404, an unreadable reply and a full request queue.
 
-Desktop Settings › Host opens a dedicated client instance; `--tailscale` opens the picker directly. The
+Desktop Settings › Host opens a dedicated client instance with the app argument `--tailscale`, which opens the picker directly. The
 Android connect screen offers Tailscale alongside manual entry and QR scanning of host codes. It opens browser sign-in
 only after an explicit action, then discovers hosts automatically. Administrator device approval, pending
 authentication, missing browser and connection errors remain visible with retry and sign-out controls.
@@ -225,6 +225,7 @@ client to a throwaway Headscale tailnet as distinct nodes and verifies discovery
 WebSocket RPC, broadcasts and reconnection across it. It does not exercise the host plugin's kernel-interface
 pairing listener, which still needs a manual device check.
 
+## Icon and Android bridge
 
 The plugin list and settings navigation use the official Tailscale nine-dot SVG icon,
 staged as a host-served plugin asset. Its fill follows the theme; geometry and opacity

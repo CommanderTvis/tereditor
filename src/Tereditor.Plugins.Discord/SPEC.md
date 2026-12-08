@@ -29,12 +29,12 @@ already gates activation, and with it the disposer that closes the IPC socket.
 | Project | Holds |
 | --- | --- |
 | `Contract/Tereditor.Plugins.Discord` | `DiscordPlugin.Manifest`, `DiscordContract` (the two methods and the status channel), the wire records, `DiscordSettings` and the snowflake rule (`DiscordValues`) |
-| `Host/Tereditor.Plugins.Discord.Host` | `DiscordHost` (the `PluginHostModule`), `DiscordIpc` (the IPC client), `PresenceDecision` (the publish/redact decision and the status mapping), `DiscordRuntime` (the connection lifecycle) |
+| `Host/Tereditor.Plugins.Discord.Host` | `DiscordHost` (the `PluginHostModule`), `DiscordIpc` (the IPC client), `PresenceDecision` in `DiscordPresenceDecision.cs` (the publish/redact decision and the status mapping), `DiscordRuntime` (the connection lifecycle) |
 | `UI/Tereditor.Plugins.Discord.UI` | `DiscordUI` (the `PluginUIModule`: the settings section and presence reporting), `DiscordSettingsView` (compiled XAML) |
 
 The host half references only the contract and `Tereditor.Plugins.Api.Host`; the UI half only the contract,
-`Tereditor.Plugins.Api.UI`, the kit and Avalonia. `Host.Core/Plugins/BuiltinPlugins.cs` and
-`UI/Plugins/BuiltinPlugins.cs` list it.
+`Tereditor.Plugins.Api.UI`, the kit and Avalonia. `src/Tereditor.Host.Core/Plugins/BuiltinPlugins.cs` and
+`src/Tereditor.UI/Plugins/BuiltinPlugins.cs` list it.
 
 ## What the fork moved, and how it maps
 
@@ -98,7 +98,8 @@ The host half references only the contract and `Tereditor.Plugins.Api.Host`; the
   registered Discord application ahead of time, which is per-user setup this plugin has no UI for.
 - No background reconnect loop. Socket closure clears the connection; publishing or reading status retries
   subject to the five-second failure floor.
-- No Windows named-pipe transport; tereditor's hosts run on macOS and Linux.
+- No Windows named-pipe transport: Discord on Windows listens on a named pipe, which this plugin does not open, so a
+  Windows host does not reach Discord.
 
 ## Checks
 

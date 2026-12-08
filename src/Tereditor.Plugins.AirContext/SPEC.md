@@ -24,18 +24,18 @@ the user's project enablement and consent survive for when it is enabled again.
 
 The tool-guidance item ends, for a session's own workspace, with one line stating whether its project has Air Context enabled ("ENABLED ... you MUST call `context_search` first" or "NOT enabled ... use LSP and text search"), so agents need not check. It is computed once when the session's instructions are composed (`WorkspaceText`, H20), not polled: a later change reaches the next session. The workspace-independent text carries no such line. Sign-in and index readiness are not part of it; `context_status` reports them.
 
-The host half (`Host/`) registers three methods and a channel (`consent`, `workspace`, `changed`), the agent tools, one tool-guidance
+The host half (`Host/`) registers two methods and a channel (`consent`, `workspace`; `changed`), the agent tools, one tool-guidance
 item (H20) and observers of terminal agent changes and workspace removal. The UI half (`UI/`) contributes no side tool; it uses the slot seam (W23) for two sections of core's Code Intelligence pages,
 present exactly while the plugin is enabled. The account section, in Settings › Code Intelligence, holds what is global to the JetBrains
 login: terms review and download, Refresh, Sign in and Sign out, and the signed-in state. The workspace section, in the workspace's
 language servers pane, holds Enable for this project and the indexing state; when the login is missing it shows a
-one-line notice and an Open Settings button (`OpenSettings`) instead of a sign-in button of its own. The consent window belongs to those sections.
+one-line notice with a Sign in button (Sign-in, below) and an Open Settings button (`OpenSettings`). The consent window belongs to those sections.
 
 The login is the CLI's, so the host keeps one signed-in fact for all workspaces (`ContextOutcome.SignedIn`: true, false, or null when not
 yet probed). The workspace operation `check` probes the CLI's `status` (off the UI thread, no indexing, no source sent) and, like `login`
 and `logout`, needs no workspace enablement; a change is published on `changed` to every enabled workspace, so another window or client
-follows without reopening. Before this, `status` only reported a state cached from earlier index and search attempts and never asked
-the CLI, so a completed sign-in was never noticed. The account section probes on opening, on focus (at most every 15 seconds), on
+follows without reopening. The workspace operation `status` reports the state cached from earlier index and search attempts; `check` (and `signin`, after
+its run) asks the CLI, so a sign-in completed elsewhere is noticed. The account section probes on opening, on focus (at most every 15 seconds), on
 Refresh, and, after the sign-in terminal opens, every few seconds for at most five minutes, stopping when the tab closes or the login
 is accepted. The CLI offers no account query, so no account name is shown and no credential is read. Wire types are in `Contract/`.
 
@@ -92,9 +92,8 @@ enabled without action, because it is the same repository with the same remote a
 and the terms acceptance stay explicit, and a project the user never enabled stays disabled. The UI explicitly explains
 cloud processing and automatic indexing on tereditor agent launch. Both sections make their "Air Context" title the link (a small ↗ after it, accessible name "Air Context, opens the website"), and the consent window carries a "What is Air Context?" link; all go to `AirContextContract.AboutUrl` (https://www.jetbrains.com/air/context/), opened through the platform launcher off the UI thread; the workspace section has no Index now, Stop or Logs buttons, since indexing follows agent launches (`--context-ui` checks the link and the buttons' absence). Disabling from any workspace's pane disables the
 project (the pane says so), cancels owned requests/indexing and disposes the runtime of each of the project's workspaces.
-Removing a workspace keeps its project's enablement. Before this, enablement was a list of workspace paths in `workspaces.json`
-and new workspaces did not inherit it; when `projects.json` is missing that list seeds it, and each record is promoted to its
-project once the host resolves it (in the background at activation, or at the next lookup of any workspace of that project). Removing a workspace also drops its retained in-memory logs.
+Removing a workspace keeps its project's enablement. An older per-workspace list (`workspaces.json`, workspace paths) seeds
+`projects.json` when that file is missing, and each record is promoted to its project once the host resolves it (in the background at activation, or at the next lookup of any workspace of that project). Removing a workspace also drops its retained in-memory logs.
 
 The current CLI uses its existing JetBrains account, secret store and index cache.
 A private `-Duser.home` setting did not isolate its configuration and is not used in
@@ -193,22 +192,7 @@ the binary's strings. That does not prove it registers nothing. With local infer
 CLI downloads a runtime and models and runs background servers (0.9.21 notes and the local indexing page). The 0.9.22
 notes say that signing in with an organization account saves `release-track` as `beta` when unset.
 
-## Verification limits
-
-Focused fixtures (`--context`, `--context-ui`, the `context-consent`, `air-context-lifecycle`, `air-context-migration` and `air-context-project` gate cases)
-exercise consent persistence, direct and WebSocket plugin calls, launch-triggered indexing, restored launches, deduplication,
-tool scoping, path rejection, controlled login recovery, in-flight cancellation, progress/redaction, command arguments, schema
-adaptation, reconnect and teardown; that disabling the plugin removes its tools, its instructions and both its sections (and that no side tool exists), stops indexing and
-makes agent launches a no-op with no network or process activity; the migration of consent, enablement and the hidden flag; and project scope (`air-context-project`, embedded host with faked worktree
-listing): enabling the Default workspace enables existing and later worktrees, another project stays disabled, disabling from a worktree
-disables the project, and a per-workspace record migrates to its project. Remote hosts share the host-half code but project scope is not
-exercised over WebSocket.
-
-The vendor CLI resolves a worktree to the repository by its remote (`status --project-path=<linked worktree>` reports the same
-`repositoryId` and snapshots as the main checkout; verified with 0.9.16.1161, read-only), and needs no per-directory init or hook.
-Search at a revision without its own snapshot is the vendor's choice of snapshot and was not verified.
-Fake executables never accept JetBrains terms, authenticate or index real source. Expensive real-provider corpora remain opt-in
-and are not added to the full gate.
+## Sign-in
 
 Expired sign-in. The CLI has no documented message or exit code for it; what is known is its own log (CLI 0.9.23.1883): "McpAuthRetry -
 watch-catalog hit 401; invalidating auth token and refreshing MCP auth", "auth refresh did not produce a client" and
@@ -231,10 +215,29 @@ Intelligence) and in the workspace notice. It runs the CLI's own `login` on the 
 input closed, bounded by `SignInTimeout` (2 minutes), stopped by Cancel; a CLI that is not there says "could not be found". The
 reply is the CLI's last output line, or its error, shown under the account text (`SignInOutput`); then the status is read again,
 so the expired text goes away by itself. The host operation is `signin` (an account operation, like `check`). Nothing runs at
-startup or without the click. The terminal "Sign in…" button is unchanged. While the account section is visible and the sign-in is
+startup or without the click. The terminal **Sign in…** button stays beside it. While the account section is visible and the sign-in is
 still missing or expired, the status is read every `SignInPollInterval` (5 seconds) for at most 60 attempts, off the UI thread, so a
 sign-in made in a terminal clears the text by itself; a hidden section does not poll. Checks: `--context` (success, failure, timeout,
 cancel and not found, with a fake `jbcontext`) and `--context-ui` (the buttons, Cancel, and the text clearing within a second).
+
+The sign-in terminal tab (**Sign in…**) opens under the plugin's tab key `air-context-sign-in`, with no title of its own; the plugin cannot see when the typed command ends, hence the probe.
+
+## Verification limits
+
+Focused fixtures (`--context`, `--context-ui`, the `context-consent`, `air-context-lifecycle`, `air-context-migration` and `air-context-project` gate cases)
+exercise consent persistence, direct and WebSocket plugin calls, launch-triggered indexing, restored launches, deduplication,
+tool scoping, path rejection, controlled login recovery, in-flight cancellation, progress/redaction, command arguments, schema
+adaptation, reconnect and teardown; that disabling the plugin removes its tools, its instructions and both its sections (and that no side tool exists), stops indexing and
+makes agent launches a no-op with no network or process activity; the migration of consent, enablement and the hidden flag; and project scope (`air-context-project`, embedded host with faked worktree
+listing): enabling the Default workspace enables existing and later worktrees, another project stays disabled, disabling from a worktree
+disables the project, and a per-workspace record migrates to its project. Remote hosts share the host-half code but project scope is not
+exercised over WebSocket.
+
+The vendor CLI resolves a worktree to the repository by its remote (`status --project-path=<linked worktree>` reports the same
+`repositoryId` and snapshots as the main checkout; verified with 0.9.16.1161, read-only), and needs no per-directory init or hook.
+Search at a revision without its own snapshot is the vendor's choice of snapshot and was not verified.
+Fake executables never accept JetBrains terms, authenticate or index real source. Expensive real-provider corpora remain opt-in
+and are not added to the full gate.
 
 Native 0.9.16.1161 help/config/MCP startup were inspected in a sandbox denying
 network and writes outside task scratch after confirming the user's existing artifact
@@ -248,4 +251,3 @@ printable strings read; it was not run, because the agent's permission system re
 flags and `code_search` schema tereditor uses still hold rests on the release notes of 0.9.17 to 0.9.22, which announce no
 change to them. `--context` checks that every launch path hands the fixture CLI the self-update switch; that the real CLI
 then stays on its version is unverified.
-The sign-in terminal tab opens under the plugin's tab key (the plugin cannot see when the typed command ends, hence the probe) without the "Air Context sign-in" title the core pane used to set.

@@ -11,10 +11,11 @@ tags: [plugins, central, governance]
 
 # Air Gateway — Claude Code, Codex and Pi through JetBrains Central
 
-Adapted from the former ThinkRail fork's JetBrains Central integration. The fork routed Central into `pi`
-through one extension file; this plugin keeps the fork's detection, sign-in, proxy,
-update and access-source behavior and replaces the pi extension with Central's `central run <agent>`, one launch at a time, for Claude Code, Codex and Pi.
+Adapted from the former ThinkRail fork's JetBrains Central integration (NOTICE.md). The fork routed Central into `pi`
+through Central's extension file; this plugin keeps the fork's detection, sign-in, proxy,
+update and access-source behavior, starts Claude Code and Codex through Central's `central run <agent>`, one launch at a time, and keeps the extension for Pi.
 omp and the ACP agents are not routed through Central: Central declares wiring for Claude Code, Codex and Pi only.
+The fork's design notes are `docs/central-integration.md` and `packages/shared/src/jbcentral.ts` in the fork's repository (NOTICE.md); they are upstream paths, not files in this repository.
 
 Air Gateway was called Air Governance until JetBrains renamed the product; the plugin id `air-governance` is migrated to `air-gateway` when host state loads (HostState.SPEC.md), and older history keeps the old name.
 
@@ -32,14 +33,15 @@ The Model source hint says the choice applies to terminals and chats started aft
 
 `central run <agent> [flags] [-- extra-args...]` launches an agent through JetBrains Air with settings passed for that
 launch only; Central states that the agent's configuration is not changed. The plugin therefore never edits any agent
-configuration and never calls `central add` or `central remove`: nothing under `~/.claude`, `~/.codex`,
-`CLAUDE_CONFIG_DIR` or `CODEX_HOME` is written, and switching back leaves nothing to undo.
+configuration itself: nothing under `~/.claude`, `~/.codex`, `CLAUDE_CONFIG_DIR` or `CODEX_HOME` is written, and switching back
+leaves nothing to undo. The one exception is Pi's extension (below): `central add pi` and `central remove pi` run only when the
+user clicks Connect Pi or Disconnect Pi, never for Claude Code or Codex.
 
 For each agent whose Model source is JetBrains (Air Gateway), the plugin contributes, through the Plugin API's agent launch seam (W22 in the UI half for
 launchers and starts, H18 in the host half for revived terminals), a replacing wrapper
-`<central> run <claude-code|codex|pi> --` to launcher ids `claude`, `codex` and `pi`. Model providers itself adds nothing to those launches. The agent plugins apply it to the
+`<central> run <claude-code|codex> --` to launcher ids `claude` and `codex`. Model providers itself adds nothing to those launches. The agent plugins apply it to the
 executable word of the command they build: the launcher, its right-click flags, the Create-workspace and Project Home
-starts, resumes and the host's revive offer, so the agent's usual arguments follow the `--`. Pi has no terminal launcher and is not wrapped in `central run`: the host half contributes Central's Pi extension instead (the global file `~/.pi/agent/extensions/jetbrains-central.ts` that `central add pi` writes needs nothing; only the per-run `~/.jetbrains-central/pi/jetbrains-central.run.ts` adds `-e <file>` to the `pi --mode rpc` child) and blocks the start with a reason while neither file exists. The pane shows Pi's state (not connected, connected, Central missing or signed out, proxy stopped) with Connect Pi to JetBrains AI (`central add pi`) and Disconnect Pi (`central remove pi`), both only on the user's click; reading the state is a file check and runs nothing. Neither the extension path nor the proxy address reaches the status or logs. Reference: thinkrail's `docs/central-integration.md` and `packages/shared/src/jbcentral.ts`. tereditor's own
+starts, resumes and the host's revive offer, so the agent's usual arguments follow the `--`. Pi has no terminal launcher and is not wrapped in `central run`: the host half contributes Central's Pi extension instead (the global file `~/.pi/agent/extensions/jetbrains-central.ts` that `central add pi` writes needs nothing; only the per-run `~/.jetbrains-central/pi/jetbrains-central.run.ts` adds `-e <file>` to the `pi --mode rpc` child) and blocks the start with a reason while neither file exists. While Pi's Model source is Central or the extension is installed, the pane shows Pi's state (not connected, connected, Central missing or signed out, proxy stopped) with Connect Pi to JetBrains AI (`central add pi`) and Disconnect Pi (`central remove pi`), both only on the user's click; reading the state is a file check and runs nothing. Neither the extension path nor the proxy address reaches the status or logs. tereditor's own
 environment prefixes stay outermost. A custom command in the agent's settings (not the default `claude` or `codex`)
 is never rewritten and so is not governed; the pane says so. Running terminals keep the command they started with.
 `<central>` is the path the host found, else the bare name: if Central is missing the launch fails in the shell
@@ -102,7 +104,6 @@ used, not signed in (sign in in the JetBrains (Air Gateway) pane of Settings ›
 contribution carries no account.
 
 ## Listing access sources
-
 
 `central access` output is not parsed. Listing runs automatically, with no button, only while an agent's Model source is Central and Central is supported and signed in: when the pane opens, when an agent starts using Central, after sign-in, after a Switch (which also refreshes the credits) and on the throttled activation check (at most once per 15 s). Until then the pane says what it waits for (checking, Central not installed or unavailable, sign in to Central) and with no agent on Central it shows nothing. The listing runs in the host half; a result arriving after a newer request, the source changing or the pane closing is dropped. It runs:
 `central login export` (16 KiB, 15 s) yields a version-1 `central-<base64url>` envelope with `environment`,
