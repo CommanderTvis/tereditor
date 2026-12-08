@@ -307,7 +307,7 @@ could not save this change: …” inline and re-renders from host state.
 - Projects holds the host setting “Group workspaces under the terminal or chat that created them”
   (`group-workspaces-under-creator`; against a host below protocol 25 it edits this app's profile value, see
   [../Panels.SPEC.md](../Panels.SPEC.md#projects)) and the shared list of open projects, each with a remove button
-  (“Remove from recent projects”) that sends `ForgetProject`.
+  (“Remove from open projects”) that sends `ForgetProject`, under the label “Open projects”.
 - Notifications: one “Enable notifications” switch over the host's shared `notifications` setting (default on),
   following the broadcast rather than the click. Turning it on also asks the system for notification permission, while
   the user is present. The line below says the operating system delivers them, or that this platform has none.

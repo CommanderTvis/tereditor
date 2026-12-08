@@ -239,7 +239,7 @@ public sealed partial class SettingsView : UserControl
         ["Editor"] = "Font, wrapping, display",
         ["Layout"] = "Panes, file previews",
         ["Keymap"] = "Shortcuts and keymap presets",
-        ["Projects"] = "Recent projects",
+        ["Projects"] = "Open projects",
         ["Terminal"] = OperatingSystem.IsAndroid() || OperatingSystem.IsBrowser() ? "Replayed output" : "Renderer, replayed output",
         ["Notifications"] = "When an agent needs you",
         ["Host"] = "The host this app works with",
@@ -1043,7 +1043,7 @@ public sealed partial class SettingsView : UserControl
         {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
             Ui.Place(row, Ui.Text(path, size: 12));
-            Ui.Place(row, Ui.IconButton("close", "Remove from recent projects", () => Share(HostStateChange.ForgetProject(path))), 0, 1);
+            Ui.Place(row, Ui.IconButton("close", "Remove from open projects", () => Share(HostStateChange.ForgetProject(path))), 0, 1);
             recent.Children.Add(row);
         }
         return panel;

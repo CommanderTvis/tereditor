@@ -327,7 +327,7 @@
         <Border Classes="settings-row">
           <WrapPanel x:Name="KeymapPresetBar" Orientation="Horizontal" ItemSpacing="8" LineSpacing="8" />
         </Border>
-        <TextBlock x:Name="KeymapBuiltinNote" Text="IntelliJ is built in and read-only. Editing a shortcut offers to make a custom copy first." Classes="settings-description" />
+        <TextBlock x:Name="KeymapBuiltinNote" Text="IntelliJ is built in and read-only. Editing a shortcut first makes a custom copy and switches to it." Classes="settings-description" />
         <TextBox x:Name="KeymapSearch" PlaceholderText="Search actions" MaxWidth="384" HorizontalAlignment="Left" />
         <StackPanel x:Name="KeymapNoticeBox" Spacing="8" IsVisible="False" />
         <StackPanel x:Name="KeymapActionList" Spacing="4" />
@@ -425,7 +425,7 @@
             <TextBlock Text="A workspace an agent made with workspace_create is listed under that agent's terminal or chat while it is open. Off, every workspace is listed flat. Every window and client of this host uses the same choice. A host too old to share it leaves the choice to each app." Classes="settings-description" />
           </StackPanel>
         </Border>
-        <TextBlock Text="Recent projects" Classes="settings-label" />
+        <TextBlock Text="Open projects" Classes="settings-label" />
         <StackPanel x:Name="RecentProjects" Spacing="8" />
       </StackPanel>
     </DataTemplate>
