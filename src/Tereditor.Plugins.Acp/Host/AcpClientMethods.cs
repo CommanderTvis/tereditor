@@ -13,7 +13,8 @@ namespace Tereditor.Plugins.Acp.Host;
 /// <param name="unsaved">Gives the unsaved editor text of a file (its absolute path), or null; a read answers with it instead of the disk text.</param>
 /// <param name="ask">Asks the user before a write to a sensitive file (see <see cref="AcpSensitivePaths"/>): the path, why, the old text and the new text. Without it such a write is refused.</param>
 /// <param name="rootsOf">The roots of a session by its id, or null for a session this client does not know. Without it every session has the workspace root.</param>
-internal sealed class AcpClientMethods(string root, Func<string, CancellationToken, Task<string?>>? unsaved = null, Func<string, string, string?, string, CancellationToken, Task<bool>>? ask = null, Func<string, IReadOnlyList<string>?>? rootsOf = null) : IAcpClientMethods, IDisposable
+/// <param name="protectedReason">Why a workspace-relative path also asks first because it controls this agent (a child plugin's folders), or null; asked at each write.</param>
+internal sealed class AcpClientMethods(string root, Func<string, CancellationToken, Task<string?>>? unsaved = null, Func<string, string, string?, string, CancellationToken, Task<bool>>? ask = null, Func<string, IReadOnlyList<string>?>? rootsOf = null, Func<string, string?>? protectedReason = null) : IAcpClientMethods, IDisposable
 {
     public const int DefaultOutputLimit = 1_000_000;
     private const int MaxReadBytes = 8 * 1024 * 1024;
@@ -82,7 +83,7 @@ internal sealed class AcpClientMethods(string root, Func<string, CancellationTok
                     var path = Confine(AcpFolder.Str(parameters, "path"), roots);
                     var content = AcpFolder.Str(parameters, "content");
                     var relative = Path.GetRelativePath(roots.First(candidate => Inside(candidate, path)), path);
-                    if (AcpSensitivePaths.Reason(relative) is { } why)
+                    if ((AcpSensitivePaths.Reason(relative) ?? protectedReason?.Invoke(relative)) is { } why)
                     {
                         var before = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : null;
                         if (ask is null || !await ask(relative, why, before, content, cancellationToken))

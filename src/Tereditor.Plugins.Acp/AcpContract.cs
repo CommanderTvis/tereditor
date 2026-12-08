@@ -51,6 +51,8 @@ public sealed record AcpAgentEntry(string Id, string Name, string Command)
     public string Resume { get; set; } = "";
     /// <summary>The MCP server forms the agent took at its last start: "stdio" always, then "http" and "sse" when it declared them; empty before its first start. The host fills it.</summary>
     public IReadOnlyList<string> McpTransports { get; set; } = [];
+    /// <summary>The <c>agentInfo.name</c> the agent gave at its last start (not its title); a child plugin may match on it. The host fills it.</summary>
+    public string AgentName { get; set; } = "";
 
     /// <summary>The program that starts: the override when there is one.</summary>
     public string LaunchCommand() => CommandOverride.Length > 0 ? CommandOverride : Command;
@@ -150,7 +152,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 5;
+    public const int WireVersion = 6;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -185,12 +187,16 @@ public static class AcpContract
     public static readonly PluginMethod<AcpWatchSignInParams, Ack> WatchSignIn = new("watchSignIn");
     /// <summary>The editor's answer to a <see cref="Buffer"/> request.</summary>
     public static readonly PluginMethod<AcpBufferReply, Ack> BufferReply = new("bufferReply");
+    /// <summary>A child plugin's profile for the agents it serves (Children.SPEC.md); called by the child's host half when it activates.</summary>
+    public static readonly PluginMethod<AcpChildProfile, Ack> ChildRegister = new("childRegister");
+    /// <summary>Removes a child plugin's profile; called by the child when it stops.</summary>
+    public static readonly PluginMethod<AcpChildWithdraw, Ack> ChildWithdraw = new("childWithdraw");
     /// <summary>The host asks the editor for the unsaved text of a file (workspace-relative path).</summary>
     public static readonly PluginChannel<AcpBufferRequest> Buffer = PluginChannel<AcpBufferRequest>.Event("buffer");
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply], [ChatContract.Updates, ChatContract.Activity, Buffer],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw], [ChatContract.Updates, ChatContract.Activity, Buffer],
         AcpJson.Default, ChatContract.Json);
 }
 
@@ -223,4 +229,6 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpWatchSignInParams))]
 [JsonSerializable(typeof(AcpBufferRequest))]
 [JsonSerializable(typeof(AcpBufferReply))]
+[JsonSerializable(typeof(AcpChildProfile))]
+[JsonSerializable(typeof(AcpChildWithdraw))]
 internal sealed partial class AcpJson : JsonSerializerContext;

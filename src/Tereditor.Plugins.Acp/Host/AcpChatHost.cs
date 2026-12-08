@@ -59,7 +59,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     public async Task<AcpSignInInfo> SignInAsync(string agentId, CancellationToken cancellationToken)
     {
         var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId) ?? throw new InvalidOperationException("No such agent: " + agentId);
-        return await Detector.ResolveAsync(entry, answers.GetValueOrDefault(agentId), failures.ContainsKey(agentId), cancellationToken);
+        return await Detector.ResolveAsync(entry, answers.GetValueOrDefault(agentId), failures.ContainsKey(agentId), cancellationToken) with { Plan = PlanOf(entry) };
     }
 
     /// <summary>Runs the agent's own protocol sign-in for one method it offered (see <see cref="AcpAuthenticate"/>), on a start of the agent made for that alone.</summary>
@@ -92,7 +92,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         var entry = await new AcpInstaller(Path.Combine(DataDirectory, "agents"), Download).InstallAsync(root, request, AcpRegistry.Platform(), cancellationToken);
         // An update or reinstall keeps what the user set on the agent.
         if (ListAgents().Agents.FirstOrDefault(existing => existing.Id == entry.Id) is { } before)
-            entry = entry with { Enabled = before.Enabled, CommandOverride = before.CommandOverride, UseDefaultArgs = before.UseDefaultArgs, ArgsOverride = before.ArgsOverride, Cwd = before.Cwd, DefaultMode = before.DefaultMode, KnownModes = before.KnownModes, TereditorSupport = before.TereditorSupport, Resume = before.Resume, McpTransports = before.McpTransports, Env = new Dictionary<string, string>(entry.Env).Concat(before.Env).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value) };
+            entry = entry with { Enabled = before.Enabled, CommandOverride = before.CommandOverride, UseDefaultArgs = before.UseDefaultArgs, ArgsOverride = before.ArgsOverride, Cwd = before.Cwd, DefaultMode = before.DefaultMode, KnownModes = before.KnownModes, TereditorSupport = before.TereditorSupport, Resume = before.Resume, McpTransports = before.McpTransports, AgentName = before.AgentName, Env = new Dictionary<string, string>(entry.Env).Concat(before.Env).GroupBy(pair => pair.Key).ToDictionary(group => group.Key, group => group.Last().Value) };
         failures.TryRemove(entry.Id, out _);
         return AddAgent(entry);
     }
@@ -175,7 +175,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         {
             var all = context.ReadState<List<AcpAgentEntry>>(AgentsState, []);
             // The modes are the host's own record, so an edit made from an older copy of the entry cannot wipe them.
-            if (all.FirstOrDefault(existing => existing.Id == entry.Id) is { } before) (entry.KnownModes, entry.TereditorSupport, entry.Resume, entry.McpTransports) = (before.KnownModes, before.TereditorSupport, before.Resume, before.McpTransports);
+            if (all.FirstOrDefault(existing => existing.Id == entry.Id) is { } before) (entry.KnownModes, entry.TereditorSupport, entry.Resume, entry.McpTransports, entry.AgentName) = (before.KnownModes, before.TereditorSupport, before.Resume, before.McpTransports, before.AgentName);
             all.RemoveAll(existing => existing.Id == entry.Id);
             all.Add(entry);
             context.WriteState(AgentsState, all);
@@ -263,7 +263,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     /// text for the workspace. It reads the project's instruction file, so the session start calls it off the UI thread. A part that
     /// cannot be made is left out and the chat still starts.
     /// </summary>
-    private AcpSessionSetup SetupFor(string workspaceId, string chatId, string agentId)
+    private AcpSessionSetup SetupFor(string workspaceId, string chatId, AcpAgentEntry entry)
     {
         string? url = null, text = null;
         try { url = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new TerminalRef(workspaceId, chatId))}"; }
@@ -273,7 +273,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             text = AcpSystemPrompt.Compose(context.PromptTexts(AcpManifest.Id, PromptPlacement.ToolList, workspaceId), context.PromptTexts(AcpManifest.Id, PromptPlacement.Section, workspaceId));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { context.Log.Warn("the chat gets no tereditor instructions: " + error.Message); }
-        return new(url, text, AcpBridgeCommand.Current()) { UserServers = [.. ListMcpServers().Servers.Where(server => server.Reaches(agentId))] };
+        return new(url, text, AcpBridgeCommand.Current(), info => Children.Of(entry.Id, AcpChildren.AgentName(info))) { UserServers = [.. ListMcpServers().Servers.Where(server => server.Reaches(entry.Id))] };
     }
 
     /// <summary>The tools tereditor's server lists for a session in this workspace, read through a probe address like the one Claude Code's MCP list uses.</summary>
@@ -344,6 +344,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
 
     public void Register()
     {
+        RegisterChildren();
         context.Method(AcpContract.Agents, (_, _, _) => ValueTask.FromResult(WithProblems(ListAgents())));
         context.Method(AcpContract.AddAgent, (p, _, _) => ValueTask.FromResult(WithProblems(AddAgent(p))));
         context.Method(AcpContract.McpServers, (p, _, _) => ValueTask.FromResult(ListMcpServers() with { Transports = ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId)?.McpTransports }));
@@ -498,10 +499,15 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         var methods = new AcpClientMethods(cwd,
             async (path, token) => await buffers.UnsavedAsync(p.WorkspaceId, Path.GetRelativePath(cwd, path).Replace('\\', '/'), token),
             (path, why, before, after, token) => created is null ? Task.FromResult(false) : created.AskAsync(path, why, before, after, token),
-            id => created?.SessionId is { } own && own != id ? null : [cwd]);
+            id => created?.SessionId is { } own && own != id ? null : [cwd],
+            relative => AcpChildren.ProtectedReason(ChildOf(entry.Id), relative));
         var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, cancellationToken => connect is null ? LaunchAsync(entry, cwd, cancellationToken) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
-            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry.Id), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports)))
+            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
+            {
+                Initialized = info => RememberAgentName(entry.Id, AcpChildren.AgentName(info)),
+                Opened = answer => NotePlan(entry.Id, answer)
+            })
         { AgentId = entry.Id, Secrets = [.. entry.Env.Values] };
         // A restart keeps what the chat showed; a replay that works replaces it, one that fails leaves it.
         if (existing is not null) session.Seed(existing.History());

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Antigravity child of ACP: the manifest and settings both the host half and the checks share. It has no UI half: ACP draws its data. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Host/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Acp/Tereditor.Plugins.Acp.csproj" />
+  </ItemGroup>
+</Project>

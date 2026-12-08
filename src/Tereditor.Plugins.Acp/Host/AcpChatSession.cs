@@ -247,6 +247,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 agent = info;
             }
             answered?.Invoke(new AcpAnswer(info.AuthMethods, await AccountsAsync(connected, info, mine.Token)));
+            link?.Initialized?.Invoke(info);
             var setup = Handed(link?.Setup() ?? new AcpSessionSetup(null, null));
             link?.Seen(setup.Support(info));
             link?.Resumable?.Invoke(info.ResumeSupport);
@@ -341,12 +342,13 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         if (resume is not { Length: > 0 } || !info.LoadSession && !info.CanResume)
         {
             state.Step = AcpStep.New;
-            var created = await connected.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
+            var created = await connected.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info));
             lock (gate)
             {
                 if (Stale(mine)) return null;
                 sessionId = target = AcpFolder.Str(created, "sessionId");
             }
+            link?.Opened?.Invoke(created);
             return created;
         }
         var replay = info.LoadSession;
@@ -363,8 +365,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             }
         }
         var session = replay
-            ? await connected.LoadSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info))
-            : await connected.ResumeSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
+            ? await connected.LoadSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info))
+            : await connected.ResumeSessionAsync(resume, cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info), parameters => setup.Decorate(parameters, info));
         lock (gate)
         {
             if (Stale(mine)) return null;
@@ -372,6 +374,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             sessionId = target = resume;
             if (!replay && folder.Items.Count == 0) folder.Notice(ChatNoticeLevel.Info, "This agent continues the conversation but does not show the earlier messages.");
         }
+        link?.Opened?.Invoke(session);
         return session;
     }
 

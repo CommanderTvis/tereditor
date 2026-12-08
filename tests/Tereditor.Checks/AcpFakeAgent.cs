@@ -99,6 +99,11 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     public IReadOnlyList<(string Id, string Title, string Updated, string Cwd)>? Listed { get; init; }
     /// <summary>Advertises <c>sessionCapabilities.resume</c> and answers <c>session/resume</c> without replaying anything.</summary>
     public bool CanResume { get; init; }
+    /// <summary>The <c>agentCapabilities._meta</c> the agent advertises (a vendor's extensions), and the <c>_meta</c> its session answers carry; null leaves each out.</summary>
+    public JsonObject? CapabilityMeta { get; init; }
+    public JsonObject? SessionMeta { get; init; }
+    /// <summary>The <c>agentInfo.name</c> it answers with.</summary>
+    public string AgentName { get; init; } = "fake-agent";
     public AcpOffer Offer { get; }
     /// <summary>The params of the last request of each method.</summary>
     public Dictionary<string, JsonNode?> Last { get; } = [];
@@ -178,7 +183,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
 
     private JsonObject NewSession(string id)
     {
-        var result = new JsonObject { ["sessionId"] = id };
+        var result = new JsonObject { ["sessionId"] = id, ["_meta"] = SessionMeta?.DeepClone() };
         switch (Offer)
         {
             case AcpOffer.Modes:
@@ -282,13 +287,13 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                 return new JsonObject
                 {
                     ["protocolVersion"] = ProtocolVersion,
-                    ["agentCapabilities"] = new JsonObject { ["loadSession"] = LoadSession, ["promptCapabilities"] = new JsonObject { ["image"] = Image, ["embeddedContext"] = EmbeddedContext }, ["mcpCapabilities"] = new JsonObject { ["http"] = McpHttp, ["sse"] = McpSse }, ["sessionCapabilities"] = Capabilities(), ["auth"] = AuthStatus ? new JsonObject { ["status"] = new JsonObject() } : null },
+                    ["agentCapabilities"] = new JsonObject { ["loadSession"] = LoadSession, ["promptCapabilities"] = new JsonObject { ["image"] = Image, ["embeddedContext"] = EmbeddedContext }, ["mcpCapabilities"] = new JsonObject { ["http"] = McpHttp, ["sse"] = McpSse }, ["sessionCapabilities"] = Capabilities(), ["auth"] = AuthStatus ? new JsonObject { ["status"] = new JsonObject() } : null, ["_meta"] = CapabilityMeta?.DeepClone() },
                     ["authMethods"] = TerminalType
                         ? new JsonArray(
                             new JsonObject { ["id"] = "term", ["name"] = "Sign in in a terminal", ["type"] = "terminal", ["args"] = new JsonArray("login", "--web"), ["env"] = new JsonObject { ["FAKE_LOGIN_MODE"] = "it's web" } },
                             new JsonObject { ["id"] = "agent-login", ["name"] = "Let the agent do it", ["type"] = "agent" })
                         : new JsonArray(new JsonObject { ["id"] = "login", ["name"] = "Log in", ["description"] = "Sign in with the agent's own flow." }),
-                    ["agentInfo"] = new JsonObject { ["name"] = "fake-agent", ["title"] = "Fake agent", ["version"] = "1.0.0" }
+                    ["agentInfo"] = new JsonObject { ["name"] = AgentName, ["title"] = "Fake agent", ["version"] = "1.0.0" }
                 };
             case "authenticate":
                 lock (Last) Last[method] = parameters;
@@ -330,7 +335,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     var id = parameters!["sessionId"]!.GetValue<string>();
                     await Update(id, new JsonObject { ["sessionUpdate"] = "user_message_chunk", ["content"] = Text("earlier question") });
                     await Update(id, new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = Text("earlier answer") });
-                    return new JsonObject();
+                    return new JsonObject { ["_meta"] = SessionMeta?.DeepClone() };
                 }
             case "session/set_mode":
                 lock (Last) Last[method] = parameters;

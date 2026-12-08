@@ -114,6 +114,15 @@ Each slice builds, is checked and is committed on its own. Sizes are rough.
 Not built, and why: subagent threads (no parent id on the wire), quota numbers (only `/usage` text), a status line and plugin install
 (Antigravity CLI only), editing Antigravity's files from forms (Open in the editor first; forms later if wanted), and the tool filter.
 
+## Built
+
+Defaults taken: every open question's default below. Status by slice:
+
+1. Built. `AcpContract.ChildRegister` and `ChildWithdraw` (wire version 6), `AcpChildProfile`, `AcpChildren` (profiles by plugin id, matched at
+   the time of use by registry id or by the `agentInfo.name` kept in `AcpAgentEntry.AgentName`), `AcpSessionSetup.Decorate` (the text at the
+   profile's path on new, load and resume, only when the agent advertises it and lacks the standard `systemPrompt`), the plan in
+   `AcpSignInInfo.Plan`, and the profile's folders asking first in `AcpClientMethods`. Check: `--acp` (`AcpChildrenChecks`).
+
 ## Open questions
 
 Each has the default taken when nobody answers.

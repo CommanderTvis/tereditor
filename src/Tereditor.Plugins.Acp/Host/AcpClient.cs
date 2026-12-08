@@ -152,17 +152,17 @@ internal sealed class AcpClient : IAsyncDisposable
         connection.RequestAsync("authenticate", new JsonObject { ["methodId"] = methodId }, cancellationToken);
 
     /// <summary>Starts a session; the result carries <c>sessionId</c> and, when offered, <c>modes</c>, <c>models</c> and <c>configOptions</c>.</summary>
-    public async Task<JsonObject> NewSessionAsync(string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null) =>
-        await connection.RequestAsync("session/new", SessionParams(new JsonObject { ["cwd"] = cwd }, mcpServers, systemPrompt), cancellationToken) as JsonObject
+    public async Task<JsonObject> NewSessionAsync(string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null, Action<JsonObject>? decorate = null) =>
+        await connection.RequestAsync("session/new", SessionParams(new JsonObject { ["cwd"] = cwd }, mcpServers, systemPrompt, decorate), cancellationToken) as JsonObject
         ?? throw new AcpException(AcpException.Internal, "The agent answered session/new with no result.");
 
     /// <summary>Resumes a stored session; the agent replays the conversation as updates before this returns.</summary>
-    public async Task<JsonObject> LoadSessionAsync(string sessionId, string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null) =>
-        await connection.RequestAsync("session/load", SessionParams(new JsonObject { ["sessionId"] = sessionId, ["cwd"] = cwd }, mcpServers, systemPrompt), cancellationToken) as JsonObject ?? new JsonObject();
+    public async Task<JsonObject> LoadSessionAsync(string sessionId, string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null, Action<JsonObject>? decorate = null) =>
+        await connection.RequestAsync("session/load", SessionParams(new JsonObject { ["sessionId"] = sessionId, ["cwd"] = cwd }, mcpServers, systemPrompt, decorate), cancellationToken) as JsonObject ?? new JsonObject();
 
     /// <summary>Opens a stored session without a replay (an agent that declares <c>sessionCapabilities.resume</c>); the result may carry modes, models and config options.</summary>
-    public async Task<JsonObject> ResumeSessionAsync(string sessionId, string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null) =>
-        await connection.RequestAsync("session/resume", SessionParams(new JsonObject { ["sessionId"] = sessionId, ["cwd"] = cwd }, mcpServers, systemPrompt), cancellationToken) as JsonObject ?? new JsonObject();
+    public async Task<JsonObject> ResumeSessionAsync(string sessionId, string cwd, CancellationToken cancellationToken, JsonArray? mcpServers = null, JsonObject? systemPrompt = null, Action<JsonObject>? decorate = null) =>
+        await connection.RequestAsync("session/resume", SessionParams(new JsonObject { ["sessionId"] = sessionId, ["cwd"] = cwd }, mcpServers, systemPrompt, decorate), cancellationToken) as JsonObject ?? new JsonObject();
 
     /// <summary>One page of <c>session/list</c> for a folder: the sessions and the cursor of the next page (null at the end).</summary>
     public async Task<(IReadOnlyList<AcpListedSession> Sessions, string? Next)> ListSessionsAsync(string cwd, string? cursor, CancellationToken cancellationToken)
@@ -176,11 +176,12 @@ internal sealed class AcpClient : IAsyncDisposable
         return (found, AcpFolder.Str(result, "nextCursor") is { Length: > 0 } next ? next : null);
     }
 
-    // The MCP servers are always present (the field is required); the system prompt only when the agent takes one.
-    private static JsonObject SessionParams(JsonObject parameters, JsonArray? mcpServers, JsonObject? systemPrompt)
+    // The MCP servers are always present (the field is required); the system prompt only when the agent takes one; then what a child's profile adds.
+    private static JsonObject SessionParams(JsonObject parameters, JsonArray? mcpServers, JsonObject? systemPrompt, Action<JsonObject>? decorate)
     {
         parameters["mcpServers"] = mcpServers ?? new JsonArray();
         if (systemPrompt is not null) parameters["systemPrompt"] = systemPrompt;
+        decorate?.Invoke(parameters);
         return parameters;
     }
 

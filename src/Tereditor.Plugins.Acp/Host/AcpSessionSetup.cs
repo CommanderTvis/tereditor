@@ -6,9 +6,10 @@ namespace Tereditor.Plugins.Acp.Host;
 /// What tereditor offers a session beyond the conversation: the address of its MCP server (workspace, title, visualize and
 /// code-intelligence tools) and the instruction text every tereditor agent gets. What the agent receives follows what it
 /// advertised in <c>initialize</c>, so no agent is special-cased: HTTP servers go to an agent with <c>mcpCapabilities.http</c>,
-/// the text to one with <c>sessionCapabilities.systemPrompt</c> (append mode).
+/// the text to one with <c>sessionCapabilities.systemPrompt</c> (append mode), or, for an agent a child plugin serves, to the place its
+/// profile names when the agent advertises it there (Children.SPEC.md). The child is looked up when the session starts.
 /// </summary>
-internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, AcpBridgeCommand? Bridge = null)
+internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, AcpBridgeCommand? Bridge = null, Func<AcpAgentInfo, AcpChildProfile?>? ChildOf = null)
 {
     public const string ServerName = AcpMcpRules.ReservedName;
 
@@ -17,7 +18,24 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
 
     /// <summary>The value recorded on the agent's entry: what tereditor itself gave it (the user's servers do not count), or "" before its first chat.</summary>
     public string Support(AcpAgentInfo agent) =>
-        (TereditorServers(agent).Count > 0, agent.SystemPromptAppend) switch { (true, true) => "both", (true, false) => "tools", (false, true) => "instructions", _ => "none" };
+        (TereditorServers(agent).Count > 0, TakesInstructions(agent)) switch { (true, true) => "both", (true, false) => "tools", (false, true) => "instructions", _ => "none" };
+
+    /// <summary>Whether the agent takes appended instructions: the standard <c>systemPrompt</c>, or the child's place when the agent advertises it.</summary>
+    public bool TakesInstructions(AcpAgentInfo agent) => agent.SystemPromptAppend || ChildInstructionsPath(agent) is not null;
+
+    /// <summary>
+    /// Where the child's profile puts the instructions, when the agent has no standard <c>systemPrompt</c> and advertises the child's place. An agent that
+    /// advertises both gets the standard one only, so the text is never sent twice.
+    /// </summary>
+    public string? ChildInstructionsPath(AcpAgentInfo agent) =>
+        !agent.SystemPromptAppend && ChildOf?.Invoke(agent) is { InstructionsAdvertised.Length: > 0, InstructionsPath.Length: > 0 } child && AcpJsonPath.IsTrue(agent.Raw, child.InstructionsAdvertised)
+            ? child.InstructionsPath : null;
+
+    /// <summary>Adds what the child's profile places outside the standard fields to the params of <c>session/new</c>, <c>load</c> or <c>resume</c>.</summary>
+    public void Decorate(JsonObject parameters, AcpAgentInfo agent)
+    {
+        if (Instructions is { Length: > 0 } text && ChildInstructionsPath(agent) is { } path) AcpJsonPath.Set(parameters, path, JsonValue.Create(text));
+    }
 
     /// <summary>
     /// The <c>mcpServers</c> of <c>session/new</c> and <c>session/load</c>: tereditor's own server (<see cref="TereditorServers"/>), then each
@@ -93,7 +111,13 @@ internal sealed record AcpBridgeCommand(string Command, IReadOnlyList<string> Ar
 /// <param name="Seen">Told the agent's support (<see cref="AcpSessionSetup.Support"/>) after <c>initialize</c>.</param>
 /// <param name="Resumable">Told what the agent can do for earlier conversations (<see cref="AcpAgentInfo.ResumeSupport"/>) after <c>initialize</c>.</param>
 /// <param name="Transports">Told the MCP server forms the agent takes (<see cref="AcpAgentInfo.McpTransports"/>) after <c>initialize</c>.</param>
-internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen, Action<string>? Resumable = null, Action<IReadOnlyList<string>>? Transports = null);
+internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen, Action<string>? Resumable = null, Action<IReadOnlyList<string>>? Transports = null)
+{
+    /// <summary>Told the agent's answer to <c>initialize</c>, before <see cref="Setup"/> is asked.</summary>
+    public Action<AcpAgentInfo>? Initialized { get; init; }
+    /// <summary>Told each answer to <c>session/new</c>, <c>load</c> or <c>resume</c> (a child's profile may read the plan name from it).</summary>
+    public Action<JsonObject>? Opened { get; init; }
+}
 
 /// <summary>The text appended to an agent's own instructions: that it runs in tereditor, then the sections the host and enabled plugins contribute.</summary>
 internal static class AcpSystemPrompt

@@ -1867,6 +1867,7 @@ internal static class Program
             // No UI here, but the run above leaves the dispatcher's context on this thread: run off it, so every await finishes.
             Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult();
             Task.Run(() => AcpMcpServersChecks.Run(Path.Combine(root, "acp-mcp-servers"))).GetAwaiter().GetResult();
+            Task.Run(() => AcpChildrenChecks.Run(Path.Combine(root, "acp-children"))).GetAwaiter().GetResult();
             // The chat view after a sign-in runs on the headless dispatcher the ACP UI cases set up, never inside the async run above.
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             AcpSignInChecks.RunUi(Path.Combine(root, "acp"));

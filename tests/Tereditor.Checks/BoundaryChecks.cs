@@ -154,6 +154,16 @@ internal static class BoundaryChecks
         rules[Checks] = [.. rules[Checks], Forge, ForgeHost, ForgeUi, "Tereditor.ForgeFixture.UI"];
         // The OpenAI plugin depends on Model providers: it reads its contract and fills its page.
         rules["Tereditor.Plugins.OpenAi"] = [.. rules["Tereditor.Plugins.OpenAi"], "Tereditor.Plugins.Providers"];
+        // ACP's child plugins (src/Tereditor.Plugins.Acp/Children.SPEC.md) are host-only: they read the ACP contract and call it, and only the host core and the checks reference them.
+        foreach (var child in new[] { "Antigravity" })
+        {
+            const string Acp = "Tereditor.Plugins.Acp";
+            var contract = "Tereditor.Plugins." + child;
+            rules[contract] = [Api, Acp, Chat];
+            rules[contract + ".Host"] = [Api, ApiHost, contract, Acp, Chat];
+            rules[Core] = [.. rules[Core], contract, contract + ".Host"];
+            rules[Checks] = [.. rules[Checks], contract, contract + ".Host"];
+        }
         rules["Tereditor.Plugins.OpenAi.UI"] = [.. rules["Tereditor.Plugins.OpenAi.UI"], "Tereditor.Plugins.Providers"];
         // The cloud platform plugins depend on Model providers in all three halves: they contribute a provider and fill its page.
         // Air Gateway does the same for JetBrains (Air Gateway): it contributes a provider and fills its place in the list.

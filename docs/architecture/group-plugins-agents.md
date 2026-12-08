@@ -13,7 +13,8 @@ Plugins that run or configure coding agents, the code they share and the model p
 - Agents: [Claude Code](../../src/Tereditor.Plugins.ClaudeCode/SPEC.md) and [Codex](../../src/Tereditor.Plugins.Codex/SPEC.md)
   in terminals (Claude Code also as a chat over stream-json), [Pi](../../src/Tereditor.Plugins.Pi/SPEC.md) (early support,
   a chat over its RPC mode or a terminal), [omp](../../src/Tereditor.Plugins.Omp/SPEC.md) (early support, a terminal) and
-  [ACP](../../src/Tereditor.Plugins.Acp/SPEC.md) agents (early support, a chat).
+  [ACP](../../src/Tereditor.Plugins.Acp/SPEC.md) agents (early support, a chat), with [child plugins](../../src/Tereditor.Plugins.Acp/Children.SPEC.md)
+  for one agent's own files: [Google Antigravity](../../src/Tereditor.Plugins.Antigravity/SPEC.md).
 - Shared code: the [chat](../../src/Tereditor.Plugins.Chat/SPEC.md) contract and view (with `Tereditor.Plugins.Chat.UI`),
   the [agent host](../../src/Tereditor.Plugins.Agent.Host/SPEC.md) and [agent UI](../../src/Tereditor.Plugins.Agent.UI/SPEC.md)
   libraries, and the workflow skills in `src/Tereditor.Plugins.Agent.Skills` that Claude Code and Codex ship.

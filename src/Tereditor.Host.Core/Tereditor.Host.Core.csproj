@@ -29,6 +29,7 @@
     <ProjectReference Include="../Tereditor.Plugins.Omp/Host/Tereditor.Plugins.Omp.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Pi/Host/Tereditor.Plugins.Pi.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Acp/Host/Tereditor.Plugins.Acp.Host.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Antigravity/Host/Tereditor.Plugins.Antigravity.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.OpenAi/Tereditor.Plugins.OpenAi.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Bedrock/Tereditor.Plugins.Bedrock.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Bedrock/Host/Tereditor.Plugins.Bedrock.Host.csproj" />

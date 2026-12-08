@@ -6,6 +6,8 @@ using Tereditor.Plugins.AirContext;
 using Tereditor.Plugins.AirContext.Host;
 using Tereditor.Plugins.AirGateway;
 using Tereditor.Plugins.AirGateway.Host;
+using Tereditor.Plugins.Antigravity;
+using Tereditor.Plugins.Antigravity.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Bedrock;
@@ -155,6 +157,7 @@ public static class BuiltinPlugins
         (OmpManifest.Manifest, new OmpHost()),
         (PiManifest.Manifest, new PiHost()),
         (AcpManifest.Manifest, new AcpHost()),
+        (AntigravityManifest.Manifest, new AntigravityHost()),
         (ProvidersManifest.Manifest, new ProvidersHost()),
         (OpenAiManifest.Manifest, null),
         (BedrockManifest.Manifest, new BedrockHost()),

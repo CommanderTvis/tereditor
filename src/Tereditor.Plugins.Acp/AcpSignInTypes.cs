@@ -59,6 +59,9 @@ public sealed record AcpWatchSignInParams(string AgentId, string WorkspaceId, st
 /// <summary>What the host found for one agent: the sources in the order the agent checks them, why, and what the agent itself offered.</summary>
 public sealed record AcpSignInInfo(string AgentId, IReadOnlyList<AcpSignInLine> Lines, string Why, IReadOnlyList<AcpSignInMethod> Methods)
 {
+    /// <summary>The name of the user's plan, as the agent said in its last session answer at the place a child plugin names; empty when unknown.</summary>
+    public string Plan { get; init; } = "";
+
     /// <summary>The lines under the heading "Signs in with", ready to show.</summary>
     public IReadOnlyList<string> Display() => [.. Lines.Select(line => line.Display())];
 

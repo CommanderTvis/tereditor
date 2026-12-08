@@ -74,6 +74,8 @@
     <Project Path="src/Tereditor.Plugins.Acp/Tereditor.Plugins.Acp.csproj" />
     <Project Path="src/Tereditor.Plugins.Acp/Host/Tereditor.Plugins.Acp.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.Acp/UI/Tereditor.Plugins.Acp.UI.csproj" />
+    <Project Path="src/Tereditor.Plugins.Antigravity/Tereditor.Plugins.Antigravity.csproj" />
+    <Project Path="src/Tereditor.Plugins.Antigravity/Host/Tereditor.Plugins.Antigravity.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.Omp/Tereditor.Plugins.Omp.csproj" />
     <Project Path="src/Tereditor.Plugins.Pi/Tereditor.Plugins.Pi.csproj" />
     <Project Path="src/Tereditor.Plugins.Pi/Host/Tereditor.Plugins.Pi.Host.csproj" />

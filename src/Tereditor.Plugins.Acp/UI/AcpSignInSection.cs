@@ -70,6 +70,12 @@ internal sealed class AcpSignInSection : StackPanel
             ToolTip.SetTip(row, info.Why);
             Children.Add(row);
         }
+        if (info.Plan.Length > 0)
+        {
+            var plan = Line("Plan: " + info.Plan + ". The agent said so in its last chat.");
+            plan.Name = "AcpSignInPlan";
+            Children.Add(plan);
+        }
         var actions = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
         if (info.Terminal is { } terminal)
         {

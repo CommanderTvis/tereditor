@@ -341,6 +341,7 @@
           "Tereditor.Plugins.Acp.Host": "[1.0.0, )",
           "Tereditor.Plugins.AirContext.Host": "[1.0.0, )",
           "Tereditor.Plugins.AirGateway.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Antigravity.Host": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
           "Tereditor.Plugins.Bedrock": "[1.0.0, )",
           "Tereditor.Plugins.Bedrock.Host": "[1.0.0, )",
@@ -528,6 +529,20 @@
           "Tereditor.Plugins.AirGateway": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.antigravity": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Acp": "[1.0.0, )",
+          "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.antigravity.host": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Antigravity": "[1.0.0, )",
+          "Tereditor.Plugins.Api.Host": "[1.0.0, )"
         }
       },
       "tereditor.plugins.api": {

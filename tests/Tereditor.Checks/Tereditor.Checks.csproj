@@ -13,6 +13,7 @@
     <ProjectReference Include="../Tereditor.PluginFixture.UI/Tereditor.PluginFixture.UI.csproj" />
     <ProjectReference Include="../Tereditor.ForgeFixture.UI/Tereditor.ForgeFixture.UI.csproj" />
     <ProjectReference Include="../../src/Tereditor.Plugins.Acp/Host/Tereditor.Plugins.Acp.Host.csproj" />
+    <ProjectReference Include="../../src/Tereditor.Plugins.Antigravity/Host/Tereditor.Plugins.Antigravity.Host.csproj" />
     <ProjectReference Include="../../src/Tereditor.Plugins.Isolation/Tereditor.Plugins.Isolation.csproj" />
     <ProjectReference Include="../../src/Tereditor.Plugins.Isolation.UI/Tereditor.Plugins.Isolation.UI.csproj" />
     <!-- The isolation generator as a library, so the crossing checks can run its rules on in-memory snippets. -->

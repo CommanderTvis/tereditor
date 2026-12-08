@@ -1,0 +1,29 @@
+using Tereditor.Plugins.Acp;
+
+namespace Tereditor.Plugins.Antigravity.Host;
+
+/// <summary>
+/// What ACP needs to know about Antigravity's ACP server (antigravity-acp 1.5.2, read from its package, never run): its registry id and
+/// <c>agentInfo.name</c>, where it advertises and takes appended instructions, where session answers carry the plan, and the workspace
+/// folders that hold its hooks, rules, skills and settings.
+/// </summary>
+internal static class AntigravityProfile
+{
+    /// <summary>The registry id, which is also the name the agent gives in <c>agentInfo.name</c>.</summary>
+    public const string AgentId = "antigravity-acp";
+
+    /// <summary>The variable that moves the agent's home folder away from <c>~/.gemini</c>.</summary>
+    public const string HomeVariable = "GEMINI_HOME";
+
+    public static readonly AcpChildProfile Profile = new(AntigravityManifest.Id, "Google Antigravity")
+    {
+        AgentIds = [AgentId],
+        AgentNames = [AgentId],
+        LaunchVariables = [HomeVariable],
+        InstructionsAdvertised = "agentCapabilities._meta.antigravity.systemPrompt.append",
+        InstructionsPath = "_meta.antigravity.systemPrompt.append",
+        PlanPath = "_meta.antigravity.tier.name",
+        ProtectedFolders = [".agents", ".agent", "_agents", "_agent", ".gemini"],
+        ProtectedWhy = "These folders hold Antigravity's hooks, rules, skills and settings; hooks run commands."
+    };
+}
