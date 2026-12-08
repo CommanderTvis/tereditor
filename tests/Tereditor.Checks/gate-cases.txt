@@ -325,3 +325,4 @@ chat-mentions
 git-events
 git-events-ui
 a2ui-submit
+agent-resume

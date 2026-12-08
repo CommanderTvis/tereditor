@@ -28,6 +28,7 @@ internal static partial class CiCoverageChecks
         ["--about"] = Cases("AboutChecks"),
         ["--acp"] = Cases("acp"),
         ["--agent-consistency"] = Cases("agent-consistency"),
+        ["--agent-resume"] = Cases("agent-resume"),
         ["--agent-launches"] = Cases("agent-launch-origins", "agent-launch-contributions", "AgentLaunchNotices"),
         ["--agent-marks"] = Cases("AgentTabMarksE2E", "RemoteAgentMarksE2E", "TerminalSessionIdE2E"),
         ["--agent-context"] = Cases("agent-context"),

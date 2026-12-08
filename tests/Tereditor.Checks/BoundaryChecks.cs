@@ -127,7 +127,7 @@ internal static class BoundaryChecks
                 rules[contract + ".Host"] = [.. rules[contract + ".Host"], A2ui];
                 rules[contract + ".UI"] = [.. rules[contract + ".UI"], A2ui, A2uiUi, ChatUi];
             }
-            if (plugin is "ClaudeCode" or "Pi" or "Acp")
+            if (plugin is "ClaudeCode" or "Omp" or "Pi" or "Acp")
             {
                 rules[contract] = [.. rules[contract], Chat];
                 rules[contract + ".Host"] = [.. rules[contract + ".Host"], Chat];

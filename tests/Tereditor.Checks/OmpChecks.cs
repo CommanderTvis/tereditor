@@ -21,6 +21,7 @@ using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
+using Tereditor.Plugins.Chat.UI;
 using Tereditor.Plugins.Omp;
 using Tereditor.Plugins.Omp.Host;
 using Tereditor.Plugins.Omp.UI;
@@ -506,11 +507,11 @@ internal static class OmpChecks
             app.Click(startButton, mouseButton: Avalonia.Input.MouseButton.Right);
             E2eWorkspace.Until(() => startButton.ContextMenu!.IsOpen);
             var entries = startButton.ContextMenu!.Items.OfType<MenuItem>().ToArray();
-            Require(entries.Select(item => (item.Name, (string?)item.Header)).SequenceEqual([("OmpLaunch_continue", "Continue the last session"), ("OmpLaunch_resume", "Resume a session")]),
+            Require(entries.Select(item => (item.Name, (string?)item.Header)).SequenceEqual([("OmpLaunch_continue", "Continue the last session"), ("OmpLaunch_resume", "Resume a session\u2026")]),
                 "the menu items: " + string.Join(", ", entries.Select(item => item.Header)));
             ActionIconChecks.RequireLauncherMenu(startButton.ContextMenu, "omp", "OmpLaunch_continue", "OmpLaunch_resume");
             startButton = RenderMenu(app, startButton);
-            foreach (var (item, expected) in new[] { ("OmpLaunch_continue", "-c"), ("OmpLaunch_resume", "-r") })
+            foreach (var (item, expected) in new[] { ("OmpLaunch_continue", "-c") })
             {
                 File.Delete(argv);
                 // A started terminal remounts the strip, so the button is found again.
@@ -524,6 +525,24 @@ internal static class OmpChecks
                     resumed.Length == 11 && resumed[9] == "--extension" && resumed[10].EndsWith("tereditor-ide.mjs", StringComparison.Ordinal),
                     item + " argv: " + string.Join(" ", resumed));
             }
+            // "Resume a session…" lists this workspace's sessions from omp's store; choosing one runs -r on its file, and starts nothing before that.
+            var picked = Path.Combine(home, ".omp", "agent", "sessions", "-workspace", "picked.jsonl");
+            Directory.CreateDirectory(Path.GetDirectoryName(picked)!);
+            File.WriteAllText(picked, "{\"type\":\"session\",\"version\":3,\"id\":\"p\",\"cwd\":" + System.Text.Json.JsonSerializer.Serialize(workspace) + "}\n" +
+                "{\"type\":\"message\",\"message\":{\"role\":\"user\",\"content\":\"resume me\"}}\n");
+            File.Delete(argv);
+            startButton = LiveStart(app);
+            if (!startButton.ContextMenu!.IsOpen) { app.Click(startButton, mouseButton: Avalonia.Input.MouseButton.Right); E2eWorkspace.Until(() => startButton.ContextMenu.IsOpen); }
+            app.Click(startButton.ContextMenu.Items.OfType<MenuItem>().Single(entry => entry.Name == "OmpLaunch_resume"), freshGesture: false);
+            ListBox? sessionList = null;
+            E2eWorkspace.Until(() => (sessionList = ChatPopup.Shown.Where(flyout => flyout.IsOpen).Select(flyout => flyout.Content).OfType<Border>()
+                .SelectMany(panel => panel.GetLogicalDescendants().OfType<ListBox>()).FirstOrDefault(list => list.Name == "ChatSessionMenu")) is not null && sessionList.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "resume me"));
+            Require(!File.Exists(argv), "the list opens before anything starts");
+            app.Click(sessionList!.GetLogicalDescendants().OfType<TextBlock>().First(text => text.Text == "resume me"), freshGesture: false);
+            E2eWorkspace.Until(() => File.Exists(argv) && File.ReadAllText(argv).Contains("--no-lsp", StringComparison.Ordinal));
+            var chosen = File.ReadAllLines(argv);
+            Require(chosen.Take(10).SequenceEqual(["--profile", "tereditor", "-r", picked, "--model", "@smol", "--approval-mode", "write", "--advisor", "--no-lsp"]),
+                "a picked session runs -r on its file: " + string.Join(" ", chosen));
             // The Agent pane's chip wears the same mark.
             E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Any(chip => chip.Name == "AgentChip_omp" &&
                 chip.GetLogicalDescendants().OfType<Control>().Any(control => Equals(control.Tag, OmpManifest.Icon))));

@@ -108,15 +108,15 @@ internal static class AgentConsistencyChecks
         }
     }
 
-    // Pi's start button: a click starts, the right-click menu continues and resumes with Pi's own flags; a chat has only Continue.
+    // Pi's start button: a click starts, the right-click menu continues and resumes with Pi's own flags; a chat has the same two.
     private static void Launcher()
     {
-        Require(PiUI.LaunchPresets(true).SequenceEqual([AgentLaunchMenu.Continue, AgentLaunchMenu.Resume]) && PiUI.LaunchPresets(false).SequenceEqual([AgentLaunchMenu.Continue]),
-            "Pi's menu is the shared Continue and Resume presets in a terminal, and Continue alone in a chat");
+        Require(PiUI.LaunchPresets.SequenceEqual([AgentLaunchMenu.Continue, AgentLaunchMenu.Resume]) && AgentLaunchMenu.Resume.Label == "Resume a session\u2026",
+            "Pi's menu is the shared Continue and Resume presets in a terminal and in a chat, the picker's label ending in an ellipsis");
         AgentLaunchPreset? started = null;
         var starts = 0;
         var button = AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi (early support)", new Border());
-        var menu = AgentLaunchMenu.Attach(button, "PiLaunchMenu", "Start Pi", () => PiUI.LaunchPresets(true), preset => { started = preset; starts++; }, touch: false);
+        var menu = AgentLaunchMenu.Attach(button, "PiLaunchMenu", "Start Pi", () => PiUI.LaunchPresets, preset => { started = preset; starts++; }, touch: false);
         var items = menu.Items.OfType<MenuItem>().ToArray();
         Require(items.Select(item => item.Name).SequenceEqual(["PiLaunchMenu_continue", "PiLaunchMenu_resume"]) && items.All(item => item.Icon is not null),
             "the menu lists Continue and Resume with their icons");
@@ -125,7 +125,7 @@ internal static class AgentConsistencyChecks
         Require(starts == 1 && started is null, "a click starts a new session");
         items[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
         Require(started == AgentLaunchMenu.Resume, "Resume starts with the resume preset");
-        var touch = AgentLaunchMenu.Attach(AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi", new Border()), "PiLaunchMenu", "Start Pi", () => PiUI.LaunchPresets(true), _ => { }, touch: true);
+        var touch = AgentLaunchMenu.Attach(AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi", new Border()), "PiLaunchMenu", "Start Pi", () => PiUI.LaunchPresets, _ => { }, touch: true);
         Require(touch.Items.OfType<MenuItem>().First().Name == "PiLaunchMenu_default", "on a touch screen the plain start comes first");
 
         var continued = PiLaunch.Line("pi", new() { Continue = true, SessionId = "abc", InitialPrompt = "hi" });

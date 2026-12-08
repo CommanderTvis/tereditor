@@ -1790,6 +1790,14 @@ internal static class Program
             AgentConsistencyChecks.Run();
             return;
         }
+        if (args.SequenceEqual(["--agent-resume"]))
+        {
+            AgentResumeChecks.RunHost(Path.Combine(root, "agent-resume"));
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            AgentResumeChecks.RunUi(root);
+            return;
+        }
         if (args.SequenceEqual(["--runtimes-ui"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2169,6 +2177,7 @@ internal static class Program
         Gate.Case("git-events", () => Task.Run(() => GitEventChecks.RunAsync(root)).GetAwaiter().GetResult());
         Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
         Gate.Case("a2ui-submit", A2uiSubmitChecks.Run);
+        Gate.Case("agent-resume", () => { AgentResumeChecks.RunHost(Path.Combine(root, "agent-resume")); AgentResumeChecks.RunUi(root); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
