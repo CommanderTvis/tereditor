@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-08 — Antigravity child plugin; ACP failure details; closed-window leak
+
+Antigravity gets tereditor's instructions, Context, Capabilities, Settings and Account tabs and notifications (ACP child plugin, `Children.SPEC.md`). A closed window no longer stays in memory (`--window-release`). Merged on this Mac without a build: CI is the first check of the Antigravity port on this main.
+
 ## 2026-12-08 — Diffs: language navigation and hover
 
 Source diffs (diff tabs, Changes review, proposed changes; inline and side by side) offer Go to Declaration, Type
@@ -122,13 +126,3 @@ A registry agent's detail page no longer repeats its version: the Version line i
 - Teammates are a companion of the lead; companions with several items share one selector header (Plugins UI SPEC, W6).
 - Checks run on Linux: build, format, `--agent-teams` (replay, real tmux 3.4 oracle, shim end to end, drift against CLI
   2.1.335, workbench companion and renders), `--claude-code`. Not run: macOS, Metal, Windows (in-process only), a real team in the app.
-
-## 2026-12-07 — A2UI 1.0 client: Agent UI plugin and inline chat
-
-New engine `Tereditor.A2ui` (all 18 basic-catalog components, 14 functions, checks, actions, 1.0 only), native
-renderer `Tereditor.A2ui.Avalonia` that patches in place, and the builtin Agent UI plugin (`a2ui`, `a2ui_read`,
-companion pane, web-media setting). A2UI in chat replies and tool results draws inline (ACP, MCP, Claude Code, Pi)
-through a renderer the plugin registers; with the plugin off, chats show the payload as plain text.
-Checks: `--a2ui-conformance`, `--a2ui-render`, `--a2ui-plugin`, `--plugins`, chat transcript case, full suite,
-browser build. Not verified: Android, NativeAOT, macOS and Metal; the Claude Code and Pi resource shapes come from
-their docs, not live sessions. Video and audio show a card with an Open button, no player.
