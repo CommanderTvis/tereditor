@@ -24,8 +24,6 @@ public sealed class LocalPluginAdapter(IPluginService host) : IPluginService
 /// </summary>
 public sealed class RemotePluginAdapter : IPluginService, IDisposable
 {
-    // An external UI half and its sibling assemblies are read through the host in one message each.
-    private const int FileMessageBytes = 256 * 1024 * 1024;
     private readonly RpcChannel channel;
     private readonly IPluginRpc service;
     private readonly string token;
