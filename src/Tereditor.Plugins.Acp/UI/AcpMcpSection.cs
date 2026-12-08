@@ -17,7 +17,7 @@ internal sealed class AcpMcpSection : StackPanel
     public const string RowPrefix = "AcpMcpServer";
 
     private readonly IPluginUIContext context;
-    private readonly AcpAgentEntry entry;
+    private AcpAgentEntry entry;
     private readonly Func<bool> retired;
     private readonly StackPanel rows = new() { Name = "AcpMcpRows", Spacing = 2 };
     private readonly TextBlock status;
@@ -50,7 +50,7 @@ internal sealed class AcpMcpSection : StackPanel
         status.IsVisible = false;
         Children.Add(status);
         AgentCapabilities.Fill(rows, [], RowPrefix, "Reading the servers…");
-        Run(() => context.RequestAsync(AcpContract.McpServers, new AcpNoParams()), "The servers could not be read: ");
+        Run(() => context.RequestAsync(AcpContract.McpServers, new AcpMcpListParams(entry.Id)), "The servers could not be read: ");
     }
 
     /// <summary>The servers that reach this agent, in the host's order.</summary>
@@ -67,6 +67,8 @@ internal sealed class AcpMcpSection : StackPanel
 
     private void Show(AcpMcpServerList list)
     {
+        // A chat may have started since the pane read its agents: the host's answer says which forms the agent took.
+        if (list.Transports is { } taken && !taken.SequenceEqual(entry.McpTransports)) entry = entry with { McpTransports = taken };
         all = list.Servers;
         loaded = true;
         var items = For(all, entry.Id).Select(server => new AgentCapabilityItem

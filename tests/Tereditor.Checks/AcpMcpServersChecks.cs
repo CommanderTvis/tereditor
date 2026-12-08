@@ -62,7 +62,8 @@ internal static class AcpMcpServersChecks
         var listed = await fixture.Context.Call<AcpMcpServerList>("saveMcpServer", new AcpMcpSaveParams(new("elsewhere") { Command = "other-mcp", AgentId = "other" }));
         Require(listed.Servers.Select(server => server.Name).SequenceEqual(["files", "remote", "stream", "off", "elsewhere"]), "The host keeps every server in the order added: " + string.Join(",", listed.Servers.Select(server => server.Name)));
         Require(fixture.Context.State["mcp-servers"] is List<AcpMcpServer> { Count: 5 }, "The servers live in the plugin's own state under the user's tereditor directory, not in the project.");
-        Require((await fixture.Context.Call<AcpMcpServerList>("mcpServers", new AcpNoParams())).Servers.Count == 5, "The list method returns them.");
+        var read = await fixture.Context.Call<AcpMcpServerList>("mcpServers", new AcpMcpListParams("fake"));
+        Require(read.Servers.Count == 5 && read.Transports is { Count: 0 }, "The list method returns them, with what the agent took: nothing known before its first start.");
 
         await fixture.Open("chat", agent: "fake");
         var header = await fixture.Ready("chat", "the chat with user servers did not start");
@@ -78,6 +79,8 @@ internal static class AcpMcpServersChecks
             && remote["headers"]!.AsArray().Single() is JsonObject { } headerPair && headerPair["name"]!.GetValue<string>() == "Authorization" && headerPair["value"]!.GetValue<string>() == "Bearer " + HeaderSecret,
             "An HTTP server goes to an agent that declared HTTP, with its headers as name and value.");
         Require(fixture.Entry.McpTransports.SequenceEqual(["stdio", "http"]) && fixture.Entry.TereditorSupport == "tools", "The host records the forms the agent takes; the support line counts only tereditor's own server.");
+        Require((await fixture.Context.Call<AcpMcpServerList>("mcpServers", new AcpMcpListParams("fake"))).Transports!.SequenceEqual(["stdio", "http"])
+            && (await fixture.Context.Call<AcpMcpServerList>("mcpServers", new AcpMcpListParams("nobody"))).Transports is null, "The list carries the forms the asked agent took, so a tab read before the chat is corrected.");
         lock (fixture.Context.Logged)
         {
             Require(fixture.Context.Logged.Any(line => line.Contains("stream", StringComparison.Ordinal)), "An SSE server the agent does not take is named in the log: " + string.Join(" | ", fixture.Context.Logged));
@@ -102,6 +105,12 @@ internal static class AcpMcpServersChecks
         Require(Refusal(host, new("STREAM") { Command = "x" }).StartsWith("Another MCP server", StringComparison.Ordinal), "A name already used, in any case, is refused.");
         Require(Refusal(host, new("ghost") { Command = "x", AgentId = "nobody" }).StartsWith("No such agent", StringComparison.Ordinal), "A server for an agent that is not set up is refused.");
         Require(Refusal(host, new("stream") { Transport = "sse", Url = "https://mcp.example.com/v2" }, "stream") == "", "Saving a server under its own name is an edit, not a clash.");
+
+        // Removing an agent removes its own servers, so none is left that no tab shows; every agent's servers stay, and the name is free again.
+        Require(Refusal(host, new("ELSEWHERE") { Command = "x" }).StartsWith("Another MCP server", StringComparison.Ordinal), "Another agent's server holds its name.");
+        host.RemoveAgent("other");
+        Require(host.ListMcpServers().Servers.Select(server => server.Name).SequenceEqual(["files", "stream", "on"]), "The removed agent's server is gone and the others stay: " + string.Join(",", host.ListMcpServers().Servers.Select(server => server.Name)));
+        Require(Refusal(host, new("elsewhere") { Command = "x" }) == "", "Its name is free again.");
     }
 
     private static async Task StdioOnlyAgent(string root)

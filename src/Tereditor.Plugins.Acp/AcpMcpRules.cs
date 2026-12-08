@@ -19,7 +19,7 @@ public static class AcpMcpRules
         if (name.Any(char.IsWhiteSpace)) return "A server name cannot contain spaces.";
         if (string.Equals(name, ReservedName, StringComparison.OrdinalIgnoreCase)) return "The name tereditor is taken by tereditor's own server.";
         if (all.Any(other => string.Equals(other.Name, name, StringComparison.OrdinalIgnoreCase) && !string.Equals(other.Name, previous, StringComparison.OrdinalIgnoreCase)))
-            return "Another MCP server has this name. Choose another name.";
+            return "Another MCP server has this name. It may be one for another agent. Choose another name.";
         if (!Transports.Contains(server.Transport)) return "Choose how the server runs.";
         if (server.Transport == "stdio" && server.Command.Trim().Length == 0) return "A command is needed.";
         if (server.Transport != "stdio" && !(Uri.TryCreate(server.Url.Trim(), UriKind.Absolute, out var url) && url.Scheme is "http" or "https"))

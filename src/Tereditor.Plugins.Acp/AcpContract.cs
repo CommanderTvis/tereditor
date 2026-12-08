@@ -123,8 +123,15 @@ public sealed record AcpMcpServer(string Name)
     public bool Reaches(string agentId) => AgentId.Length == 0 || AgentId == agentId;
 }
 
-/// <summary>Every MCP server the user added for ACP agents, in the order added.</summary>
-public sealed record AcpMcpServerList(IReadOnlyList<AcpMcpServer> Servers);
+/// <summary>
+/// Every MCP server the user added for ACP agents, in the order added. <paramref name="Transports"/> is the asked agent's recorded
+/// <see cref="AcpAgentEntry.McpTransports"/> (null when the request named no known agent), so a chat that started after the pane read its
+/// agents still marks the servers it did not take.
+/// </summary>
+public sealed record AcpMcpServerList(IReadOnlyList<AcpMcpServer> Servers, IReadOnlyList<string>? Transports = null);
+
+/// <summary>Asks for the user's servers, and for what <paramref name="AgentId"/> last took (blank: no agent).</summary>
+public sealed record AcpMcpListParams(string AgentId = "");
 
 /// <summary>Adds a server, or replaces the one named <paramref name="Previous"/> (an edit, which may rename it).</summary>
 public sealed record AcpMcpSaveParams(AcpMcpServer Server, string Previous = "");
@@ -162,7 +169,7 @@ public static class AcpContract
     /// <summary>The tools tereditor's MCP server lists for a session in a workspace, read from the server itself so the tab never drifts from what a session gets.</summary>
     public static readonly PluginMethod<AcpToolsParams, AcpToolList> Tools = new("tools");
     /// <summary>The MCP servers the user added for ACP agents, with their values: the Capabilities tab's list and edit form.</summary>
-    public static readonly PluginMethod<AcpNoParams, AcpMcpServerList> McpServers = new("mcpServers");
+    public static readonly PluginMethod<AcpMcpListParams, AcpMcpServerList> McpServers = new("mcpServers");
     /// <summary>Adds or replaces one server; a new chat or a reopened one gets it, a running one keeps what it started with.</summary>
     public static readonly PluginMethod<AcpMcpSaveParams, AcpMcpServerList> SaveMcpServer = new("saveMcpServer");
     public static readonly PluginMethod<AcpMcpRemoveParams, AcpMcpServerList> RemoveMcpServer = new("removeMcpServer");
@@ -207,6 +214,7 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpToolList))]
 [JsonSerializable(typeof(AcpMcpServerList))]
 [JsonSerializable(typeof(AcpMcpSaveParams))]
+[JsonSerializable(typeof(AcpMcpListParams))]
 [JsonSerializable(typeof(AcpMcpRemoveParams))]
 [JsonSerializable(typeof(AcpSignInParams))]
 [JsonSerializable(typeof(AcpSignInInfo))]

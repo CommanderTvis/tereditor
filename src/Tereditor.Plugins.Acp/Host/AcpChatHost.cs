@@ -306,6 +306,9 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             failures.TryRemove(id, out _);
             all.RemoveAll(existing => existing.Id == id);
             context.WriteState(AgentsState, all);
+            // The agent's own MCP servers go with it: no tab could show them again, and their values would stay on disk.
+            var servers = context.ReadState<List<AcpMcpServer>>(McpState, []);
+            if (servers.RemoveAll(server => server.AgentId == id) > 0) context.WriteState(McpState, servers);
             return new(all);
         }
     }
@@ -343,7 +346,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     {
         context.Method(AcpContract.Agents, (_, _, _) => ValueTask.FromResult(WithProblems(ListAgents())));
         context.Method(AcpContract.AddAgent, (p, _, _) => ValueTask.FromResult(WithProblems(AddAgent(p))));
-        context.Method(AcpContract.McpServers, (_, _, _) => ValueTask.FromResult(ListMcpServers()));
+        context.Method(AcpContract.McpServers, (p, _, _) => ValueTask.FromResult(ListMcpServers() with { Transports = ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId)?.McpTransports }));
         context.Method(AcpContract.SaveMcpServer, (p, _, _) => ValueTask.FromResult(SaveMcpServer(p)));
         context.Method(AcpContract.RemoveMcpServer, (p, _, _) => ValueTask.FromResult(RemoveMcpServer(p.Name)));
         context.Method(AcpContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, p.AgentId, ct));

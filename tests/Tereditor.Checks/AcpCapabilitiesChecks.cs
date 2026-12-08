@@ -99,6 +99,8 @@ internal static class AcpCapabilitiesChecks
     private sealed class Servers
     {
         public List<AcpMcpServer> All = [];
+        /// <summary>What the host says the agent took; null leaves the pane's entry as it is.</summary>
+        public IReadOnlyList<string>? Transports;
         public readonly List<AcpMcpSaveParams> Saved = [];
         public readonly List<string> Removed = [];
     }
@@ -128,7 +130,7 @@ internal static class AcpCapabilitiesChecks
                             servers.All.RemoveAll(server => server.Name == remove.Name);
                             break;
                     }
-                    reply = name == "tools" ? answer() : new AcpMcpServerList([.. servers.All]);
+                    reply = name == "tools" ? answer() : new AcpMcpServerList([.. servers.All], servers.Transports);
                 }
                 return Activator.CreateInstance(method.ReturnType, reply);
             }
@@ -332,7 +334,11 @@ internal static class AcpCapabilitiesChecks
         Until(() => { lock (servers) return servers.Saved.Count == 3; });
         lock (servers) Require(servers.Saved[2] is { Previous: "stream", Server: { Name: "events", Transport: "http", AgentId: "copilot", Enabled: false } }, "Edit replaces the server it opened, keeping whether it is on.");
         Until(() => Rows().SequenceEqual(["files", "events", "git"]));
-        Console.WriteLine("PASS ACP Capabilities tab: MCP servers for this agent or all agents, names but no values, disable, remove, add and edit through the shared form");
+        // A pane read before the agent's first chat: the host's answer says it took only stdio, so the HTTP row is marked.
+        var staleServers = new Servers { All = [new("remote") { Transport = "http", Url = "https://mcp.example.com/mcp" }], Transports = ["stdio"] };
+        var stale = show(new AcpAgentEntry("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "tools" }, null, staleServers);
+        Until(() => stale.GetLogicalDescendants().OfType<Border>().Any(chip => chip.Name == AcpMcpSection.RowPrefix + "NotTaken"));
+        Console.WriteLine("PASS ACP Capabilities tab: MCP servers for this agent or all agents, names but no values, a stale entry corrected, disable, remove, add and edit through the shared form");
         SharedForm();
     }
 
