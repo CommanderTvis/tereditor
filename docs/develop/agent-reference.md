@@ -78,7 +78,7 @@ Domain records belong in Abstractions; serialized DTOs in Protocol. Keep both ad
 | `DocumentNavigation.cs` / `DocumentCache.cs` | Opening/restoring documents, navigation, cached control lifetime. |
 | `CodeDocuments.cs` / `Editor/CodeDocumentView.axaml.cs` | Editable code and Markdown source, save/conflict handling, editor wiring. |
 | `ResourceDocuments.cs` / `RenderedDiffs.cs` | File and diff bodies from the resource registry, per-tab renderer choice, the window's code and Markdown renderers. |
-| `ProjectPanels.cs` | Files, Specs and Projects panels and project actions. |
+| `ProjectPanels.cs` | Files and Projects panels and project actions (the Specs panel is the spec dialect plugin's). |
 | `ProjectHome.cs` | Startup routing, Welcome/Project Home, project context actions, Create workspace flow, workspace row actions. |
 | `ProjectRail.cs` / `CenterTabsInProjects.cs` | Project/workspace rail reconciliation and its center-tab projection. |
 | `FileTree.cs` / `WorkspaceWatcher.cs` | File-tree reconciliation and file-change subscriptions. |

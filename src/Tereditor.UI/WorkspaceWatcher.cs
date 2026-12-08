@@ -137,7 +137,7 @@ public sealed partial class WorkbenchWindow
         changedPaths.Clear();
         watchGitPending = watchUrgent = false;
         workbench.BumpRevisions(workspaceRoot, paths);
-        RefreshSpecs(); _ = ProbeSpecsAsync();
+        _ = ProbeSpecsAsync();
         await Task.WhenAll(
             ReloadOpenDocumentsAsync(request, paths),
             refreshGit ? RefreshGitAsync(request) : Task.CompletedTask,
