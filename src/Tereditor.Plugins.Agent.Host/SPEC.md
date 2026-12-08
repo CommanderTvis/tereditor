@@ -40,6 +40,7 @@ Every type is internal and opened to the three host halves and the checks.
 - `ManagedDownloads` serves a plugin's install, cancel and remove requests, each answering with the plugin's status, and deletes the
   download when the user turns the plugin off.
 - `AgentVersion` runs `<command> --version` with a 10 s bound and words the failures.
+- `AgentSessionScan` reads the session files of terminal agents for a resume list (Pi, omp): the newest top-level `*.jsonl` of some directories (sub-folders hold subagent files and are not read), the first lines of a file with a line-length cap so an inline image is skipped, a limit of files looked at, and a cancellation token checked in every loop. It writes nothing.
 - `OwnedFile` writes a file tereditor owns whole and atomically, only when its text changes.
 - `ProcessSnapshot` is one reading of the process table through `ps` (nothing on Windows) and the reads of one process the
   plugins need: working directory, command line and the UI launch marker the plugin passes. A zombie is not a running

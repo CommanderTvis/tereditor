@@ -38,7 +38,7 @@ the module owns no session, account or terminal state.
   the hint, the last result in code type, red for a failure). Control names come from the tool's prefix (`OmpExtension…`, `PiPackage…`); every row
   carries `AgentCapabilities.RowClass`. The owner checks the source, asks with `AgentConfirm` and runs the change; the form only draws.
 - `AgentLaunchMenu` is the right-click menu of an agent's start button: shared presets (`Continue`: "Continue the last session",
-  `Resume`: "Resume a session", `AgentTeams`: "With agent teams", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
+  `Resume`: "Resume a session…" (the ellipsis is there because it opens tereditor's list of the workspace's sessions, `ChatSessionPicker` in Chat.UI, before anything starts), `AgentTeams`: "With agent teams", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
   screen a tap that opens the menu with a plain start first (as Codex's button). Pi and omp use it. Claude Code
   and Codex keep their own menus, which add models, forks and permissions.
 - `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "v1.2.3", with "(pinned, managed by
@@ -161,7 +161,7 @@ from the tools:
 | Settings page | approval mode, advisor, MCP profile, own code intelligence | presentation, thinking level, codemode | each tool's flags |
 | Default source | Managed, pinned | System command | as each plugin shipped; the cards are in the same order |
 | Starts | terminal only | chat (default) or terminal | Pi has an RPC mode |
-| Start menu in a chat | (none) | Continue only | a chat resumes from its Past conversations list; Pi's `-r` selector needs a terminal |
+| Start menu | Continue, Resume a session… (terminal) | Continue, Resume a session… (chat or terminal) | both open the same list of the workspace's sessions; omp has no chat, so there is nothing to add there |
 | Terminal session | own folder per launch (`--session-dir`), revived with `-c` | `--session-id` in Pi's store, revived with it | Pi takes a session id; omp does not |
 | tereditor tools | the tereditor profile's `mcp.json` | a per-run `-e` extension | omp's profile owns its MCP file; Pi has none tereditor may write |
 | IDE selection | an extension adds it to each prompt, with a tab switch | not yet | see below |
