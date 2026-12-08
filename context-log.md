@@ -9,6 +9,21 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-08 — ACP: tools popup and the user's MCP servers
+
+ACP Capabilities shows tereditor's tools as one counted line that opens a popup (only ACP listed them inline; Claude Code, Codex, Pi and omp list none). The user can add, edit, disable and remove MCP servers for one ACP agent or all of them; they are kept in plugin state under ~/.tereditor (removed with their agent) and passed in `session/new`/`session/load` (stdio always, HTTP/SSE only when declared), taking effect for chats started or reopened afterward. The form is shared with Claude Code's Add an MCP server dialog (`AgentMcpForm`). Checked on Linux: build, `--acp`, `--agent-pane`, format, full suite. Not checked: macOS, a real ACP agent connecting to a user's server.
+
+## 2026-12-08 — Fixes from the spec refresh
+
+`--specs`, `--changes` and `--files` were each matched twice in Program.cs; merged, and `ci-coverage` now fails on a mode matched
+twice. The newly running cases showed two worktree probes asking the Default checkout's host (fixed in the checks). Replay now covers
+branch actions, exclude, file imports and prompt images (`--reconnect` compares both lists). sdkman JDKs sort by version. Spec tool
+indexes leave with their workspace. Linux trash awaits `gio` off the caller's thread. The lifecycle stream no longer captures the
+caller's context. Removed: Pi's `-r` option, host `SpecAuthoring`, the old built-in Specs panel, `FileMessageBytes`. Checked on
+Linux: build, format, focused modes (Git fixtures on), full serial suite: `markdown-link-diffs` hung after 302 cases in
+theme apply (passes alone); base 81269682 hangs earlier on the same prefix (`design-roles`, same stack), so theme applies slow down
+in one long serial run. `agent-teams` fails on this image's Claude Code 2.1.339. Not checked: macOS, Windows, CI.
+
 ## 2026-12-08 — Chat: Copy Whole Conversation
 
 Right-click in any chat copies the whole conversation as Markdown, images as "[image]". Checked on Linux: build, format, `--chat-copy`. Not checked: `--claude-chat-ui`, full suite, macOS.
@@ -111,16 +126,3 @@ their docs, not live sessions. Video and audio show a card with an Open button, 
 ## 2026-12-07 — Claude Code: bundled skill docs links land on their row
 
 Skill names in the Capabilities list now link to the right docs: own page (chrome, code-review-local), skills-page section, or the commands table with a `:~:text=` fragment per row (hyphen as `%2D`). Skills the docs list nowhere get no link. Fragments were checked against the live docs in headless Chromium by hand; the check covers only form, encoding and that `ClaudeSkillDocs.ToUri` keeps the URL. Not checked: the OS launchers on macOS, Windows, Android and browser.
-
-## 2026-12-07 — Markdown tables zoom
-
-- Pinch or Ctrl/Cmd+wheel over a table scales that table (shared diagram step and limits, level chip resets); the scale survives file edits. Spec: UI.Kit `SPEC.md`.
-- Checks: `--markdown-table-zoom` (new), format, build. Not verified: browser build, touch pinch on a device, macOS.
-
-## 2026-12-07 — PDF and EPUB: no blink after a project switch
-
-A project switch restarts the file watch, whose first batch bumps every open file's revision. The PDF preview then read
-the file again and cleared its pages, so blank paper showed until the new raster landed; EPUB rebuilt its preview.
-Unchanged bytes (PDF) or an unchanged book (EPUB) now keep everything on screen, and a changed PDF is drawn before it
-replaces the old pages. Checked: `--pdf-preview` (new project-switch case, red before the fix) and `--epub`. Not
-verified: macOS GPU frames, the full suite on the final tip is in the report.
