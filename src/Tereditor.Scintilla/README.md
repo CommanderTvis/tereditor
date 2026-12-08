@@ -138,6 +138,11 @@ conversion. Underlines do not modify source text or undo history.
 
 Diagnostic underlines may carry optional message text. Hover shows messages for overlapping byte ranges in severity order; pointer exit, editing, scrolling and detach/dispose clear the tooltip. Hit testing accounts for fractional vertical scrolling and excludes blank space beyond text.
 
+`HoverText`, when set, is asked for a point (zero-based line, UTF-16 column) after the pointer rests 600 ms over text
+with no diagnostic message under it; its answer shows as the same pointer tooltip, and moving on cancels the request.
+`CommandClicked` is raised after a click with the platform command modifier (Command on macOS, Ctrl elsewhere) placed
+the caret; without a handler such a click selects as usual. `PointAt` maps a control point to a document point.
+
 Text and whole-line palettes support an optional Italic style flag. Font styles are explicitly set/reset when palettes apply, preserving text and undo state.
 
 `CenterLine` centers a zero-based document line using its wrapped display-line position

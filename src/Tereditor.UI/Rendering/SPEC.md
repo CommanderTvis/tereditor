@@ -173,6 +173,23 @@ cannot load, the source is shown with an unavailability message. Rendered Markdo
   Source sections retain their mode so scrolling alone does not change the toolbar. The review's chosen
   layout drives real inline or before/after source editors, including after resizing, and survives
   file navigation and Preview/Source switches. Changing source layout leaves rendered previews intact.
+- Source diffs offer the editor's reading features (`DiffView.Language.cs`): Go to Declaration, Go to Type
+  Declaration, Go to Implementation and Find Usages in each half's context menu and on their keymap chords,
+  Command-click (Ctrl-click elsewhere) for Go to Declaration, and hover, in inline and side-by-side layouts. Results use
+  the editor's chooser and open like the editor's; Back returns to the diff. Opening a diff asks the language server
+  nothing and starts none: the menu lists the actions whenever a server owns the file type, a chosen action may start
+  the server as the editor's does, and hover asks only once a request from the diff, or the file's editor, found the
+  server running. Code Intelligence off removes all of it.
+- A request names a line of the file as the server reads it: the open editor's buffer (sent with the editor's own
+  document identity, as the editor does) or else the file on disk. A row resolves when it shows a line of the modified
+  side: an added or unchanged row, or an unchanged row of the old half. The whole modified side is read once per diff
+  text, off the UI thread: the working file for the scopes Revert covers, the index or commit side otherwise (from
+  `GetDiffSidesAsync`), the proposed text for a proposed change. The row's text must equal that side's line, else the
+  diff is out of date and says so. When the side differs from the current text, `TextDiff.LineMap` matches unchanged
+  lines (common prefix and suffix, then a line LCS while the changed middle stays under 4 million cells); a line it
+  cannot match is refused. Every refusal is a plain message in the chooser and sends nothing: a removed line, a line
+  not in the current file, a line with unsaved edits, a diff older than the file, or a row that is not code.
+  `--diff-lsp` checks it with a fake server.
 Large rendered Markdown previews and diffs share the UI kit's block virtualization,
 including chunked large tables/lists/code blocks, estimated offscreen heights, expanded unchanged
 runs as top-level blocks, whole-document selection/search and offscreen anchor realization; see the

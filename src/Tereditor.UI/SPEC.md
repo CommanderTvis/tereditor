@@ -509,7 +509,8 @@ own, so a pinch there zooms the page.
 
 A window's location (`WindowNavigation.cs`) is Welcome, a project's home, a workspace, or a file selected in
 the focused center group of a workspace; diff and terminal tabs are workspace-level. It is window-local and
-never host state. `WindowLocation` serializes it to a versioned, host-relative link — `#/v1`,
+never host state. A diff tab's entry also remembers the tab (`WindowLocation.Tab`, kept in history only, never in a
+link), so Back after a diff's Go to Declaration selects that diff again while it is open. `WindowLocation` serializes it to a versioned, host-relative link — `#/v1`,
 `#/v1/projects/<project>`, `…/workspaces/<workspace>`, `…/resources/<file>` — where each id is one
 percent-encoded segment: the project and workspace are their paths on the host and the file is
 worktree-relative. Links carry no credential and no host address. Unknown versions, empty ids, extra
@@ -734,7 +735,13 @@ Code documents offer Go to Declaration, Go to Type Declaration, Go to Implementa
 Document Symbols (with a scope that widens it to a server-side workspace symbol search, run on Enter) and
 Workspace Problems (`CodeDocumentView.Language.cs`). Result locations open the file at the reported position,
 including read-only dependencies, and center the target in the visible display lines. Static controls live in
-compiled XAML.
+compiled XAML. The results chooser is one control, `LanguageResultsPopup`, which source diffs share (see
+[Diffs](Rendering/SPEC.md#diffs)); its menu items and chords come from `LanguageKeys`.
+
+Command-click (Ctrl-click elsewhere) places the caret and runs Go to Declaration. Hover shows the server's hover
+text as plain text (code fences dropped) after the pointer rests for 600 ms, only while the file's server is running;
+a diagnostic under the pointer wins, and moving, clicking, scrolling, editing or leaving hides it. Hover never starts a
+server. The editor builds each request, hover included, on the UI thread from its buffer and sends it from the pool.
 
 Declaration and usages interactions follow IntelliJ's public GotoTargetHandler and
 ShowUsagesAction patterns (an independent Avalonia implementation, no copied JetBrains assets):

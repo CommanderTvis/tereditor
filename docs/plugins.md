@@ -13,7 +13,7 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | Codex | Off | Runs OpenAI Codex in the terminal with live status and tereditor's MCP tools. |
 | omp | Off | Very early support. Runs [omp](https://omp.sh) in the terminal with tereditor's MCP tools and shows its context files. |
 | Processes | On | Shows language servers, agents and the programs they started as a tree with CPU and memory, and stops the long-running programs agents start when their terminal closes or tereditor quits. |
-| Code Intelligence | On | The language features: Settings > Code Intelligence, the Language tool window, and hover, go to definition, usages and diagnostics in the editor. The language server plugins and Air Context need it, so switching it off turns them off too, and switching it on again brings back the ones that were on. Agents and headless tereditor keep their language tools. |
+| Code Intelligence | On | The language features: Settings > Code Intelligence, the Language tool window, and hover, go to definition, usages and diagnostics in the editor, and hover, go to definition and usages in diffs. The language server plugins and Air Context need it, so switching it off turns them off too, and switching it on again brings back the ones that were on. Agents and headless tereditor keep their language tools. |
 | Air Context | Off | Semantic code search through [JetBrains Air Context](https://www.jetbrains.com/air/context/). Indexing is cloud processing that you enable per project. |
 | Air Gateway | Off | Adds JetBrains (Air Gateway) to Model providers. A Claude Code, Codex or Pi that chooses it as its Model source starts through [JetBrains Air Gateway](https://www.jetbrains.com/air/gateway/) with the Central CLI. |
 

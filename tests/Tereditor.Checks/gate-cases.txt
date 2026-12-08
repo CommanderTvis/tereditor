@@ -328,3 +328,4 @@ a2ui-submit
 agent-resume
 chat-copy
 acp-mcp-servers
+diff-lsp

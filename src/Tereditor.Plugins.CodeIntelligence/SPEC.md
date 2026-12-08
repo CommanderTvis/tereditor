@@ -34,7 +34,7 @@ settings, installed servers and caches stay. At startup, before the first reconc
 plugin is off is not offered either.
 
 There is no Code Intelligence settings section, no Language tool tab, strip entry or catalog entry, no language keymap
-group, and in the editor no hover, go to definition, usages, diagnostics decorations, quick info or status chip
+group, and in the editor or a source diff no hover, go to definition, usages, diagnostics decorations, quick info or status chip
 (`Tereditor.UI/LanguageSupport.cs`). A saved layout that names the Language tool restores without it and keeps its
 slot. Enabling the plugin brings all of it back.
 
