@@ -22,6 +22,40 @@
     <Setter Property="FontSize" Value="11" />
     <Setter Property="Opacity" Value="0.78" />
   </Style>
+  <!-- Tab headers: the size and density of the app's other tab strips (12 px text, a 28 px row), one row that scrolls sideways. -->
+  <Style Selector="TabControl.a2ui-tabs">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <DockPanel>
+          <Border DockPanel.Dock="Top" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
+            <ScrollViewer Name="A2uiTabScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+              <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+            </ScrollViewer>
+          </Border>
+          <ContentPresenter Name="PART_SelectedContentHost" Margin="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding SelectedContent}" ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+        </DockPanel>
+      </ControlTemplate>
+    </Setter>
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate>
+        <StackPanel Orientation="Horizontal" />
+      </ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="TabItem.a2ui-tab">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="TabItem.a2ui-tab TextBlock">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
   <Style Selector="Border.a2ui-card">
     <Setter Property="BorderBrush" Value="{x:Static kit:Ui.BorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />

@@ -64,6 +64,9 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   waits or goes in unsent), else into the composer; edits stay local, web images follow `LoadWebMedia`, and local
   files do not load inline.
 
+- Tabs headers use the size and density of the app's other tab strips: 12 px text in a 28 px row, one row that scrolls
+  sideways when the tabs do not fit (`A2uiStyles.axaml`). Every tab stays reachable by scroll or keyboard.
+
 ## Turning it off
 
 The plugin is on by default and depends on no other plugin. Off in Settings › Plugins: the runtime lists neither tool

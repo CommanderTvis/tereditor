@@ -40,6 +40,7 @@ internal static class A2uiRenderChecks
         Links();
         LinkMenu();
         TextLinks();
+        TabHeaders();
         Hostile();
         Theme();
         Gallery();
@@ -311,6 +312,32 @@ internal static class A2uiRenderChecks
         Click(view, "bad");
         Require(view.PendingLink is null && host.Opened.Count == 1, "A file: link never opens.");
         Require(host.Sent.Any(message => message["error"] is not null), "A refused link reports an error to the agent.");
+        window.Close();
+    }
+
+    // Tab headers match the app's other tab strips (12 px text, a 28 px row) and stay one row: seven tabs in a narrow pane scroll sideways.
+    private static void TabHeaders()
+    {
+        var titles = new[] { "Overview", "Merged", "Open", "Closed", "Reviews", "Releases", "Settings" };
+        var tabs = string.Join(",", titles.Select((title, index) => $"{{\"title\":\"{title}\",\"child\":\"leaf{index}\"}}"));
+        var parts = new List<JsonObject> { Node($$"""{"id":"root","component":"Tabs","tabs":[{{tabs}}]}""") };
+        parts.AddRange(titles.Select((title, index) => Node($$"""{"id":"leaf{{index}}","component":"Text","text":"Body {{title}}"}""")));
+        var session = new A2uiSession();
+        session.Process([Create("tb"), Components("tb", [.. parts])]);
+        var (window, view) = Show(session, "tb", new FakeHost(), 260, 300);
+        var control = (TabControl)view.ControlFor("root")!;
+        var items = control.GetVisualDescendants().OfType<TabItem>().ToArray();
+        Require(items.Length == titles.Length, $"tabs: every title has a header, got {items.Length}.");
+        foreach (var item in items)
+        {
+            var text = item.GetVisualDescendants().OfType<TextBlock>().First();
+            Require(item.Bounds.Height <= 30, $"tabs: a header is at most 30 px tall, got {item.Bounds.Height}.");
+            Require(text.FontSize <= 13, $"tabs: header text is at most 13 px, got {text.FontSize}.");
+        }
+        Require(items.Select(item => item.Bounds.Top).Distinct().Count() == 1, "tabs: seven tabs stay on one row.");
+        var scroller = control.GetVisualDescendants().OfType<ScrollViewer>().First(candidate => candidate.Name == "A2uiTabScroll");
+        Require(scroller.Extent.Width > scroller.Viewport.Width && scroller.Viewport.Width <= 260, "tabs: the strip scrolls sideways when the tabs do not fit.");
+        Require(items.All(item => item.IsEffectivelyVisible), "tabs: every header is reachable.");
         window.Close();
     }
 
