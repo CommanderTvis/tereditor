@@ -28,6 +28,11 @@ public sealed class AcpUI : PluginUIModule
             : activity.Decorate(tab, AcpContract.DocumentScheme));
         _ = LoadTabIconsAsync(context, tabIcons, null);
         var agents = new AcpAgents { DefaultId = context.Settings<AcpSettings>().DefaultAgent };
+        activity.Moved += (push, before) =>
+        {
+            var name = agents.Find(tabIcons.AgentOf(push.WorkspaceId, push.ChatId))?.Name ?? "The agent";
+            if (AcpAttention.For(push, before, name, () => activity.Of(push.WorkspaceId, push.ChatId)) is { } notification) context.NotifyAttention(notification);
+        };
         context.SettingsSection(new("ACP", AcpManifest.Manifest.Icon, () => new AcpSettingsView(context)
         {
             Listed = list => agents.Take(context, list),

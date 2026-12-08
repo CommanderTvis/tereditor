@@ -26,7 +26,7 @@ level of the Claude Code plugin. Antigravity (`antigravity-acp`) is the first ch
 | MCP servers | `.mcp.json`, connectors, add and toggle | Tereditor's own server; `AgentToolsSection` | The child lists the agent's own config; user-added servers come from the ACP MCP feature |
 | Plugins | Marketplaces through the `claude` CLI | `AgentCapabilities` (Pi, omp) | The child lists them when the agent loads them |
 | Account and usage | `claude auth status`, usage poller | `Account`, `AccountFrames` | Generic sign-in list; the child adds credential sources and plan facts |
-| Notifications | From hook status | `AgentAttention`, `NotifyAttention` | Generic from chat status (not built yet for ACP) |
+| Notifications | From hook status | `AgentAttention`, `NotifyAttention` | Generic from chat status (built: `AcpAttention`) |
 | IDE bridge | Claude's lock file and WebSocket MCP | `EditorContextTracker` | ACP's `fs/*`, `terminal/*` and prompt selections already cover it |
 | Sessions | Resume, revive | `ChatSessionPicker` | Generic: `session/list`, `load`, `resume` |
 | Chat mode | stream-json | `ChatContract`, `ChatView` | Generic |
@@ -135,6 +135,9 @@ Defaults taken: every open question's default below. Status by slice:
    an `Account.Row` with the file as a link (or plain text when it must not open) and the note.
 5. Built. `AcpChildProfile.CredentialVariables` and `AcpChildAsk.SetVariables` (names of those set and not empty, never values); the
    Account tab draws the child's values below the sign-in list the same way. Login files show as text and are never exposed to the editor.
+6. Built. Away notifications for every ACP agent from chat activity (`AcpAttention`, the workbench now holds and reveals plugin document
+   tabs), and `AcpChildProfile.OptionWarningKey`: the warning on a permission option reaches the card as `ChatPermissionOption.Warning`.
+   Checks: `--acp`, `--terminal-signals`, `--claude-chat-ui`.
 
 ## Open questions
 

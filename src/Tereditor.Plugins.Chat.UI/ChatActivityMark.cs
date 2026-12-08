@@ -42,6 +42,9 @@ internal sealed class ChatActivityTracker : IChatActivitySource, IDisposable
 
     public event Action<string, string>? Changed;
 
+    /// <summary>A chat's activity changed: the push and what it was before. The first push of a subscription is the snapshot, not news.</summary>
+    public event Action<ChatActivityPush, ChatActivity>? Moved;
+
     public ChatActivity Of(string workspaceId, string chatId) => held.GetValueOrDefault((workspaceId, chatId));
 
     /// <summary>The delivered snapshot and every later push of a workspace's chats; one subscription per workspace.</summary>
@@ -53,10 +56,12 @@ internal sealed class ChatActivityTracker : IChatActivitySource, IDisposable
 
     internal void Apply(ChatActivityPush push)
     {
-        if (held.GetValueOrDefault((push.WorkspaceId, push.ChatId)) == push.Activity) return;
+        var before = held.GetValueOrDefault((push.WorkspaceId, push.ChatId));
+        if (before == push.Activity) return;
         if (push.Activity == ChatActivity.Idle) held.Remove((push.WorkspaceId, push.ChatId));
         else held[(push.WorkspaceId, push.ChatId)] = push.Activity;
         Changed?.Invoke(push.WorkspaceId, push.ChatId);
+        Moved?.Invoke(push, before);
     }
 
     /// <summary>The tab decoration of a chat document of this scheme: the activity mark, which hides itself while the chat is quiet. Null for any other tab.</summary>

@@ -183,6 +183,7 @@ internal sealed partial class ChatView
         reasonBox = offered ? null : new TextBox { Name = "ChatPermReason", PlaceholderText = plan ? $"Add feedback for {env.Agent.Short}" : $"Tell {env.Agent.Short} what to do instead", FontSize = 12 };
         if (reasonBox is not null) reasonBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Reject(item); e.Handled = true; } };
         var choices = new List<Button>();
+        IReadOnlyList<(int At, TextBlock Warning)> warnings = [];
         if (offered)
         {
             // The agent's own answers, in its order, with its words; the first "allow once" (else the first) is the primary one.
@@ -192,6 +193,8 @@ internal sealed partial class ChatView
                 var option = item.Options[at];
                 choices.Add(Choice("ChatPermOption_" + at, (at + 1).ToString(), option.Label, () => _ = AnswerPermission(item, option.Kind.StartsWith("allow", StringComparison.Ordinal), optionId: option.Id), at == main));
             }
+            warnings = [.. item.Options.Select((option, at) => (option, at)).Where(pair => pair.option.Warning.Length > 0)
+                .Select(pair => (pair.at, Warning(pair.at, env.Agent.Short + " warns: " + pair.option.Warning)))];
         }
         else if (plan)
         {
@@ -212,11 +215,24 @@ internal sealed partial class ChatView
             }
             choices.Add(Choice("ChatPermNo", choices.Count == 1 ? "2" : "3", "No", () => Reject(item)));
         }
-        foreach (var choice in choices) root.Children.Add(choice);
+        for (var at = 0; at < choices.Count; at++)
+        {
+            root.Children.Add(choices[at]);
+            foreach (var (_, warning) in warnings.Where(pair => pair.At == at)) root.Children.Add(warning);
+        }
         if (reasonBox is not null) root.Children.Add(reasonBox);
         root.Children.Add(Ui.Text("Esc to cancel", Ui.Hint, 11));
         root.KeyDown += (_, e) => PermissionKey(item, choices, e);
         return root;
+    }
+
+    // The agent's own warning under the answer it is about: plain text in the warning color, never a link or markup.
+    private static TextBlock Warning(int at, string text)
+    {
+        var warning = Ui.Note(text, Ui.Warning, 11);
+        warning.Name = "ChatPermOptionWarning_" + at;
+        warning.Margin = new Thickness(24, 0, 0, 4);
+        return warning;
     }
 
     private void AcpDetails(StackPanel root, ChatPermissionItem item)

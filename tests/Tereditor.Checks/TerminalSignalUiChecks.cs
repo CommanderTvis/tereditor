@@ -24,7 +24,8 @@ internal static class TerminalSignalUiChecks
         public List<DesktopNotification> Shown { get; } = [];
         public int Attention { get; private set; }
         public int Beeps { get; private set; }
-        public event Action<string>? Activated { add { } remove { } }
+        public event Action<string>? Activated;
+        public void Click(string id) => Activated?.Invoke(id);
         public void RequestPermission() { }
         public void Show(DesktopNotification notification) => Shown.Add(notification);
         public void RequestAttention() => Attention++;
@@ -129,6 +130,21 @@ internal static class TerminalSignalUiChecks
         View(b).Run("printf '\\033]9;Codex wants input again\\007'");
         Quiet(notifier, "A program's notification just after its agent's attention for the same terminal is a duplicate.");
 
+        // A plugin's document (an agent's chat) asks the same way: it notifies while its tab is open, a click selects its tab, and a closed tab asks nothing.
+        app.Workbench.PluginRegistry.AddDocument("signal-chat", new PluginDocumentRegistration("signal-doc", _ => new TextBlock { Text = "chat" }));
+        _ = app.Window.OpenPluginDocumentAsync(workspace, "signal-doc", "c1", "Chat");
+        var chatKey = AttentionNotification.DocumentTabKey("signal-doc", "c1");
+        Until(() => app.Window.Layout.Selected(app.Center)?.Id == chatKey, "the chat document opens");
+        app.Window.Layout.Select(app.Center, a);
+        var chat = Next(notifier, () => app.Workbench.RequestAttention(new(workspace, chatKey, "Agent needs you", "It is waiting.") { Reason = "blocked" }));
+        Require(chat is { Title: "Agent needs you", Body: "It is waiting." }, "A plugin document's attention notifies while the app is away: " + chat);
+        notifier.Click(chat.Id);
+        Until(() => app.Window.Layout.Selected(app.Center)?.Id == chatKey, "a click on the notification selects the chat's tab");
+        app.Window.Layout.Close(app.Center, chatKey);
+        app.Workbench.RequestAttention(new(workspace, chatKey, "Agent finished", "") { Reason = "done" });
+        Quiet(notifier, "A closed document's attention raises nothing.");
+        app.Window.Layout.Select(app.Center, a);
+
         StateWrites.Wait(() => app.State!.ChangeAsync([HostStateChange.Setting("terminal-notifications", "false")]));
         Until(() => !app.Workbench.State.Current.Settings.TerminalNotificationsEnabled);
         View(a).Run("printf '\\033]9;Silenced\\007'");
@@ -208,7 +224,7 @@ internal static class TerminalSignalUiChecks
         Progress(b, "\\033]9;4;1;5\\007", TerminalProgressState.Normal, 5, "progress before exit");
         View(b).Run("exit");
         Until(() => Strip(b) is { IsVisible: false, State: TerminalProgressState.None }, "the shell's exit clears its progress");
-        Console.WriteLine("PASS terminal signals UI: tab progress, program notifications, bells, settings and agent dedupe");
+        Console.WriteLine("PASS terminal signals UI: tab progress, program notifications, bells, settings, agent dedupe and a chat document's attention");
     }
 
     private static void Unfocus(E2eWorkspace app)

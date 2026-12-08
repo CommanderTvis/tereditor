@@ -498,7 +498,7 @@ internal sealed partial class AcpFolder
             ToolKind = Str(toolCall, "kind") is { Length: > 0 } kind ? kind : null,
             Locations = locations,
             Diffs = diffs,
-            Options = [.. options.Select(option => new ChatPermissionOption(option.Id, option.Name, option.Kind))]
+            Options = [.. options.Select(option => new ChatPermissionOption(option.Id, option.Name, option.Kind) { Warning = option.Warning })]
         };
         Put(item);
         return item;
@@ -512,4 +512,8 @@ internal sealed partial class AcpFolder
 }
 
 /// <summary>One choice of a permission request: the agent's option id and label, and its kind (allow_once, allow_always, reject_once, reject_always).</summary>
-internal sealed record AcpPermissionOption(string Id, string Name, string Kind);
+internal sealed record AcpPermissionOption(string Id, string Name, string Kind)
+{
+    /// <summary>The agent's warning about this answer, as plain capped text (<see cref="AcpChildren.OptionWarning"/>); empty for none.</summary>
+    public string Warning { get; init; } = "";
+}

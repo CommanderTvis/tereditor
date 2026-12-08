@@ -100,6 +100,8 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     /// <summary>Advertises <c>sessionCapabilities.resume</c> and answers <c>session/resume</c> without replaying anything.</summary>
     public bool CanResume { get; init; }
     /// <summary>The <c>agentCapabilities._meta</c> the agent advertises (a vendor's extensions), and the <c>_meta</c> its session answers carry; null leaves each out.</summary>
+    /// <summary>The "ask" request's "always" option carries this as its <c>_meta</c>; none when null.</summary>
+    public JsonObject? AlwaysMeta { get; init; }
     public JsonObject? CapabilityMeta { get; init; }
     public JsonObject? SessionMeta { get; init; }
     /// <summary>The <c>agentInfo.name</c> it answers with.</summary>
@@ -400,7 +402,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                         ["toolCall"] = new JsonObject { ["toolCallId"] = "t2", ["title"] = "Run rm", ["kind"] = "execute", ["status"] = "pending" },
                         ["options"] = new JsonArray(
                             new JsonObject { ["optionId"] = "once", ["name"] = "Allow once", ["kind"] = "allow_once" },
-                            new JsonObject { ["optionId"] = "always", ["name"] = "Always allow", ["kind"] = "allow_always" },
+                            new JsonObject { ["optionId"] = "always", ["name"] = "Always allow", ["kind"] = "allow_always", ["_meta"] = AlwaysMeta?.DeepClone() },
                             new JsonObject { ["optionId"] = "no", ["name"] = "Reject", ["kind"] = "reject_once" })
                     }, ct);
                     var outcome = reply?["outcome"];

@@ -117,6 +117,8 @@ internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string
     public Action<AcpAgentInfo>? Initialized { get; init; }
     /// <summary>Told each answer to <c>session/new</c>, <c>load</c> or <c>resume</c> (a child's profile may read the plan name from it).</summary>
     public Action<JsonObject>? Opened { get; init; }
+    /// <summary>The <c>_meta</c> key of a permission option's warning, asked at each request so it goes away when the child stops; empty for none.</summary>
+    public Func<string>? OptionWarningKey { get; init; }
 }
 
 /// <summary>The text appended to an agent's own instructions: that it runs in tereditor, then the sections the host and enabled plugins contribute.</summary>

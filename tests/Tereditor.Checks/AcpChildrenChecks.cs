@@ -167,6 +167,7 @@ internal static class AcpChildrenChecks
         await Context(Path.Combine(root, "context"));
         CapabilityItems(Path.Combine(root, "capabilities"));
         SettingsValues(Path.Combine(root, "settings"));
+        await Warnings(Path.Combine(root, "warnings"));
     }
 
     /// <summary>A UI context whose host answers each method from <paramref name="answers"/> by name and records the names asked.</summary>
@@ -267,6 +268,28 @@ internal static class AcpChildrenChecks
             Console.WriteLine("PASS ACP children UI: every tab draws what the child says with the shared parts, and asks nothing without a child");
         }
         finally { window.Content = null; window.Close(); }
+    }
+
+    /// <summary>Away notifications from chat activity, for every ACP agent: only a live change from working counts.</summary>
+    internal static void Attention()
+    {
+        var tracker = new Tereditor.Plugins.Chat.UI.ChatActivityTracker(UiContext([], new Dictionary<string, Func<object>>()));
+        var raised = new List<AttentionNotification>();
+        tracker.Moved += (push, before) =>
+        {
+            if (AcpAttention.For(push, before, "Gemini", () => tracker.Of(push.WorkspaceId, push.ChatId)) is { } notification) raised.Add(notification);
+        };
+        tracker.Apply(new("/w", "c1", ChatActivity.Attention));
+        Require(raised.Count == 0, "A chat already waiting when first seen raises nothing.");
+        tracker.Apply(new("/w", "c2", ChatActivity.Working));
+        tracker.Apply(new("/w", "c2", ChatActivity.Attention));
+        Require(raised.Single() is { Title: "Gemini needs you", Reason: "blocked", WorkspaceId: "/w" } blocked && blocked.TabKey == AttentionNotification.DocumentTabKey(AcpContract.DocumentScheme, "c2") &&
+            blocked.StillNeeded!(), "A working chat that asks is blocked, keyed to its tab.");
+        tracker.Apply(new("/w", "c2", ChatActivity.Working));
+        Require(!raised[0].StillNeeded!(), "Once the chat moves on, the blocked notice is no longer needed.");
+        tracker.Apply(new("/w", "c2", ChatActivity.Idle));
+        Require(raised.Count == 2 && raised[1] is { Title: "Gemini finished", Reason: "done" }, "A working chat that goes quiet finished.");
+        Console.WriteLine("PASS ACP attention: blocked and finished from live chat activity, keyed to the chat's tab, nothing from a snapshot");
     }
 
     private static void Write(string path, string text)
@@ -466,6 +489,37 @@ internal static class AcpChildrenChecks
         Require((await fixture.Call(AcpContract.Agents, new AcpNoParams())).Children.ContainsKey(entry.Id) is false, "With the child off, the list names no child for the agent.");
         Require((await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id))).Label.Length == 0, "With the child off, the pane gets nothing to draw.");
         Console.WriteLine("PASS ACP children: Antigravity's rule files from the home and the repository, the cut, GEMINI_HOME, the sign-in sources, the AGENTS.md offer, a silent child");
+    }
+
+    // Antigravity's warning on its "allow always" answer reaches the card as plain capped text while the child is on, and not after.
+    private static async Task Warnings(string directory)
+    {
+        await using var fixture = await StartAsync(directory);
+        var long_ = string.Concat(Enumerable.Repeat("Untrusted files could re-run this. ", 20));
+        AcpFakeAgent Agent() => new()
+        {
+            AgentName = AntigravityProfile.AgentId,
+            AlwaysMeta = new JsonObject { ["agy.security.warning"] = new JsonObject { ["severity"] = "high", ["title"] = "Allowing always\u0007 can be risky.", ["message"] = "Line one\nline\u202Etwo " + long_ } }
+        };
+        var entry = new AcpAgentEntry(AntigravityProfile.AgentId, "Google Antigravity", "/bin/agy") { Origin = "registry" };
+        async Task<ChatPermissionItem> Ask(string chat)
+        {
+            await fixture.Call(ChatContract.Send, new ChatSendParams(fixture.Workspace, chat, "ask"));
+            var (items, _) = await fixture.Until(chat, (items, _) => items.OfType<ChatPermissionItem>().Any(item => item.Decision == ChatPermissionDecision.Pending), "the agent asks");
+            var card = items.OfType<ChatPermissionItem>().Last(item => item.Decision == ChatPermissionDecision.Pending);
+            await fixture.Call(ChatContract.Answer, new ChatAnswerParams(fixture.Workspace, chat, card.RequestId, false));
+            return card;
+        }
+        var (chat, _) = await fixture.Chat(entry, Agent, "w1");
+        var card = await Ask(chat);
+        var warning = card.Options.Single(option => option.Kind == "allow_always").Warning;
+        Require(warning.StartsWith("Allowing always can be risky: Line one line two Untrusted", StringComparison.Ordinal) && warning.Length == AcpChildren.WarningLength && warning.EndsWith('…') &&
+            !warning.Any(c => char.IsControl(c) || c == '\u202E'), "The warning is the title and message as one plain line, cut: " + warning);
+        Require(card.Options.Where(option => option.Kind != "allow_always").All(option => option.Warning.Length == 0), "Other answers carry no warning.");
+        await fixture.Enable(AntigravityManifest.Id, false);
+        var (plain, _) = await fixture.Chat(entry, Agent, "w2");
+        Require((await Ask(plain)).Options.All(option => option.Warning.Length == 0), "With the child off, ACP reads no vendor warning.");
+        Console.WriteLine("PASS ACP children: Antigravity's allow-always warning on the card as plain capped text, only while the child is on");
     }
 
     // ACP is off by default and the child on: the child waits for ACP, registers each time it activates and withdraws each time it stops.

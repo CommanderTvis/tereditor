@@ -226,9 +226,9 @@ public sealed class Workbench : IDisposable
     }
 
     internal WorkbenchWindow? WindowHolding(string workspace, string tabKey) => windows.FirstOrDefault(window =>
-        window.TerminalTabs().Any(open => open.Workspace == workspace && open.Tabs.Any(tab => tab.Id == tabKey)));
+        window.TerminalTabs().Any(open => open.Workspace == workspace && open.Tabs.Any(tab => tab.Id == tabKey)) || window.HoldsDocument(workspace, tabKey));
 
-    /// <summary>Brings forward the window holding a terminal tab, on that tab's workspace with the tab selected.</summary>
+    /// <summary>Brings forward the window holding a terminal or plugin document tab, on that tab's workspace with the tab selected.</summary>
     internal async Task RevealTerminalAsync(string workspace, string tabKey)
     {
         if (WindowHolding(workspace, tabKey) is not { } window) return;

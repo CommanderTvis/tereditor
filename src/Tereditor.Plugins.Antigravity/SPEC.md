@@ -28,6 +28,8 @@ modules, never run, and nobody signed in. Where a fact is the harness guide's an
   not advertise the standard `systemPrompt`, so without this child it gets no tereditor instructions. ACP sends the text there only when the
   agent advertises it and has no standard field; support then reads `both`.
 - Plan: `_meta.antigravity.tier.name` of a session answer (`tier_info.py`); ACP shows it on the Account tab as the agent said it.
+- Permission warning: `OptionWarningKey = "agy.security.warning"`. The server puts `{severity, risk, title, message}` there on the
+  "Allow Always (risky)" option of a high-risk tool (`server.py`); the card shows the title and message under that answer.
 - Launch variable: `GEMINI_HOME` (the agent's home is `$GEMINI_HOME` when set and not empty, else `~/.gemini`; `paths.py`).
 - Protected folders and files: `.agents`, `.agent`, `_agents`, `_agent`, `.gemini`, `.aiexclude` and `.antigravityignore` anywhere in the workspace. A write the agent makes there through
   `fs/write_text_file` asks on the chat's permission card first, because those folders hold its hooks (which run commands), rules, skills and
@@ -85,7 +87,9 @@ not listed. Capabilities: workspace hooks wait for trust; no subagents and no to
 files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
 to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize`, and no
 code in its archive calls `settings.read_telemetry`, so the `telemetry.*` settings may not turn it off (not confirmed: the Go harness was not read). Account: no quota numbers and no cost (only the text of `/usage`); a login in
-the macOS keychain is not seen.
+the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
+browser subagent's steps carry no parent id), the tool filter (`_meta.antigravity.enabledTools`), a status line and plugin install
+(Antigravity CLI only), and forms to edit its files (Open in the editor instead).
 
 ## Checks
 

@@ -23,6 +23,11 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public string InstructionsPath { get; init; } = "";
     /// <summary>Where a session answer carries the name of the user's plan.</summary>
     public string PlanPath { get; init; } = "";
+    /// <summary>
+    /// A property name under a permission option's <c>_meta</c> where the agent puts a warning about that answer (an object with <c>title</c> and
+    /// <c>message</c>). The card shows it as plain text under the answer. Empty for none.
+    /// </summary>
+    public string OptionWarningKey { get; init; } = "";
     /// <summary>Workspace folder and file names that control the agent (hooks, rules, settings, ignore files): a write the agent makes there through the client asks first.</summary>
     public IReadOnlyList<string> ProtectedFolders { get; init; } = [];
     /// <summary>Why a write to <see cref="ProtectedFolders"/> asks, as one plain sentence.</summary>

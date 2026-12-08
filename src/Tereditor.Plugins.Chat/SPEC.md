@@ -266,7 +266,8 @@ workspace, never by the view.
 - Permission options: `ChatPermissionItem.Options` lists `{id, label, kind}` as the agent sent them. When it is not empty the card shows exactly
   those answers and `ChatAnswerParams.OptionId` names the chosen one; `Allow` only repeats whether its kind is an allow. Claude Code leaves
   `Options` empty and keeps its own three answers. `ToolKind`, `Locations` and `Diffs` carry what the call is. ACP has no rejection reason, so such a card has
-  no reason box.
+  no reason box. An option's `Warning` is the agent's own warning about that answer (Antigravity's "allow always" for a risky tool, read by
+  ACP only where a child plugin names it): plain text the card shows under the answer, prefixed "<agent> warns:".
 - Plans: no record for an agent's task plan with entry status; today it is text.
 - Content blocks: user and tool content are text, images and documents (`ChatAttachment`); ACP resource links, embedded resources and
   audio have no record. Tool diffs (`Diff` content) reach a tool card only as `FilePath` and `-`/`+` lines of text; a permission card has the old and new text.

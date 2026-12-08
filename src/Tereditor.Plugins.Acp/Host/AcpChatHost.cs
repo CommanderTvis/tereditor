@@ -506,7 +506,8 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
             {
                 Initialized = info => RememberAgentName(entry.Id, AcpChildren.AgentName(info)),
-                Opened = answer => NotePlan(entry.Id, answer)
+                Opened = answer => NotePlan(entry.Id, answer),
+                OptionWarningKey = () => ChildOf(entry.Id)?.OptionWarningKey ?? ""
             })
         { AgentId = entry.Id, Secrets = [.. entry.Env.Values] };
         // A restart keeps what the chat showed; a replay that works replaces it, one that fails leaves it.

@@ -573,7 +573,9 @@ Adapted from the former ThinkRail fork's notifications: a derived consumer of wh
 adding only what a client alone knows: focus, a collection window, the system channel and the click.
 
 - Plugins ask through `IPluginUIContext.NotifyAttention` when a terminal's agent is blocked, finishes or
-  fails. `AttentionNotifications` (one per `Workbench`) keeps the latest request per terminal and flushes
+  fails, or when a plugin document's agent (an ACP chat, keyed `AttentionNotification.DocumentTabKey`, the dock id `plugin:<scheme>:<id>`)
+  is blocked or finishes. A document counts as held while its tab is open in the window's layout for that workspace; activating its
+  notification selects its tab like a terminal's. `AttentionNotifications` (one per `Workbench`) keeps the latest request per terminal and flushes
   them together after one collection window (1 s).
 - The decision is taken at the flush. A request is dropped when its terminal's tab is gone or its plugin
   says the attention is no longer needed; nothing is shown when the host's `NotificationsEnabled` setting

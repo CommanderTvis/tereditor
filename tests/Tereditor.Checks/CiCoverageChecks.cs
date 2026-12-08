@@ -26,7 +26,7 @@ internal static partial class CiCoverageChecks
         ["--a2ui-plugin"] = Cases("a2ui-plugin"),
         ["--a2ui-submit"] = Cases("a2ui-submit"),
         ["--about"] = Cases("AboutChecks"),
-        ["--acp"] = Cases("acp", "acp-resume"),
+        ["--acp"] = Cases("acp", "acp-resume", "acp-children", "acp-children-ui"),
         ["--agent-consistency"] = Cases("agent-consistency"),
         ["--agent-resume"] = Cases("agent-resume"),
         ["--agent-launches"] = Cases("agent-launch-origins", "agent-launch-contributions", "AgentLaunchNotices"),

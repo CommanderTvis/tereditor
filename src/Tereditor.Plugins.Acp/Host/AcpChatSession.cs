@@ -500,8 +500,12 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     private async Task<JsonNode?> PermissionAsync(JsonObject parameters, CancellationToken cancellationToken)
     {
+        var warningKey = link?.OptionWarningKey?.Invoke() ?? "";
         var options = (parameters["options"] as JsonArray ?? []).OfType<JsonObject>()
-            .Select(option => new AcpPermissionOption(AcpFolder.Str(option, "optionId"), AcpFolder.Str(option, "name"), AcpFolder.Str(option, "kind"))).ToArray();
+            .Select(option => new AcpPermissionOption(AcpFolder.Str(option, "optionId"), AcpFolder.Str(option, "name"), AcpFolder.Str(option, "kind"))
+            {
+                Warning = AcpChildren.OptionWarning(option["_meta"] as JsonObject, warningKey)
+            }).ToArray();
         var requestId = "perm" + Interlocked.Increment(ref requests);
         var answer = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate)

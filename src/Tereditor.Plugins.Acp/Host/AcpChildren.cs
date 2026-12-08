@@ -38,6 +38,27 @@ internal sealed class AcpChildren
     public static string? AgentName(AcpAgentInfo info) => ((info.Raw["agentInfo"] as JsonObject)?["name"] as JsonValue)?.TryGetValue<string>(out var name) == true ? name : null;
 
     /// <summary>Why a write to a workspace-relative path needs a yes because it controls the child's agent, or null.</summary>
+    /// <summary>The longest warning a card shows; the agent wrote it, so it is cut, not trusted.</summary>
+    public const int WarningLength = 300;
+
+    /// <summary>
+    /// The warning at <paramref name="key"/> of an option's <c>_meta</c> (one property name, dots and all): its <c>title</c> and <c>message</c> as one
+    /// line of plain text, control characters removed and cut at <see cref="WarningLength"/>. Empty without a key, a warning or any text.
+    /// </summary>
+    public static string OptionWarning(JsonObject? meta, string key)
+    {
+        if (key.Length == 0 || meta?[key] is not JsonObject warning) return "";
+        static string Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
+        var title = Plain(Text(warning["title"])).TrimEnd('.', ':', ' ');
+        var message = Plain(Text(warning["message"]));
+        var text = title.Length > 0 && message.Length > 0 ? title + ": " + message : title + message;
+        return text.Length <= WarningLength ? text : text[..(WarningLength - 1)] + "…";
+    }
+
+    private static string Plain(string text) =>
+        string.Join(' ', new string([.. text.Select(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format ? ' ' : c)])
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
     public static string? ProtectedReason(AcpChildProfile? profile, string relativePath)
     {
         if (profile is null || profile.ProtectedFolders.Count == 0) return null;

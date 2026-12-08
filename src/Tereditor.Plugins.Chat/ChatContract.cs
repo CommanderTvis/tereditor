@@ -191,7 +191,11 @@ public sealed record ChatPermissionItem(string Id, long Seq, string RequestId, s
 }
 
 /// <summary>One answer of a permission request: the agent's id and label, and its kind (allow_once, allow_always, reject_once, reject_always).</summary>
-public sealed record ChatPermissionOption(string Id, string Label, string Kind);
+public sealed record ChatPermissionOption(string Id, string Label, string Kind)
+{
+    /// <summary>A warning the agent attached to this answer (Antigravity's "allow always" for a risky tool), as plain text the card shows under it; empty for none.</summary>
+    public string Warning { get; init; } = "";
+}
 
 public sealed record ChatPermissionDiff(string Path, string? OldText, string NewText);
 

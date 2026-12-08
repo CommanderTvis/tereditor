@@ -330,3 +330,5 @@ chat-copy
 acp-mcp-servers
 diff-lsp
 acp-resume
+acp-children
+acp-children-ui

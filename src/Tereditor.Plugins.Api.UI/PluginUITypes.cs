@@ -399,11 +399,11 @@ public sealed record PluginNotificationAction(string Label, Func<ValueTask> RunA
 public sealed record PluginPrompt(PluginNotificationKind Kind, string Message, IReadOnlyList<PluginNotificationAction> Actions, string? Title = null, string? Code = null);
 
 /// <summary>
-/// A terminal asking for the user while the app is away (W20): an agent that is blocked on an answer, has finished,
-/// or has failed.
+/// A terminal or a plugin's document asking for the user while the app is away (W20): an agent that is blocked on an answer,
+/// has finished, or has failed.
 /// </summary>
-/// <param name="WorkspaceId">The terminal's workspace.</param>
-/// <param name="TabKey">The terminal's tab key; activating the notification reveals this tab.</param>
+/// <param name="WorkspaceId">The tab's workspace.</param>
+/// <param name="TabKey">The terminal's tab key, or <see cref="DocumentTabKey"/> of a plugin document; activating the notification reveals this tab.</param>
 /// <param name="Title">The headline.</param>
 /// <param name="Body">What the terminal wants.</param>
 public sealed record AttentionNotification(string WorkspaceId, string TabKey, string Title, string Body)
@@ -419,6 +419,9 @@ public sealed record AttentionNotification(string WorkspaceId, string TabKey, st
     /// unread for it in host state unless the user is looking at that workspace; empty counts as done.
     /// </summary>
     public string Reason { get; init; } = "";
+
+    /// <summary>The tab key of a plugin's document of that scheme and id, as <see cref="IPluginUIContext.OpenDocumentAsync"/> opens it.</summary>
+    public static string DocumentTabKey(string scheme, string id) => $"plugin:{scheme}:{id}";
 }
 
 /// <summary>One client-local preference, namespaced by <see cref="PluginIdentity.PreferenceKey"/> and qualified by host endpoint.</summary>

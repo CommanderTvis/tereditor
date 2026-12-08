@@ -67,13 +67,14 @@ Child plugins add one agent's own files, settings and account to its pane: [Chil
   still running as failed. Other adapters report no parent, so their subagent work stays a flat list of calls.
 - Stop reasons: `end_turn` is Idle; `cancelled` adds one interrupt marker (the agent's own "The request was canceled by the client.", as a message tail or an error, is dropped when the user asked for the stop; other text and errors stay); `refusal` and errors add a failure notice; `max_tokens` and
   `max_turn_requests` add a warning.
-- Permissions: `session/request_permission` becomes a permission card with the agent's own title; the call stays open until the user answers.
+- Permissions: `session/request_permission` becomes a permission card with the agent's own title; the call stays open until the user answers. Where the agent's child plugin names an option `_meta` key (`OptionWarningKey`), the `title` and `message` there become the option's `Warning`: one plain line, control and format characters removed, cut at 300 characters (`AcpChildren.OptionWarning`). The key is asked at each request, so it is gone once the child stops.
   The card shows the tool kind, the files with their lines, the command, path or pattern of the raw input, the agent's text, and a short diff for
   each file change (a new file shows all its lines), with the whole raw input one fold away. Its buttons are the agent's options, in its order and
   with its names, and the answer carries the chosen option id, so `reject_always` works. ACP cannot send a reason, so the card has no reason box.
   Nothing is auto-approved. Allow answers with the agent's `allow_once` option, or `allow_always` when the user asks to remember it and the
   agent offered one; deny answers `reject_once`. An agent that offers no option of the wanted kind is answered as canceled. Canceling a turn
   answers every waiting request as `cancelled`, as the protocol requires.
+- Away notifications (`AcpAttention`): from the chat activity the host already publishes, for every ACP agent. A chat seen working that then waits for the user is "<agent> needs you" (blocked); one seen working that goes idle is "<agent> finished" (done). A snapshot raises nothing, and the workbench shows it only while the app is not focused and the chat's tab is open; a click selects that tab. A workspace's chats are watched once one of its chat tabs has been drawn. The wire cannot tell a failed or canceled turn from a finished one, so both read "finished".
 - Client methods (`AcpClientMethods`): `fs/read_text_file` (with `line` and `limit`), `fs/write_text_file`, `terminal/create`, `terminal/output`,
   `terminal/wait_for_exit`, `terminal/kill`, `terminal/release`. Every path and every terminal working directory is resolved, symbolic links
   included, and refused when it leaves the workspace root. A terminal runs its command directly (no shell), merges stdout and stderr, cuts the

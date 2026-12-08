@@ -388,7 +388,7 @@ public sealed partial class WorkbenchWindow
     internal Task OpenPluginDocumentAsync(string workspace, string scheme, string id, string title)
     {
         if (!WorkspaceMounted || workspace != workspaceRoot || Plugins.Document(scheme) is null) return Task.CompletedTask;
-        Layout.Open(new($"plugin:{scheme}:{id}", title, PluginDocumentKind, $"{scheme}:{id}"), keep: true);
+        Layout.Open(new(AttentionNotification.DocumentTabKey(scheme, id), title, PluginDocumentKind, $"{scheme}:{id}"), keep: true);
         // Known from the open, so closing a tab that was never shown still reaches its owner.
         if (Plugins.Document(scheme) is { } owner) pluginDocuments[workspaceRoot + ":plugin:" + scheme + ":" + id] = (owner.Value, new PluginDocumentProps(workspaceRoot, id, title));
         return Task.CompletedTask;
@@ -852,10 +852,21 @@ public sealed partial class WorkbenchWindow
         return tabKey;
     }
 
+    /// <summary>Whether this window has a plugin document's tab open in the workspace, shown or not; reads the layout only.</summary>
+    internal bool HoldsDocument(string workspace, string tabKey) =>
+        tabKey.StartsWith("plugin:", StringComparison.Ordinal) && Layout.State.Workspaces.TryGetValue(workspace, out var view) &&
+        view.Documents.Values.Any(tabs => tabs.Any(tab => tab.Id == tabKey && tab.Kind == PluginDocumentKind));
+
     internal async Task RevealTerminalAsync(string workspace, string tabKey)
     {
         if (!WorkspaceMounted || atHome || workspace != workspaceRoot) await OpenWorkspaceAsync(workspace, false);
         if (!WorkspaceMounted || atHome || workspace != workspaceRoot) return;
+        // A plugin document (an agent's chat) is placed with the workspace: select its tab where it is.
+        if (tabKey.StartsWith("plugin:", StringComparison.Ordinal))
+        {
+            if (Layout.State.Groups.FirstOrDefault(candidate => Layout.Tabs(candidate.Id).Any(tab => tab.Id == tabKey)) is { } holder) Layout.Select(holder.Id, tabKey);
+            return;
+        }
         // A terminal this window has not placed yet is shown once the host's catalog has brought it; where tabs live
         // in Projects that also moves it out of a hidden region, which must not be revealed for it meanwhile.
         if (!terminalWorkspaces.Contains(workspace) ||

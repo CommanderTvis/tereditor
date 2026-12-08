@@ -4255,7 +4255,7 @@ internal static partial class ClaudeChatUiChecks
             ToolKind = "edit",
             Locations = ["/work/a.txt:3"],
             Diffs = [new("/work/a.txt", null, "one\ntwo")],
-            Options = [new("once", "Yes, once", "allow_once"), new("always", "Yes, always", "allow_always"), new("no", "No", "reject_once"), new("never", "Never", "reject_always")]
+            Options = [new("once", "Yes, once", "allow_once"), new("always", "Yes, always", "allow_always") { Warning = "Allowing always can be risky: it may re-run" }, new("no", "No", "reject_once"), new("never", "Never", "reject_always")]
         };
         var chat = new FakeChat
         {
@@ -4296,6 +4296,10 @@ internal static partial class ClaudeChatUiChecks
                 "The card shows the agent's own answers, in its order.");
             Require(Text().Contains("/work/a.txt:3", StringComparison.Ordinal) && Text().Contains("echo hi", StringComparison.Ordinal) && Text().Contains("+ one", StringComparison.Ordinal) && Text().Contains("(new file)", StringComparison.Ordinal) && Text().Contains("edit", StringComparison.Ordinal),
                 "The card shows the kind, the file, the command and the new file's lines.");
+            var warning = panel.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name?.StartsWith("ChatPermOptionWarning_", StringComparison.Ordinal) == true);
+            var card = panel.GetVisualDescendants().OfType<StackPanel>().First(item => item.Name == "ChatPermission");
+            Require(warning.Name == "ChatPermOptionWarning_1" && warning.Text?.EndsWith("warns: Allowing always can be risky: it may re-run", StringComparison.Ordinal) == true &&
+                card.Children.IndexOf(warning) == card.Children.IndexOf(buttons[1]) + 1, "The agent's warning sits under the answer it is about, as plain text: " + warning.Text);
             Require(panel.GetVisualDescendants().OfType<Expander>().Any(fold => fold.Name == "ChatPermRaw" && !fold.IsExpanded) && !panel.GetVisualDescendants().OfType<TextBox>().Any(box => box.Name == "ChatPermReason"), "The raw input is folded, and there is no reason box ACP could not send.");
             PressKey(panel.GetVisualDescendants().OfType<StackPanel>().First(item => item.Name == "ChatPermission"), Key.D4);
             E2eWorkspace.Until(() => chat.Answers.Count == 1);
