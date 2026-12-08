@@ -80,7 +80,8 @@ internal sealed class AcpMcpSection : StackPanel
             Description = Describe(server) + (AcpMcpRules.Takes(entry.McpTransports, server.Transport) ? "" : $"\n{entry.Name} takes no {server.Transport.ToUpperInvariant()} servers, so it does not get this one."),
             Edit = ("Edit…", () => _ = EditAsync(server), !busy),
             Toggle = (server.Enabled ? "Disable" : "Enable", () => Save(server with { Enabled = !server.Enabled }, server.Name), !busy),
-            Remove = ("Remove…", () => _ = RemoveAsync(server), !busy)
+            Remove = ("Remove…", () => _ = RemoveAsync(server), !busy),
+            ActionsBelow = true
         });
         AgentCapabilities.Fill(rows, items, RowPrefix, $"No MCP servers are added for {entry.Name}.");
         add.IsEnabled = !busy;

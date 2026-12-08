@@ -471,3 +471,5 @@ static Tereditor.Plugins.Agent.UI.AgentMcpDraft.operator !=(Tereditor.Plugins.Ag
 static Tereditor.Plugins.Agent.UI.AgentMcpDraft.operator ==(Tereditor.Plugins.Agent.UI.AgentMcpDraft? left, Tereditor.Plugins.Agent.UI.AgentMcpDraft? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentMcpForm.Lines(string? text) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Tereditor.Plugins.Agent.UI.AgentMcpForm.Pairs(string? text, string! separator) -> System.Collections.Generic.Dictionary<string!, string!>!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ActionsBelow.get -> bool
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ActionsBelow.init -> void

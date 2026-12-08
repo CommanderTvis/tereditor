@@ -95,15 +95,42 @@ internal static class AcpCapabilitiesChecks
         Console.WriteLine("PASS ACP tools list: read from the server's own tools/list through a probe address, grouped by source, errors said plainly");
     }
 
-    private static IPluginUIContext UiContext(List<string> requests, Func<AcpToolList> answer)
+    /// <summary>The servers the stand-in host keeps, and the saves and removals the tab sent.</summary>
+    private sealed class Servers
     {
+        public List<AcpMcpServer> All = [];
+        public readonly List<AcpMcpSaveParams> Saved = [];
+        public readonly List<string> Removed = [];
+    }
+
+    private static IPluginUIContext UiContext(List<string> requests, Func<AcpToolList> answer, Servers? servers = null)
+    {
+        servers ??= new();
         var context = DispatchProxy.Create<IPluginUIContext, PiChecks.Stub>();
         ((PiChecks.Stub)(object)context).Handle = (method, args) =>
         {
             if (method.Name == nameof(IPluginUIContext.RequestAsync))
             {
-                lock (requests) requests.Add(((PluginMethodSpec)args![0]!).Name);
-                return Activator.CreateInstance(method.ReturnType, answer());
+                var name = ((PluginMethodSpec)args![0]!).Name;
+                lock (requests) requests.Add(name);
+                object reply;
+                lock (servers)
+                {
+                    switch (args[1])
+                    {
+                        case AcpMcpSaveParams save:
+                            servers.Saved.Add(save);
+                            var at = servers.All.FindIndex(server => server.Name == save.Previous);
+                            if (at >= 0) servers.All[at] = save.Server; else servers.All.Add(save.Server);
+                            break;
+                        case AcpMcpRemoveParams remove:
+                            servers.Removed.Add(remove.Name);
+                            servers.All.RemoveAll(server => server.Name == remove.Name);
+                            break;
+                    }
+                    reply = name == "tools" ? answer() : new AcpMcpServerList([.. servers.All]);
+                }
+                return Activator.CreateInstance(method.ReturnType, reply);
             }
             if (method.ReturnType == typeof(IDisposable)) return Stream.Null;
             return method.ReturnType == typeof(void) || !method.ReturnType.IsValueType ? null : Activator.CreateInstance(method.ReturnType);
@@ -129,6 +156,21 @@ internal static class AcpCapabilitiesChecks
 
     private static List<string> Texts(Control root, string name) => [.. root.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.Name == name).Select(text => text.Text ?? "")];
 
+    private static void Press(Control root, string name) =>
+        root.GetLogicalDescendants().OfType<Button>().First(button => button.Name == name).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+    private static T Named<T>(Control root, string name) where T : Control => root.GetLogicalDescendants().OfType<T>().First(control => control.Name == name);
+
+    private static string Label(Button button) => string.Join(" ", button.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text));
+
+    private static Window Dialog(Window owner, string tag)
+    {
+        Until(() => DialogWindow.On(owner).Any(window => Equals(window.Tag, tag)));
+        return DialogWindow.On(owner).Last(window => Equals(window.Tag, tag));
+    }
+
+    private static void Closed(Window owner, string tag) => Until(() => !DialogWindow.On(owner).Any(window => Equals(window.Tag, tag)));
+
     internal static void RunUi(string root)
     {
         var requests = new List<string>();
@@ -136,57 +178,188 @@ internal static class AcpCapabilitiesChecks
         window.Show();
         try
         {
-            AcpAgentPane Show(AcpAgentEntry entry, Func<AcpToolList>? answer = null)
+            AcpAgentPane Show(AcpAgentEntry entry, Func<AcpToolList>? answer = null, Servers? servers = null)
             {
                 lock (requests) requests.Clear();
-                var pane = Pane(UiContext(requests, answer ?? Listed), entry);
+                var pane = Pane(UiContext(requests, answer ?? Listed, servers), entry);
                 window.Content = pane;
                 Dispatcher.UIThread.RunJobs();
                 return pane;
             }
+            bool Opened(Control pane) => pane.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "AcpToolsOpen");
 
             var both = Show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "both" });
-            Until(() => Texts(both, "AcpToolToolName").Count > 0);
+            Until(() => Opened(both));
             Require(Texts(both, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("both"), "The tab opens with the line the settings page shows.");
-            var groups = both.GetLogicalDescendants().OfType<StackPanel>().Where(panel => panel.Name == "AcpToolGroup").Select(panel => (string)panel.Tag!).ToArray();
-            Require(groups.SequenceEqual(["Workspaces", "Processes", "Visualize", "Code intelligence"]), "The tools are grouped by plugin: " + string.Join(",", groups));
-            Require(Texts(both, "AcpToolToolName").SequenceEqual(["workspace_create", "set_title", "processes_status", "visualize", "lsp_status"]), "Each tool shows its name.");
-            var visualize = Texts(both, "AcpToolToolText")[3];
-            Require(Texts(both, "AcpToolToolText")[1] == "Titles this terminal once the task is clear." && visualize.Length <= AgentToolsSection.ShortLength && visualize.EndsWith('…'), "A description is one short line, cut at a word with an ellipsis: " + visualize);
-            Require(Texts(both, "AcpToolHeading").Single() == "TEREDITOR TOOLS (5)" && Texts(both, "AcpToolUnconfirmed").Count == 0, "The heading counts the tools; a known agent has no unconfirmed note.");
+            Require(Label(Named<Button>(both, "AcpToolsOpen")) == "5 tools from 4 sources" && Texts(both, "AcpToolHeading").Single() == "TEREDITOR TOOLS", "The tab shows the tools as one line with their count: " + Label(Named<Button>(both, "AcpToolsOpen")));
+            Require(Texts(both, "AcpToolToolName").Count == 0 && Texts(both, "AcpToolToolText").Count == 0, "The tab itself lists no tool and no description.");
+            Require(Texts(both, "AcpToolUnconfirmed").Count == 0, "A known agent has no unconfirmed note.");
+            Until(() => { lock (requests) return requests.Count > 1; });
+            lock (requests) Require(requests.Order().SequenceEqual(["mcpServers", "tools"]), "The tab asks the host once for the tools and once for the user's servers: " + string.Join(",", requests));
+
+            // The line opens a popup with the tools grouped by plugin, each with its name and a short description.
+            Press(both, "AcpToolsOpen");
+            var popup = Dialog(window, AcpToolsPopup.Tag);
+            var groups = popup.GetLogicalDescendants().OfType<StackPanel>().Where(panel => panel.Name == "AcpToolGroup").Select(panel => (string)panel.Tag!).ToArray();
+            Require(groups.SequenceEqual(["Workspaces", "Processes", "Visualize", "Code intelligence"]), "The popup groups the tools by plugin: " + string.Join(",", groups));
+            Require(Texts(popup, "AcpToolToolName").SequenceEqual(["workspace_create", "set_title", "processes_status", "visualize", "lsp_status"]), "Each tool shows its name.");
+            var visualize = Texts(popup, "AcpToolToolText")[3];
+            Require(Texts(popup, "AcpToolToolText")[1] == "Titles this terminal once the task is clear." && visualize.Length <= AgentToolsSection.ShortLength && visualize.EndsWith('…'), "A description is one short line, cut at a word with an ellipsis: " + visualize);
+            Require(Texts(popup, "AcpToolHeading").Single() == "TEREDITOR TOOLS (5)", "The popup's heading counts the tools.");
             Require(AgentToolsSection.ShortDescription("Runs a tool, e.g. a build. Then stops.") == "Runs a tool, e.g. a build.", "A period after e.g. does not end the description.");
-            lock (requests) Require(requests.SequenceEqual(["tools"]), "The tab asks the host once, for the tools: " + string.Join(",", requests));
+            Press(popup, "AcpToolsClose");
+            Closed(window, AcpToolsPopup.Tag);
+            Require(AcpCapabilitiesView.CountLine([new("A", [new("one", "")])]) == "1 tool from 1 source", "One tool from one source reads in the singular.");
 
             var fresh = Show(new("junie", "Junie", "/opt/junie"));
-            Until(() => Texts(fresh, "AcpToolToolName").Count > 0);
-            Require(Texts(fresh, "AcpToolUnconfirmed").Single().Contains("first chat", StringComparison.Ordinal) && Texts(fresh, "AcpAgentSupport").Single() == AcpEntryText.SupportLine(""), "Before its first chat the tools are listed with a note that support is not known yet.");
+            Until(() => Opened(fresh));
+            Require(Texts(fresh, "AcpToolUnconfirmed").Single().Contains("first chat", StringComparison.Ordinal) && Texts(fresh, "AcpAgentSupport").Single() == AcpEntryText.SupportLine(""), "Before its first chat the tools line has a note that support is not known yet.");
 
             // A chat that started after the pane read its agents: the host's answer carries what the agent took, so a stale entry is corrected.
             var stale = Show(new("copilot", "GitHub Copilot", "/opt/copilot"), () => Listed() with { Support = "tools" });
-            Until(() => Texts(stale, "AcpToolToolName").Count > 0);
+            Until(() => Opened(stale));
             Require(Texts(stale, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("tools") && Texts(stale, "AcpToolUnconfirmed").Count == 0, "A stale blank entry shows what the host last recorded, with no unconfirmed note.");
             var staleNone = Show(new("copilot", "GitHub Copilot", "/opt/copilot"), () => new([], "", "none"));
             Until(() => Texts(staleNone, "AcpToolNote").Count > 0 && Texts(staleNone, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("none"));
-            Require(Texts(staleNone, "AcpToolToolName").Count == 0, "A chat that found the agent takes no MCP turns the list into the plain note.");
+            Require(!Opened(staleNone), "A chat that found the agent takes no tereditor server turns the line into the plain note.");
 
             foreach (var support in new[] { "none", "instructions" })
             {
                 var without = Show(new("old", "Old Agent", "/opt/old") { TereditorSupport = support });
-                Dispatcher.UIThread.RunJobs();
-                Require(Texts(without, "AcpToolNote").Single() == "tereditor gives Old Agent no tools. The agent takes no MCP servers, or this host has none to give it." && Texts(without, "AcpToolToolName").Count == 0, $"An agent with support '{support}' gets a plain note and no tool rows.");
-                lock (requests) Require(requests.Count == 0, "An agent that takes no MCP servers makes no request.");
+                Until(() => Named<Button>(without, "AcpMcpAdd").IsEnabled && Texts(without, "AcpMcpServersEmpty").SingleOrDefault()?.StartsWith("No MCP", StringComparison.Ordinal) == true);
+                Require(Texts(without, "AcpToolNote").Single() == "tereditor gives Old Agent no tools of its own. The agent takes no tereditor server, or this host has none to give it." && !Opened(without), $"An agent with support '{support}' gets a plain note and no tools line.");
+                lock (requests) Require(requests.SequenceEqual(["mcpServers"]), "An agent that takes no tereditor server asks only for the user's servers, which it can still get: " + string.Join(",", requests));
+                Require(Named<Button>(without, "AcpMcpAdd").IsEnabled, "The user can add a server for it.");
             }
 
             var failing = Show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "tools" }, () => new([], "The tools could not be read from tereditor's server."));
             Until(() => Texts(failing, "AcpToolNote").Any(text => text.StartsWith("The tools could not", StringComparison.Ordinal)));
-            Console.WriteLine("PASS ACP Capabilities tab: tools grouped by plugin with short descriptions, the unconfirmed note, a plain note for an agent without MCP, errors said plainly");
+            Console.WriteLine("PASS ACP Capabilities tab: tools as one counted line that opens a popup grouped by plugin, the unconfirmed note, a plain note for an agent without a tereditor server, errors said plainly");
+
+            McpServers(window, Show);
 
             if (Environment.GetEnvironmentVariable("TEREDITOR_CHECKS_KEEP") == "1") Capture(window, root, Show);
         }
-        finally { window.Content = null; window.Close(); }
+        finally
+        {
+            foreach (var dialog in DialogWindow.On(window).ToArray()) dialog.Close();
+            window.Content = null;
+            window.Close();
+        }
     }
 
-    private static void Capture(Window window, string root, Func<AcpAgentEntry, Func<AcpToolList>?, AcpAgentPane> show)
+    // The MCP SERVERS section: rows for this agent's servers and every agent's, names but never values, the form an agent does not take marked,
+    // Disable, Remove… with its confirmation, Edit… and Add an MCP server… through the shared form, each sent to the host.
+    private static void McpServers(Window window, Func<AcpAgentEntry, Func<AcpToolList>?, Servers?, AcpAgentPane> show)
+    {
+        const string Secret = "sk-secret-in-row";
+        var servers = new Servers
+        {
+            All =
+            [
+                new("files") { Command = "files-mcp", Args = ["--root", "."], Env = new Dictionary<string, string> { ["FILES_TOKEN"] = Secret } },
+                new("remote") { Transport = "http", Url = "https://mcp.example.com/mcp", Headers = new Dictionary<string, string> { ["Authorization"] = "Bearer " + Secret }, AgentId = "copilot" },
+                new("stream") { Transport = "sse", Url = "https://mcp.example.com/sse", Enabled = false },
+                new("elsewhere") { Command = "other-mcp", AgentId = "junie" }
+            ]
+        };
+        var entry = new AcpAgentEntry("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "tools", McpTransports = ["stdio", "http"] };
+        var pane = show(entry, null, servers);
+        List<string> Rows() => [.. pane.GetLogicalDescendants().OfType<DockPanel>().Where(row => row.Name == AcpMcpSection.RowPrefix + "Row").Select(row => (string)row.Tag!)];
+        Control Row(string name) => pane.GetLogicalDescendants().OfType<DockPanel>().First(row => row.Name == AcpMcpSection.RowPrefix + "Row" && (string)row.Tag! == name);
+        Until(() => Rows().Count > 0);
+        Require(Rows().SequenceEqual(["files", "remote", "stream"]), "The section lists this agent's servers and every agent's, not another agent's: " + string.Join(",", Rows()));
+        // A chip is a border named for its kind and tagged with its word.
+        List<string> Chips(Control row, string kind) => [.. row.GetLogicalDescendants().OfType<Border>().Where(chip => chip.Name == AcpMcpSection.RowPrefix + kind).Select(chip => (string)chip.Tag!)];
+        Require(Chips(Row("files"), "Scope").Single() == "all agents" && Chips(Row("remote"), "Scope").Single() == "this agent", "Each row says whether it is for this agent or all agents.");
+        Require(Chips(Row("files"), "Transport").Single() == "command" && Chips(Row("remote"), "Transport").Single() == "http", "Each row names how the server runs.");
+        Require(Chips(Row("stream"), "Off").Count == 1 && Chips(Row("stream"), "NotTaken").Count == 1 && Chips(Row("remote"), "NotTaken").Count == 0,
+            "A disabled server is marked off; an SSE server the agent did not declare is marked not taken, an HTTP one it declared is not.");
+        var shown = string.Join("\n", pane.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text));
+        Require(shown.Contains("Environment: FILES_TOKEN", StringComparison.Ordinal) && shown.Contains("Headers: Authorization", StringComparison.Ordinal) && !shown.Contains(Secret, StringComparison.Ordinal),
+            "Rows name the environment variables and headers but never show their values.");
+        Require(Texts(pane, "AcpMcpApplies").Single() == AcpMcpDialog.AppliesNote, "The tab says when a change takes effect: " + Texts(pane, "AcpMcpApplies").Single());
+
+        Press(Row("files"), AcpMcpSection.RowPrefix + "Toggle");
+        Until(() => { lock (servers) return servers.Saved.Count == 1; });
+        lock (servers) Require(servers.Saved[0] is { Previous: "files", Server: { Name: "files", Enabled: false, Command: "files-mcp" } } && servers.Saved[0].Server.Env["FILES_TOKEN"] == Secret, "Disable saves the same server turned off, keeping its values.");
+        Until(() => Chips(Row("files"), "Off").Count == 1);
+
+        Press(Row("remote"), AcpMcpSection.RowPrefix + "Remove");
+        var confirm = Dialog(window, "AcpMcpRemoveConfirm");
+        Press(confirm, AgentConfirm.AcceptName);
+        Until(() => { lock (servers) return servers.Removed.SequenceEqual(["remote"]); });
+        Until(() => !Rows().Contains("remote"));
+
+        // Add an MCP server… opens the shared form; For: All ACP agents; Save sends it.
+        Press(pane, "AcpMcpAdd");
+        var add = Dialog(window, AcpMcpDialog.Tag);
+        var save = Named<Button>(add, "AcpMcpSave");
+        Require(!save.IsEnabled && Texts(add, "AcpMcpProblem").Single() == "A name is needed.", "An empty form cannot be added and says why.");
+        Named<TextBox>(add, "AcpMcpName").Text = "tereditor";
+        Named<TextBox>(add, "AcpMcpCommand").Text = "git-mcp";
+        Dispatcher.UIThread.RunJobs();
+        Require(!save.IsEnabled && Texts(add, "AcpMcpProblem").Single().Contains("tereditor's own server", StringComparison.Ordinal), "The form refuses the name of tereditor's own server, with the host's rule.");
+        Named<TextBox>(add, "AcpMcpName").Text = "git";
+        Named<TextBox>(add, "AcpMcpArgs").Text = "--repository\n.";
+        Named<TextBox>(add, "AcpMcpEnv").Text = "GIT_TOKEN=abc";
+        Named<Avalonia.Controls.Primitives.ToggleButton>(add, "AcpMcpTransport_sse").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Require(Named<TextBlock>(add, "AcpMcpTransportWarning").IsVisible && !Named<TextBox>(add, "AcpMcpEnv").IsEffectivelyVisible, "Choosing SSE for an agent that did not declare it warns, and a remote server has no environment field.");
+        Named<Avalonia.Controls.Primitives.ToggleButton>(add, "AcpMcpTransport_stdio").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Named<Avalonia.Controls.Primitives.ToggleButton>(add, "AcpMcpScope_all").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Require(save.IsEnabled && !Named<TextBlock>(add, "AcpMcpTransportWarning").IsVisible, "A valid command server can be added.");
+        Require(Texts(add, "AcpMcpStorage").Single() == AcpMcpDialog.StorageNote && Texts(add, "AcpMcpApplies").Single() == AcpMcpDialog.AppliesNote, "The popup says where the server is kept and when it applies.");
+        Press(add, "AcpMcpSave");
+        Closed(window, AcpMcpDialog.Tag);
+        Until(() => { lock (servers) return servers.Saved.Count == 2; });
+        lock (servers) Require(servers.Saved[1] is { Previous: "", Server: { Name: "git", Transport: "stdio", Command: "git-mcp", AgentId: "", Enabled: true } } && servers.Saved[1].Server.Args.SequenceEqual(["--repository", "."]) && servers.Saved[1].Server.Env["GIT_TOKEN"] == "abc",
+            "Add sends the server for every agent, with its arguments and environment.");
+        Until(() => Rows().Contains("git"));
+
+        // Edit… opens the form filled in; renaming and choosing this agent only replaces it in place.
+        Press(Row("stream"), AcpMcpSection.RowPrefix + "Edit");
+        var edit = Dialog(window, AcpMcpDialog.Tag);
+        Require(Named<TextBox>(edit, "AcpMcpUrl").Text == "https://mcp.example.com/sse" && Named<Avalonia.Controls.Primitives.ToggleButton>(edit, "AcpMcpTransport_sse").IsChecked == true
+            && Named<Avalonia.Controls.Primitives.ToggleButton>(edit, "AcpMcpScope_all").IsChecked == true, "Edit opens the form with the server's values and scope.");
+        Named<TextBox>(edit, "AcpMcpName").Text = "events";
+        Named<Avalonia.Controls.Primitives.ToggleButton>(edit, "AcpMcpTransport_http").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Named<Avalonia.Controls.Primitives.ToggleButton>(edit, "AcpMcpScope_agent").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Press(edit, "AcpMcpSave");
+        Closed(window, AcpMcpDialog.Tag);
+        Until(() => { lock (servers) return servers.Saved.Count == 3; });
+        lock (servers) Require(servers.Saved[2] is { Previous: "stream", Server: { Name: "events", Transport: "http", AgentId: "copilot", Enabled: false } }, "Edit replaces the server it opened, keeping whether it is on.");
+        Until(() => Rows().SequenceEqual(["files", "events", "git"]));
+        Console.WriteLine("PASS ACP Capabilities tab: MCP servers for this agent or all agents, names but no values, disable, remove, add and edit through the shared form");
+        SharedForm();
+    }
+
+    // The form Claude Code's Add an MCP server dialog uses too: its control names keep Claude's prefix, environment goes with remote servers there,
+    // and a malformed header or environment line is named instead of dropped.
+    private static void SharedForm()
+    {
+        var form = new AgentMcpForm("ClaudeMcp");
+        var host = new StackPanel();
+        foreach (var field in form.Fields) host.Children.Add(field);
+        TextBox Box(string name) => host.GetLogicalDescendants().OfType<TextBox>().Single(box => box.Name == name);
+        Require(new[] { "ClaudeMcpName", "ClaudeMcpCommand", "ClaudeMcpArgs", "ClaudeMcpUrl", "ClaudeMcpHeaders", "ClaudeMcpEnv" }.All(name => host.GetLogicalDescendants().OfType<TextBox>().Any(box => box.Name == name)), "Claude Code's fields keep their names.");
+        Box("ClaudeMcpName").Text = "notes";
+        host.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(button => button.Name == "ClaudeMcpTransport_http").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Require(form.Problem() == "A URL is needed.", "A remote server needs a URL.");
+        Box("ClaudeMcpUrl").Text = "https://notes.example.com/mcp";
+        Box("ClaudeMcpHeaders").Text = "Authorization: Bearer x\nbroken";
+        Require(form.Problem() == "Header line 2 is not Name: value.", "A malformed header line is named: " + form.Problem());
+        Box("ClaudeMcpHeaders").Text = "Authorization: Bearer x";
+        Box("ClaudeMcpEnv").Text = "REGION=eu";
+        var draft = form.Draft();
+        Require(form.Problem() is null && draft is { Name: "notes", Transport: "http", Url: "https://notes.example.com/mcp", Command: "" } && draft.Headers["Authorization"] == "Bearer x" && draft.Env["REGION"] == "eu",
+            "Claude Code's remote server keeps its headers and its environment.");
+        Console.WriteLine("PASS shared MCP form: Claude Code's names, remote environment, malformed lines named");
+    }
+
+    private static void Capture(Window window, string root, Func<AcpAgentEntry, Func<AcpToolList>?, Servers?, AcpAgentPane> show)
     {
         var original = Ui.Theme;
         var application = Application.Current!;
@@ -200,10 +373,13 @@ internal static class AcpCapabilitiesChecks
                     application.RequestedThemeVariant = theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
                     window.Width = width;
                     window.Background = Ui.Surface;
-                    var pane = show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "both" }, null);
-                    Until(() => Texts(pane, "AcpToolToolName").Count > 0);
+                    var pane = show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "both", McpTransports = ["stdio"] }, null, new Servers
+                    {
+                        All = [new("files") { Command = "files-mcp", Env = new Dictionary<string, string> { ["FILES_TOKEN"] = "x" } }, new("remote") { Transport = "http", Url = "https://mcp.example.com/mcp", AgentId = "copilot" }]
+                    });
+                    Until(() => pane.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "AcpToolsOpen") && pane.GetLogicalDescendants().OfType<DockPanel>().Any(row => row.Name == AcpMcpSection.RowPrefix + "Row"));
                     using (var frame = window.CaptureRenderedFrame()) frame?.Save(CheckRoot.Artifact("acp-capabilities", $"acp-capabilities-{label}-{theme}.png"), PngBitmapEncoderOptions.Default);
-                    var plain = show(new("old", "Old Agent", "/opt/old") { TereditorSupport = "none" }, null);
+                    var plain = show(new("old", "Old Agent", "/opt/old") { TereditorSupport = "none" }, null, null);
                     Dispatcher.UIThread.RunJobs();
                     using (var frame = window.CaptureRenderedFrame()) frame?.Save(CheckRoot.Artifact("acp-capabilities", $"acp-capabilities-no-mcp-{label}-{theme}.png"), PngBitmapEncoderOptions.Default);
                 }

@@ -23,7 +23,7 @@ namespace Tereditor.Checks;
 /// <summary>
 /// A plugin with several agents in the Agent pane (ACP): each agent is its own chip beside the others, appearing, renamed and removed at
 /// runtime; no chip twice; a focused chat selects its agent's chip; the chips wrap in a narrow pane; the way to add an agent; and the real
-/// ACP registration, whose chips and tabs ask the host for nothing but the tool list on Capabilities and the sign-in check on Account.
+/// ACP registration, whose chips and tabs ask the host for nothing but the tool list and the user's MCP servers on Capabilities and the sign-in check on Account.
 /// </summary>
 internal static class AgentPaneAgentsChecks
 {
@@ -271,8 +271,8 @@ internal static class AgentPaneAgentsChecks
             }
             Click(pane, "AgentTab_context");
             Require(pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Junie"), "Junie's chip shows Junie's own content.");
-            Until(() => { lock (requests) return requests.Count > 0; });
-            lock (requests) Require(requests.SequenceEqual(["tools"]), "Chips appearing and the Context and Settings tabs ask the host nothing; the Capabilities tab asks only for the tool list: " + string.Join(",", requests));
+            Until(() => { lock (requests) return requests.Count > 1; });
+            lock (requests) Require(requests.Order().SequenceEqual(["mcpServers", "tools"]), "Chips appearing and the Context and Settings tabs ask the host nothing; the Capabilities tab asks only for the tool list and the user's MCP servers: " + string.Join(",", requests));
             lock (requests) requests.Clear();
             Click(pane, "AgentTab_account");
             Until(() => { lock (requests) return requests.Count > 0; });
@@ -297,7 +297,7 @@ internal static class AgentPaneAgentsChecks
             lock (requests) Require(requests.SequenceEqual(["signIn"]), "Nothing else was asked of the host: " + string.Join(",", requests));
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS agent pane ACP: each agent its own chip, default first, tabs link to Settings › ACP, nothing asked of the host but the tool list on Capabilities and the Account sign-in check");
+        Console.WriteLine("PASS agent pane ACP: each agent its own chip, default first, tabs link to Settings › ACP, nothing asked of the host but the tool list and MCP servers on Capabilities and the Account sign-in check");
     }
 
     // Narrow, light and dark, into the checks root's artifacts, for a person to look at.

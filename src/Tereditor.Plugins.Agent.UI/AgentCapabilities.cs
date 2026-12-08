@@ -35,6 +35,8 @@ public sealed record AgentCapabilityItem
     public (string Label, Action Run, bool Enabled)? Toggle { get; init; }
     /// <summary>The removal's label (it ends with an ellipsis, since it asks first) and what it does; no removal when null.</summary>
     public (string Label, Action Run, bool Enabled)? Remove { get; init; }
+    /// <summary>True puts the actions on their own line under the text, so a narrow pane with several actions keeps the text readable.</summary>
+    public bool ActionsBelow { get; init; }
 }
 
 /// <summary>
@@ -87,9 +89,12 @@ public static class AgentCapabilities
             button.IsEnabled = remove.Enabled;
             actions.Children.Add(button);
         }
-        DockPanel.SetDock(actions, Dock.Right);
-        row.Children.Add(actions);
         var column = new StackPanel { Spacing = 2 };
+        if (!item.ActionsBelow)
+        {
+            DockPanel.SetDock(actions, Dock.Right);
+            row.Children.Add(actions);
+        }
         var title = new WrapPanel { ItemSpacing = 6 };
         var name = Ui.Text(item.Name, item.Enabled ? Ui.TextBrush : Ui.Muted, 13);
         name.Name = prefix + "Name";
@@ -114,6 +119,11 @@ public static class AgentCapabilities
             }
         }
         if (item.Description.Length > 0) column.Children.Add(Ui.Note(item.Description, Ui.Hint, 12));
+        if (item.ActionsBelow && actions.Children.Count > 0)
+        {
+            actions.Margin = new Thickness(0, 2, 0, 0);
+            column.Children.Add(actions);
+        }
         row.Children.Add(column);
         return row;
     }

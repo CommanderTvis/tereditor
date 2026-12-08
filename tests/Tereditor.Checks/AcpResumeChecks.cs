@@ -17,7 +17,7 @@ internal static class AcpResumeChecks
         if (!condition) throw new InvalidOperationException("acp-resume: " + message);
     }
 
-    private static async Task Until(Func<Task<bool>> condition, string message)
+    internal static async Task Until(Func<Task<bool>> condition, string message)
     {
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (!await condition())
@@ -35,12 +35,17 @@ internal static class AcpResumeChecks
         public ValueTask DisposeAsync() => agent.DisposeAsync();
     }
 
-    private sealed class Quiet : IPluginLogger
+    /// <summary>Keeps every line the host logs, so a check can look for what must never be there.</summary>
+    private sealed class Recorder(List<string> lines) : IPluginLogger
     {
-        public void Debug(string message, IReadOnlyDictionary<string, string>? fields = null) { }
-        public void Info(string message, IReadOnlyDictionary<string, string>? fields = null) { }
-        public void Warn(string message, IReadOnlyDictionary<string, string>? fields = null) { }
-        public void Error(string message, IReadOnlyDictionary<string, string>? fields = null) { }
+        private void Add(string message, IReadOnlyDictionary<string, string>? fields)
+        {
+            lock (lines) lines.Add(message + (fields is null ? "" : " " + string.Join(" ", fields.Select(pair => pair.Key + "=" + pair.Value))));
+        }
+        public void Debug(string message, IReadOnlyDictionary<string, string>? fields = null) => Add(message, fields);
+        public void Info(string message, IReadOnlyDictionary<string, string>? fields = null) => Add(message, fields);
+        public void Warn(string message, IReadOnlyDictionary<string, string>? fields = null) => Add(message, fields);
+        public void Error(string message, IReadOnlyDictionary<string, string>? fields = null) => Add(message, fields);
     }
 
     /// <summary>The parts of the host's context the chat host uses; everything else answers with a default.</summary>
@@ -48,14 +53,16 @@ internal static class AcpResumeChecks
     {
         public readonly Dictionary<string, Delegate> Handlers = [];
         public Dictionary<string, object?> State = [];
-        private static readonly IPluginLogger Log = new Quiet();
+        /// <summary>Every line the host logged.</summary>
+        public readonly List<string> Logged = [];
+        private IPluginLogger? log;
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
             switch (method!.Name)
             {
                 case "get_Id": return AcpManifest.Id;
-                case "get_Log": return Log;
+                case "get_Log": return log ??= new Recorder(Logged);
                 case "Method": Handlers[((PluginMethodSpec)args![0]!).Name] = (Delegate)args[1]!; return null;
                 case "ReadState": return State.TryGetValue((string)args![0]!, out var value) ? value : args[1];
                 case "WriteState": State[(string)args![0]!] = args[1]; return null;
@@ -80,7 +87,7 @@ internal static class AcpResumeChecks
         }
     }
 
-    private sealed class Fixture
+    internal sealed class Fixture
     {
         public readonly Context Context = DispatchProxy.Create<IPluginHostContext, Context>() is IPluginHostContext made ? (Context)(object)made : throw new InvalidOperationException();
         public readonly List<AcpFakeAgent> Agents = [];

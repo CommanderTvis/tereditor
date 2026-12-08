@@ -85,6 +85,8 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     public bool EmbeddedContext { get; init; } = true;
     /// <summary>Advertises <c>mcpCapabilities.http</c> and <c>sessionCapabilities.systemPrompt</c>, as the pinned Claude and Codex adapters do.</summary>
     public bool McpHttp { get; init; }
+    /// <summary>Advertises <c>mcpCapabilities.sse</c>.</summary>
+    public bool McpSse { get; init; }
     public bool SystemPrompt { get; init; }
     /// <summary>The sessions <c>session/list</c> answers (id, title, updatedAt, cwd), two to a page; null leaves <c>sessionCapabilities.list</c> out, as an agent that cannot list does.</summary>
     public IReadOnlyList<(string Id, string Title, string Updated, string Cwd)>? Listed { get; init; }
@@ -261,7 +263,7 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                 return new JsonObject
                 {
                     ["protocolVersion"] = ProtocolVersion,
-                    ["agentCapabilities"] = new JsonObject { ["loadSession"] = LoadSession, ["promptCapabilities"] = new JsonObject { ["image"] = Image, ["embeddedContext"] = EmbeddedContext }, ["mcpCapabilities"] = new JsonObject { ["http"] = McpHttp, ["sse"] = false }, ["sessionCapabilities"] = Capabilities(), ["auth"] = AuthStatus ? new JsonObject { ["status"] = new JsonObject() } : null },
+                    ["agentCapabilities"] = new JsonObject { ["loadSession"] = LoadSession, ["promptCapabilities"] = new JsonObject { ["image"] = Image, ["embeddedContext"] = EmbeddedContext }, ["mcpCapabilities"] = new JsonObject { ["http"] = McpHttp, ["sse"] = McpSse }, ["sessionCapabilities"] = Capabilities(), ["auth"] = AuthStatus ? new JsonObject { ["status"] = new JsonObject() } : null },
                     ["authMethods"] = TerminalType
                         ? new JsonArray(
                             new JsonObject { ["id"] = "term", ["name"] = "Sign in in a terminal", ["type"] = "terminal", ["args"] = new JsonArray("login", "--web"), ["env"] = new JsonObject { ["FAKE_LOGIN_MODE"] = "it's web" } },
