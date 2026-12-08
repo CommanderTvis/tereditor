@@ -15,8 +15,67 @@ internal sealed partial class AcpChatHost
     /// <summary>The child plugins that are on now.</summary>
     internal AcpChildren Children { get; } = new();
 
+    /// <summary>How long the pane waits for a child's answer; then it says the child did not answer.</summary>
+    internal static TimeSpan ChildTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<AcpChildAnswer>> childAsks = new();
+
+    /// <summary>The child serving each agent of the list, by agent id: its label.</summary>
+    internal IReadOnlyDictionary<string, string> ChildMap(AcpAgentList list) =>
+        list.Agents.Select(agent => (agent.Id, Child: Children.Of(agent.Id, agent.AgentName))).Where(pair => pair.Child is not null).ToDictionary(pair => pair.Id, pair => pair.Child!.Label);
+
+    /// <summary>
+    /// Asks the agent's child about its files in a workspace and waits a few seconds for the answer. The child sees the agent's id, its working
+    /// folder and the values of the launch variables it named (the entry's own first, then the host's); nothing else of the environment.
+    /// </summary>
+    internal async Task<AcpChildInfo> ChildInfoAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
+    {
+        var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId);
+        if (entry is null || Children.Of(entry.Id, entry.AgentName) is not { } child) return new("", null);
+        var root = (await context.WorkspaceAsync(workspaceId, cancellationToken))?.Path ?? workspaceId;
+        var folder = entry.Cwd.Length > 0 ? entry.Cwd : root;
+        var variables = new Dictionary<string, string>();
+        foreach (var name in child.LaunchVariables.Distinct(StringComparer.Ordinal))
+            if ((entry.Env.TryGetValue(name, out var own) ? own : EnvironmentVariable(name)) is { } value) variables[name] = value;
+        var id = Guid.NewGuid().ToString("N");
+        var reply = new TaskCompletionSource<AcpChildAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        childAsks[id] = reply;
+        try
+        {
+            context.Publish(AcpContract.ChildAsk, new AcpChildAsk(id, child.PluginId, entry.Id, workspaceId, folder, variables) { WorkspaceRoot = root });
+            return new(child.Label, await reply.Task.WaitAsync(ChildTimeout, cancellationToken));
+        }
+        catch (TimeoutException) { return new(child.Label, null, child.Label + " did not answer in time. Try again."); }
+        finally { childAsks.TryRemove(id, out _); }
+    }
+
+    /// <summary>Creates a file the child offered, empty, after asking the child again: only a path it offers now, inside the agent's folder, and not there yet.</summary>
+    internal async Task<AcpChildInfo> ChildCreateAsync(AcpChildCreateParams p, CancellationToken cancellationToken)
+    {
+        var info = await ChildInfoAsync(p.WorkspaceId, p.AgentId, cancellationToken);
+        if (info.Answer?.Offers.FirstOrDefault(offer => offer.Path == p.Path) is null) throw new InvalidOperationException("The agent's plugin does not offer that file now.");
+        var entry = ListAgents().Agents.First(agent => agent.Id == p.AgentId);
+        var root = Path.GetFullPath(entry.Cwd.Length > 0 ? entry.Cwd : (await context.WorkspaceAsync(p.WorkspaceId, cancellationToken))?.Path ?? p.WorkspaceId);
+        var path = Path.GetFullPath(p.Path);
+        if (!path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidOperationException("Only a file inside the workspace can be created.");
+        await Task.Run(() =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var created = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        }, cancellationToken);
+        return await ChildInfoAsync(p.WorkspaceId, p.AgentId, cancellationToken);
+    }
+
     private void RegisterChildren()
     {
+        Children.Changed += () => context.Publish(AcpContract.ChildrenChanged, new AcpNoParams());
+        context.Method(AcpContract.ChildAnswer, (p, _, _) =>
+        {
+            if (childAsks.TryRemove(p.QueryId, out var waiting)) waiting.TrySetResult(p);
+            return ValueTask.FromResult(new Ack());
+        });
+        context.Method(AcpContract.Child, async (p, _, ct) => await ChildInfoAsync(p.WorkspaceId, p.AgentId, ct));
+        context.Method(AcpContract.ChildCreate, async (p, _, ct) => await ChildCreateAsync(p, ct));
         context.Method(AcpContract.ChildRegister, (p, _, _) =>
         {
             Children.Register(p);

@@ -71,7 +71,9 @@ public sealed class AcpUI : PluginUIModule
             return button;
         }));
         var buffers = context.Subscribe(AcpContract.Buffer, request => _ = AnswerBufferAsync(context, request));
-        return () => { selections.Dispose(); buffers.Dispose(); activity.Dispose(); settingsWatch.Dispose(); };
+        // A child plugin came or went: the list says which agents it serves now, so the pane shows or drops its sections.
+        var children = context.Subscribe(AcpContract.ChildrenChanged, _ => agents.Refresh(context));
+        return () => { selections.Dispose(); buffers.Dispose(); children.Dispose(); activity.Dispose(); settingsWatch.Dispose(); };
     }
 
     /// <summary>

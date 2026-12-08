@@ -69,6 +69,8 @@ public sealed record AcpAgentList(IReadOnlyList<AcpAgentEntry> Agents)
 {
     /// <summary>What is wrong with an agent, by id: its program is missing, or its last start failed. Absent when nothing is known to be wrong.</summary>
     public IReadOnlyDictionary<string, string> Problems { get; set; } = new Dictionary<string, string>();
+    /// <summary>The child plugin serving an agent, by agent id: its label. An agent without one is absent; the pane asks only for agents listed here.</summary>
+    public IReadOnlyDictionary<string, string> Children { get; set; } = new Dictionary<string, string>();
 }
 
 /// <summary>Chooses which agent a chat talks to; sent before the chat is opened.</summary>
@@ -191,12 +193,22 @@ public static class AcpContract
     public static readonly PluginMethod<AcpChildProfile, Ack> ChildRegister = new("childRegister");
     /// <summary>Removes a child plugin's profile; called by the child when it stops.</summary>
     public static readonly PluginMethod<AcpChildWithdraw, Ack> ChildWithdraw = new("childWithdraw");
+    /// <summary>A child's answer to a <see cref="ChildAsk"/>.</summary>
+    public static readonly PluginMethod<AcpChildAnswer, Ack> ChildAnswer = new("childAnswer");
+    /// <summary>What an agent's child says about it in a workspace: the pane's read. It asks the child and waits a few seconds.</summary>
+    public static readonly PluginMethod<AcpChildParams, AcpChildInfo> Child = new("child");
+    /// <summary>Creates a file the agent's child offered and answers its path.</summary>
+    public static readonly PluginMethod<AcpChildCreateParams, AcpChildInfo> ChildCreate = new("childCreate");
+    /// <summary>ACP asks a child about an agent's files; only the child it names answers.</summary>
+    public static readonly PluginChannel<AcpChildAsk> ChildAsk = PluginChannel<AcpChildAsk>.Event("childAsk");
+    /// <summary>A child plugin came or went: the agent list's <see cref="AcpAgentList.Children"/> changed.</summary>
+    public static readonly PluginChannel<AcpNoParams> ChildrenChanged = PluginChannel<AcpNoParams>.Event("childrenChanged");
     /// <summary>The host asks the editor for the unsaved text of a file (workspace-relative path).</summary>
     public static readonly PluginChannel<AcpBufferRequest> Buffer = PluginChannel<AcpBufferRequest>.Event("buffer");
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw], [ChatContract.Updates, ChatContract.Activity, Buffer],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged],
         AcpJson.Default, ChatContract.Json);
 }
 
@@ -231,4 +243,9 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpBufferReply))]
 [JsonSerializable(typeof(AcpChildProfile))]
 [JsonSerializable(typeof(AcpChildWithdraw))]
+[JsonSerializable(typeof(AcpChildAsk))]
+[JsonSerializable(typeof(AcpChildAnswer))]
+[JsonSerializable(typeof(AcpChildParams))]
+[JsonSerializable(typeof(AcpChildInfo))]
+[JsonSerializable(typeof(AcpChildCreateParams))]
 internal sealed partial class AcpJson : JsonSerializerContext;

@@ -29,3 +29,44 @@ public sealed record AcpChildProfile(string PluginId, string Label)
 
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>
 public sealed record AcpChildWithdraw(string PluginId);
+/// <summary>
+/// ACP asks a child about one agent's files (Children.SPEC.md): the agent, its working folder and the launch variables the child named, with their
+/// values. Only the child named by <see cref="PluginId"/> answers, with <see cref="AcpContract.ChildAnswer"/> and the same <see cref="QueryId"/>.
+/// </summary>
+public sealed record AcpChildAsk(string QueryId, string PluginId, string AgentId, string WorkspaceId, string Folder, IReadOnlyDictionary<string, string> Variables)
+{
+    /// <summary>The workspace's root folder (the agent's <see cref="Folder"/> can be another one the user set).</summary>
+    public string WorkspaceRoot { get; init; } = "";
+}
+
+/// <summary>One file the agent reads as instructions: <see cref="Scope"/> is <c>user</c> or <c>project</c>; <see cref="Note"/> says what the agent does with it, or is empty.</summary>
+public sealed record AcpChildFile(string Label, string Path, string Scope, long Size)
+{
+    public string Note { get; init; } = "";
+}
+
+/// <summary>A file the agent would read but that does not exist: the pane offers to create it empty and open it.</summary>
+public sealed record AcpChildOffer(string Title, string Description, string Path);
+
+/// <summary>What the agent cannot do that the Claude Code plugin can, or what is not confirmed, for one tab (<c>context</c>, <c>capabilities</c>, <c>settings</c>, <c>account</c>).</summary>
+public sealed record AcpChildNote(string Tab, string Text);
+
+/// <summary>A child's answer: paths, names, descriptions and values only, never a secret or a token's content.</summary>
+public sealed record AcpChildAnswer(string QueryId)
+{
+    public IReadOnlyList<AcpChildFile> Files { get; init; } = [];
+    public IReadOnlyList<AcpChildOffer> Offers { get; init; } = [];
+    public IReadOnlyList<AcpChildNote> Notes { get; init; } = [];
+}
+
+/// <summary>The pane asks for what an agent's child says about it in a workspace.</summary>
+public sealed record AcpChildParams(string WorkspaceId, string AgentId);
+
+/// <summary>
+/// What ACP shows for an agent's child: its label (empty when no child serves the agent), its answer, or a plain sentence when it did not
+/// answer. The pane draws it; nothing here is written by the child's own UI.
+/// </summary>
+public sealed record AcpChildInfo(string Label, AcpChildAnswer? Answer, string Error = "");
+
+/// <summary>Creates a file the agent's child offered (an empty instructions file), inside the workspace only.</summary>
+public sealed record AcpChildCreateParams(string WorkspaceId, string AgentId, string Path);

@@ -32,6 +32,9 @@ internal sealed class AcpAgents
 
     public AcpAgentEntry? Find(string? id) => list?.Agents.FirstOrDefault(agent => agent.Id == id);
 
+    /// <summary>The label of the child plugin serving the agent, or null: only then does a tab ask the host about the agent's own files.</summary>
+    public string? ChildOf(string? id) => id is not null && list?.Children.TryGetValue(id, out var label) == true ? label : null;
+
     /// <summary>Reads the agents again off the UI thread (the host's own list, no agent runs); see <see cref="Take"/>.</summary>
     public void Refresh(IPluginUIContext context) => _ = Task.Run(async () =>
     {
@@ -46,7 +49,7 @@ internal sealed class AcpAgents
     /// <summary>Takes a list the host returned, on the UI thread; when it differs, invalidates the plugin's contributions and raises <see cref="Changed"/>.</summary>
     public void Take(IPluginUIContext context, AcpAgentList read)
     {
-        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}"));
+        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}|{(read.Children.TryGetValue(agent.Id, out var child) ? child : "")}"));
         if (list is not null && next == key) return;
         list = read; key = next;
         context.Invalidate();
@@ -68,6 +71,7 @@ internal sealed class AcpAgentPane : DockPanel
     private AgentPaneTab tab = AgentPaneTab.Context;
     private string rendered = "";
     private AcpCapabilitiesView? capabilities;
+    private AcpChildView? child;
 
     public AcpAgentPane(IPluginUIContext context, AcpAgents agents, string workspaceId)
     {
@@ -100,11 +104,14 @@ internal sealed class AcpAgentPane : DockPanel
     private void Render()
     {
         var entry = agents.Find(agentId);
-        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded;
+        var childLabel = agents.ChildOf(entry?.Id);
+        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded + "|" + childLabel;
         if (key == rendered) return;
         rendered = key;
         capabilities?.Retire();
         capabilities = null;
+        child?.Retire();
+        child = null;
         var panel = new StackPanel { Margin = new Thickness(8, 4), Spacing = 6 };
         if (entry is null)
         {
@@ -123,7 +130,9 @@ internal sealed class AcpAgentPane : DockPanel
                 if (entry.Version is { Length: > 0 } version && !AcpRows.NamesVersion(runs, version)) panel.Children.Add(Line("Version " + version, hint: true));
                 panel.Children.Add(Line("Runs: " + runs, hint: true, name: "AcpAgentRuns"));
                 panel.Children.Add(Line("Folder: " + (entry.Cwd.Length > 0 ? entry.Cwd : ScopedSetting.AbbreviateHomePath(workspaceId)), hint: true));
-                panel.Children.Add(Line("The agent reports its own context in the chat."));
+                // A child plugin reads the agent's own instruction files; without one the agent reports its context only in the chat.
+                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "context"));
+                else panel.Children.Add(Line("The agent reports its own context in the chat."));
                 panel.Children.Add(SettingsLink());
                 break;
             case AgentPaneTab.Settings:
@@ -145,6 +154,8 @@ internal sealed class AcpAgentPane : DockPanel
         }
         body.Content = panel;
     }
+
+    private AcpChildView Child(AcpAgentEntry entry, string label, string part) => child = new AcpChildView(context, entry, workspaceId, label, part);
 
     private Control SettingsLink()
     {

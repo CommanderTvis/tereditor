@@ -1,16 +1,23 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text.Json.Nodes;
+
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Avalonia.Threading;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Host.Core.Plugins;
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.Host;
+using Tereditor.Plugins.Acp.UI;
 using Tereditor.Plugins.Antigravity;
 using Tereditor.Plugins.Antigravity.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
+using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
 
 namespace Tereditor.Checks;
@@ -101,7 +108,7 @@ internal static class AcpChildrenChecks
         public async ValueTask DisposeAsync() => await Runtime.DisposeAsync();
     }
 
-    internal static async Task<Fixture> StartAsync(string directory, bool acpOn = true)
+    internal static async Task<Fixture> StartAsync(string directory, bool acpOn = true, string? userHome = null)
     {
         Directory.CreateDirectory(directory);
         var workspace = Path.Combine(directory, "work");
@@ -124,7 +131,7 @@ internal static class AcpChildrenChecks
             State = state,
             Terminals = new AcpSignInChecks.Terminals(),
             PublicBaseUrl = () => "http://127.0.0.1:1",
-            Builtins = [(AcpManifest.Manifest, host), (AntigravityManifest.Manifest, new AntigravityHost())],
+            Builtins = [(AcpManifest.Manifest, host), (AntigravityManifest.Manifest, new AntigravityHost { UserHome = userHome ?? Path.Combine(directory, "home") })],
             Log = (scope, level, message) => fixture!.Log.Enqueue($"[{level}] {scope}: {message}"),
             Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([])
         });
@@ -156,6 +163,165 @@ internal static class AcpChildrenChecks
         await Lifecycle(Path.Combine(root, "lifecycle"));
         await Instructions(Path.Combine(root, "instructions"));
         await ProtectedWrites(Path.Combine(root, "writes"));
+        await Context(Path.Combine(root, "context"));
+    }
+
+    /// <summary>A UI context whose host answers each method from <paramref name="answers"/> by name and records the names asked.</summary>
+    internal static IPluginUIContext UiContext(List<string> requests, IReadOnlyDictionary<string, Func<object>> answers)
+    {
+        var context = DispatchProxy.Create<IPluginUIContext, PiChecks.Stub>();
+        ((PiChecks.Stub)(object)context).Handle = (method, args) =>
+        {
+            if (method.Name == nameof(IPluginUIContext.RequestAsync))
+            {
+                var name = ((PluginMethodSpec)args![0]!).Name;
+                lock (requests) requests.Add(name);
+                return Activator.CreateInstance(method.ReturnType, answers[name]());
+            }
+            if (method.ReturnType == typeof(IDisposable)) return Stream.Null;
+            return method.ReturnType == typeof(void) || !method.ReturnType.IsValueType ? null : Activator.CreateInstance(method.ReturnType);
+        };
+        return context;
+    }
+
+    internal static AcpAgentPane Pane(IPluginUIContext context, AcpAgentList list, string agentId, AgentPaneTab tab)
+    {
+        var agents = new AcpAgents();
+        agents.Take(context, list);
+        var pane = new AcpAgentPane(context, agents, "/w");
+        pane.Select(agentId);
+        pane.ShowTab(tab);
+        return pane;
+    }
+
+    internal static List<string> Texts(Control root, string name) =>
+        [.. root.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.Name == name).Select(text => text.Text ?? "")];
+
+    internal static readonly AcpAgentEntry Agy = new(AntigravityProfile.AgentId, "Google Antigravity", "/bin/agy") { Origin = "registry" };
+
+    internal static AcpAgentList Listed(bool child = true) => new([Agy, new("plain", "Plain", "/bin/plain")])
+    {
+        Children = child ? new Dictionary<string, string> { [Agy.Id] = "Google Antigravity" } : new Dictionary<string, string>()
+    };
+
+    /// <summary>The headless pane over a host stub: the Context tab draws the child's files, offers and notes; an agent without a child asks nothing.</summary>
+    internal static void RunUi(string root)
+    {
+        var (home, _, folder) = Tree(Path.Combine(root, "acp-children-ui"));
+        var answer = AntigravityHost.Answer(new AcpChildAsk("q", AntigravityManifest.Id, Agy.Id, "/w", folder, new Dictionary<string, string>()), home);
+        var requests = new List<string>();
+        var answers = new Dictionary<string, Func<object>> { [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", answer) };
+        var window = new Window { Width = 360, Height = 700 };
+        window.Show();
+        try
+        {
+            var pane = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Context);
+            window.Content = pane;
+            Dispatcher.UIThread.RunJobs();
+            E2E.E2eWorkspace.Until(() => Texts(pane, "AcpChildContextName").Count > 0);
+            Require(Texts(pane, "AcpChildContextName").SequenceEqual(answer.Files.Select(file => file.Label)), "The Context tab lists the child's files in its order: " + string.Join(", ", Texts(pane, "AcpChildContextName")));
+            Require(Texts(pane, "AcpChildFileNote").Single().Contains("24,000", StringComparison.Ordinal), "The cut file says so under its row.");
+            Require(Texts(pane, "AcpChildGap").Any(text => text.Contains("not confirmed", StringComparison.Ordinal)), "The tab names what is not confirmed.");
+            lock (requests) Require(requests.SequenceEqual([AcpContract.Child.Name]), "The tab asks the host once: " + string.Join(",", requests));
+
+            lock (requests) requests.Clear();
+            var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
+            window.Content = plain;
+            Dispatcher.UIThread.RunJobs();
+            Require(Texts(plain, "AcpChildContextName").Count == 0, "An agent without a child shows no file list.");
+            var off = Pane(UiContext(requests, answers), Listed(child: false), Agy.Id, AgentPaneTab.Context);
+            window.Content = off;
+            Dispatcher.UIThread.RunJobs();
+            lock (requests) Require(requests.Count == 0, "No child, no request: the Context tab reads memory only.");
+            Console.WriteLine("PASS ACP children UI: the Context tab draws the child's files with the shared list, and asks nothing without a child");
+        }
+        finally { window.Content = null; window.Close(); }
+    }
+
+    private static void Write(string path, string text)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+    }
+
+    /// <summary>A home with a global GEMINI.md and a repository whose workspace is a subfolder: rules at the root and in the folder, one over the cut.</summary>
+    internal static (string Home, string Repo, string Folder) Tree(string directory)
+    {
+        var home = Path.Combine(directory, "home");
+        var repo = Path.Combine(directory, "repo");
+        var folder = Path.Combine(repo, "app");
+        Write(Path.Combine(home, ".gemini", "GEMINI.md"), "global rules");
+        Directory.CreateDirectory(Path.Combine(repo, ".git"));
+        Write(Path.Combine(repo, "AGENTS.md"), "root agents");
+        Write(Path.Combine(repo, ".agents", "rules", "style.md"), "style");
+        Write(Path.Combine(folder, "GEMINI.md"), new string('x', 25_000));
+        Write(Path.Combine(folder, ".agents", "rules", "b.md"), "b");
+        Write(Path.Combine(folder, ".agents", "rules", "a.md"), "a");
+        Write(Path.Combine(folder, ".agents", "rules", "skip.txt"), "not a rule");
+        return (home, repo, folder);
+    }
+
+    private static async Task Context(string directory)
+    {
+        var (home, repo, folder) = Tree(directory);
+        await using var fixture = await StartAsync(Path.Combine(directory, "runtime"), userHome: home);
+        var entry = new AcpAgentEntry(AntigravityProfile.AgentId, "Google Antigravity", "/bin/agy") { Origin = "registry", Cwd = folder };
+        await fixture.Call(AcpContract.AddAgent, entry);
+        await fixture.Call(AcpContract.AddAgent, new AcpAgentEntry("plain", "Plain", "/bin/plain"));
+        var list = await fixture.Call(AcpContract.Agents, new AcpNoParams());
+        Require(list.Children.Count == 1 && list.Children[AntigravityProfile.AgentId] == "Google Antigravity", "The agent list names the child of each agent it serves, and only those.");
+        Require((await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, "plain"))).Label.Length == 0, "An agent without a child gets an empty answer and no ask.");
+
+        var info = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
+        Require(info.Label == "Google Antigravity" && info.Answer is not null, "The child answers ACP's ask: " + info.Error);
+        var files = info.Answer!.Files;
+        Require(files.Select(file => file.Label).SequenceEqual(["GEMINI.md", "AGENTS.md", ".agents/rules/style.md", "app/GEMINI.md", "app/.agents/rules/a.md", "app/.agents/rules/b.md"]),
+            "The files: the global GEMINI.md, then from the repository root down to the folder: " + string.Join(", ", files.Select(file => file.Label)));
+        Require(files[0].Scope == "user" && files.Skip(1).All(file => file.Scope == "project") && files[0].Path == Path.Combine(home, ".gemini", "GEMINI.md"), "Scopes and paths are right.");
+        var big = files.Single(file => file.Label == "app/GEMINI.md");
+        Require(big.Size == 25_000 && big.Note.Contains("24,000", StringComparison.Ordinal) && files.Where(file => file != big).All(file => file.Note.Length == 0), "A file over 24,000 bytes says it is cut; the others say nothing.");
+        Require(info.Answer.Offers.Count == 0, "A folder with its own GEMINI.md gets no offer.");
+        Require(info.Answer.Notes.Any(note => note.Tab == "context" && note.Text.Contains("not confirmed", StringComparison.Ordinal)), "The tab says the rule files are not confirmed for the ACP server.");
+        Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, files[0].Path), "A listed file outside the workspace opens in the editor.");
+        Require(!fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "antigravity-acp", "acp_token.json")), "Nothing else in the home folder opens.");
+
+        // GEMINI_HOME in the agent's environment moves the home; a variable the child did not name never reaches it.
+        var moved = Path.Combine(directory, "moved");
+        Write(Path.Combine(moved, "GEMINI.md"), "moved rules");
+        await fixture.Call(AcpContract.AddAgent, entry with { Env = new Dictionary<string, string> { [AntigravityProfile.HomeVariable] = moved, ["GEMINI_API_KEY"] = "SENTINEL-KEY-41c2" } });
+        var relocated = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
+        Require(relocated.Answer!.Files[0].Path == Path.Combine(moved, "GEMINI.md"), "GEMINI_HOME moves the global file: " + relocated.Answer.Files[0].Path);
+        Require(!fixture.Log.Any(line => line.Contains("SENTINEL", StringComparison.Ordinal)) && !System.Text.Json.JsonSerializer.Serialize(relocated.Answer, AcpChildrenJson.Default.AcpChildAnswer).Contains("SENTINEL", StringComparison.Ordinal), "A key in the agent's environment reaches neither the answer nor the log.");
+
+        // A folder with no rules of its own is offered an AGENTS.md; creating it makes it, inside the folder only.
+        var bare = Path.Combine(repo, "bare");
+        Directory.CreateDirectory(bare);
+        await fixture.Call(AcpContract.AddAgent, entry with { Cwd = bare });
+        var offered = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
+        var offer = offered.Answer!.Offers.Single();
+        Require(offer.Path == Path.Combine(bare, "AGENTS.md") && offer.Title == "Add AGENTS.md", "A folder with no rules is offered an AGENTS.md.");
+        var created = await fixture.Call(AcpContract.ChildCreate, new AcpChildCreateParams(fixture.Workspace, entry.Id, offer.Path));
+        Require(File.Exists(offer.Path) && new FileInfo(offer.Path).Length == 0 && created.Answer!.Offers.Count == 0 && created.Answer.Files.Any(file => file.Path == offer.Path), "Create makes the empty file, and the answer lists it.");
+        var refused = false;
+        try { await fixture.Call(AcpContract.ChildCreate, new AcpChildCreateParams(fixture.Workspace, entry.Id, Path.Combine(directory, "elsewhere.md"))); }
+        catch (Exception) { refused = true; }
+        Require(refused && !File.Exists(Path.Combine(directory, "elsewhere.md")), "A path the child did not offer is refused.");
+
+        // A child that registered but never answers: the pane gets a plain sentence after the wait, not a hang.
+        var wait = AcpChatHost.ChildTimeout;
+        AcpChatHost.ChildTimeout = TimeSpan.FromMilliseconds(300);
+        try
+        {
+            await fixture.Call(AcpContract.ChildRegister, new AcpChildProfile("silent-child", "Silent") { AgentIds = ["plain"] });
+            var silent = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, "plain"));
+            Require(silent.Label == "Silent" && silent.Answer is null && silent.Error.Contains("did not answer", StringComparison.Ordinal), "A child that does not answer is said plainly.");
+        }
+        finally { AcpChatHost.ChildTimeout = wait; }
+
+        await fixture.Enable(AntigravityManifest.Id, false);
+        Require((await fixture.Call(AcpContract.Agents, new AcpNoParams())).Children.ContainsKey(entry.Id) is false, "With the child off, the list names no child for the agent.");
+        Require((await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id))).Label.Length == 0, "With the child off, the pane gets nothing to draw.");
+        Console.WriteLine("PASS ACP children: Antigravity's rule files from the home and the repository, the cut, GEMINI_HOME, the AGENTS.md offer, a silent child");
     }
 
     // ACP is off by default and the child on: the child waits for ACP, registers each time it activates and withdraws each time it stops.
@@ -251,3 +417,6 @@ internal static class AcpChildrenChecks
         Console.WriteLine("PASS ACP children: writes to Antigravity's folders ask first while the child is on");
     }
 }
+
+[System.Text.Json.Serialization.JsonSerializable(typeof(AcpChildAnswer))]
+internal sealed partial class AcpChildrenJson : System.Text.Json.Serialization.JsonSerializerContext;

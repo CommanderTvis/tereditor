@@ -165,7 +165,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             if (Path.IsPathRooted(program) && !File.Exists(program)) problems[agent.Id] = "The program is missing: " + program;
             else if (failures.TryGetValue(agent.Id, out var failure)) problems[agent.Id] = "The last start failed: " + failure;
         }
-        return list with { Problems = problems };
+        return list with { Problems = problems, Children = ChildMap(list) };
     }
 
     public AcpAgentList AddAgent(AcpAgentEntry entry)

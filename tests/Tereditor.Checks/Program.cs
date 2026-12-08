@@ -1875,6 +1875,7 @@ internal static class Program
             Console.WriteLine("PASS ACP failure details: the banner's Details shows the whole text");
             AcpChecks.DetailPages();
             AcpCapabilitiesChecks.RunUi(root);
+            AcpChildrenChecks.RunUi(root);
             Console.WriteLine("PASS ACP checks");
             return;
         }

@@ -122,6 +122,12 @@ Defaults taken: every open question's default below. Status by slice:
    the time of use by registry id or by the `agentInfo.name` kept in `AcpAgentEntry.AgentName`), `AcpSessionSetup.Decorate` (the text at the
    profile's path on new, load and resume, only when the agent advertises it and lacks the standard `systemPrompt`), the plan in
    `AcpSignInInfo.Plan`, and the profile's folders asking first in `AcpClientMethods`. Check: `--acp` (`AcpChildrenChecks`).
+2. Built. `childAsk` (an event channel: query id, child id, agent id, workspace id and root, the agent's folder, the values of the named
+   launch variables, the entry's own before the host's) and `childAnswer`; the pane's `child` read waits 5 seconds, then says the child did
+   not answer. `AcpAgentList.Children` names the child of each agent and `childrenChanged` tells the UI to read the list again, so a tab asks
+   the host only for an agent with a child. The Context tab (`AcpChildView`) draws the files with `AgentContextList`, the offer to create a
+   missing file (`childCreate`: only a path the child offers now, inside the agent's folder, created empty, then opened) and the child's notes.
+   The child exposes the files it listed to the editor (`ExternalFiles`, by workspace id and root).
 
 ## Open questions
 
