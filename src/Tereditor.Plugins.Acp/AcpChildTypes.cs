@@ -15,13 +15,15 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public IReadOnlyList<string> AgentNames { get; init; } = [];
     /// <summary>Launch variables the child must see to find the agent's files (names only); ACP sends their values in each ask.</summary>
     public IReadOnlyList<string> LaunchVariables { get; init; } = [];
+    /// <summary>Variables that hold a credential (names only): ACP tells the child which of them are set, never their values.</summary>
+    public IReadOnlyList<string> CredentialVariables { get; init; } = [];
     /// <summary>Where the agent's <c>initialize</c> answer says it takes appended instructions (a true value), for an agent without the standard <c>systemPrompt</c>.</summary>
     public string InstructionsAdvertised { get; init; } = "";
     /// <summary>Where in <c>session/new</c>, <c>load</c> and <c>resume</c> the appended instructions go, as a string.</summary>
     public string InstructionsPath { get; init; } = "";
     /// <summary>Where a session answer carries the name of the user's plan.</summary>
     public string PlanPath { get; init; } = "";
-    /// <summary>Workspace folders that control the agent (hooks, rules, settings): a write the agent makes there through the client asks first.</summary>
+    /// <summary>Workspace folder and file names that control the agent (hooks, rules, settings, ignore files): a write the agent makes there through the client asks first.</summary>
     public IReadOnlyList<string> ProtectedFolders { get; init; } = [];
     /// <summary>Why a write to <see cref="ProtectedFolders"/> asks, as one plain sentence.</summary>
     public string ProtectedWhy { get; init; } = "";
@@ -37,6 +39,8 @@ public sealed record AcpChildAsk(string QueryId, string PluginId, string AgentId
 {
     /// <summary>The workspace's root folder (the agent's <see cref="Folder"/> can be another one the user set).</summary>
     public string WorkspaceRoot { get; init; } = "";
+    /// <summary>Which of the profile's credential variables are set and not empty in the agent's environment: names only.</summary>
+    public IReadOnlyList<string> SetVariables { get; init; } = [];
 }
 
 /// <summary>One file the agent reads as instructions: <see cref="Scope"/> is <c>user</c> or <c>project</c>; <see cref="Note"/> says what the agent does with it, or is empty.</summary>
@@ -63,11 +67,23 @@ public sealed record AcpChildItem(string Kind, string Name, string Path, string 
     public string Mark { get; init; } = "";
 }
 
+/// <summary>
+/// One fact on the Settings or Account tab (<see cref="Tab"/>): a label and its value as the agent's files say it, and the file it comes from.
+/// <see cref="Open"/> false shows the path as text only (a login file is never opened). An empty <see cref="Path"/> shows none.
+/// </summary>
+public sealed record AcpChildValue(string Tab, string Label, string Value)
+{
+    public string Path { get; init; } = "";
+    public bool Open { get; init; } = true;
+    public string Note { get; init; } = "";
+}
+
 /// <summary>A child's answer: paths, names, descriptions and values only, never a secret or a token's content.</summary>
 public sealed record AcpChildAnswer(string QueryId)
 {
     public IReadOnlyList<AcpChildFile> Files { get; init; } = [];
     public IReadOnlyList<AcpChildItem> Items { get; init; } = [];
+    public IReadOnlyList<AcpChildValue> Values { get; init; } = [];
     public IReadOnlyList<AcpChildOffer> Offers { get; init; } = [];
     public IReadOnlyList<AcpChildNote> Notes { get; init; } = [];
 }

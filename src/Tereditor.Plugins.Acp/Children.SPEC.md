@@ -49,7 +49,7 @@ https://antigravity.google/docs/rules-workflows). The agent was not run and nobo
 | Rules | `GEMINI.md` and `AGENTS.md` walked up from the working directory to the repository root; `.agents/rules/*.md`; the global `<home>/GEMINI.md`. Each file is cut at 24,000 bytes | Harness guide. The ACP server passes no rule paths, so the harness finds them; not verified for the ACP surface | Files |
 | Skills | `<home>/config/skills`, `<cwd>/.gemini/skills`, `<home>/antigravity-cli/skills`, `<cwd>/.agents/skills`, plus the same two project folders of each additional directory. A skill is `<name>/SKILL.md` with `name` and `description` front matter | `server.py` `resolve_skills_paths` | Files |
 | Hooks | `<home>/config/hooks.json`, then `<cwd>/{.agents,.agent,_agents,_agent}/hooks.json` (no walk up). Named hooks with `enabled` and the events `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse`, `Stop`; tool events group handlers under a regex `matcher`. A file of the Gemini CLI form `{"hooks": {"BeforeTool": [...]}}` becomes one `PreToolUse` hook. Commands are split like a shell line and run without a shell, 30 second default timeout. Workspace hooks run only in a trusted workspace; the agent asks through a permission request and keeps the answer in `<home>/antigravity-acp/trusted_workspaces.json`. The guide also names `SessionStart`; the ACP server does not run it | `hooks.py`, `workspace_trust.py` | Files |
-| MCP servers | `<home>/config/mcp_config.json`, `{"mcpServers": {name: {command, args, env} or {url or serverUrl, headers}}}`. A server the client passes in `session/new` replaces a global one of the same name. HTTP and SSE are advertised. An enterprise admin can drop or rewrite servers | `mcp_servers.py` | Files and wire |
+| MCP servers | `<home>/config/mcp_config.json`, `{"mcpServers": {name: {command, args, env} or {url, headers}}}` (an entry with only `serverUrl` is not loaded). A server the client passes in `session/new` replaces a global one of the same name. HTTP and SSE are advertised. An enterprise admin can drop or rewrite servers | `mcp_servers.py` | Files and wire |
 | Plugins | `plugins/<name>/plugin.json` bundles in a customization root, switched in `config.json` | Harness guide only. The ACP server passes no plugin paths: not verified that it loads them | Files |
 | Settings | `<home>/antigravity-acp/settings.json` (Hjson): `auth.type`, `gcp.project`, `gcp.location`, `telemetry.enabled`, `telemetry.target`, `telemetry.outfile`. Never holds credentials | `settings.py` | Files |
 | Model, mode, thought level | Config options with `thought_level` | `config_options.py` | Wire, generic |
@@ -131,6 +131,8 @@ Defaults taken: every open question's default below. Status by slice:
 3. Built. `AcpChildAnswer.Items` (`AcpChildItem`: kind skill, hook, mcp or plugin, name, path, scope, detail lines and a mark: `off`,
    `needs trust`, `not loaded`, `not confirmed`). The Capabilities tab draws a section per kind below ACP's own tool list with the shared
    `AgentCapabilities` rows, read-only, each opening its file; the item files are exposed to the editor too.
+4. Built. `AcpChildAnswer.Values` (`AcpChildValue`: tab, label, value, the file, whether it may open, a note). The Settings tab draws each as
+   an `Account.Row` with the file as a link (or plain text when it must not open) and the note.
 
 ## Open questions
 

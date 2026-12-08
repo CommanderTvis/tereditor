@@ -29,7 +29,7 @@ modules, never run, and nobody signed in. Where a fact is the harness guide's an
   agent advertises it and has no standard field; support then reads `both`.
 - Plan: `_meta.antigravity.tier.name` of a session answer (`tier_info.py`); ACP shows it on the Account tab as the agent said it.
 - Launch variable: `GEMINI_HOME` (the agent's home is `$GEMINI_HOME` when set and not empty, else `~/.gemini`; `paths.py`).
-- Protected folders: `.agents`, `.agent`, `_agents`, `_agent` and `.gemini` anywhere in the workspace. A write the agent makes there through
+- Protected folders and files: `.agents`, `.agent`, `_agents`, `_agent`, `.gemini`, `.aiexclude` and `.antigravityignore` anywhere in the workspace. A write the agent makes there through
   `fs/write_text_file` asks on the chat's permission card first, because those folders hold its hooks (which run commands), rules, skills and
   settings.
 
@@ -60,12 +60,21 @@ What the ACP server loads besides rules, in its order, each row opening its file
 
 A `~` at the start of `GEMINI_HOME` is the user's home. Files that are not JSON are skipped, as the agent skips them.
 
+## Settings (`AntigravitySettings`)
+
+Read-only facts, each with its file (a link when the file exists): `<home>/antigravity-acp/settings.json` and its `auth.type`, `gcp.project`,
+`gcp.location`, `telemetry.enabled`, `telemetry.target` and `telemetry.outfile` (`settings.py`). The agent reads the file as Hjson; tereditor
+reads JSON with comments and trailing commas, and a file it cannot read that way shows no values, never a guess. The workspace's hook trust
+(above), with a note when `AGY_ACP_DISABLE_WORKSPACE_TRUST` is set, and whether the folder has an `.aiexclude` (the agent also reads them in
+subfolders). `.aiexclude` and `.antigravityignore` are protected like the five folders: the agent itself write-protects them.
+
 ## Gaps against the Claude Code plugin
 
 `AntigravityGaps` is the one list; the pane shows each under its tab. Context: rule files are the guide's, not confirmed for ACP; imports are
 not listed. Capabilities: workspace hooks wait for trust; no subagents and no tool filter, and tereditor cannot turn items on or off (edit the
 files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
-to the agent are another job's work and not repeated here.
+to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize` and
+was not seen to read the `telemetry.*` settings, so they may not turn it off.
 
 ## Checks
 
@@ -76,4 +85,6 @@ agent matches by name; the plan reaches the sign-in list; writes to the five fol
 Context tab: the files in order with the cut note, `GEMINI_HOME` from the entry, no key from the environment in the answer or the log, the
 offer and its creation, a refused path, a child that never answers, and the headless tab asking nothing for an agent without a child. Capabilities: skills, hooks (events, matchers, program only, off, the BeforeTool form, the trust mark cleared by the trust file through a
 link and by the variable), servers by program or bare address with names only, a `serverUrl`-only entry, the plugin mark, a sentinel in
-every argument, value, header and address part that reaches no answer, and the headless tab's sections and shared rows.
+every argument, value, header and address part that reaches no answer, and the headless tab's sections and shared rows. Settings: missing
+files, the values with comments and trailing commas, no values from an Hjson-only file, the trust verdict, `.aiexclude`, a protected
+`.aiexclude` write, and the headless tab's rows.

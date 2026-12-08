@@ -63,6 +63,7 @@ internal sealed class AcpChildView : StackPanel
         {
             case "context": Context(answer); break;
             case "capabilities": Capabilities(answer); break;
+            default: Values(answer); break;
         }
         foreach (var note in answer.Notes.Where(note => note.Tab == tab)) Children.Add(Note(note.Text, "Gap", hint: true));
     }
@@ -119,6 +120,29 @@ internal sealed class AcpChildView : StackPanel
                 Description = string.Join("\n", item.Detail)
             }), Prefix + "Item", empty);
             Children.Add(rows);
+        }
+    }
+
+    // The Settings and Account facts: a label with its value, the file it comes from under it (a link when it can open), and a note.
+    private void Values(AcpChildAnswer answer)
+    {
+        foreach (var value in answer.Values.Where(value => value.Tab == tab))
+        {
+            var row = new StackPanel { Name = Prefix + "Value", Tag = value.Label, Spacing = 2 };
+            row.Children.Add(Agent.UI.Account.Row(value.Label, value.Value));
+            if (value.Path.Length > 0)
+            {
+                var shown = ScopedSetting.AbbreviateHomePath(value.Path);
+                if (value.Open)
+                {
+                    var link = Ui.WebLink(shown, () => Open(value.Path));
+                    link.Name = Prefix + "ValueOpen";
+                    row.Children.Add(link);
+                }
+                else row.Children.Add(Note(shown, "ValuePath", hint: true));
+            }
+            if (value.Note.Length > 0) row.Children.Add(Note(value.Note, "ValueNote", hint: true));
+            Children.Add(row);
         }
     }
 

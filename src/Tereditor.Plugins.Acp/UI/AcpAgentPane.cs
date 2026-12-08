@@ -139,6 +139,7 @@ internal sealed class AcpAgentPane : DockPanel
                 var mode = entry.DefaultMode.Length > 0 ? entry.KnownModes.FirstOrDefault(known => known.Id == entry.DefaultMode)?.Name ?? entry.DefaultMode : "the agent's default";
                 panel.Children.Add(Line("A new chat with " + entry.Name + " starts in " + mode + ".", name: "AcpAgentMode"));
                 panel.Children.Add(Line("Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.", hint: true));
+                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "settings"));
                 panel.Children.Add(SettingsLink());
                 break;
             case AgentPaneTab.Capabilities:

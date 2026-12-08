@@ -26,7 +26,7 @@ internal static class AntigravityProfile
         InstructionsAdvertised = "agentCapabilities._meta.antigravity.systemPrompt.append",
         InstructionsPath = "_meta.antigravity.systemPrompt.append",
         PlanPath = "_meta.antigravity.tier.name",
-        ProtectedFolders = [".agents", ".agent", "_agents", "_agent", ".gemini"],
-        ProtectedWhy = "These folders hold Antigravity's hooks, rules, skills and settings; hooks run commands."
+        ProtectedFolders = [".agents", ".agent", "_agents", "_agent", ".gemini", ".aiexclude", ".antigravityignore"],
+        ProtectedWhy = "These hold Antigravity's hooks, rules, skills, settings and ignore rules. Hooks run commands."
     };
 }

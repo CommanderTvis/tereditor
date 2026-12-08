@@ -37,12 +37,15 @@ internal sealed partial class AcpChatHost
         var variables = new Dictionary<string, string>();
         foreach (var name in child.LaunchVariables.Distinct(StringComparer.Ordinal))
             if ((entry.Env.TryGetValue(name, out var own) ? own : EnvironmentVariable(name)) is { } value) variables[name] = value;
+        // Credentials: whether each is set, never the value.
+        IReadOnlyList<string> set = [.. child.CredentialVariables.Distinct(StringComparer.Ordinal)
+            .Where(name => (entry.Env.TryGetValue(name, out var own) ? own : EnvironmentVariable(name)) is { Length: > 0 })];
         var id = Guid.NewGuid().ToString("N");
         var reply = new TaskCompletionSource<AcpChildAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         childAsks[id] = reply;
         try
         {
-            context.Publish(AcpContract.ChildAsk, new AcpChildAsk(id, child.PluginId, entry.Id, workspaceId, folder, variables) { WorkspaceRoot = root });
+            context.Publish(AcpContract.ChildAsk, new AcpChildAsk(id, child.PluginId, entry.Id, workspaceId, folder, variables) { WorkspaceRoot = root, SetVariables = set });
             return new(child.Label, await reply.Task.WaitAsync(ChildTimeout, cancellationToken));
         }
         catch (TimeoutException) { return new(child.Label, null, child.Label + " did not answer in time. Try again."); }

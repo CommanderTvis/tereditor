@@ -15,6 +15,8 @@ internal static class AntigravityGaps
         new("capabilities", "Hooks marked \u201cneeds trust\u201d are in this workspace. Antigravity runs them only after you trust the workspace."),
         new("capabilities", "Antigravity has no subagents and no tool filter. Tereditor cannot turn skills, hooks or servers on or off for it: edit the files."),
         new("capabilities", "Plugins are listed where Antigravity's guide puts them. Its ACP server is not confirmed to load them."),
+        new("settings", "Tereditor shows these settings and never changes them. Edit settings.json to change them."),
+        new("settings", "Antigravity starts its telemetry when a chat starts. This version was not seen to read the telemetry settings, so they may not turn it off."),
         new("capabilities", "MCP servers from Antigravity's IDE settings are not listed. Only its config/mcp_config.json is."),
     ];
 }

@@ -165,6 +165,7 @@ internal static class AcpChildrenChecks
         await ProtectedWrites(Path.Combine(root, "writes"));
         await Context(Path.Combine(root, "context"));
         CapabilityItems(Path.Combine(root, "capabilities"));
+        SettingsValues(Path.Combine(root, "settings"));
     }
 
     /// <summary>A UI context whose host answers each method from <paramref name="answers"/> by name and records the names asked.</summary>
@@ -235,6 +236,13 @@ internal static class AcpChildrenChecks
             Require(rows.Count == answer.Items.Count && rows.All(row => row.Classes.Contains(Tereditor.Plugins.Agent.UI.AgentCapabilities.RowClass)), "Each item is a shared capability row.");
             Require(Texts(tools, "AcpChildGap").Any(text => text.Contains("needs trust", StringComparison.Ordinal)), "The tab explains the trust mark.");
             lock (requests) requests.Clear();
+            var settings = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Settings);
+            window.Content = settings;
+            Dispatcher.UIThread.RunJobs();
+            E2E.E2eWorkspace.Until(() => settings.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "AcpChildValue"));
+            var values = settings.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").Select(control => (string)control.Tag!).ToList();
+            Require(values.SequenceEqual(answer.Values.Where(value => value.Tab == "settings").Select(value => value.Label)), "The Settings tab draws the child's values: " + string.Join(", ", values));
+            lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
             window.Content = plain;
             Dispatcher.UIThread.RunJobs();
@@ -243,7 +251,7 @@ internal static class AcpChildrenChecks
             window.Content = off;
             Dispatcher.UIThread.RunJobs();
             lock (requests) Require(requests.Count == 0, "No child, no request: the Context tab reads memory only.");
-            Console.WriteLine("PASS ACP children UI: the Context and Capabilities tabs draw the child's files and items with the shared parts, and ask nothing without a child");
+            Console.WriteLine("PASS ACP children UI: the Context, Capabilities and Settings tabs draw the child's files and items with the shared parts, and ask nothing without a child");
         }
         finally { window.Content = null; window.Close(); }
     }
@@ -336,6 +344,33 @@ internal static class AcpChildrenChecks
         // GEMINI_HOME with a leading ~ is under the user's home.
         Require(Ask(new Dictionary<string, string> { [AntigravityProfile.HomeVariable] = "~/.gemini" }).Items.Count == items.Count, "A leading ~ in GEMINI_HOME is the user's home.");
         Console.WriteLine("PASS ACP children: Antigravity's skills, hooks, MCP servers and plugins, names only, with trust and the not-confirmed marks");
+    }
+
+    /// <summary>The Settings tab: settings.json values read as JSON with comments, nothing from a file only Hjson reads, trust and .aiexclude.</summary>
+    private static void SettingsValues(string directory)
+    {
+        var (home, _, folder) = Tree(directory);
+        var acp = Path.Combine(home, ".gemini", "antigravity-acp");
+        AcpChildAnswer Ask() => AntigravityHost.Answer(new AcpChildAsk("q", AntigravityManifest.Id, Agy.Id, "/w", folder, new Dictionary<string, string>()), home);
+        string Lines(AcpChildAnswer answer) => string.Join("; ", answer.Values.Where(value => value.Tab == "settings").Select(value => value.Label + "=" + value.Value + (value.Open ? " (opens)" : "")));
+        var missing = Ask();
+        Require(Lines(missing) == "Settings file=Not created. Antigravity uses its defaults.; Hook trust for this folder=Not decided. Antigravity asks in the chat.; .aiexclude=None in this folder",
+            "Without files, the tab says so and opens nothing: " + Lines(missing));
+
+        Write(Path.Combine(acp, "settings.json"), "{\n  // mine\n  \"auth\": {\"type\": \"oauth-business\"},\n  \"gcp\": {\"project\": \"proj-1\",},\n  \"telemetry\": {\"enabled\": false},\n}");
+        Write(Path.Combine(acp, "trusted_workspaces.json"), "{\"trusted\": [], \"untrusted\": [" + System.Text.Json.JsonSerializer.Serialize(AntigravityTrust.Canonical(folder), AcpChildrenJson.Default.String) + "]}");
+        Write(Path.Combine(folder, ".aiexclude"), "secrets/");
+        var read = Ask();
+        Require(Lines(read) == "Settings file=Read (opens); Sign-in method (auth.type)=oauth-business (opens); Google Cloud project (gcp.project)=proj-1 (opens); " +
+            "Google Cloud location (gcp.location)=Not set (opens); Telemetry (telemetry.enabled)=Off (opens); Telemetry target (telemetry.target)=Not set (opens); " +
+            "Telemetry file (telemetry.outfile)=Not set (opens); Hook trust for this folder=Not trusted (opens); .aiexclude=Present (opens)",
+            "The values, comments and trailing commas allowed, trust and the ignore file: " + Lines(read));
+
+        Write(Path.Combine(acp, "settings.json"), "{\n  auth: {type: oauth-business}\n}");
+        var hjson = Ask().Values.Where(value => value.Tab == "settings").ToList();
+        Require(hjson[0].Value.Contains("shows no values", StringComparison.Ordinal) && !hjson.Any(value => value.Label.Contains("auth.type", StringComparison.Ordinal)), "A file only Hjson reads shows no values.");
+        Require(Ask().Notes.Any(note => note.Tab == "settings" && note.Text.Contains("telemetry", StringComparison.Ordinal)), "The tab names the telemetry gap.");
+        Console.WriteLine("PASS ACP children: Antigravity's settings values, nothing guessed from Hjson, the hook trust and .aiexclude");
     }
 
     private static string JsonEscape(string folder) => "{\"trusted\": [" + System.Text.Json.JsonSerializer.Serialize(folder, AcpChildrenJson.Default.String) + "], \"untrusted\": []}";
@@ -480,7 +515,7 @@ internal static class AcpChildrenChecks
     {
         await using var fixture = await StartAsync(directory);
         var (chat, _) = await fixture.Chat(new AcpAgentEntry(AntigravityProfile.AgentId, "Google Antigravity", "/bin/agy") { Origin = "registry" }, () => Antigravity(), "w");
-        foreach (var path in new[] { ".agents/hooks.json", "_agent/rules/a.md", ".gemini/settings.json" })
+        foreach (var path in new[] { ".agents/hooks.json", "_agent/rules/a.md", ".gemini/settings.json", "sub/.aiexclude" })
         {
             await fixture.Call(ChatContract.Send, new ChatSendParams(fixture.Workspace, chat, "write " + path));
             var (items, _) = await fixture.Until(chat, (items, _) => items.OfType<ChatPermissionItem>().Any(item => item.Decision == ChatPermissionDecision.Pending), "a write to " + path + " asks first");
