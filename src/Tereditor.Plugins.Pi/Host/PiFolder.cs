@@ -83,6 +83,17 @@ internal sealed class PiFolder
         return item;
     }
 
+    // Pi took the message up: it moves after everything that arrived while it waited, so a reload shows it where Pi took it.
+    private void Release(ChatUserItem held)
+    {
+        var at = index[held.Id];
+        items.RemoveAt(at);
+        for (var move = at; move < items.Count; move++) index[items[move].Id] = move;
+        index[held.Id] = items.Count;
+        items.Add(held with { Queued = false, Seq = Next() });
+        changed.Add(held.Id);
+    }
+
     /// <summary>Adds an item the caller builds from its sequence number (an extension's dialog).</summary>
     public void Show(Func<long, ChatItem> make) => Put(make(Next()));
 
@@ -168,7 +179,7 @@ internal sealed class PiFolder
                 var text = UserText(message);
                 // Pi echoes a prompt the host already showed as queued: that row is released instead of a second one added.
                 var waiting = items.OfType<ChatUserItem>().FirstOrDefault(item => item.Queued && item.Text == text);
-                if (waiting is not null) Put(waiting with { Queued = false });
+                if (waiting is not null) Release(waiting);
                 else Put(new ChatUserItem("u" + Next(), seq, text));
                 break;
             case "assistant":

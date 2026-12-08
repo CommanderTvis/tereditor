@@ -127,7 +127,7 @@ internal sealed class A2uiDelivery
                     tab.Note = Held(tab, "The agent's tab is not open here. The button press is sent when it is.");
                     break;
                 }
-                if (now() - tab.SubmittedAt < AfterSubmit)
+                if (!target.SendsAtOnce && now() - tab.SubmittedAt < AfterSubmit)
                 {
                     tab.Note = Held(tab, $"{target.AgentName} is starting on the last button press. This one is sent when it is done.");
                     break;

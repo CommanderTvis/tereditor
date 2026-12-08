@@ -486,15 +486,23 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         entry.Answer.TrySetResult(optionId);
     }
 
-    public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments)
+    /// <param name="now">While a turn runs: stop it and run this message first, as Send now on a queued message does; the other queued messages stay behind it, in order.</param>
+    public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments, bool now = false)
     {
+        string? queuedNow = null;
         lock (gate)
         {
             if (ShouldQueue())
             {
-                Enqueue(text, attachments);
-                return;
+                var item = Enqueue(text, attachments);
+                if (!now) return;
+                queuedNow = item.Id;
             }
+        }
+        if (queuedNow is not null)
+        {
+            await SendQueuedNowAsync(queuedNow);
+            return;
         }
         var active = Connected();
         var id = sessionId ?? throw new InvalidOperationException("The agent has no session yet.");
@@ -525,11 +533,12 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     }
 
     // Callers hold the gate.
-    private void Enqueue(string text, IReadOnlyList<ChatAttachment>? attachments)
+    private ChatUserItem Enqueue(string text, IReadOnlyList<ChatAttachment>? attachments)
     {
         var item = folder.AddUser(text, attachments, queued: true);
         queuedPrompts.Enqueue(new(item.Id, text, attachments));
         FlushNow();
+        return item;
     }
 
     public void Dequeue(string itemId)

@@ -252,8 +252,8 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private IDisposable? promptTarget;
 
     /// <summary>
-    /// This chat as a target for an Agent UI button press. A permission request or question waiting is a dialog; a send
-    /// while a turn runs is safe only where the host queues prompts as items of their own (<see cref="ChatHeader.CanSendQueuedNow"/>).
+    /// This chat as a target for an Agent UI button press. A permission request or question waiting is a dialog. While a turn runs the press
+    /// goes at once with <see cref="ChatSendParams.Now"/>: Claude Code and Pi take it into the running turn, ACP stops the turn and runs it first.
     /// The draft never joins: the action is sent as its own message and the composer keeps what the user typed.
     /// </summary>
     private sealed class PromptTarget(ChatView view) : IAgentPromptTarget
@@ -267,6 +267,8 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         public Task<PromptState> ReadPromptAsync() => Task.FromResult(PromptState.Empty);
         public IDisposable HoldInput() => NoHold.Instance;
         public Task SubmitAsync(string text) => view.SendText(text, null);
+        public bool SendsAtOnce => view.status == ChatStatus.Running;
+        public Task SubmitNowAsync(string text) => view.SendText(text, null, now: true);
         public void Insert(string text, bool afterDraft) => view.InsertPrompt(text);
     }
 

@@ -349,7 +349,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         context.Method(ChatContract.Send, async (p, _, _) =>
         {
             var chat = Session(p.WorkspaceId, p.ChatId);
-            await chat.SendAsync(p.Text, p.Attachments);
+            await chat.SendAsync(p.Text, p.Attachments, p.Now);
             NoteUse(p.WorkspaceId, chat.AgentId, chat.SessionId, p.Text);
             return new Ack();
         });

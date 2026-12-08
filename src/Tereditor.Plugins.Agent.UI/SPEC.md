@@ -125,7 +125,7 @@ agent tab registers an `IAgentPromptTarget` while it is mounted in this client: 
 accessories through `TerminalPromptTarget` (serving only while `ITerminalAccessoryApi.AcceptsInput`, so a view that only
 watches another client's terminal is no target; their `PromptGuard` classifier, bracketed `ITerminalAccessoryApi.Paste`, then
 Enter written alone 250 ms later, because Codex's paste-burst handling and Claude Code's paste detection can read a
-return in the same burst as part of the paste), and a mounted chat (Chat spec). `Decide` is a pure function over the
+return in the same burst as part of the paste), and a mounted chat (Chat spec; `SendsAtOnce` skips the screen read and the settle wait while the turn runs, and `SubmitNowAsync` sends it as a send-now). `Decide` is a pure function over the
 agent's `AgentInputStatus` (from its own hooks: Claude Code's Blocked and Codex's Blocked are `Dialog`, Running is
 `Busy`, Idle, Done and Failed are `Idle`, no report yet is `Unknown`), whether it queues safely while busy, and the
 `PromptState`:

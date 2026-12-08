@@ -307,9 +307,12 @@ embed alone. A renderer reaches the composer and the link opener through `IChatI
 unsent, and the chat's workspace and id); `ChatPrompts.Insert` does the same for the Agent UI pane. A mounted chat is
 also an `AgentPrompts` target (Agent UI kit spec), through which an Agent UI button press is sent: `ChatPrompts.InputStatus`
 makes a pending permission or question (or `AwaitingPermission`) a dialog, Running and Starting busy, Idle idle, and
-Failed or Exited unknown. It queues while busy only when Running with `CanSendQueuedNow` (the host queues prompts as
-items of their own). A sent press is its own `chatSend` without `DraftRevision`, so the user's draft stays in the
-composer and is never claimed. Chat.UI references no A2UI project.
+Failed or Exited unknown. While Running a press goes at once (`SendsAtOnce`) as a `chatSend` with `Now`: Claude Code
+and Pi take it into the running turn and do not stop it; ACP cannot, so it stops the turn (one "Interrupted", the agent's
+echo of the cancel is dropped) and runs the press first, and the other queued messages follow it in order. A sent
+press is its own `chatSend` without `DraftRevision`, so the user's draft stays in the
+composer and is never claimed. A user bubble that starts with `[A2UI action "name" on surface id]` shows as
+`Pressed "name" on surface id`; the item keeps the raw text. Chat.UI references no A2UI project.
 
 ## Checks
 

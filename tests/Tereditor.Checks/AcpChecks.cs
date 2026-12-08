@@ -435,7 +435,7 @@ internal static class AcpChecks
             await Until(() => Items(session).Skip(before).OfType<ChatAssistantItem>().Any(item => item.Text == "holding"), "The " + script + " turn starts.");
             await session.InterruptAsync();
             await Until(() => session.Header.Status == ChatStatus.Idle && Items(session).Skip(before).OfType<ChatNoticeItem>().Any(n => n.Category == ChatNoticeKinds.Interrupt), script + ": Interrupt ends the turn.");
-            Require(!Items(session).Skip(before).Any(item => item is ChatAssistantItem assistant && assistant.Text.Contains("cancelled by the client", StringComparison.Ordinal) || item is ChatNoticeItem notice && notice.Text.Contains("cancelled by the client", StringComparison.Ordinal)),
+            Require(!Items(session).Skip(before).Any(item => item is ChatAssistantItem assistant && assistant.Text.Contains("by the client", StringComparison.Ordinal) || item is ChatNoticeItem notice && notice.Text.Contains("by the client", StringComparison.Ordinal)),
                 script + ": the echo of the user's stop is not shown next to \"Interrupted\".");
         }
         await session.SendAsync("wait-real", null);
@@ -443,7 +443,22 @@ internal static class AcpChecks
         await session.InterruptAsync();
         await Until(() => Items(session).OfType<ChatAssistantItem>().Any(item => item.Text.Contains("Stopped before I edited a.txt.", StringComparison.Ordinal)), "The agent's real words after a stop stay.");
         await Until(() => session.Header.Status == ChatStatus.Idle, "The chat is idle again.");
-        Require(AcpFolder.IsCancelEcho("The request was cancelled by the client.") && AcpFolder.IsCancelEcho("Request canceled.") && !AcpFolder.IsCancelEcho("I cancelled the request for a.txt and removed it.") && !AcpFolder.IsCancelEcho("Connection reset"), "Only a bare statement that the request was cancelled counts as the echo.");
+        Require(AcpFolder.IsCancelEcho("The request was cancel" + "led by the client.") && AcpFolder.IsCancelEcho("Request canceled.") && !AcpFolder.IsCancelEcho("I cancel" + "led the request for a.txt and removed it.") && !AcpFolder.IsCancelEcho("Connection reset"), "Only a bare statement that the request was canceled counts as the echo.");
+
+        // A message sent with Now while a turn runs stops that turn and runs first; messages queued earlier stay queued behind it, in order, and "Interrupted" shows once.
+        {
+            var before = Items(session).Count();
+            await session.SendAsync("wait-say", null);
+            await Until(() => Items(session).Skip(before).OfType<ChatAssistantItem>().Any(item => item.Text == "holding"), "A turn runs before the send-now check.");
+            await session.SendAsync("queued one", null);
+            await session.SendAsync("queued two", null);
+            await session.SendAsync("press now", null, now: true);
+            await Until(() => session.Header.Status == ChatStatus.Idle && Items(session).Skip(before).OfType<ChatAssistantItem>().Any(item => item.Text.Contains("echo queued two", StringComparison.Ordinal)), "The queued messages run after the immediate one.");
+            var after = Items(session).Skip(before).ToList();
+            Require(after.OfType<ChatUserItem>().Select(user => user.Text).SequenceEqual(["wait-say", "press now", "queued one", "queued two"]) && after.OfType<ChatUserItem>().All(user => !user.Queued),
+                "A message sent now runs before the queued ones, which keep their order: " + string.Join(" | ", after.OfType<ChatUserItem>().Select(user => user.Text + (user.Queued ? "(q)" : ""))));
+            Require(after.OfType<ChatNoticeItem>().Count(notice => notice.Category == ChatNoticeKinds.Interrupt) == 1 && !after.OfType<ChatNoticeItem>().Any(notice => notice.Category == ChatNoticeKinds.Failure), "The stopped turn shows one Interrupted and no error.");
+        }
 
         // The agent crashes mid-turn: the chat shows it exited, and a new session starts a fresh agent.
         await session.SendAsync("wait", null);

@@ -1128,11 +1128,11 @@ internal sealed partial class ChatView
     }
 
     // While a turn runs the host queues the message and marks its item; the composer does not wait.
-    private async Task<bool> SendText(string text, IReadOnlyList<ChatAttachment>? files, bool draft = false)
+    private async Task<bool> SendText(string text, IReadOnlyList<ChatAttachment>? files, bool draft = false, bool now = false)
     {
         try
         {
-            await env.Client.RequestAsync(ChatContract.Send, new ChatSendParams(workspaceId, chatId, text) { Attachments = files, DraftRevision = draft && draftSync ? hostRevision : null, ClientId = clientId });
+            await env.Client.RequestAsync(ChatContract.Send, new ChatSendParams(workspaceId, chatId, text) { Attachments = files, DraftRevision = draft && draftSync ? hostRevision : null, ClientId = clientId, Now = now });
             return true;
         }
         catch (Exception error) when (error is not OperationCanceledException)

@@ -65,6 +65,15 @@ public interface IAgentPromptTarget
     /// <summary>Whether a prompt submitted while the agent works is queued safely rather than read as an answer.</summary>
     bool QueuesWhileBusy { get; }
 
+    /// <summary>
+    /// Whether a send is taken at once, whatever the agent is doing, with no draft or screen to read: a chat (the host steers the running turn,
+    /// or stops it and runs the message first). Only a dialog still holds it. A terminal never does.
+    /// </summary>
+    bool SendsAtOnce => false;
+
+    /// <summary>Sends the text at once, as <see cref="SendsAtOnce"/> says; other queued messages keep their place behind it.</summary>
+    Task SubmitNowAsync(string text) => SubmitAsync(text);
+
     /// <summary>Reads what the prompt shows, off the UI thread. A chat answers <see cref="PromptState.Empty"/>: its draft never joins a sent message.</summary>
     Task<PromptState> ReadPromptAsync();
 
@@ -128,6 +137,13 @@ public static class AgentPrompts
     /// <returns>What happened; a waiting step wrote nothing.</returns>
     public static async Task<AgentSubmitStep> StepAsync(IAgentPromptTarget target, string text, Func<bool> stillWanted)
     {
+        if (target.SendsAtOnce)
+        {
+            if (target.Status == AgentInputStatus.Dialog) return AgentSubmitStep.WaitDialog;
+            if (!target.Serves || !stillWanted()) return AgentSubmitStep.WaitPrompt;
+            await target.SubmitNowAsync(text);
+            return AgentSubmitStep.Submit;
+        }
         // A dialog or a busy agent needs no screen read to know nothing may be written.
         var early = Decide(target.Status, target.QueuesWhileBusy, PromptState.Empty);
         if (early is AgentSubmitStep.WaitBusy or AgentSubmitStep.WaitDialog) return early;

@@ -450,8 +450,8 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     lock (cancels) cancels[id] = cancelled;
                     await Say("holding");
                     await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
-                    if (text == "wait-error") throw new AcpException(AcpException.Internal, "The request was cancelled by the client.");
-                    await Say(text == "wait-say" ? "\n\nThe request was cancelled by the client." : "\n\nStopped before I edited a.txt.");
+                    if (text == "wait-error") throw new AcpException(AcpException.Internal, "The request was canceled by the client.");
+                    await Say(text == "wait-say" ? "\n\nThe request was canceled by the client." : "\n\nStopped before I edited a.txt.");
                     return Stop("cancelled");
                 }
             default:

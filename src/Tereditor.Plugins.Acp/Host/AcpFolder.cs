@@ -87,7 +87,21 @@ internal sealed partial class AcpFolder
     public void UpdateQueuedUser(string id, string text, IReadOnlyList<ChatAttachment>? attachments, bool queued)
     {
         if (Get<ChatUserItem>(id) is not { } item) throw new InvalidOperationException("That message is no longer in the chat.");
-        Put(item with { Text = text, Attachments = attachments is { Count: > 0 } ? attachments : null, Queued = queued });
+        var next = item with { Text = text, Attachments = attachments is { Count: > 0 } ? attachments : null, Queued = queued };
+        if (!queued && item.Queued)
+        {
+            // Sent now: the message takes its place after everything that arrived while it waited, here and in a later snapshot.
+            var at = index[id];
+            items.RemoveAt(at);
+            for (var move = at; move < items.Count; move++) index[items[move].Id] = move;
+            index[id] = items.Count;
+            next = next with { Seq = Next() };
+            items.Add(next);
+            changed.Add(id);
+            streaming = null;
+            return;
+        }
+        Put(next);
     }
 
     [System.Text.RegularExpressions.GeneratedRegex(@"(^|\s)(the )?(request|prompt|turn|operation)( was)? cancell?ed( by (the )?(client|user))?\.?\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]

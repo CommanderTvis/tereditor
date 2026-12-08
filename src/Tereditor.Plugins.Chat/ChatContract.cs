@@ -546,6 +546,8 @@ public sealed record ChatSendParams(string WorkspaceId, string ChatId, string Te
     /// <summary>The sender's client id, echoed as the <see cref="ChatDraft.Origin"/> of the clearing draft.</summary>
     public string? ClientId { get; init; }
     public IReadOnlyList<ChatAttachment>? Attachments { get; init; }
+    /// <summary>Deliver while a turn runs instead of queueing behind it: a host that takes input mid-turn steers it; one that cannot stops the turn and runs this message first, with the other queued messages after it.</summary>
+    public bool Now { get; init; }
 }
 
 /// <summary>Runs a shell command in the chat's working directory (bash mode). The card streams over the channel; the command and its output ride the next send.</summary>

@@ -410,6 +410,8 @@ Tereditor.Plugins.Agent.UI.IAgentPromptTarget.AgentName.get -> string!
 Tereditor.Plugins.Agent.UI.IAgentPromptTarget.HoldInput() -> System.IDisposable!
 Tereditor.Plugins.Agent.UI.IAgentPromptTarget.Insert(string! text, bool afterDraft) -> void
 Tereditor.Plugins.Agent.UI.IAgentPromptTarget.QueuesWhileBusy.get -> bool
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.SendsAtOnce.get -> bool
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.SubmitNowAsync(string! text) -> System.Threading.Tasks.Task!
 Tereditor.Plugins.Agent.UI.IAgentPromptTarget.ReadPromptAsync() -> System.Threading.Tasks.Task<Tereditor.Plugins.Agent.UI.PromptState>!
 Tereditor.Plugins.Agent.UI.IAgentPromptTarget.Serves.get -> bool
 Tereditor.Plugins.Agent.UI.IAgentPromptTarget.Status.get -> Tereditor.Plugins.Agent.UI.AgentInputStatus

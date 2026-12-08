@@ -133,7 +133,16 @@ internal sealed partial class ChatFolder
     public void ReleaseQueued()
     {
         foreach (var id in order.ToArray())
-            if (items[id] is ChatUserItem { Queued: true } user) Put(user with { Queued = false });
+            if (items[id] is ChatUserItem { Queued: true } user) Release(user);
+    }
+
+    /// <summary>Sends a held message into the conversation: it takes its place after everything that arrived while it waited, so a reload shows it where the agent took it.</summary>
+    private void Release(ChatUserItem held, bool? ranAhead = null)
+    {
+        order.Remove(held.Id);
+        order.Add(held.Id);
+        items[held.Id] = held with { Queued = false, Seq = Next(), RanAhead = ranAhead ?? held.RanAhead };
+        dirty.Add(held.Id);
     }
 
     // Set when an interrupt was requested (here or by another client) or the CLI echoed its interrupt marker; the next result consumes it.
@@ -364,7 +373,7 @@ internal sealed partial class ChatFolder
                     if (items.GetValueOrDefault(id) is ChatUserItem { Queued: true } held && Str(message, "state") is "started" or "completed" or "cancelled" or "discarded" or "refused" or "ran_ahead")
                     {
                         var ranAhead = Flag(message, "ran_ahead") || Str(message, "state") == "ran_ahead";
-                        Put(held with { Queued = false, RanAhead = ranAhead });
+                        Release(held, ranAhead);
                         if (ranAhead) PutNotice("n:ran-ahead-" + held.Id, ChatNoticeLevel.Info, "Ran at once, while Claude was working.", ChatNoticeKinds.Meta);
                     }
                     return new(Signal.None);

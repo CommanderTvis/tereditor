@@ -186,7 +186,7 @@ internal sealed partial class ChatFolder
         if (items.GetValueOrDefault(promptId) is ChatUserItem existing)
         {
             // The CLI's echo of a prompt tereditor sent (or a replayed line): it only releases the held prompt.
-            if (existing.Queued) Put(existing with { Queued = false });
+            if (existing.Queued) Release(existing);
             return;
         }
         MarkReplayedAnswers(humanText);

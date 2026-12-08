@@ -39,11 +39,20 @@ internal static partial class ChatImageMarkers
     /// </summary>
     internal static (string Text, List<(string Name, string Path)> Chips) Chips(string text, IReadOnlyList<ChatAttachment>? attachments)
     {
+        // A button press of an A2UI surface reads as its action and surface, not as the JSON the agent gets; the item keeps the raw text.
+        if (A2uiPress(text) is { } press) return (press, [.. (attachments ?? []).Select(item => (item.Name, Path: ""))]);
         var names = attachments?.Select(item => item.Name).ToHashSet() ?? [];
         var kept = new HashSet<string>();
         var (shown, images) = Split(text, names, kept);
         return (shown, [.. (attachments ?? []).Where(item => !kept.Contains(item.Name)).Select(item => (item.Name, Path: "")).Concat(images)]);
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex("""^\[A2UI action "(?<name>[^"]*)" on surface (?<surface>[^\]\s]*)\]""")]
+    private static partial System.Text.RegularExpressions.Regex Press();
+
+    /// <summary>"Pressed «name» on surface «id»" for the prompt an A2UI button press sends, else null.</summary>
+    internal static string? A2uiPress(string text) =>
+        Press().Match(text) is { Success: true } match ? $"Pressed \"{match.Groups["name"].Value}\" on surface {match.Groups["surface"].Value}" : null;
 
     private static string Strip(string line, List<(string, string)> images, IReadOnlyCollection<string>? attached, HashSet<string>? kept) =>
         Marker().Replace(line, match =>

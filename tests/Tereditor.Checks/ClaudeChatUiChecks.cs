@@ -480,18 +480,13 @@ internal static partial class ClaudeChatUiChecks
             Retry();
             Require(chat.Sends.SequenceEqual(["idle", "dialog"]) && delivery.Held(Workspace, SubmitChat) == 0, "The held press goes once the chat is idle.");
 
-            // Busy on a host that does not queue: held until idle.
+            // A turn runs: the press goes at once, flagged to be delivered now, held by nothing, with no draft in it.
             Header(new ChatHeader(ChatStatus.Running));
             Press("busy");
-            Require(chat.Sends.Count == 2 && delivery.Note(Workspace, SubmitChat)?.Contains("is working", StringComparison.Ordinal) == true, "A running turn without a queue holds the press.");
-            Header(new ChatHeader(ChatStatus.Idle));
-            Retry();
-            Require(chat.Sends.SequenceEqual(["idle", "dialog", "busy"]), "The press goes when the turn ends.");
-
-            // Busy on a host that queues prompts as their own items: sent at once.
+            Require(chat.Sends.SequenceEqual(["idle", "dialog", "busy"]) && delivery.Held(Workspace, SubmitChat) == 0 && chat.SendParams[^1].Now && !chat.SendParams[0].Now, "A running turn gets the press at once, as a send-now.");
             Header(new ChatHeader(ChatStatus.Running) { CanSendQueuedNow = true });
             Press("queued");
-            Require(chat.Sends.SequenceEqual(["idle", "dialog", "busy", "queued"]) && delivery.Held(Workspace, SubmitChat) == 0, "A host that queues takes the press during a turn.");
+            Require(chat.Sends.SequenceEqual(["idle", "dialog", "busy", "queued"]) && delivery.Held(Workspace, SubmitChat) == 0 && chat.SendParams[^1].Now, "A host that queues gets it as a send-now too.");
 
             // A failed chat: nothing is sent; the press waits in the composer after the draft.
             Header(new ChatHeader(ChatStatus.Failed));
@@ -3184,6 +3179,8 @@ internal static partial class ClaudeChatUiChecks
         transcript.Upsert(new ChatUserItem("q1", 2, "later") { Queued = false, Attachments = [picture] });
         Require(transcript.Rows.Select(row => row.Id).SequenceEqual(["u1", "t1", "t2", "q1"]) && transcript.QueuedMessages().Count == 0 && transcript.Rows[^1].Item is ChatUserItem { Attachments: [{ Name: "shot.png" }] },
             "A released message enters the transcript where it was taken, once, with its images.");
+        Require(ChatImageMarkers.Chips("[A2UI action \"cloud_message\" on surface platform] {\"name\":\"cloud_message\",\"context\":{}}", null).Text == "Pressed \"cloud_message\" on surface platform" && ChatImageMarkers.Chips("[A2UI is nice] x", null).Text == "[A2UI is nice] x",
+            "An A2UI button press reads as its action and surface in the bubble, and other text is left alone.");
         transcript.Upsert(new ChatUserItem("q3", 6, "held") { Queued = true });
         transcript.Reset();
         Require(transcript.QueuedMessages().Count == 0 && transcript.Rows.Count == 0, "A reset clears the queue.");

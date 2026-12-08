@@ -64,7 +64,7 @@ Child plugins add one agent's own files, settings and account to its pane: [Chil
   becomes an item with `ParentId` of that call and is shown only in the thread. The card's state is the call's status and its result the call's
   output. A permission request is never nested, so it stays visible in the main list. A turn that is canceled, refused or fails settles the calls
   still running as failed. Other adapters report no parent, so their subagent work stays a flat list of calls.
-- Stop reasons: `end_turn` is Idle; `cancelled` adds an interrupt marker; `refusal` and errors add a failure notice; `max_tokens` and
+- Stop reasons: `end_turn` is Idle; `cancelled` adds one interrupt marker (the agent's own "The request was canceled by the client.", as a message tail or an error, is dropped when the user asked for the stop; other text and errors stay); `refusal` and errors add a failure notice; `max_tokens` and
   `max_turn_requests` add a warning.
 - Permissions: `session/request_permission` becomes a permission card with the agent's own title; the call stays open until the user answers.
   The card shows the tool kind, the files with their lines, the command, path or pattern of the raw input, the agent's text, and a short diff for
