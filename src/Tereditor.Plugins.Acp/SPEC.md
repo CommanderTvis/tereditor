@@ -16,6 +16,8 @@ a host's ACP chats through the chat contract like any other client.
 
 The agent is untrusted code. It is never sandboxed by tereditor; the rules below limit what the client methods give it.
 
+Child plugins add one agent's own files, settings and account to its pane: [Children.SPEC.md](Children.SPEC.md).
+
 ## Protocol (stable version 1)
 
 - Framing: one JSON-RPC 2.0 message per line (`AcpConnection`); either side sends requests and notifications; requests from the agent run
