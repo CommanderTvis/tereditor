@@ -185,11 +185,18 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         var bannerRow = new DockPanel();
         DockPanel.SetDock(restart, Dock.Right);
         bannerRow.Children.Add(restart);
+        // What is known behind the failure line: a popup that shows it whole, selectable, with Copy.
+        errorDetails = Ui.Button("Details", ShowErrorDetails);
+        errorDetails.Name = "ChatErrorDetails";
+        errorDetails.IsVisible = false;
+        errorDetails.Margin = new Thickness(0, 0, 6, 0);
+        DockPanel.SetDock(errorDetails, Dock.Right);
         turnOnRuntime = Ui.Button("Turn it on", () => _ = TurnOnRuntimeAsync());
         turnOnRuntime.Name = "ChatTurnOnRuntime";
         turnOnRuntime.IsVisible = false;
         DockPanel.SetDock(turnOnRuntime, Dock.Right);
         bannerRow.Children.Add(turnOnRuntime);
+        bannerRow.Children.Add(errorDetails);
         bannerRow.Children.Add(bannerText);
         banner.Child = bannerRow;
         // The rate-limit or error banner the host formats: dismissed per key, and back when the key changes.
@@ -232,6 +239,36 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     }
 
     private Window? deactivating;
+    private readonly Button errorDetails;
+
+    /// <summary>The failure's details in a popup: the text whole and selectable in the code font, and Copy.</summary>
+    private void ShowErrorDetails()
+    {
+        if (transcript.Header?.ErrorDetail is not { Length: > 0 } detail) return;
+        var text = new SelectableTextBlock { Name = "ChatErrorDetailsText", Text = detail, TextWrapping = TextWrapping.Wrap, FontFamily = Ui.CodeFont, FontSize = 12, Foreground = Ui.TextBrush };
+        var flyout = new Flyout { Placement = PlacementMode.BottomEdgeAlignedRight };
+        var copy = Ui.Button("Copy", () => { _ = CopyErrorDetails(detail); flyout.Hide(); });
+        copy.Name = "ChatErrorDetailsCopy";
+        copy.HorizontalAlignment = HorizontalAlignment.Right;
+        var body = new DockPanel { MaxWidth = 560, MaxHeight = 420 };
+        DockPanel.SetDock(copy, Dock.Bottom);
+        copy.Margin = new Thickness(0, 8, 0, 0);
+        body.Children.Add(copy);
+        body.Children.Add(new ScrollViewer { Content = text, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        flyout.Content = ChatPopup.Frame("ChatErrorDetailsPopup", body);
+        ChatPopup.Show(flyout, errorDetails);
+    }
+
+    private async Task CopyErrorDetails(string detail)
+    {
+        try
+        {
+            if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+            await Avalonia.Input.Platform.ClipboardExtensions.SetTextAsync(clipboard, detail);
+            env.Notify(PluginNotificationKind.Info, "Copied the details", $"{detail.Length:N0} characters.");
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { env.Notify(PluginNotificationKind.Error, "Couldn't copy the details", ChatErrors.Text(error)); }
+    }
 
     // Switching to another window leaves no popup hanging over this one.
     private void Dismiss(object? sender, EventArgs e)
@@ -505,6 +542,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             _ => ""
         };
         if (banner.Child is DockPanel { Children: [Button restart, ..] }) restart.IsVisible = failed;
+        errorDetails.IsVisible = failed && header.ErrorDetail is { Length: > 0 };
         turnOnRuntime.IsVisible = failed && header.RuntimeOffer is not null && env.TurnOnRuntime is not null && runtimeJob is null;
         var extra = header.Banner is { } host && !dismissedBanners.Contains(host.Key) ? host : null;
         notice.IsVisible = extra is not null;

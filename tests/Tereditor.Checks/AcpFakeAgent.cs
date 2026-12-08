@@ -76,6 +76,13 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
 
     private static AcpException Refusal() => new(AcpException.AuthRequired, "Authentication is required before this operation can be performed.");
 
+    /// <summary>The method that fails with -32603 "Internal error" and <see cref="FailData"/> as its <c>data</c>, as a Python agent reports an exception; a failing <c>session/load</c> first replays one message.</summary>
+    public string? FailMethod { get; init; }
+    public JsonNode? FailData { get; init; }
+    /// <summary>With <see cref="FailMethod"/>: the agent ends (its output closes) instead of answering.</summary>
+    public bool FailByExit { get; init; }
+    public const string FailReason = "ValueError: conversation s-gone was not found";
+
     /// <summary>Advertises <c>agentCapabilities.auth.status</c> and answers auth/status with two accounts.</summary>
     public bool AuthStatus { get; init; }
     /// <summary>Offers a sign-in of <c>type: "terminal"</c> (arguments and a variable) and one of <c>type: "agent"</c>.</summary>
@@ -244,6 +251,18 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     private async Task<JsonNode?> HandleAsync(string method, JsonNode? parameters, CancellationToken ct)
     {
         lock (Methods) Methods.Add(method);
+        if (method == FailMethod)
+        {
+            lock (Last) Last[method] = parameters;
+            if (method == "session/load" && parameters?["sessionId"]?.GetValue<string>() is { } replaying)
+                await Update(replaying, new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = Text("partial replay") });
+            if (FailByExit)
+            {
+                await KillAsync();
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            throw new AcpException(AcpException.Internal, "Internal error", FailData?.DeepClone());
+        }
         switch (method)
         {
             case "initialize" when Offer == AcpOffer.Copilot:

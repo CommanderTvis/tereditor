@@ -118,6 +118,10 @@ A `ChatNoticeItem` of category `failure` may carry an `Action` (`ChatNoticeActio
 
 It may also carry `Requests` (`ChatNoticeRequest`: a `Label` and an opaque `Request`), one button each. Pressing one hands the request to the agent plugin (`ChatEnvironment.RunRequest`); the view shows a problem it reports and does nothing else. The host brings the same chat back with its own pushes, so the view never opens the chat again for it: that would replace a sign-in still under way (ACP's sign-in card, `src/Tereditor.Plugins.Acp/SPEC.md`).
 
+## Failure details
+
+A failed or exited chat's `ChatHeader.Error` is one short line; `ChatHeader.ErrorDetail`, when the host knows more, holds the rest as plain text with credentials hidden by the host (`ChatSecrets`, shared with the debug log). The banner then shows Details beside Restart: a popup with the whole text, selectable in the code font, and Copy. A failure card (`ChatNoticeItem.Detail`) draws a closed Details row that opens to the same text. Today the ACP host fills both (`src/Tereditor.Plugins.Acp/SPEC.md`, "Failures"). `--acp` and the transcript gate case check the banner.
+
 ## Extension UI and one-mode hosts
 
 A host can show what an agent's extensions ask or set. A text question without options (`ChatQuestion.Placeholder`, `Prefill`, `Multiline`) is

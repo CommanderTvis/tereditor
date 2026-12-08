@@ -367,7 +367,7 @@ internal static class AcpSignInChecks
         var (items, _) = await fixture.Until(chat, (items, _) => items.OfType<ChatNoticeItem>().Any(item => item.Requests.Count > 0), "The card shows.");
         Require(await Press(fixture, Button(items, AcpChatSignIn.AuthenticateKind)) is null, "The card's sign-in is taken.");
         (items, var header) = await fixture.Until(chat, (items, _) => items.OfType<ChatNoticeItem>().Any(item => item.Text.StartsWith("The sign-in did not work", StringComparison.Ordinal)), "A failed sign-in says so.");
-        var shown = string.Join('\n', items.OfType<ChatNoticeItem>().Select(item => item.Text)) + header.Error;
+        var shown = string.Join('\n', items.OfType<ChatNoticeItem>().Select(item => item.Text + "\n" + item.Detail)) + header.Error + header.ErrorDetail;
         Require(!shown.Contains("SENTINEL", StringComparison.Ordinal) && !shown.Contains("sign-in.example", StringComparison.Ordinal), "No sign-in address or token in the chat: " + shown);
         Require(await Press(fixture, Button(items, AcpChatSignIn.AuthenticateKind)) is null, "The card's sign-in can be tried again.");
         Console.WriteLine("PASS ACP sign-in: a failed sign-in is said plainly and leaks nothing");

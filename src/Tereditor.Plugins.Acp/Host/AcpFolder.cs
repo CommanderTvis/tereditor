@@ -46,8 +46,14 @@ internal sealed partial class AcpFolder
         headerChanged = true;
     }
 
-    public void SetStatus(ChatStatus status, string? error = null) =>
-        Update(header => header with { Status = status, Error = error ?? (status is ChatStatus.Failed or ChatStatus.Exited ? header.Error : null), RuntimeOffer = status == ChatStatus.Failed ? header.RuntimeOffer : null });
+    public void SetStatus(ChatStatus status, string? error = null, string? detail = null) =>
+        Update(header => header with
+        {
+            Status = status,
+            Error = error ?? (status is ChatStatus.Failed or ChatStatus.Exited ? header.Error : null),
+            ErrorDetail = status is ChatStatus.Failed or ChatStatus.Exited ? detail ?? (error is null ? header.ErrorDetail : null) : null,
+            RuntimeOffer = status == ChatStatus.Failed ? header.RuntimeOffer : null
+        });
 
     /// <summary>Drops the conversation (a session/load replays it from the start).</summary>
     public void Clear()
@@ -59,6 +65,23 @@ internal sealed partial class AcpFolder
         removed.Clear();
         streaming = null;
         reset = true;
+    }
+
+    /// <summary>The conversation as it stands, to put back with <see cref="Restore"/> when a replay that cleared it fails.</summary>
+    public (IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) Save() => ([.. items], new Dictionary<string, string>(full));
+
+    /// <summary>Replaces whatever a failed replay left with the saved conversation; the chat redraws it from the start.</summary>
+    public void Restore((IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) saved)
+    {
+        Clear();
+        foreach (var item in saved.Items)
+        {
+            Put(item);
+            // Items from another folder (a chat started again) keep their order and ids: what this folder adds comes after them and never reuses an id.
+            seq = Math.Max(seq, item.Seq);
+            if (item.Id.Length > 1 && char.IsAsciiLetterLower(item.Id[0]) && int.TryParse(item.Id.AsSpan(1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number)) counter = Math.Max(counter, number);
+        }
+        foreach (var (id, text) in saved.Full) full[id] = text;
     }
 
     private void Put(ChatItem item)
@@ -128,10 +151,10 @@ internal sealed partial class AcpFolder
         for (var index = at; index < items.Count; index++) this.index[items[index].Id] = index;
     }
 
-    public void Notice(ChatNoticeLevel level, string text, string? category = null, bool? retryable = null, ChatNoticeAction? action = null, IReadOnlyList<ChatNoticeRequest>? requests = null)
+    public void Notice(ChatNoticeLevel level, string text, string? category = null, bool? retryable = null, ChatNoticeAction? action = null, IReadOnlyList<ChatNoticeRequest>? requests = null, string? detail = null)
     {
         CloseStreaming();
-        Put(new ChatNoticeItem("n" + ++counter, Next(), level, text) { Category = category, Retryable = retryable, Action = action, Requests = requests ?? [] });
+        Put(new ChatNoticeItem("n" + ++counter, Next(), level, text) { Category = category, Retryable = retryable, Action = action, Requests = requests ?? [], Detail = detail });
     }
 
     /// <summary>

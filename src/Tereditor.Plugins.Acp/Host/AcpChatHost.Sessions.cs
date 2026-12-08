@@ -81,7 +81,8 @@ internal sealed partial class AcpChatHost
             try { listed = await ListFromAgentAsync(entry, cwd, cancellationToken); }
             catch (Exception error) when (error is AcpException or AcpVersionException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException or OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
-                context.Log.Warn("could not list the sessions of " + entry.Id + ": " + error.Message);
+                var failure = AcpFailure.Describe("session/list", error, entry.Id, null, "", entry.Env.Values);
+                context.Log.Warn("could not list the sessions of " + entry.Id + ": " + failure.Line + "\n" + failure.Detail);
             }
             // The probe may have learned the agent cannot open a session at all.
             if (ListAgents().Agents.FirstOrDefault(agent => agent.Id == entry.Id)?.Resume == AcpResume.None) return new([]);

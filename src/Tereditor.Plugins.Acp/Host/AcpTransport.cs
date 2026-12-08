@@ -12,8 +12,11 @@ internal interface IAcpTransport : IAsyncDisposable
     Stream FromAgent { get; }
     /// <summary>What the client writes (the agent's stdin).</summary>
     Stream ToAgent { get; }
-    /// <summary>The last lines the agent wrote to its error output, for a failure message.</summary>
+    /// <summary>The last lines the agent wrote to its error output, one per line, for a failure message.</summary>
     string ErrorTail { get; }
+
+    /// <summary>The agent's exit code once it has exited, waiting at most <paramref name="wait"/> for that (and for its error output to end); null while it runs.</summary>
+    Task<int?> ExitCodeAsync(TimeSpan wait) => Task.FromResult<int?>(null);
 }
 
 /// <summary>An agent child process speaking ACP on stdio. The agent is untrusted code: it runs in the workspace directory with its configured environment only added to the host's.</summary>
@@ -21,6 +24,7 @@ internal sealed class ProcessAcpTransport : IAcpTransport
 {
     private readonly Process process;
     private readonly Queue<string> errors = new();
+    private const int MaxErrorLines = 20;
 
     private ProcessAcpTransport(Process process)
     {
@@ -31,7 +35,7 @@ internal sealed class ProcessAcpTransport : IAcpTransport
             lock (errors)
             {
                 errors.Enqueue(text);
-                while (errors.Count > 8) errors.Dequeue();
+                while (errors.Count > MaxErrorLines) errors.Dequeue();
             }
         };
         process.BeginErrorReadLine();
@@ -60,7 +64,18 @@ internal sealed class ProcessAcpTransport : IAcpTransport
 
     public string ErrorTail
     {
-        get { lock (errors) return string.Join(" ", errors); }
+        get { lock (errors) return string.Join("\n", errors); }
+    }
+
+    public async Task<int?> ExitCodeAsync(TimeSpan wait)
+    {
+        try
+        {
+            // Waiting for the exit also waits for the error output to end, so the tail is complete.
+            if (wait > TimeSpan.Zero) await process.WaitForExitAsync().WaitAsync(wait);
+            return process.HasExited ? process.ExitCode : null;
+        }
+        catch (Exception error) when (error is TimeoutException or InvalidOperationException) { return null; }
     }
 
     public async ValueTask DisposeAsync()

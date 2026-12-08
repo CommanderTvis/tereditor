@@ -10,7 +10,7 @@ namespace Tereditor.Checks;
 
 // Earlier conversations of ACP agents: an agent that lists and opens sessions, one that opens but cannot list, one that opens none, one that only
 // resumes without a replay, and a restart that opens the stored session again. The host runs over a stand-in context and in-process fixture agents.
-internal static class AcpResumeChecks
+internal static partial class AcpResumeChecks
 {
     private static void Require(bool condition, string message)
     {
@@ -27,11 +27,13 @@ internal static class AcpResumeChecks
         }
     }
 
-    private sealed class Transport(AcpFakeAgent agent) : IAcpTransport
+    /// <summary>An agent's streams with what its process would leave: error output and, once it has ended, an exit code.</summary>
+    private sealed class Transport(AcpFakeAgent agent, string stderr = "", int? exitCode = null) : IAcpTransport
     {
         public Stream FromAgent => agent.ClientInput;
         public Stream ToAgent => agent.ClientOutput;
-        public string ErrorTail => "";
+        public string ErrorTail => stderr;
+        public Task<int?> ExitCodeAsync(TimeSpan wait) => Task.FromResult(exitCode);
         public ValueTask DisposeAsync() => agent.DisposeAsync();
     }
 
@@ -56,6 +58,9 @@ internal static class AcpResumeChecks
         /// <summary>Every line the host logged.</summary>
         public readonly List<string> Logged = [];
         private IPluginLogger? log;
+        public string Token = "token";
+        /// <summary>The log as one text, for a check that searches all of it.</summary>
+        public string LogText { get { lock (Logged) return string.Join("\n", Logged); } }
 
         protected override object? Invoke(MethodInfo? method, object?[]? args)
         {
@@ -68,7 +73,7 @@ internal static class AcpResumeChecks
                 case "WriteState": State[(string)args![0]!] = args[1]; return null;
                 case "WorkspaceAsync": return ValueTask.FromResult<HostWorkspace?>(new("ws", "project", "ws", "main", "/work", true));
                 case "PublicBaseUrl": return "http://localhost:0/plugin/acp";
-                case "TerminalToken": return "token";
+                case "TerminalToken": return Token;
                 case "PromptTexts" or "ToolGuidanceSections": return Array.Empty<string>();
             }
             var type = method.ReturnType;
@@ -94,7 +99,7 @@ internal static class AcpResumeChecks
         public AcpChatHost Host { get; private set; } = null!;
         public IPluginHostContext Plugin => (IPluginHostContext)(object)Context;
 
-        public Fixture(Func<AcpFakeAgent> make, string root, Dictionary<string, object?>? state = null)
+        public Fixture(Func<AcpFakeAgent> make, string root, Dictionary<string, object?>? state = null, string stderr = "", int? exitCode = null)
         {
             if (state is not null) Context.State = state;
             else Context.State["agents"] = new List<AcpAgentEntry> { new("fake", "Fake", "fake") };
@@ -102,7 +107,7 @@ internal static class AcpResumeChecks
             {
                 var agent = make();
                 lock (Agents) Agents.Add(agent);
-                return Task.FromResult<IAcpTransport>(new Transport(agent));
+                return Task.FromResult<IAcpTransport>(new Transport(agent, stderr, exitCode));
             })
             { DataDirectory = root };
             Host.Register();
@@ -158,6 +163,14 @@ internal static class AcpResumeChecks
         await Case("neither", Neither);
         await Case("resume only", ResumeOnly);
         await Case("restart restore", RestartRestore);
+        await Case("failure details", FailureDetails);
+        await Case("MCP server secrets hidden", McpSecretsHidden);
+        await Case("failed load keeps history", FailedLoadKeepsHistory);
+        await Case("failed load after a restart", FailedLoadAfterRestart);
+        await Case("exit during load", ExitDuringLoad);
+        await Case("failed turn", FailedTurn);
+        Formatting();
+        Console.WriteLine("PASS ACP resume: failure formatting");
         Launcher();
         Console.WriteLine("PASS ACP resume: launcher");
     }

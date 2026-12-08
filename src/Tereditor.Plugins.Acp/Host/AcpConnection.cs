@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace Tereditor.Plugins.Acp.Host;
 
 /// <summary>A JSON-RPC error answer from the peer, or one this side sends back.</summary>
-public sealed class AcpException(int code, string message) : Exception(message)
+public sealed class AcpException(int code, string message, JsonNode? data = null) : Exception(message)
 {
     public const int MethodNotFound = -32601;
     public const int InvalidParams = -32602;
@@ -12,6 +12,9 @@ public sealed class AcpException(int code, string message) : Exception(message)
     public const int AuthRequired = -32000;
 
     public int Code { get; } = code;
+
+    /// <summary>The error's <c>data</c>, where agents put the real reason (a Python agent's exception text, a validation detail); null when it sent none.</summary>
+    public JsonNode? ErrorData { get; } = data;
 
     /// <summary>The agent refused because the user is not signed in: the code the ACP schema names, or the words some agents use with their own code.</summary>
     public bool NeedsSignIn => Code == AuthRequired || Message.Contains("authentication", StringComparison.OrdinalIgnoreCase) && Message.Contains("required", StringComparison.OrdinalIgnoreCase);
@@ -92,13 +95,25 @@ internal sealed class AcpConnection : IAsyncDisposable
                 try { message = JsonNode.Parse(line) as JsonObject; }
                 catch (System.Text.Json.JsonException) { continue; }
                 if (message is null) continue;
-                Dispatch(message);
+                // A message with fields of the wrong JSON type is dropped; it must not end the connection.
+                try { Dispatch(message); }
+                catch (Exception error) when (error is InvalidOperationException or FormatException) { }
             }
         }
         catch (Exception error) when (error is IOException or ObjectDisposedException or OperationCanceledException or InvalidOperationException) { }
         List<TaskCompletionSource<JsonNode?>> waiting;
         lock (pending) waiting = [.. pending.Values];
         foreach (var request in waiting) request.TrySetException(new AcpClosedException());
+    }
+
+    // An odd code or message (a string code, a number message) must not end the read loop: it is read as far as it goes.
+    private static AcpException Failure(JsonObject error)
+    {
+        var code = error["code"] is JsonValue c && c.TryGetValue<int>(out var number) ? number
+            : error["code"] is JsonValue d && d.TryGetValue<double>(out var real) && real == Math.Floor(real) && Math.Abs(real) < int.MaxValue ? (int)real : AcpException.Internal;
+        var text = error["message"] is JsonValue m && m.TryGetValue<string>(out var said) && said.Length > 0 ? said
+            : error["message"] is { } other ? other.ToJsonString() : "The agent refused the request.";
+        return new AcpException(code, text, error["data"]?.DeepClone());
     }
 
     private void Dispatch(JsonObject message)
@@ -111,8 +126,8 @@ internal sealed class AcpConnection : IAsyncDisposable
             TaskCompletionSource<JsonNode?>? waiting;
             lock (pending) pending.TryGetValue(key, out waiting);
             if (waiting is null) return;
-            if (message["error"] is JsonObject error)
-                waiting.TrySetException(new AcpException(error["code"]?.GetValue<int>() ?? AcpException.Internal, error["message"]?.GetValue<string>() ?? "The agent refused the request."));
+            if (message["error"] is JsonObject error) waiting.TrySetException(Failure(error));
+            else if (message["error"] is { } odd) waiting.TrySetException(new AcpException(AcpException.Internal, "The agent refused the request.", odd.DeepClone()));
             else waiting.TrySetResult(message["result"]);
             return;
         }
@@ -127,7 +142,11 @@ internal sealed class AcpConnection : IAsyncDisposable
         {
             var reply = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = requestId };
             try { reply["result"] = await onRequest(method, parameters, lifetime.Token) ?? new JsonObject(); }
-            catch (AcpException error) { reply["error"] = new JsonObject { ["code"] = error.Code, ["message"] = error.Message }; }
+            catch (AcpException error)
+            {
+                reply["error"] = new JsonObject { ["code"] = error.Code, ["message"] = error.Message };
+                if (error.ErrorData is { } data) reply["error"]!["data"] = data.DeepClone();
+            }
             catch (OperationCanceledException) { reply["error"] = new JsonObject { ["code"] = AcpException.Internal, ["message"] = "Canceled." }; }
             catch (Exception error) when (error is not OutOfMemoryException) { reply["error"] = new JsonObject { ["code"] = AcpException.Internal, ["message"] = error.Message }; }
             try { await WriteAsync(reply, CancellationToken.None); } catch (Exception error) when (error is IOException or ObjectDisposedException) { }

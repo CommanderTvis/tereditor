@@ -502,7 +502,9 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, cancellationToken => connect is null ? LaunchAsync(entry, cwd, cancellationToken) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
             new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry.Id), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports)))
-        { AgentId = entry.Id };
+        { AgentId = entry.Id, Secrets = [.. entry.Env.Values] };
+        // A restart keeps what the chat showed; a replay that works replaces it, one that fails leaves it.
+        if (existing is not null) session.Seed(existing.History());
         sessions[(p.WorkspaceId, p.ChatId)] = session;
         if (existing is not null) await existing.DisposeAsync();
         var header = session.Begin();

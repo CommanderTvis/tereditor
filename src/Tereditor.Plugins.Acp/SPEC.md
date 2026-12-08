@@ -86,8 +86,25 @@ Child plugins add one agent's own files, settings and account to its pane: [Chil
   config, `.claude`, `.codex`, `.vscode`, `.cursor`, `.idea`, `.tereditor`, `.mcp.json`, shell start-up files, `.envrc`) first asks on the chat's permission card
   with the change as a diff; a denial answers the agent with an error. Relative paths stay accepted.
 - Process: `ProcessAcpTransport` starts the agent in the workspace directory (or the entry's directory) with the entry's environment added; closing
-  stdin and then killing the process tree ends it. An exit shows the chat as Exited with the last stderr lines and a retryable failure notice;
-  opening the chat again starts a new agent and resumes the stored session through `session/load` when the agent can.
+  stdin and then killing the process tree ends it. It keeps the last 20 stderr lines and gives the exit code once the process ended. An exit shows
+  the chat as Exited with a retryable failure notice; opening the chat again starts a new agent and resumes the stored session through
+  `session/load` when the agent can.
+- Failures (`AcpFailure`, every agent): a failed step (`starting`, `initialize`, `session/new`, `session/load`, `session/resume`,
+  `session/prompt`, or the agent exiting while it runs) gives a short line ("The agent couldn't open the earlier conversation: Internal error:
+  <reason>") and details: the step, the agent and version, the JSON-RPC message and code, the error's `data` (pretty-printed, cut at 4,000
+  characters), the exit code and the last stderr lines. The reason is the message plus the first readable line of `data` (a string, or a string
+  under `details`, `detail`, `message`, `reason`, `error` or `description`, one level deep; a Python traceback gives its last line); an exit gives
+  the exit code and the last stderr line. The line is `ChatHeader.Error` (one line, 300 characters at most) and the details `ErrorDetail`; a failed
+  turn's notice carries them as `Text` and `Detail`. Both pass through `ChatSecrets` with the entry's environment values, tereditor's MCP
+  address and token, and the env and header values of the user's MCP servers for that agent (each header value also by its last word, the
+  key after "Bearer" or "Token") as known secrets, and web address queries are hidden. The plugin log gets the same text at Warn. A sign-in refusal shows
+  the sign-in card instead and no details, since the agent's words there can hold a sign-in address. `AcpConnection` reads `error.data`, reads an
+  odd `code` or `message` as far as it goes, and drops a message with fields of the wrong type instead of ending the connection.
+- History on a failed open: `session/load` clears the chat before the replay; when it fails, the conversation is put back as it was (what the
+  replay streamed is dropped) and a failure notice says the earlier conversation did not open, whether the messages shown are from before
+  or none are shown, that Restart tries again and that a new chat starts fresh. A chat started again (Restart, or opening a chat whose agent
+  exited) starts from what the chat showed, so a failed replay there keeps it too. The record keeps the session id, so Restart sends
+  `session/load` again; there is no automatic fall back to a new session.
 - Lifetime: the shared session lifecycle (`src/Tereditor.Plugins.Chat/SPEC.md`, "Session lifecycle"). Closing a chat cancels its connect and
   disposes a connection that arrives anyway; opening a chat that is connecting to the same agent changes nothing.
 

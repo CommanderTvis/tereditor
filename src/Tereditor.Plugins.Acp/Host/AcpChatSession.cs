@@ -95,6 +95,20 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     /// <summary>The registry id of the agent the chat was opened with.</summary>
     public string? AgentId { get; init; }
 
+    /// <summary>Values handed to the agent that failure details must never show (its environment's values); tereditor's MCP address and the user's MCP server env and header values are added per start.</summary>
+    public IReadOnlyList<string> Secrets { get; init; } = [];
+
+    // What one start has reached: the step a failure names, and the conversation a replay cleared, to put back when the replay fails.
+    private sealed class StartState
+    {
+        public string Step = AcpStep.Starting;
+        public (IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full)? Saved;
+    }
+
+    private string[] handed = [];
+    // The transport of the connected agent, for the exit code and error output a failed turn reports.
+    private IAcpTransport? transportOf;
+
     /// <summary>Whether the chat has a connected agent.</summary>
     public bool Active
     {
@@ -153,6 +167,23 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         return snapshot;
     }
 
+    /// <summary>The conversation this chat shows, for a chat that replaces it (a restart) to keep.</summary>
+    internal (IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) History()
+    {
+        lock (gate) return folder.Save();
+    }
+
+    /// <summary>Starts from the conversation an earlier chat of the same tab showed, so a restart whose replay fails still shows it.</summary>
+    internal void Seed((IReadOnlyList<ChatItem> Items, IReadOnlyDictionary<string, string> Full) history)
+    {
+        if (history.Items.Count == 0) return;
+        lock (gate)
+        {
+            folder.Restore(history);
+            folder.SettleOpenTools();
+        }
+    }
+
     /// <summary>Marks the chat as starting at once. An earlier start is over and its agent is released.</summary>
     public ChatHeader Begin()
     {
@@ -193,18 +224,22 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
 
     private async Task ConnectAsync(ChatRun mine, string? resume)
     {
+        var state = new StartState();
+        IAcpTransport? transport = null;
         try
         {
-            var transport = await connect(mine.Token);
+            transport = await connect(mine.Token);
             if (!await life.Hold(mine, () => transport.DisposeAsync())) return;
             var connected = new AcpClient(transport.FromAgent, transport.ToAgent, this);
             if (!await life.Hold(mine, () => connected.DisposeAsync())) return;
             lock (gate)
             {
                 if (Stale(mine)) return;
-                client = connected;
+                (client, transportOf) = (connected, transport);
             }
-            _ = life.Run(cancellationToken => WatchAsync(mine, connected, transport, cancellationToken));
+            var owner = transport;
+            _ = life.Run(cancellationToken => WatchAsync(mine, connected, owner, cancellationToken));
+            state.Step = AcpStep.Initialize;
             var info = await connected.InitializeAsync("tereditor", "0.1", mine.Token);
             lock (gate)
             {
@@ -212,12 +247,12 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 agent = info;
             }
             answered?.Invoke(new AcpAnswer(info.AuthMethods, await AccountsAsync(connected, info, mine.Token)));
-            var setup = link?.Setup() ?? new AcpSessionSetup(null, null);
+            var setup = Handed(link?.Setup() ?? new AcpSessionSetup(null, null));
             link?.Seen(setup.Support(info));
             link?.Resumable?.Invoke(info.ResumeSupport);
             link?.Transports?.Invoke(info.McpTransports);
             if (setup.Skipped(info) is { Count: > 0 } skipped) log("the agent takes no HTTP or SSE MCP servers, so it does not get: " + string.Join(", ", skipped));
-            if (await OpenSessionAsync(connected, info, setup, resume, mine) is not { } session) return;
+            if (await OpenSessionAsync(connected, info, setup, resume, mine, state) is not { } session) return;
             lock (gate)
             {
                 if (Stale(mine)) return;
@@ -241,29 +276,71 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             if (mine.Over) return;
             var needsSignIn = error is AcpException { NeedsSignIn: true };
             var found = needsSignIn ? await FindSignInAsync() : null;
+            // A sign-in refusal shows the sign-in card, not raw details: the agent's words there may carry a sign-in address.
+            var failure = needsSignIn || error is AcpRuntimeOffException ? null : await DescribeAsync(state.Step, error, transport);
             lock (gate)
             {
                 if (Stale(mine)) return;
+                Restored(state, failure);
                 if (needsSignIn)
                 {
                     waitingSignIn = true;
                     if (!quietRefusal) AddSignInNotice(found);
                 }
-                folder.SetStatus(ChatStatus.Failed, error is System.ComponentModel.Win32Exception ? "The agent program was not found." : error.Message);
+                if (failure is null) folder.SetStatus(ChatStatus.Failed, error.Message);
+                else folder.SetStatus(ChatStatus.Failed, failure.Line, failure.Detail);
                 if (error is AcpRuntimeOffException off) folder.Update(header => header with { RuntimeOffer = new(off.Kind, off.Runtime) });
                 FlushNow();
             }
         }
     }
 
+    // Remembers what tereditor hands this start's agent, so failure details hide it: the MCP address and the token in it.
+    // A header value such as "Token abc…" is hidden whole and by its last word, which an agent may echo alone.
+    private static IEnumerable<string> Parts(string value) =>
+        value.LastIndexOf(' ') is var space and > 0 ? [value, value[(space + 1)..]] : [value];
+
+    private AcpSessionSetup Handed(AcpSessionSetup setup)
+    {
+        // The user's MCP servers carry their own keys in env and headers; an agent that fails may echo them back.
+        IEnumerable<string> own = setup.McpUrl is { Length: > 0 } url ? [url, url.TrimEnd('/').Split('/')[^1]] : [];
+        handed = [.. own, .. setup.UserServers.SelectMany(server => server.Env.Values.Concat(server.Headers.Values)).SelectMany(Parts)];
+        return setup;
+    }
+
+    /// <summary>What is known about a failed step, logged once. The exit code is waited for briefly when the agent went away.</summary>
+    private async Task<AcpFailure> DescribeAsync(string step, Exception error, IAcpTransport? transport)
+    {
+        var gone = error is IOException or System.ComponentModel.Win32Exception;
+        int? exitCode = transport is null ? null : await transport.ExitCodeAsync(gone ? TimeSpan.FromSeconds(1.5) : TimeSpan.Zero);
+        var name = agent is { } info ? string.Join(' ', new[] { info.Name ?? AgentId, info.Version }.Where(part => part is { Length: > 0 })) : AgentId;
+        var failure = AcpFailure.Describe(step, error, name, exitCode, transport?.ErrorTail ?? "", [.. Secrets, .. handed]);
+        log(failure.Line + "\n" + failure.Detail);
+        return failure;
+    }
+
+    // Callers hold the gate. A replay that failed puts the conversation back as it was, and the chat says the earlier conversation did not open.
+    private void Restored(StartState state, AcpFailure? failure)
+    {
+        if (state.Saved is { } saved) folder.Restore(saved);
+        state.Saved = null;
+        if (failure is null || state.Step is not (AcpStep.Load or AcpStep.Resume)) return;
+        var text = (folder.Items.Count > 0
+            ? "The agent couldn't open the earlier conversation. The messages above are what this chat showed before; the agent did not load them."
+            : "The agent couldn't open the earlier conversation, so its messages are not shown.")
+            + " Restart tries to open it again. To start fresh, open a new chat.";
+        folder.Notice(ChatNoticeLevel.Error, text, ChatNoticeKinds.Failure, detail: failure.Detail);
+    }
+
     /// <summary>
     /// Opens the chat's session on a connected agent: the stored one when there is an id and the agent can open it (<c>session/load</c>, which replays
     /// the conversation, else <c>session/resume</c>, which does not and says so in the chat), otherwise a new one. Null when this start is over.
     /// </summary>
-    private async Task<JsonObject?> OpenSessionAsync(AcpClient connected, AcpAgentInfo info, AcpSessionSetup setup, string? resume, ChatRun mine)
+    private async Task<JsonObject?> OpenSessionAsync(AcpClient connected, AcpAgentInfo info, AcpSessionSetup setup, string? resume, ChatRun mine, StartState state)
     {
         if (resume is not { Length: > 0 } || !info.LoadSession && !info.CanResume)
         {
+            state.Step = AcpStep.New;
             var created = await connected.NewSessionAsync(cwd, mine.Token, setup.McpServers(info), setup.SystemPrompt(info));
             lock (gate)
             {
@@ -273,11 +350,13 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             return created;
         }
         var replay = info.LoadSession;
+        state.Step = replay ? AcpStep.Load : AcpStep.Resume;
         lock (gate)
         {
             if (Stale(mine)) return null;
             if (replay)
             {
+                state.Saved = folder.Save();
                 folder.Clear();
                 waitingShown = false;
                 FlushNow();
@@ -289,6 +368,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         lock (gate)
         {
             if (Stale(mine)) return null;
+            state.Saved = null;
             sessionId = target = resume;
             if (!replay && folder.Items.Count == 0) folder.Notice(ChatNoticeLevel.Info, "This agent continues the conversation but does not show the earlier messages.");
         }
@@ -366,12 +446,14 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         if (mine.Over) return;
         SettlePermissions(null);
         (Methods as IDisposable)?.Dispose();
+        // An agent that goes away during its start fails that start, which says so with the step it reached.
+        lock (gate) if (Stale(mine) || folder.Header.Status is ChatStatus.Failed or ChatStatus.Starting) return;
+        var failure = await DescribeAsync(AcpStep.Running, new AcpClosedException(), owner);
         lock (gate)
         {
-            if (Stale(mine) || folder.Header.Status is ChatStatus.Failed) return;
-            var detail = owner.ErrorTail;
-            folder.SetStatus(ChatStatus.Exited, detail.Length > 0 ? detail : "The agent exited.");
-            folder.Notice(ChatNoticeLevel.Error, "The agent exited" + (detail.Length > 0 ? ": " + detail : "."), ChatNoticeKinds.Failure, true);
+            if (Stale(mine) || folder.Header.Status is ChatStatus.Failed or ChatStatus.Starting) return;
+            folder.SetStatus(ChatStatus.Exited, failure.Line, failure.Detail);
+            folder.Notice(ChatNoticeLevel.Error, failure.Line, ChatNoticeKinds.Failure, true, detail: failure.Detail);
             FlushNow();
         }
     }
@@ -677,14 +759,20 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     {
         string? stop = null;
         string? failure = null;
+        Exception? failed = null;
         var refused = false;
         // A prompt that waited for a sign-in is sent a second time: each request gets its own copy of the content.
         try { stop = await active.PromptAsync(id, turn.Content.DeepClone().AsArray(), cancellationToken); }
         catch (AcpClosedException) { return false; }
         catch (AcpException error) when (error.NeedsSignIn) { refused = true; }
-        catch (AcpException error) { failure = error.Message; }
-        catch (Exception error) when (error is IOException or OperationCanceledException) { failure = error.Message; }
+        catch (AcpException error) { (failure, failed) = (error.Message, error); }
+        catch (Exception error) when (error is IOException or OperationCanceledException) { (failure, failed) = (error.Message, error); }
         var found = refused ? await FindSignInAsync() : null;
+        bool echo;
+        lock (gate) echo = cancelRequested && failure is not null && AcpFolder.IsCancelEcho(failure);
+        IAcpTransport? owner;
+        lock (gate) owner = transportOf;
+        var described = failed is not null && !echo ? await DescribeAsync(AcpStep.Prompt, failed, owner) : null;
         lock (gate)
         {
             var cancelled = cancelRequested;
@@ -708,7 +796,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             if (resumedBy is not null && resuming == resumedBy) resuming = null;
             if (failure is null) waitingSignIn = false;
             if (failure is not null || stop is "cancelled" or "refusal") folder.SettleOpenTools();
-            if (failure is not null) folder.Notice(ChatNoticeLevel.Error, "The turn failed: " + failure, ChatNoticeKinds.Failure, true);
+            if (failure is not null) folder.Notice(ChatNoticeLevel.Error, described?.Line ?? "The turn failed: " + failure, ChatNoticeKinds.Failure, true, detail: described?.Detail);
             else if (stop == "refusal") folder.Notice(ChatNoticeLevel.Error, "The agent refused to continue.", ChatNoticeKinds.Failure, false);
             else if (stop == "cancelled") folder.Notice(ChatNoticeLevel.Info, "Interrupted", ChatNoticeKinds.Interrupt);
             else if (stop == "max_tokens") folder.Notice(ChatNoticeLevel.Warning, "The turn stopped at the token limit.");
@@ -829,6 +917,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             mine = run;
         }
         if (mine is null) return false;
+        var state = new StartState();
         foreach (var delay in SettleDelays.Prepend(TimeSpan.Zero))
         {
             if (delay > TimeSpan.Zero) await Task.Delay(delay, cancellationToken);
@@ -836,10 +925,10 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             try
             {
                 var info = agent!;
-                var setup = link?.Setup() ?? new AcpSessionSetup(null, null);
+                var setup = Handed(link?.Setup() ?? new AcpSessionSetup(null, null));
                 string? stored;
                 lock (gate) stored = target;
-                if (await OpenSessionAsync(active, info, setup, stored, mine) is not { } session) return false;
+                if (await OpenSessionAsync(active, info, setup, stored, mine, state) is not { } session) return false;
                 lock (gate)
                 {
                     if (Stale(mine)) return false;
@@ -857,13 +946,20 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 await ApplyDefaultModeAsync();
                 return true;
             }
-            catch (AcpException error) when (error.NeedsSignIn) { }
+            catch (AcpException error) when (error.NeedsSignIn)
+            {
+                lock (gate) if (!Stale(mine)) Restored(state, null);
+            }
             catch (Exception error) when (error is AcpException or IOException or InvalidOperationException)
             {
+                IAcpTransport? owner;
+                lock (gate) owner = transportOf;
+                var failure = await DescribeAsync(state.Step, error, owner);
                 lock (gate)
                 {
                     if (Stale(mine)) return false;
-                    folder.SetStatus(ChatStatus.Failed, error.Message);
+                    Restored(state, failure);
+                    folder.SetStatus(ChatStatus.Failed, failure.Line, failure.Detail);
                     FlushNow();
                 }
                 return false;

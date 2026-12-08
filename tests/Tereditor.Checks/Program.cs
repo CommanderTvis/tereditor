@@ -1870,6 +1870,8 @@ internal static class Program
             // The chat view after a sign-in runs on the headless dispatcher the ACP UI cases set up, never inside the async run above.
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             AcpSignInChecks.RunUi(Path.Combine(root, "acp"));
+            ClaudeChatUiChecks.FailureDetails();
+            Console.WriteLine("PASS ACP failure details: the banner's Details shows the whole text");
             AcpChecks.DetailPages();
             AcpCapabilitiesChecks.RunUi(root);
             Console.WriteLine("PASS ACP checks");
@@ -2035,6 +2037,8 @@ internal static class Program
             AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult();
             AcpChecks.DetailPages();
         });
+        // Off the dispatcher's context, as in the --acp mode, so every await finishes.
+        Gate.Case("acp-resume", () => Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult());
         Gate.Case("pi", () =>
         {
             PiChecks.Run(Path.Combine(root, "pi")).GetAwaiter().GetResult();

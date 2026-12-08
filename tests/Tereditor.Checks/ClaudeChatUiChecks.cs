@@ -355,6 +355,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(SelectionGeometry), SelectionGeometry);
         T(nameof(MarkdownBounded), MarkdownBounded);
         T(nameof(RuntimeOffer), RuntimeOffer);
+        T(nameof(FailureDetails), FailureDetails);
         T(nameof(Behaviour), Behaviour);
         T(nameof(CompanionSplit), CompanionSplit);
         T(nameof(PromptInsert), PromptInsert);
@@ -4411,6 +4412,42 @@ internal static partial class ClaudeChatUiChecks
             }
         }
         finally { host.Close(); }
+    }
+
+    // A failed chat with details offers Details beside Restart: a popup with the whole text, selectable in the code font, and Copy. Without details, no button.
+    internal static void FailureDetails()
+    {
+        const string detail = "Step: session/load\nError: Internal error\nCode: -32603 (internal error)\nData:\n{\n  \"details\": \"ValueError: not found\"\n}";
+        var failed = new ChatHeader(ChatStatus.Failed) { Error = "The agent couldn't open the earlier conversation: Internal error: ValueError: not found", ErrorDetail = detail };
+        var chat = new FakeChat { Header = failed };
+        chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, failed));
+        var notices = new List<string>();
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent) { Notify = (_, title, text) => notices.Add(title) }, Workspace, Chat);
+        var window = new Window { Width = 520, Height = 500, Content = view, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Button? Details() => view.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "ChatErrorDetails");
+            Frame(window); Frame(window);
+            E2eWorkspace.Until(() => Details() is { IsEffectivelyVisible: true }, "A failure with details shows Details.");
+            var banner = view.GetVisualDescendants().OfType<Control>().First(control => control.Name == "ChatBanner");
+            var line = banner.GetVisualDescendants().OfType<TextBlock>().First(text => text.Text?.Contains("Internal error", StringComparison.Ordinal) == true);
+            Require(line.Bounds.Width > 100 && line.Text!.EndsWith("ValueError: not found", StringComparison.Ordinal), "The banner keeps room for the line in a narrow pane: " + line.Bounds.Width);
+            Details()!.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Frame(window); Frame(window);
+            SelectableTextBlock? popup = null;
+            E2eWorkspace.Until(() => (popup = ChatPopup.Shown.Select(flyout => flyout.Content).OfType<Control>()
+                .SelectMany(content => content.GetLogicalDescendants().OfType<SelectableTextBlock>()).FirstOrDefault(text => text.Name == "ChatErrorDetailsText")) is not null, "Details opens the popup.");
+            Require(popup!.Text == detail && popup.FontFamily == Ui.CodeFont, "The popup shows the details whole in the code font.");
+            ChatPopup.CloseAll();
+            chat.Push(new ChatHeaderPush(Workspace, Chat, failed with { ErrorDetail = null }));
+            Frame(window); Frame(window);
+            Require(!Details()!.IsEffectivelyVisible, "A failure without details shows no Details button.");
+            chat.Push(new ChatHeaderPush(Workspace, Chat, new ChatHeader(ChatStatus.Idle)));
+            Frame(window); Frame(window);
+            Require(!Details()!.IsEffectivelyVisible, "A chat that runs shows no Details button.");
+        }
+        finally { window.Close(); }
     }
 
     // A failed start that needs a runtime while Runtimes is off offers Turn it on: the click downloads with Cancel, then the agent starts again; a failure keeps the button.

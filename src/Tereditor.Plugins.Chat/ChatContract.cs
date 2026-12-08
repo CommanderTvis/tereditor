@@ -416,6 +416,8 @@ public sealed record ChatHeader(ChatStatus Status)
     public string? PermissionMode { get; init; }
     public string? Version { get; init; }
     public string? Error { get; init; }
+    /// <summary>For a failed or exited chat: what is known behind <see cref="Error"/> (the step, codes, the agent's own reason and error output), credentials hidden; null when nothing more is known.</summary>
+    public string? ErrorDetail { get; init; }
     /// <summary>For a failed start that needs a runtime while Runtimes is off: what to offer to turn on; null otherwise.</summary>
     public ChatRuntimeOffer? RuntimeOffer { get; init; }
     /// <summary>A change that is under way and not yet in effect, such as <c>effort high</c> while the child restarts; null otherwise.</summary>

@@ -1065,6 +1065,8 @@ internal sealed class ChatRowLayout : IDisposable
                 y += 6;
                 Block(notice.Text, Ui.Danger, 12, indent: 10);
                 if (notice.Subtype is { Length: > 0 } subtype) Block(subtype, Ui.Muted, 11, indent: 10, mono: true);
+                // What is known behind the line (codes, the agent's reason, its error output): closed by default, selectable when open.
+                if (notice.Detail is { Length: > 0 } failureDetail) Disclosure("Details", null, open, () => Block(failureDetail, Ui.TextBrush, 11, indent: 14, mono: true));
                 if (notice.Retryable == true)
                 {
                     var label = Make("Try again", Ui.TextBrush, 12, 120, maxLines: 1, bold: true);
