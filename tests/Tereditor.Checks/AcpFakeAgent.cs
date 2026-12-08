@@ -13,6 +13,7 @@ namespace Tereditor.Checks;
 //   "run"     creates a terminal (echo hi), waits for exit and reports its output.
 //   "ask2"    asks permission for a file edit with locations, raw input, a new-file diff and four options (once, always, no, never).
 //   "wait"    streams a chunk and then waits for session/cancel; stops with "cancelled".
+//   "wait-say"/"wait-error"/"wait-real"  as "wait", but the agent echoes the cancel as a message ("The request was cancelled by the client."), as a JSON-RPC error, or says a real sentence.
 /// <summary>What <c>session/new</c> offers: the modes, only config options (with grouped models, a thought level and a switch), only models, nothing, or exactly what GitHub Copilot CLI 1.0.112 sent (URL-valued modes, a permissions select, no models).</summary>
 internal enum AcpOffer { Modes, ConfigOptions, Models, Nothing, Copilot }
 
@@ -441,6 +442,16 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
                     lock (cancels) cancels[id] = cancelled;
                     await Say("working");
                     await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+                    return Stop("cancelled");
+                }
+            case "wait-say" or "wait-error" or "wait-real":
+                {
+                    var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    lock (cancels) cancels[id] = cancelled;
+                    await Say("holding");
+                    await cancelled.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
+                    if (text == "wait-error") throw new AcpException(AcpException.Internal, "The request was cancelled by the client.");
+                    await Say(text == "wait-say" ? "\n\nThe request was cancelled by the client." : "\n\nStopped before I edited a.txt.");
                     return Stop("cancelled");
                 }
             default:

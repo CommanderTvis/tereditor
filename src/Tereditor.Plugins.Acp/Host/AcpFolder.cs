@@ -9,7 +9,7 @@ namespace Tereditor.Plugins.Acp.Host;
 /// Folds ACP <c>session/update</c> payloads into the chat's ordered, id-keyed item list. Pure state, no process and no publishing, so the
 /// checks drive it with recorded updates. Not thread-safe; the session serializes calls.
 /// </summary>
-internal sealed class AcpFolder
+internal sealed partial class AcpFolder
 {
     private readonly List<ChatItem> items = [];
     private readonly Dictionary<string, int> index = [];
@@ -88,6 +88,20 @@ internal sealed class AcpFolder
     {
         if (Get<ChatUserItem>(id) is not { } item) throw new InvalidOperationException("That message is no longer in the chat.");
         Put(item with { Text = text, Attachments = attachments is { Count: > 0 } ? attachments : null, Queued = queued });
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"(^|\s)(the )?(request|prompt|turn|operation)( was)? cancell?ed( by (the )?(client|user))?\.?\s*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant)]
+    private static partial System.Text.RegularExpressions.Regex CancelEcho();
+
+    /// <summary>Whether a text is only the agent saying that the client's cancel happened ("The request was cancelled by the client."), not an answer or a real error.</summary>
+    public static bool IsCancelEcho(string text) => CancelEcho().Match(text) is { Success: true } match && match.Value.Trim().Length == text.Trim().Length;
+
+    /// <summary>Cuts the echo of the user's stop off the end of the agent's last message (the whole message when that is all it says); the "Interrupted" notice says it.</summary>
+    public void DropCancelEcho()
+    {
+        if (items.Count == 0 || items[^1] is not ChatAssistantItem { ParentId: null, A2ui: null } last || CancelEcho().Match(last.Text) is not { Success: true } match) return;
+        var kept = last.Text[..match.Index].TrimEnd();
+        if (kept.Length == 0) Remove(last.Id); else Put(last with { Text = kept });
     }
 
     public void Remove(string id)

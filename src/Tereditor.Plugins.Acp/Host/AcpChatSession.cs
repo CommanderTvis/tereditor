@@ -39,6 +39,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     // once the chat shows Ready is then never refused for a sign-in that is over. Each sign-in owns its mark, so one that ended early never
     // ends a later one.
     private bool waitingSignIn, quietRefusal;
+    // Set when the user stopped the running turn; the end of that turn consumes it, so the agent's own words about the cancel are not shown twice.
+    private bool cancelRequested;
     private object? resuming;
     // What the host asked to hear when a start has ended (it records the session and the agent's last failure); a start after a sign-in reports too.
     private Action? onStarted;
@@ -674,6 +676,11 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         var found = refused ? await FindSignInAsync() : null;
         lock (gate)
         {
+            var cancelled = cancelRequested;
+            cancelRequested = false;
+            // An agent that answers the user's own stop with an error or a line of text saying "cancelled" is echoing it: "Interrupted" says it once.
+            if (cancelled && failure is not null && AcpFolder.IsCancelEcho(failure)) (failure, stop) = (null, "cancelled");
+            if (cancelled && stop == "cancelled") folder.DropCancelEcho();
             // The turn of an agent the chat no longer listens to ends nothing here.
             if (active != client) return refused;
             folder.CloseStreaming();
@@ -910,7 +917,11 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     {
         AcpClient? active;
         string? id;
-        lock (gate) (active, id) = (client, sessionId);
+        lock (gate)
+        {
+            (active, id) = (client, sessionId);
+            if (folder.Header.Status is ChatStatus.Running or ChatStatus.AwaitingPermission) cancelRequested = true;
+        }
         if (active is null || id is null) return;
         SettlePermissions(null);
         try { await active.CancelAsync(id); } catch (Exception error) when (error is IOException or ObjectDisposedException) { }

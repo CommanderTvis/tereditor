@@ -427,6 +427,24 @@ internal static class AcpChecks
         await session.InterruptAsync();
         await Until(() => session.Header.Status == ChatStatus.Idle && Items(session).OfType<ChatNoticeItem>().Any(n => n.Category == ChatNoticeKinds.Interrupt), "Interrupt ends the turn with an interrupt marker.");
 
+        // The agent echoing the user's own stop ("The request was cancelled by the client.", as a message or as an error) adds nothing to "Interrupted"; its real words and real errors stay.
+        foreach (var script in new[] { "wait-say", "wait-error" })
+        {
+            var before = Items(session).Count();
+            await session.SendAsync(script, null);
+            await Until(() => Items(session).Skip(before).OfType<ChatAssistantItem>().Any(item => item.Text == "holding"), "The " + script + " turn starts.");
+            await session.InterruptAsync();
+            await Until(() => session.Header.Status == ChatStatus.Idle && Items(session).Skip(before).OfType<ChatNoticeItem>().Any(n => n.Category == ChatNoticeKinds.Interrupt), script + ": Interrupt ends the turn.");
+            Require(!Items(session).Skip(before).Any(item => item is ChatAssistantItem assistant && assistant.Text.Contains("cancelled by the client", StringComparison.Ordinal) || item is ChatNoticeItem notice && notice.Text.Contains("cancelled by the client", StringComparison.Ordinal)),
+                script + ": the echo of the user's stop is not shown next to \"Interrupted\".");
+        }
+        await session.SendAsync("wait-real", null);
+        await Until(() => Items(session).OfType<ChatAssistantItem>().Any(item => item.Text == "holding" && item.Id != "x") && Items(session).OfType<ChatAssistantItem>().Count(item => item.Text == "holding") >= 1, "The real-words turn starts.");
+        await session.InterruptAsync();
+        await Until(() => Items(session).OfType<ChatAssistantItem>().Any(item => item.Text.Contains("Stopped before I edited a.txt.", StringComparison.Ordinal)), "The agent's real words after a stop stay.");
+        await Until(() => session.Header.Status == ChatStatus.Idle, "The chat is idle again.");
+        Require(AcpFolder.IsCancelEcho("The request was cancelled by the client.") && AcpFolder.IsCancelEcho("Request canceled.") && !AcpFolder.IsCancelEcho("I cancelled the request for a.txt and removed it.") && !AcpFolder.IsCancelEcho("Connection reset"), "Only a bare statement that the request was cancelled counts as the echo.");
+
         // The agent crashes mid-turn: the chat shows it exited, and a new session starts a fresh agent.
         await session.SendAsync("wait", null);
         await Until(() => Items(session).OfType<ChatAssistantItem>().Count(item => item.Text == "working") == 2, "The second long turn starts.");
