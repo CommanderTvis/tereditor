@@ -49,6 +49,8 @@ public sealed record AcpAgentEntry(string Id, string Name, string Command)
     public string TereditorSupport { get; set; } = "";
     /// <summary>What the agent can do for earlier conversations, from its last start: "list" (it lists its sessions and opens one), "own" (it opens one but cannot list) or "none"; blank before its first start, when no resume control is shown. The host fills it.</summary>
     public string Resume { get; set; } = "";
+    /// <summary>The MCP server forms the agent took at its last start: "stdio" always, then "http" and "sse" when it declared them; empty before its first start. The host fills it.</summary>
+    public IReadOnlyList<string> McpTransports { get; set; } = [];
 
     /// <summary>The program that starts: the override when there is one.</summary>
     public string LaunchCommand() => CommandOverride.Length > 0 ? CommandOverride : Command;
@@ -98,6 +100,38 @@ public sealed record AcpToolGroup(string Source, IReadOnlyList<AcpToolInfo> Tool
 /// </summary>
 public sealed record AcpToolList(IReadOnlyList<AcpToolGroup> Groups, string Error = "", string? Support = null);
 
+/// <summary>
+/// An MCP server the user added for ACP agents, passed in <c>mcpServers</c> of every <c>session/new</c> and <c>session/load</c>. It is kept in
+/// the plugin's state under the user's tereditor directory, never in a project; its environment and header values are secrets and are never logged.
+/// </summary>
+/// <param name="Name">The server's name, unique among the user's ACP servers; never <c>tereditor</c>.</param>
+public sealed record AcpMcpServer(string Name)
+{
+    /// <summary>"stdio", "http" or "sse". HTTP and SSE reach only an agent that declared them in <c>mcpCapabilities</c>.</summary>
+    public string Transport { get; init; } = "stdio";
+    public string Command { get; init; } = "";
+    public IReadOnlyList<string> Args { get; init; } = [];
+    public IReadOnlyDictionary<string, string> Env { get; init; } = new Dictionary<string, string>();
+    public string Url { get; init; } = "";
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
+    /// <summary>A disabled server stays configured and is not passed.</summary>
+    public bool Enabled { get; init; } = true;
+    /// <summary>The agent entry id it is for; blank is every ACP agent.</summary>
+    public string AgentId { get; init; } = "";
+
+    /// <summary>Whether a session of <paramref name="agentId"/> gets this server (when enabled and the agent takes its form).</summary>
+    public bool Reaches(string agentId) => AgentId.Length == 0 || AgentId == agentId;
+}
+
+/// <summary>Every MCP server the user added for ACP agents, in the order added.</summary>
+public sealed record AcpMcpServerList(IReadOnlyList<AcpMcpServer> Servers);
+
+/// <summary>Adds a server, or replaces the one named <paramref name="Previous"/> (an edit, which may rename it).</summary>
+public sealed record AcpMcpSaveParams(AcpMcpServer Server, string Previous = "");
+
+/// <summary>Removes the server with this name.</summary>
+public sealed record AcpMcpRemoveParams(string Name);
+
 /// <summary>Asks for the icon of one registry agent whose chat just started; the host fetches it when the disk has none.</summary>
 public sealed record AcpAgentIconParams(string AgentId);
 
@@ -109,7 +143,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 4;
+    public const int WireVersion = 5;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -127,6 +161,11 @@ public static class AcpContract
     public static readonly PluginMethod<AcpAgentIconParams, AcpIconSet> AgentIcon = new("agentIcon");
     /// <summary>The tools tereditor's MCP server lists for a session in a workspace, read from the server itself so the tab never drifts from what a session gets.</summary>
     public static readonly PluginMethod<AcpToolsParams, AcpToolList> Tools = new("tools");
+    /// <summary>The MCP servers the user added for ACP agents, with their values: the Capabilities tab's list and edit form.</summary>
+    public static readonly PluginMethod<AcpNoParams, AcpMcpServerList> McpServers = new("mcpServers");
+    /// <summary>Adds or replaces one server; a new chat or a reopened one gets it, a running one keeps what it started with.</summary>
+    public static readonly PluginMethod<AcpMcpSaveParams, AcpMcpServerList> SaveMcpServer = new("saveMcpServer");
+    public static readonly PluginMethod<AcpMcpRemoveParams, AcpMcpServerList> RemoveMcpServer = new("removeMcpServer");
     /// <summary>Which agent each chat of a workspace talks to.</summary>
     public static readonly PluginMethod<AcpChatAgentsParams, AcpChatAgents> ChatAgents = new("chatAgents");
     /// <summary>Where an agent's sign-in comes from: names and accounts the host detected, never a secret.</summary>
@@ -144,7 +183,7 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply], [ChatContract.Updates, ChatContract.Activity, Buffer],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply], [ChatContract.Updates, ChatContract.Activity, Buffer],
         AcpJson.Default, ChatContract.Json);
 }
 
@@ -166,6 +205,9 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpChatAgents))]
 [JsonSerializable(typeof(AcpToolsParams))]
 [JsonSerializable(typeof(AcpToolList))]
+[JsonSerializable(typeof(AcpMcpServerList))]
+[JsonSerializable(typeof(AcpMcpSaveParams))]
+[JsonSerializable(typeof(AcpMcpRemoveParams))]
 [JsonSerializable(typeof(AcpSignInParams))]
 [JsonSerializable(typeof(AcpSignInInfo))]
 [JsonSerializable(typeof(AcpAuthenticateParams))]

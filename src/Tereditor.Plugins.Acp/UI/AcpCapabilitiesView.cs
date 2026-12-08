@@ -9,9 +9,10 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Acp.UI;
 
 /// <summary>
-/// The Capabilities tab of one ACP agent: what tereditor gives its sessions (the line the settings page shows), then the tools the MCP server
-/// lists, grouped by plugin, or a plain note when the agent cannot take them. The list is read off the UI thread when the tab is built and
-/// dropped when a newer tab replaced this one.
+/// The Capabilities tab of one ACP agent: what tereditor gives its sessions (the line the settings page shows); tereditor's tools as one
+/// line with their count that opens a popup listing them by plugin (<see cref="AcpToolsPopup"/>), or a plain note when the agent cannot take
+/// them; then the MCP servers the user added for this agent or for every ACP agent (<see cref="AcpMcpSection"/>). Both lists are read off
+/// the UI thread when the tab is built and dropped when a newer tab replaced this one.
 /// </summary>
 internal sealed class AcpCapabilitiesView : StackPanel
 {
@@ -19,6 +20,7 @@ internal sealed class AcpCapabilitiesView : StackPanel
 
     private readonly ContentControl list = new() { Name = "AcpToolsList" };
     private readonly TextBlock support;
+    private readonly AcpMcpSection servers;
     private bool retired;
 
     public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId)
@@ -29,6 +31,9 @@ internal sealed class AcpCapabilitiesView : StackPanel
         support.Name = "AcpAgentSupport";
         Children.Add(support);
         Children.Add(list);
+        servers = new AcpMcpSection(context, entry, () => retired);
+        servers.Margin = new Thickness(0, 6, 0, 0);
+        Children.Add(servers);
         // An agent that takes neither server form gets no tools from tereditor: no request, only the plain note.
         if (entry.TereditorSupport is "instructions" or "none")
         {
@@ -48,8 +53,16 @@ internal sealed class AcpCapabilitiesView : StackPanel
     /// <summary>Stops a late answer from changing a tab that was replaced.</summary>
     public void Retire() => retired = true;
 
+    /// <summary>The words of the tools line: how many tools from how many sources.</summary>
+    public static string CountLine(IReadOnlyList<AgentToolGroup> groups)
+    {
+        var tools = groups.Sum(group => group.Tools.Count);
+        var sources = groups.Count(group => group.Tools.Count > 0);
+        return $"{tools} {(tools == 1 ? "tool" : "tools")} from {sources} {(sources == 1 ? "source" : "sources")}";
+    }
+
     private static Control NoTools(AcpAgentEntry entry) =>
-        AgentToolsSection.Note($"tereditor gives {entry.Name} no tools. The agent takes no MCP servers, or this host has none to give it.", Prefix);
+        AgentToolsSection.Note($"tereditor gives {entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.", Prefix);
 
     private void Show(AcpAgentEntry entry, AcpToolList read)
     {
@@ -63,14 +76,29 @@ internal sealed class AcpCapabilitiesView : StackPanel
         if (entry.TereditorSupport is "instructions" or "none") { list.Content = NoTools(entry); return; }
         if (read.Error.Length > 0) { list.Content = AgentToolsSection.Note(read.Error, Prefix); return; }
         if (read.Groups.Count == 0) { list.Content = AgentToolsSection.Note("tereditor lists no tools for this project.", Prefix); return; }
-        var section = (StackPanel)AgentToolsSection.Create([.. read.Groups.Select(group => new AgentToolGroup(group.Source, [.. group.Tools.Select(tool => new AgentTool(tool.Name, tool.Description))]))], Prefix);
-        // Before its first chat nobody knows whether the agent takes them; say so under the list, never instead of it.
+        IReadOnlyList<AgentToolGroup> groups = [.. read.Groups.Select(group => new AgentToolGroup(group.Source, [.. group.Tools.Select(tool => new AgentTool(tool.Name, tool.Description))]))];
+        // One line with the count; the list with descriptions is in its own popup, so the tab stays short.
+        var section = new StackPanel { Name = Prefix + "Section", Spacing = 6 };
+        var heading = AgentCapabilities.Heading("TEREDITOR TOOLS");
+        heading.Name = Prefix + "Heading";
+        section.Children.Add(heading);
+        var open = Ui.Button(CountLine(groups), () => _ = OpenAsync(entry.Name, groups));
+        open.Name = "AcpToolsOpen";
+        open.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+        ToolTip.SetTip(open, "Show the tools and what each does");
+        section.Children.Add(open);
+        // Before its first chat nobody knows whether the agent takes them; say so under the line, never instead of it.
         if (entry.TereditorSupport.Length == 0)
         {
             var unsure = Ui.Note($"tereditor offers these to every chat. Whether {entry.Name} takes them is known after its first chat.", Ui.Hint, 12);
             unsure.Name = Prefix + "Unconfirmed";
-            section.Children.Insert(1, unsure);
+            section.Children.Add(unsure);
         }
         list.Content = section;
+    }
+
+    private async Task OpenAsync(string agentName, IReadOnlyList<AgentToolGroup> groups)
+    {
+        if (TopLevel.GetTopLevel(this) is Window owner) await AcpToolsPopup.ShowAsync(owner, agentName, groups);
     }
 }

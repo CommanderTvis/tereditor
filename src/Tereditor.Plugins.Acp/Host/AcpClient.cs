@@ -9,7 +9,16 @@ internal sealed record AcpAgentInfo(int ProtocolVersion, bool LoadSession, bool 
     public bool AdvertisesAuthStatus => ((Raw["agentCapabilities"] as JsonObject)?["auth"] as JsonObject)?.ContainsKey("status") == true;
 
     /// <summary>Whether the agent connects to MCP servers over HTTP (<c>mcpCapabilities.http</c>); tereditor's server is HTTP only.</summary>
-    public bool McpHttp => (((Raw["agentCapabilities"] as JsonObject)?["mcpCapabilities"] as JsonObject)?["http"] as JsonValue)?.TryGetValue<bool>(out var on) == true && on;
+    public bool McpHttp => McpCapability("http");
+
+    /// <summary>Whether the agent connects to MCP servers over SSE (<c>mcpCapabilities.sse</c>), for a user's SSE server.</summary>
+    public bool McpSse => McpCapability("sse");
+
+    /// <summary>The server forms the agent takes: stdio, which every agent must, then http and sse when declared.</summary>
+    public IReadOnlyList<string> McpTransports => ["stdio", .. McpHttp ? ["http"] : Array.Empty<string>(), .. McpSse ? ["sse"] : Array.Empty<string>()];
+
+    private bool McpCapability(string name) =>
+        (((Raw["agentCapabilities"] as JsonObject)?["mcpCapabilities"] as JsonObject)?[name] as JsonValue)?.TryGetValue<bool>(out var on) == true && on;
 
     /// <summary>Whether the agent can open a stored session without replaying it (<c>sessionCapabilities.resume</c>).</summary>
     public bool CanResume => ((Raw["agentCapabilities"] as JsonObject)?["sessionCapabilities"] as JsonObject)?.ContainsKey("resume") == true;

@@ -29,6 +29,8 @@ public sealed record AgentCapabilityItem
     /// <summary>Opens <see cref="Path"/> in the editor when the path is a file the editor can show; null shows the path as text.</summary>
     public Action<string>? OpenPath { get; init; }
     public string Description { get; init; } = "";
+    /// <summary>The edit's label (it ends with an ellipsis, since it opens a form) and what it does; no edit when null.</summary>
+    public (string Label, Action Run, bool Enabled)? Edit { get; init; }
     /// <summary>The toggle's label (Enable or Disable) and what it does; no toggle when null.</summary>
     public (string Label, Action Run, bool Enabled)? Toggle { get; init; }
     /// <summary>The removal's label (it ends with an ellipsis, since it asks first) and what it does; no removal when null.</summary>
@@ -60,13 +62,19 @@ public static class AgentCapabilities
 
     /// <summary>
     /// One row, named <c>{prefix}Row</c> and tagged with the item's id; its parts are <c>{prefix}Name</c>, <c>{prefix}Scope</c>, <c>{prefix}Off</c>,
-    /// <c>{prefix}Path</c>, <c>{prefix}Toggle</c> and <c>{prefix}Remove</c>.
+    /// <c>{prefix}Path</c>, <c>{prefix}Edit</c>, <c>{prefix}Toggle</c> and <c>{prefix}Remove</c>.
     /// </summary>
     public static Control Row(AgentCapabilityItem item, string prefix)
     {
         var row = new DockPanel { Name = prefix + "Row", Tag = item.Id, Margin = new Thickness(0, 2) };
         row.Classes.Add(RowClass);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
+        if (item.Edit is { } edit)
+        {
+            var button = ScopedSetting.RowAction(prefix + "Edit", edit.Label, edit.Run);
+            button.IsEnabled = edit.Enabled;
+            actions.Children.Add(button);
+        }
         if (item.Toggle is { } toggle)
         {
             var button = ScopedSetting.RowAction(prefix + "Toggle", toggle.Label, toggle.Run);

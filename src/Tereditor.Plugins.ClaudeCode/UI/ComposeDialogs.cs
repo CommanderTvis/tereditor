@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 using Avalonia.Controls;
 using Avalonia.Layout;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.ClaudeCode.UI;
@@ -57,22 +58,6 @@ internal static partial class ComposeDialogs
         return result;
     }
 
-    private static IReadOnlyList<string> Lines(string? text) =>
-        [.. (text ?? "").Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0)];
-
-    // KEY=value for environment, Name: value for headers: the two shapes people already have to hand.
-    private static Dictionary<string, string> Pairs(string? text, string separator)
-    {
-        var pairs = new Dictionary<string, string>();
-        foreach (var line in Lines(text))
-        {
-            var at = line.IndexOf(separator, StringComparison.Ordinal);
-            if (at <= 0) continue;
-            pairs[line[..at].Trim()] = line[(at + separator.Length)..].Trim();
-        }
-        return pairs;
-    }
-
     private static StackPanel Segments(string prefix, IReadOnlyList<(string Value, string Label)> options, Func<string> current, Action<string> choose)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
@@ -93,55 +78,20 @@ internal static partial class ComposeDialogs
 
     public static Task<PendingEdit?> McpServerAsync(Window owner)
     {
-        var name = ClaudeParts.Input("ClaudeMcpName", "git");
-        var transport = ClaudeMcpTransport.Stdio;
-        var command = ClaudeParts.Input("ClaudeMcpCommand", "uvx");
-        var args = ClaudeParts.Input("ClaudeMcpArgs", "mcp-server-git\n--repository\n.", multiline: true);
-        var url = ClaudeParts.Input("ClaudeMcpUrl", "https://example.com/mcp");
-        var headers = ClaudeParts.Input("ClaudeMcpHeaders", "Authorization: Bearer …", multiline: true);
-        var env = ClaudeParts.Input("ClaudeMcpEnv", "GIT_AUTHOR_NAME=you", multiline: true);
-        var stdioFields = new StackPanel { Spacing = 12 };
-        stdioFields.Children.Add(ClaudeParts.Field("Command", command));
-        stdioFields.Children.Add(ClaudeParts.Field("Arguments", args, "One per line."));
-        var remoteFields = new StackPanel { Spacing = 12, IsVisible = false };
-        remoteFields.Children.Add(ClaudeParts.Field("URL", url));
-        remoteFields.Children.Add(ClaudeParts.Field("Headers", headers, "One per line, as Name: value."));
-        Action validate = () => { };
-        var transports = Segments("ClaudeMcpTransport_", [("stdio", "Command"), ("http", "HTTP"), ("sse", "SSE")],
-            () => transport.ToString().ToLowerInvariant(),
-            value =>
-            {
-                transport = Enum.Parse<ClaudeMcpTransport>(value, ignoreCase: true);
-                stdioFields.IsVisible = transport == ClaudeMcpTransport.Stdio;
-                remoteFields.IsVisible = !stdioFields.IsVisible;
-                validate();
-            });
-        string? Problem()
-        {
-            var server = name.Text?.Trim() ?? "";
-            if (server.Length == 0) return "A name is needed.";
-            if (server.Any(char.IsWhiteSpace)) return "A server name cannot contain spaces.";
-            if (transport == ClaudeMcpTransport.Stdio && string.IsNullOrWhiteSpace(command.Text)) return "A command is needed.";
-            if (transport != ClaudeMcpTransport.Stdio && string.IsNullOrWhiteSpace(url.Text)) return "A URL is needed.";
-            return null;
-        }
+        // The fields are the shared form's (Agent.UI), which ACP's Capabilities tab uses too.
+        var form = new AgentMcpForm("ClaudeMcp");
         PendingEdit Compose()
         {
+            var typed = form.Draft();
+            var transport = Enum.Parse<ClaudeMcpTransport>(typed.Transport, ignoreCase: true);
             var draft = transport == ClaudeMcpTransport.Stdio
-                ? new ClaudeMcpServerDraft(transport) { Command = command.Text!.Trim(), Args = Lines(args.Text) }
-                : new ClaudeMcpServerDraft(transport) { Url = url.Text!.Trim(), Headers = Pairs(headers.Text, ":") };
-            var server = name.Text!.Trim();
-            return new(new McpAddEdit(server, draft with { Env = Pairs(env.Text, "=") }), $"Add the MCP server \"{server}\"");
+                ? new ClaudeMcpServerDraft(transport) { Command = typed.Command, Args = typed.Args }
+                : new ClaudeMcpServerDraft(transport) { Url = typed.Url, Headers = typed.Headers };
+            return new(new McpAddEdit(typed.Name, draft with { Env = typed.Env }), $"Add the MCP server \"{typed.Name}\"");
         }
-        return ShowAsync(owner, "ClaudeMcp", "Add an MCP server", 576,
-            [ClaudeParts.Field("Name", name), ClaudeParts.Field("How it runs", transports), stdioFields, remoteFields, ClaudeParts.Field("Environment", env, "One per line, as KEY=value.")],
+        return ShowAsync(owner, "ClaudeMcp", "Add an MCP server", 576, form.Fields,
             "A secret typed here is written to a configuration file in the scope you choose next, and the diff you approve will show it. Prefer an environment variable the server reads for itself.",
-            Problem, Compose,
-            changed =>
-            {
-                validate = changed;
-                foreach (var box in new[] { name, command, url }) box.TextChanged += (_, _) => changed();
-            });
+            form.Problem, Compose, changed => form.Changed += changed);
     }
 
     public static Task<PendingEdit?> SkillAsync(Window owner)

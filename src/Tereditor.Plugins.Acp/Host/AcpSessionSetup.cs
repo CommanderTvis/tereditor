@@ -10,17 +10,52 @@ namespace Tereditor.Plugins.Acp.Host;
 /// </summary>
 internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, AcpBridgeCommand? Bridge = null)
 {
-    public const string ServerName = "tereditor";
+    public const string ServerName = AcpMcpRules.ReservedName;
 
-    /// <summary>The value recorded on the agent's entry: what a chat gave it, or "" before its first chat.</summary>
+    /// <summary>The servers the user added that reach this chat's agent (<see cref="AcpMcpServer.Reaches"/>), enabled or not; see <see cref="McpServers"/>.</summary>
+    public IReadOnlyList<AcpMcpServer> UserServers { get; init; } = [];
+
+    /// <summary>The value recorded on the agent's entry: what tereditor itself gave it (the user's servers do not count), or "" before its first chat.</summary>
     public string Support(AcpAgentInfo agent) =>
-        (McpServers(agent).Count > 0, agent.SystemPromptAppend) switch { (true, true) => "both", (true, false) => "tools", (false, true) => "instructions", _ => "none" };
+        (TereditorServers(agent).Count > 0, agent.SystemPromptAppend) switch { (true, true) => "both", (true, false) => "tools", (false, true) => "instructions", _ => "none" };
 
     /// <summary>
-    /// The <c>mcpServers</c> of <c>session/new</c> and <c>session/load</c>: tereditor's server over HTTP for an agent that takes HTTP;
-    /// else, through the bridge, over stdio, which every agent must take; none when there is no address or no bridge.
+    /// The <c>mcpServers</c> of <c>session/new</c> and <c>session/load</c>: tereditor's own server (<see cref="TereditorServers"/>), then each
+    /// enabled server the user added whose form the agent takes: stdio always, HTTP and SSE only when the agent declared them.
     /// </summary>
     public JsonArray McpServers(AcpAgentInfo agent)
+    {
+        var servers = TereditorServers(agent);
+        foreach (var server in UserServers.Where(server => server.Enabled && Takes(agent, server.Transport))) servers.Add((JsonNode)Wire(server));
+        return servers;
+    }
+
+    /// <summary>The user's enabled servers this agent does not take (HTTP or SSE it did not declare), by name, for the log.</summary>
+    public IReadOnlyList<string> Skipped(AcpAgentInfo agent) => [.. UserServers.Where(server => server.Enabled && !Takes(agent, server.Transport)).Select(server => server.Name)];
+
+    private static bool Takes(AcpAgentInfo agent, string transport) => agent.McpTransports.Contains(transport);
+
+    // ACP's McpServer forms: stdio has no type field; http and sse carry theirs. Env and headers are name/value lists.
+    private static JsonObject Wire(AcpMcpServer server)
+    {
+        static JsonArray Pairs(IReadOnlyDictionary<string, string> pairs) =>
+            new([.. pairs.Select(pair => (JsonNode)new JsonObject { ["name"] = pair.Key, ["value"] = pair.Value })]);
+        if (server.Transport == "stdio")
+            return new JsonObject
+            {
+                ["name"] = server.Name,
+                ["command"] = server.Command,
+                ["args"] = new JsonArray([.. server.Args.Select(arg => (JsonNode)JsonValue.Create(arg)!)]),
+                ["env"] = Pairs(server.Env)
+            };
+        return new JsonObject { ["type"] = server.Transport, ["name"] = server.Name, ["url"] = server.Url, ["headers"] = Pairs(server.Headers) };
+    }
+
+    /// <summary>
+    /// Tereditor's own entry: its server over HTTP for an agent that takes HTTP; else, through the bridge, over stdio, which every agent must
+    /// take; none when there is no address or no bridge.
+    /// </summary>
+    public JsonArray TereditorServers(AcpAgentInfo agent)
     {
         if (McpUrl is not { Length: > 0 } url) return new JsonArray();
         if (agent.McpHttp) return new JsonArray(new JsonObject { ["type"] = "http", ["name"] = ServerName, ["url"] = url, ["headers"] = new JsonArray() });
@@ -57,7 +92,8 @@ internal sealed record AcpBridgeCommand(string Command, IReadOnlyList<string> Ar
 /// <param name="Setup">Computed once per start, off the UI thread; it reads the project's instruction file.</param>
 /// <param name="Seen">Told the agent's support (<see cref="AcpSessionSetup.Support"/>) after <c>initialize</c>.</param>
 /// <param name="Resumable">Told what the agent can do for earlier conversations (<see cref="AcpAgentInfo.ResumeSupport"/>) after <c>initialize</c>.</param>
-internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen, Action<string>? Resumable = null);
+/// <param name="Transports">Told the MCP server forms the agent takes (<see cref="AcpAgentInfo.McpTransports"/>) after <c>initialize</c>.</param>
+internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen, Action<string>? Resumable = null, Action<IReadOnlyList<string>>? Transports = null);
 
 /// <summary>The text appended to an agent's own instructions: that it runs in tereditor, then the sections the host and enabled plugins contribute.</summary>
 internal static class AcpSystemPrompt

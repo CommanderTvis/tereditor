@@ -436,3 +436,38 @@ static Tereditor.Plugins.Agent.UI.AgentPrompts.Register(Tereditor.Plugins.Agent.
 static Tereditor.Plugins.Agent.UI.AgentPrompts.StepAsync(Tereditor.Plugins.Agent.UI.IAgentPromptTarget! target, string! text, System.Func<bool>! stillWanted) -> System.Threading.Tasks.Task<Tereditor.Plugins.Agent.UI.AgentSubmitStep>!
 static Tereditor.Plugins.Agent.UI.AgentPrompts.Waits(Tereditor.Plugins.Agent.UI.AgentSubmitStep step) -> bool
 static readonly Tereditor.Plugins.Agent.UI.TerminalPromptTarget.EnterDelay -> System.TimeSpan
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Edit.get -> (string! Label, System.Action! Run, bool Enabled)?
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Edit.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentMcpDraft!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.AgentMcpDraft(string! Name, string! Transport) -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Args.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Args.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Command.get -> string!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Command.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Deconstruct(out string! Name, out string! Transport) -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Env.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Env.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Equals(Tereditor.Plugins.Agent.UI.AgentMcpDraft? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Headers.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Name.get -> string!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Name.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Transport.get -> string!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Transport.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Url.get -> string!
+Tereditor.Plugins.Agent.UI.AgentMcpDraft.Url.init -> void
+Tereditor.Plugins.Agent.UI.AgentMcpForm
+Tereditor.Plugins.Agent.UI.AgentMcpForm.AgentMcpForm(string! prefix, Tereditor.Plugins.Agent.UI.AgentMcpDraft? initial = null, bool envWithRemote = true) -> void
+Tereditor.Plugins.Agent.UI.AgentMcpForm.Changed -> System.Action?
+Tereditor.Plugins.Agent.UI.AgentMcpForm.Draft() -> Tereditor.Plugins.Agent.UI.AgentMcpDraft!
+Tereditor.Plugins.Agent.UI.AgentMcpForm.Fields.get -> System.Collections.Generic.IReadOnlyList<Avalonia.Controls.Control!>!
+Tereditor.Plugins.Agent.UI.AgentMcpForm.Problem() -> string?
+Tereditor.Plugins.Agent.UI.AgentMcpForm.Transport.get -> string!
+override Tereditor.Plugins.Agent.UI.AgentMcpDraft.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentMcpDraft.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentMcpDraft.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.AgentMcpDraft.operator !=(Tereditor.Plugins.Agent.UI.AgentMcpDraft? left, Tereditor.Plugins.Agent.UI.AgentMcpDraft? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentMcpDraft.operator ==(Tereditor.Plugins.Agent.UI.AgentMcpDraft? left, Tereditor.Plugins.Agent.UI.AgentMcpDraft? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentMcpForm.Lines(string? text) -> System.Collections.Generic.IReadOnlyList<string!>!
+static Tereditor.Plugins.Agent.UI.AgentMcpForm.Pairs(string? text, string! separator) -> System.Collections.Generic.Dictionary<string!, string!>!

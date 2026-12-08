@@ -46,7 +46,7 @@ internal sealed class AcpAgents
     /// <summary>Takes a list the host returned, on the UI thread; when it differs, invalidates the plugin's contributions and raises <see cref="Changed"/>.</summary>
     public void Take(IPluginUIContext context, AcpAgentList read)
     {
-        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}"));
+        var next = string.Join('\n', read.Agents.Select(agent => $"{agent.Id}|{agent.Name}|{agent.Enabled}|{agent.DefaultMode}|{agent.Command}|{agent.CommandOverride}|{agent.Cwd}|{agent.Version}|{agent.Description}|{agent.TereditorSupport}|{string.Join(',', agent.McpTransports)}"));
         if (list is not null && next == key) return;
         list = read; key = next;
         context.Invalidate();
@@ -100,7 +100,7 @@ internal sealed class AcpAgentPane : DockPanel
     private void Render()
     {
         var entry = agents.Find(agentId);
-        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + entry?.TereditorSupport + "|" + workspaceId + "|" + agents.Loaded;
+        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded;
         if (key == rendered) return;
         rendered = key;
         capabilities?.Retire();

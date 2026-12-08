@@ -215,6 +215,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             var setup = link?.Setup() ?? new AcpSessionSetup(null, null);
             link?.Seen(setup.Support(info));
             link?.Resumable?.Invoke(info.ResumeSupport);
+            link?.Transports?.Invoke(info.McpTransports);
+            if (setup.Skipped(info) is { Count: > 0 } skipped) log("the agent takes no HTTP or SSE MCP servers, so it does not get: " + string.Join(", ", skipped));
             if (await OpenSessionAsync(connected, info, setup, resume, mine) is not { } session) return;
             lock (gate)
             {
