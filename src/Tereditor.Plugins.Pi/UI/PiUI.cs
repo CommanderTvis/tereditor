@@ -45,7 +45,6 @@ public sealed class PiUI : PluginUIModule
             McpExtension = status?.McpExtension is { Length: > 0 } extension ? extension : null,
             ResumeSession = resume,
             Continue = resume is null && preset?.Id == AgentLaunchMenu.Continue.Id,
-            Pick = resume is null && preset?.Id == AgentLaunchMenu.Resume.Id,
             SessionId = resume is null && preset is null ? PiLaunch.NewSessionId() : null,
             SystemPrompt = options.SystemPrompt,
             InitialPrompt = options.InitialPrompt,

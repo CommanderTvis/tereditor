@@ -74,7 +74,7 @@ with the Presentation cards Claude Code's page uses (`PresentationChoice` in [Ag
   `--session-dir` exist in `--help`, and a session file written in the documented format (`~/.pi/agent/sessions/--<path>--/<timestamp>_<id>.jsonl`) is read by
   `pi --export`. Opening one with a real model turn was not run (no model key here). omp's launcher menu uses the same presets.
 - Line (`PiLaunch.Line`, shared by the UI and the host's revive): `[TEREDITOR_UI_LAUNCH=pi] [VAR=value…] pi [contributed arguments]
-  [--session <file> | -c | -r | --session-id <id>] [--model <m>] [--thinking <level>] [--tools +codemode] [-e <extension>] [--append-system-prompt <text>]
+  [--session <file> | -c | --session-id <id>] [--model <m>] [--thinking <level>] [--tools +codemode] [-e <extension>] [--append-system-prompt <text>]
   [-- @image… prompt]`, from Pi's `docs/cli.md` (1.7.0). A new start gets its own `--session-id` (Pi 0.76.0 or later; Pi prints a one-line warning
   that it creates the session); a resume opens the session file with `--session` and sends no opening prompt. Model, thinking and Codemode come
   from the settings, the launcher's model wins over the setting, and the system prompt is the launcher's (Create workspace, Blueprint).
@@ -177,8 +177,8 @@ logs each call: the host refuses an option-like or two-word source and a removal
 no dialog, the install dialog names the source, `pi install npm:@s/p -l`, the project settings file and that code runs on this computer, nothing
 runs while it is open or after Cancel, Install runs exactly those words, a failure shows red, Cancel stops a running install and its process tree,
 and Remove… asks and runs `pi remove`. `AgentConsistencyChecks` checks that Pi's and omp's Capabilities tabs use the shared rows and form, both
-Account tabs the shared version words, Pi's start menu (Continue and Resume presets, a plain start first on touch) and the launch line's `-c` and `-r` forms with no
-`--session-id` or prompt (`-r`, `PiLaunchOptions.Pick`, is checked on the line; the menu's Resume opens tereditor's list instead), and renders each tab of omp's pane beside Pi's, light and dark, wide and narrow, to `artifacts/agent-consistency/`.
+Account tabs the shared version words, Pi's start menu (Continue and Resume presets, a plain start first on touch) and the launch line's `-c` form with no
+`--session-id` or prompt (the menu's Resume opens tereditor's list of sessions, never Pi's own `-r` selector), and renders each tab of omp's pane beside Pi's, light and dark, wide and narrow, to `artifacts/agent-consistency/`.
 
 `PiTerminalChecks` (in `--pi` and the gate cases `pi` and `pi-pane`) covers the terminal presentation: the setting's default, also for settings saved
 without it, and its round trip; the launch line with and without a model source (run through a shell into a fixture `pi` that records its arguments,

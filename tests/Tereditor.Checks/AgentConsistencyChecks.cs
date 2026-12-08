@@ -129,8 +129,7 @@ internal static class AgentConsistencyChecks
         Require(touch.Items.OfType<MenuItem>().First().Name == "PiLaunchMenu_default", "on a touch screen the plain start comes first");
 
         var continued = PiLaunch.Line("pi", new() { Continue = true, SessionId = "abc", InitialPrompt = "hi" });
-        var picked = PiLaunch.Line("pi", new() { Pick = true, Model = "opus" });
-        Require(continued == "pi -c" && picked == "pi -r --model opus", $"continue and resume use Pi's -c and -r, with no --session-id and no prompt: {continued} | {picked}");
+        Require(continued == "pi -c", $"continue uses Pi's -c, with no --session-id and no prompt: {continued}");
     }
 
     private static readonly (AgentPaneTab Tab, string Name)[] Tabs =
