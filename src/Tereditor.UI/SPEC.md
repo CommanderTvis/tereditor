@@ -192,6 +192,9 @@ menu, Mod+Shift+N) opens another window at the source window's Project Home with
 source's size. Each window is its own terminal client with its own project sessions, while windows share
 host state, the terminal host and the profile. Closing a window while others remain forgets its profile
 entry; quitting keeps every entry so the next launch restores the same set.
+A closed window leaves nothing app-wide pointing at it: it closes its Settings, its menu bar items stop
+following app-wide toggles, and the workbench drops it as the active window (`--window-release`). A reachable
+closed window stays subscribed to application resources, so every later theme change would walk its tree.
 Closing the last window, or quitting, while any agent terminal is in the middle of a turn asks first
 ("Quit with an agent working?"); Cancel keeps every window open and Quit proceeds through the normal
 shutdown. "In a turn" comes from the in-memory `TabDecoration.IsWorking` an agent plugin returns for its
