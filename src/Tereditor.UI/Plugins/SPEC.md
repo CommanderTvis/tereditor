@@ -14,8 +14,8 @@ parent: module-ui
 
 Owns the edge between two parts. The registry is the state a plugin's UI half fills in and the workbench,
 panels and Settings read back from; the loader is the composition root that turns the host's roster into
-activated (or dormant) UI halves. See [the plugin API](../../Tereditor.Plugins.Api/SPEC.md) for the W1–W21
-capability contract this implements. The runtime is app-owned: one per `Workbench`, created from
+activated (or dormant) UI halves. See [the plugin API](../../Tereditor.Plugins.Api/SPEC.md#ui-capabilities) for the
+capability contract (the W rows) this implements. The runtime is app-owned: one per `Workbench`, created from
 `Workbench.Plugins` (the host's `IPluginService`), shared by every window. Window-scoped capabilities (the
 active workspace and editor, opening, revealing, notifying) act on the app's active window.
 
@@ -27,6 +27,10 @@ active workspace and editor, opening, revealing, notifying) act on the app's act
 - The loader (`PluginLoader.cs`, `BuiltinPlugins.cs`, `PluginUIContext.cs`, `EditorEvents.cs`) references the registry, the API assemblies, `IPluginService`, `SharedState`, the
   profile, and the workbench's own operations it binds context members to. Only `Workbench` creates it, with
   the builtin array unless its composer hands it another list (the checks add their fixture this way).
+- The window-side views the workbench mounts: `PluginProjection.cs` (the read-only app state a UI half sees),
+  `PluginSlot.cs` and `PluginHeaderItems.cs` (slot sections and header items), the companion host
+  (`CompanionPane`, `CompanionStrip.cs`, `CompanionDocument.cs`, `EmbeddedTerminal.cs`),
+  `PluginWorkspaceWatches.cs`, and the isolated plugin views (`RemoteSurface.cs`, `RemoteSurfaceAutomation.cs`).
 
 ## Boundary
 
@@ -46,9 +50,10 @@ required scope is absent. Payloads that are themselves collections retain their 
 ## The registry
 
 - Tables are `Manifests`/`Roster`, `Active` (the loader's per-plugin activation flag), and one list per kind:
-  `SideTools`, `SettingsSections`, `Companions`, `FileViewers`, `TabDecorators`, `Launchers`,
-  `WorkspaceActions`, `ProjectActions`, `TerminalAccessories`, `FileIconSlots`, `DocumentLinkSlots`,
-  `FileActions`, `SlotSections`, `HeaderItems`, `TerminalTabActions`. Every
+  `SideTools`, `AgentPanes`, `SettingsSections`, `Companions`, `FileViewers`, `Documents`, `TabDecorators`,
+  `Launchers`, `LaunchContributors`, `WorkspaceActions`, `ProjectActions`, `TerminalAccessories`, `FileIconSlots`,
+  `DocumentLinkSlots`, `FileActions`, `TerminalTabActions`, `KeymapActions`, `SlotSections`, `HeaderItems`,
+  `RepoHostUis`. Every
   row is tagged with its plugin id. `RemovePlugin(id)` drops every row tagged with that id, across every
   table, in one write. Workspace and project actions are separate tables, so a reader never hands a
   project-scoped factory a workspace's arguments.
@@ -77,7 +82,7 @@ The registry raises one `Changed` notification per write, naming the tables it t
 (the tool catalog, companions by availability, the launcher list, slot resolver lists) are computed once in
 the write and stored, so reading them is a property read. A consumer refreshes only the region whose table
 changed, and only when its projection differs from what it shows: rebuilding unchanged rows closes open menus,
-drops focus, and sends clicks to detached controls (see `gotchas.md`). The same rule holds one level up:
+drops focus, and sends clicks to detached controls. The same rule holds one level up:
 `IPluginUIContext.WatchHost` compares each selection with `EqualityComparer<T>.Default` and calls back only when
 it changes, never for the initial value.
 
@@ -262,6 +267,9 @@ and roster registration still precede reconciliation, preserving dormant tools a
   preview (selection).
 - File icons (W17) are consulted for tabs, Files rows, Changes rows and the diff header's path chip; core's
   bundled file-type icon or generic glyph is the fallback.
+- Slot sections (W23) render in `PluginSlot`, a named place in one of core's pages, each section under a rule; header
+  items (W24) sit at the trailing end of the window header (`PluginHeaderItems`). Both follow the registry while shown
+  and rebuild an item only when the set of contributing registrations changes.
 
 ## Settings › Plugins
 
@@ -358,16 +366,18 @@ drawing controls are compiled XAML; no app dependency is introduced into the plu
 
 ## Not built
 
-- Chat companion hosts, chat tool renderers, `openChat` and the `writtenPathGroup` slot: chat is excluded.
-- Editor selections from the Scintilla editor: the control exposes no selection event yet. The Markdown preview and
-  `ReportSelection` report selections; a preview selection's lines are counted within the selected text.
+- The fork's chat parts of the API (`openChat`, chat tool renderers, the `writtenPathGroup` slot); see
+  [the plugin API](../../Tereditor.Plugins.Api/SPEC.md). Chat documents do host companions (`HostsCompanions` above).
+
+The code editor, the Markdown preview and `ReportSelection` report selections (W12); a collapsed code-editor selection
+reports presence only, and a preview selection's lines are counted within the selected text.
 
 The bundled file-type icon set is [core UI functionality](../../Tereditor.Plugins.UI.Kit/FileIcons/SPEC.md), not a builtin plugin. External file-icon slots still override it; plugin asset icons retain their fallback glyph until a valid SVG is available.
 
 ## Builtins disabled by default
 
-Builtin plugins whose manifest sets `EnabledByDefault = false` (Claude Code, Codex, Discord, Air Gateway, Air
-Context, Tailscale, [Specs](../../Tereditor.Plugins.SpecDialect/SPEC.md), [Blueprint](../../Tereditor.Plugins.Blueprint/SPEC.md)
+Builtin plugins whose manifest sets `EnabledByDefault = false` (Claude Code, Codex, Pi, omp, ACP, Review, Discord,
+Air Gateway, Air Context, Tailscale, [Specs](../../Tereditor.Plugins.SpecDialect/SPEC.md), [Blueprint](../../Tereditor.Plugins.Blueprint/SPEC.md)
 and the [EPUB Reader](../../Tereditor.Plugins.Epub/SPEC.md)) are listed in Settings › Plugins but
 contribute nothing until enabled there. The EPUB Reader is the builtin file viewer for `.epub`: while it is
 disabled no viewer claims the extension and the open path is unchanged. Enabling Blueprint while Specs is off

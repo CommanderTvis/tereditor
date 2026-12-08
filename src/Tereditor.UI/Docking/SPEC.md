@@ -31,9 +31,11 @@ independent callers keep the default immediate build.
 
 ## Tool catalog
 
-The tools a layout can name are an input, not a closed list: `LayoutSession.Tools` is core's three, Projects, Files and Code Intelligence
-(`LayoutSession.CoreTools`) followed by whatever the workbench composes in with `SetExtraTools`, today the plugin
-tools the roster declares. Names, icons, default side, the reveal menus (`ShowTool_<id>`) and
+The tools a layout can name are an input, not a closed list: `LayoutSession.Tools` is core's five, Projects, Files,
+Code Intelligence (`lsp`), Agent and Forge (`LayoutSession.CoreTools`, ids in `DockState.ToolNames`), followed by whatever the
+workbench composes in with `SetExtraTools`, today the plugin tools the roster declares. A listed tool can still be unavailable
+(`IsToolAvailable`): a plugin tool its plugin hides, and Code Intelligence while the host has no language server
+(`SetLanguageAvailable`); an unavailable tool keeps its slot but has no tab, rail entry or drawer. Names, icons, default side, the reveal menus (`ShowTool_<id>`) and
 `RestoreTool` read it; a change re-renders the surface only when the composed list differs. `IsValid` accepts
 core's ids and any `plugin:<id>:<tool>`, so a persisted tab from a plugin that is off, or since removed, keeps its
 slot and renders whatever the window supplies for it (a dormant placeholder). `DockSurface.TabIcon` and
@@ -112,8 +114,9 @@ rail, and Mod+1 does nothing. Android desktop windows are unified too. `DockSurf
   tree order with its tab groups; the focused split's selection and focus move to the survivor, and a second
   preview stays open as an ordinary tab.
 - Auxiliary eligibility: Projects, Specs, Files and Review are singleton tools, auxiliary-only. Changes is
-  Files' Changed mode (ThinkRail #779); a persisted layout naming the retired `changes` tool loses that
-  tab on load and keeps the rest of its arrangement (upstream resets such a layout instead).
+  Files' Changed mode (ThinkRail #779). A persisted layout naming a retired tool (`DockState.RetiredToolIds`: `changes` and
+  the old per-agent config and side panes) loses that tab on load and keeps the rest of its arrangement; the old core ids
+  `specs` and `review` are read as the plugin tools (`DockState.LegacyToolIds`).
   Documents are center-only. Terminals may sit in the center or any auxiliary region. Hiding a tool keeps its
   restore group and position; Show restores it there and selects it.
 - Tools and terminals never share a pane ([Panes](#tool-and-terminal-panes)).
@@ -265,13 +268,14 @@ rebuilding it.
 ## Default layout
 
 A new window, and a window whose saved layout is not valid, starts with the one default layout (`DockState.Default`):
-left 18% with Projects, one center group, and right 28% with one pane holding Files, Specs, Review and Agent, Files selected (Agent is last, so it takes no focus).
+left 18% with Projects, one center group, and right 28% with one pane holding Files, Specs, Review, Agent and Forge, Files
+selected (Agent and Forge come after it, so they take no focus).
 Other tools are placed nowhere and wait in the right rail's trailing cluster; a plugin tool shows only while its plugin
 is on. A phone's first window starts with both sides hidden. There is no other layout to pick and no command that
 restores this one: the user moves, folds, closes and reopens panels.
 
 Agent is a core tool, so its tab is always placed. With no agent plugin on, the pane has no agent chips and shows its four
-tabs; the chips appear when an agent plugin is turned on. Saved layouts keep what they have; nothing migrates them.
+tabs; the chips appear when an agent plugin is turned on. Forge is a core tool too ([Forge](../../Tereditor.Plugins.Forge/SPEC.md)). Saved layouts keep what they have; nothing migrates them.
 
 A pane still on a seeded plugin tool that has nothing to show for a workspace (Specs with an empty spec graph) moves to
 its next tool, once per workspace, without taking focus. The tool stays docked, and anything the user selects afterwards
@@ -306,7 +310,8 @@ the host as an active location. Restore validates it against the host: an unreac
 to Welcome, a vanished workspace to its Project Home, and a restore that fails because the host is
 unreachable keeps the remembered location and retries after reconnect. Removing a workspace from this
 window returns to the previously selected surviving workspace; a removal observed from another client
-returns to Project Home with a notice.
+returns to Project Home with a notice. Back/Forward history and location links belong to the window
+([UI](../SPEC.md#locations-history-and-links)).
 
 ## Terminal placement
 
@@ -316,10 +321,11 @@ terminal body is created only when its tab is selected in a visible, unfolded gr
 their session without a body
 until shown. New terminal from a group lands in that group and reveals its region; from a tool pane it lands in a new tool-free pane directly below.
 
-Tab menus list Close (with the Close icon), Close group (only where removing the group can act; it merges the group's tabs into a
+Tab menus list Close (with the Close icon), Keep open (documents), Rename… (terminals, and plugin documents that allow it),
+the plugin and path entries below, Close group (only where removing the group can act; it merges the group's tabs into a
 neighbor rather than closing them), Move left/right (up/down in the main column) with each move shown only where it can act (a first tab shows only the forward move, a last tab only the back move, a lone tab neither; read again each time the menu opens), Move to pane and, last, Split. A separator shows only between two visible entries, so none leads, ends or doubles. Split offers
 Above and Below (side regions), and Left and Right (tool and terminal tabs; a new group at the bottom of that side region,
-disabled with `— limited to N` at the side limit). The four corner entries are gone; drag and drop reaches those corners.
+disabled with `— limited to N` at the side limit). Drag and drop reaches the other corners.
 
 File-backed tab menus (editor, Markdown, PDF, image, diff) offer Copy relative path (workspace-relative) and Copy absolute path, matching
 the Files tree; terminal and tool tabs offer neither. They copy the host-side path through the window clipboard.
@@ -330,10 +336,10 @@ node into view. It is hidden for tabs without a workspace file and for files out
 Terminal tab context menus include Rename in Projects and side tool strips. The name prompt
 starts with the current title; cancellation, blank and unchanged names leave it alone. Accepted names
 persist in host state and broadcast to other windows, surviving terminal-catalog reconciliation.
-Enabled plugins add items after Rename, in the tab strips, rails and Projects (Plugin API W26): the items are rebuilt as
+Enabled plugins add items after Rename, in the tab strips, rails and Projects ([Plugin API](../../Tereditor.Plugins.Api/SPEC.md) W26): the items are rebuilt as
 the menu opens, and a plugin that names none for a terminal leaves nothing. A phone has no tab menu.
 
-A plugin document's tab menu (kind `plugin`) takes the entries its own registration lists (`PluginDocumentRegistration.MenuEntries`, Plugin API W27) as one group after
+A plugin document's tab menu (kind `plugin`) takes the entries its own registration lists (`PluginDocumentRegistration.MenuEntries`, [Plugin API](../../Tereditor.Plugins.Api/SPEC.md) W27) as one group after
 Close and Rename and before the path entries: a separator, then the entries in registration order. They are rebuilt as the menu opens, so the visible and enabled
 predicates see current state; a document of another scheme shows none of them. Choosing one runs it off the UI thread with the document's workspace, id and title.
 
@@ -369,7 +375,7 @@ choosing one opens its workspace and selects the terminal once reconciliation ha
 A close request from the window (`LayoutSession.RequestClose`, driven by the app command owner) closes the
 selected (else first) tab of the keyboard-focused group, otherwise of the last-focused center group, through
 the normal close path including busy-terminal confirmation. A tool tab, folded group or hidden region yields
-no target and no further fallback. The tab button no longer handles Mod+W itself; Delete still closes it.
+no target and no further fallback. The tab button does not handle Mod+W itself; Delete closes it.
 When a tab button holds keyboard focus, the close returns focus to the group's newly selected tab, as Delete
 does, so reordering and roving continue from the keyboard.
 
@@ -397,11 +403,8 @@ viewport rather than treating a newly attached tab's transient geometry as offsc
 - Dropping normalized no-op focus/selection writes before notifying observers, and committing document,
   attention and singleton-tool fan-out together. Body-local review state must invalidate only that body,
   preserving sibling chrome and bodies during review progress writes.
-- Dropping a removed workspace's view from the frame and ending its terminals.
 - Resize handles that paint a one-pixel line at their leading edge and extend their hit area only into the
   following panel, so the preceding panel's trailing scrollbar stays usable.
-- Back/Forward navigation history over locations, and serializable deep links to a project, workspace or
-  resource.
 
 ## Tabs in Projects and tab groups
 

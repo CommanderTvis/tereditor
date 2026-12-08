@@ -14,17 +14,17 @@ of plugin activation or the host's asset service. Every client carries the same 
 rendering a remote workspace requires no icon RPCs. Directories keep the core folder glyph.
 
 Whole lowercase filenames win over extensions; the longest matching extension wins. Unknown
-files use the material file icon. The committed table contains 2,127 filenames and 1,348 extensions.
+files use the material file icon. The committed table (`FileIconTable.g.cs`) contains 2,127 filenames and 1,349 extensions.
 The app caches embedded bytes and uses the shared SVG renderer to preserve theme changes, the
 45%-opacity secondary color and retained controls during resizing. Missing or malformed assets
 retain the generic file glyph.
 
 Material Icon Theme is pinned to 5.38.1 by a checksummed npm archive. The generator in
 `scripts/generate-file-icons.cs` recolors fills, strokes and stops to currentColor, preserves
-pale accents, flattens gradients and removes definitions. All 1,251 generated fork SVGs remain
-byte-identical. Generated assets belong in ignored `src/Tereditor.Plugins.UI.Kit/obj/file-icons` and are
-embedded by the kit build, rather than copied into a plugin directory. The Unix and PowerShell
-build wrappers serialize generation and cache its source fingerprint. Run
+pale accents, flattens gradients and removes definitions. Generated assets belong in ignored
+`src/Tereditor.Plugins.UI.Kit/obj/file-icons` and are embedded by the kit build, rather than copied into a plugin
+directory. The kit's `BuildFileIcons` target runs the generator with `--assets-only`, and is skipped while the generator and
+the table are unchanged; the archive is cached under `TEREDITOR_CACHE_DIR` ([scripts/README.md](../../../scripts/README.md)). Run
 `dotnet run --file scripts/generate-file-icons.cs -- --check` to verify the table and assets.
 
 Three styles share one classification. Plain is the single-color set above. Colored tints the same artwork by file kind
@@ -37,10 +37,10 @@ files to Material's default file icon, and only Material draws folder icons. An 
 or `material/<name>`; `FileTypeIcons.Key` builds it from the host's style and `Resolve` returns its artwork and tint. Material
 Icon Theme is MIT licensed (`licenses/Material-Icon-Theme-MIT.txt`); the pinned release is the only source.
 
-Settings › Appearance exposes the shared host setting. Turning it off restores generic file
-glyphs in Files and document tabs and removes core file-type icons from Changes. Custom plugin
-icon slots remain an override; this setting controls only the bundled icon set. The Hidden
-choice goes further: no icon at all beside file and folder names, plugin icons included, in Files, document tabs, Changes
+Settings › Appearance offers five choices over the shared host settings (`file-type-icons` and `file-type-icon-style`):
+Plain, Colored, Material, None and Hidden. None restores generic file glyphs in Files and document tabs and removes core
+file-type icons from Changes. Custom plugin icon slots remain an override; None controls only the bundled icon set. Hidden
+(the toggle off with the `hidden` style, offered only by a host that supports it) goes further: no icon at all beside file and folder names, plugin icons included, in Files, document tabs, Changes
 and search results. The name starts where the icon sat, with no blank slot, and folders keep only their chevron. The former
 `file-icons` plugin is absent from both builtin rosters and project references. Host state migrates
 its old enabled choice once, removes that namespace, and gives an explicit new setting precedence.
@@ -49,8 +49,4 @@ its old enabled choice once, removes that namespace, and gives an explicit new s
 roster, local/remote UI icons, rendered colors, theme changes, resize retention and disable/re-enable.
 The state checks cover setting parity and broadcasts through local and WebSocket adapters.
 
-The 2026-10-16 macOS acceptance passed the Release solution build, file-icon and shared-state
-checks, dependency boundaries and plugin UI integration, and all 139 source cases with two lanes.
-The Release browser WASM build also passed with AOT disabled. An initial four-lane resource-view
-click timed out; the unchanged resource case passed alone and in the final two-lane gate. These
-checks do not establish physical Android or Windows runtime acceptance.
+Physical Android and Windows runtime acceptance is not established by these checks.

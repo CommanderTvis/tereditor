@@ -13,12 +13,18 @@ tags: [ui, plugins]
 
 The primitives, Markdown renderer, code editor frame and diagram view every plugin's UI half needs, moved out
 of `Tereditor.UI/Rendering` so a plugin can render UI without reaching into the app's state, host, themes
-catalog, workbench or panels. The app uses the same controls from here; there is one copy. In this commit
-the project is created empty with this spec, and the controls move into it as listed below.
+catalog, workbench or panels. The app uses the same controls from here; there is one copy.
+
+Small shared helpers live here too: `FindBar`, `DrawnTree` (the virtualized tree below), `RegistryRow` (a row of a
+registry-style list on fixed columns, as in Settings › Code Intelligence), `DownloadStrip` (a running job with an
+endless bar and Cancel), `HoverLink` and `LinkedTextBlock` (link-like text and plain text with inline web links),
+`InterfaceZoom` and `ZoomChords` (page zoom for every window, and the chords a self-zooming view keeps), `TabNames`
+(how running text quotes a tab's title), `Units` (a number and its unit joined by a no-break space) and `ViewerLimits`
+(the sizes past which a viewer degrades).
 
 ## List and pane
 
-`MasterDetail` is a list on the left and the selected item's pane on the right. The list is 280 px wide by default (`RailWidth`) and the user drags the divider to resize it. Rows come from `Row`: icon, name, a small note after the name (a version), one trimmed line of description, an optional trailing action (an Install button, a check mark) and an optional red problem dot. `Group` adds a heading between groups of rows; a heading is never selected and never reported. The list takes the height it is given and scrolls on its own, and the pane scrolls on its own when it is taller; the header above the list and the footer under it stay put. `SetRows` keeps the selection and does not raise `Selected`. Settings › ACP and Settings › Plugins › Model providers use it.
+`MasterDetail` is a list on the left and the selected item's pane on the right. The list is 280 px wide by default (`RailWidth`) and the user drags the divider to resize it. Rows come from `Row`: icon, name, a small note after the name (a version), one trimmed line of description, an optional trailing action (an Install button, a check mark) and an optional red problem dot. `Group` adds a heading between groups of rows; a heading is never selected and never reported. The list takes the height it is given and scrolls on its own, and the pane scrolls on its own when it is taller; the header above the list and the footer under it stay put. `SetRows` keeps the selection and does not raise `Selected`. The ACP settings and the Model providers page use it.
 
 ## Provider key row
 
@@ -105,7 +111,7 @@ template panel (a `Grid` or plain `Panel`); it applies only where the first pain
 presenter is one opaque solid color, keeps the mask elsewhere, and takes the new color after a theme change.
 `--memory-switches` checks that both draw the same pixels over a solid background.
 
-## Boundary
+## Switch
 
 The fork's shared `Switch` is Avalonia's `ToggleSwitch` with a label and controlled checked state,
 without visible On/Off text. Its compiled template keeps a 40×24 target, 36×20 track and 16×16 thumb.
@@ -116,6 +122,8 @@ the label and toggle state. Checked, unchecked, hover, focus and disabled colors
 The parameterless constructor, bindable label/state and change-request event support compiled plugin
 layouts; the convenience constructor supplies the same contract from code. Programmatic state updates
 publish toggle automation changes without requesting another update.
+
+## Boundary
 
 - Owns, in `Tereditor.Plugins.UI.Kit`:
   - Shared theme brushes, interface and code fonts, live theme updates, color composition
@@ -198,8 +206,8 @@ publish toggle automation changes without requesting another update.
   still draw wrongly in Svg.Skia, as with Merman 0.7. `--visualize-selection` holds text at 4.5:1 and connecting lines at 3:1 in dark and light themes
   in the Visualize card, Markdown preview and their full-screen viewers.
 - Public API analyzers validate declarations against committed API baselines during compilation.
-- Allowed deps: Avalonia and Avalonia.Themes.Fluent, SkiaSharp, Markdig, Svg.Controls.Skia.Avalonia, and
-  `Tereditor.Scintilla`. The Merman native library stays copied by the app's project (the Android project packages its
+- Allowed deps: Avalonia and Avalonia.Themes.Fluent, SkiaSharp, Markdig, Svg.Controls.Skia.Avalonia, TextMateSharp
+  and TextMateSharp.Grammars, the public API analyzers, and `Tereditor.Scintilla`. The Merman native library stays copied by the app's project (the Android project packages its
   source-built `.so` per ABI under the same name); the kit binds it by name.
 - Forbidden: any `Tereditor.Host.*` project, `Tereditor.UI`, and the plugin API assemblies. A parameter or
   callback replaces every reach the moved code had: `MarkdownPreview` takes an image reader
@@ -207,7 +215,7 @@ publish toggle automation changes without requesting another update.
   instead of the workspace spec catalog, and its line width and bound instead of `Preferences`; `LineWidths`
   takes the width and bound it converts; `DialogWindow` takes its owner window.
 
-## Reaches replaced by parameters
+## Drawn tree
 
 The Files and Specs trees share an internal virtualized row list. Hierarchy, expansion and
 row actions stay in data; only rows near the viewport acquire controls. Row text, chevrons,
@@ -224,6 +232,8 @@ A list that keeps a selection and is edited in place (this tree, the chat debug 
 auto-scroll to the selection off during the edit and back on after it: Avalonia since 12.2.0 otherwise
 scrolls from inside the collection change and shows rows twice or out of place. `FilesE2E` and
 the chat debug panel check cover it.
+
+## Large Markdown documents
 
 Markdown documents with more than 32 top-level blocks, or with any split block, keep block content
 outside the mounted control tree and arrange only the viewport through a virtualizing panel.
@@ -270,6 +280,8 @@ Document text retains shaped runs across selection changes when the selection ke
 foreground. Inline/content and styling changes invalidate this cache; detaching releases it.
 Themes that replace the selected foreground keep Avalonia's existing styled-selection layout.
 
+## Reaches replaced by parameters, and Markdown details
+
 - `MarkdownContext` carries what a rendered document reaches outside the kit for: the image reader, the spec-link
   resolver (spec id to workspace path; an id it omits renders disabled), navigation, and the font size, reading
   measure and bound. The app builds it with `Rendering/MarkdownContexts.For(host, preferences, navigate)`.
@@ -291,8 +303,8 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   preview's context menu, shown beside Copy, and with none the text keeps its own menu.
 - A right click (or the platform's context gesture) on a link opens the preview's menu with "Copy link" above Copy and
   any `ContextActions`; elsewhere the menu is as above. A web or other absolute address copies as written. A relative link
-  copies the worktree-relative file the preview opens, with its anchor (`../SPEC.md#intro` in `docs/guide.md` copies
-  `SPEC.md#intro`). A spec link copies the spec's path. An anchor alone copies the document's path and the anchor when
+  copies the worktree-relative file the preview opens, with its anchor (for example, a link `../SPEC.md#intro` in a
+  document at `docs/guide.md` copies `SPEC.md#intro`). A spec link copies the spec's path. An anchor alone copies the document's path and the anchor when
   `MarkdownContext.DocumentIsWorkspaceFile` is set (file previews, diffs, Blueprint), else the anchor as written (GitHub
   bodies, Visualize cards, chat requests, EPUB). The paragraph captures the press, so the link is found under the
   pointer. `--markdown-copy-link` (also in `--ui`) checks it.
@@ -360,7 +372,7 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
 | `./editor`: `MonacoEditor`, `monacoSetup`, `editorFont`, `editorWrapping` | `Editor.EditorFrame` over `Tereditor.Scintilla`; `CodeDocumentView`, which binds host saving, stays in the app |
 | `./editor`: review gutter and widgets | absent: tereditor has no review commenting |
 | `./visualization`: `MermaidView`, `PanZoomView`, `renderMermaid`, `zoomGesture` | `Visualization.MermaidRenderer`, `MermaidDialog` |
-| `./visualization`: `VisualizationCard`, `DiagramCard`, `ComparisonCard` | absent for now: the visualize tool card is an AI chat surface not built yet |
+| `./visualization`: `VisualizationCard`, `DiagramCard`, `ComparisonCard` | `Visualization.VisualizationCard` with `DiagramView` and `ComparisonView` ([Agent visualizations](#agent-visualizations)) |
 | `ToolFileLink` | absent: a chat tool card's file link |
 | `ScopedSetting`, `SettingWords`, `SettingValueDialog`, `SettingsToolbar` | shared configuration rows that read as words, not `key = value`: `SettingRow` takes a `SettingEntry` (exact key as tag, tooltip and Copy key; a hand-written title, or none and the key is the heading in the code font; the value control; `ValueBelow` for a list or map; `ShowKey` only for a written title that should still show its key) and draws the title linked to its reference entry, the value, summary and default, then the footer (Remove and the scope chip keep the right edge, the path trims); `SettingGroup` draws a family of keys once (title, summary, the file and scope most lines share) with one compact line per key (label, muted field, value, actions; its own summary, file and scope only where they differ); every row and line has a right-click menu to copy the exact key or value and open the file at the key; an overridden key gets a small info mark after its value. `ValueView` and `Pairs` show a value with no JSON punctuation (a list one item per line, a map as name and value pairs); `SettingWords` has no key-to-title conversion (titles are written by hand per pane, never generated from keys); it gives closed-set values as words, numbers with separators, plain one-line values and the filter match (`Matches`, which takes the exact key with the words). The typed value composer shows booleans as On and Off; `ScopedSetting.SettingsToolbar` filters by name, key or value |
 
@@ -415,11 +427,9 @@ Cmd/Ctrl+C select and copy in reading order (a tree view as an indented outline)
 Copy All Text and Copy Mermaid Source. The highlight is drawn over the picture in the theme selection color and
 follows zoom. Comparison card text is selectable text.
 
-The account presentation exposes labeled rows, provider-supplied severity and percentage usage,
-relative reset times and reading timestamps. Row and usage-window layouts are compiled XAML.
-The Codex builtin uses these controls without referencing app or host implementations.
+The agents' account presentation is not in the kit: it lives in
+[`Tereditor.Plugins.Agent.UI`](../Tereditor.Plugins.Agent.UI/SPEC.md).
 
-  - Semantic typography and layout roles are generated from the app’s authored design files.
 ## Syntax highlighting
 
 Editor horizontal scrolling is clamped to the rendered text extent. Soft wrap resets

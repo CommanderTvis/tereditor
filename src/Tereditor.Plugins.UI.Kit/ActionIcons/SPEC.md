@@ -27,28 +27,28 @@ show its own variant of "Delete".
 - Plugin identity glyphs (the Claude mark on "Mention ... in Claude Code", agent launcher marks) say who
   acts, not what happens; they come from the plugin (`PluginIcons`) and are outside this registry.
 - Every continue action of every agent uses Continue and every resume action uses Resume. "Resume as a new session",
-  "Teleport a session here" and "Fork a session" show no icon. omp has no launcher menu with such entries.
+  "Teleport a session here" and "Fork a session" show no icon. Pi and omp share the presets in `AgentLaunchMenu`.
 - A state mark such as the checked theme uses Check.
 
 ## Table
 
 | Meaning | Icon | Used by |
 | --- | --- | --- |
-| Delete | `trash` | Files tree: Move to Trash…; workspace menu: Remove worktree… |
-| NewFile | `fileAdd` | Files tree: New file |
-| NewFolder | `folderAdd` | Files tree: New folder; add-project menu: Create project… |
-| CopyPath | `route` (Remix route-line, the way from the project root) | Files tree: Copy relative path |
-| Add | `add` | Scope menus: Add project, New workspace; project menu: Start work |
-| Close | `close` | Project menu: Close project; dock tab menu: Close |
-| OpenFolder | `folderOpen` | Add-project menu: Open project; external workspaces in the switcher |
-| Home | `homeFill` | Scope menu: Project home; the default workspace in the switcher |
-| Branch | `gitBranch` | Worktree workspaces in the switcher |
-| Check | `check` | Selected theme in Settings |
-| Continue | `play` | Agent launcher menus: Continue the last conversation (Claude Code), Continue the last session (Codex) |
-| Resume | `history` | Agent launcher menus: Resume a session (Claude Code, Codex) |
-| EnterPath | `inputCursor` | Rename items in the project, workspace and Files menus (the Add-project menu's Enter path… has no icon) |
+| Delete | `trash` | Files tree: Move to Trash…; workspace menu: Remove worktree… (Remove from tereditor… for an external folder) |
+| NewFile | `fileAdd` | Files tree: New file… |
+| NewFolder | `folderAdd` | Files tree: New folder…; add-project menu: Create project… |
+| CopyPath | `route` (Remix route-line, the way from the project root) | Files tree, Changes and dock tab menus: Copy relative path |
+| Add | `add` | Project menu: Start work… |
+| Close | `close` | Project menu: Close project…; dock tab menu: Close; frontmatter row and chip remove buttons |
+| OpenFolder | `folderOpen` | Add-project menu: Open project… |
+| Home | `homeFill` | Project switcher: Project home |
+| Branch | `gitBranch` | No menu uses it (the rail's worktree rows draw the same asset outside menus) |
+| Check | `check` | Selected theme in Settings; Blueprint's selected choice |
+| Continue | `play` | Agent launcher menus: Continue the last conversation (Claude Code), Continue the last session (Codex, Pi, omp) |
+| Resume | `history` | Agent launcher menus: Resume a session (Claude Code, Codex), Resume a session… (Pi, omp) |
+| EnterPath | `inputCursor` | No menu uses it: the Rename… items and the add-project menu's Enter path… show no icon |
 | Clone | `gitFork` | Add-project menu: Clone repository… |
-| CopyAbsolutePath | `mapPin` (Remix map-pin-line, a fixed location) | Files tree: Copy absolute path; project and workspace menus: Copy absolute path |
+| CopyAbsolutePath | `mapPin` (Remix map-pin-line, a fixed location) | Files tree, dock tab, project and workspace menus: Copy absolute path |
 | Settings | `settings` (the gear) | Browser unified-chrome overflow menu: Settings… |
 | Pin | `pushpin` | Project menu: Pin; the mark on a pinned project row |
 | Unpin | `pushpinFill` | Project menu: Unpin |
