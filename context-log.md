@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-08 — Chat: queue, stop line, A2UI presses, monospaced commands
+
+A queued message shows only above the composer. ACP Stop shows only "Interrupted". An A2UI press goes at once (steers Claude Code and Pi; stops the ACP turn). Long commands are monospaced and bounded. Checked on Linux: focused chat modes. Not checked: macOS, real CLIs, a real Antigravity cancel.
+
 ## 2026-12-08 — Tabs: titles stay on one line
 
 Chat header titles, past-conversation titles, terminal titles and every dock tab title collapse whitespace and line breaks
@@ -124,7 +128,3 @@ real causes were the open-time hash never updated by a save, an event read durin
 read older than a newer save (which also rolled a clean buffer back). New mode and gate case `--disk-changes`.
 Checked on Linux: build, format, `--disk-changes`, `--editor`, `--files`, `--documents`, `--rename-follows`, full suite.
 macOS, Windows and a real remote host unchecked.
-
-## 2026-12-07 — Chats: @ completes paths and attaches files in every chat
-- ACP and Pi never registered `chatCompletePath` and searched only Git by substring; now all hosts share `ChatFileSearch`. Quoted folders with spaces descend. ACP embeds or links mentions (also outside the workspace, with a notice), Pi gets absolute `Attached:` paths.
-- Check: `--chat-mentions` (also in `--acp`, `--claude-chat-ui`). Not run: a live ACP agent, Pi or Claude Code, macOS, Android.
