@@ -136,7 +136,8 @@ internal static class LiveRefreshE2E
             if (burst == 10)
             {
                 var timer = Stopwatch.StartNew();
-                var listing = app.Host.ListFilesAsync("storm").AsTask();
+                // The worktree's own session: the app's first host serves the project's Default checkout, where no storm folder exists.
+                var listing = app.Window.Host.ListFilesAsync("storm").AsTask();
                 Until(() => listing.IsCompleted);
                 Require(listing.Result.Count > 0, "The host must answer during the storm.");
                 probe = timer.Elapsed;
