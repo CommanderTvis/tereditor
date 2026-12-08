@@ -257,7 +257,7 @@ internal static class A2uiPluginChecks
     }
 
     // The pane's header is one row: the title, Preview and Source, and one small × (an icon button, not a bordered "Close"). Inside the companion
-    // frame no second × is drawn, so the first thing in the pane is that row; a content without a header of its own gets a × that floats over it.
+    // frame no second × is drawn, so the first thing in the pane is that row; a content without a header of its own gets a × in a slim row above it.
     private static void HeaderOneRow(A2uiClients clients, CompanionHost host)
     {
         var pane = new A2uiPane(null!, clients, new A2uiDelivery(), host);
@@ -278,7 +278,7 @@ internal static class A2uiPluginChecks
             Require(Math.Abs(Mid(buttons[0], framed) - Mid(pane.Modes.Source, framed)) < 6 && Math.Abs(Mid(buttons[0], framed) - Mid(title, framed)) < 6, "The × sits on the same line as the title and the mode buttons.");
             var plainClose = plain.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CompanionClose");
             var content = plain.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "Plain");
-            Require(plainClose.IsVisible && content.TranslatePoint(default, plain)!.Value.Y == 0, "A pane without a header still has one ×, floating over its content, which starts at the top.");
+            Require(plainClose.IsVisible && content.TranslatePoint(default, plain)!.Value.Y >= plainClose.Bounds.Bottom, "A pane without a header has one ×, in a row above its content.");
         }
         finally { window.Close(); }
 

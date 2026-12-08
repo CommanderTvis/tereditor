@@ -552,6 +552,27 @@ internal static partial class ClaudeChatUiChecks
             document.Companion = new CompanionPane(new TextBlock { Text = "drawing" }, () => document.Companion = null);
             Frame(window); Frame(window);
             Require(Frame_().IsVisible && Math.Abs(Frame_().Bounds.Width - width) < 2, "Reopening restores the pane's width.");
+            CloseClearsHeaderControls();
+        }
+        finally { window.Close(); }
+    }
+
+    // The frame's × has a row of its own: a content with a right-aligned header control (the teammate pane's "Open as Tab", say) never sits under it.
+    private static void CloseClearsHeaderControls()
+    {
+        var header = new Button { Name = "RightHeaderControl", Content = "Open as Tab", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+        var pane = new CompanionPane(new Grid { Children = { header } }, () => { });
+        var window = new Window { Width = 520, Height = 300, Content = pane };
+        window.Show();
+        try
+        {
+            Frame(window); Frame(window);
+            var close = pane.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CompanionClose");
+            var closeBox = new Rect(close.TranslatePoint(default, pane)!.Value, close.Bounds.Size);
+            var headerBox = new Rect(header.TranslatePoint(default, pane)!.Value, header.Bounds.Size);
+            Require(close.IsEffectivelyVisible && !closeBox.Intersects(headerBox), $"A right-aligned header control does not sit under the frame's × ({closeBox} and {headerBox}).");
+            foreach (var button in pane.GetVisualDescendants().OfType<Button>().Where(button => button != close && button.IsEffectivelyVisible))
+                Require(!closeBox.Intersects(new Rect(button.TranslatePoint(default, pane)!.Value, button.Bounds.Size)), "No control intersects the companion frame's ×.");
         }
         finally { window.Close(); }
     }

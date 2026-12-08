@@ -205,7 +205,7 @@ and roster registration still precede reconciliation, preserving dormant tools a
   directly below it, as the fork's navigation nests them; Settings › Plugins is core's own section. Every plugin's page is nested there, Model providers included; no plugin page is a top-level section.
 - Companions (W6) open beside a terminal tab in an embedded split inside the terminal's body, never as a tab of
   their own; the open companion per terminal is window view state. The pane has a small close
-  × floating in its top-right corner over the content (no row of its own; a content that sets `CompanionChrome.OwnsClose` draws the one × in its own
+  × in a slim row of its own above the content, never over it, so a right-aligned header control cannot sit under it (a content that sets `CompanionChrome.OwnsClose` draws the one × in its own
   header and the frame draws none). It clears that selection, leaving its terminal and its strip available to reopen it.
   A companion shows as a slim strip at the very top of the tab body, full width (a pane header strip tall, so its divider meets the neighboring pane header's), above the transcript or terminal: its icon, the
   drawing's title and "· N visualizations", in muted text on the tab's own background with a divider below. Pressing the strip
