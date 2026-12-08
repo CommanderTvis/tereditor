@@ -11,9 +11,19 @@ tags: [plugins, language]
 
 # CSS (VS Code) language server plugin
 
-The plugin id is `lsp-css`; it ships enabled. Its host half is a `LanguageServerPlugin` whose activation provides the
-`css` server (Plugin API H21); it has no UI half, methods, channels or settings of its own. It is the one language server that also runs on a pure web host (the Playground), in a Web Worker of the tab; every other language server plugin is refused there. Disabled, the server leaves
-the catalog, its sessions stop and its saved settings are kept. Implementation: VS Code CSS Language Server · Microsoft; vscode-langservers-extracted packaging.
+`lsp-css` ships enabled and depends on `code-intelligence`. Its host half, `CssPlugin` (a `LanguageServerPlugin`, Plugin API
+H21), provides one server and has no UI half, methods, channels or plugin settings. The facts below are that class's
+`LanguageServerSpec`. What every server shares (installing, the PATH opt-in, sessions, turning the plugin off) is in
+[language services](../Tereditor.Host.Core/Language/SPEC.md); setting types are in [configuration](../Tereditor.Host.Core/Language/CONFIGURATION.md).
 
-The spec declares the pinned version, owned files, pinning and its pins, configuration controls, project manifests
-and scope, and any install and launch steps; the shared behavior is the host's ([language services](../Tereditor.Host.Core/Language/SPEC.md)).
+## Server
+
+- Id `css`: VS Code CSS Language Server · Microsoft, packaged by vscode-langservers-extracted, version `4.10.0`.
+- Launch: `vscode-css-language-server --stdio` on Bun.
+- Files: `.css`, `.scss`, `.less` (language ids `css`, `scss`, `less`).
+- Source: `vscode-langservers-extracted@4.10.0` from the embedded lockfile (`Locks/`).
+- Needs: `bun`.
+- Manifests: `package.json`.
+- Settings: `css.validate`, `scss.validate`, `less.validate`.
+- Hosts: headless yes. It is the one language server plugin a pure web host (the Playground) runs: the page starts
+  `css` in a Web Worker with its own bundled `vscode-css-languageservice` (`src/Tereditor.Browser`), not this package.

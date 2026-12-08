@@ -11,13 +11,27 @@ tags: [plugins, language]
 
 # Java (Eclipse JDT) language server plugin
 
-The plugin id is `lsp-java`; it ships enabled. Its host half is a `LanguageServerPlugin` whose activation provides the
-`java` server (Plugin API H21); it has no UI half, methods, channels or settings of its own. Disabled, the server leaves
-the catalog, its sessions stop and its saved settings are kept. Implementation: Eclipse JDT Language Server · Eclipse Foundation.
+`lsp-java` ships enabled and depends on `code-intelligence`. Its host half, `JavaPlugin` (a `LanguageServerPlugin`, Plugin API
+H21), provides one server and has no UI half, methods, channels or plugin settings. The facts below are that class's
+`LanguageServerSpec`. What every server shares (installing, the PATH opt-in, sessions, turning the plugin off) is in
+[language services](../Tereditor.Host.Core/Language/SPEC.md); setting types are in [configuration](../Tereditor.Host.Core/Language/CONFIGURATION.md).
 
-The spec declares the pinned version, owned files, pinning and its pins, configuration controls, project manifests
-and scope, and any install and launch steps; the shared behavior is the host's ([language services](../Tereditor.Host.Core/Language/SPEC.md)).
+## Server
 
-Headless: declared `Yes`. A headless host downloads the pinned Eclipse Temurin JDK 21 (SHA-256 checked, in the host cache) and starts the server with it, `JAVA_HOME` and `PATH` included, so no JDK need exist on the machine. Nothing else in the plugin needs a window.
+- Id `java`: Eclipse JDT Language Server · Eclipse Foundation, version `1.61.0`.
+- Launch: `java` with JDT's Equinox launcher (`-Xmx1G`), a configuration copied into the workspace state, and
+  `-data <workspace state>`.
+- Files: `.java`.
+- Source: the milestone archive from `download.eclipse.org/jdtls/milestones/1.61.0`, one for every platform,
+  SHA-256 checked.
+- Needs: `java`, a JDK 21 or newer (`JAVA_HOME` first). With Runtimes for tooling on, a pinned Temurin JDK 21 can run
+  the server instead ([managed runtimes](../Tereditor.Host.Core/Language/SPEC.md#managed-runtimes)); the project JDK stays
+  `java.home`.
+- Manifests: `pom.xml`, `settings.gradle(.kts)`, `build.gradle(.kts)`, `.project`, `.classpath`.
+- Settings: `java.home`, `java.import.gradle.java.home`, `java.project.referencedLibraries`,
+  `java.configuration.updateBuildConfiguration`, `java.import.maven.enabled`, `java.import.gradle.enabled`.
+- Hosts: headless yes; refused on a pure web host.
 
-It reports JDT's source roots (`java.project.listSourcePaths`) for directory marks.
+## Behavior
+
+It reports JDT's source roots (`java.project.listSourcePaths`, at most 500) for directory marks.
