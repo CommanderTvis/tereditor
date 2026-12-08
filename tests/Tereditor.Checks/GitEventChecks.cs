@@ -196,6 +196,30 @@ internal static class GitEventChecks
         await FirstWorktreeAsync(Path.Combine(directory, "first-worktree"));
         await UnwatchableRootAsync(Path.Combine(directory, "unwatchable-root"));
         await ReftableAsync(Path.Combine(directory, "reftable"));
+        ReftableWorktreeLayout(Path.Combine(directory, "reftable-layout"));
+    }
+
+    // With reftable a linked worktree keeps its HEAD in worktrees/<name>/reftable and never rewrites its HEAD file, so those
+    // tables must be watched and fingerprinted. This needs no Git that can write reftable, so it runs everywhere.
+    private static void ReftableWorktreeLayout(string directory)
+    {
+        var common = Path.Combine(directory, ".git");
+        var linkedGit = Path.Combine(common, "worktrees", "linked");
+        Directory.CreateDirectory(Path.Combine(common, "reftable"));
+        Directory.CreateDirectory(Path.Combine(linkedGit, "reftable"));
+        File.WriteAllText(Path.Combine(common, "HEAD"), "ref: refs/heads/.invalid\n");
+        File.WriteAllText(Path.Combine(linkedGit, "HEAD"), "ref: refs/heads/.invalid\n");
+        var list = Path.Combine(linkedGit, "reftable", "tables.list");
+        File.WriteAllText(list, "0x000000000001-0x000000000001-aaaa.ref\n");
+        var target = GitMetadata.Targets(common, common).Single(t => t.Directory == Path.Combine(common, "worktrees"));
+        Require(target.Relevant(list), "A linked worktree's reftable tables are watched.");
+        Require(target.Relevant(Path.Combine(linkedGit, "reftable", "0x000000000002-0x000000000002-bbbb.ref")), "A new table in a linked worktree is watched.");
+        Require(target.Relevant(Path.Combine(linkedGit, "HEAD")) && target.Relevant(linkedGit), "A linked worktree's HEAD and folder stay watched.");
+        Require(!target.Relevant(Path.Combine(linkedGit, "gitdir")), "Other files of a linked worktree stay unwatched.");
+        var before = GitMetadata.Fingerprint(common, common);
+        File.WriteAllText(list, "0x000000000001-0x000000000001-aaaa.ref\n0x000000000002-0x000000000002-cccc.ref\n");
+        Require(GitMetadata.Fingerprint(common, common) != before, "A detached checkout in a linked reftable worktree changes the fingerprint.");
+        Console.WriteLine("PASS Git events: a linked worktree's reftable tables are watched and fingerprinted");
     }
 
     private static async Task<bool> Within(Task task)

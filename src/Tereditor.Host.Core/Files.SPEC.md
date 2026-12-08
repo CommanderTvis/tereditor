@@ -176,7 +176,7 @@ A read of a file that is gone throws `FileNotFoundException` (a remote client ge
   `node_modules` and `.DS_Store` events. Repository changes, from the app, an agent's terminal or any other
   process, in this worktree or another of the same repository, are seen through Git watchers (`GitMetadata.cs`):
   the common directory itself (`HEAD`, `packed-refs`, the main worktree's `index`, and `worktrees` or `reftable`
-  appearing), recursive ones on `refs` and `reftable`, one on `worktrees` (each linked worktree's `HEAD`, worktrees
+  appearing), recursive ones on `refs` and `reftable`, one on `worktrees` (each linked worktree's `HEAD` and, with reftable, its own `reftable` tables, worktrees
   added and removed), and for a linked worktree its own Git directory (`HEAD`, `index`). So commit, amend, rebase,
   reset, checkout, branch and tag create or delete, fetch, pull, push, stash, `pack-refs` and `worktree add|remove`
   all reach every workspace of the repository, and external staging refreshes Changes without a file-content change.

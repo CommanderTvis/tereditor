@@ -40,17 +40,19 @@ internal static class GitMetadata
             new(Path.Combine(commonDirectory, "refs"), true, _ => true),
             new(Path.Combine(commonDirectory, "reftable"), true, _ => true),
             // Every linked worktree's HEAD, and worktrees appearing or going: a checkout elsewhere moves its mark here.
-            new(Path.Combine(commonDirectory, "worktrees"), true, path => Depth(Path.Combine(commonDirectory, "worktrees"), path) is { } depth &&
-                (depth == 1 || depth == 2 && Path.GetFileName(path) == "HEAD")),
+            // With reftable a linked worktree's HEAD is a table under its own reftable folder (its HEAD file never changes).
+            new(Path.Combine(commonDirectory, "worktrees"), true, path => InWorktreeState(Path.Combine(commonDirectory, "worktrees"), path)),
         };
         if (!main) targets.Add(new(gitDirectory, false, path => Path.GetFileName(path) is "HEAD" or "index"));
         return targets;
     }
 
-    private static int? Depth(string parent, string path)
+    private static bool InWorktreeState(string worktrees, string path)
     {
-        var relative = Path.GetRelativePath(parent, path);
-        return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? null : relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length;
+        var relative = Path.GetRelativePath(worktrees, path);
+        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative)) return false;
+        var parts = relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        return parts.Length == 1 || parts.Length == 2 && parts[1] == "HEAD" || parts.Length >= 2 && parts[1] == "reftable";
     }
 
     /// <summary>
@@ -89,7 +91,11 @@ internal static class GitMetadata
             Tree(Path.Combine(commonDirectory, "reftable"));
             var worktrees = Path.Combine(commonDirectory, "worktrees");
             if (Directory.Exists(worktrees))
-                foreach (var worktree in Directory.EnumerateDirectories(worktrees).Order(StringComparer.Ordinal)) Add(Path.Combine(worktree, "HEAD"));
+                foreach (var worktree in Directory.EnumerateDirectories(worktrees).Order(StringComparer.Ordinal))
+                {
+                    Add(Path.Combine(worktree, "HEAD"));
+                    Tree(Path.Combine(worktree, "reftable"));
+                }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { hash.Add(error.GetType().Name, StringComparer.Ordinal); }
         return hash.ToHashCode();
