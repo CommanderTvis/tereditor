@@ -62,6 +62,7 @@ internal sealed class AcpChildView : StackPanel
         switch (tab)
         {
             case "context": Context(answer); break;
+            case "capabilities": Capabilities(answer); break;
         }
         foreach (var note in answer.Notes.Where(note => note.Tab == tab)) Children.Add(Note(note.Text, "Gap", hint: true));
     }
@@ -86,6 +87,39 @@ internal sealed class AcpChildView : StackPanel
                 RowTag = file.Path,
                 Names = names
             }));
+    }
+
+    private static readonly (string Kind, string Title, string Empty)[] Kinds =
+    [
+        ("skill", "SKILLS", "No skills."),
+        ("hook", "HOOKS", "No hooks."),
+        ("mcp", "MCP SERVERS", "No MCP servers in its own config."),
+        ("plugin", "PLUGINS", "No plugins.")
+    ];
+
+    // One section per kind of item, each row opening the file it comes from. Marks other than "off" are chips.
+    private void Capabilities(AcpChildAnswer answer)
+    {
+        foreach (var (kind, title, empty) in Kinds)
+        {
+            var heading = AgentCapabilities.Heading(title);
+            heading.Name = Prefix + "Section";
+            heading.Margin = new Thickness(0, 6, 0, 0);
+            Children.Add(heading);
+            var rows = new StackPanel { Name = Prefix + "Items", Tag = kind };
+            AgentCapabilities.Fill(rows, answer.Items.Where(item => item.Kind == kind).Select(item => new AgentCapabilityItem
+            {
+                Id = item.Kind + ":" + item.Path + "#" + item.Name,
+                Name = item.Name,
+                Scope = item.Scope,
+                Enabled = item.Mark != "off",
+                Chips = item.Mark is { Length: > 0 } mark && mark != "off" ? [(mark, Prefix + "Mark")] : [],
+                Path = item.Path,
+                OpenPath = Open,
+                Description = string.Join("\n", item.Detail)
+            }), Prefix + "Item", empty);
+            Children.Add(rows);
+        }
     }
 
     private void Create(AcpChildOffer offer) => _ = Task.Run(async () =>

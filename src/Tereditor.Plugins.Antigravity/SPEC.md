@@ -41,10 +41,31 @@ with `.git`; only the agent's folder when there is none) down to the agent's fol
 `GEMINI.md` is offered an empty `AGENTS.md`. The ACP server passes no rule paths to its harness, so the tab says this is not confirmed for ACP.
 Imports inside a rule are not listed.
 
+## Capabilities (`AntigravityCapabilities`)
+
+What the ACP server loads besides rules, in its order, each row opening its file:
+
+- Skills (`resolve_skills_paths`): `<home>/config/skills`, `<folder>/.gemini/skills`, `<home>/antigravity-cli/skills`, `<folder>/.agents/skills`;
+  each `<name>/SKILL.md`, named by its front matter `name` (else the folder) with its `description`.
+- Hooks (`hooks.py`): `<home>/config/hooks.json` (user), then `<folder>/{.agents,.agent,_agents,_agent}/hooks.json` (project, no walk up).
+  Named hooks with `enabled` and the events `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` (matcher groups) and `Stop`; the
+  Gemini form `{"hooks": {"BeforeTool": [...]}}` is one hook named `default` on `PreToolUse`. A row shows the event, the matcher and the
+  program only (a `./` path resolved against the file's folder), never its arguments; `enabled: false` is off. Workspace hooks run only in a
+  trusted workspace: trust is `<home>/antigravity-acp/trusted_workspaces.json` (`{trusted, untrusted}` by real path) or
+  `AGY_ACP_DISABLE_WORKSPACE_TRUST` of 1, true or yes in the agent's environment (a launch variable); otherwise the row says "needs trust".
+- MCP servers (`mcp_servers.py`): `<home>/config/mcp_config.json`, `{"mcpServers": {...}}` or the bare map. A row shows the program and the
+  `env` names, or the address without user, query or fragment and the `headers` names; never an argument or a value. An entry with only
+  `serverUrl` says the server does not read it.
+- Plugins: `plugins/<name>/plugin.json` under `<home>/config` and `<folder>/.agents`, as the harness guide places them, marked not confirmed.
+
+A `~` at the start of `GEMINI_HOME` is the user's home. Files that are not JSON are skipped, as the agent skips them.
+
 ## Gaps against the Claude Code plugin
 
 `AntigravityGaps` is the one list; the pane shows each under its tab. Context: rule files are the guide's, not confirmed for ACP; imports are
-not listed.
+not listed. Capabilities: workspace hooks wait for trust; no subagents and no tool filter, and tereditor cannot turn items on or off (edit the
+files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
+to the agent are another job's work and not repeated here.
 
 ## Checks
 
@@ -53,4 +74,6 @@ ACP, registers when it starts and again after ACP or itself comes back, and with
 load, never twice when the standard field is also advertised, not at all when the agent does not advertise it or the child is off; a custom
 agent matches by name; the plan reaches the sign-in list; writes to the five folders ask first and do not once the child is off. The
 Context tab: the files in order with the cut note, `GEMINI_HOME` from the entry, no key from the environment in the answer or the log, the
-offer and its creation, a refused path, a child that never answers, and the headless tab asking nothing for an agent without a child.
+offer and its creation, a refused path, a child that never answers, and the headless tab asking nothing for an agent without a child. Capabilities: skills, hooks (events, matchers, program only, off, the BeforeTool form, the trust mark cleared by the trust file through a
+link and by the variable), servers by program or bare address with names only, a `serverUrl`-only entry, the plugin mark, a sentinel in
+every argument, value, header and address part that reaches no answer, and the headless tab's sections and shared rows.

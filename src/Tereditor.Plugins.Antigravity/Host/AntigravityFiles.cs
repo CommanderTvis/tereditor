@@ -9,8 +9,21 @@ namespace Tereditor.Plugins.Antigravity.Host;
 internal sealed record AntigravityPlace(string Home, string Folder)
 {
     public static AntigravityPlace From(AcpChildAsk ask, string userHome) =>
-        new(ask.Variables.TryGetValue(AntigravityProfile.HomeVariable, out var home) && home.Trim().Length > 0 ? Path.GetFullPath(home) : Path.Combine(userHome, ".gemini"),
-            Path.GetFullPath(ask.Folder));
+        new(ask.Variables.TryGetValue(AntigravityProfile.HomeVariable, out var home) && home.Length > 0 ? Path.GetFullPath(Expand(home, userHome)) : Path.Combine(userHome, ".gemini"),
+            Path.GetFullPath(ask.Folder))
+        {
+            TrustOff = ask.Variables.TryGetValue(AntigravityProfile.TrustOffVariable, out var off) && off.Trim().ToLowerInvariant() is "1" or "true" or "yes"
+        };
+
+    /// <summary>Whether the agent's environment turns workspace trust off (<c>AGY_ACP_DISABLE_WORKSPACE_TRUST</c>), so it treats every workspace as trusted.</summary>
+    public bool TrustOff { get; init; }
+
+    // A leading ~ is the user's home, as the agent expands it.
+    private static string Expand(string path, string userHome) =>
+        path == "~" ? userHome : path.StartsWith("~/", StringComparison.Ordinal) ? Path.Combine(userHome, path[2..]) : path;
+
+    public string Config => Path.Combine(Home, "config");
+    public string AcpDirectory => Path.Combine(Home, "antigravity-acp");
 }
 
 /// <summary>The instruction files Antigravity reads (its harness guide): the global <c>GEMINI.md</c>, then each folder from the repository root down to the working folder.</summary>

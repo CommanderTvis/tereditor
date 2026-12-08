@@ -145,6 +145,7 @@ internal sealed class AcpAgentPane : DockPanel
                 var view = new AcpCapabilitiesView(context, entry, workspaceId);
                 capabilities = view;
                 panel.Children.Add(view);
+                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "capabilities"));
                 panel.Children.Add(SettingsLink());
                 break;
             default:

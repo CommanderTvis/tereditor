@@ -164,6 +164,7 @@ internal static class AcpChildrenChecks
         await Instructions(Path.Combine(root, "instructions"));
         await ProtectedWrites(Path.Combine(root, "writes"));
         await Context(Path.Combine(root, "context"));
+        CapabilityItems(Path.Combine(root, "capabilities"));
     }
 
     /// <summary>A UI context whose host answers each method from <paramref name="answers"/> by name and records the names asked.</summary>
@@ -225,6 +226,15 @@ internal static class AcpChildrenChecks
             lock (requests) Require(requests.SequenceEqual([AcpContract.Child.Name]), "The tab asks the host once: " + string.Join(",", requests));
 
             lock (requests) requests.Clear();
+            var tools = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Capabilities);
+            window.Content = tools;
+            Dispatcher.UIThread.RunJobs();
+            E2E.E2eWorkspace.Until(() => Texts(tools, "AcpChildSection").Count > 0);
+            Require(Texts(tools, "AcpChildSection").SequenceEqual(["SKILLS", "HOOKS", "MCP SERVERS", "PLUGINS"]), "The Capabilities tab has a section per kind: " + string.Join(", ", Texts(tools, "AcpChildSection")));
+            var rows = tools.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildItemRow").ToList();
+            Require(rows.Count == answer.Items.Count && rows.All(row => row.Classes.Contains(Tereditor.Plugins.Agent.UI.AgentCapabilities.RowClass)), "Each item is a shared capability row.");
+            Require(Texts(tools, "AcpChildGap").Any(text => text.Contains("needs trust", StringComparison.Ordinal)), "The tab explains the trust mark.");
+            lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
             window.Content = plain;
             Dispatcher.UIThread.RunJobs();
@@ -233,7 +243,7 @@ internal static class AcpChildrenChecks
             window.Content = off;
             Dispatcher.UIThread.RunJobs();
             lock (requests) Require(requests.Count == 0, "No child, no request: the Context tab reads memory only.");
-            Console.WriteLine("PASS ACP children UI: the Context tab draws the child's files with the shared list, and asks nothing without a child");
+            Console.WriteLine("PASS ACP children UI: the Context and Capabilities tabs draw the child's files and items with the shared parts, and ask nothing without a child");
         }
         finally { window.Content = null; window.Close(); }
     }
@@ -258,8 +268,77 @@ internal static class AcpChildrenChecks
         Write(Path.Combine(folder, ".agents", "rules", "b.md"), "b");
         Write(Path.Combine(folder, ".agents", "rules", "a.md"), "a");
         Write(Path.Combine(folder, ".agents", "rules", "skip.txt"), "not a rule");
+        Capabilities(Path.Combine(home, ".gemini"), folder);
         return (home, repo, folder);
     }
+
+    /// <summary>Skills, hooks, servers and plugins where Antigravity looks; every secret-shaped value holds <see cref="Secret"/>.</summary>
+    private static void Capabilities(string gemini, string folder)
+    {
+        Write(Path.Combine(gemini, "config", "skills", "review", "SKILL.md"), "---\nname: code-review\ndescription: Reviews a diff.\n---\nbody " + Secret);
+        Write(Path.Combine(gemini, "config", "skills", "nofile", "README.md"), "not a skill");
+        Write(Path.Combine(folder, ".agents", "skills", "deploy", "SKILL.md"), "no front matter");
+        Write(Path.Combine(gemini, "config", "hooks.json"), $$$$$"""
+            {"guard": {"PreToolUse": [{"matcher": "run_command", "hooks": [{"type": "command", "command": "/usr/bin/guard --token {{{{Secret}}}}"}]}]},
+             "quiet": {"enabled": false, "Stop": [{"type": "command", "command": "notify-send done"}]}}
+            """);
+        Write(Path.Combine(folder, ".agents", "hooks.json"), """{"hooks": {"BeforeTool": [{"matcher": "*", "hooks": [{"type": "command", "command": "./check.sh"}]}]}}""");
+        Write(Path.Combine(gemini, "config", "mcp_config.json"), $$$$$"""
+            {"mcpServers": {
+              "local": {"command": "npx", "args": ["-y", "server", "{{{{Secret}}}}"], "env": {"API_TOKEN": "{{{{Secret}}}}"}},
+              "remote": {"url": "https://user:{{{{Secret}}}}@mcp.example.com/v1?key={{{{Secret}}}}#{{{{Secret}}}}", "headers": {"Authorization": "Bearer {{{{Secret}}}}"}},
+              "old": {"serverUrl": "https://old.example.com/?k={{{{Secret}}}}"}}}
+            """);
+        Write(Path.Combine(gemini, "config", "plugins", "kit", "plugin.json"), """{"name": "kit", "description": "A bundle."}""");
+    }
+
+    private const string Secret = "SENTINEL-SECRET-9f3e";
+
+    /// <summary>Antigravity's skills, hooks, servers and plugins: names, programs and variable names only, the trust mark, the BeforeTool form.</summary>
+    private static void CapabilityItems(string directory)
+    {
+        var (home, _, folder) = Tree(directory);
+        AcpChildAnswer Ask(IReadOnlyDictionary<string, string>? variables = null) =>
+            AntigravityHost.Answer(new AcpChildAsk("q", AntigravityManifest.Id, Agy.Id, "/w", folder, variables ?? new Dictionary<string, string>()), home);
+        var answer = Ask();
+        var items = answer.Items;
+        string Line(AcpChildItem item) => item.Kind + " " + item.Name + " " + item.Scope + " [" + item.Mark + "] " + string.Join(" | ", item.Detail);
+        var config = Path.Combine(home, ".gemini", "config");
+        Require(items.Where(item => item.Kind == "skill").Select(Line).SequenceEqual(["skill code-review user [] Reviews a diff.", "skill deploy project [] "]),
+            "Skills: front matter names, the folder name without one, user before project: " + string.Join("; ", items.Where(item => item.Kind == "skill").Select(Line)));
+        var hooks = items.Where(item => item.Kind == "hook").Select(Line).ToList();
+        Require(hooks.SequenceEqual([
+                "hook guard user [] PreToolUse, tools matching run_command | Runs /usr/bin/guard",
+                "hook quiet user [off] Stop | Runs notify-send",
+                "hook default project [needs trust] PreToolUse, tools matching * | Runs " + Path.Combine(folder, ".agents", "check.sh")]),
+            "Hooks: events, matchers, the program only, off, and the workspace hook waits for trust: " + string.Join("; ", hooks));
+        var servers = items.Where(item => item.Kind == "mcp").Select(Line).ToList();
+        Require(servers.SequenceEqual([
+                "mcp local user [] Runs npx | Variables: API_TOKEN",
+                "mcp remote user [] Connects to https://mcp.example.com/v1 | Headers: Authorization",
+                "mcp old user [not loaded] Has serverUrl, which the ACP server does not read; it needs url."]),
+            "MCP servers: the program or the bare address, and names only: " + string.Join("; ", servers));
+        Require(items.Single(item => item.Kind == "plugin") is { Name: "kit", Mark: "not confirmed" } plugin && plugin.Path == Path.Combine(config, "plugins", "kit", "plugin.json"), "Plugins are listed and marked not confirmed.");
+        Require(!System.Text.Json.JsonSerializer.Serialize(answer, AcpChildrenJson.Default.AcpChildAnswer).Contains(Secret, StringComparison.Ordinal),
+            "No argument, variable value, header value or address secret reaches the answer.");
+        Require(answer.Notes.Count(note => note.Tab == "capabilities") >= 3, "The Capabilities tab names its gaps.");
+
+        // Trust: the agent's list by real path, or the variable that turns trust off.
+        Write(Path.Combine(home, ".gemini", "antigravity-acp", "trusted_workspaces.json"), JsonEscape(AntigravityTrust.Canonical(folder)));
+        Require(Ask().Items.Single(item => item.Kind == "hook" && item.Scope == "project").Mark.Length == 0, "A trusted workspace's hooks lose the mark.");
+        var link = Path.Combine(directory, "link");
+        Directory.CreateSymbolicLink(link, Path.GetDirectoryName(folder)!);
+        var linked = AntigravityHost.Answer(new AcpChildAsk("q", AntigravityManifest.Id, Agy.Id, "/w", Path.Combine(link, "app"), new Dictionary<string, string>()), home);
+        Require(linked.Items.Single(item => item.Kind == "hook" && item.Scope == "project").Mark.Length == 0, "Trust matches the real path behind a link.");
+        File.Delete(Path.Combine(home, ".gemini", "antigravity-acp", "trusted_workspaces.json"));
+        Require(Ask(new Dictionary<string, string> { [AntigravityProfile.TrustOffVariable] = "Yes" }).Items.Single(item => item.Kind == "hook" && item.Scope == "project").Mark.Length == 0,
+            "AGY_ACP_DISABLE_WORKSPACE_TRUST trusts every workspace.");
+        // GEMINI_HOME with a leading ~ is under the user's home.
+        Require(Ask(new Dictionary<string, string> { [AntigravityProfile.HomeVariable] = "~/.gemini" }).Items.Count == items.Count, "A leading ~ in GEMINI_HOME is the user's home.");
+        Console.WriteLine("PASS ACP children: Antigravity's skills, hooks, MCP servers and plugins, names only, with trust and the not-confirmed marks");
+    }
+
+    private static string JsonEscape(string folder) => "{\"trusted\": [" + System.Text.Json.JsonSerializer.Serialize(folder, AcpChildrenJson.Default.String) + "], \"untrusted\": []}";
 
     private static async Task Context(string directory)
     {
@@ -284,6 +363,7 @@ internal static class AcpChildrenChecks
         Require(info.Answer.Notes.Any(note => note.Tab == "context" && note.Text.Contains("not confirmed", StringComparison.Ordinal)), "The tab says the rule files are not confirmed for the ACP server.");
         Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, files[0].Path), "A listed file outside the workspace opens in the editor.");
         Require(!fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "antigravity-acp", "acp_token.json")), "Nothing else in the home folder opens.");
+        Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "config", "mcp_config.json")), "A listed capability file opens in the editor too.");
 
         // GEMINI_HOME in the agent's environment moves the home; a variable the child did not name never reaches it.
         var moved = Path.Combine(directory, "moved");
@@ -419,4 +499,5 @@ internal static class AcpChildrenChecks
 }
 
 [System.Text.Json.Serialization.JsonSerializable(typeof(AcpChildAnswer))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(string))]
 internal sealed partial class AcpChildrenJson : System.Text.Json.Serialization.JsonSerializerContext;

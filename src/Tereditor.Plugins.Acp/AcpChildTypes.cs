@@ -51,10 +51,23 @@ public sealed record AcpChildOffer(string Title, string Description, string Path
 /// <summary>What the agent cannot do that the Claude Code plugin can, or what is not confirmed, for one tab (<c>context</c>, <c>capabilities</c>, <c>settings</c>, <c>account</c>).</summary>
 public sealed record AcpChildNote(string Tab, string Text);
 
+/// <summary>
+/// One thing the agent can use, listed on the Capabilities tab: <see cref="Kind"/> is <c>skill</c>, <c>hook</c>, <c>mcp</c> or <c>plugin</c>; <see cref="Path"/>
+/// is the file that defines it (the row opens it); <see cref="Detail"/> lines say what it is (a description, a hook's event, matcher and program, a
+/// server's program or address and the names of its variables). Never an argument list, a variable's value, a header's value or a URL's query.
+/// </summary>
+public sealed record AcpChildItem(string Kind, string Name, string Path, string Scope)
+{
+    public IReadOnlyList<string> Detail { get; init; } = [];
+    /// <summary>A short mark after the name: <c>off</c>, <c>not loaded</c>, <c>not confirmed</c>; empty for none.</summary>
+    public string Mark { get; init; } = "";
+}
+
 /// <summary>A child's answer: paths, names, descriptions and values only, never a secret or a token's content.</summary>
 public sealed record AcpChildAnswer(string QueryId)
 {
     public IReadOnlyList<AcpChildFile> Files { get; init; } = [];
+    public IReadOnlyList<AcpChildItem> Items { get; init; } = [];
     public IReadOnlyList<AcpChildOffer> Offers { get; init; } = [];
     public IReadOnlyList<AcpChildNote> Notes { get; init; } = [];
 }

@@ -38,7 +38,7 @@ public sealed class AntigravityHost : PluginHostModule
                     context.Log.Warn("could not read Antigravity's files: " + error.Message);
                     answer = new(ask.QueryId) { Notes = [new("context", "Antigravity's files could not be read: " + error.Message)] };
                 }
-                IReadOnlyList<string> paths = [.. answer.Files.Select(file => file.Path)];
+                IReadOnlyList<string> paths = [.. answer.Files.Select(file => file.Path).Concat(answer.Items.Select(item => item.Path)).Distinct()];
                 listed[ask.WorkspaceId] = paths;
                 if (ask.WorkspaceRoot.Length > 0) listed[ask.WorkspaceRoot] = paths;
                 try { await acp.RequestAsync(AcpContract.ChildAnswer, answer); }
@@ -58,6 +58,7 @@ public sealed class AntigravityHost : PluginHostModule
     {
         var place = AntigravityPlace.From(ask, userHome);
         var (files, offers) = AntigravityFiles.Context(place);
-        return new(ask.QueryId) { Files = files, Offers = offers, Notes = AntigravityGaps.All };
+        var items = AntigravityCapabilities.Read(place, AntigravityTrust.Of(place));
+        return new(ask.QueryId) { Files = files, Items = items, Offers = offers, Notes = AntigravityGaps.All };
     }
 }

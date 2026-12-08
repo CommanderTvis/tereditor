@@ -15,11 +15,14 @@ internal static class AntigravityProfile
     /// <summary>The variable that moves the agent's home folder away from <c>~/.gemini</c>.</summary>
     public const string HomeVariable = "GEMINI_HOME";
 
+    /// <summary>The variable that makes the agent trust every workspace, so workspace hooks run without asking.</summary>
+    public const string TrustOffVariable = "AGY_ACP_DISABLE_WORKSPACE_TRUST";
+
     public static readonly AcpChildProfile Profile = new(AntigravityManifest.Id, "Google Antigravity")
     {
         AgentIds = [AgentId],
         AgentNames = [AgentId],
-        LaunchVariables = [HomeVariable],
+        LaunchVariables = [HomeVariable, TrustOffVariable],
         InstructionsAdvertised = "agentCapabilities._meta.antigravity.systemPrompt.append",
         InstructionsPath = "_meta.antigravity.systemPrompt.append",
         PlanPath = "_meta.antigravity.tier.name",

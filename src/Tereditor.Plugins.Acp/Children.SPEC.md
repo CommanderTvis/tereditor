@@ -128,6 +128,9 @@ Defaults taken: every open question's default below. Status by slice:
    the host only for an agent with a child. The Context tab (`AcpChildView`) draws the files with `AgentContextList`, the offer to create a
    missing file (`childCreate`: only a path the child offers now, inside the agent's folder, created empty, then opened) and the child's notes.
    The child exposes the files it listed to the editor (`ExternalFiles`, by workspace id and root).
+3. Built. `AcpChildAnswer.Items` (`AcpChildItem`: kind skill, hook, mcp or plugin, name, path, scope, detail lines and a mark: `off`,
+   `needs trust`, `not loaded`, `not confirmed`). The Capabilities tab draws a section per kind below ACP's own tool list with the shared
+   `AgentCapabilities` rows, read-only, each opening its file; the item files are exposed to the editor too.
 
 ## Open questions
 
