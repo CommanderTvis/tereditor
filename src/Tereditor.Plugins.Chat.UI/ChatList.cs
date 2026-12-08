@@ -20,6 +20,12 @@ internal interface IChatRowActions
 
     /// <summary>What "Copy link" copies for a link hit's argument.</summary>
     string CopiedLink(string arg) => arg.StartsWith("file:", StringComparison.Ordinal) ? arg[5..] : arg;
+
+    /// <summary>Whether this list's menu offers "Copy Whole Conversation": only the chat itself does, not a subagent's dialog.</summary>
+    bool CanCopyConversation => false;
+
+    /// <summary>Puts the whole conversation, as Markdown, on the clipboard.</summary>
+    Task CopyConversationAsync() => Task.CompletedTask;
 }
 
 /// <summary>
@@ -895,20 +901,29 @@ internal sealed class ChatList : ScrollViewer
     // Right-click copies the selection when there is one, else the message under the pointer; over a link it also offers Copy link.
     private void OpenMenu(Point point)
     {
+        var items = MenuItemsAt(point);
+        if (items.Count == 0) return;
+        var menu = new ContextMenu { ItemsSource = items };
+        menu.Closed += (_, _) => { if (ReferenceEquals(OpenedMenu, menu)) OpenedMenu = null; };
+        OpenedMenu = menu;
+        menu.Open(surface);
+    }
+
+    /// <summary>The items of the right-click menu at a point; the whole-conversation copy is last, and also there on empty space.</summary>
+    internal List<MenuItem> MenuItemsAt(Point point)
+    {
         var index = RowAt(point.Y);
         var inside = index >= 0 && point.Y <= tops[^1];
         var message = HasSelection || !inside ? null : CopyText(rows[index].Item);
         var link = inside && LayoutOf(rows[index], (rows[index].Id, rows[index].Revision, (int)Math.Round(width)))
             .HitAt(new Point(point.X, point.Y - tops[index])) is { Kind: ChatHitKind.Link, Arg: { } arg } ? actions.CopiedLink(arg) : null;
-        if (!HasSelection && message is null && link is null) return;
         var items = new List<MenuItem>();
         if (link is not null) items.Add(Ui.Menu("Copy link", () => _ = CopyTextAsync(link)));
         if (HasSelection || message is not null)
             items.Add(Ui.Menu("Copy", () => _ = message is null ? CopySelectionAsync() : CopyTextAsync(message)));
-        var menu = new ContextMenu { ItemsSource = items };
-        menu.Closed += (_, _) => { if (ReferenceEquals(OpenedMenu, menu)) OpenedMenu = null; };
-        OpenedMenu = menu;
-        menu.Open(surface);
+        if (actions.CanCopyConversation && rows.Count > 0)
+            items.Add(Ui.Menu("Copy Whole Conversation", () => _ = actions.CopyConversationAsync()));
+        return items;
     }
 
     /// <summary>The right-click menu while it shows; the checks read it here, as it is not attached to a control.</summary>

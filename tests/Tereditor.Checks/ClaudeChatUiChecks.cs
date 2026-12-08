@@ -3073,8 +3073,8 @@ internal static partial class ClaudeChatUiChecks
             var below = new Point(origin.X + 600, origin.Y + list.RowTop("a1") + height / 2);
             window.MouseDown(below, MouseButton.Right); window.MouseUp(below, MouseButton.Right);
             Frame(window);
-            Require(list.OpenedMenu?.Items.OfType<MenuItem>().Select(item => item.Header as string).SequenceEqual(["Copy"]) == true,
-                "Away from a link the menu is Copy alone.");
+            Require(list.OpenedMenu?.Items.OfType<MenuItem>().Select(item => item.Header as string).SequenceEqual(["Copy", "Copy Whole Conversation"]) == true,
+                "Away from a link the menu is Copy, then Copy Whole Conversation.");
             list.OpenedMenu!.Close();
         }
         finally { window.Close(); }

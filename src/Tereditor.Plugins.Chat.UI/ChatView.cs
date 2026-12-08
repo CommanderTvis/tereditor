@@ -228,7 +228,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             Dispatcher.UIThread.Post(() => { densityPosted = false; ApplyDensity(); }, DispatcherPriority.Render);
         };
         AttachedToVisualTree += (_, _) => { Start(); ChatPrompts.Mount(workspaceId, chatId, this); promptTarget ??= AgentPrompts.Register(new PromptTarget(this)); if (TopLevel.GetTopLevel(this) is Window window) { deactivating = window; window.Deactivated += Dismiss; } };
-        DetachedFromVisualTree += (_, _) => { Stop(); ChatPrompts.Unmount(workspaceId, chatId, this); promptTarget?.Dispose(); promptTarget = null; if (deactivating is { } window) window.Deactivated -= Dismiss; deactivating = null; };
+        DetachedFromVisualTree += (_, _) => { copyJob?.Cancel(); Stop(); ChatPrompts.Unmount(workspaceId, chatId, this); promptTarget?.Dispose(); promptTarget = null; if (deactivating is { } window) window.Deactivated -= Dismiss; deactivating = null; };
     }
 
     private Window? deactivating;

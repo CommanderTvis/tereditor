@@ -1314,6 +1314,15 @@ internal static class Program
             ClaudeChatUiChecks.MentionMenus();
             return;
         }
+        if (args.SequenceEqual(["--chat-copy"]))
+        {
+            ChatCopyChecks.Run();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ChatCopyChecks.Menu();
+            Console.WriteLine("PASS Chat copy whole conversation checks");
+            return;
+        }
         if (args.SequenceEqual(["--chat-chips"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2178,6 +2187,7 @@ internal static class Program
         Gate.Case("git-events-ui", () => GitEventChecks.RunUi(root));
         Gate.Case("a2ui-submit", A2uiSubmitChecks.Run);
         Gate.Case("agent-resume", () => { AgentResumeChecks.RunHost(Path.Combine(root, "agent-resume")); AgentResumeChecks.RunUi(root); });
+        Gate.Case("chat-copy", () => { ChatCopyChecks.Run(); ChatCopyChecks.Menu(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
