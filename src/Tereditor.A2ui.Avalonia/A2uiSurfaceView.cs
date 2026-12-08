@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -279,14 +280,48 @@ public sealed partial class A2uiSurfaceView : Grid
 
     private void OfferLinkMenu(Button button, Entry entry, ContextRequestedEventArgs args)
     {
-        if (LinkOf(entry.Node) is not { } url) return;
-        var menu = button.ContextMenu ??= new ContextMenu { Name = "A2uiLinkMenu" };
-        menu.Items.Clear();
+        if (LinkOf(entry.Node) is { } url) OfferLinkMenu(button, url, args);
+    }
+
+    /// <summary>The menu of the last right-clicked link, for checks.</summary>
+    internal ContextMenu? LinkMenu { get; private set; }
+
+    /// <summary>Opens "Copy link" and "Open link" for an address; Open link asks first, like a click does.</summary>
+    private void OfferLinkMenu(Control owner, string url, ContextRequestedEventArgs args)
+    {
+        var menu = LinkMenu = new ContextMenu { Name = "A2uiLinkMenu" };
         menu.Items.Add(Ui.Menu("Copy link", () => _ = CopyLinkAsync(url)));
-        // Open link asks first, like a click does.
-        menu.Items.Add(Ui.Menu("Open link", () => AskToOpen(url), button.IsEnabled));
-        menu.Open(button);
+        menu.Items.Add(Ui.Menu("Open link", () => AskToOpen(url), owner.IsEnabled));
+        menu.Open(owner);
         args.Handled = true;
+    }
+
+    /// <summary>
+    /// Makes the links in a Text component's Markdown real: a click without a drag asks to open the address, a right click offers
+    /// Copy link and Open link, and the pointer is a hand over a link. Selection keeps working because the events are only watched.
+    /// Text inside a button leaves the click to the button.
+    /// </summary>
+    private void WireTextLinks(SelectableTextBlock block)
+    {
+        string? pressed = null;
+        bool InButton() => block.GetLogicalAncestors().OfType<Button>().Any();
+        block.AddHandler(PointerPressedEvent, (_, args) =>
+        {
+            pressed = !InButton() && args.GetCurrentPoint(block).Properties.IsLeftButtonPressed ? A2uiText.LinkAt(block, args.GetPosition(block)) : null;
+        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        block.AddHandler(PointerReleasedEvent, (_, args) =>
+        {
+            var url = pressed;
+            pressed = null;
+            if (url is not null && block.SelectionStart == block.SelectionEnd && A2uiText.LinkAt(block, args.GetPosition(block)) == url) AskToOpen(url);
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
+        block.AddHandler(PointerMovedEvent, (_, args) =>
+            block.Cursor = !InButton() && A2uiText.LinkAt(block, args.GetPosition(block)) is not null ? new Cursor(StandardCursorType.Hand) : null,
+            RoutingStrategies.Tunnel, handledEventsToo: true);
+        block.AddHandler(ContextRequestedEvent, (_, args) =>
+        {
+            if (!InButton() && args.TryGetPosition(block, out var at) && A2uiText.LinkAt(block, at) is { } url) OfferLinkMenu(block, url, args);
+        }, RoutingStrategies.Tunnel);
     }
 
     private async Task CopyLinkAsync(string url)

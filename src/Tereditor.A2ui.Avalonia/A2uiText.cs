@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
@@ -8,12 +9,17 @@ namespace Tereditor.A2ui.Avalonia;
 
 /// <summary>
 /// The Markdown subset a Text component shows: headings (# to #####), bullet and numbered lines, paragraphs, and
-/// inline **bold**, *italic* or _italic_, `code` and [label](address) (shown as its label; links do not open from text).
+/// inline **bold**, *italic* or _italic_, `code` and [label](address). An http or https address makes the label a link: a click
+/// asks the surface to open it, a right click offers Copy link and Open link (<see cref="LinkAt"/> finds it). Any other address
+/// shows only its label.
 /// Other markup shows as written. Colors are inherited, so text inside a primary button takes the button's text color.
 /// </summary>
 internal static class A2uiText
 {
     public const double BaseSize = 13;
+
+    /// <summary>The address a link label opens; set on the label's run.</summary>
+    public static readonly AttachedProperty<string?> UrlProperty = AvaloniaProperty.RegisterAttached<Run, string?>("Url", typeof(A2uiText));
 
     private static readonly double[] HeadingSizes = [22, 19, 16, 14, 13];
 
@@ -91,6 +97,7 @@ internal static class A2uiText
                 Flush();
                 run.Append(line, index + 1, middle - index - 1);
                 var label = new Run(run.ToString()) { Foreground = Ui.Accent, TextDecorations = TextDecorations.Underline, FontWeight = weight };
+                if (A2uiUrls.Link(line.Substring(middle + 2, end - middle - 2).Trim()) is { } address) label.SetValue(UrlProperty, address);
                 if (size is { } fontSize) label.FontSize = fontSize;
                 inlines.Add(label);
                 plain.Append(run);
@@ -102,5 +109,22 @@ internal static class A2uiText
         }
         Flush();
         return plain.ToString();
+    }
+
+    /// <summary>The address of the link under a point of the block (in the block's own coordinates), or null.</summary>
+    public static string? LinkAt(SelectableTextBlock block, Point point)
+    {
+        if (block.Inlines is not { Count: > 0 } inlines) return null;
+        var layout = block.TextLayout;
+        var hit = layout.HitTestPoint(new Point(point.X - block.Padding.Left, point.Y - block.Padding.Top));
+        if (!hit.IsInside) return null;
+        var start = 0;
+        foreach (var inline in inlines)
+        {
+            var length = inline switch { Run run => run.Text?.Length ?? 0, LineBreak => Environment.NewLine.Length, _ => 0 };
+            if (hit.TextPosition < start + length) return inline is Run linked ? linked.GetValue(UrlProperty) : null;
+            start += length;
+        }
+        return null;
     }
 }

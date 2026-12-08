@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
@@ -38,6 +39,7 @@ internal static class A2uiRenderChecks
         Media();
         Links();
         LinkMenu();
+        TextLinks();
         Hostile();
         Theme();
         Gallery();
@@ -312,6 +314,78 @@ internal static class A2uiRenderChecks
         window.Close();
     }
 
+    // Markdown links inside a Text component are real links, light and dark, with real pointer events: a click asks first (the
+    // second line's link too), a right click offers Copy link and Open link, a drag still selects text, and a link that is not
+    // http(s) stays a plain label.
+    private static void TextLinks()
+    {
+        var session = new A2uiSession();
+        session.Process([Create("t"), Components("t",
+            Node("""{"id":"root","component":"Column","children":["body"]}"""),
+            Node("""{"id":"body","component":"Text","text":"First line.\nSee [the docs](https://example.com/docs?a=1) and [local](file:///etc/passwd) now."}"""))]);
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                var host = new FakeHost();
+                var (window, view) = Show(session, "t", host, 420, 160);
+                Dispatcher.UIThread.RunJobs();
+                var block = view.GetVisualDescendants().OfType<SelectableTextBlock>().First(b => b.Classes.Contains("a2ui-text"));
+                var inlines = block.Inlines!.OfType<Run>().ToArray();
+                var docs = inlines.Single(run => run.Text == "the docs");
+                Require(docs.GetValue(A2uiText.UrlProperty) == "https://example.com/docs?a=1" && inlines.Single(run => run.Text == "local").GetValue(A2uiText.UrlProperty) is null,
+                    $"{theme}: an http label is a link and a file: label is not.");
+                // The label's position: ask the text layout for the rectangle of its first character.
+                var offset = "First line.".Length + Environment.NewLine.Length + "See ".Length + 2;
+                var rect = block.TextLayout.HitTestTextPosition(offset);
+                var at = block.TranslatePoint(new Point(rect.X + 2, rect.Y + rect.Height / 2), window)!.Value;
+                Require(A2uiText.LinkAt(block, new Point(rect.X + 2, rect.Y + rect.Height / 2)) == "https://example.com/docs?a=1", $"{theme}: the point sits on the link.");
+                window.MouseMove(at);
+                Require(block.Cursor is not null, $"{theme}: the pointer is a hand over a link.");
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseUp(at, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Require(view.PendingLink == "https://example.com/docs?a=1" && host.Opened.Count == 0, $"{theme}: a click on the link asks before it opens.");
+                view.FollowLink(false);
+                window.MouseDown(at, MouseButton.Right);
+                window.MouseUp(at, MouseButton.Right);
+                Dispatcher.UIThread.RunJobs();
+                Require(view.LinkMenu?.Items.OfType<MenuItem>().Select(item => item.Header as string).SequenceEqual(["Copy link", "Open link"]) == true, $"{theme}: a right click offers Copy link and Open link.");
+                Require(view.PendingLink is null && host.Opened.Count == 0, $"{theme}: a right click does not follow the link.");
+                view.LinkMenu!.Items.OfType<MenuItem>().First().RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Dispatcher.UIThread.RunJobs();
+                Until(() => window.Clipboard!.TryGetTextAsync().GetAwaiter().GetResult() == "https://example.com/docs?a=1");
+                view.LinkMenu.Close();
+                // Selection: a drag across the first line selects it and does not ask to open anything.
+                var first = block.TranslatePoint(new Point(2, block.TextLayout.HitTestTextPosition(0).Height / 2), window)!.Value;
+                var end = block.TranslatePoint(new Point(block.TextLayout.HitTestTextPosition(5).X + 1, first.Y - block.TranslatePoint(new Point(0, 0), window)!.Value.Y), window)!.Value;
+                window.MouseDown(first, MouseButton.Left);
+                window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(end, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Require(block.SelectionStart != block.SelectionEnd && view.PendingLink is null, $"{theme}: a drag still selects text.");
+                // A drag that starts on the link selects and does not open it.
+                block.ClearSelection();
+                var dragEnd = new Point(at.X + 20, at.Y);
+                window.MouseDown(at, MouseButton.Left);
+                window.MouseMove(dragEnd, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(dragEnd, MouseButton.Left);
+                Dispatcher.UIThread.RunJobs();
+                Require(view.PendingLink is null, $"{theme}: a drag from a link does not open it.");
+                if (Environment.GetEnvironmentVariable("TEREDITOR_A2UI_GALLERY") is { Length: > 0 } folder)
+                {
+                    Directory.CreateDirectory(folder);
+                    using var frame = window.CaptureRenderedFrame();
+                    frame?.Save(Path.Combine(folder, $"text-link-{theme}.png"), PngBitmapEncoderOptions.Default);
+                }
+                window.Close();
+            }
+        }
+        finally { Ui.Apply(original); }
+    }
+
     // A right click on a link button offers Copy link and Open link, light and dark; Copy link puts the address on the clipboard,
     // Open link asks first, and a button that is not an openable link keeps no menu. Frames are saved when TEREDITOR_A2UI_GALLERY is set.
     private static void LinkMenu()
@@ -341,7 +415,7 @@ internal static class A2uiRenderChecks
                 inner.RaiseEvent(args);
                 Dispatcher.UIThread.RunJobs();
                 Require(args.Handled, $"{theme}: the link answers a right click with its own menu.");
-                var menu = ((Button)link).ContextMenu?.Items.OfType<MenuItem>().ToArray() ?? [];
+                var menu = view.LinkMenu?.Items.OfType<MenuItem>().ToArray() ?? [];
                 Require(menu.Select(item => item.Header as string).SequenceEqual(["Copy link", "Open link"]), $"{theme}: a right click on a link offers Copy link and Open link, got [{string.Join(", ", menu.Select(item => item.Header))}].");
                 Require(host.Opened.Count == 0 && view.PendingLink is null, $"{theme}: a right click does not follow the link.");
                 menu[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
@@ -351,13 +425,14 @@ internal static class A2uiRenderChecks
                 Dispatcher.UIThread.RunJobs();
                 Require(view.PendingLink == "https://example.com/a?b=1#top" && host.Opened.Count == 0, $"{theme}: Open link waits for the user's confirmation.");
                 view.FollowLink(false);
+                var linkMenuBefore = view.LinkMenu;
                 foreach (var key in new[] { "plain", "bad" })
                 {
                     var other = (Control)view.ControlFor(key)!;
                     var text = other.GetVisualDescendants().OfType<SelectableTextBlock>().First();
                     var otherArgs = new ContextRequestedEventArgs { RoutedEvent = Control.ContextRequestedEvent, Source = text };
                     text.RaiseEvent(otherArgs);
-                    Require(((Button)other).ContextMenu is null, $"{theme}: '{key}' is not a link and keeps its own menu.");
+                    Require(!otherArgs.Handled || ReferenceEquals(view.LinkMenu, linkMenuBefore), $"{theme}: '{key}' is not a link and keeps its own menu.");
                 }
                 Click(view, "go");
                 view.FollowLink(false);

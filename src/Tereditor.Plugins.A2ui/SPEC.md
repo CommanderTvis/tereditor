@@ -77,8 +77,10 @@ in Host.Core and the UI) name it; the chat folders' `ChatA2ui` only recognizes t
 Agent surfaces are untrusted. They run no code: functions are the basic catalog's 14 plus `@index`, regexes run
 under the engine's limits, and there is no HTML. `openUrl` opens only http and https, and only after the user confirms
 the address in the pane. A right click on a button whose action is `openUrl` (a link, in the pane and inline in chats) offers
-"Copy link" and "Open link", the labels Markdown links use; Open link asks the same way a click does. Markdown links inside a
-Text component stay inert labels, and Text is selectable like other text. Video and audio have no player: a card shows the address and an Open button (web addresses
+"Copy link" and "Open link", the labels Markdown links use; Open link asks the same way a click does. A Markdown link
+`[label](https://…)` inside a Text component is a real link too (http and https only; other addresses stay plain labels): a
+click without a drag asks first, a right click offers the same two items, and Text stays selectable. Text inside a button
+leaves the click to the button. Video and audio have no player: a card shows the address and an Open button (web addresses
 open in the browser, local files are revealed). Sizes are bounded by the engine's limits (`A2uiProtocol`).
 
 ## Checks

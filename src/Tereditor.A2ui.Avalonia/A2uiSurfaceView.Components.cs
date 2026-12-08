@@ -24,7 +24,11 @@ public sealed partial class A2uiSurfaceView
             case "#placeholder":
                 return new Entry(type, new TextBlock { Classes = { "a2ui-placeholder", "a2ui-leaf" }, TextWrapping = TextWrapping.Wrap });
             case "Text":
-                return new Entry(type, new SelectableTextBlock { Classes = { "a2ui-text", "a2ui-leaf" }, TextWrapping = TextWrapping.Wrap });
+                {
+                    var block = new SelectableTextBlock { Classes = { "a2ui-text", "a2ui-leaf" }, TextWrapping = TextWrapping.Wrap };
+                    WireTextLinks(block);
+                    return new Entry(type, block);
+                }
             case "Image":
                 {
                     var media = new MediaState(this);
