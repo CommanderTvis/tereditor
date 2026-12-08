@@ -10,11 +10,15 @@ tags: [plugins, security]
 
 # Plugin security
 
-Today a plugin is code in the host process and in the app, with the user's full rights
-([Trust](SPEC.md#trust)). This spec replaces that for plugins tereditor does not ship. The plugin API stays the
-contract; what changes is where an untrusted plugin runs and what it can reach from there. When this spec is
-adopted, it supersedes the "There is no sandbox" paragraph and "sandboxing or crash isolation" in the API spec's
-out-of-scope list.
+A builtin plugin is code in the host process and in the app, with the user's full rights
+([Trust](SPEC.md#trust)). This spec covers plugins tereditor does not ship. The plugin API stays the
+contract; what changes is where an untrusted plugin runs and what it can reach from there.
+
+Status. Built: the classification of every root-context member (`[PluginAmbient]`, `[PluginPermission]`,
+`[PluginCrossing]`), the generator and its rules, the channel, the runner and the UI protocol
+([Isolated runtime](SPEC.md#isolated-runtime)), all run by the checks only. Not built: the sandboxes and
+`tereditor-confine`, the broker, grants and their prompts, the manifest's `permissions` field and the audit log.
+Until they exist no shipping host runs an external plugin. The rest of this spec is the design they follow.
 
 ## The two invariants
 
@@ -47,11 +51,12 @@ reads an id, path or client key the plugin claims.
 Inside the sandbox a plugin process can read its plugin directory and the runner, read and write its own state
 directory (H19) and a private temporary directory, and use its channel. Nothing else.
 
-Linux uses Landlock and seccomp, applied by a small helper (`tereditor-confine`, C built with the pinned Zig) that
-then executes the runner: Landlock allows reading the plugin and runner directories and writing only the state and
-temporary directories, and seccomp refuses sockets, other processes' memory, `io_uring` and terminal injection. This
-replaced bubblewrap (namespaces and binds), because Ubuntu 24.04 restricts unprivileged user namespaces through
-AppArmor, and the helper needs no external binary and no privilege. The costs: Linux 5.13 at least, and 6.7 for
+Linux is to use Landlock and seccomp, applied by a small helper (`tereditor-confine`, C built with the pinned Zig,
+not written yet) that then executes the runner: Landlock allows reading the plugin and runner directories and
+writing only the state and temporary directories, and seccomp refuses sockets, other processes' memory, `io_uring`,
+terminal injection and new sessions or process groups. Namespaces (bubblewrap) are not used, because Ubuntu 24.04
+restricts unprivileged user namespaces through AppArmor; the helper needs no external binary and no privilege. The
+costs: Linux 5.13 at least, and 6.7 for
 Landlock's network rules (below that, seccomp alone blocks sockets); without PID and mount namespaces a plugin can
 learn which paths exist (`stat`) though it cannot read them; whether it works inside containers, where headless
 tereditor's image runs, is unverified until the Linux sandbox slice probes it. macOS uses a Seatbelt profile generated per plugin (unconfirmed:
@@ -161,22 +166,27 @@ placed in an agent's instructions are all code execution, and are classified tha
 ### Every member, classified
 
 This covers every member of `IPluginHostContext`, `IPluginUIContext` and the interfaces and registrations
-reachable from them, as listed in the three `PublicAPI.Unshipped.txt` files.
+reachable from them, as listed in the three `PublicAPI.Unshipped.txt` files. For the two root contexts the
+classification is in source: each member carries `[PluginAmbient]` or `[PluginPermission("<family>")]` (such as
+`process` or `terminal.input`; the scope after the colon is part of a grant, not of the attribute), and the
+generator writes it into the member tables. Members of the interfaces and records reached from them carry no
+attribute, so their rows below, and the `files.write`, `files.secrets`, `net:`, `processes.control` and `open.url`
+permissions, which no root member carries, are design only.
 
 Ambient members need no permission. They are granted by enabling the plugin and are listed on its card:
 
 - Its own namespace: `Id`, `Log`, `Method`, `Publish`, `Settings`, `OnSettings`, `UpdateSettingsAsync`,
   `ReadState`, `WriteState`, `StateDirectory`, `AssetsDirectory`, `ReadAssetAsync`, `Preference` (`Get`, `Set`,
-  `Remove`), `RequestAsync`, `Subscribe`, `Invalidate`.
+  `Remove`), `RequestAsync`, `Subscribe`, `Invalidate`, `OnUserDisabled`.
 - Declared dependencies: `Dependency`.
 - Workspace metadata: project and workspace names, paths and branches, and the projection's terminal tabs and
   roster. This covers `Projects`, `TerminalTitle`, `WorkspacesAsync`, `WorkspaceAsync`, `WatchWorkspaceAsync`, `OnWorkspace`,
   `Host`, `WatchHost`, `OnReconnect` and `OnWorkspaceRemoved`.
 - The instruction texts plugins compose for agents, which the agents read anyway: `PromptTexts` and
   `ToolGuidanceSections`.
-- UI surfaces: `SideTool`, `Companion`, `FocusCompanion`, `FileViewer`, `SettingsSection`, `SlotSection`,
+- UI surfaces: `SideTool`, `AgentPane`, `Companion`, `FocusCompanion`, `FileViewer`, `SettingsSection`, `SlotSection`,
   `HeaderItem`, `WorkspaceAction`, `TabDecoration`, `FileIconSlot`, `DocumentLinkSlot`, `FileAction`,
-  `TerminalTabAction`, `KeymapAction`, `Document`, `RepoHostUI`, `Launcher` (registering it, plus `Launchers` and
+  `TerminalTabAction`, `KeymapAction`, `Document`, `RepoHostUI`, `RepoHostReviewSection`, `SlotView`, `WorkspaceChips`, `Launcher` (registering it, plus `Launchers` and
   `OnLaunchersChanged`), `TerminalAccessory` (the row with its `Focus`, `SetKeyEncoding`, `TabKey` and
   `WorkspaceId`), `Editors.ReportSelection`, in-window `Notify`, and `Prompt`, which is always drawn with the
   plugin's name and icon. The same holds for `IRepoHostSurface`'s `Changed`, `RefreshStatus`, `PreviewAsync`,
@@ -184,8 +194,10 @@ Ambient members need no permission. They are granted by enabling the plugin and 
   plugin.
 - Navigation: `RevealTool`, `RevealLabel` and `RevealAsync` (a host path shown in the user's own file manager; the
   plugin reads nothing through it), `OpenSettings`, `OpenDocumentAsync`, `OpenTextDiffAsync`, `EnterDefaultWorkspaceAsync`,
-  `SetDiffScope`, `OpenCommitChanges`, `Editors.OpenAsync` and `Editors.Close`, and `OpenTerminalAsync` without a
-  `Command`.
+  `SetDiffScope`, `OpenCommitChanges`, `OpenRepoHostLinkAsync`, `Editors.OpenAsync` and `Editors.Close`, and
+  `OpenTerminalAsync` without a `Command`.
+- Acts the app confirms or the user started: `DeleteBranchAsync` (through the app's confirm-and-undo flow) and
+  `TurnOnRuntimeAsync` (the user pressed a button to download a runtime).
 - User-mediated reads, where the user's act is the grant: the file the user opened in the plugin's viewer, the
   target of an action the user invoked, and the path the user chose in `PickFileAsync`. Picking grants `files.read`
   on that path for the activation.
@@ -198,19 +210,19 @@ Permissioned members:
 | `files.read:<scope>` | `ReadFileAsync`, `FileRevision`, `ObserveFileRevision`, `OnFilesChanged`, `Editors.OnEvent` (selections carry text) | reads files in your projects |
 | `files.write:<scope>` | `Editors.SaveAsync`, and the brokered write surface | changes files in your projects |
 | `files.secrets:<scope>` | reads of key, certificate and `.env`-pattern files inside a granted workspace | reads secrets stored in your projects |
-| `files.external:<paths>` | `ExternalFiles` | offers files outside your projects for editing |
+| `files.external:<paths>` | `ExternalFiles`, `ReadOnlyExternalFiles` | offers files outside your projects for editing |
 | `net:<host>[:<port>]` | brokered outbound connections, `ILanguageServerInstallation.Http`, `FetchNuGetAsync`, `GitRunOptions.Network` | talks to these servers |
 | `net.loopback.route` | `Route`, `PublicBaseUrl` | serves your terminals and agents on this computer |
-| `process:<executable>` | `GitAsync` (as `process:git` with the fixed argument shape above; network operations are the unconfined form), `RunToolAsync`, `IWorkspaceEnvironmentEdit.RunAsync` and `Find`, `ILanguageServerInstallation.RunAsync`, `FindTool`, `RequireTool` and `FindDotnet`, `LanguageServerSpec.LaunchAsync`, `InstallAsync` and `FindFallbackAsync`, and the brokered start surface | runs this program with your rights |
+| `process:<executable>` | `GitAsync` (as `process:git` with the fixed argument shape above; network operations are the unconfined form), `RunToolAsync`, `IWorkspaceEnvironmentEdit.RunAsync` and `Find`, `ILanguageServerInstallation.RunAsync`, `FindTool`, `RequireTool` and `FindDotnet`, `LanguageServerSpec.LaunchAsync`, `InstallAsync` and `FindFallbackAsync`, the runtime members (`ResolveRuntimeAsync`, `BunPathAsync`, `TrackRuntimeProcess`, `RuntimeStatusAsync`, `DownloadRuntimeAsync`, `RemoveRuntimeDownloadAsync`, `PurgeRuntimeDownloadsAsync`, `SetRuntimeConsent`), and the brokered start surface | runs this program with your rights |
 | `terminal.command` | `OpenTerminalAsync` with a `Command`, `AgentLauncher.TerminalCommand` and `Open` | runs commands in new terminals |
-| `terminal.input` | `WriteTerminal`, `ITerminalAccessoryApi.Write` and `HoldInput`, `RevivePrefill` | types into your terminals |
+| `terminal.input` | `WriteTerminal`, `StartTerminalAsync`, `CloseTerminalAsync`, `EmbedTerminal`, `ITerminalAccessoryApi.Write` and `HoldInput`, `RevivePrefill` | types into your terminals |
 | `terminal.read` | `ITerminalAccessoryApi.ReadScreenTailAsync`, `OnTerminal`, `Terminals` with pids, `WorkspaceForProcess`, `ShellEnvironmentAsync` (environments carry secrets) | reads your terminals and their environment |
 | `shell.environment` | `TerminalEnvironment`, `AgentLaunch` and `AgentLaunchContributions` on either side (other plugins' contributions carry environment values), `WorkspaceEnvironment`, `WorkspaceEnvironmentStep`, `OnWorkspaceEnvironment`, and every `IWorkspaceEnvironmentEdit` member other than `RunAsync` and `Find` (`Get` reads variables, which carry secrets; `Set`, `PrependPath` and `ShellInit` change them; `Directory`, `DefaultDirectory`, `Edited`, `MatchesDefault`, `Report` and `Log` come with the step) | changes what your shells and agents run |
 | `agent.instructions` | `Prompt` (H20), `ToolGuidance`, `Tool` (H4), `SetInstructionSectionAsync` | tells your agents what to do |
 | `agent.records` | `AgentRecord`, `SetAgentRecord`, `AgentSessions`, `ListAgentSessions`, `OnInstructionSectionsChanged`, `InstructionSectionsAsync` | reads and labels your agent sessions |
-| `language.server` | `LanguageServer` registration and everything reachable from its hooks, except what runs programs or reaches the network, which also needs `process:` or `net:`. That is `ILanguageServerInstallation` (`Root`, `Platform`, `ServerCache`, `SharedCache`, `InstallationPath`, `SessionDirectory`, `Workspace`, `WorkspaceState`, `FindInstalled`, `AcceptedTerms`), `ILanguageServerStart` (`Expand`, `FullPath`, `Manifests`, `Options`, `ResolveProjectJdk`, `ServerCache`, `SessionDirectory`, `Workspace`, `WorkspaceState`, `Log`), `ILanguageServerSession` (`RequestAsync`, `Contains`, `SupportsCommand`, `SetProgress`, `SetState`, `SetUnavailable`, `Track`, `Workspace`) and `ILanguageServerPrime` (`Source`, `SourceState`, `Target`, `TargetState`). The server's cache, installation, session and workspace-state directories are bind-mounted read-write into the plugin's sandbox under this grant | provides code intelligence |
+| `language.server` | `LanguageServer` registration, `PurgeLanguageServerDownloadsAsync`, and everything reachable from its hooks, except what runs programs or reaches the network, which also needs `process:` or `net:`. That is `ILanguageServerInstallation` (`Root`, `Platform`, `ServerCache`, `SharedCache`, `InstallationPath`, `SessionDirectory`, `Workspace`, `WorkspaceState`, `FindInstalled`, `AcceptedTerms`), `ILanguageServerStart` (`Expand`, `FullPath`, `Manifests`, `Options`, `ResolveProjectJdk`, `ServerCache`, `SessionDirectory`, `Workspace`, `WorkspaceState`, `Log`), `ILanguageServerSession` (`RequestAsync`, `Contains`, `SupportsCommand`, `SetProgress`, `SetState`, `SetUnavailable`, `Track`, `Workspace`) and `ILanguageServerPrime` (`Source`, `SourceState`, `Target`, `TargetState`). The server's cache, installation, session and workspace-state directories are bind-mounted read-write into the plugin's sandbox under this grant | provides code intelligence |
 | `language.settings` | `LanguageSettingsAsync`, `OnLanguageChanged`, `SetLanguageSettingAsync` (only `lsp-enabled`, `java-kotlin-provider`, `language-limits`, `language-server:<id>` and `language-tool:<program>`), `LanguageCallAsync` (only `catalog`, `resolution`, `provision`, `configurationSchema` and `running`) and `LanguageTermsAsync` | changes how language features are switched on and set up |
-| `repo.host` | `RepoHost`, `OnBranchStatus`, `CommitChecksAsync`, `IRepoHostSurface.ApplyAsync` and `OpenPrAsync` | acts on your pull requests |
+| `repo.host` | `RepoHost`, `OnBranchStatus`, `CommitChecksAsync`, `RepoHostRemotesAsync`, `IRepoHostSurface.ApplyAsync` and `OpenPrAsync` | acts on your pull requests |
 | `processes.read` | `Processes` (`Table`, `Usage`, `LanguageServers`, `LanguageServerName`, `OwnedProcesses`, `RefreshAsync`) | sees what runs on your computer |
 | `processes.control` | `IProcessHost.StopProcessAsync`, `StopLanguageServerAsync`, `ManageOwned`, `ReportOwned` and `ReleaseOwned` | stops programs on your computer |
 | `clipboard.write` | `CopyText`, `IRepoHostSurface.CopyCommandAsync` | writes your clipboard |

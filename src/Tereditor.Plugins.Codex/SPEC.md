@@ -10,8 +10,7 @@ parent: group-plugins-agents
 
 Originally ported from the former ThinkRail fork's Codex plugin (wire version 3; workspace naming and its
 prompt/last-message report fields are removed).
-Disabled by default. Host and UI communicate only through plugin contracts. Pi subscription
-invitation is excluded by the tereditor product contract. Codex runs in terminals only; it has no chat mode.
+Disabled by default. Host and UI communicate only through plugin contracts. Codex runs in terminals only; it has no chat mode.
 
 ## Acceptance contract
 
