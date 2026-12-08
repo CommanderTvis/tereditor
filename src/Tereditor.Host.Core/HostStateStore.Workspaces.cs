@@ -21,7 +21,8 @@ public sealed partial class HostStateStore
     /// </summary>
     public async Task<IDisposable> LockWorkspacesAsync(CancellationToken cancellationToken)
     {
-        await workspaceGate.WaitAsync(cancellationToken);
+        // A contended gate must not resume on the caller's UI thread just to hand back the lease.
+        await workspaceGate.WaitAsync(cancellationToken).ConfigureAwait(false);
         return new Gate(workspaceGate);
     }
 
