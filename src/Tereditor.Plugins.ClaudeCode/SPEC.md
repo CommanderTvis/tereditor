@@ -11,8 +11,8 @@ tags: [plugins, claude-code]
 
 # Claude Code
 
-Originally ported from the former ThinkRail fork's Claude Code plugin. This plugin integrates the external Claude Code terminal program;
-it does not provide Pi execution. A launch is presented either as that terminal program or, in chat mode (below), as a conversation over the CLI's own headless protocol; other AI chat components are not restricted and are added as their own plugins. It is disabled by default.
+This plugin integrates the external Claude Code CLI. A launch is presented either as that terminal program or, in chat mode
+(below), as a conversation over the CLI's own headless protocol. It is disabled by default.
 
 ## Boundary
 
@@ -111,9 +111,8 @@ helper, a gateway, or some policies; then the session runs with ordinary tools a
 a terminal as typed text and sets no variable there. Verified against the 2.1.335 bundle and headless runs; a live code mode session was not run.
 
 Unset launch defaults persist as empty strings so a merged settings update can clear an earlier override.
-Wire version 2 covers these added settings: the strict settings schema would make older UI halves
-fall back to defaults, so mismatched host/UI halves stay dormant.
-
+The manifest's wire version (5) rises with the settings and contract shape: the strict settings schema would make an
+older UI half fall back to defaults, so mismatched host/UI halves stay dormant.
 
 ## Chat mode (host)
 
@@ -129,11 +128,11 @@ the bytes are those the reflection serializer wrote for the same shapes.
 Process. A chat's child is `claude --output-format stream-json --verbose --input-format stream-json
 --include-partial-messages --replay-user-messages --permission-prompt-tool=stdio`, plus the settings' model, effort,
 permission mode, advisor, Chrome and appended prompt file, the bundled plugin directory, and the session flags below. It
-runs without `-p`, the way the Agent SDK starts the CLI (Claude Code may soon limit `-p` to `--bare`): stdin, stdout and stderr are pipes, and the CLI reads a non-terminal stdin as a headless run. `claude --help` still says the stream-json flags "only work with --print", so this rests on that auto-detection, which is not a documented contract; a CLI release could change it. Never give the child a terminal stdin, or it starts the TUI (`--claude-chat-host` asserts no `-p`/`--print` and a piped stdin). It
+runs without `-p`, the way the Agent SDK starts the CLI: stdin, stdout and stderr are pipes, and the CLI reads a non-terminal stdin as a headless run. `claude --help` still says the stream-json flags "only work with --print", so this rests on that auto-detection, which is not a documented contract; a CLI release could change it. Never give the child a terminal stdin, or it starts the TUI (`--claude-chat-host` asserts no `-p`/`--print` and a piped stdin). It
 gets the environment a terminal launch gets (the prompt file, scratch and worktree directories, `CLAUDE_CODE_SSE_PORT` for
 the IDE bridge, `TEREDITOR_UI_LAUNCH=claude`, `THINKRAIL_MCP_URL` bound to the chat) and every other plugin's
 launch contribution (wrapper, arguments, environment) composed as `AgentLaunchComposition` does for a command line; the
-hook plugin's status URL is blanked because the chat reports its own status. The IDE bridge is unchanged and still serves terminals, but a headless chat child does not reach it. Probed against the
+hook plugin's status URL is blanked because the chat reports its own status. The IDE bridge serves terminals only: a headless chat child does not reach it. Probed against the
 real CLI (2.1.310): a `-p` child ignores `CLAUDE_CODE_SSE_PORT` plus the lock file, with or without `--ide` or
 `CLAUDE_CODE_AUTO_CONNECT_IDE`; `--mcp-config` with a `ws-ide` entry (the type in the CLI's config schema) is skipped with
 "unknown MCP server type"; and the `mcp_set_servers` control request answers "IDE transports are registered by the CLI
@@ -210,7 +209,7 @@ cleared by the restarted child's init, so the chip never looks idle during the r
 
 Control. The model and permission mode change in the header only after the CLI's success response (`set_model`,
 `set_permission_mode`). The effort level changes live too: `apply_flag_settings` with `effortLevel`, confirmed by `applied.effort` from `get_settings`
-(probed against CLI 2.1.310; the extension does the same). Only a CLI that rejects the request gets the older restart on the same
+(probed against CLI 2.1.310; the extension does the same). A CLI that rejects the request gets a restart on the same
 session with `--effort` and a notice. A chip never shows an arrow: a change under way is the current value and an ellipsis. Interrupt, stop task and rewind-files are control requests; a conversation rewind
 replays the transcript up to the chosen prompt and resumes the CLI at the message before it with `--fork-session`.
 A fork is a new chat record that branches the same way when first opened.
@@ -225,8 +224,7 @@ under the plugin state directory, never in a project) as one map keyed by worksp
 the last send consumed and a last-change time. The write is atomic (the plugin state mechanism) and debounced: it happens 500 ms after the last
 change (the plugin can no longer write state once it is being stopped, so a change younger than that is lost with the host; the clients still
 hold their text). Bounds: text at most 100,000 characters, at most 200 stored chats (the least recently changed are
-dropped first, keeping a non-empty draft over an empty one), and a removed workspace drops its drafts. No host-protocol field was added:
-the methods and push are namespaced additions to the Claude Code plugin contract.
+dropped first, keeping a non-empty draft over an empty one), and a removed workspace drops its drafts.
 
 Revival. Each chat's session id, directory, model, effort, permission mode, title and pending fork are kept in the plugin's
 user state (`chats.json` under the plugin state directory, never in a project). Opening a known chat after an app restart
@@ -327,6 +325,7 @@ mark Running (`command_mark`); an idle mark leaves the hook's Blocked, Done or F
 shell's own marks around Claude and terminals without marks change nothing; the hook keeps reporting either way.
 `--plugins` (Claude Code host) and `--codex` check the mapping; `--plugins` also checks the host telling a foreground
 program's mark from the shell's.
+
 ## Configuration
 
 The pane resolves configuration for the first shown Claude terminal, then the first shown terminal,
@@ -461,7 +460,7 @@ instructions" setting, parent folders Claude Code skips for a worktree nested in
 external imports approval was already given (that row keeps saying it is needed). Checked by `--claude-code`.
 
 Plugins and marketplaces are one PLUGINS section. Each listed marketplace is a parent row (its scope,
-source and menu as before) and the plugins named `plugin@marketplace` hang below it, drawn with the same
+source and menu) and the plugins named `plugin@marketplace` hang below it, drawn with the same
 tree connectors and stem as an `@`-imported file under its importer (`UI/ClaudeTree.cs`). Plugins whose
 marketplace is not listed, or that have none, sit under a last parent row "No marketplace", so every
 plugin shows once. Marketplaces keep their listed order, plugins theirs. A click on a parent folds its
@@ -480,16 +479,15 @@ lists at most 500 parts. Names are the ones Claude Code shows (`plugin:skill`, `
 command, agent or output style shows its frontmatter `description` on one line. A hook shows its event, matcher and
 type, never its command. An MCP server shows its name and transport, an LSP server its file types. No env value,
 header, argument or token is ever sent to the pane. Not listed: `bin/` executables, channels, user configuration and
-`.mcpb` bundles. `Parts` is null when the files are not found; the row then says "Files not found". The wire change
-is the new `Parts` field and the `ClaudePluginPart` and `ClaudePluginPartKind` types.
+`.mcpb` bundles. `Parts` (`ClaudePluginPart`, `ClaudePluginPartKind`) is null when the files are not found; the row
+then says "Files not found".
 
 The plugin row shows a count line ("12 skills, 3 agents") and folds, shut by default. Opened, it shows one heading
 row per kind ("Skills · 12") with the parts below, each with its name, description and a button that opens the file
 that declares it, through the same viewer as other capability files. A disabled plugin's parts are drawn greyed.
 Plugin files are readable through the pane but never written from it.
 
-A skill row's source link opens its `SKILL.md` (the skill itself is a folder; opening the folder as a file failed with
-"Could not find file"). Its menu, after "Turn off…", has "Open SKILL.md" and "Open <file>" for the folder's first ten
+A skill row's source link opens its `SKILL.md`, not the skill's folder. Its menu, after "Turn off…", has "Open SKILL.md" and "Open <file>" for the folder's first ten
 other files (`ClaudeSkillFile.Files`: relative paths, links left out, at most 200 and four folders down; the host lets
 the pane open them), the move entries below, the file manager entry and "Delete skill…". A subagent row of the user or
 the project has the file manager entry and "Delete subagent…". The file manager entry is named as the platform names it
@@ -527,20 +525,24 @@ The Settings value composer suggests documented values for keys whose value set 
 `modelSettings.*.effortLevel`, `theme`, `tui`, `outputStyle`, `forceLoginMethod`,
 `autoUpdatesChannel` and similar) as chips that fill the text field; the field still saves any
 string, since a newer Claude Code may accept values the table lacks. A `*` segment matches one key
-segment. Keys the schema types as boolean are composed as two side-by-side On and Off options, named `…_true` and `…_false` (the current one selected, none while unset; arrows move and select) and written unquoted; a setting value that opens the editor is underlined in the link color with a hand cursor and a focus wash, a read-only one is plain; unknown keys
-keep the free shape switch. Sources, cited per row: the settings JSON schema at
+segment. Sources, cited per row: the settings JSON schema at
 https://json.schemastore.org/claude-code-settings.json, https://code.claude.com/docs/en/model-config
-and `claude --help` (`--permission-mode` choices). The edit review names its scopes "Your settings",
+and `claude --help` (`--permission-mode` choices). Keys the table lacks take the closed value set and kind of the
+generated settings reference (below). Boolean keys (the table's, or `boolean` in the reference) are composed as two
+side-by-side On and Off options, named `…_true` and `…_false` (the current one selected, none while unset; arrows move
+and select) and written unquoted; a setting value that opens the editor is underlined in the link color with a hand
+cursor and a focus wash, a read-only one is plain; unknown keys keep the free shape switch. The edit review names its scopes "Your settings",
 "Project settings" and "Local project settings", each with the pane's scope chip.
 
 The documented keys come from Claude Code's settings reference, https://code.claude.com/docs/en/settings-reference,
-pinned in the generated `ClaudeSettingsReference.cs` (shared by host and UI; first generated 2026-11-13). Per key it
+pinned in the generated `ClaudeSettingsReference.cs` (shared by host and UI). Per key it
 keeps the anchor the page's index links to, the index's one-line summary, the files it may go in, the first clause of
 its type and default, and the closed value set when the type lists one; it also pins every heading id of the page.
-`scripts/GenerateSettingsReference.cs` refreshes it (`dotnet run --file GenerateSettingsReference.cs` from `scripts/`,
-`-- --check` to compare), reading the page's `.md` form for the text and the page itself for the heading ids, and fails
-when an index anchor has no heading. The schemastore schema is not the source: on 2026-11-13 it lacked about sixty
-documented keys. Every documented key links to `settings-reference#<anchor>` with the page's own anchor
+This module's `scripts/GenerateSettingsReference.cs` (`src/Tereditor.Plugins.ClaudeCode/scripts/`; its lock file is
+rewritten by `scripts/mise run restore:update`) refreshes it when run by hand from that folder (`dotnet run --file GenerateSettingsReference.cs`,
+`-- --check` to compare) and its diff read. It reads the page's `.md` form for the text and the page itself for the
+heading ids, and fails when an index anchor has no heading. The schemastore schema is not the source: on 2026-11-13 it
+lacked about sixty documented keys. Every documented key links to `settings-reference#<anchor>` with the page's own anchor
 (`permissions.allow` → `#permissions-allow`); an unlisted nested key links to its nearest documented ancestor, an
 unknown key has no link. The checks verify each anchor against the pinned heading ids offline.
 
@@ -588,8 +590,9 @@ Remove still works; rows without it keep their look and height. The footer (path
 its launch words and the case that sets it: `model` (`--model`), `effortLevel` (`--effort`), `permissions.defaultMode`
 (`--permission-mode`), `advisorModel` (`--advisor`) and `claudeInChromeDefaultEnabled` (`--chrome`, `--no-chrome`), each only when
 the matching plugin setting, preset or chat choice is set; and `apiKeyHelper` and `env` (including `env.*`) when a Model
-source is chosen (generated `--settings` file or a cloud platform's variables). The checks assert the launcher's default
-flags and the generated settings file's keys match this list. tereditor does not turn off EnterWorktree or add tool denies.
+source is chosen (generated `--settings` file or a cloud platform's variables); `permissions.deny` always, for the
+`--disallowedTools=EnterWorktree` every launch adds (above; the file's own denials still apply). The checks assert the
+launcher's default flags and the generated settings file's keys match this list.
 
 The Settings tab lists the set keys (with source, shadowed values and Remove) and, after them, the documented keys no
 file sets, under "Not set · documented by Claude Code": every match while the filter has text, behind a "Show N
@@ -657,12 +660,11 @@ decision: only while no tereditor window is focused and the host's notification 
 Interrupts fire no CLI hook, so the host polls the transcript's last conversation turn, ignoring
 bookkeeping and rejecting markers older than the current running turn. The poll (once a second per
 running tab, the last 16 KB) parses only whole object lines: the empty piece after the final newline and
-a line cut by the tail are skipped, so it throws no exception (the Mac counters showed 2 a second with two
-agent tabs; `--memory-workload`: 240 to 0 per minute for two tabs, 15.4 to 9.4 MB allocated).
+a line cut by the tail are skipped, so it throws no exception (`--memory-workload` measures it).
 
 Token usage is read from the hook's transcript path, incrementally over complete lines, in 64 KB chunks
-parsed from UTF-8 (a longer line grows the buffer for that read only): the first read of a 40 MB transcript
-allocates 0.8 MB, not 201 MB as a whole-file read did (`--memory-workload`). Streaming
+parsed from UTF-8 (a longer line grows the buffer for that read only), so a long transcript is never loaded
+whole (`--memory-workload`). Streaming
 blocks with one message id count once at the last usage; subagent transcripts contribute too.
 There is no estimated usage or subscription cost. Older hooks without a transcript path retain the
 fork's standard-directory fallback. That directory is `<CLAUDE_CONFIG_DIR or ~/.claude>/projects/<cwd
@@ -674,8 +676,8 @@ Session ids are tereditor's. Every launch that starts a new conversation (no `--
 `--teleport`, `--fork-session`, `--session-id` or `--print` among its arguments) gets a fresh UUID as
 `--session-id <uuid>`, placed before any positional prompt. Process detection reads the id from the
 command line (`--session-id`, or `--resume` with an id; never a fork) the moment it sees the new process,
-so the record names the session before any hook reports. Hooks still move it afterwards: a report with a
-different session id (/clear, /resume, a fork) replaces the record's id as before.
+so the record names the session before any hook reports. A later report with a different session id
+(/clear, /resume, a fork) replaces the record's id.
 
 Revive retains invocation flags, removes old positional prompts and resume/continue/session-id flags,
 and runs the result as the revived terminal's program (`RevivePrefill.Program`): nothing is typed into a
@@ -742,19 +744,22 @@ Each workspace retains its content and the pane its selected tab. An unchanged c
 preserves the body, scope and surface controls, including local input and scroll state.
 The generic launcher supplies a fresh Claude SVG icon through its owning asset reader for
 consumer plugins, at the requested size and theme tint.
-New-launch presets retain the four model aliases opus/fable/sonnet/haiku.
+The launcher's model presets are the aliases opus, fable, sonnet and haiku (`ClaudeLaunch.Models`).
 
 The terminal's model and effort chips show what Claude Code's hooks last reported (`model` and `effort.level` in the
-hook input, `model_switch` for a switch), with a tooltip saying so: it is not a live read. Per-session terminal-driving
-model and effort pickers are retired. They typed `/model` and `/effort`, walked Claude's TUI by screen-scraping and
-believed the result; no authoritative live source for a session's model or effort exists, the scraping was unstable
-and the popup showed rendering glitches. Gone with them: the menus, the model-list discovery and its host cache
-(`modelListGet`/`modelListPut`), the optimistic `effort_switch` update, the draft guard and `PickerChip`. The chip builder is shared (`TerminalFacts.OpenerChip` in Agent.UI, also used by Codex's terminal). A click on
-either chip only opens Claude's own picker: `ClaudeTerminalAccessory.OpenPicker` types `/model` or `/effort` plus Enter
-once and focuses the terminal, and the user chooses with the arrow keys inside Claude. tereditor never types a
-selection and keeps no state for it. Before typing, the click reads the bottom 24 rows of the screen off the UI thread (`ITerminalAccessoryApi.ReadScreenTailAsync`, faint placeholder cells omitted) and `PromptGuard.Classify` decides: an empty prompt box types as above; a draft (text after `❯`, or text between the prompt line and the box's bottom border, including an open slash-command menu's `/…`) types nothing and notifies "Clear the prompt first: it holds a draft."; no prompt box (an open picker row `❯ 1.`, an unknown screen) types nothing and notifies "Not at the prompt.". The same guard covers the `/ide` chip. The accessory also registers the tab as an `AgentPrompts` target (Agent UI kit spec) while Claude runs there, with the same classifier and `ClaudeTerminalAccessory.InputStatus` over the hook status (Blocked is a dialog; no report yet, as at the trust prompt, is unknown), so an Agent UI button press is sent with Enter only at an idle, empty prompt. After the read the click checks the tab is still the same and the session not Running. Claude's own placeholder is `Message @agent…`. The chips are disabled with a tooltip while the session is Running, and their
-automation names are `Open model picker` and `Open effort picker`. Launch-time model and effort (launcher, Settings
-defaults, `--model`/`--effort`) are untouched. The `/ide` switch still types its command under a `HoldInput()` hold.
+hook input, `model_switch` for a switch), with a tooltip saying so: no authoritative live source for a session's model
+or effort exists, so tereditor never drives Claude's TUI to change them and keeps no state for a choice. The chips come
+from the shared `TerminalFacts.OpenerChip` (Agent.UI, also used by Codex's terminal). A click only opens Claude's own
+picker: it types `/model` or `/effort` plus Enter once and focuses the terminal, and the user chooses inside Claude.
+Before typing, the click reads the bottom of the screen off the UI thread and goes through the Agent UI `PromptGuard`
+([Agent UI](../Tereditor.Plugins.Agent.UI/SPEC.md)) with Claude's prompt glyph `❯`, its picker row (`❯ 1.`) and its
+placeholder (`Message @agent…`): a draft or a screen that is not the prompt types nothing and shows the guard's notice.
+After the read the click checks the tab is still the same. The `/ide` chip types `/ide on|off` through the same guard.
+The chips are disabled with a tooltip while the session is Running, and their automation names are `Open model picker`
+and `Open effort picker`. The accessory also registers the tab as an `AgentPrompts` target while Claude runs there,
+with the same classifier and `ClaudeTerminalAccessory.InputStatus` over the hook status (Blocked is a dialog; no report
+yet, as at the trust prompt, is unknown), so an Agent UI button press is sent with Enter only at an idle, empty prompt.
+Launch-time model and effort (launcher, Settings defaults, `--model`/`--effort`) are separate.
 Launch flags use shell syntax appropriate to the
 host, with agent view disabled by default and the host's prompt file first. Caller prompts stack
 independently. The settings switches affect app-started sessions, not commands the user types.
@@ -772,7 +777,7 @@ The Bash hook sits in its own PreToolUse group with one handler per tool the scr
 `git grep`, `sed`), each with an `if` condition (`Bash(rg *)` and so on). Claude Code evaluates `if` (permission-rule syntax, one
 rule per handler, tool events only) since 2.1.85 (docs: code.claude.com/docs/en/hooks, "Common fields" and "How `if` patterns match
 Bash commands"; checked against 2.1.334's docs). Every other Bash call spawns no process. A CLI that ignores `if` runs the script
-for every Bash call as before, and the script filters itself, so no version gate is needed; the plugin already needs 2.1.251
+for every Bash call, and the script filters itself, so no version gate is needed; the plugin already needs 2.1.251
 (`PostModelSwitch`). A compound command with two of these tools runs the script once per matching handler: the note stays advisory.
 The status hooks (`on-*.sh`) and `edit-diagnostics.sh` carry no `if`: they must see every tool call (or the host decides by
 file type), and one rule cannot name Edit, Write and NotebookEdit. Codex's hooks.json has no `if` field; Pi and omp have no hook file.
@@ -839,7 +844,7 @@ The chat view follows ThinkRail's web chat (`apps/web/src/chat`) in layout and v
 | `virtualRows`, `rowHeightEstimates`, `readingBand`, `scrollGeometry`, `useChatScroll` | `ChatList`: one drawn surface inside a scroll viewer, as the kit's trees draw; only the rows near the viewport are laid out and drawn, none owns a control | row heights are measured (kept by item, revision and width) or estimated by `ChatRowEstimates`, so the scrollbar is sized from guesses refined as rows come into view; the reading band (a line a tenth of the viewport, 48 to 80 pixels, below the top) names the row and offset into it that is put back when heights above change, rows are inserted or removed, the width changes or the tab is shown again; stick-to-bottom with jump to latest; item stubs expose a list of items to assistive technology |
 | text selection (the webview's native selection) | `ChatList` keeps a selection layer over the drawn rows: anchor and focus are a row id and a character offset into the row's selectable text (its text runs joined by a line break), so they survive virtualization, streaming growth and height changes; highlight is painted from `TextLayout` hit-test ranges with `Ui.TextSelection`; drag within and across rows with edge auto-scroll, double click a word, triple click a paragraph or line, Shift+click extends, Cmd/Ctrl+A selects the transcript, Cmd/Ctrl+C and a context menu Copy put the plain text on the clipboard; a link activates on release only when the pointer did not drag; rows far from the viewport are read in short slices for copy and are never kept | the plan card's `SelectableTextBlock` with Comment on selection sends `ChatPlanComment(quote, comment)` |
 | tool call card (3.2 to 3.5), thinking blocks (3.3) | `ToolCards` holds the words and `ChatRowLayout.Tool` draws them: a status dot (accent while pending, red for a failed call, warning for a denied one, green otherwise; drawn still, not blinking), a bold name and a monospace secondary text per tool as in the extension's table (Bash description else command; `Read basename (lines a-b)` or `(from line n)`; Edit and Write basename; `Glob pattern: "p"`; `Grep "p" (in path, glob: g, type: t)`; `<skill> skill`; `Update Todos`; `Web Fetch url`; `Web Search query`; `Edit Notebook Cell file:cell`; `Artifact path`; `Sent files`; `Agent: description`; MCP `<Server humanised> [<tool>]` with the first present of query, message, channel (as `#channel`), repo, url (hostname), path, title, search, text, cut with an ellipsis at 40 characters, 30 for text; `Claude in Chrome [Tool]`), a secondary line under it (Edit: added, removed or `Modified` from the line counts, `Edit failed`; Write: its line count while running, `Write succeeded`, `Write failed`; Glob, Grep and Search: `No matches found`, `1 line of output`, `N lines of output`; NotebookEdit status; `Fetched from url`; WebSearch `Allowed: .. \u00B7 Blocked: ..`), and, when the card is open, the IN and OUT rows: a label, then the text in a bordered box clipped to 60 pixels with a fade, which opens whole in a dialog titled `<Tool> tool input` or `output` (an output the wire cut is fetched first) when it is over 250 characters or three lines. The Agent card has IN (the prompt) only and `Open thread`; Read, Skill, Edit, Write, Grep, Glob, Search, WebFetch, WebSearch, Artifact and SendUserFile have no IN or OUT of their own (a failed call still shows its OUT); `ToolSearch` is never drawn; every other tool is the generic card with the input as indented JSON. A thinking block is collapsed, `Thinking...` with ` \u00B7 N tokens` while it streams, `Thought for Ns` (rounded seconds from `ChatThinkingItem.DurationMs`) after and `Thinking` when no duration is known (a transcript replay); one without text is a static label | the extension's `Edit` line for an equal count of added and removed lines is read as `Modified`; the header of a card is a single line, not clamped to two |
-| composer and chrome (4.1 to 4.9) | Shift+Tab (anywhere in the view) cycles `ChatHeader.PermissionModes` (the machine's own list when the host sent none), and the mode button's tooltip is `<description>. Click to change, or press Shift+Tab to cycle.`; the `/` menu groups entries under Context, Model, Customize, Settings, Slash Commands, Support and MCP servers in that order (a CLI command sits in its `ChatCommand.Section`, an unknown section follows Slash Commands, `No matching commands` when none match), with a `/` button titled `Show command menu (/)`; finished `@path`, `@"path with spaces"` and `#L10-20` mentions show as removable chips above the input; the context pie shows only with under 50% of the window left, its tooltip `N% of context remaining until auto-compact.` and a click sends `/compact`; the working word is `ChatHeader.Activity` with `...` (`Compacting...`); `ChatHeader.Banner` is a dismissible banner remembered by its key; Rewind opens a dialog titled `Rewind` that shows `Checking code changes…` from `chatRewindPreview`, then `N lines will be removed and M lines will be added across K files:` with the files and `Rewinding does not affect files edited manually or via bash.`, or `The code has not changed, so no code will be restored.`, with `Restore conversation` / `Restore code and conversation` and `Never mind`; the `Waiting for permission…` and `Waiting for your answer…` placeholders are the extension's; Esc interrupts a running turn from anywhere unless a request is waiting, a menu is open or the history overlay is; bash mode: a `!` typed first into an empty box (when the header has `CanRunShell`) turns it into a shell prompt (a bold accent `!` before the input, the placeholder `Run a shell command`), the `/` and `@` menus and mention chips are off, Enter runs the command instead of sending it and the box returns to messages, Up and Down recall the commands run in the chat, and Esc (taking priority over interrupting the turn) or Backspace on an empty box leaves the mode, Esc keeping the text; a draft in bash mode is kept on this client only (with a leading `!`) and never shared; the command's card shows `! command`, its state (`running…`, `stopped`, `exit N`) and Stop while it runs, and cannot be folded while it runs | built-in menu actions are only Attach file…, Resume conversation, New conversation, Switch model… and View help docs (Customize and Settings are empty unless the host names them; omitted because tereditor has no honest equivalent: Clear conversation and Export conversation, Rewind from the menu, Thinking, Toggle fast mode, Account & usage, MCP servers, Hooks, Permissions, Status, Sandbox, Memory, Instructions, Output styles, Manage plugins, Claude in Chrome, Claude Design, Bookmarks, General config, Focus view, Open Claude in Terminal, Sign out, Switch account, Mention file from this project); the pie's window is the context window less the output the model may reserve (at most 20,000 tokens) and a 13,000-token buffer, the extension's own constants (`Pf5` and `_v0` in its bundle); the stats bar with its five-cell context meter stays beside the pie; mentions are chips beside a plain-text input, not inside it; past conversations have no Web tab, groups or archive; wording that is not the extension's is listed under Neutral phrases below |
+| composer and chrome (4.1 to 4.9) | Shift+Tab (anywhere in the view) cycles `ChatHeader.PermissionModes` (the machine's own list when the host sent none), and the mode button's tooltip is `<description>. Click to change, or press Shift+Tab to cycle.`; the `/` menu groups entries under Context, Model, Customize, Settings, Slash Commands, Support and MCP servers in that order (a CLI command sits in its `ChatCommand.Section`, an unknown section follows Slash Commands, `No matching commands` when none match), with a `/` button titled `Show command menu (/)`; finished `@path`, `@"path with spaces"` and `#L10-20` mentions show as removable chips above the input; the context pie shows only with under 50% of the window left, its tooltip `N% of context remaining until auto-compact.` and a click sends `/compact`; the working word is `ChatHeader.Activity` with `...` (`Compacting...`); `ChatHeader.Banner` is a dismissible banner remembered by its key; Rewind opens a dialog titled `Rewind` that shows `Checking code changes…` from `chatRewindPreview`, then `N lines will be removed and M lines will be added across K files:` with the files and `Rewinding does not affect files edited manually or via bash.`, or `The code has not changed, so no code will be restored.`, with `Restore conversation` / `Restore code and conversation` and `Never mind`; the `Waiting for permission…` and `Waiting for your answer…` placeholders are the extension's; Esc interrupts a running turn from anywhere unless a request is waiting, a menu is open or the history overlay is; bash mode: a `!` typed first into an empty box (when the header has `CanRunShell`) turns it into a shell prompt (a bold accent `!` before the input, the placeholder `Run a shell command`), the `/` and `@` menus and mention chips are off, Enter runs the command instead of sending it and the box returns to messages, Up and Down recall the commands run in the chat, and Esc (taking priority over interrupting the turn) or Backspace on an empty box leaves the mode, Esc keeping the text; a draft in bash mode is kept on this client only (with a leading `!`) and never shared; the command's card shows `! command`, its state (`running…`, `stopped`, `exit N`) and Stop while it runs, and cannot be folded while it runs | built-in menu actions are only Attach file…, Resume conversation (unless the header sets `NoResume`), New conversation, Switch model… and View help docs (when the agent has a help link); Customize and Settings are empty unless the host names them; the rest are left out (below); the pie's window is the context window less the output the model may reserve (at most 20,000 tokens) and a 13,000-token buffer, the extension's own constants (`Pf5` and `_v0` in its bundle); the stats bar with its five-cell context meter stays beside the pie; mentions are chips beside a plain-text input, not inside it; past conversations have no Web tab, groups or archive; wording that is not the extension's is listed under Neutral phrases below |
 | `AskUserQuestionCard`, `askState` | question panel above the composer for `ChatQuestionItem`: tabs for several questions, single and multi select, `Type your answer…`, `Submit answers` and `No` through `chatAnswerQuestion`, Esc declines; a single-select question where an option has `Preview` shows a side pane after a 150 ms hover (the Markdown, or `No preview for this option`); answered, the row in the list folds to the answers | the draft lives in the transcript, so it survives the row's replacement; the card's texts (header, tabs, question, option labels and descriptions, hint) are `SelectableTextBlock`s, and a press and release on one that did not drag still clicks its tab or option, a drag only selects (selection stays within one text block); a multi-select question never shows the pane |
 | permission request | one panel above the composer, first in first out, the list dimmed behind it: the extension's question per tool, `Yes` / `Yes, allow ...` / `No` answered with 1, 2, 3 or Enter, Left and Right choosing where the rule is saved, a reason box, Esc declines, an editable Bash command | the request leaves no row of its own; the tool's card stays in the list |
 | failure, compaction, retry and restart notices | by `ChatNoticeItem.Category`: a failure card with Try again (the last prompt sent again) when retryable, a rule for compaction, quiet lines for retry and restart | |
@@ -847,7 +852,7 @@ The chat view follows ThinkRail's web chat (`apps/web/src/chat`) in layout and v
 
 ### Attachments and paste
 
-Paste belongs to the composer, not to its text box: Cmd/Ctrl+V, Shift+Insert and the box's own Paste take one road, which tries files, then an image (Avalonia's bitmap format, which reads PNG and, on macOS, TIFF), then text, and only text goes into the box (big text as a token, see "Pasted text" in `src/Tereditor.Plugins.Chat/SPEC.md`). A box alone would ignore a clipboard that holds an image and no text. An image or PDF (pasted, dropped or picked) is read on the UI machine, capped at 5 MB with a message, shown as a chip with a thumbnail and a remove control (an image is also an `[Image #N]` token in the box, see "Image pointers" in the Chat SPEC; removing the chip removes the token), and sent in `ChatAttachment.Data` with its `MediaType`: the host turns it into a base64 `image` (or `document`) content block in the stream-json user message, refuses more than 8 MB, and keeps only the name in the transcript, so a host on another machine needs no path. Other files are `@path` mentions as before. Checked on the headless in-memory clipboard (key, Shift+Insert, files, text only, the size cap) and, host-side, by a fake CLI that asserts it received the image block; not checked against the real macOS pasteboard.
+Paste belongs to the composer, not to its text box: Cmd/Ctrl+V, Shift+Insert and the box's own Paste take one road, which tries files, then an image (Avalonia's bitmap format, which reads PNG and, on macOS, TIFF), then text, and only text goes into the box (big text as a token, see "Pasted text" in `src/Tereditor.Plugins.Chat/SPEC.md`). A box alone would ignore a clipboard that holds an image and no text. An image or PDF (pasted, dropped or picked) is read on the UI machine, capped at 5 MB with a message, shown as a chip with a thumbnail and a remove control (an image is also an `[Image #N]` token in the box, see "Image pointers" in the Chat SPEC; removing the chip removes the token), and sent in `ChatAttachment.Data` with its `MediaType`: the host turns it into a base64 `image` (or `document`) content block in the stream-json user message, refuses more than 8 MB, and keeps only the name in the transcript, so a host on another machine needs no path. Other files are `@path` mentions. Checked on the headless in-memory clipboard (key, Shift+Insert, files, text only, the size cap) and, host-side, by a fake CLI that asserts it received the image block; not checked against the real macOS pasteboard.
 
 ### Composer layout
 
@@ -857,11 +862,11 @@ The chat has no header of its own: no title row and no start banner, the list st
 
 One compact list for all three: as wide as the composer and never over 640 px, no taller than two fifths of the chat, one fixed-height row per entry (the name semibold in a 168 px column, the description after it, muted and ellipsized to one line; the whole text, argument hint included, is the tooltip and the accessible name), section titles as small muted caps labels with room above them, and a virtualizing list, so with hundreds of skills only the rows in view exist. Filtering is as you type and the keys are unchanged.
 
-The `@` menu has two modes. A query that begins with `/`, `~`, `./`, `../` or a drive (`C:\`, `C:/`) completes a path: `chatCompletePath` (`ChatPathParams` with the text as typed) makes the host list the directory before the last separator, resolved against the chat's working directory (`~` against the host user's home), directories first then files, filtered by the last segment ignoring case, hidden entries only when that segment starts with `.`, at most 50, no recursion, links listed as what they point to. A missing or unreadable directory lists nothing and shows no menu. Choosing a directory inserts `@<dir>/` (as typed, `~` kept) with no space and opens the next level; choosing a file inserts `@<path> `, quoted when it has spaces. Any other query searches the workspace (`chatFiles`) the way Claude Code's terminal does: files and the directories above them from `git ls-files` (a folder that is not a repository is walked instead, skipping dependency and build directories, at most 20,000 entries), matched fuzzily and ranked (the name equals the query, starts with it, contains it, the path contains it, then the query as a subsequence of the name, then of the path), an empty query listing the top level, at most 50; a chosen directory inserts `@<dir>/` with no space and opens the next level (a folder with spaces inserts the quoted path with its quote still open: `@"/a/My Docs/`); a relative query with a separator that finds nothing there falls back to the directory listing. A host that fails `chatCompletePath` makes the view fall back to the workspace search. Claude Code reads the `@path` itself; the view sends the text unchanged. Its bundle (`cli.js`) takes `@"…"` and `@path` out of the prompt text and expands `~` and `~/` against the home of the machine it runs on, with other relative paths against its working directory; a path outside it is subject to Claude Code's own read permission. Read from the bundle, not run against a live Claude Code in a stream-json session. The shared host code (`ChatFileSearch`) serves the menu.
+The `@` menu completes a path query (`/`, `~`, `./`, `../`, a drive) with `chatCompletePath` and searches the workspace with `chatFiles` otherwise, both served by the shared `ChatFileSearch`; the rules are in [Chat](../Tereditor.Plugins.Chat/SPEC.md#mention-completion). The workspace search follows Claude Code's terminal: files and the directories above them from `git ls-files` (a folder that is not a repository is walked instead, skipping dependency and build directories, at most 20,000 entries), matched fuzzily and ranked (the name equals the query, starts with it, contains it, the path contains it, then the query as a subsequence of the name, then of the path), an empty query listing the top level, at most 50; a relative query with a separator that finds nothing there falls back to the directory listing. The Claude Code host sends the `@path` text unchanged and the CLI reads it: its bundle (`cli.js`) takes `@"…"` and `@path` out of the prompt text and expands `~` and `~/` against the home of the machine it runs on, with other relative paths against its working directory; a path outside it is subject to Claude Code's own read permission. Read from the bundle, not run against a live Claude Code in a stream-json session.
 
 ### Chat zoom
 
-Each chat zooms by itself, like a terminal's font and unlike the page: Ctrl or Cmd with the wheel, a trackpad pinch (magnify), a touch pinch on Android, and Mod+=, Mod+- and Mod+0 while the chat has focus (the window's page-zoom chords stand aside for a focused chat through `ZoomChords`; anywhere else they zoom the page as before). The range is 60% to 250%, remembered per chat id in the `chat-zoom` preference, and the level shows briefly in a floating plate that moves nothing. The whole chat sits in a layout transform, so the list, panels, composer and dialogs-in-place reflow at the scaled width: row layouts are cached by item, revision and width, and the scale is carried by the width, so no cache needs a second key; row estimates and the reading band, selection and hit rectangles work in the chat's own units. The popups (menus, flyouts) are outside the transform and keep the page's size.
+Each chat zooms by itself, like a terminal's font and unlike the page: Ctrl or Cmd with the wheel, a trackpad pinch (magnify), a touch pinch on Android, and Mod+=, Mod+- and Mod+0 while the chat has focus (the window's page-zoom chords stand aside for a focused chat through `ZoomChords`; anywhere else they zoom the page). The range is 60% to 250%, remembered per chat id in the `chat-zoom` preference, and the level shows briefly in a floating plate that moves nothing. The whole chat sits in a layout transform, so the list, panels, composer and dialogs-in-place reflow at the scaled width: row layouts are cached by item, revision and width, and the scale is carried by the width, so no cache needs a second key; row estimates and the reading band, selection and hit rectangles work in the chat's own units. The popups (menus, flyouts) are outside the transform and keep the page's size.
 
 ### Resizing and page zoom
 
@@ -873,7 +878,7 @@ A pick in the question panel repaints in place: the option marks (fixed-size, sa
 
 ### Past conversations
 
-The flyout lists the host's sessions newest first under Today, Yesterday, Previous 7 days and Older (local calendar days), one fixed-height line each: the title ellipsized, small markers (`this chat`, `open in another tab`, and `chat` when a tereditor chat started the session), and a quiet right-aligned time (`5m ago`, `3h ago`, `Yesterday`, `3d ago`, then `Sep 25` or `Sep 25, 2025`) with the full local date and time in the tooltip. It is bounded like the command menu and virtualized. One session has one child: `ChatSessionInfo.ChatId` names the chat of the workspace that runs a session, choosing such a session focuses that tab, choosing this chat's own does nothing, and `chatOpen` refuses a resume of a session another chat of the workspace runs (`That conversation is already open in another tab (chat <id>).`). `ChatSessionInfo.StartedIn` is `chat` when the host has a chat record for the session; it cannot say where any other session began, so a terminal session carries no label. The host derives each title from the session's first real prompt as one line: whitespace collapses, `<command-name>` wrappers read as the command with its arguments, `<local-command-…>` output and the local-command caveat are skipped, and 120 characters at most. The launcher's Resume a session (`--resume`, with or without `--fork-session`) opens this same list (`ChatView.BuildSessionList`, search box, buckets, rows) anchored on the launcher control instead of a plain menu. Pi and omp show the same list from their launchers through `ChatSessionPicker` (Chat.UI: it loads off the UI thread, a newer request cancels the older, a load over 20 seconds ends with a toast).
+The flyout lists the host's sessions newest first under Today, Yesterday, Previous 7 days and Older (local calendar days, headers with extra space above), one fixed-height line each: the title, which gives way with an ellipsis, then, right-aligned and never clipped, a muted relative time (`5m ago`, `3h ago`, `Yesterday`, `3d ago`, then `Sep 25` or `Sep 25, 2025`), the message count when the host sends it, and small markers (`this chat`, `open in another tab`, and `chat` when a tereditor chat started the session). The tooltip has the title, the full local date and time and the markers. It is bounded like the command menu and virtualized. One session has one child: `ChatSessionInfo.ChatId` names the chat of the workspace that runs a session, choosing such a session focuses that tab, choosing this chat's own does nothing, and `chatOpen` refuses a resume of a session another chat of the workspace runs (`That conversation is already open in another tab (chat <id>).`). `ChatSessionInfo.StartedIn` is `chat` when the host has a chat record for the session; it cannot say where any other session began, so a terminal session carries no label. The host derives each title from the session's first real prompt as one line: whitespace collapses, `<command-name>` wrappers read as the command with its arguments, `<local-command-…>` output and the local-command caveat are skipped, and 120 characters at most. The launcher's Resume a session (`--resume`, with or without `--fork-session`) opens this same list (`ChatView.BuildSessionList`, search box, buckets, rows) anchored on the launcher control instead of a plain menu. Pi and omp show the same list from their launchers through `ChatSessionPicker` (Chat.UI: it loads off the UI thread, a newer request cancels the older, a load over 20 seconds ends with a toast).
 
 ### Hover and focus in the drawn list
 
@@ -892,7 +897,6 @@ What is drawn per item kind (the extension's semantics, ThinkRail's look):
 Selection and popups:
 
 - A selection highlights glyphs only: each line's highlight ends at its last glyph plus a 4 px newline cue, never at the box edge, and is clipped to the clip its text draws in, so text clipped away (the IN and OUT boxes clip at 60 px) is neither highlighted, selectable nor copied. No highlight is painted in gaps between blocks or rows, and an empty row draws none.
-- The past-conversations flyout lists two-line rows: the title ellipsized, then a muted subtitle of the relative time, the message count when the host sends it, and the markers (`this chat`, `open in another tab`, `chat`), which never clip (the title gives way). Rows have a hover and selected wash and a thin separator; date-bucket headers have extra space above.
 - Every hand-built popup of the chat (the searchable model list, the past-conversations flyout, the slash and @ menu, the Skills list, the send options, the usage popover, the question preview pane) is one visual system from `ChatPopup`: one surface (`Ui.Surface`, a step lighter than the page in the dark theme), `Ui.BorderBrush` border, radius 6 and the same 6 px padding on all four sides; lists, scroll viewers and rows inside have no fill of their own, the only fills being the `Ui.Hover` and `Ui.Selected` washes on the row (radius 4); rows inset 8 px, and the header label, bucket headers and row text share that left line while the search box and the rows' wash share the list's left edge; search placeholders use `Ui.Muted`; nothing extends past the container and long text ellipsizes inside its row. `--claude-chat-ui` checks this in both themes.
 - The model, effort, permission-mode, attach (File… or Folder…) and `+` pickers are menus: the app's `ContextMenu` and `MenuItem`, drawn as the Settings theme menu (`Ui.Elevated`, `Ui.BorderBrush`, radius 6, the `Ui.Hover` wash), opened from their chip and rebuilt on each open, so rows, radio and check marks, submenus, keyboard navigation (arrows, Enter, Esc) and accessibility are the platform's. The value in force is a checked radio row; one click chooses and closes. A row's detail (a flagship's description, the effort in force, `Resume a session`, the MCP count) is a muted one-line part after its label; permission-mode rows show only the name with the description as the tooltip; effort levels are lowercase. More models stays a hand-built popup of the family above (container, muted `Model` header, rows of one height with a fixed check column): a menu cannot hold its search box, and its rows carry a star and a hide control and fold by section.
 
@@ -904,8 +908,8 @@ Left out on purpose, with the reason:
 - Ratings and bookmarks on replies: they report to the vendor and persist to a store the contract has no place for.
 - The Web (remote sessions) tab, session groups and archive: they need claude.ai accounts and state tereditor does not hold.
 - Mentions as chips inside the input: the input is a plain text box; finished mentions show as removable chips above it instead.
-- Built-in slash actions tereditor cannot honestly do: Clear conversation, Export conversation, Rewind from the menu, Thinking, Toggle fast mode, Account & usage, MCP servers, Hooks, Permissions, Status, Sandbox, Memory, Instructions, Output styles, Manage plugins, Claude in Chrome, Claude Design, Bookmarks, General config, Focus view, Open Claude in Terminal, Sign out, Switch account and Mention file from this project. The menu offers Attach file…, Resume conversation, New conversation, Switch model… and View help docs.
-- Side questions, the browser and terminal collaborators and the per-row timestamps. (Big pastes do collapse to a token in the composer; see "Pasted text" in the Chat SPEC.)
+- Built-in slash actions tereditor cannot honestly do: Clear conversation, Export conversation, Rewind from the menu, Thinking, Toggle fast mode, Account & usage, MCP servers, Hooks, Permissions, Status, Sandbox, Memory, Instructions, Output styles, Manage plugins, Claude in Chrome, Claude Design, Bookmarks, General config, Focus view, Open Claude in Terminal, Sign out, Switch account and Mention file from this project.
+- The browser and terminal collaborators and the per-row timestamps.
 
 Neutral phrases made up here (checked against the webview spec and its bundle; the extension's own wording is used wherever it exists there): `The code cannot be restored to this point.` (a refusal without a reason), `Couldn't check the code: …`, `Couldn't list sessions: …`, `Working · Ns` (the extension's visible busy word was not found; its screen-reader strings are `Claude is working.` and `Compacting conversation.`), the Rewind dialog's title `Rewind`, `Comment on selection`, `Open thread`, `Open diff: <path>`, `Load full output`, `Jump to latest`, `Send options`, `Stop and send`, `Queue`, `Thinking...` with `· N tokens` (the extension shows `Thinking…` in its activity line and the spec gives `Thinking...` for the block), `1 line` / `N lines` in the secondary lines (the spec writes `line(s)`), `Skills`, `attach file`. Recovered from the bundle and used as is: `No preview for this option`, `Checking code changes…`, `The code has not changed, so no code will be restored.`, `N lines will be removed and M lines will be added across K files:`, `Rewinding does not affect files edited manually or via bash.`, `Never mind`, `Restore conversation` and `Restore code and conversation` (the extension's third choice, `Restore code`, is not offered because `chatRewind` always drops the later turns), `Search sessions…`, `Loading sessions…`, `No sessions yet`, `No sessions found`, `Waiting for permission…`, `Waiting for your answer…`, `Open a new conversation in a new tab or the sidebar`, `Type your answer…`, `Submit answers`, `No, keep planning`, `Send feedback and keep planning`. Still unrecoverable: the extension's visible streaming word, its exact empty-state for a failed session list, and whether `Edit` shows `Modified` for an equal count of added and removed lines.
 
@@ -919,13 +923,12 @@ spec-amendment documents, `asking-user-questions`, `spec-graph`, `writing-specs`
 `setting-up-a-project`, `importing-a-codebase`, `starting-a-new-project`, `shipping-a-pr` with its
 phase documents, and `add-highlighting`.
 The highlighting skill prepares importable TextMate JSON grammars and filename patterns
-for Settings › Highlighting without modifying tereditor's state files. Five more are adapted from
-the former ThinkRail fork's workflow skills; the routing, brainstorming and question skills
-are JetBrains ThinkRail's at `be06fb019` (its design interview with the bug branch, explicit rejected
-alternatives and promotion into durable specs), and `spec-graph` is its `packages/spec-graph` skill.
-ThinkRail shipped them to pi only, so delivery to
-this CLI is tereditor's own. Their single source is `src/Tereditor.Plugins.Agent.Skills`, staged into
-the plugin at build and shared with the Codex plugin; neither plugin references the other.
+for Settings › Highlighting without modifying tereditor's state files. The routing, brainstorming and question skills
+come from JetBrains ThinkRail at `be06fb019` (its design interview with the bug branch, explicit rejected alternatives
+and promotion into durable specs), `spec-graph` from its `packages/spec-graph` skill, and the other workflow skills
+from the former ThinkRail fork; ThinkRail shipped them to pi only. Their single source is
+`src/Tereditor.Plugins.Agent.Skills`, staged into the plugin at build and shared with the Codex plugin; neither plugin
+references the other.
 
 The text differs from the fork's only where pi's was untrue here: the app is tereditor, pi's
 `ask_user_question`, `read`, `edit`, `web_search` and `fetch_content` become the session's own means
@@ -946,20 +949,20 @@ uses this build’s assets directly, without a separate installed-cache version 
 stale preview refusal, preservation, token routes, session identity, spending, continuation Stop,
 revive, client folding, the shipped skills' shape, direct plugin arguments and revival path replacement, a real authenticated WebSocket IDE initialization/catalog/zero-based selection/action
 round trip addressed to one app client, the tab tools' reply words, a file reference reaching only its workspace's session, and headless configuration/launcher/settings lifecycle,
-agent newline mode removal and retained accessory identity. `--notifications` drives the real UI half
-with injected status pushes and a recording notifier: blocked, done and failed notify while unfocused;
-a focused app, a continuation Stop, an interrupted run and answered attention do not. It also runs the host halves of
+agent newline mode removal and retained accessory identity. It also runs the host halves of
 the configuration mutation scenarios through the plan/apply methods the pane's composers
 call (an `@`-import at depth one, an MCP server added to `.mcp.json` then denied locally, a skill,
 hook and plugin written to the project with a plugin move and marketplace add previewed and run
 through a recording CLI, connectors parsed from `claude mcp list`, a local override shadowing a
-user value) and both launcher scenarios through the real launcher, menu and settings. The native terminal probe checks
-agent fallback, default, kitty and modifyOtherKeys input bytes. Hook scripts have
+user value), both launcher scenarios through the real launcher, menu and settings, and `ClaudeContextChecks`.
+`--notifications` drives the real UI half with injected status pushes and a recording notifier: blocked, done and
+failed notify while unfocused; a focused app, a continuation Stop, an interrupted run and answered attention do not.
+The native terminal probe checks agent fallback, default, kitty and modifyOtherKeys input bytes. Hook scripts have
 their own shell checks. The integrated `--plugins` runner includes these checks.
 
-The terminal chip cases check that the model and effort facts come from the hook report and that `OpenPicker` types
-exactly `/model` (or `/effort`) plus Enter once, focuses the terminal, never types a selection and does nothing while
-the session is Running. They do not exercise a live Claude Code.
+The terminal chip cases check that the model and effort facts come from the hook report and that
+`ClaudeTerminalAccessory.TypeIfPromptEmptyAsync` types `/model` plus Enter once at an empty prompt, never over a draft
+or another screen, and nothing while the session is Running. They do not exercise a live Claude Code.
 
 Still required: the remaining IDE action
 and failure cases, the pane-driven halves of the configuration cases (composer dialogs and their narrow-pane
@@ -988,44 +991,31 @@ Context labels delimit the active tab name with quotation marks, including the n
 
 ## Language tools
 
-The prompt appendix directs navigation and post-edit inspection through `lsp_navigate` and
-`lsp_diagnostics`, with `lsp_status` for initialization and recovery. Calls identify the edited
-workspace explicitly. A subagent inherits the parent's MCP connection but not the prompt, and an LSP call
-without `workspace` routes to the parent's workspace, so the prompt tells the parent to write the subagent's
-workspace path, the `workspace` rule and the navigation/diagnostics/status guidance into its brief. Agents start any language server a task needs without asking, unless language services are disabled. Partial or unavailable inspection is reported.
+The appended prompt is composed from the host's and the enabled plugins' prompt contributions (Plugin API H20,
+`PromptTexts`): the plugins' tool items ahead of this plugin's text, and sections after it, so toggling a plugin, the
+language services setting or a project section reaches the next terminal. The Code Intelligence section
+(`core.code-intelligence`, `CorePrompt.cs`) is the host's own text, present only while language services are enabled,
+and composed per workspace from the language census ([Language services](../Tereditor.Host.Core/Language/SPEC.md#agents),
+[Plugin API](../Tereditor.Plugins.Api/SPEC.md) H20); a launch never waits for the census. Each terminal appends its
+workspace's composition, less the sections its project turns off, from `<stateDir>/claude-code/workspaces/<hash>.md`
+(`TEREDITOR_CLAUDE_PROMPT_FILE`); without a workspace the shared file names no server.
 
-Capabilities explicitly lists `lsp_navigate`, `lsp_diagnostics` and `lsp_status`, their workspace/subagent
-routing, and the LSP management pane. It identifies the bundled Claude plugin MCP declaration as the
-connection source and explains installation/enabling rather than claiming an unchecked live connection.
-Its configuration guidance follows the [workbench](../Tereditor.UI/SPEC.md#language-intelligence).
+The section is strict: an agent MUST use `lsp_navigate` for symbol questions before grep or whole-file reads, MUST run
+`lsp_diagnostics` with `paths` on every edited file before declaring done (a build is no substitute), and starts any
+missing or stopped server itself through `lsp_status` without asking; only user-disabled settings are respected and
+reported. A subagent inherits the MCP connection but not the prompt, and an LSP call without `workspace` routes to the
+parent's workspace, so a delegating parent MUST put the workspace path, the `workspace` rule, these rules and a request
+to report its `lsp_navigate`/`lsp_diagnostics` call counts into the brief, and reject a report with none for code work.
+It also documents the project's `.tereditor/language.toml` ([language services](../Tereditor.Host.Core/Language/SPEC.md#project-language-file)):
+agents edit it directly, keep comments and unknown keys, and put no host paths or secrets in it. Air Context's
+paragraph (only while that plugin is enabled) adds MUST `context_search` first. `PromptChecks` asserts these phrases in
+both Claude Code and Codex, their absence with the feature or plugin off, and that the fixed Code Intelligence text stays
+under 3,600 characters.
 
-Agent instructions request `lsp_diagnostics` with `paths` for every edited file or
-`scope: "workspace"` for project source files, including unopened files. Agents must inspect
-per-file checked/pending/skipped/error coverage; scans use running servers only.
-
-Agent guidance explains discovering language servers and explicitly starting each needed server through MCP before mixed-language diagnostic scans, while respecting disabled settings.
-
-System instructions prefer LSP over grep for available semantic navigation, advertise hover,
-qualified symbol outlines/body reads and paged source excerpts, and prefer edited-file diagnostic
-scans. Text search remains available for strings, configuration, unknown owners and incomplete
-or unsupported semantic results; delegated agents receive the workspace and LSP guidance.
-
-The system prompt advertises workspace LSP configuration inspection, save and targeted restart,
-including library settings and clangd compiler configuration. Saved configuration is visible in
-the workspace LSP pane and copied independently from Default for new workspaces.
-
-A separate paragraph of the system prompt documents the project's `.tereditor/language.toml` (portable
-server options shared through the project; see the [language services](../Tereditor.Host.Core/Language/SPEC.md#project-language-file)
-spec): agents edit it directly, keep comments and unknown keys, and put no host paths or secrets in it.
-
-The instruction text is composed from the host's and the enabled plugins' prompt contributions (Plugin API H20, `PromptTexts`): the plugins' tool items ahead of the text above, and sections after it. The Code Intelligence paragraphs (`lsp_*` tools and `.tereditor/language.toml`) are the host's own text, contributed by the host as a section after this file's text only while language services are enabled. The file is rewritten on activation and for each started terminal, so toggling a plugin, that setting or a project section reaches the next terminal. The Code Intelligence section is composed per workspace: it names only that project's language servers (at most four, ranked by file count from the language pane's bounded census, with their ids for `lsp_status retry`), says that `lsp_status servers` lists the others instead of listing the catalog, and gives examples on a real type, member and file of the primary language (picked from the file names most files share, read without starting a server). The census runs in the background and is cached per workspace (in memory and under the host's language storage); a launch never waits for it, so a workspace's first session gets the generic text and later sessions the project's. Without a workspace (the shared file) the section names no server and uses placeholder examples. Each terminal appends its workspace's composition, less the sections its project turns off, from `<stateDir>/claude-code/workspaces/<hash>.md` (`TEREDITOR_CLAUDE_PROMPT_FILE`).
-
-Agent LSP guidance prefers qualified outline queries over guessed positions, dependency scope and
-bounded source retrieval with the returned URI/source provider. Reuse warm sessions and poll import
-readiness; retain text-search fallbacks for incomplete or unsupported semantic results.
-
-
-The prompt appendix carries the tool guidance enabled plugins contribute (H20; Air Context's context_search/status/index paragraph while that plugin is enabled), then the Code Intelligence section: why grep is wrong for code here (with the macOS renderer example), name-based `lsp_navigate` calls first, when grep is still fine, `lsp_diagnostics` on edited paths, and that subagents do not receive the appendix so a brief must carry it, each rule stated once; the fixed text stays under 3,600 characters. The file is composed on activation and for every terminal the plugin starts, so a plugin turned off leaves nothing in it. No jbcontext global Claude setup/hooks/skills are installed; the Air Context plugin triggers indexing only after workspace enablement.
+Capabilities lists `lsp_navigate`, `lsp_diagnostics` and `lsp_status`, their workspace/subagent routing, and the LSP
+management pane. It names the bundled Claude plugin's MCP declaration as the connection source and explains
+installing and enabling it rather than claiming an unchecked live connection. Its configuration guidance follows the
+[workbench](../Tereditor.UI/SPEC.md#language-intelligence).
 
 ## Launch contributions
 
@@ -1041,14 +1031,6 @@ reports that the configured command is not found on `PATH` (`installed`, Plugin 
 repairs `PATH` from the login shell at startup, so the probe sees what a terminal gets.
 
 A host-side contribution may also carry the account the launch runs under (`Account`, Plugin API H18; Air Gateway, with Claude Code's Model source set to JetBrains (Air Gateway)). The Account method then returns it instead of Claude's account and usage and does not run `claude auth status`, `--version` or `/usage`; the tab shows the source's identity, credits and refill time, or its actionable problem. Ungoverned launches are unchanged. The terminal fact chips show token totals and the plan, not vendor quota, so they are unchanged.
-
-The appendix is strict: it says an agent MUST use `lsp_navigate` for symbol questions before grep or whole-file reads, MUST run
-`lsp_diagnostics` with `paths` on every edited file before declaring done (a build is no substitute), and CAN and MUST start any
-missing or stopped server itself through `lsp_status` catalog/retry without asking the user, waiting while it initializes; only
-user-disabled settings are respected and reported. A delegating parent MUST put the workspace path, the `workspace` rule, these
-rules and a requirement to report its `lsp_navigate`/`lsp_diagnostics` call counts into the brief, and MUST reject a report with
-none for code work. Air Context's paragraph (only while enabled) adds MUST `context_search` first. `PromptChecks` asserts these
-phrases in both agents and their absence with the feature or plugin off.
 
 ## Agent teams
 
