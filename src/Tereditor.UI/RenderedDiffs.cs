@@ -4,6 +4,7 @@ using Tereditor.Host.Abstractions;
 using Tereditor.Host.Client;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.UI.Docking;
+using Tereditor.UI.Editor;
 using Tereditor.UI.Rendering;
 using Tereditor.UI.Resources;
 
@@ -23,12 +24,33 @@ public sealed partial class WorkbenchWindow
             described ? null : DiffChoices(tab, key, new(workspaceRoot, tab.Path, ResourceRegistry.InferredMime(tab.Path), true, null), null),
             tabViews.GetValueOrDefault(key)?.RendererId, id => WriteTabView(key, new(id)), pending: described,
             revert: DiffRevert(tab, key), canRevert: state.Supports(HostProtocol.ChangeWritePath), triage: triage, naturalHeight: naturalHeight, embedded: embedded,
-            guard: DiffGuard(tab, key), softWrap: state.Current.Settings.DiffSoftWrap);
+            guard: DiffGuard(tab, key), softWrap: state.Current.Settings.DiffSoftWrap, language: DiffLanguage(tab));
         var workspace = workspaceRoot;
         view.SelectionChanged += (path, selection) => ReportDiffSelection(workspace, tab, path, selection);
         if (described) _ = DescribeDiffAsync(view, tab, key);
         return view;
     }
+
+    // A diff resolves language requests against its file as it is now. Its modified side is the working file for the
+    // scopes Revert covers; any other side (the index, a commit) is read whole and matched to the file line by line.
+    private DiffLanguage DiffLanguage(DockTab tab, Func<CancellationToken, Task<string>>? modified = null)
+    {
+        var workspace = workspaceRoot;
+        var session = host;
+        var path = tab.Path;
+        var working = modified is null && ModifiesWorkingFile(tab);
+        return new(session, workspace, path, working,
+            modified ?? (async token => working
+                ? (await session.ReadFileAsync(path, token)).Text
+                : (await session.GetDiffSidesAsync(path, tab.Scope, tab.Comparison, token)).Modified),
+            () => OpenEditor(workspace, path),
+            item => workspaceRoot == workspace ? OpenLanguageDocumentAsync(item) : Task.CompletedTask);
+    }
+
+    /// <summary>The open editor of <paramref name="path"/> in <paramref name="workspace"/>, whose buffer is what its language server reads.</summary>
+    private CodeDocumentView? OpenEditor(string workspace, string path) =>
+        documentContent.Where(pair => pair.Key.StartsWith(workspace + ":", StringComparison.Ordinal)).Select(pair => EditableDocument(pair.Value))
+            .FirstOrDefault(view => view is { IsDisposed: false } && view.Workspace == workspace && view.FilePath == path);
 
     // Show diff anyway is remembered per diff tab and per review section, for this window's session.
     private readonly Dictionary<string, DiffGuardMemory> diffGuards = [];

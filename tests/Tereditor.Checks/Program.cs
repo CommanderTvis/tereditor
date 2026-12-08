@@ -321,6 +321,13 @@ internal static class Program
             LanguageChecks.UiChecks(root);
             return;
         }
+        if (args.SequenceEqual(["--diff-lsp"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            DiffLanguageChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--lsp-dependencies"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2179,6 +2186,7 @@ internal static class Program
         Gate.Case("agent-resume", () => { AgentResumeChecks.RunHost(Path.Combine(root, "agent-resume")); AgentResumeChecks.RunUi(root); });
         Gate.Case("chat-copy", () => { ChatCopyChecks.Run(); ChatCopyChecks.Menu(); });
         Gate.Case("acp-mcp-servers", () => Task.Run(() => AcpMcpServersChecks.Run(Path.Combine(root, "acp-mcp-servers"))).GetAwaiter().GetResult());
+        Gate.Case("diff-lsp", () => DiffLanguageChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

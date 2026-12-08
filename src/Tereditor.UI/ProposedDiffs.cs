@@ -7,7 +7,7 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     private const string ProposedDiffKind = "proposed-diff";
-    private readonly Dictionary<string, string> proposedDiffs = [];
+    private readonly Dictionary<string, (string Diff, string Proposed)> proposedDiffs = [];
 
     /// <summary>Opens a read-only diff of a workspace file against text that is not on disk yet (Plugin API W27).</summary>
     internal Task OpenProposedDiffAsync(string workspace, string path, string newContent) => OpenProposedDiffAsync(workspace, path, newContent, "proposed");
@@ -25,15 +25,17 @@ public sealed partial class WorkbenchWindow
         var diff = await Task.Run(() => TextDiff.Unified(relative, current, newContent), lifetime.Token);
         if (!WorkspaceMounted || atHome || workspace != workspaceRoot) return;
         var id = "proposed:" + Guid.NewGuid().ToString("N")[..12];
-        proposedDiffs[workspaceRoot + ":" + id] = diff;
+        proposedDiffs[workspaceRoot + ":" + id] = (diff, newContent);
         Layout.Open(new(id, relative + $" ({suffix})", ProposedDiffKind, relative), keep: true);
     }
 
     // Nothing is persisted for a proposal, so a restored tab only says so.
     private Avalonia.Controls.Control ProposedDiffContent(Docking.DockTab tab, string key)
     {
-        if (!proposedDiffs.TryGetValue(key, out var diff)) return Ui.Text("This proposed change is no longer available.");
-        var view = new DiffView(diff, tab.Path, LineWidths.File(Preferences.FileLineWidth, Preferences.FileLineWidthBounded), softWrap: state.Current.Settings.DiffSoftWrap);
+        if (!proposedDiffs.TryGetValue(key, out var proposal)) return Ui.Text("This proposed change is no longer available.");
+        // The proposed text is not on disk: its unchanged lines resolve against the file as it is now.
+        var view = new DiffView(proposal.Diff, tab.Path, LineWidths.File(Preferences.FileLineWidth, Preferences.FileLineWidthBounded), softWrap: state.Current.Settings.DiffSoftWrap,
+            language: DiffLanguage(tab, _ => Task.FromResult(proposal.Proposed)));
         documentContent[key] = view;
         return view;
     }
@@ -76,6 +78,36 @@ internal static class TextDiff
 
     private static List<(char Kind, string Text)> Replace(string[] old, string[] next) =>
         [.. old.Select(line => ('-', line)), .. next.Select(line => ('+', line))];
+
+    /// <summary>
+    /// For each line of <paramref name="from"/>, the zero-based line of <paramref name="to"/> it is unchanged as, or -1
+    /// when the line changed or the texts differ too much to tell. Lines that only match by chance inside a large change
+    /// are not trusted: the middle is compared only while it stays small.
+    /// </summary>
+    public static int[] LineMap(IReadOnlyList<string> from, IReadOnlyList<string> to)
+    {
+        var map = new int[from.Count];
+        Array.Fill(map, -1);
+        var prefix = 0;
+        while (prefix < from.Count && prefix < to.Count && from[prefix] == to[prefix]) { map[prefix] = prefix; prefix++; }
+        var suffix = 0;
+        while (suffix < from.Count - prefix && suffix < to.Count - prefix && from[from.Count - 1 - suffix] == to[to.Count - 1 - suffix])
+        {
+            map[from.Count - 1 - suffix] = to.Count - 1 - suffix;
+            suffix++;
+        }
+        var old = from.Skip(prefix).Take(from.Count - prefix - suffix).ToArray();
+        var next = to.Skip(prefix).Take(to.Count - prefix - suffix).ToArray();
+        if (old.Length == 0 || next.Length == 0 || (long)old.Length * next.Length > 4_000_000) return map;
+        int a = 0, b = 0;
+        foreach (var (kind, _) in Script(old, next))
+        {
+            if (kind == ' ') map[prefix + a++] = prefix + b++;
+            else if (kind == '-') a++;
+            else b++;
+        }
+        return map;
+    }
 
     private static List<(char Kind, string Text)> Script(string[] old, string[] next)
     {

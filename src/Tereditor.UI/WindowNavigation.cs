@@ -13,6 +13,12 @@ public sealed partial record WindowLocation(string Project = "", string Workspac
 {
     public static readonly WindowLocation Main = new();
 
+    /// <summary>
+    /// The id of an open diff tab the window shows, so Back returns to the diff a navigation started from. Only this
+    /// window's history keeps it; a serialized link never carries it.
+    /// </summary>
+    public string Tab { get; init; } = "";
+
     public string Serialize() => "#/v1" + (Project.Length == 0 ? "" : "/projects/" + Uri.EscapeDataString(Project) +
         (Workspace.Length == 0 ? "" : "/workspaces/" + Uri.EscapeDataString(Workspace) +
         (Resource.Length == 0 ? "" : "/resources/" + Uri.EscapeDataString(Resource))));
@@ -84,7 +90,12 @@ public sealed partial class WorkbenchWindow
     public string? StartLink { get; set; }
 
     public WindowLocation Location => projectRoot.Length == 0 ? WindowLocation.Main : atHome ? new(projectRoot) :
-        new(projectRoot, workspaceRoot, Layout.Selected(Layout.View.FocusedCenter) is { Kind: "file" or "markdown" } tab ? tab.Path : "");
+        Layout.Selected(Layout.View.FocusedCenter) switch
+        {
+            { Kind: "file" or "markdown" } tab => new(projectRoot, workspaceRoot, tab.Path),
+            { Kind: "diff" or ProposedDiffKind } tab => new(projectRoot, workspaceRoot) { Tab = tab.Id },
+            _ => new(projectRoot, workspaceRoot)
+        };
     public bool CanGoBack => history.CanGoBack;
     public bool CanGoForward => history.CanGoForward;
 
@@ -140,6 +151,9 @@ public sealed partial class WorkbenchWindow
                 if (!WorkspaceMounted || atHome || workspaceRoot != target.Workspace) await OpenWorkspaceAsync(target.Workspace, true);
                 if (target.Resource.Length > 0 && WorkspaceMounted && !atHome && workspaceRoot == target.Workspace)
                     await OpenDocumentAsync(target.Resource, true);
+                else if (target.Tab.Length > 0 && WorkspaceMounted && !atHome && workspaceRoot == target.Workspace &&
+                    Layout.State.Center.Leaves().FirstOrDefault(group => Layout.Tabs(group).Any(tab => tab.Id == target.Tab)) is { } group)
+                    Layout.Select(group, target.Tab);
             }
             RecordLocation();
         }

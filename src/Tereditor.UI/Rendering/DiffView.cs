@@ -196,8 +196,10 @@ internal sealed partial class DiffView : Grid, IDisposable
     /// </summary>
     internal DiffView(string text, string path, double wrapWidth,
         IReadOnlyList<DiffChoice>? choices = null, string? selected = null, Action<string>? selectedChanged = null, bool pending = false,
-        Func<RevertTarget, Task>? revert = null, bool canRevert = true, DiffTriage? triage = null, bool naturalHeight = false, bool embedded = false, Control? pathIcon = null, DiffGuardMemory? guard = null, bool softWrap = false)
+        Func<RevertTarget, Task>? revert = null, bool canRevert = true, DiffTriage? triage = null, bool naturalHeight = false, bool embedded = false, Control? pathIcon = null, DiffGuardMemory? guard = null, bool softWrap = false,
+        DiffLanguage? language = null)
     {
+        this.language = language;
         this.softWrap = softWrap;
         // In Changes review the pane zooms every diff it holds together; a diff tab zooms alone.
         if (!embedded) new TextZoomClaim(size => TextSize = size).Attach(this);
@@ -571,6 +573,7 @@ internal sealed partial class DiffView : Grid, IDisposable
     {
         if (frames.Count > 0 || merged is not null) SelectionChanged?.Invoke(syntaxPath, null);
         preparing?.Cancel(); preparing?.Dispose(); preparing = null;
+        DropLanguage();
         body.Children.Clear();
         foreach (var frame in frames) frame.Editor.Dispose();
         frames.Clear();
@@ -703,7 +706,7 @@ internal sealed partial class DiffView : Grid, IDisposable
             }
             previous = hunk;
         }
-        return WithBlockActions(Code("DiffInlineText", side, side.Labels(true, true)), blocks);
+        return WithBlockActions(Code("DiffInlineText", side, side.Labels(true, true), [.. side.Numbers.Select(pair => pair.New)]), blocks);
     }
 
     private Grid SplitBody(List<Hunk> hunks, Hunk? previous)
@@ -748,8 +751,10 @@ internal sealed partial class DiffView : Grid, IDisposable
             Flush();
             previous = hunk;
         }
-        var oldFrame = Code("DiffOldText", oldSide, oldSide.Labels(true, false));
-        var newFrame = Code("DiffNewText", newSide, newSide.Labels(false, true));
+        // An unchanged row of the old side is also a line of the new side, which the language features resolve.
+        var oldFrame = Code("DiffOldText", oldSide, oldSide.Labels(true, false),
+            [.. oldSide.Styles.Select((kind, row) => kind == (int)LineKind.Context ? newSide.Numbers[row].New : null)]);
+        var newFrame = Code("DiffNewText", newSide, newSide.Labels(false, true), [.. newSide.Numbers.Select(pair => pair.New)]);
         // Both sides hold the same number of document lines.
         Follow(oldFrame.Editor, newFrame.Editor); Follow(newFrame.Editor, oldFrame.Editor);
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,1,*") };
@@ -767,7 +772,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         };
     }
 
-    private EditorFrame Code(string name, Side side, string?[] labels)
+    private EditorFrame Code(string name, Side side, string?[] labels, IReadOnlyList<int?> modified)
     {
         var frame = new EditorFrame(side.Text.ToString(), name, Ui.Surface) { Margin = new Thickness(0, 8, 0, 0) };
         var editor = frame.Editor;
@@ -790,6 +795,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         frame.ThemeApplied += () => editor.LineStyles = LineStyles();
         frames.Add(frame);
         rowNumbers[frame] = side.Numbers;
+        AttachLanguage(frame, side, modified);
         if (IsBounded) frame.Height = BoundedViewportHeight;
         else if (naturalHeight)
         {

@@ -13,8 +13,11 @@ public sealed partial class WorkbenchWindow
     public TimeSpan UndoWindow { get; set; } = TimeSpan.FromSeconds(8);
 
     // Staged and commit diffs end in the index or history, so nothing in them is the worktree's to restore.
+    /// <summary>Whether a diff tab's modified side is the working file, which Revert writes to.</summary>
+    private static bool ModifiesWorkingFile(DockTab tab) => tab.Scope is "all" or "uncommitted" or "branch" or "untracked";
+
     private Func<RevertTarget, Task>? DiffRevert(DockTab tab, string key) =>
-        tab.Scope is "all" or "uncommitted" or "branch" or "untracked" ? target => RevertAsync(tab.Id, key, target, tab.Path, tab.Scope) : null;
+        ModifiesWorkingFile(tab) ? target => RevertAsync(tab.Id, key, target, tab.Path, tab.Scope) : null;
 
     private async Task RevertAsync(string tabId, string key, RevertTarget target, string path, string scope)
     {
