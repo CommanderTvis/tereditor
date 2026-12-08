@@ -230,6 +230,9 @@ internal static class TerminalResumeHintChecks
         Require(one.GetLogicalDescendants().OfType<TextBlock>().Last().Text == "· 1 visualization" && !one.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "CheckStripItems"), "One item reads as a singular count without a list.");
         one.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "CheckStripToggle").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Require(presses == 1, "Pressing the strip toggles the companion.");
+        var toggle = one.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "CheckStripToggle");
+        Require(ToolTip.GetPlacement(toggle) == PlacementMode.TopEdgeAlignedLeft && ToolTip.GetVerticalOffset(toggle) < 0,
+            "The strip's tooltip opens above it, so it never covers the banner below the strip (a chat's failure line).");
         view.CompanionStrips.Children.Clear();
         var several = Tereditor.UI.Plugins.CompanionStrip.Create("CheckStrip", Tereditor.Plugins.UI.Kit.Ui.Icon("close"), "First", "visualization", ["First", "Second", "Third"], false, () => presses++, index => chosen = index);
         view.CompanionStrips.Children.Add(several); Settle();

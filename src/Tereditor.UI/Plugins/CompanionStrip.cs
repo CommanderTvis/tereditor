@@ -18,6 +18,17 @@ internal static class CompanionStrip
 {
     public const double Height = LayoutRoles.PaneHeaderStrip;
 
+    /// <summary>
+    /// The strip's tooltips open above it, over the tab row: below it sit the tab's own banners (a chat's failure line, a terminal's notices),
+    /// which a tooltip there would cover while the pointer rests on the strip.
+    /// </summary>
+    internal static T Above<T>(T control) where T : Control
+    {
+        ToolTip.SetPlacement(control, PlacementMode.TopEdgeAlignedLeft);
+        ToolTip.SetVerticalOffset(control, -Ui.TooltipGap);
+        return control;
+    }
+
     public static Border Create(string name, Control icon, string title, string noun, IReadOnlyList<string> items, bool open, Action toggle, Action<int>? select)
     {
         var count = Math.Max(items.Count, 1);
@@ -42,7 +53,7 @@ internal static class CompanionStrip
             VerticalAlignment = VerticalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center
         };
-        Chips.Tip(toggler, open ? "Close " + title : "Open " + title);
+        Above(Chips.Tip(toggler, open ? "Close " + title : "Open " + title));
         toggler.Click += (_, _) => toggle();
         var dock = new DockPanel { LastChildFill = true };
         if (items.Count > 1)
@@ -66,7 +77,7 @@ internal static class CompanionStrip
                 Padding = new Thickness(0),
                 Flyout = menu
             };
-            Chips.Tip(chevron, "Choose a " + noun);
+            Above(Chips.Tip(chevron, "Choose a " + noun));
             DockPanel.SetDock(chevron, Dock.Right);
             dock.Children.Add(chevron);
         }
@@ -113,7 +124,7 @@ internal static class CompanionStrip
             VerticalContentAlignment = VerticalAlignment.Center,
             Flyout = List(name, entries, open, close)
         };
-        Chips.Tip(toggler, "Choose a " + noun);
+        Above(Chips.Tip(toggler, "Choose a " + noun));
         var chevron = new Button
         {
             Name = name + "Items",
@@ -125,7 +136,7 @@ internal static class CompanionStrip
             Padding = new Thickness(0),
             Flyout = List(name, entries, open, close)
         };
-        Chips.Tip(chevron, "Choose a " + noun);
+        Above(Chips.Tip(chevron, "Choose a " + noun));
         DockPanel.SetDock(chevron, Dock.Right);
         var dock = new DockPanel { LastChildFill = true };
         dock.Children.Add(chevron);
