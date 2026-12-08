@@ -14,7 +14,7 @@ public static class AntigravityManifest
 
     public static readonly PluginContract Contract = PluginContract.Create<AntigravitySettings>(Id, 1, [], [], AntigravityJson.Default);
 
-    public static readonly PluginManifest Manifest = new(Id, "Google Antigravity", "rocket-line", "0.1.0", PluginApi.Generation, 1)
+    public static readonly PluginManifest Manifest = new(Id, "Google Antigravity", "code-s-slash-line", "0.1.0", PluginApi.Generation, 1)
     {
         Category = PluginCategories.Agents,
         Description = "Shows Google Antigravity's rules, skills, hooks, MCP servers, settings and sign-in in the ACP agent pane.",

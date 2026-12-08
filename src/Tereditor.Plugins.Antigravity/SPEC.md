@@ -89,7 +89,8 @@ to the agent are another job's work and not repeated here. Settings: shown, neve
 code in its archive calls `settings.read_telemetry`, so the `telemetry.*` settings may not turn it off (not confirmed: the Go harness was not read). Account: no quota numbers and no cost (only the text of `/usage`); a login in
 the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
 browser subagent's steps carry no parent id), the tool filter (`_meta.antigravity.enabledTools`), a status line and plugin install
-(Antigravity CLI only), and forms to edit its files (Open in the editor instead).
+(Antigravity CLI only), and forms to edit its files (Open in the editor instead). The plugin shows a generic code glyph, not
+Antigravity's own mark, which tereditor does not ship.
 
 ## Checks
 
