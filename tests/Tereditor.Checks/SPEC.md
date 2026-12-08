@@ -582,7 +582,8 @@ NUL-bearing and invalid UTF-8 files answered as empty text with metadata, other 
 as text, a PNG under another name returned as a picture and text named `.png` as text, `.git` refused for
 reads, listings, saves and byte reads in any letter case, and a missing leaf reported by the read rather
 than by containment. `FilesE2E` opens a byte-only file and requires the byte card with its size and no
-window error.
+window error. On Linux, Move to Trash returns to its caller while a held `gio` runs and lands in the check's own
+trash (`XDG_DATA_HOME`).
 
 `WatchChecks.cs` (`-- --watchers`, also in `--files` and the default run) covers the shared watchers:
 two subscriptions on one root sharing one set and both notified, a root deleted and recreated restarting
@@ -601,8 +602,8 @@ It requires the winner chosen by the one-list sort, every link kind forwards and
 validation lists, parse and build counters that stay still for an unchanged workspace and move by one for
 one edited file, equal graphs through the embedded host and a real WebSocket RPC host, the durable-spec query
 ignoring a lone task spec and answering false for a missing folder, and the index dropped with its
-worktree. Authoring covers the path rule's refusals, create, an exact-text frontmatter update that keeps
-comments, CRLF, the byte order mark and the body, refused identity edits, and delete.
+worktree. `--specs` then runs the spec dialect plugin's host and UI cases (`SpecDialectChecks`), where the
+`spec_*` tools cover creating, updating and deleting specs.
 `E2E/SpecsPanelE2E.cs` (in `--workspaces`; `-- --specs-panel` runs it with the Welcome translations)
 covers the panels on top: Welcome leading with Set up project for a project whose only spec is a task
 spec, that card opening the Create workspace dialog, the cards following a durable spec appearing and
