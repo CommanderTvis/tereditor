@@ -329,3 +329,4 @@ agent-resume
 chat-copy
 acp-mcp-servers
 diff-lsp
+acp-resume

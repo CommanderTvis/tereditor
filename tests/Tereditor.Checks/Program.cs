@@ -2037,8 +2037,6 @@ internal static class Program
             AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult();
             AcpChecks.DetailPages();
         });
-        // Off the dispatcher's context, as in the --acp mode, so every await finishes.
-        Gate.Case("acp-resume", () => Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult());
         Gate.Case("pi", () =>
         {
             PiChecks.Run(Path.Combine(root, "pi")).GetAwaiter().GetResult();
@@ -2191,6 +2189,8 @@ internal static class Program
         Gate.Case("chat-copy", () => { ChatCopyChecks.Run(); ChatCopyChecks.Menu(); });
         Gate.Case("acp-mcp-servers", () => Task.Run(() => AcpMcpServersChecks.Run(Path.Combine(root, "acp-mcp-servers"))).GetAwaiter().GetResult());
         Gate.Case("diff-lsp", () => DiffLanguageChecks.Run(root));
+        // Off the dispatcher's context, as in the --acp mode, so every await finishes.
+        Gate.Case("acp-resume", () => Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
