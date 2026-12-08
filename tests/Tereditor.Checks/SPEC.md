@@ -63,7 +63,7 @@ accepted read cannot observe the change that the fixture intends to reject.
 Double-clicking a change row waits for its standalone diff tab before querying its content;
 the first click can already mount the review's embedded diffs while that tab is loading.
 
-`--rendering-bench markdown|markdown-large|markdown-diff|markdown-selection|graph|files|files-mixed|specs|changes-review` is an opt-in measurement
+`--rendering-bench markdown|markdown-large|markdown-diff|markdown-selection|graph|files|files-mixed|specs|changes-review|editor` is an opt-in measurement
 fixture, excluded from the gate and run only when measurement is requested. Each
 scrolling process mounts 2,000 blocks or rows, captures actual headless Skia frames and
 scrolls 120 steps. It reports mount time/allocations, retained managed-memory delta
@@ -129,8 +129,8 @@ once nobody holds it. A client composed as the Android phone (compact, tabs in P
 lists a workspace's terminals under its row on the Projects page before opening it, returns to the current
 page when one is chosen and has them all in the center and its strip after, and a view whose renderer cannot watch, or whose host predates watching, falls back as specified.
 `-- --shared-terminals` runs this file alone. The upstream translations whose second client
-enters a workspace now press Take over first, and "a terminal opened in one browser never creates placement in
-another" is replaced by the passive-arrival check, since tereditor shares every cataloged terminal.
+enters a workspace press Take over first, and the passive-arrival check stands in for "a terminal opened in one
+browser never creates placement in another", since tereditor shares every cataloged terminal.
 `--notifications` (`AwayNotificationChecks.cs`) enables the real Claude Code and Codex UI halves, injects
 status pushes on their channels and records what would reach the system: which transitions notify, the
 focused-app, continuation-Stop, interrupted-run, answered-attention, closed-tab and setting-off silences,
@@ -211,7 +211,7 @@ how to add, remove and merge cases.
 - A failed process stops at its failure and records what it still owed, the failing case and the rest of
   its shard, in `.bench/checks-last-run.txt`; lanes merge their records. `--last-failed` is a serial run of
   exactly those cases. A repair that fails again narrows the record to what is still owed, a passing one
-  clears it, and a record whose case no longer sits at its ordinal is refused in favour of the whole gate.
+  clears it, and a record whose case no longer sits at its ordinal is refused in favor of the whole gate.
 - `TEREDITOR_CHECKS_KEEP_GOING=1` makes the gate continue after a failed case (CI sets it). A case that throws is
   recorded with its message, location, duration and the tail of its own output; the working directory and
   environment are restored before the next case. The run then prints the failures and the slowest cases, writes
@@ -234,8 +234,7 @@ how to add, remove and merge cases.
   and bounds the wait at 60 seconds. It never blocks the UI thread on the store's `ChangeAsync` itself: when
   another change holds the store's gate, such as the window's own project record right after a workspace
   mounts, the awaited change can only resume on the dispatcher the caller is blocking, and the case hangs
-  with no output. That is the most likely cause of a 26 minute claude-chat-e2e hang in CI: holding the
-  project record's change in the gate for a few seconds reproduces it exactly. `state-change-waits` proves that with a real
+  with no output. `state-change-waits` proves that with a real
   store and fails on any such wait in the checks' sources, unless a `// Not on the dispatcher: <reason>`
   comment stands before it.
 - `flaky.yml` (weekly) runs the gate without a lane several times; each run has its own `timeout`, and `scripts/flaky-compare.cs`
@@ -269,8 +268,7 @@ No process of the checks outlives its run, however the run ends, SIGKILL include
 at the runner's descendants every quarter second and, when the pipe closes or its parent changes, kills those still
 alive (same pid and start time), whole process groups where they lead their own. A group is signaled whole only when
 the owner's group is known (the last one seen, since a snapshot taken while the owner dies no longer lists it) and it is
-neither the owner's nor the caller's own group: reading the owner's group as 0 once made the sentinel kill the runner's
-own group, and `-- --runner` now checks that computation. Only a process that starts and is
+neither the owner's nor the caller's own group; `-- --runner` checks that computation. Only a process that starts and is
 orphaned within one quarter second is unknown to it. Second, every fixture mode of this binary (`--fake-*`,
 `--tree-fixture*`, `--check-root-child`, `--terminal-relay`, the font-fallback child) watches its parent pid: when the
 parent changes, or after a hard bound (30 minutes; 3 for the tree fixture), it kills its own descendants and itself, so
@@ -283,19 +281,25 @@ Windows has neither mechanism.
 
 ## Conformance
 
-`-- --conformance` (also in the gate) runs the repository's two source gates; both skip visibly when the
-executable runs outside a checkout.
+`-- --conformance` runs the source gates (gate cases `boundaries`, `action-icons`, `tab-names` and
+`ci-coverage`); each skips visibly when the executable runs outside a checkout. `action-icons` requires one
+distinct shipped icon per meaning in the action icon registry and no menu icon set from a raw name; `tab-names`
+requires running text that names a tab to quote it through `TabNames.Quote`; `ci-coverage` is described in
+[Checks](../../docs/develop/checks.md).
 
-- The boundary check discovers every project under `src` and `tests` and requires an explicit rule for
-  each, so a new project cannot silently inherit access. Abstractions, Protocol, Scintilla and Ghostty
-  reach nothing; Core reaches Abstractions; Client reaches Abstractions and Protocol; Remote reaches
-  Abstractions, Protocol and Core; the UI reaches Abstractions, Core, Client, Scintilla and Ghostty; the
+- The boundary check discovers every project under `src` and `tests` and requires an explicit entry for
+  each in `BoundaryChecks.Allowed`, so a new project cannot silently inherit access. That table is the
+  source of truth. In outline: Wire, Scintilla, Ghostty, the A2UI engine, the plugin API root and the
+  analyzers reach nothing; Abstractions reaches only the plugin API root; Protocol reaches Wire; Core
+  reaches Abstractions, the plugin API and its host half, the plugin channel and the Claude Code and Codex
+  plugins; Client reaches Abstractions, Protocol, the plugin API and the channel; Remote adds Core, the host
+  API and Tailscale; the UI reaches the host layers, Scintilla, Ghostty, the kit and the UI API; the
   checks reach everything. Project files (and the shared `Directory.Build.*` files, counted against every
   project) are scanned for any item naming another project; C# with comments and literals blanked, and
   XAML, are scanned for any mention of another project's root namespace, which covers using directives,
   aliases, static and global usings, qualified names and type forwarding. `bin`, `obj`, `artifacts` and
   dot-directories are excluded. Negative fixture trees go through the same scan as the repository.
-- Public API analyzers guard declarations during compilation using committed API baselines.
+- Outside this mode, public API analyzers guard declarations during compilation using committed API baselines.
   Missing declarations and stale signatures fail the warnings-as-errors build. Specs describe
   behavior and boundaries; the executable gate does not compare Markdown lists to assemblies.
 
@@ -336,7 +340,7 @@ translations attach remote clients to one real WebSocket RPC host, and `E2E/CutP
 drops and restores a single client's connection to exercise reconnect. A new host
 operation adds its parity assertion here. The handshake checks cover local/remote equality, a rejected
 wrong token, a stub host without the method (version 0), the capability table, and clearing and refetching
-the version across a cut connection. rather than a copied feature check.
+the version across a cut connection.
 
 ## Isolation contract
 
@@ -458,7 +462,7 @@ handling; unchanged table source and cancellation are preserved.
 `ResourceChecks.cs` (`-- --content` and `-- --documents`, also in the default run) covers the renderer
 registry (rank order, glob and MIME matching with the extension fallback, the required fallbacks, intent
 support), the file pane (toggle, view reuse, view state written to the tab, dropped on a renderer change,
-late writes ignored, captured on close and restored), SVG sanitising and rasterising, the table model
+late writes ignored, captured on close and restored), SVG sanitizing and rasterizing, the table model
 (delimiter sniffing, quoting, row alignment and changed cells), the JSON model (dialect and invalid text,
 structural diff by key and identity, formatting-only changes), the notebook model and the rendered-diff
 focus (context runs, single-unit gaps, twin blocks, unmarked changes, list items). It then drives a real
@@ -488,8 +492,6 @@ Preview/Source selection and navigation, hidden unsupported source controls, res
 stacked/one-file navigation and bulk viewed progress. Async retention verifies source
 control identity, text replacement and scroll on both renderers; editor selection,
 hunk actions and editor input remain assertions on editor-supported platforms.
-The focused `--case ChangesReviewChecks` passed on macOS after this portable coverage
-was added; actual Linux fallback execution remains the CI runner's acceptance check.
 
 Review regression coverage also checks compact end-marker sizing, bordered file spacing, retained Markdown diff bodies across attachment, and refresh after changes while hidden. Git Graph commit review coverage opens by left click through both host modes.
 `--review-retention` runs the watcher-independent retention subset: delayed hidden and visible refreshes
@@ -517,8 +519,7 @@ recycling across 200 files; it then runs the continuous Changes review E2E. The 
 Dock input startup pumps the headless main loop and layout while awaiting the Git
 workspace, because startup crosses animation frames before its Git probe. The same
 15-second bound and mounted workspace/Changes-tool assertions remain; draining
-only dispatcher jobs does not advance those frames. The focused `DockInputChecks`
-case passed on macOS with this pump; Linux acceptance is the CI job.
+only dispatcher jobs does not advance those frames.
 
 ## Reconnect checks
 
@@ -637,17 +638,17 @@ to an injected `OpenLink`, never a browser.
 
 The Markdown Mermaid translation also covers the full-screen viewer's gestures. A trackpad pinch is raised as
 Avalonia's magnify event, which the headless platform cannot inject as raw input: the viewer must claim it,
-reach 150% from one half-step as upstream's gesture case does, and stay within 25–500%. A primary-button drag
+reach 150% from one half-step as upstream's gesture case does, and stay within 25–600%. A primary-button drag
 pans the zoomed diagram by the pointer's travel, clamps at the edges, ends on release and ignores other
 buttons and unpressed movement; Reset returns the scroll origin. Malformed-source fallback, full-screen
 growth, zoom reset and Escape are in the same case; theme checks cover re-rendering.
 
-The Mermaid checks run wherever Merman's library loads: macOS, Windows and Linux (the Markdown, Visualize,
-selection and theme cases no longer skip off macOS). `--mermaid-render` (gate case `mermaid-render`) requires
+The Mermaid checks run wherever Merman's library loads: macOS, Windows and Linux, including the Markdown,
+Visualize, selection and theme cases. `--mermaid-render` (gate case `mermaid-render`) requires
 Merman 0.11.0 through its C ABI 3, the embedded editor theme to equal the library's own export, eight parallel
 renders to succeed, and 16 diagram types to render under the light and dark themes with the renderer's Svg.Skia
 fixes in place. It writes each SVG and a 2x PNG on the surface color to `artifacts/mermaid/` for a person to
-look at; they were looked at on Linux when Merman 0.11 landed.
+look at.
 
 ## Android client
 
@@ -719,11 +720,6 @@ back and forward buttons are not asserted.
   persistence, retained controls, reload and a subsequent working resize, beyond the cancellation notice.
   Project Home and Welcome also need the left rail/header geometry, visibility chords and focus endpoints
   checked across a workspace round trip, with no right or bottom rail there.
-- Fixture commits outside `E2E/IsolatedGit.cs`: `ChangeChecks`, `ContentChecks`, the seed commits of
-  `PullRequestChecks`, `E2E/ChangesFixture.cs` and callers of the static `IsolatedGit.Repository` without an
-  `IsolatedGit` in scope still commit under the developer's global Git configuration. Where that signs
-  commits through an agent, the gate needs the agent for throwaway commits and aborts with the agent's error
-  when it does not answer, which breaks the isolation contract above.
 - Interrupt cleanup on Windows (retained descendant ids and `taskkill`); POSIX is covered.
 - Login-shell PATH repair fixture isolation: if host startup begins probing the login shell, checks must
   supply a fixture shell that recognizes the probe by a shared marker and answers with that marker and

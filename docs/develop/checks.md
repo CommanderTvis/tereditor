@@ -16,7 +16,8 @@ The full list of check modes is in [Agent reference](agent-reference.md).
 
 CI runs the argument-free gate (three shards of the same `full` run) and the focused modes `--sync`, `--workspaces` and
 `--terminals`. The packaged jobs run `--packaged`, `--linux` and `--windows`, the macOS and Windows jobs
-`--plugin-channel`. Everything else reaches CI as a `Gate.Case`: a focused mode that has no case is never run, and the
+`--plugin-channel`, and the macOS job `--mac-app-menu`. The dispatch-only `slow.yml` runs `--native-terminal`,
+`--native-texture` and the browser suite. Everything else reaches CI as a `Gate.Case`: a focused mode that has no case is never run, and the
 mode itself is the only place that would have caught a break.
 
 Every mode has to say how it reaches CI. The `ci-coverage` case (also run by `-- --conformance`) reads the mode names from
@@ -30,9 +31,9 @@ A gate case marked `slow: true` runs outside the merge gate (`ci.yml` takes `--l
 mode; it does not prove that the listed cases run every line of the mode, so extend the case when you extend the mode.
 
 Exempt on purpose: modes that open a real window and take focus (`--native-*`, run by hand on macOS or from the dispatch-only
-`slow.yml`), benchmarks and measurements (`--rendering-bench`, `--native-frame-pump`, `--native-surface-memory`, `--memory-workload`), wall-clock
+`slow.yml`), benchmarks and measurements (`--rendering-bench`, `--native-frame-pump`, `--native-surface-memory`, `--memory-workload`, `--memory-soak`), wall-clock
 budgets that a shared runner stretches (`--switch-latency`, `--workspace-create-stall`), modes that need tools or artifacts no
-job provides (`--lsp-real`, `--lsp-real-csharp`, `--native-fsevents`, `--android-package`, `--headscale`), and the fixture
+job provides (`--lsp-real`, `--lsp-real-csharp`, `--native-fsevents`, `--android-package`, `--headscale`, `--omp-real`), and the fixture
 children and flags that are not modes.
 
 A gate case must close every window it opens. One that stays open fails the case: it would keep rendering and slow

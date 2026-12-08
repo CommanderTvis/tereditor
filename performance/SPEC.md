@@ -9,8 +9,9 @@ parent: group-platform
 # Performance toolkit
 
 The toolkit observes the [UI startup boundaries](../src/Tereditor.UI/SPEC.md) and owns repeatable macOS launch experiments, diagnostic collection, provenance and reports;
-it does not optimize the product or declare cross-platform acceptance. It runs published self-contained
-ReadyToRun app/host outputs in a separate bundle, verified against a complete file-hash manifest.
+it does not optimize the product or declare cross-platform acceptance. It runs published NativeAOT
+app/host outputs in a separate bundle, verified against a complete file-hash manifest; a publish that
+is not NativeAOT is refused.
 Every launch uses isolated profile/state and the versioned signed two-file Git fixture. Runtime fixture
 creation never bypasses signing. Warm-ups are excluded from aggregates but preserved as evidence.
 
@@ -41,11 +42,17 @@ The report explicitly distinguishes measured boundaries from unmeasured CLR, Ava
 and application costs, and describes the controlled baselines needed to investigate those costs.
 Managed stack weights from the longer diagnostic run are never presented as a first-window breakdown.
 
+Commands (`scripts/mise run perf -- <command>`, macOS only except `report` and `self-test`): `publish`,
+`measure` (embedded and remote modes, warm-ups, repetitions, the RAM delay), `diagnose`, `report` (optionally against a
+`--baseline`, with `--max-startup-regression-percent` and `--max-memory-regression-percent` limits; any failed or
+exceeded comparison exits 1 and is written to `comparison.json`) and `self-test`. `native/probe.m` detects the
+window on screen and samples the process tree.
+
 `self-test` covers statistics, filtering, process attribution, raw JSON, baseline compatibility, report
-escaping and managed-stack visualization. Real macOS measurement and diagnostic acceptance must be
+escaping, regression limits and managed-stack visualization. Real macOS measurement and diagnostic acceptance must be
 recorded from actual generated outputs; unit checks alone do not verify native measurement or tools.
 
-The v2 measurement contract records buffered early startup phases: managed entry, Avalonia's actual
+The v2 measurement contract (`Data.Contract`) records buffered early startup phases: managed entry, Avalonia's actual
 windowing/rendering/runtime/text-shaping initialization callbacks, app resources, host/profile/plugin
 composition and window construction/opening. Callback wrapping preserves the original initializer
 and only runs in opt-in measurements. Early marks are timestamped without JSON output; the existing
@@ -64,6 +71,6 @@ the v2 first-window, first-content, layout, readiness or memory sampling contrac
 
 ## Packaging
 
-NativeAOT replaces composite ReadyToRun for the app and the remote host in every package and in the profiling publisher
+The app, the remote host and headless tereditor publish NativeAOT in every package and in the profiling publisher
 (`NativeAot.props`; [Plugin security](../src/Tereditor.Plugins.Api/Security.SPEC.md) gives the reason). The checks publish
 non-composite ReadyToRun. Dated measurements are not kept here: rerun the toolkit for a number.
