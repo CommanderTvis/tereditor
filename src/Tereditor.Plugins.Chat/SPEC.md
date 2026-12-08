@@ -302,7 +302,12 @@ The row layout reserves the embed's measured height (`ChatRowLayout.EmbedTop`), 
 slot and hides it out of range, and a height change lays out that row again. Embeds are kept across layouts (at most 50
 per list), so a grown payload patches in place and keeps focus and caret. The list's selection and keys leave the
 embed alone. A renderer reaches the composer and the link opener through `IChatInlineHost` (`ChatView.InsertPrompt`,
-unsent); `ChatPrompts.Insert` does the same for the Agent UI pane. Chat.UI references no A2UI project.
+unsent, and the chat's workspace and id); `ChatPrompts.Insert` does the same for the Agent UI pane. A mounted chat is
+also an `AgentPrompts` target (Agent UI kit spec), through which an Agent UI button press is sent: `ChatPrompts.InputStatus`
+makes a pending permission or question (or `AwaitingPermission`) a dialog, Running and Starting busy, Idle idle, and
+Failed or Exited unknown. It queues while busy only when Running with `CanSendQueuedNow` (the host queues prompts as
+items of their own). A sent press is its own `chatSend` without `DraftRevision`, so the user's draft stays in the
+composer and is never claimed. Chat.UI references no A2UI project.
 
 ## Checks
 

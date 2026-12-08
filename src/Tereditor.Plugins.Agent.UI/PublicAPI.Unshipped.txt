@@ -392,3 +392,45 @@ static Tereditor.Plugins.Agent.UI.AgentToolsSection.Create(System.Collections.Ge
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.Note(string! text, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.ShortDescription(string! description) -> string!
 static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.AgentTeams.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
+Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.AgentInputStatus.Busy = 2 -> Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.AgentInputStatus.Dialog = 3 -> Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.AgentInputStatus.Idle = 1 -> Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.AgentInputStatus.Unknown = 0 -> Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.AgentPrompts
+Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.AgentSubmitStep.InsertAfterDraft = 1 -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.AgentSubmitStep.InsertUnknown = 2 -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.AgentSubmitStep.Submit = 0 -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.AgentSubmitStep.WaitBusy = 3 -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.AgentSubmitStep.WaitDialog = 4 -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.AgentSubmitStep.WaitPrompt = 5 -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.AgentName.get -> string!
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.HoldInput() -> System.IDisposable!
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.Insert(string! text, bool afterDraft) -> void
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.QueuesWhileBusy.get -> bool
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.ReadPromptAsync() -> System.Threading.Tasks.Task<Tereditor.Plugins.Agent.UI.PromptState>!
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.Serves.get -> bool
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.Status.get -> Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.SubmitAsync(string! text) -> System.Threading.Tasks.Task!
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.TabKey.get -> string!
+Tereditor.Plugins.Agent.UI.IAgentPromptTarget.WorkspaceId.get -> string!
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.AgentName.get -> string!
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.HoldInput() -> System.IDisposable!
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.Insert(string! text, bool afterDraft) -> void
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.QueuesWhileBusy.get -> bool
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.ReadPromptAsync() -> System.Threading.Tasks.Task<Tereditor.Plugins.Agent.UI.PromptState>!
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.Serves.get -> bool
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.Status.get -> Tereditor.Plugins.Agent.UI.AgentInputStatus
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.SubmitAsync(string! text) -> System.Threading.Tasks.Task!
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.TabKey.get -> string!
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.TerminalPromptTarget(Tereditor.Plugins.Api.UI.ITerminalAccessoryApi! terminal, string! agentName, System.Func<bool>! serves, System.Func<Tereditor.Plugins.Agent.UI.AgentInputStatus>! status, System.Func<System.Collections.Generic.IReadOnlyList<string!>!, Tereditor.Plugins.Agent.UI.PromptState>! classify) -> void
+Tereditor.Plugins.Agent.UI.TerminalPromptTarget.WorkspaceId.get -> string!
+static Tereditor.Plugins.Agent.UI.AgentPrompts.Decide(Tereditor.Plugins.Agent.UI.AgentInputStatus status, bool queuesWhileBusy, Tereditor.Plugins.Agent.UI.PromptState prompt) -> Tereditor.Plugins.Agent.UI.AgentSubmitStep
+static Tereditor.Plugins.Agent.UI.AgentPrompts.Find(string! workspaceId, string! tabKey) -> Tereditor.Plugins.Agent.UI.IAgentPromptTarget?
+static Tereditor.Plugins.Agent.UI.AgentPrompts.Register(Tereditor.Plugins.Agent.UI.IAgentPromptTarget! target) -> System.IDisposable!
+static Tereditor.Plugins.Agent.UI.AgentPrompts.StepAsync(Tereditor.Plugins.Agent.UI.IAgentPromptTarget! target, string! text, System.Func<bool>! stillWanted) -> System.Threading.Tasks.Task<Tereditor.Plugins.Agent.UI.AgentSubmitStep>!
+static Tereditor.Plugins.Agent.UI.AgentPrompts.Waits(Tereditor.Plugins.Agent.UI.AgentSubmitStep step) -> bool
+static readonly Tereditor.Plugins.Agent.UI.TerminalPromptTarget.EnterDelay -> System.TimeSpan

@@ -1,9 +1,11 @@
+using Tereditor.Plugins.Agent.UI;
+
 namespace Tereditor.Plugins.Chat.UI;
 
 /// <summary>
 /// The chats mounted in this client, by workspace and chat id, so another plugin can put text in a chat's composer for
-/// the user to send (an Agent UI action with no waiting tool call). Nothing is sent: the text joins the draft, which
-/// syncs to the host as typed text does. UI thread only.
+/// the user to send: the text joins the draft, which syncs to the host as typed text does. A mounted chat is also an
+/// <see cref="AgentPrompts"/> target, through which an Agent UI button press is sent. UI thread only.
 /// </summary>
 public static class ChatPrompts
 {
@@ -15,6 +17,14 @@ public static class ChatPrompts
     {
         if (mounted.TryGetValue((workspaceId, chatId), out var current) && ReferenceEquals(current, view)) mounted.Remove((workspaceId, chatId));
     }
+
+    /// <summary>What a chat's state means for sending it a prompt: a pending permission or question is a dialog.</summary>
+    public static AgentInputStatus InputStatus(ChatStatus status, int pending) => pending > 0 || status == ChatStatus.AwaitingPermission ? AgentInputStatus.Dialog : status switch
+    {
+        ChatStatus.Idle => AgentInputStatus.Idle,
+        ChatStatus.Running or ChatStatus.Starting => AgentInputStatus.Busy,
+        _ => AgentInputStatus.Unknown
+    };
 
     /// <summary>Appends text to a mounted chat's draft and focuses its composer; false when the chat is not open here.</summary>
     public static bool Insert(string workspaceId, string chatId, string text)

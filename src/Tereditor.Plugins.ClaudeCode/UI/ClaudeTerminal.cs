@@ -24,6 +24,7 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
     private readonly WrapPanel facts = new() { Name = "TerminalAgentFacts", Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
     private string signature = "";
     private IDisposable? watch;
+    private IDisposable? promptTarget;
 
     public ClaudeTerminalAccessory(IPluginUIContext context, ClaudeCodeStore store, ITerminalAccessoryApi terminal)
     {
@@ -39,6 +40,8 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
         {
             store.Changed += StoreChanged;
             watch ??= context.WatchHost(host => (Agent(host)?.Kind, Agent(host)?.LaunchedByUi), (_, _) => Refresh());
+            // An Agent UI button press reaches Claude through this tab: submitted only at an idle, empty prompt.
+            promptTarget ??= AgentPrompts.Register(new TerminalPromptTarget(terminal, "Claude Code", () => RunsClaude, () => InputStatus(State?.Status), Prompt));
             Refresh();
         };
         DetachedFromVisualTree += (_, _) =>
@@ -46,6 +49,8 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
             store.Changed -= StoreChanged;
             watch?.Dispose();
             watch = null;
+            promptTarget?.Dispose();
+            promptTarget = null;
             terminal.SetKeyEncoding(TerminalKeyEncoding.Default);
         };
     }
@@ -76,6 +81,18 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
     private static readonly System.Text.RegularExpressions.Regex Placeholder = new(@"^Message @.+(?:…|\.\.\.)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>What Claude Code's prompt box shows on these screen rows; its own empty-prompt placeholder is <c>Message @agent…</c>.</summary>
+    /// <summary>
+    /// What Claude Code's hooks say about its prompt: Blocked is a permission request or another notification waiting for
+    /// the user; Done and Failed end a turn at the prompt; no report yet (a trust prompt comes before any hook) is unknown.
+    /// </summary>
+    internal static AgentInputStatus InputStatus(ClaudeCodeStatus? status) => status switch
+    {
+        ClaudeCodeStatus.Idle or ClaudeCodeStatus.Done or ClaudeCodeStatus.Failed => AgentInputStatus.Idle,
+        ClaudeCodeStatus.Running => AgentInputStatus.Busy,
+        ClaudeCodeStatus.Blocked => AgentInputStatus.Dialog,
+        _ => AgentInputStatus.Unknown
+    };
+
     internal static PromptState Prompt(IReadOnlyList<string> lines) => PromptGuard.Classify(lines, "❯", PickerRow, text => Placeholder.IsMatch(text));
 
     /// <summary>Types a command only into an empty prompt, once: not over a draft, not on an unknown screen, never over a running turn.</summary>

@@ -15,6 +15,12 @@ public interface IChatInlineHost
     /// <summary>Puts text in the composer for the user to send; nothing is sent.</summary>
     void Prompt(string text);
 
+    /// <summary>The chat's workspace, so a renderer can send through its <c>AgentPrompts</c> target.</summary>
+    string WorkspaceId { get; }
+
+    /// <summary>The chat's id, its tab key.</summary>
+    string ChatId { get; }
+
     /// <summary>Opens an http or https link the user confirmed.</summary>
     void OpenUrl(string url);
 }

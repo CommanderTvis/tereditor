@@ -227,8 +227,8 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             densityPosted = true;
             Dispatcher.UIThread.Post(() => { densityPosted = false; ApplyDensity(); }, DispatcherPriority.Render);
         };
-        AttachedToVisualTree += (_, _) => { Start(); ChatPrompts.Mount(workspaceId, chatId, this); if (TopLevel.GetTopLevel(this) is Window window) { deactivating = window; window.Deactivated += Dismiss; } };
-        DetachedFromVisualTree += (_, _) => { Stop(); ChatPrompts.Unmount(workspaceId, chatId, this); if (deactivating is { } window) window.Deactivated -= Dismiss; deactivating = null; };
+        AttachedToVisualTree += (_, _) => { Start(); ChatPrompts.Mount(workspaceId, chatId, this); promptTarget ??= AgentPrompts.Register(new PromptTarget(this)); if (TopLevel.GetTopLevel(this) is Window window) { deactivating = window; window.Deactivated += Dismiss; } };
+        DetachedFromVisualTree += (_, _) => { Stop(); ChatPrompts.Unmount(workspaceId, chatId, this); promptTarget?.Dispose(); promptTarget = null; if (deactivating is { } window) window.Deactivated -= Dismiss; deactivating = null; };
     }
 
     private Window? deactivating;
@@ -240,7 +240,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         ChatPopup.CloseAll();
     }
 
-    /// <summary>Text for the user to send (an inline A2UI action): it joins the draft and the composer takes focus; nothing is sent.</summary>
+    /// <summary>Text for the user to send: it joins the draft and the composer takes focus; nothing is sent.</summary>
     internal void InsertPrompt(string text)
     {
         var current = input.Text ?? "";
@@ -249,9 +249,38 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         input.Focus();
     }
 
+    private IDisposable? promptTarget;
+
+    /// <summary>
+    /// This chat as a target for an Agent UI button press. A permission request or question waiting is a dialog; a send
+    /// while a turn runs is safe only where the host queues prompts as items of their own (<see cref="ChatHeader.CanSendQueuedNow"/>).
+    /// The draft never joins: the action is sent as its own message and the composer keeps what the user typed.
+    /// </summary>
+    private sealed class PromptTarget(ChatView view) : IAgentPromptTarget
+    {
+        public string WorkspaceId => view.workspaceId;
+        public string TabKey => view.chatId;
+        public string AgentName => view.env.Agent.Name;
+        public bool Serves => true;
+        public AgentInputStatus Status => ChatPrompts.InputStatus(view.status, view.transcript.PendingCount);
+        public bool QueuesWhileBusy => view.status == ChatStatus.Running && view.transcript.Header?.CanSendQueuedNow == true;
+        public Task<PromptState> ReadPromptAsync() => Task.FromResult(PromptState.Empty);
+        public IDisposable HoldInput() => NoHold.Instance;
+        public Task SubmitAsync(string text) => view.SendText(text, null);
+        public void Insert(string text, bool afterDraft) => view.InsertPrompt(text);
+    }
+
+    private sealed class NoHold : IDisposable
+    {
+        public static readonly NoHold Instance = new();
+        public void Dispose() { }
+    }
+
     private sealed class InlineHost(ChatView view) : IChatInlineHost
     {
         public void Prompt(string text) => view.InsertPrompt(text);
+        public string WorkspaceId => view.workspaceId;
+        public string ChatId => view.chatId;
         public void OpenUrl(string url) => view.OpenUrl(url);
     }
 

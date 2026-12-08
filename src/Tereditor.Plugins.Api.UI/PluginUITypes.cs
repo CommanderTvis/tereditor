@@ -223,6 +223,13 @@ public interface ITerminalAccessoryApi
     void Write(string data);
 
     /// <summary>
+    /// Pastes text into the terminal as the clipboard's Paste does: bracketed when the program asked for it, so a line
+    /// break in it never submits. Send Enter with <see cref="Write"/> afterwards to submit.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    void Paste(string text) => Write(text);
+
+    /// <summary>
     /// Holds the user's keys, text and paste out of the terminal until the handle is disposed, so a command the plugin
     /// is typing is not interleaved with theirs. Keystrokes during a hold are dropped, not queued; <see cref="Write"/>
     /// is unaffected. A hold ends by itself after thirty seconds, when the terminal restarts or its shell exits, and when

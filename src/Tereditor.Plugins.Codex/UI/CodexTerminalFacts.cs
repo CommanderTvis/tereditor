@@ -31,6 +31,7 @@ public sealed class CodexTerminalFacts : ContentControl
     private readonly Func<ITerminalAccessoryApi, bool> startsWithIdeContext;
     private readonly TerminalIo io;
     private IDisposable? watch;
+    private IDisposable? promptTarget;
     private bool isCodex;
     private ManualLaunchNotice? launchNotice;
     private bool ideCommandPending;
@@ -63,14 +64,28 @@ public sealed class CodexTerminalFacts : ContentControl
             Update();
         });
         store.Changed += Update;
+        // An Agent UI button press reaches Codex through this tab: submitted only at an idle, empty prompt.
+        promptTarget ??= AgentPrompts.Register(new TerminalPromptTarget(terminal, "Codex", () => isCodex,
+            () => InputStatus(store.Session(terminal.WorkspaceId, terminal.TabKey)?.Status), CodexTerminalCommands.Prompt));
         Update();
     }
+
+    /// <summary>What Codex's status reports say about its prompt: Blocked is an approval or another request waiting for the user.</summary>
+    internal static AgentInputStatus InputStatus(CodexStatus? status) => status switch
+    {
+        CodexStatus.Idle or CodexStatus.Done => AgentInputStatus.Idle,
+        CodexStatus.Running => AgentInputStatus.Busy,
+        CodexStatus.Blocked => AgentInputStatus.Dialog,
+        _ => AgentInputStatus.Unknown
+    };
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
         watch?.Dispose();
         watch = null;
+        promptTarget?.Dispose();
+        promptTarget = null;
         store.Changed -= Update;
     }
 

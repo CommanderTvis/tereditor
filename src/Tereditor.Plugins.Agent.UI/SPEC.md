@@ -120,6 +120,29 @@ re-checks the tab and notifies the refusal ("Clear the prompt first: it holds a 
 types speculatively. The pre-existing terminal-driving pickers it once served are retired (see the Claude Code and Codex specs). `TerminalFacts.ActionFactChip` builds a read-only fact chip whose click
 runs a caller action, with no menu and no chevron. `TerminalFacts.OpenerChip` is the one owner of the model and effort chips of every agent terminal (Claude Code, Codex): the label is what the agent last reported, the tooltip says so ("Click to open <agent>'s <command> picker", or that the agent is working), the chip is disabled while it works, its accessible name is "Open <model|effort> picker", and the click only runs the plugin's guarded opener.
 
+`AgentPrompts` is the one rule for sending text to an agent on the user's behalf (today an Agent UI button press). An
+agent tab registers an `IAgentPromptTarget` while it is mounted in this client: the Claude Code and Codex terminal
+accessories through `TerminalPromptTarget` (their `PromptGuard` classifier, bracketed `ITerminalAccessoryApi.Paste`, then
+Enter written alone 250 ms later, because Codex's paste-burst handling and Claude Code's paste detection can read a
+return in the same burst as part of the paste), and a mounted chat (Chat spec). `Decide` is a pure function over the
+agent's `AgentInputStatus` (from its own hooks: Claude Code's Blocked and Codex's Blocked are `Dialog`, Running is
+`Busy`, Idle, Done and Failed are `Idle`, no report yet is `Unknown`), whether it queues safely while busy, and the
+`PromptState`:
+
+| Status | Empty prompt | Draft | No prompt on screen |
+| --- | --- | --- | --- |
+| Idle, or busy and queues safely | submit | insert after the draft, unsent | wait |
+| Unknown | insert, unsent | insert after the draft, unsent | wait |
+| Busy and does not queue | wait | wait | wait |
+| Dialog | wait | wait | wait |
+
+A terminal never counts as queuing safely: Claude Code queues typed prompts, but a permission dialog can open between
+the screen read and Enter, and Enter would answer it. `StepAsync` decides early from the status alone (busy or dialog
+needs no read), then reads the screen under `HoldInput`, re-checks that the target still serves the tab and the text is
+still wanted, decides again with the status as it is after the read, and only then writes. Waiting writes nothing; the
+caller offers the text again later. A draft whose first line is empty is not seen in Codex (no box border), so there a
+press can be submitted together with such a draft; Claude Code's box border makes its multi-line drafts visible.
+
 ## Pi and omp: differences that stay
 
 Pi and omp share the pane base, the badge, the Context list, the Capabilities rows and add form, the confirmation, the Account words, the settings

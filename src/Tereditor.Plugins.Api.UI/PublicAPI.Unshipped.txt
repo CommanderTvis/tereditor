@@ -443,6 +443,7 @@ Tereditor.Plugins.Api.UI.ITerminalAccessoryApi.SetKeyEncoding(Tereditor.Plugins.
 Tereditor.Plugins.Api.UI.ITerminalAccessoryApi.TabKey.get -> string!
 Tereditor.Plugins.Api.UI.ITerminalAccessoryApi.WorkspaceId.get -> string!
 Tereditor.Plugins.Api.UI.ITerminalAccessoryApi.Write(string! data) -> void
+Tereditor.Plugins.Api.UI.ITerminalAccessoryApi.Paste(string! text) -> void
 Tereditor.Plugins.Api.UI.LauncherAvailability
 Tereditor.Plugins.Api.UI.LauncherAvailability.<Clone>$() -> Tereditor.Plugins.Api.UI.LauncherAvailability!
 Tereditor.Plugins.Api.UI.LauncherAvailability.Available.get -> bool
