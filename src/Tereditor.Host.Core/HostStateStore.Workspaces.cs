@@ -95,7 +95,8 @@ public sealed partial class HostStateStore
         lock (gate) lifecycleWatchers.Add(channel);
         try
         {
-            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken)) yield return item;
+            // Like WatchAsync, a lifecycle stream never resumes on its caller's synchronization context (HostState.SPEC.md).
+            await foreach (var item in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false)) yield return item;
         }
         finally { lock (gate) lifecycleWatchers.Remove(channel); }
     }

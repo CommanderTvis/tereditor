@@ -30,6 +30,7 @@ internal static class WatcherHygieneChecks
     internal static async Task Run(string root)
     {
         await StateObservationContext(root);
+        await LifecycleObservationContext(root);
         await NativeFSEventsChecks.ProveInterception(root);
         var nativeBaseline = NativeFSEventsChecks.Snapshot();
         _ = WatcherTelemetry.Log; // Attach to an existing provider, as diagnostics do in a running host.
@@ -113,6 +114,36 @@ internal static class WatcherHygieneChecks
             Interlocked.Increment(ref posts);
             ThreadPool.QueueUserWorkItem(_ => callback(state));
         }
+    }
+
+    /// <summary>The lifecycle stream, like the state stream, never resumes on the context its reader started from: not for an event, not for cancellation.</summary>
+    private static async Task LifecycleObservationContext(string root)
+    {
+        var context = new RecordingContext();
+        var state = new HostStateStore(Path.Combine(root, "watcher-lifecycle-state"));
+        var project = Directory.CreateDirectory(Path.Combine(root, "watcher-lifecycle-project")).FullName;
+        using var stop = new CancellationTokenSource();
+        var stream = state.WatchLifecycleAsync(stop.Token).GetAsyncEnumerator(stop.Token);
+        ValueTask<bool> Next()
+        {
+            var previous = SynchronizationContext.Current;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+                return stream.MoveNextAsync();
+            }
+            finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        }
+        var first = Next();
+        await state.ChangeAsync([HostStateChange.OpenProject(project)]);
+        Require(await first.AsTask().WaitAsync(TimeSpan.FromSeconds(10)) && stream.Current is { Channel: LifecycleEvent.Projects, Kind: "opened" } opened && opened.ProjectRoot == project,
+            "The lifecycle stream reports the opened project.");
+        var second = Next();
+        await stop.CancelAsync();
+        try { await second.AsTask().WaitAsync(TimeSpan.FromSeconds(10)); throw new InvalidOperationException("A canceled lifecycle stream went on."); }
+        catch (OperationCanceledException) { }
+        await stream.DisposeAsync();
+        Require(context.Posts == 0, $"The lifecycle stream must not resume on its reader's synchronization context ({context.Posts} posts).");
     }
 
     private static async Task StateObservationContext(string root)

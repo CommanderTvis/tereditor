@@ -56,7 +56,7 @@ alignment, selection, focus and last location are frontend-local and never reach
 - Host-state stream waits continue without capturing their caller's synchronization context. A plugin runtime may
   register its observer synchronously before activation, then cancel and drain it while a UI thread is synchronously
   tearing down a window; host observation must not wait for that UI thread. `--watcher-hygiene` checks activation,
-  state updates and cancellation from a recording synchronization context.
+  state updates, the lifecycle stream and cancellation from a recording synchronization context.
 - Settings in the file that this host does not know are kept verbatim and written back on every save, so
   an older host does not erase a newer host's settings. Which settings it knows comes from `HostJson`'s
   metadata for `HostSettings`, not reflection. Mutation keys remain closed; new keys require
