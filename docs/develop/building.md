@@ -37,7 +37,7 @@ Every project targets .NET 11 (SDK 11.0.100, runtime 11.0.0). It is a standard-t
 - A macOS NativeAOT publish prints `dsymutil` warnings about the runtime pack's own libraries
   ([dotnet/runtime#138018](https://github.com/dotnet/runtime/issues/138018)). They do not fail the build.
 - Android runs on CoreCLR. ReadyToRun needs a trimmed app, so the APK is compiled by the JIT on the device.
-- A watched folder that is deleted or moved now raises an error and stops its `FileSystemWatcher`. Host watchers
+- A watched folder that is deleted or moved raises an error and stops its `FileSystemWatcher`. Host watchers
   start again when the folder returns ([Files spec](../../src/Tereditor.Host.Core/Files.SPEC.md)).
 - The browser client publishes with `Microsoft.NET.Sdk.WebAssembly` and runs on one thread: the threaded runtime
   corrupts its heap ([dotnet/runtime#137903](https://github.com/dotnet/runtime/issues/137903),
@@ -117,11 +117,10 @@ Packages, each decided from the two publishes:
   the same model and the same JSON (`--project-toml`).
 - TextMateSharp, Svg.Controls.Skia.Avalonia, Markdig, QRCoder, Avalonia with SkiaSharp and HarfBuzzSharp, and
   ASP.NET Core: no warning from any of them in either publish. Kept, with no trimmer roots and no suppressions.
-- The AOT compiler package SDK 10.0.401 brought (Microsoft.DotNet.ILCompiler 10.0.12) had a high-severity
-  advisory. The SDK pin moved to 10.0.403, whose compiler (10.0.14) is past it, before the first AOT package.
 
-Every project under `src/` except the Android and Browser heads and the plugin runner (`Tereditor.Plugins.Runner`, the
-one JIT process) sets `IsAotCompatible` (`Directory.Build.props`),
+Every project under `src/` except the Android and Browser heads, the plugin runner (`Tereditor.Plugins.Runner`, the
+one JIT process) and the compiler components (`Tereditor.Plugins.Isolation.Generator`, `Tereditor.Analyzers`) sets
+`IsAotCompatible` (`Directory.Build.props`),
 which runs the trim, AOT and single-file analyzers on every build, so a new IL2xxx or IL3xxx fails the build. It
 also marks those assemblies trimmable, which changes neither head: Android does not trim, and the Browser build
 roots every assembly it links.

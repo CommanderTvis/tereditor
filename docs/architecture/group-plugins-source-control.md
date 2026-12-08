@@ -8,5 +8,10 @@ parent: group-plugins
 
 # Source control plugins
 
-Plugins around Git work: the Forge pane (one pane for every forge: issues, change requests, CI runs, shared screens in
-`Tereditor.Plugins.Forge*`), pull requests and sign-in with GitHub (the first forge), and the branch graph.
+Plugins around Git work:
+
+- [Forge](../../src/Tereditor.Plugins.Forge/SPEC.md): one pane for every forge (issues, change requests, CI runs, shared
+  screens), in `Tereditor.Plugins.Forge`, `Tereditor.Plugins.Forge.Host` and `Tereditor.Plugins.Forge.UI`.
+- [GitHub](../../src/Tereditor.Plugins.GitHub/SPEC.md): pull requests and sign-in with GitHub, the first forge.
+- [Review](../../src/Tereditor.Plugins.Review/SPEC.md): the Review tool window.
+- [Git Graph](../../src/Tereditor.Plugins.BranchGraph/SPEC.md): the branch graph.

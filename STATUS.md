@@ -26,6 +26,12 @@ Work that is still open. The linked specs hold the details.
 - Claude Code IDE actions and failures, settings dialogs, account views and review over MCP.
   [Claude Code spec](src/Tereditor.Plugins.ClaudeCode/SPEC.md#verification-and-remaining-gates)
 
+## Failing checks
+
+- With `TEREDITOR_TEST_GIT_SOURCE` set, `--branch-graph` never shows the switch-back panel again and `--git-host`
+  gets the workspace badge total wrong. Both fail on the base too; the cause is not found.
+  [Git Graph spec](src/Tereditor.Plugins.BranchGraph/SPEC.md#checks-and-remaining-gates)
+
 ## Not tried yet
 
 Nobody has recorded a run of these on the real system. Automated checks cover parts of some.

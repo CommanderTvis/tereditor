@@ -8,8 +8,6 @@ parent: group-clients
 
 # Android — the workbench as a client of a remote host
 
-No upstream counterpart: the reference has no Android client.
-
 ## Responsibility
 
 The Android application: the workbench of `Tereditor.UI` compiled for Android and composed as a client of a
@@ -40,8 +38,8 @@ no Android workload.
 It compiles the sources, XAML and assets of `src/Tereditor.UI` by link, under the same assembly name and root
 namespace (`Tereditor.UI`), instead of referencing that project: `Tereditor.UI.csproj` references
 `Tereditor.Host.Remote` and the ASP.NET Core shared framework for its host-serving half, and neither exists
-for Android. Three files are excluded: `Program.cs`, `Terminal/LoopbackTerminals.cs` and
-`Panels/HostSettings.cs`. The remaining host-serving members are compiled out with `#if !ANDROID`: the desktop
+for Android. Four sources are excluded: `Program.cs`, `Terminal/LoopbackTerminals.cs`,
+`Panels/HostSettings.cs` and the desktop Tailscale picker window (`TailscaleDesktopWindow.axaml` and its code). The remaining host-serving members are compiled out with `#if !ANDROID`: the desktop
 composition in `App.OnFrameworkInitializationCompleted`, `Workbench.Listener` and the two listener
 subscriptions in `SettingsView`. `HostSettings.cs` in this folder supplies the `ServingSettings` partial the
 excluded file otherwise provides.
@@ -292,8 +290,9 @@ uses the pinned Android SDK (`scripts/tool android-sdk`; a set `ANDROID_HOME` ov
 and platform tools it needs into it, and runs with the pinned Temurin JDK 21 that mise installs on first use (`scripts/tool jdk`) (a set `JAVA_HOME` overrides it), and installs the `android` workload
 into the shared SDK when missing. `build` and `run` use Debug unless `TEREDITOR_CONFIGURATION` says
 otherwise; `run` also installs on the connected device or emulator and launches the app. `apk` builds Release
-and copies the signed package to `artifacts/android/tereditor.apk`. No release keystore is configured, so the
-package carries the SDK's default signature.
+and copies the signed package to `artifacts/android/tereditor.apk`. It signs with the key that
+`TEREDITOR_ANDROID_KEYSTORE`, `TEREDITOR_ANDROID_KEY_ALIAS` and `TEREDITOR_ANDROID_KEY_PASSWORD` name (the nightly's
+key, see [scripts/SPEC.md](../../scripts/SPEC.md)); without them the package carries the machine's debug key.
 
 ## Limits
 

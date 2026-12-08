@@ -11,7 +11,7 @@ parent: product-goal
 tereditor brings projects, Git workspaces, files, specs, changes and terminals into a native
 workbench for desktop, Android and browsers. The desktop app can work on its own machine or connect to a
 remote host. Android and browser clients connect to a remote host, which owns their files, Git operations
-and shells. All clients use the same host operations; local desktop work does not require a background
+and shells; the browser's Playground instead runs a host inside the tab. All clients use the same host operations; local desktop work does not require a background
 server.
 
 This is the map of the system. Start with the [product contract](SPEC.md) for behavior, then
@@ -22,7 +22,8 @@ follow the linked module specs for individual rules. Source-file navigation belo
 
 The host owns projects, files, Git, shared settings and shells. The workbench displays them and
 handles interaction. A local adapter calls the host directly; a remote adapter carries the same
-operations over authenticated WebSocket RPC. Android and browser clients use the remote path only. See the
+operations over authenticated WebSocket RPC. Android and browser clients use the remote path only, apart from the
+browser Playground's in-tab host. See the
 [Android](src/Tereditor.Android/SPEC.md) and [browser](src/Tereditor.Browser/SPEC.md) contracts.
 
 ```mermaid
@@ -104,8 +105,8 @@ from another client. Closing a view or losing a connection detaches; closing the
 the shell. Natural exit and host shutdown also end it. There is no idle timeout or tmux dependency.
 
 On macOS, Ghostty supplies Metal textures or terminal cells drawn with Skia. Local terminals attach
-directly to the host in the app. A remote Metal view uses a relay child over WebSocket RPC. Other platforms
-show an availability message where a native renderer is unavailable. Host authentication tokens
+directly to the host in the app. A remote Metal view uses a relay child over WebSocket RPC. Windows, Linux
+and Android draw libghostty-vt cells with Skia; the browser draws its terminals with Restty. Host authentication tokens
 never reach user shells. See [terminal behavior](src/Tereditor.Host.Core/Terminals.SPEC.md).
 
 ## Plugins extend the host and the workbench
@@ -152,7 +153,9 @@ flowchart TB
         subgraph Contracts["Contracts: no product logic, runtime policy needs owning-spec rationale"]
             Abstractions["Abstractions: operations and domain records"]
             Protocol["Protocol: wire contracts and records"]
+            Wire["Wire: protobuf writer and reader"]
         end
+        Protocol --> Wire
         Core --> Abstractions
         Client --> Abstractions
         Client --> Protocol
@@ -163,7 +166,7 @@ flowchart TB
 
 Module specs: [Abstractions](src/Tereditor.Host.Abstractions/SPEC.md),
 [Core](src/Tereditor.Host.Core/SPEC.md), [Protocol](src/Tereditor.Host.Protocol/SPEC.md),
-[Client](src/Tereditor.Host.Client/SPEC.md), [Remote](src/Tereditor.Host.Remote/SPEC.md),
+[Wire](src/Tereditor.Wire/SPEC.md), [Client](src/Tereditor.Host.Client/SPEC.md), [Remote](src/Tereditor.Host.Remote/SPEC.md),
 [Workbench](src/Tereditor.UI/SPEC.md), [Android](src/Tereditor.Android/SPEC.md),
 [Browser](src/Tereditor.Browser/SPEC.md).
 

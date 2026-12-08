@@ -59,13 +59,11 @@ instead of waiting.
 a throwaway project under a copy of the shared build files. It breaks every banned entry and every other rule once and
 requires exactly those errors, then turns a gate off in each of the ways above and requires the failure.
 
-Verified on 2026-11-29 (Linux): the Release solution build is green with the gates on. One of each banned form in a real
-library (`Tereditor.Host.Abstractions`) fails its build with RS0030, CA2008 and TDT001. Each of the 25 member entries
-in the four `ThreadingAllowlist.cs` files still covers a violation: emptying the files fails those builds on all 25
-members. `--threading-gates` fails when the `UnconditionalSuppressMessage` match, the analyzer presence error, a banned
-line, the banned API analyzer reference, the CA2008 severity or TDT001's method registration is removed.
-Since 2026-11-30 the Claude Code host has no allowlist: its restructured chat start no longer blocks, so 24 entries
-in three files remain.
+Verified on Linux: the Release solution build is green with the gates on. One of each banned form in a real
+library (`Tereditor.Host.Abstractions`) fails its build with RS0030, CA2008 and TDT001. The allowlists hold 24 member
+entries in three files (`Tereditor.Host.Core`, `Tereditor.Host.Remote`, `Tereditor.UI`), and emptying them fails those
+builds on every entry. `--threading-gates` fails when the `UnconditionalSuppressMessage` match, the analyzer presence
+error, a banned line, the banned API analyzer reference, the CA2008 severity or TDT001's method registration is removed.
 The Browser build passes with the gates, and a banned wait and an `async void` under `#if BROWSER` in
 `Tereditor.UI` fail it. The Android build was not run: the Android project evaluates with the gates on, and its own
 sources hold none of the banned forms (a text search).

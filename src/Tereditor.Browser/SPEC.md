@@ -14,8 +14,14 @@ terminal sharing and agent integrations, settings, and builtin plugin UI. Extern
 refused, as in the desktop app. The browser compiles what shows an isolated external plugin's views
 (`RemoteSurface` and the client's `RemoteIsolatedUIHost`), but its composition leaves the seam null, and no browser
 check runs one yet.
-Workspace files, Git, native processes, plugin hosts and shells run exclusively on the connected host.
+Workspace files, Git, native processes, plugin hosts and shells run on the connected host.
 The browser contributes connection, browser window surfaces, view-state persistence and platform services.
+
+The one exception is the Playground ("Open Playground" on the connect screen, also what `pages.yml` deploys): the tab
+runs its own host (`TabHost`), the desktop app's in-process composition on the runtime's virtual disk kept in the
+page's IndexedDB, with no processes. Git (`TabGit`), terminals (`TabTerminals`, a simulated bash over the tab's file
+system), language servers in Web Workers (`TabLanguage`) and Pi (`TabPi`, below) come from `tabhost.js`; plugins
+that need the operating system are refused as unavailable on a pure web host.
 
 The client compiles the existing UI sources, XAML and assets under the same assembly identity, following
 the Android composition. It excludes desktop host-serving entry points and composes remote adapters only.
@@ -68,7 +74,7 @@ rejects it and immediately returns the user to requesting approval when the stat
 reports authentication rejection. Ordinary transport outages retain the existing reconnect behavior. Nonloopback hosts still require a token.
 A page served from the published origin (`LocalBrowserOrigins.Published`) is treated like a loopback page for this: it may ask a loopback host for approval. The connect form then also takes a pairing code,
 which a host without a window prints on its terminal; the code goes to the host in the request body, and the reply is the same origin-bound credential, kept in session storage only (never local storage, never a URL).
-Without a code the request asks the app for approval, as before.
+Without a code the request asks the app for approval.
 
 "Start a host on this computer" shows commands for starting a host (`HostLaunch`, `HostLaunchView`, shared UI sources). The visitor's system is read from `navigator.userAgentData.platform`, then `navigator.platform`
 and the user agent; its options come first and the others sit under Other options. Each command has a Copy button that uses the clipboard API and falls back to a hidden textarea and `execCommand`, and says "Copied" or that the copy failed.
@@ -112,7 +118,7 @@ never raises their close questions.
 
 The page fits the visible area: the soft keyboard and the address bar resize the layout (`interactive-widget`) and
 the visual viewport sets the window's height and top, notch and gesture-bar insets pad the workbench, and
-pull-to-refresh is off. The browser Back button does not yet step out of a page. What only a real phone can show:
+pull-to-refresh is off. The browser Back button does not step out of a page. What only a real phone can show:
 keyboard and address-bar behavior on iOS and Android, safe-area insets, touch scrolling and long press in the
 canvas, pinch, and the on-screen keyboard over terminals.
 
@@ -255,10 +261,9 @@ Rejected after inspection: trimming (the preserved-assembly policy above is what
 and XAML working, and a trimmed set cannot be proven without a browser run), `InvariantGlobalization` (saves one
 0.8 MB ICU shard but changes culture and normalization behavior) and lazy-loading plugin assemblies (all plugins
 total 4.3 MB gzip and are referenced statically). Pi's JavaScript (`vendor/tabpi.js`, 0.75 MB gzip) is a dynamic
-import fetched when Pi first starts. Its status request, which the Pi plugin sends at every start, used to import it
-for the version number; it now reads the one-line `vendor/tabpi-version.js`. The Tailscale node is fetched only on
-download. The standalone
-`host` task now also defaults to Release, with the existing configuration override.
+import fetched when Pi first starts. The Pi plugin's status request at every start reads only the one-line
+`vendor/tabpi-version.js` for the version number. The Tailscale node is fetched only on
+download. The standalone `host` task builds Release (Debug on Windows) unless `TEREDITOR_CONFIGURATION` says otherwise.
 
 The SDK's own compression is off. A Release publish runs `scripts/browser-compress.cs`, which writes Brotli
 quality 11 and gzip level 9 sidecars for compressible runtime and vendor assets. Files below 1 KiB and

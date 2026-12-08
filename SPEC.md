@@ -27,6 +27,7 @@ flowchart LR
 
 Read this contract by activity:
 
+- [Agents in scope](#agents-in-scope) names the coding agents and chat modes.
 - [Files, projects and settings](#files-projects-and-settings) describe everyday work.
 - [Git comparisons](#git-comparisons) explain what the change lists measure.
 - [Terminals](#terminals) describe shell ownership, reconnects and closing behavior.
@@ -39,20 +40,19 @@ carry the detailed contracts; reading source code is not required to follow this
 
 ## Design reference
 
-The default layout is the visual target. AI controls are
-excluded. The macOS editor integration adds Scintilla with a custom Skia renderer; tab, toolbar and
-pane chrome needed for visual and docking fidelity remains in scope.
+The default layout is the visual target. The code editor is a managed port of Scintilla drawn with Skia; tab,
+toolbar and pane chrome needed for visual and docking fidelity remains in scope.
 Keep the same C# host architecture; the app and the remote host ship as NativeAOT binaries.
 
-## Non-goals
+## Agents in scope
 
-AI chat components are not restricted: chat tabs, composer, history, message
-rendering, agent and provider integration and chat-specific settings such as the
-chat line measure are in scope. Today only the Claude Code plugin's chat mode over
-stream-json exists (see its SPEC); others are added as plugins when taken up.
-Behavior that exists only for Monaco internals rather than editing itself is not
-built; where chat shares a layout with supported content, keep the layout
-contract.
+Codex and Claude Code terminal integrations are in scope. So are chat modes over Claude Code's stream-json,
+Pi's RPC mode and the Agent Client Protocol (ACP, early support), which share one chat view; there is no other
+embedded AI chat UI. Pi has early support: its side pane reads Pi's files and runs `pi install|remove`, and a
+pinned Pi can be downloaded through the Runtimes plugin. omp has basic (early) support: a pinned omp can be
+downloaded and run on the Runtimes plugin's Bun. Model providers keeps the providers' API keys, and every
+agent's Account tab names the model provider it runs under. Each integration is a builtin plugin; see
+[agent plugins](docs/architecture/group-plugins-agents.md).
 
 ## Git comparisons
 
@@ -97,7 +97,7 @@ Commit snapshots and diffs compare the selected commit to its first parent;
 without an available parent they show the commit's entire tree. Working edits
 and untracked files never enter a commit scope. Invalid or unknown commit ids
 remain errors. The commit picker must retain the independent comparison target.
-Catalogs contain at most 200 commits in target-to-HEAD order, with the reference's
+Catalogs contain at most 200 commits in target-to-HEAD order, with
 display-text sanitization. A selected commit uses a short SHA label and full
 subject tooltip. Scope, target and commit selection belong to their workspace;
 switching scopes preserves the target and switching worktrees restores selection.
@@ -126,18 +126,19 @@ flowchart TB
 
 ### Display and renderer choice
 
-On macOS, Settings → Terminal chooses Metal texture (default) or Skia (fallback) rendering.
-The Windows 10/11 x64 and ARM64 desktop client uses Skia exclusively, with either an embedded
+On macOS, Settings → Terminal chooses Metal (default) or Skia (fallback) rendering.
+The Windows 10/11 and Linux desktop clients (x64 and ARM64) use Skia exclusively, with either an embedded
 host or a remote host. Standalone Windows hosts use the same service interfaces.
 Windows shells use ConPTY and a host-owned job object; see the host terminal contract. All
 integrations live in the reusable `Ghostty.Avalonia` project, with no tereditor
 dependency. Changing the renderer rebuilds attached views on their existing host
 sessions and leaves displaced clients waiting for explicit Take it back.
 
-The nightly prerelease includes unsigned Windows x64 and ARM64 ZIPs, each with the desktop client
-and standalone host. A Windows runner of each architecture builds its package and passes its packaged
-NativeAOT `--windows` checks before the Windows, macOS and Android assets publish
-together. A failed package gate keeps the previous nightly release available.
+The nightly prerelease publishes the macOS disk image, the Android APK and the Linux x64 AppImage; these three
+gate the release, and a failed gate keeps the previous nightly release available. The Linux ARM64 AppImage, the
+headless host archives and the unsigned Windows x64 and ARM64 ZIPs (each with the desktop client and standalone
+host) attach when their jobs pass their packaged NativeAOT checks (`--linux`, `--windows`) and are listed as
+missing otherwise.
 
 The reusable library retains its NSView control for consumers and benchmarks.
 tereditor does not instantiate or offer NSView rendering.
@@ -153,13 +154,13 @@ Fallback does not change the saved renderer preference.
 Skia tabs use pinned libghostty-vt for emulation and input encoding and draw its
 cells, cursor and selection through Avalonia's Skia compositor. They attach to
 the host terminal service in-process; Avalonia handles input and clipboard.
-The desktop native build supports macOS and Windows x64/ARM64. Image protocols, hyperlink
+The desktop native build supports macOS, Windows and Linux. Image protocols, hyperlink
 activation, cross-cell ligatures and terminal accessibility text are not provided
 by the Skia path.
 
 ### Local and remote connections
 
-Shells belong to the host, following upstream's terminal module. The host PTY
+Shells belong to the host. The host PTY
 (`posix_openpt`, `posix_spawn` of the user's login shell as a new session leader in
 the worktree) reports output, exit status and whether a foreground process is
 running; the host's session token is removed from shell environments. A tab's
@@ -241,16 +242,16 @@ are resources, and must not be treated as native code bundles during signing.
 On iOS, run bundled code precompiled where supported and interpret newly loaded
 managed code without JIT or dynamically generated executable native memory.
 Extensions have no direct access to iOS APIs. Their supported integration surface
-is the platform-neutral C# host contract; the host remains independent of Pi and
-AI. This API boundary is a design requirement, not a claim that arbitrary managed
+is the platform-neutral C# host contract; the host remains independent of any agent or
+model provider. This API boundary is a design requirement, not a claim that arbitrary managed
 code in the same process is automatically sandboxed.
 
 Avalonia remains the UI stack. CoreCLR remains the preferred runtime; no migration
 to Mono is authorized by this specification update. Runtime selection can differ
 by platform without replacing the shared C# host or Avalonia UI. Mono AOT with
 interpretation is an iOS fallback candidate if the preferred CoreCLR path cannot
-meet the requirements. The current desktop alpha version does not establish iOS
-compatibility or implement an extension loader.
+meet the requirements. There is no iOS build yet; the desktop plugin runner does not establish
+iOS compatibility.
 
 Before committing to the iOS runtime, a Release build must run on a physical
 iPhone with JIT unavailable, load an assembly absent from the published app,
@@ -277,14 +278,12 @@ Technical references:
 
 Use compiled Avalonia XAML for static window layouts, reusable styles and
 templates where it fits. Keep runtime docking construction, host wiring,
-interaction logic and genuinely dynamic content in C#. Preserve observable
-layout, shared theme-brush updates, accessibility and persistence during this
-migration; C# as the implementation language does not require C#-only UI markup.
+interaction logic and genuinely dynamic content in C#.
 
 Functional document and tool tabs: select, close/hide, preview/keep, reorder,
 overflow search, middle-click close, context actions, keyboard navigation and
 focus. A filesystem tree opens Markdown as a native selectable preview and
-other text in the Scintilla editor on macOS, or as a read-only document elsewhere.
+other text in the code editor (the managed Scintilla port, on every platform).
 The editor wraps at the bounded line width and follows live width and theme changes.
 An empty center group shows the workspace placeholder: default workspace or created
 workspace, its branch, and what is scoped to it. A created workspace's “· from {base}”
@@ -299,9 +298,9 @@ persist restored selection. Opening or clicking a project shows its Project Home
 (no workspace selected) with Create workspace and Work in project folder; with no
 project the Welcome offers Open project. A missing restored workspace falls back to
 its Project Home, a missing project to the Welcome. Project rows have a context menu
-(right-click, Shift+F10, Menu key): Create workspace and Close project…, which asks
-for confirmation and moves the project to Add project → Recents without touching
-the repository. Mod+N or Mod+Alt+N opens the Start work dialog: a new worktree
+(right-click, Shift+F10, Menu key) with Start work… and Close project…, which asks
+for confirmation and moves the project to Recents without touching
+the repository. Mod+N opens the Start work dialog: a new worktree
 at `<project>-worktrees/workspace-N` from a searchable base branch grouped by Local
 and each remote, or the project folder itself. Opening it prefetches a stale or
 missing remote default; a failed fetch reports Git's error. Workspace rows have a
@@ -314,10 +313,10 @@ rendered as two truncatable halves (dir + basename), so a long basename can neve
 the counts out of the box. The dir prefix yields completely before the basename
 gives up a pixel. File and folder labels truncate before the reserved counts and action gutter
 in both List and Tree views; resizing preserves the gap. See [Panels.SPEC.md](src/Tereditor.UI/Panels.SPEC.md).
-Markdown diffs offer the reference's Source|Preview toggle: Preview shows one merged
+Markdown diffs offer a Source|Preview toggle: Preview shows one merged
 document with insertions and deletions marked and long unchanged runs collapsed, merged off the UI thread, canceled when
 the file changes again, and replaced by an error placeholder if the merge fails.
-Files and folders can be dragged from the file tree into Codex or Claude prompts as attachments,
+Files and folders can be dragged from the file tree into agent terminals and chat composers as paths or attachments,
 or onto tree folders to move or copy. External drops copy into the workspace; remote clients
 upload their bytes to the host. Drops never submit a prompt or overwrite an existing path.
 
@@ -326,18 +325,20 @@ live; a write storm coalesces into a few refreshes. A clean editor tab reloads i
 one with unsaved edits keeps them and reports the conflict when saved.
 Stage/unstage and create/remove worktrees are supported. Removal requires an
 explicit confirmation and Git refuses dirty, main or locked worktrees.
-No commits, pushes, Pi or AI integration.
+The workbench does not create commits itself. The branch's Remote block publishes or pushes the branch
+through the host, never with force ([UI spec](src/Tereditor.UI/SPEC.md)); pull requests belong to the Review
+panel and a repo hosting plugin.
 
 ### Settings and appearance
 
 Settings: dialog proportions and styling, live appearance, separate file
 and Markdown line widths (draft inputs validated to 40–240 symbols and applied with
 Save or Enter), group limits and project preferences.
-No inactive controls pretending to configure out-of-scope providers or chat (the Claude Code and Pi chats, and the Model providers page for Pi and omp, excepted).
+Settings shows no inactive controls for features that do not exist.
 
-Themes: the reference's bundled `*.theme.json` manifests (Dark, Light, High Contrast
-Dark, High Contrast Light) are copied unchanged into `Assets/Themes` and discovered
-at startup; adding a theme means adding one manifest. Fixed mode pins one theme;
+Themes: bundled `*.theme.json` manifests (Dark, Light, Minimal Dark, Minimal Light, High
+Contrast Dark, High Contrast Light) live in `Assets/Themes` and are discovered
+at startup; adding a theme means adding one manifest ([Themes](src/Tereditor.UI/Rendering/Themes.SPEC.md)). Fixed mode pins one theme;
 Match system follows the operating system's appearance through an explicit light
 and dark pair, chosen separately. Host state stores the opaque theme id, mode and
 pair; legacy dark/light/system values migrate. A theme swap updates the workbench,
@@ -352,7 +353,7 @@ views own canonical document membership, order, preview slots and selection.
 Switching workspaces retains geometry. Removing/merging groups remaps every
 retained workspace; closing the final tab preserves empty groups.
 
-Default layout: left 18% with Projects, right 28% with one pane of Files, Specs, Review and Agent, Files shown; Changes lives in Files as its Changed mode.
+Default layout: left 18% with Projects, right 28% with one pane of Files, Specs, Review, Agent and Forge, Files shown; Changes lives in Files as its Changed mode.
 The main column holds one center group and never splits: tabs combine there only as tab groups (panes).
 A saved layout with a split center merges into its first group, keeping every tab and tab group.
 Auxiliary groups default to six per side, configurable 1–32.
@@ -372,7 +373,7 @@ resources, illegal previews or partial changes. Valid targets show accent hints
 and the hovered target shows the actual destination. Existing groups may stay empty.
 Drop selection considers every legal tab insertion half, strip append, pane
 creation/join and restore target independently. Overlapping targets use the
-reference's mean distance from the pointer to their four corners; only the
+mean distance from the pointer to their four corners; only the
 winner is active. A disabled insertion target does not disable a legal enclosing
 header append. Drag eligibility is cached only for the current projection epoch;
 local changes and cancellation discard it.
@@ -402,7 +403,7 @@ Application state lives in `~/.tereditor`, independent of the opened project.
 
 The browser client has parity with the desktop remote workbench: the same projects and workspaces,
 docking, source editing, previews, Git and Review, terminal sharing, agent integrations, settings and
-compatible plugin UI. It runs only as a client of a host. Native terminal/editor dependencies compile
+compatible plugin UI. It runs as a client of a host, or as the Playground with a host inside the tab. Native terminal/editor dependencies compile
 to WASM; browser platform services adapt window presentation, clipboard, notifications and local view
 state. Its contract and acceptance gates are in `src/Tereditor.Browser/SPEC.md`.
 
@@ -413,7 +414,7 @@ and stop or restart serving without restarting the app. It shares its existing h
 remote clients while every local window retains direct in-process adapters, controls and shells.
 Serving starts off, defaults to loopback, and has an explicit bind address, port and session token.
 The listener and token are session-only; app exit closes it before releasing host resources.
-New window (header menu, Mod+Shift+N, unused upstream) opens another window at the
+New window (header menu, Mod+Shift+N) opens another window at the
 current project's Home. Windows of one app share the app-owned host composition:
 one shared-state subscription, the terminal factory, and a project session per window.
 
@@ -425,7 +426,7 @@ pairing requires host approval and subsequent launches remember the device. See
 ### Shared values
 
 The host owns shared state: appearance mode, fixed theme and system pair, file and
-Markdown line widths, workspace display labels, the open
+Markdown line widths, keymap presets, workspace display labels, the open
 project list and recents, and workspace lifecycle. Every change goes to the host
 and applies when its broadcast arrives, so every window and client converges on
 the same snapshot; a control keeps showing the host's value until then. Snapshots
@@ -442,7 +443,7 @@ while the host is unreachable keeps the remembered location and retries on recon
 ### Window preferences and restoration
 
 Each window keeps its own frame, group limits and
-last location, as upstream's per-tab frontend state. `profile.json` stores them as
+last location. `profile.json` stores them as
 one `Windows` entry per open window, restored at launch; closing a window while
 others remain forgets its entry, quitting keeps every entry. Interface size, page zoom, hidden
 files, rail expansion and Git selections remain app preferences in the profile.
@@ -461,14 +462,12 @@ relative document navigation, safe external link launch, local image loading,
 frontmatter shown as a properties block and bounded configurable line width.
 
 Markdown file tabs render, don't read. A `.md`/`.markdown` file tab (from the file tree
-or the Specs panel — same open path) opens rendered by default and shows a slim
-`Preview | Source` header. Source is the lazy read-only editor: the shared Scintilla
-frame on macOS, replacing upstream's `MonacoEditor`, with selectable text elsewhere.
-It shows the complete file, including frontmatter and fenced code, and uses the file
-line-width preference. The choice is per tab, survives tab switches, and is not
-persisted across reload. Mode switches retain both views; disk reloads preserve
-mode, source editor identity and scroll position. Closing the tab disposes both views.
-Source and diff views remain read-only. See [Rendering/SPEC.md](src/Tereditor.UI/Rendering/SPEC.md).
+or the Specs panel, the same open path) opens rendered by default. Its view toggle offers
+Preview, Source (the code editor, showing the complete file including frontmatter and fenced
+code) and Split where the pane is wide enough. The choice is per tab, survives tab switches, and is not
+persisted across reload. Mode switches retain the views; disk reloads preserve
+mode, source editor identity and scroll position. Closing the tab disposes the views.
+Rendered diffs stay read-only. See [Rendering/SPEC.md](src/Tereditor.UI/Rendering/SPEC.md).
 ` ```mermaid ` fences render on macOS, Windows, Linux and Android through Merman's native library (the
 browser through its WASM build) as vector diagrams
 themed from the current appearance tokens, with a full-screen pan/zoom view; where the
