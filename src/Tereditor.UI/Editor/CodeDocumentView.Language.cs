@@ -13,17 +13,6 @@ using Tereditor.Scintilla;
 
 namespace Tereditor.UI.Editor;
 
-/// <summary>One row of the language results list, which the view's compiled item template binds to.</summary>
-internal sealed record LanguagePreviewRow(LanguageItem Item, string Location, string Description, string Code, byte[] Styles,
-    int MatchStart, int MatchLength, bool StartsFile = false, int FileCount = 0)
-{
-    public bool HasDescription => Description.Length > 0;
-    public string FileName => Path.GetFileName(Item.Path);
-    public string Directory => Path.GetDirectoryName(Item.Path) ?? "";
-    public int LineNumber => Item.Line + 1;
-    public override string ToString() => $"{Location} {Description} {Code}";
-}
-
 internal sealed partial class CodeDocumentView
 {
     private readonly EditorFrame frame;
@@ -44,10 +33,16 @@ internal sealed partial class CodeDocumentView
     private CancellationTokenSource? languageRequest;
     private long languageVersion;
     private bool languageBusy;
-    private string scopedOperation = "";
-    private IReadOnlyList<LanguagePreviewRow> languageRows = [];
-    private bool updatingLanguageQuery;
-    internal Func<LanguageItem, Task>? NavigateLanguage { get; set; }
+    private LanguageResultsPopup Results => this.FindControl<LanguageResultsPopup>("LanguagePopup")!;
+
+    /// <summary>One of the language chooser's controls, found in its own name scope.</summary>
+    internal T LanguageControl<T>(string name) where T : Control => name == "LanguagePopup" ? (T)(Control)Results : Results.FindControl<T>(name)!;
+
+    internal Func<LanguageItem, Task>? NavigateLanguage
+    {
+        get => Results.Navigate;
+        set => Results.Navigate = value;
+    }
     internal string LanguageSourceServer { get; set; } = "";
 
     /// <summary>Whether a server this host can run owns this file (a dependency source always counts); otherwise the editor offers nothing language-related.</summary>
@@ -55,79 +50,27 @@ internal sealed partial class CodeDocumentView
 
     private void WireLanguage()
     {
+        var results = Results;
+        results.Anchor = Editor;
+        results.Rerun += operation => _ = RunLanguageAsync(operation, wholeWorkspace: operation == "workspaceSymbols" && results.WholeWorkspace);
+        results.Closed += (_, _) => languageRequest?.Cancel();
         languageTimer.Tick += async (_, _) => await InspectLanguageAsync();
         AttachedToVisualTree += (_, _) => { languageTimer.Start(); _ = InspectLanguageAsync(); };
-        DetachedFromVisualTree += (_, _) => { SetLanguageAvailable(false); languageTimer.Stop(); languageRequest?.Cancel(); this.FindControl<Popup>("LanguagePopup")!.IsOpen = false; };
+        DetachedFromVisualTree += (_, _) => { SetLanguageAvailable(false); languageTimer.Stop(); languageRequest?.Cancel(); results.IsOpen = false; };
         Editor.TextChanged += (_, _) =>
         {
             languageVersion++; languageRequest?.Cancel();
             Editor.SetDiagnostics([], Ui.Danger.Color, Ui.Warning.Color, Ui.Accent.Color);
-            this.FindControl<TextBlock>("LanguageStatus")!.Text = "Analysis pending…";
-        };
-        this.FindControl<ComboBox>("LanguageScope")!.SelectionChanged += async (_, _) =>
-        {
-            if (this.FindControl<Popup>("LanguagePopup")!.IsOpen && scopedOperation.Length > 0) await RunLanguageAsync(scopedOperation, wholeWorkspace: scopedOperation == "workspaceSymbols" && this.FindControl<ComboBox>("LanguageScope")!.SelectedIndex != 0);
-        };
-        this.FindControl<ContentControl>("LanguageHide")!.Content = Ui.IconButton("close", "Close", CloseLanguagePopup);
-        this.FindControl<Popup>("LanguagePopup")!.Closed += (_, _) => languageRequest?.Cancel();
-        var query = this.FindControl<TextBox>("LanguageQuery")!;
-        query.TextChanged += (_, _) =>
-        {
-            if (!updatingLanguageQuery && scopedOperation != "workspaceSymbols") FilterLanguageRows();
-        };
-        query.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Key.Enter)
-            {
-                e.Handled = true;
-                if (scopedOperation == "workspaceSymbols") await RunLanguageAsync("workspaceSymbols", wholeWorkspace: this.FindControl<ComboBox>("LanguageScope")!.SelectedIndex != 0);
-                else await NavigateSelectedLanguageAsync();
-            }
-            else if (e.Key == Key.Down)
-            {
-                e.Handled = true;
-                this.FindControl<ListBox>("LanguageItems")!.Focus();
-            }
-        };
-        var results = this.FindControl<Border>("LanguageResults")!;
-        results.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key == Key.Escape) { e.Handled = true; CloseLanguagePopup(); }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        var list = this.FindControl<ListBox>("LanguageItems")!;
-        list.SelectionChanged += (_, _) => this.FindControl<TextBlock>("LanguageSelection")!.Text =
-            list.SelectedItem is LanguagePreviewRow row ? row.Location : "";
-        list.DoubleTapped += async (_, _) => await NavigateSelectedLanguageAsync();
-        list.KeyDown += async (_, e) =>
-        {
-            if (e.Key == Key.Enter) { e.Handled = true; await NavigateSelectedLanguageAsync(); }
-        };
-        list.TextInput += (_, e) =>
-        {
-            if (scopedOperation == "workspaceSymbols" || string.IsNullOrEmpty(e.Text)) return;
-            query.IsVisible = true;
-            query.Text += e.Text; query.CaretIndex = query.Text.Length; query.Focus(); e.Handled = true;
+            results.Status.Text = "Analysis pending…";
         };
         Editor.ContextMenu = new ContextMenu();
         AddLanguageMenu(Editor.ContextMenu);
-        Editor.AddHandler(KeyDownEvent, (_, e) =>
-        {
-            // The chords are the active keymap's.
-            if (ActiveKeymap.Recording || !ServesLanguage) return;
-            foreach (var (_, operation, actionId) in LanguageOperations)
-            {
-                if (!ActiveKeymap.Matches(actionId, e)) continue;
-                e.Handled = true;
-                RunLanguageOperation(operation);
-                return;
-            }
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        frame.ThemeApplied += () => { foreach (var preview in this.FindControl<ListBox>("LanguageItems")!.GetVisualDescendants().OfType<TextBlock>().Where(control => control.Name == "LanguagePreview")) ColorPreview(preview); _ = InspectLanguageAsync(); };
-        this.FindControl<Border>("LanguageResults")!.BorderBrush = Ui.ControlBorder;
-        this.FindControl<TextBlock>("LanguageStatus")!.Foreground = Ui.Muted;
+        LanguageKeys.Attach(Editor, LanguageOperations, () => ServesLanguage, RunLanguageOperation);
+        frame.ThemeApplied += () => { results.Recolor(); _ = InspectLanguageAsync(); };
     }
 
-    private static readonly (string Label, string Operation, string ActionId)[] NavigationOperations =
+    /// <summary>The navigation actions, which diffs offer too.</summary>
+    internal static readonly (string Label, string Operation, string ActionId)[] NavigationOperations =
     [
         ("Go to Declaration", "definition", KeymapActions.GoToDeclaration),
         ("Go to Type Declaration", "typeDefinition", KeymapActions.GoToTypeDeclaration), ("Go to Implementation", "implementation", KeymapActions.GoToImplementation),
@@ -157,7 +100,7 @@ internal sealed partial class CodeDocumentView
         LanguageAvailabilityChanged?.Invoke();
     }
 
-    private static bool Running(LanguageResult result) => result.Server.Length > 0 && result.State is "ready" or "initializing";
+    private static bool Running(LanguageResult result) => LanguageResultsPopup.Running(result);
 
     /// <summary>Runs one of <see cref="LanguageOperations"/> as its context-menu item does.</summary>
     internal void RunLanguageOperation(string operation)
@@ -176,24 +119,15 @@ internal sealed partial class CodeDocumentView
                 SetLanguageAvailable(Running(result));
                 if (!Running(result)) return;
                 menu.Items.Add(new Separator { Tag = "lsp" });
-                // Built as the menu opens, so each item shows its action's active chord.
-                foreach (var (label, operation, actionId) in LanguageOperations)
-                {
-                    var item = Ui.Menu(label, () => RunLanguageOperation(operation));
-                    if (ActiveKeymap.Gesture(actionId) is { Key: not Key.None } gesture) item.InputGesture = gesture;
-                    item.Name = "Language_" + operation; item.Tag = "lsp"; menu.Items.Add(item);
-                }
+                foreach (var (label, operation, actionId) in LanguageOperations) menu.Items.Add(LanguageKeys.Item(label, operation, actionId, RunLanguageOperation));
             },
             _ => RemoveLanguageItems(menu));
 
-    private static void RemoveLanguageItems(ContextMenu menu)
-    {
-        foreach (var item in menu.Items.OfType<Control>().Where(item => Equals(item.Tag, "lsp")).ToArray()) menu.Items.Remove(item);
-    }
+    private static void RemoveLanguageItems(ContextMenu menu) => LanguageKeys.Remove(menu);
 
     private async Task InspectLanguageAsync()
     {
-        if (disposed || languageBusy || languageRequest is not null || !IsEffectivelyVisible || this.FindControl<Popup>("LanguagePopup")!.IsOpen) return;
+        if (disposed || languageBusy || languageRequest is not null || !IsEffectivelyVisible || Results.IsOpen) return;
         if (!ServesLanguage)
         {
             // No server owns this file here: the editor shows its plain colors and asks the host nothing.
@@ -228,17 +162,18 @@ internal sealed partial class CodeDocumentView
     {
         if (disposed) return;
         languageRequest?.Cancel();
+        var results = Results;
         if (operation != "inspect" && firstColorsPending) await RevealCodeColorsAsync(semantic: true);
         var text = Editor.Text;
         if (!wholeWorkspace && text.Length > 1_048_576)
         {
-            this.FindControl<TextBlock>("LanguageStatus")!.Text = "Language analysis is limited to 1 Mi characters per document.";
+            results.Status.Text = "Language analysis is limited to 1 Mi characters per document.";
             await RevealCodeColorsAsync();
             return;
         }
         if (LanguageSourceServer.Length > 0 && operation == "inspect")
         {
-            this.FindControl<TextBlock>("LanguageStatus")!.Text = "Read-only dependency source";
+            results.Status.Text = "Read-only dependency source";
             await RevealCodeColorsAsync();
             return;
         }
@@ -246,130 +181,59 @@ internal sealed partial class CodeDocumentView
         var token = cancellation.Token;
         var version = languageVersion;
         var selection = Editor.Selection;
-        var request = new LanguageRequest(workspace, wholeWorkspace ? "" : path, operation,
-            selection.StartLine - 1, selection.StartColumn - 1, wholeWorkspace || LanguageSourceServer.Length > 0 ? null : text, languageDocument, version,
-            operation == "workspaceSymbols" ? this.FindControl<TextBox>("LanguageQuery")!.Text ?? "" : "", Editor.IsModified, Server: LanguageSourceServer,
-            Scope: operation is "references" or "implementation" or "workspaceSymbols"
-                ? this.FindControl<ComboBox>("LanguageScope")!.SelectedIndex switch { 0 => "file", 2 => "dependencies", _ => "workspace" } : "");
+        var request = BufferRequest(operation, selection.StartLine - 1, selection.StartColumn - 1, wholeWorkspace) with
+        {
+            Query = operation == "workspaceSymbols" ? results.Query : "",
+            Scope = operation is "references" or "implementation" or "workspaceSymbols" ? results.Scope : ""
+        };
         try
         {
-            if (operation is not ("inspect" or "definition" or "typeDefinition" or "implementation"))
+            if (operation != "inspect")
             {
-                scopedOperation = operation is "references" or "workspaceSymbols" ? operation : "";
-                this.FindControl<ComboBox>("LanguageScope")!.IsVisible = scopedOperation.Length > 0;
-                languageRows = []; FilterLanguageRows();
-                this.FindControl<TextBlock>("LanguageHeading")!.Text = LanguageTitle(operation);
-                this.FindControl<TextBlock>("LanguageStatus")!.IsVisible = true;
-                this.FindControl<TextBlock>("LanguageStatus")!.Text = "Searching…";
-                this.FindControl<TextBlock>("LanguageEmpty")!.Text = "Searching…";
-                ShowLanguagePopup();
+                var answer = await results.RunAsync(host, operation, request, path, text, () => !disposed && version == languageVersion,
+                    result => { if (!disposed) SetLanguageAvailable(Running(result)); }, token);
+                if (answer is null || answer.State is "ready" or "installing" or "initializing" || disposed || token.IsCancellationRequested) return;
+                await frame.ApplySemanticTokensAsync(text, []);
+                if (disposed || token.IsCancellationRequested || version != languageVersion) return;
+                Editor.SetDiagnostics([], Ui.Danger.Color, Ui.Warning.Color, Ui.Accent.Color);
+                return;
             }
             var result = await host.LanguageAsync(request, token);
-            while (operation != "inspect" && result.State is "installing" or "initializing")
-            {
-                if (disposed || token.IsCancellationRequested) return;
-                this.FindControl<TextBlock>("LanguageStatus")!.Text = result.Detail;
-                await Task.Delay(500, token);
-                result = await host.LanguageAsync(request with { Operation = operation == "retry" ? "status" : operation }, token);
-            }
             if (disposed || token.IsCancellationRequested) return;
             SetLanguageAvailable(Running(result));
             if (version != languageVersion) return;
-            this.FindControl<TextBlock>("LanguageStatus")!.Text = result.Server + " · " + result.Detail +
-                (operation is "inspect" or "diagnostics" ? $" · {result.Diagnostics.Count} problems ({result.Freshness})" : "");
-            ToolTip.SetTip(this.FindControl<TextBlock>("LanguageStatus")!, result.Detail + "\nCoverage: " + result.Coverage);
-
-            if (operation == "inspect" && result.State is "installing" or "initializing")
-                await RevealCodeColorsAsync(semantic: true);
+            results.Status.Text = result.Server + " · " + result.Detail + $" · {result.Diagnostics.Count} problems ({result.Freshness})";
+            ToolTip.SetTip(results.Status, result.Detail + "\nCoverage: " + result.Coverage);
+            if (result.State is "installing" or "initializing") await RevealCodeColorsAsync(semantic: true);
             if (result.State != "ready")
             {
                 if (result.State is not ("installing" or "initializing"))
                 {
-                    if (operation == "inspect") await RevealCodeColorsAsync();
+                    await RevealCodeColorsAsync();
                     await frame.ApplySemanticTokensAsync(text, []);
                 }
                 if (disposed || token.IsCancellationRequested || version != languageVersion) return;
                 Editor.SetDiagnostics([], Ui.Danger.Color, Ui.Warning.Color, Ui.Accent.Color);
+                return;
             }
-            if (operation == "inspect" && result.State == "ready")
-            {
-                var semantic = result.SemanticColoring || result.Tokens.Count > 0;
-                frame.DeferSyntaxColors = semantic;
-                await RevealCodeColorsAsync(semantic);
-                await frame.HighlightingReady;
-                await frame.ApplySemanticTokensAsync(text, result.Tokens.Select(item => new SemanticToken(item.Line, item.Column, item.EndColumn - item.Column, item.Kind) { Italic = item.Kind is "enumMember" or "extensionMethod" or "extensionFunction" || item.Modifiers.Split(' ').Any(modifier => modifier is "static" or "extension") && item.Kind is "method" or "function" or "property" or "variable" }).ToArray());
-                if (disposed || token.IsCancellationRequested || version != languageVersion) return;
-                var underlines = await Task.Run(() => Diagnostics(text, result.Diagnostics), token);
-                if (disposed || token.IsCancellationRequested || version != languageVersion) return;
-                Editor.SetDiagnostics(underlines, Ui.Danger.Color, Ui.Warning.Color, Ui.Accent.Color);
-            }
-            else if (operation != "inspect" && (operation is "diagnostics" or "symbols" or "workspaceSymbols" or "references" or "status" or "stop" or "retry" || result.Locations.Count != 1))
-            {
-                var found = operation == "diagnostics" ? result.Diagnostics : result.Locations;
-                var items = found.OrderBy(item => item.Path, StringComparer.Ordinal).ThenBy(item => item.Line).ThenBy(item => item.Column).Take(200).ToArray();
-                var labels = await Task.Run(async () =>
-                {
-                    var files = new Dictionary<string, string[]>();
-                    var labels = new List<LanguagePreviewRow>();
-                    var highlighter = new TextMateHighlighter();
-                    foreach (var item in items)
-                    {
-                        token.ThrowIfCancellationRequested();
-                        if (!files.TryGetValue(item.Path, out var lines))
-                        {
-                            try { lines = (item.Path == path ? text : (await host.ReadFileAsync(item.Path, token)).Text).Split('\n'); }
-                            catch (OperationCanceledException) { throw; }
-                            catch { lines = []; }
-                            files[item.Path] = lines;
-                        }
-                        var sourceLine = item.Line >= 0 && item.Line < lines.Length ? lines[item.Line].TrimEnd('\r') : "";
-                        var indent = sourceLine.Length - sourceLine.TrimStart().Length;
-                        var preview = sourceLine.Trim();
-                        if (preview.Length > 200) preview = preview[..(char.IsHighSurrogate(preview[199]) ? 199 : 200)] + "…";
-                        labels.Add(new(item, $"{item.Path}:{item.Line + 1}:{item.Column + 1}",
-                            operation == "diagnostics" || preview.Length == 0 ? item.Text : "", preview,
-                            highlighter.Highlight(preview, item.Path, null, token), Math.Max(0, item.Column - indent),
-                            item.EndLine == item.Line ? Math.Max(0, item.EndColumn - item.Column) : 0));
-                    }
-                    return labels.ToArray();
-                }, token);
-                if (disposed || token.IsCancellationRequested || version != languageVersion) return;
-                languageRows = labels;
-                scopedOperation = operation is "references" or "implementation" or "workspaceSymbols" ? operation : "";
-                this.FindControl<ComboBox>("LanguageScope")!.IsVisible = scopedOperation.Length > 0;
-                var query = this.FindControl<TextBox>("LanguageQuery")!;
-                updatingLanguageQuery = true;
-                if (operation != "workspaceSymbols") query.Text = "";
-                query.PlaceholderText = operation == "workspaceSymbols" ? "Search workspace symbols — Enter to search" : "Type to filter results";
-                updatingLanguageQuery = false;
-                FilterLanguageRows();
-                var total = operation == "diagnostics" ? found.Count : Math.Max(found.Count, result.Total);
-                this.FindControl<TextBlock>("LanguageHeading")!.Text = total == 0 && result.State == "ready" ? operation switch
-                {
-                    "definition" => "No declaration found",
-                    "typeDefinition" => "No type declaration found",
-                    "implementation" => "No implementation found",
-                    "references" => "No usages found",
-                    "diagnostics" => "No problems reported",
-                    "symbols" or "workspaceSymbols" => "No symbols found",
-                    _ => LanguageTitle(operation)
-                } : LanguageTitle(operation) + $" · {total}" + (total > items.Length ? $" (showing {items.Length})" : "");
-                this.FindControl<TextBlock>("LanguageStatus")!.IsVisible = total > 0 || result.State != "ready" || result.Freshness != "current" || operation is "status" or "retry" or "stop";
-                ToolTip.SetTip(this.FindControl<TextBlock>("LanguageHeading")!, result.Coverage);
-                ShowLanguagePopup();
-                query.IsVisible = scopedOperation == "workspaceSymbols" || languageRows.Count > 6;
-            }
-            else if (result.Locations.Count == 1 && NavigateLanguage is { } navigate) await navigate(result.Locations[0]);
+            var semantic = result.SemanticColoring || result.Tokens.Count > 0;
+            frame.DeferSyntaxColors = semantic;
+            await RevealCodeColorsAsync(semantic);
+            await frame.HighlightingReady;
+            await frame.ApplySemanticTokensAsync(text, result.Tokens.Select(item => new SemanticToken(item.Line, item.Column, item.EndColumn - item.Column, item.Kind) { Italic = item.Kind is "enumMember" or "extensionMethod" or "extensionFunction" || item.Modifiers.Split(' ').Any(modifier => modifier is "static" or "extension") && item.Kind is "method" or "function" or "property" or "variable" }).ToArray());
+            if (disposed || token.IsCancellationRequested || version != languageVersion) return;
+            var underlines = await Task.Run(() => Diagnostics(text, result.Diagnostics), token);
+            if (disposed || token.IsCancellationRequested || version != languageVersion) return;
+            Editor.SetDiagnostics(underlines, Ui.Danger.Color, Ui.Warning.Color, Ui.Accent.Color);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error)
         {
             if (!disposed && !token.IsCancellationRequested)
             {
-                this.FindControl<TextBlock>("LanguageStatus")!.IsVisible = true;
-                this.FindControl<TextBlock>("LanguageStatus")!.Text = error.Message;
-                if (operation == "inspect") await RevealCodeColorsAsync();
-                else ShowLanguagePopup();
+                results.Status.IsVisible = true;
+                results.Status.Text = error.Message;
+                await RevealCodeColorsAsync();
             }
         }
         finally
@@ -380,97 +244,17 @@ internal sealed partial class CodeDocumentView
         }
     }
 
-    private void PreviewLoaded(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (sender is TextBlock preview) ColorPreview(preview);
-    }
+    /// <summary>
+    /// A request at a zero-based position in this buffer, carrying the buffer as the editor's own requests do, so a diff of
+    /// the same file asks about the text the server knows.
+    /// </summary>
+    internal LanguageRequest BufferRequest(string operation, int line, int column, bool wholeWorkspace = false) =>
+        new(workspace, wholeWorkspace ? "" : path, operation, line, column,
+            wholeWorkspace || LanguageSourceServer.Length > 0 ? null : Editor.Text, languageDocument, languageVersion,
+            Dirty: Editor.IsModified, Server: LanguageSourceServer);
 
-    private void PreviewDataChanged(object? sender, EventArgs e)
-    {
-        if (sender is TextBlock preview) ColorPreview(preview);
-    }
-
-    private static void ColorPreview(TextBlock preview)
-    {
-        if (preview.DataContext is not LanguagePreviewRow row) return;
-        preview.Inlines!.Clear();
-        var bytes = Encoding.UTF8.GetBytes(row.Code);
-        for (var start = 0; start < bytes.Length;)
-        {
-            var role = start < row.Styles.Length ? row.Styles[start] : 0;
-            var matchStart = Encoding.UTF8.GetByteCount(row.Code.AsSpan(0, Math.Min(row.Code.Length, row.MatchStart)));
-            var matchEnd = Encoding.UTF8.GetByteCount(row.Code.AsSpan(0, Math.Min(row.Code.Length, row.MatchStart + row.MatchLength)));
-            var matched = start >= matchStart && start < matchEnd;
-            var end = start + 1;
-            while (end < bytes.Length && end < row.Styles.Length && row.Styles[end] == role && (end >= matchStart && end < matchEnd) == matched) end++;
-            var roleName = TextMateHighlighter.Roles[Math.Min(role, TextMateHighlighter.Roles.Length - 1)];
-            preview.Inlines.Add(new Run(Encoding.UTF8.GetString(bytes, start, end - start)) { Foreground = Ui.SyntaxBrush(roleName), FontWeight = matched ? Avalonia.Media.FontWeight.Bold : Avalonia.Media.FontWeight.Normal });
-            start = end;
-        }
-    }
-
-    private void ShowLanguagePopup()
-    {
-        var popup = this.FindControl<Popup>("LanguagePopup")!;
-        popup.PlacementTarget = Editor;
-        popup.PlacementRect = Editor.CaretBounds;
-        var results = this.FindControl<Border>("LanguageResults")!;
-        results.Width = Math.Min(languageRows.Count == 0 ? 360 : 620, Math.Max(240, TopLevel.GetTopLevel(this)?.ClientSize.Width - 32 ?? 620));
-        results.MaxHeight = Math.Min(360, Math.Max(120, TopLevel.GetTopLevel(this)?.ClientSize.Height - 32 ?? 360));
-        popup.IsOpen = true;
-        var list = this.FindControl<ListBox>("LanguageItems")!;
-        if (list.ItemCount > 0) list.SelectedIndex = 0;
-        list.Focus();
-    }
-
-    private static string LanguageTitle(string operation) => operation switch
-    {
-        "references" => "Usages",
-        "definition" => "Choose Declaration",
-        "typeDefinition" => "Choose Type Declaration",
-        "implementation" => "Choose Implementation",
-        "diagnostics" => "Problems",
-        "symbols" => "File Structure",
-        "workspaceSymbols" => "Workspace Symbols",
-        _ => "Language Server"
-    };
-
-    private void CloseLanguagePopup()
-    {
-        languageRequest?.Cancel();
-        this.FindControl<Popup>("LanguagePopup")!.IsOpen = false;
-        Editor.Focus();
-    }
-
-    private async Task NavigateSelectedLanguageAsync()
-    {
-        if (this.FindControl<ListBox>("LanguageItems")!.SelectedItem is not LanguagePreviewRow row || NavigateLanguage is not { } navigate) return;
-        CloseLanguagePopup();
-        await navigate(row.Item);
-    }
-
-    private void FilterLanguageRows()
-    {
-        var list = this.FindControl<ListBox>("LanguageItems")!;
-        var selected = (list.SelectedItem as LanguagePreviewRow)?.Item;
-        var query = scopedOperation == "workspaceSymbols" ? "" : this.FindControl<TextBox>("LanguageQuery")!.Text ?? "";
-        var rows = languageRows.Where(row => row.ToString().Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
-        var counts = rows.GroupBy(row => row.Item.Path, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
-        string? previous = null;
-        var grouped = rows.Select(row =>
-        {
-            var first = row.Item.Path != previous; previous = row.Item.Path;
-            return row with { StartsFile = first, FileCount = counts[row.Item.Path] };
-        }).ToArray();
-        list.ItemsSource = grouped;
-        list.SelectedIndex = Array.FindIndex(grouped, row => row.Item == selected);
-        if (list.SelectedIndex < 0 && grouped.Length > 0) list.SelectedIndex = 0;
-        list.IsVisible = grouped.Length > 0;
-        this.FindControl<Border>("LanguageSelectionFooter")!.IsVisible = grouped.Length > 0;
-        this.FindControl<TextBlock>("LanguageKeys")!.IsVisible = grouped.Length > 0;
-        this.FindControl<TextBlock>("LanguageEmpty")!.IsVisible = grouped.Length == 0 && languageRows.Count > 0;
-        this.FindControl<TextBlock>("LanguageEmpty")!.Text = languageRows.Count == 0 ? "No results in this scope" : "No matching results";
-    }
+    /// <summary>The text this editor's language requests carry for its file.</summary>
+    internal string LanguageText => Editor.Text;
 
     private static ScintillaDiagnostic[] Diagnostics(string text, IReadOnlyList<LanguageItem> items)
     {
@@ -507,7 +291,7 @@ internal sealed partial class CodeDocumentView
 
     private void StopLanguage()
     {
-        languageTimer.Stop(); languageRequest?.Cancel(); this.FindControl<Popup>("LanguagePopup")!.IsOpen = false;
+        languageTimer.Stop(); languageRequest?.Cancel(); Results.IsOpen = false;
         if (LanguageSourceServer.Length > 0) return;
         // A rename changes the path right after this, and the old document is the one to close.
         var closing = path;

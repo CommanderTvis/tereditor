@@ -911,19 +911,19 @@ internal static class LanguageChecks
         E2E.E2eWorkspace.Until(() => open.IsCompleted); open.GetAwaiter().GetResult();
         var view = app.Window.GetVisualDescendants().OfType<Tereditor.UI.Editor.CodeDocumentView>().Single();
         view.Editor.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.F12 });
-        E2E.E2eWorkspace.Until(() => view.FindControl<TextBlock>("LanguageHeading")!.Text == "No declaration found" && view.FindControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen);
+        E2E.E2eWorkspace.Until(() => view.LanguageControl<TextBlock>("LanguageHeading")!.Text == "No declaration found" && view.LanguageControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen);
         app.Window.UpdateLayout();
-        Require(!view.FindControl<TextBox>("LanguageQuery")!.IsVisible && !view.FindControl<ListBox>("LanguageItems")!.IsVisible &&
-            !view.FindControl<TextBlock>("LanguageKeys")!.IsVisible && view.FindControl<Border>("LanguageResults")!.Bounds.Height < 140,
+        Require(!view.LanguageControl<TextBox>("LanguageQuery")!.IsVisible && !view.LanguageControl<ListBox>("LanguageItems")!.IsVisible &&
+            !view.LanguageControl<TextBlock>("LanguageKeys")!.IsVisible && view.LanguageControl<Border>("LanguageResults")!.Bounds.Height < 140,
             "Empty declaration navigation retained a bulky chooser.");
         CaptureLsp(app.Window, "empty-navigation");
-        view.FindControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen = false;
+        view.LanguageControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen = false;
         unavailable = true;
         view.Editor.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.F12 });
         // The status text is written before the result list and heading; the popup reopening marks the finished search.
-        E2E.E2eWorkspace.Until(() => view.FindControl<TextBlock>("LanguageStatus")!.Text!.Contains("Fixture server unavailable", StringComparison.Ordinal) &&
-            view.FindControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen);
-        Require(view.FindControl<TextBlock>("LanguageStatus")!.IsVisible && view.FindControl<TextBlock>("LanguageHeading")!.Text != "No declaration found",
+        E2E.E2eWorkspace.Until(() => view.LanguageControl<TextBlock>("LanguageStatus")!.Text!.Contains("Fixture server unavailable", StringComparison.Ordinal) &&
+            view.LanguageControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen);
+        Require(view.LanguageControl<TextBlock>("LanguageStatus")!.IsVisible && view.LanguageControl<TextBlock>("LanguageHeading")!.Text != "No declaration found",
             "Unavailable analysis was misreported as a completed empty declaration search.");
         Console.WriteLine("PASS empty declaration chooser: compact message, no filter, list or keyboard footer");
     }
@@ -1128,7 +1128,7 @@ internal static class LanguageChecks
         window.Show();
         try
         {
-            var status = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(view, "LanguageStatus")!;
+            var status = view.LanguageControl<Avalonia.Controls.TextBlock>("LanguageStatus")!;
             E2E.E2eWorkspace.Until(() => status.Text?.Contains("current", StringComparison.Ordinal) == true);
             view.Editor.ReplaceRange(3, 6, "broken");
             view.Editor.ReplaceRange(view.Editor.Text.Length, 0, " // preview comment");
@@ -1155,10 +1155,10 @@ internal static class LanguageChecks
                 $"The editor context menu's popup ({menuRoot.Bounds.Height:0}px tall) clipped its items.");
             problems.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
             view.Editor.ContextMenu.Close();
-            var list = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.ListBox>(view, "LanguageItems")!;
+            var list = view.LanguageControl<Avalonia.Controls.ListBox>("LanguageItems")!;
             E2E.E2eWorkspace.Until(() => list.ItemCount == 1);
             Require(list.Items[0]?.ToString()?.Contains("broken", StringComparison.Ordinal) == true, "Problems did not show the unsaved diagnostic.");
-            var popup = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.Primitives.Popup>(view, "LanguagePopup")!;
+            var popup = view.LanguageControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!;
             Require(popup.IsOpen, "Problems did not open a popup.");
             var codePreview = list.GetVisualDescendants().OfType<TextBlock>().Single(control => control.Name == "LanguagePreview");
             E2E.E2eWorkspace.Until(() => codePreview.FontFamily == Ui.CodeFont && codePreview.Inlines!.OfType<Avalonia.Controls.Documents.Run>()
@@ -1168,12 +1168,12 @@ internal static class LanguageChecks
                 "LSP result code previews must use the code font and syntax-colored runs.");
             if (Environment.GetEnvironmentVariable("TEREDITOR_LSP_CAPTURE") == "1")
             {
-                var results = view.FindControl<Border>("LanguageResults")!;
+                var results = view.LanguageControl<Border>("LanguageResults")!;
                 using var capture = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)Math.Ceiling(results.Bounds.Width), (int)Math.Ceiling(results.Bounds.Height)), new Vector(96, 96));
                 capture.Render(results);
                 capture.Save(CheckRoot.Artifact("lsp-ui", "code-preview.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
             }
-            var closeButton = (Avalonia.Controls.Button)Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.ContentControl>(view, "LanguageHide")!.Content!;
+            var closeButton = (Avalonia.Controls.Button)view.LanguageControl<Avalonia.Controls.ContentControl>("LanguageHide")!.Content!;
             Require(closeButton.Content is not string && Avalonia.Controls.ToolTip.GetTip(closeButton) as string == "Close" &&
                 Avalonia.Automation.AutomationProperties.GetName(closeButton) == "Close" && closeButton.Focusable,
                 "The LSP results close control must be a focusable icon button with the Close tooltip and accessible name.");
@@ -1181,12 +1181,12 @@ internal static class LanguageChecks
             Require(!popup.IsOpen, "Clicking the close cross did not close the LSP results popup.");
             popup.IsOpen = false;
             view.Editor.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.F12, KeyModifiers = Avalonia.Input.KeyModifiers.Shift });
-            E2E.E2eWorkspace.Until(() => popup.IsOpen && list.ItemCount == 3 && Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.TextBlock>(view, "LanguageHeading")!.Text!.StartsWith("Usages", StringComparison.Ordinal));
+            E2E.E2eWorkspace.Until(() => popup.IsOpen && list.ItemCount == 3 && view.LanguageControl<Avalonia.Controls.TextBlock>("LanguageHeading")!.Text!.StartsWith("Usages", StringComparison.Ordinal));
             Require(list.Items[0]!.ToString()!.Contains("broken", StringComparison.Ordinal), "Usages popup lost its source preview.");
             Require(list.ItemCount == 3, "Usages did not include the unopened file.");
-            var filter = view.FindControl<TextBox>("LanguageQuery")!;
+            var filter = view.LanguageControl<TextBox>("LanguageQuery")!;
             filter.Text = "z-other.ts";
-            E2E.E2eWorkspace.Until(() => list.ItemCount == 1 && view.FindControl<TextBlock>("LanguageSelection")!.Text?.StartsWith("z-other.ts:", StringComparison.Ordinal) == true);
+            E2E.E2eWorkspace.Until(() => list.ItemCount == 1 && view.LanguageControl<TextBlock>("LanguageSelection")!.Text?.StartsWith("z-other.ts:", StringComparison.Ordinal) == true);
             filter.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter });
             E2E.E2eWorkspace.Until(() => navigated is { Path: "z-other.ts" });
             Require(!popup.IsOpen, "Enter from the filter did not navigate and dismiss.");
@@ -1195,17 +1195,17 @@ internal static class LanguageChecks
             window.UpdateLayout();
             view.Editor.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.F7, KeyModifiers = Avalonia.Input.KeyModifiers.Alt });
             E2E.E2eWorkspace.Until(() => popup.IsOpen && list.ItemCount == 3);
-            Require(view.FindControl<Border>("LanguageResults")!.Width <= 328, "The usages chooser overflowed a narrow owner window.");
+            Require(view.LanguageControl<Border>("LanguageResults")!.Width <= 328, "The usages chooser overflowed a narrow owner window.");
             filter.Text = "nonexistent-result";
-            E2E.E2eWorkspace.Until(() => list.ItemCount == 0 && view.FindControl<TextBlock>("LanguageEmpty")!.IsVisible);
+            E2E.E2eWorkspace.Until(() => list.ItemCount == 0 && view.LanguageControl<TextBlock>("LanguageEmpty")!.IsVisible);
             filter.Text = "";
             E2E.E2eWorkspace.Until(() => list.ItemCount == 3);
-            var scope = view.FindControl<ComboBox>("LanguageScope")!;
+            var scope = view.LanguageControl<ComboBox>("LanguageScope")!;
             Require(scope.SelectedIndex == 1 && scope.ItemCount == 3 && scope.IsVisible, "Usages scopes did not default to workspace or exposed an unsupported module scope.");
             scope.SelectedIndex = 0;
-            E2E.E2eWorkspace.Until(() => view.FindControl<TextBlock>("LanguageStatus")!.GetValue(ToolTip.TipProperty)?.ToString()?.Contains("Search scope: file", StringComparison.Ordinal) == true);
+            E2E.E2eWorkspace.Until(() => view.LanguageControl<TextBlock>("LanguageStatus")!.GetValue(ToolTip.TipProperty)?.ToString()?.Contains("Search scope: file", StringComparison.Ordinal) == true);
             scope.SelectedIndex = 2;
-            E2E.E2eWorkspace.Until(() => view.FindControl<TextBlock>("LanguageStatus")!.GetValue(ToolTip.TipProperty)?.ToString()?.Contains("Search scope: dependencies", StringComparison.Ordinal) == true);
+            E2E.E2eWorkspace.Until(() => view.LanguageControl<TextBlock>("LanguageStatus")!.GetValue(ToolTip.TipProperty)?.ToString()?.Contains("Search scope: dependencies", StringComparison.Ordinal) == true);
             list.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Escape });
             Require(!popup.IsOpen, "Escape did not dismiss usages.");
             window.Width = 800;

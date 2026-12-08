@@ -421,7 +421,7 @@ internal static class ShellChecks
         operations.Clear();
         Pick(edit, "Find Usages");
         Until(() => operations.Contains("references"));
-        code.FindControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen = false;
+        code.LanguageControl<Avalonia.Controls.Primitives.Popup>("LanguagePopup")!.IsOpen = false;
         code.Editor.Focus();
         serverState = "stopped";
         Until(() => language.All(header => !Entry(edit, header).IsEnabled));
