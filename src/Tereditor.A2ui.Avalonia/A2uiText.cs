@@ -13,7 +13,9 @@ namespace Tereditor.A2ui.Avalonia;
 /// asks the surface to open it, a right click offers Copy link and Open link (<see cref="LinkAt"/> finds it). Any other address
 /// shows only its label.
 /// A GFM table (a header row, a delimiter row such as |---|:-:|, then rows) shows as a table in the Markdown preview's style, as
-/// our extension: the basic catalog only promises simple Markdown. <see cref="Parts"/> splits a text into prose and tables.
+/// our extension: the basic catalog only promises simple Markdown. A fenced code block (``` or ~~~, with an optional language)
+/// shows as monospaced code that keeps its lines and scrolls sideways, also our extension. <see cref="Parts"/> splits a text into
+/// prose, tables and code.
 /// Other markup shows as written. Colors are inherited, so text inside a primary button takes the button's text color.
 /// </summary>
 internal static class A2uiText
@@ -69,6 +71,9 @@ internal static class A2uiText
     /// <summary>A table: the header cells, each column's alignment and the body rows (each as wide as the header).</summary>
     internal sealed record Table(IReadOnlyList<string> Header, IReadOnlyList<TextAlignment> Alignments, IReadOnlyList<IReadOnlyList<string>> Rows) : Part;
 
+    /// <summary>A fenced code block: the info string's first word (the language, lower case; empty when none) and the lines between the fences.</summary>
+    internal sealed record Code(string Language, string Text) : Part;
+
     /// <summary>Tables beyond these bounds stay prose, so a hostile text cannot build a huge grid.</summary>
     internal const int MaxTableRows = 200, MaxTableColumns = 24;
 
@@ -86,6 +91,21 @@ internal static class A2uiText
         var index = 0;
         while (index < lines.Length)
         {
+            // A fence runs to the matching fence, or to the end of the text when it is never closed (as in GFM).
+            if (Fence(lines[index]) is { } open)
+            {
+                Flush();
+                var body = new List<string>();
+                var next = index + 1;
+                while (next < lines.Length && !(Fence(lines[next]) is { } close && close.Marker[0] == open.Marker[0] && close.Marker.Length >= open.Marker.Length && close.Info.Length == 0))
+                {
+                    body.Add(Unindent(lines[next], open.Indent));
+                    next++;
+                }
+                parts.Add(new Code(open.Info.Split(' ', 2)[0].ToLowerInvariant(), string.Join('\n', body)));
+                index = Math.Min(next + 1, lines.Length);
+                continue;
+            }
             if (index + 1 < lines.Length && Cells(lines[index]) is { Count: > 0 } header && header.Count <= MaxTableColumns && lines[index].Contains('|', StringComparison.Ordinal)
                 && Alignment(lines[index + 1], header.Count) is { } alignments)
             {
@@ -109,17 +129,40 @@ internal static class A2uiText
             index++;
         }
         Flush();
-        // The table's own margin spaces it from the prose, so blank lines next to it are dropped.
+        // A table's or code block's own margin spaces it from the prose, so blank lines next to it are dropped.
         for (var at = parts.Count - 1; at >= 0; at--)
         {
             if (parts[at] is not Prose near) continue;
             var trimmed = near.Text;
-            if (at > 0 && parts[at - 1] is Table) trimmed = trimmed.TrimStart('\n');
-            if (at + 1 < parts.Count && parts[at + 1] is Table) trimmed = trimmed.TrimEnd('\n');
+            if (at > 0 && parts[at - 1] is Table or Code) trimmed = trimmed.TrimStart('\n');
+            if (at + 1 < parts.Count && parts[at + 1] is Table or Code) trimmed = trimmed.TrimEnd('\n');
             if (trimmed.Length == 0) parts.RemoveAt(at);
             else parts[at] = near with { Text = trimmed };
         }
         return parts;
+    }
+
+    /// <summary>A fence line: up to three spaces, then three or more backticks or tildes, then the info string; null for any other line.</summary>
+    private static (string Marker, string Info, int Indent)? Fence(string line)
+    {
+        var indent = 0;
+        while (indent < line.Length && indent < 4 && line[indent] == ' ') indent++;
+        if (indent > 3 || indent >= line.Length || line[indent] is not ('`' or '~')) return null;
+        var end = indent;
+        while (end < line.Length && line[end] == line[indent]) end++;
+        if (end - indent < 3) return null;
+        var info = line[end..].Trim();
+        // A backtick fence's info string cannot hold a backtick: that is inline code.
+        if (line[indent] == '`' && info.Contains('`', StringComparison.Ordinal)) return null;
+        return (line[indent..end], info, indent);
+    }
+
+    /// <summary>A code line with up to the opening fence's indent of leading spaces taken off.</summary>
+    private static string Unindent(string line, int indent)
+    {
+        var take = 0;
+        while (take < indent && take < line.Length && line[take] == ' ') take++;
+        return line[take..].TrimEnd('\r');
     }
 
     /// <summary>The cells of one table row: split at pipes that are not escaped, outer pipes and spaces dropped.</summary>

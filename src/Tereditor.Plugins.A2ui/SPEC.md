@@ -71,6 +71,10 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
   preview's table (`MarkdownTables`: borders, header and zebra fills, theme colors, light and dark) and scrolls sideways in a
   narrow pane. Cell text is A2UI text: links ask before they open, text is selectable. Tables of more than 200 rows or 24
   columns stay plain text. The Text control is a host panel, so a patch between prose and tables keeps the same control.
+- Fenced code blocks in Text (``` or ~~~ with an optional language, GFM rules: a closing fence of the same kind and at least the
+  same length, an unclosed fence runs to the end, a fence inside a line is inline code) are also our extension. They draw as the
+  Markdown preview's code text (`MarkdownPreview.Code`: code font, lines and indents kept, no wrapping) in a framed box that
+  scrolls sideways in a narrow pane. The code is selectable and part of the selection transcript. `--a2ui-render` checks it.
 - The pane header has Preview and Source buttons, the Markdown view's (`Ui.ModeButton`). Source shows the surface's component
   list and data model as indented JSON (`A2uiSession.SourceText`) in the read-only, highlighted editor frame: selectable and
   copyable. It follows later updates while it shows; Preview brings back the same drawn view. Chats do not have the toggle.

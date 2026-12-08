@@ -373,6 +373,7 @@ public sealed partial class A2uiSurfaceView
             {
                 A2uiText.Table table => "t" + string.Join('\u001f', table.Header.Concat(table.Rows.SelectMany(row => row)).Append(string.Concat(table.Alignments.Select(a => (int)a)))),
                 A2uiText.Prose prose => "p" + prose.Text,
+                A2uiText.Code code => "c" + code.Language + '\u001f' + code.Text,
                 _ => ""
             };
             if (index < shown.Count && shown[index].Signature == signature)
@@ -380,7 +381,13 @@ public sealed partial class A2uiSurfaceView
                 plain.Add(PlainOf(part, shown[index].Control));
                 continue;
             }
-            var control = part is A2uiText.Table grid ? TextTable(grid, out var tablePlain) : TextProse((A2uiText.Prose)part, out tablePlain);
+            string tablePlain;
+            var control = part switch
+            {
+                A2uiText.Table grid => TextTable(grid, out tablePlain),
+                A2uiText.Code code => TextCode(code, out tablePlain),
+                _ => TextProse((A2uiText.Prose)part, out tablePlain)
+            };
             plain.Add(tablePlain);
             if (index < shown.Count)
             {
@@ -404,6 +411,7 @@ public sealed partial class A2uiSurfaceView
     private static string PlainOf(A2uiText.Part part, Control control) => part switch
     {
         A2uiText.Table table => string.Join('\n', new[] { table.Header }.Concat(table.Rows).Select(row => string.Join(" | ", row))),
+        A2uiText.Code code => code.Text,
         _ => ((SelectableTextBlock)control).Inlines?.Text ?? ""
     };
 
@@ -413,6 +421,38 @@ public sealed partial class A2uiSurfaceView
         WireTextLinks(block);
         plain = A2uiText.Fill(block, prose.Text);
         return block;
+    }
+
+    /// <summary>
+    /// A fenced code block: the Markdown preview's code text (code font, its lines kept, no wrapping) in a framed box that scrolls
+    /// sideways, so a narrow pane never reflows it. The text is selectable.
+    /// </summary>
+    private static Control TextCode(A2uiText.Code code, out string plain)
+    {
+        plain = code.Text;
+        var text = MarkdownPreview.Code(code.Text);
+        // a2ui-text: the code joins the selection the agent reads; the local code font and size win over the class style.
+        text.Classes.Add("a2ui-text");
+        text.Classes.Add("a2ui-code");
+        var frame = new Border
+        {
+            Name = "A2uiCode",
+            Classes = { "a2ui-code-block" },
+            Background = Ui.Elevated,
+            BorderBrush = Ui.BorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(10, 8),
+            Margin = new Thickness(0, 4),
+            Child = new ScrollViewer
+            {
+                Content = text,
+                HorizontalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = global::Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            }
+        };
+        AutomationProperties.SetName(frame, code.Language.Length > 0 ? code.Language + " code" : "Code");
+        return frame;
     }
 
     private Control TextTable(A2uiText.Table table, out string plain)

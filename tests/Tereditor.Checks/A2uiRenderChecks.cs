@@ -42,6 +42,7 @@ internal static class A2uiRenderChecks
         TextLinks();
         TabHeaders();
         TextTables();
+        TextCode();
         Hostile();
         Theme();
         Gallery();
@@ -400,6 +401,48 @@ internal static class A2uiRenderChecks
                 session.Process([Components("tt", new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = "| a | b |\n|---|---|\n" + rows })]);
                 Dispatcher.UIThread.RunJobs();
                 Require(!view.GetVisualDescendants().OfType<Panel>().Any(panel => panel.Name == "MarkdownTable"), $"{theme}: a table with too many rows stays text.");
+                window.Close();
+            }
+        }
+        finally { Ui.Apply(original); }
+    }
+
+    // A fenced code block in Text (the user's screenshot: a ```text tree) draws as code: the code font, its lines and indents kept, no
+    // stray backticks, sideways scrolling in a narrow pane instead of reflowing, selectable and part of the selection the agent reads.
+    // An unclosed fence runs to the end, ~~~ fences work, and inline `code` and a ``` inside a line stay inline.
+    private static void TextCode()
+    {
+        const string Tree = "Status: **unreachable**\n\n```text\nMac (tsh / kubectl)\n  └── Teleport Proxy (portal.example.com)\n      ├── portal / neon-pages / seed\n      └── Kubernetes Cluster: outer-k3s with a long line that must not wrap\n```\nAfter `the` tree.";
+        var parts = A2uiText.Parts(Tree);
+        Require(parts.Count == 3 && parts[1] is A2uiText.Code { Language: "text" } code && code.Text.StartsWith("Mac (tsh", StringComparison.Ordinal) && code.Text.Contains("\n  └── Teleport", StringComparison.Ordinal) && !code.Text.Contains('`', StringComparison.Ordinal),
+            "code: the fence becomes one code part with its language and its lines, indents kept.");
+        Require(A2uiText.Parts("~~~\na\n~~~").Single() is A2uiText.Code { Language: "", Text: "a" } && A2uiText.Parts("x\n```py\nopen") is [A2uiText.Prose, A2uiText.Code { Language: "py", Text: "open" }]
+            && A2uiText.Parts("use ```inline``` here").Single() is A2uiText.Prose && A2uiText.Parts("```\na\n~~~\nb\n```").Single() is A2uiText.Code { Text: "a\n~~~\nb" },
+            "code: ~~~ fences, an unclosed fence, a fence inside a line and a closing fence of the other kind behave as in GFM.");
+        var original = Ui.Theme;
+        try
+        {
+            foreach (var theme in new[] { "light", "dark" })
+            {
+                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
+                var session = new A2uiSession();
+                session.Process([Create("tc"), Components("tc",
+                    Node("""{"id":"root","component":"Column","children":["body"]}"""),
+                    new JsonObject { ["id"] = "body", ["component"] = "Text", ["text"] = Tree })]);
+                var (window, view) = Show(session, "tc", new FakeHost(), 260, 400);
+                Dispatcher.UIThread.RunJobs();
+                var frame = view.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "A2uiCode");
+                var block = frame.GetVisualDescendants().OfType<SelectableTextBlock>().Single();
+                Require(block.FontFamily == Ui.CodeFont && block.TextWrapping == TextWrapping.NoWrap && (block.Inlines?.Text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal).Contains("  └── Teleport", StringComparison.Ordinal),
+                    $"{theme}: the code shows in the code font, unwrapped, indents kept.");
+                Require(ReferenceEquals(frame.Background, Ui.Elevated), $"{theme}: the code box takes the preview's code fill.");
+                var texts = view.GetVisualDescendants().OfType<SelectableTextBlock>().Select(text => text.Inlines?.Text ?? text.Text ?? "").ToArray();
+                Require(!texts.Any(text => text.Contains('`', StringComparison.Ordinal)), $"{theme}: no backticks show, got {string.Join(" / ", texts)}.");
+                var scroller = frame.GetVisualDescendants().OfType<ScrollViewer>().First();
+                Require(scroller.Extent.Width > scroller.Viewport.Width + 1 && frame.Bounds.Width <= 260, $"{theme}: a long line scrolls sideways inside the pane (extent {scroller.Extent.Width}, viewport {scroller.Viewport.Width}).");
+                block.SelectAll();
+                var selection = view.ReadSelection();
+                Require(selection.Text.Contains("Teleport Proxy", StringComparison.Ordinal) && selection.Transcript.Contains("Kubernetes Cluster", StringComparison.Ordinal), $"{theme}: code is selectable and part of what the agent reads.");
                 window.Close();
             }
         }
