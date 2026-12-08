@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -339,6 +340,123 @@ internal static class A2uiPluginChecks
             Require(clients.Get(host) is null, "A tab without surfaces has no pane.");
         }
         finally { window.Close(); }
+        SelectionReports();
         Console.WriteLine("PASS a2ui plugin ui");
+    }
+
+    /// <summary>The editor events and host requests of a pane, answered by the real transcript file writer.</summary>
+    public class SelectionContext : DispatchProxy
+    {
+        internal A2uiTranscriptFiles? Files;
+        internal readonly List<(EditorRef Editor, EditorSelection? Selection)> Reports = [];
+        internal readonly List<string> Transcripts = [];
+        private object? editors;
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (method is null) return null;
+            if (method.Name == "get_Editors")
+            {
+                if (editors is null)
+                {
+                    var proxy = DispatchProxy.Create<IPluginEditors, SelectionEditors>();
+                    ((SelectionEditors)(object)proxy).Owner = this;
+                    editors = proxy;
+                }
+                return editors;
+            }
+            if (method.Name == "RequestAsync" && args is [_, A2uiTranscriptParams transcript, ..])
+            {
+                Transcripts.Add(transcript.Text);
+                return Activator.CreateInstance(method.ReturnType, new A2uiTranscriptResult(Files!.Write(transcript.WorkspaceId, transcript.TabKey, transcript.SurfaceId, transcript.Text)));
+            }
+            return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
+        }
+    }
+
+    public class SelectionEditors : DispatchProxy
+    {
+        internal SelectionContext? Owner;
+
+        protected override object? Invoke(MethodInfo? method, object?[]? args)
+        {
+            if (method?.Name == "ReportSelection" && args is [EditorRef editor, var selection]) Owner!.Reports.Add((editor, (EditorSelection?)selection));
+            return null;
+        }
+    }
+
+    // Text the user selects in the drawn surface reaches the agents as a selection in a file: the host writes the surface's text to a
+    // file, the editor event names it with the lines of the selected block (what the Claude Code bridge, Codex and omp read), collapsing
+    // clears it, a patch that rewrites the selected text clears it, and the source view reports none.
+    private static void SelectionReports()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "tereditor-a2ui-selection-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var (store, _, published) = Store();
+            var clients = new A2uiClients();
+            var host = new CompanionHost(Workspace, Terminal);
+            void Run(string messages) { store.RunTool(new TerminalRef(Workspace, Terminal), null, new A2uiToolParams(Objects(messages)), CancellationToken.None).AsTask().GetAwaiter().GetResult(); clients.Apply(published[^1]); }
+            Run("""
+                [{"version":"1.0","createSurface":{"surfaceId":"sel","catalogId":"CATALOG"}},
+                 {"version":"1.0","updateComponents":{"surfaceId":"sel","components":[
+                   {"id":"root","component":"Column","children":["first","second"]},
+                   {"id":"first","component":"Text","text":"Intro line\nSecond intro line"},
+                   {"id":"second","component":"Text","text":"| dir | merged |\n|---|---|\n| alpha | 12 |"}]}}]
+                """.Replace("CATALOG", Catalog));
+            var context = DispatchProxy.Create<IPluginUIContext, SelectionContext>();
+            var fake = (SelectionContext)(object)context;
+            fake.Files = new A2uiTranscriptFiles(directory);
+            var pane = new A2uiPane(context, clients, new A2uiDelivery(), host);
+            var window = new Window { Width = 520, Height = 480, Content = pane };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                var blocks = pane.View!.GetVisualDescendants().OfType<SelectableTextBlock>().Where(block => block.Classes.Contains("a2ui-text")).ToArray();
+                var cell = blocks.Single(block => block.Inlines?.Text == "alpha");
+                cell.Focus();
+                cell.SelectAll();
+                pane.ReportSelection();
+                var (editor, selection) = fake.Reports.Single();
+                var path = editor.Path;
+                Require(selection is { Mapped: true, Text: "alpha" } && Path.IsPathRooted(path) && editor.Kind == EditorKind.File, "A selected table cell is reported as a selection in a file with the text.");
+                var lines = File.ReadAllLines(path);
+                Require(lines[selection!.StartLine - 1] == "alpha" && selection.EndLine == selection.StartLine + 1 && lines.Length >= selection.StartLine, $"The file holds the surface's text and the lines point at the selected cell, got lines {selection.StartLine}-{selection.EndLine} of {string.Join("|", lines)}.");
+                // What every agent integration reads: the plugin document's standing selection, with the selected text.
+                var documents = new PluginDocumentSelection();
+                documents.Observe(new EditorSelectionEvent(editor, selection), _ => false);
+                Require(documents.For(Workspace) is { } held && held.Editor.Path == path && held.Selection.Text == "alpha", "The selection stands as the active document's selection for the agents.");
+                pane.ReportSelection();
+                Require(fake.Reports.Count == 1, "An unchanged selection is not reported again.");
+                // A selection in prose: the block's lines.
+                cell.ClearSelection();
+                var intro = blocks.First();
+                intro.Focus();
+                intro.SelectAll();
+                pane.ReportSelection();
+                Require(fake.Reports[^1].Selection is { Text: "Intro line\nSecond intro line", StartLine: 1, EndLine: 3 }, "A selection in a text component reports that component's lines (the end is the start of the next line).");
+                // A patch that rewrites the selected text clears it for the agent too.
+                Run("""[{"version":"1.0","updateComponents":{"surfaceId":"sel","components":[{"id":"first","component":"Text","text":"Changed"}]}}]""");
+                Dispatcher.UIThread.RunJobs();
+                Require(fake.Reports[^1].Selection is null, "A patch that rewrote the selected text clears the selection.");
+                // Collapsing clears it.
+                var again = pane.View!.GetVisualDescendants().OfType<SelectableTextBlock>().First(block => block.Classes.Contains("a2ui-text"));
+                again.SelectAll();
+                pane.ReportSelection();
+                var before = fake.Reports.Count;
+                again.ClearSelection();
+                pane.ReportSelection();
+                Require(fake.Reports.Count == before + 1 && fake.Reports[^1].Selection is null, "Collapsing the selection clears it for the agent.");
+                // The source view reports no selection.
+                again.SelectAll();
+                pane.ReportSelection();
+                var shown = fake.Reports.Count;
+                pane.ShowSource(true);
+                Require(fake.Reports.Count == shown + 1 && fake.Reports[^1].Selection is null, "Switching to Source clears the selection.");
+            }
+            finally { window.Close(); }
+        }
+        finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
     }
 }

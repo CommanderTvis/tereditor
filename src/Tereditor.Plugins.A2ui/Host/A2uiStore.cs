@@ -38,7 +38,9 @@ internal sealed class A2uiStore
         "INTEGRITY_ERROR, …), renderer function responses and what the user did since your last call. Set `waitSeconds` to wait for the " +
         "user's next action (a Button event) and get it in the result. Without a waiting call, the user's button press is sent to you " +
         "as a prompt line starting with [A2UI action, once you are idle (it waits while you work or show a dialog, and goes into the " +
-        "prompt unsent when the user has a draft there; where tereditor cannot see your prompt, it is typed in unsent). Web images show only after the user clicks them unless they chose otherwise; links open only after the user confirms.";
+        "prompt unsent when the user has a draft there; where tereditor cannot see your prompt, it is typed in unsent). Text takes simple Markdown " +
+        "and Markdown tables (a header row, then a |---|---| row). When the user selects text in a surface, you see it as your current selection, " +
+        "as for a file. Web images show only after the user clicks them unless they chose otherwise; links open only after the user confirms.";
 
     internal const string ReadDescription =
         "Read this tab's A2UI surfaces as JSON: each surface's id, catalog, components and current data model (with the user's edits), " +

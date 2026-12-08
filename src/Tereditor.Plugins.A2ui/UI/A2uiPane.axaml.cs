@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 
@@ -23,7 +24,7 @@ namespace Tereditor.Plugins.A2ui.UI;
 /// close it. Actions, edits and media go to the host half. A button press no tool call waits for comes back and goes to
 /// the agent through <see cref="A2uiDelivery"/>; the note under the surface says when it waits or went in unsent. The Preview and
 /// Source buttons (the Markdown view's) switch the body between the drawn surface and its JSON source, which follows the surface
-/// while it shows.
+/// while it shows. Text the user selects in the drawn surface is reported like a selection in a file (<see cref="ReportSelection"/>).
 /// </summary>
 internal sealed partial class A2uiPane : DockPanel
 {
@@ -45,6 +46,9 @@ internal sealed partial class A2uiPane : DockPanel
     private Control? sourceBody;
     private A2uiSession? watched;
     private bool sourceScheduled;
+    private string selectedText = "";
+    private string? reportedPath;
+    private int selectionVersion;
 
     public A2uiPane(IPluginUIContext context, A2uiClients clients, A2uiDelivery delivery, CompanionHost host)
     {
@@ -63,6 +67,9 @@ internal sealed partial class A2uiPane : DockPanel
         sourceMode.Click += (_, _) => ShowSource(true);
         this.FindControl<StackPanel>("A2uiModes")!.Children.AddRange([previewMode, sourceMode]);
         PaintModes();
+        // A selection ends with a pointer release or a key (Select All); read it once the text block has handled either.
+        AddHandler(PointerReleasedEvent, (_, _) => Dispatcher.UIThread.Post(ReportSelection), RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(KeyUpEvent, (_, _) => Dispatcher.UIThread.Post(ReportSelection), RoutingStrategies.Bubble, handledEventsToo: true);
         discard.Click += (_, _) => delivery.Discard(host.WorkspaceId, host.TabKey);
     }
 
@@ -96,7 +103,46 @@ internal sealed partial class A2uiPane : DockPanel
         if (showingSource == source) return;
         showingSource = source;
         PaintModes();
+        ReportSelection();
         Show();
+    }
+
+    /// <summary>
+    /// Tells the agents what the user selected in the drawn surface, as they hear of a selection in a file. The host keeps the surface's
+    /// text in a file and the selection is reported against it, on the lines of the text blocks it touches; an empty selection, a patch
+    /// that rewrote the selected text, the source view and a closed surface report none. Selection stays inside one text component or
+    /// table cell at a time.
+    /// </summary>
+    internal void ReportSelection()
+    {
+        var current = !showingSource && view is not null && shown is { } open ? (Surface: open, Selection: view.ReadSelection()) : default;
+        var text = current.Selection?.Text ?? "";
+        if (text == selectedText) return;
+        selectedText = text;
+        var version = ++selectionVersion;
+        if (current.Selection is not { Text.Length: > 0 } selection) { ClearReported(); return; }
+        var (session, surface) = current.Surface;
+        _ = Send();
+
+        async Task Send()
+        {
+            string? path = null;
+            try { path = (await context.RequestAsync(A2uiContract.Transcript, new A2uiTranscriptParams(host.WorkspaceId, host.TabKey, surface, selection.Transcript))).Path; }
+            catch (Exception failure) when (failure is PluginCallException or OperationCanceledException) { }
+            // A newer selection, or none, came while the host wrote the file.
+            if (version != selectionVersion || path is null) return;
+            reportedPath = path;
+            context.Editors.ReportSelection(Editor(path), new EditorSelection(selection.StartLine, 1, selection.EndLine + 1, 1, selection.Text));
+        }
+    }
+
+    private EditorRef Editor(string path) => new("a2ui:" + host.WorkspaceId + ":" + host.TabKey, host.WorkspaceId, path, EditorKind.File, false);
+
+    private void ClearReported()
+    {
+        if (reportedPath is not { } path) return;
+        reportedPath = null;
+        context.Editors.ReportSelection(Editor(path), null);
     }
 
     private void PaintModes()
@@ -184,6 +230,7 @@ internal sealed partial class A2uiPane : DockPanel
             view = null;
             sourceBody = null;
             Watch(null);
+            ReportSelection();
             sourceMode.IsEnabled = previewMode.IsEnabled = false;
             body.Content = new TextBlock { Text = "The agent has closed its surfaces.", Classes = { "a2ui-status" }, Margin = new Thickness(12) };
             return;
@@ -192,6 +239,7 @@ internal sealed partial class A2uiPane : DockPanel
         if (shown is { } current && ReferenceEquals(current.Session, client.Session) && current.Surface == surface.Id) return;
         shown = (client.Session, surface.Id);
         view = new A2uiSurfaceView(client.Session, surface.Id, viewHost);
+        view.Refreshed += ReportSelection;
         sourceBody = null;
         sourceMode.IsEnabled = previewMode.IsEnabled = true;
         Show();

@@ -157,7 +157,11 @@ public sealed partial class A2uiSurfaceView : Grid
             entries.Remove(stale);
         }
         Flush(userAction: false);
+        Refreshed?.Invoke();
     }
+
+    /// <summary>Raised after every refresh, so an owner can check that what the user selected is still there.</summary>
+    public event Action? Refreshed;
 
     private void Flush(bool userAction)
     {

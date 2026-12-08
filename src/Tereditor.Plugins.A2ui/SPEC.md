@@ -72,6 +72,14 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
 - The pane header has Preview and Source buttons, the Markdown view's (`Ui.ModeButton`). Source shows the surface's component
   list and data model as indented JSON (`A2uiSession.SourceText`) in the read-only, highlighted editor frame: selectable and
   copyable. It follows later updates while it shows; Preview brings back the same drawn view. Chats do not have the toggle.
+- Selection reaches the agent like a file selection. It was never wired before: the view only had selectable blocks. The pane
+  reads the selection on pointer release and key up (`A2uiSurfaceView.ReadSelection`) and after each refresh. The `transcript`
+  method has the host write the surface's shown text (each prose block and table cell on its own lines) to a private file under
+  `<state dir>/a2ui/`; the pane then reports an editor selection of that file through `IPluginEditors.ReportSelection`, mapped
+  to the lines of the selected block. So Claude Code's IDE bridge, Codex, omp and the chat chip take it as they take Visualize's
+  Markdown drawing. An empty selection, a patch that rewrote the selected text, the Source view and a closed surface report
+  none. Selection lives in one text component or table cell at a time: the view has no selection across blocks. Chats that
+  show A2UI have no selection forwarding. The files go with their surface or tab, and a week-old leftover is swept at startup.
 - Tabs headers use the size and density of the app's other tab strips: 12 px text in a 28 px row, one row that scrolls
   sideways when the tabs do not fit (`A2uiStyles.axaml`). Every tab stays reachable by scroll or keyboard.
 

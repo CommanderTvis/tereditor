@@ -57,6 +57,15 @@ public sealed record A2uiMediaResult(string? Base64, string? MimeType)
 /// <summary>The user closed a surface in the pane: it is deleted on the host and the agent learns it on its next call.</summary>
 public sealed record A2uiCloseParams(string WorkspaceId, string TabKey, string SurfaceId);
 
+/// <summary>
+/// The text a surface shows, one text block after another, so a selection in it can be reported as a selection in a file the agent
+/// can read. The host keeps one file per surface and answers with its path.
+/// </summary>
+public sealed record A2uiTranscriptParams(string WorkspaceId, string TabKey, string SurfaceId, string Text);
+
+/// <summary>The absolute path of the transcript file; null when the host could not write it.</summary>
+public sealed record A2uiTranscriptResult(string? Path);
+
 public sealed record A2uiAck(bool Ok);
 
 public sealed record A2uiSettings
@@ -77,9 +86,10 @@ public static class A2uiContract
     public static readonly PluginMethod<A2uiEditParams, A2uiAck> Edit = new("edit");
     public static readonly PluginMethod<A2uiMediaParams, A2uiMediaResult> Media = new("media");
     public static readonly PluginMethod<A2uiCloseParams, A2uiAck> Close = new("close");
+    public static readonly PluginMethod<A2uiTranscriptParams, A2uiTranscriptResult> Transcript = new("transcript");
     public static readonly PluginChannel<A2uiChanged> Changed = PluginChannel<A2uiChanged>.State("changed", Get, "workspaceId");
 
-    public static readonly PluginContract Contract = PluginContract.Create<A2uiSettings>(Id, 1, [Get, Send, Edit, Media, Close], [Changed], A2uiJson.Default);
+    public static readonly PluginContract Contract = PluginContract.Create<A2uiSettings>(Id, 1, [Get, Send, Edit, Media, Close, Transcript], [Changed], A2uiJson.Default);
 
     public static readonly PluginManifest Manifest = new(Id, "Agent UI", "layout-line", "0.1.0", PluginApi.Generation, 1)
     {
@@ -100,6 +110,8 @@ public static class A2uiContract
 [JsonSerializable(typeof(A2uiMediaParams))]
 [JsonSerializable(typeof(A2uiMediaResult))]
 [JsonSerializable(typeof(A2uiCloseParams))]
+[JsonSerializable(typeof(A2uiTranscriptParams))]
+[JsonSerializable(typeof(A2uiTranscriptResult))]
 [JsonSerializable(typeof(A2uiAck))]
 [JsonSerializable(typeof(A2uiSettings))]
 internal sealed partial class A2uiJson : JsonSerializerContext;

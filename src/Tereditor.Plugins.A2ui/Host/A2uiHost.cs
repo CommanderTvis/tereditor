@@ -9,6 +9,8 @@ public sealed class A2uiHost : PluginHostModule
 {
     internal A2uiStore Store { get; } = new();
 
+    private readonly A2uiTranscriptFiles transcripts = new(A2uiTranscriptFiles.DefaultDirectory());
+
     /// <summary>The list item about <c>a2ui</c> in the instructions agent plugins give sessions.</summary>
     internal const string Guidance = "`a2ui`: an interactive A2UI 1.0 surface (form, card, choices, buttons) beside your tab when you need structured input or want to show structured results. Later calls patch it in place; set `waitSeconds` to get the user's button press back in the result, else it is sent to you as a prompt when you are idle. `a2ui_read` returns the surfaces and the values the user entered. A `Text` shows simple Markdown, and also Markdown tables (a header row, then a `|---|---|` row).";
 
@@ -18,6 +20,7 @@ public sealed class A2uiHost : PluginHostModule
 
     public override ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
     {
+        transcripts.Sweep();
         context.Prompt(new PromptContribution { Id = "a2ui", Title = "Agent UI", Description = "Ask for structured input with an A2UI form beside the agent's tab.", Text = Guidance, Order = 11 });
         Store.Connect(
             payload => context.Publish(A2uiContract.Changed, payload),
@@ -31,7 +34,13 @@ public sealed class A2uiHost : PluginHostModule
         context.Method(A2uiContract.Get, (query, _, _) => ValueTask.FromResult(Store.ForWorkspace(query.WorkspaceId)));
         context.Method(A2uiContract.Send, (send, _, _) => ValueTask.FromResult(Store.Receive(send.WorkspaceId, send.TabKey, send.Messages, send.ClientDelivers)));
         context.Method(A2uiContract.Edit, (edit, _, _) => ValueTask.FromResult(Store.Edit(edit.WorkspaceId, edit.TabKey, edit.SurfaceId, edit.Path, edit.Value)));
-        context.Method(A2uiContract.Close, (close, _, _) => ValueTask.FromResult(Store.Close(close.WorkspaceId, close.TabKey, close.SurfaceId)));
+        context.Method(A2uiContract.Close, (close, _, _) =>
+        {
+            transcripts.Delete(close.WorkspaceId, close.TabKey, close.SurfaceId);
+            return ValueTask.FromResult(Store.Close(close.WorkspaceId, close.TabKey, close.SurfaceId));
+        });
+        context.Method(A2uiContract.Transcript, (transcript, _, _) =>
+            ValueTask.FromResult(new A2uiTranscriptResult(transcripts.Write(transcript.WorkspaceId, transcript.TabKey, transcript.SurfaceId, transcript.Text))));
         context.Method(A2uiContract.Media, async (media, _, cancellationToken) =>
         {
             var roots = new List<string>();
@@ -42,7 +51,9 @@ public sealed class A2uiHost : PluginHostModule
 
         context.OnTerminal(change =>
         {
-            if (change is TerminalClosed closed) Store.TabClosed(closed.Terminal.WorkspaceId, closed.Terminal.TabKey);
+            if (change is not TerminalClosed closed) return;
+            Store.TabClosed(closed.Terminal.WorkspaceId, closed.Terminal.TabKey);
+            transcripts.Delete(closed.Terminal.WorkspaceId, closed.Terminal.TabKey);
         });
         context.OnWorkspace(change =>
         {
