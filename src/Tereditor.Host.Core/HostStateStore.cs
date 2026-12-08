@@ -430,6 +430,9 @@ public sealed partial class HostStateStore : IHostStateService
     public bool SetTerminalTitle(TerminalRef terminal, string? title, TerminalTitleSource source)
     {
         var taken = true;
+        // A tab title is one line, whoever supplied it (a program's escape sequence, an agent, a restored profile).
+        title = title is null ? null : System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
+        if (title is { Length: 0 }) title = null;
         Mutate(current =>
         {
             var existing = current.TerminalTitles.FirstOrDefault(known => known.Terminal == terminal);

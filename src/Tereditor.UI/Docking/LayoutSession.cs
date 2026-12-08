@@ -80,7 +80,7 @@ public sealed partial class LayoutSession
     }
 
     public DockToolInfo? Tool(string id) => Tools.FirstOrDefault(tool => tool.Id == id);
-    public string ToolTitle(DockTab tab) => tab.IsTool ? Tool(tab.Id)?.Title ?? tab.Title : tab.Title;
+    public string ToolTitle(DockTab tab) => TabNames.OneLine(tab.IsTool ? Tool(tab.Id)?.Title ?? tab.Title : tab.Title);
     private string ToolRegion(string id) => Tool(id)?.Region ?? DockState.ToolRegion(id);
 
     public WorkspaceView View => State.Workspaces.GetValueOrDefault(State.ActiveWorkspace) ?? new();

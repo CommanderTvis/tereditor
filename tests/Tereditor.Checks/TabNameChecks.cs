@@ -20,6 +20,11 @@ internal static class TabNameChecks
         Require(TabNames.Quote("  Review  ") == "“Review”", "A tab name is trimmed inside the quotes.");
         Require(TabNames.Quote("") == "“Untitled”" && TabNames.Quote(null) == "“Untitled”", "A blank tab name reads Untitled, not an empty pair.");
         Require(TabNames.Quote("say \"hi\"") == "“say \"hi\"”", "Quotes inside a tab name are kept.");
+        Require(TabNames.OneLine("Fix\r\n  the   bug\n") == "Fix the bug", "A tab title collapses line breaks and runs of spaces to one space.");
+        var header = new Tereditor.Plugins.Chat.ChatHeader(Tereditor.Plugins.Chat.ChatStatus.Idle) { Title = "Корректировка\n\nДавай, короче" };
+        Require(header.Title == "Корректировка Давай, короче" && (header with { Title = "a\nb" }).Title == "a b", "A chat header title is one line, also through a copy.");
+        Require(new Tereditor.Plugins.Chat.ChatSessionInfo("s", "first\nsecond ", "").Title == "first second", "A past conversation title is one line.");
+        Require(TabNames.Quote("a\nb") == "“a b”", "A quoted tab name is one line.");
         if (BoundaryChecks.Checkout() is not { } checkout) { Console.WriteLine("SKIP tab name source scan: no source checkout"); return; }
         foreach (var (file, raw) in Sites)
         {

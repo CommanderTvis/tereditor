@@ -679,6 +679,7 @@ Tereditor.Plugins.UI.Kit.ActionIcon.Pin = 16 -> Tereditor.Plugins.UI.Kit.ActionI
 Tereditor.Plugins.UI.Kit.ActionIcon.Unpin = 17 -> Tereditor.Plugins.UI.Kit.ActionIcon
 Tereditor.Plugins.UI.Kit.ActionIcon.OpenWorktree = 18 -> Tereditor.Plugins.UI.Kit.ActionIcon
 static Tereditor.Plugins.UI.Kit.TabNames.Quote(string? title) -> string!
+static Tereditor.Plugins.UI.Kit.TabNames.OneLine(string? title) -> string!
 Tereditor.Plugins.UI.Kit.TabNames
 Tereditor.Plugins.UI.Kit.IDialogOwner.Present(Avalonia.Controls.Control! card, System.Action! dismiss, double width, double height, bool sheet) -> System.Action?
 Tereditor.Plugins.UI.Kit.DialogWindow.InWindow.get -> bool

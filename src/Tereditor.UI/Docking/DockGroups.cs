@@ -180,6 +180,9 @@ public sealed partial class DockSurface
             var adornment = TabAdornment?.Invoke(tab);
             var title = Ui.Text(Session.ToolTitle(tab), foreground, 14);
             title.LineHeight = 20;
+            title.MaxLines = 1;
+            title.TextWrapping = TextWrapping.NoWrap;
+            title.TextTrimming = TextTrimming.CharacterEllipsis;
             title.Classes.Add("dock-tab-title");
             if (tab.Preview) title.FontStyle = FontStyle.Italic;
             label.Add(title, RowRole.Title);

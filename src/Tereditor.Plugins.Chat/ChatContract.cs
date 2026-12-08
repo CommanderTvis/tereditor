@@ -407,7 +407,9 @@ public sealed record ChatUsage
 public sealed record ChatHeader(ChatStatus Status)
 {
     public string? SessionId { get; init; }
-    public string? Title { get; init; }
+    private readonly string? title;
+    /// <summary>One line: whitespace and line breaks collapse to single spaces, whoever supplied the title.</summary>
+    public string? Title { get => title; init => title = ChatTitles.OneLine(value); }
     public string? Cwd { get; init; }
     public string? Model { get; init; }
     public string? Effort { get; init; }
@@ -623,8 +625,17 @@ public sealed record ChatSessionsParams(string WorkspaceId)
     public string? AgentId { get; init; }
 }
 
+/// <summary>Titles reach tabs, lists and tooltips; a title never holds a line break.</summary>
+public static class ChatTitles
+{
+    public static string? OneLine(string? title) => title is null ? null : System.Text.RegularExpressions.Regex.Replace(title, @"\s+", " ").Trim();
+}
+
 public sealed record ChatSessionInfo(string SessionId, string Title, string LastModified)
 {
+    private readonly string title = ChatTitles.OneLine(Title) ?? "";
+    /// <summary>One line, like every chat title.</summary>
+    public string Title { get => title; init => title = ChatTitles.OneLine(value) ?? ""; }
     public int? Messages { get; init; }
     /// <summary>The chat of this workspace that is running this session right now, so a second one is never started on it; null when none is.</summary>
     public string? ChatId { get; init; }
