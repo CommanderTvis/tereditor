@@ -159,9 +159,9 @@ public sealed partial class ScintillaEditor
     }
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
-        HideDiagnosticHover();
+        HideDiagnosticHover(); HideLanguageHover();
         base.OnPointerPressed(e);
-        if (disposed || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (disposed || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || CommandClick(e)) return;
         // A finger scrolls by dragging, so it places the caret only once it lifts without having moved.
         if (e.Pointer.Type == PointerType.Touch) { tapping = true; e.Handled = true; return; }
         Focus(); draggingSelection = true; e.Pointer.Capture(this); Mouse(e, 0);
@@ -170,11 +170,11 @@ public sealed partial class ScintillaEditor
     {
         base.OnPointerMoved(e);
         if (disposed || e.Pointer.Type == PointerType.Touch) return;
-        if (e.Pointer.Captured == this) { HideDiagnosticHover(); Mouse(e, 1); }
-        else HoverDiagnostic(e.GetPosition(this));
+        if (e.Pointer.Captured == this) { HideDiagnosticHover(); HideLanguageHover(); Mouse(e, 1); }
+        else { HoverDiagnostic(e.GetPosition(this)); RestLanguageHover(e.GetPosition(this)); }
     }
     protected override void OnPointerExited(PointerEventArgs e)
-    { HideDiagnosticHover(); base.OnPointerExited(e); }
+    { HideDiagnosticHover(); HideLanguageHover(); base.OnPointerExited(e); }
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
@@ -229,7 +229,7 @@ public sealed partial class ScintillaEditor
     }
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        HideDiagnosticHover();
+        HideDiagnosticHover(); HideLanguageHover();
         base.OnPointerWheelChanged(e);
         if (disposed) return;
         // Control or Command with the wheel zooms, as a browser reports a trackpad pinch; a notch is a tenth of magnification.

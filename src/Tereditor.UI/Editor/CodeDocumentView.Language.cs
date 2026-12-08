@@ -66,6 +66,14 @@ internal sealed partial class CodeDocumentView
         Editor.ContextMenu = new ContextMenu();
         AddLanguageMenu(Editor.ContextMenu);
         LanguageKeys.Attach(Editor, LanguageOperations, () => ServesLanguage, RunLanguageOperation);
+        Editor.CommandClicked += (_, _) => { if (ServesLanguage) RunLanguageOperation("definition"); };
+        // Hover asks only a server that is already running for this file; it never starts one.
+        Editor.HoverText = async (point, token) =>
+        {
+            if (disposed || !LanguageAvailable || LanguageSourceServer.Length > 0 || Editor.Text.Length > 1_048_576) return null;
+            var request = BufferRequest("hover", point.Line, point.Column);
+            return LanguageResultsPopup.HoverText(await Task.Run(async () => await host.LanguageAsync(request, token), token));
+        };
         frame.ThemeApplied += () => { results.Recolor(); _ = InspectLanguageAsync(); };
     }
 

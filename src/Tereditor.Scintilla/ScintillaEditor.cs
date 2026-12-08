@@ -70,11 +70,12 @@ public sealed partial class ScintillaEditor : Control, IDisposable
     public ScintillaEditor(string text = "", SKTypeface? typeface = null)
     {
         diagnosticHoverTimer.Tick += ShowDiagnosticHover;
-        ScrollChanged += (_, _) => HideDiagnosticHover();
+        languageHoverTimer.Tick += ShowLanguageHover;
+        ScrollChanged += (_, _) => { HideDiagnosticHover(); HideLanguageHover(); };
 
         Focusable = true; ClipToBounds = true; Cursor = new Cursor(StandardCursorType.Ibeam);
         document = new(text, typeface ?? DefaultTypeface);
-        HideDiagnosticHover(); diagnosticMessages = [];
+        HideDiagnosticHover(); HideLanguageHover(); diagnosticMessages = [];
         revision = document.Revision;
         defaultRightMargin = document.Send(ScintillaMessage.GetMarginRight);
         inputClient = new(this);
@@ -316,7 +317,7 @@ public sealed partial class ScintillaEditor : Control, IDisposable
     {
         InvalidateVisual(); inputClient.Notify();
         if (revision == document.Revision) return;
-        HideDiagnosticHover(); diagnosticMessages = [];
+        HideDiagnosticHover(); HideLanguageHover(); diagnosticMessages = [];
         revision = document.Revision;
         document.Send(ScintillaMessage.SetScrollWidth, 1);
         TextChanged?.Invoke(this, EventArgs.Empty);
@@ -435,6 +436,7 @@ public sealed partial class ScintillaEditor : Control, IDisposable
     {
         if (disposed) return;
         HideDiagnosticHover(); diagnosticHoverTimer.Tick -= ShowDiagnosticHover; EndMagnify();
+        HideLanguageHover(); languageHoverTimer.Tick -= ShowLanguageHover;
         disposed = true; Disposed?.Invoke(this, EventArgs.Empty); timer.Stop(); idle.Stop(); document.Dispose();
     }
 

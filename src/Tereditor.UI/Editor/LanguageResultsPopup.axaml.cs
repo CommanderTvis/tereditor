@@ -124,6 +124,17 @@ internal sealed partial class LanguageResultsPopup : Popup
     /// <summary>Whether an operation answers in this chooser, rather than only by moving to a single target.</summary>
     internal static bool Chooses(string operation) => operation is not ("inspect" or "definition" or "typeDefinition" or "implementation");
 
+    /// <summary>A hover answer as plain text: Markdown code fences go, their code stays. Null when there is nothing to show.</summary>
+    internal static string? HoverText(LanguageResult result)
+    {
+        if (result.State != "ready") return null;
+        var text = string.Join("\n\n", result.Locations.Select(item => item.Text).Where(text => !string.IsNullOrWhiteSpace(text)));
+        var lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Where(line => !line.TrimStart().StartsWith("```", StringComparison.Ordinal));
+        var plain = string.Join("\n", lines).Trim();
+        if (plain.Length > 4000) plain = plain[..4000] + "…";
+        return plain.Length == 0 ? null : plain;
+    }
+
     internal static bool Running(LanguageResult result) => result.Server.Length > 0 && result.State is "ready" or "initializing";
 
     /// <summary>
