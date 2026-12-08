@@ -84,8 +84,8 @@ process never reconnects) except `WatchHost`, which throws until the host projec
 
 ## Boundary
 
-- The one `src` project that is not NativeAOT-analyzed: it is the JIT process, and plugin loading
-  (`AssemblyLoadContext`) will live here and nowhere else.
+- Not NativeAOT-analyzed (`Directory.Build.props` also leaves out the Android and Browser heads, the analyzers and the
+  isolation generator): it is the JIT process, and plugin loading (`AssemblyLoadContext`) lives here and nowhere else.
 - The only project that compiles against Avalonia's private and unstable API (`AvaloniaAccessUnstablePrivateApis`,
   AVA3001 suppressed), for the remote platform backend (Plugin API spec, UI halves).
 - References `Tereditor.Plugins.Isolation`, `Tereditor.Plugins.Isolation.UI`, Avalonia, and the kit and the chat

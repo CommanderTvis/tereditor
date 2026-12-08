@@ -11,7 +11,7 @@ tags: [v1, plugins]
 ## Responsibility
 
 Owns the Git Graph side tool: the project's branches drawn as commit history, paged and lane-laid-out
-in the right rail. Originally ported from the former ThinkRail fork.
+in the right rail.
 Enabled by default, no dependencies, wire version 1.
 The manifest declares `graph`, label Git Graph, icon `git-branch`, right side and `RequiresGit`.
 The host and UI assemblies reference only their plugin API entry and shared contract; the UI also uses the kit.
@@ -22,10 +22,10 @@ The host and UI assemblies reference only their plugin API entry and shared cont
   (at most 20,000 commits): a refresh rereads as many commits as the panel has paged in. Each commit carries sha,
   shortSha, parents, refs, subject, author and committedAt. Worktrees carry sha, name and optional workspaceId.
 - `patch({ projectId, sha })` returns `{ patch }` from `git format-patch -1 -m <sha> --stdout`.
-  Git revision expressions are accepted, matching the fork. Nothing in this plugin mutates a repository.
+  Git revision expressions are accepted. Nothing in this plugin mutates a repository.
 - Project lookup uses the host's project list; an unknown project fails with its id.
   `graph` uses the project's path, the generic host Git runner and the project's workspaces.
-- Log arguments mirror the fork: branches, date order, nonnegative skip, 401 commits and fixed NUL-separated
+- Log arguments: branches, date order, nonnegative skip, 401 commits and fixed NUL-separated
   fields. A page returns at most 400 commits; the extra commit answers whether another page follows.
   Subjects and authors strip control, invisible and directional characters. Decorations drop `HEAD ->` and bare `HEAD`.
 - Worktree porcelain output pairs canonical paths with known workspaces; unmatched trees use the path's basename.
@@ -47,8 +47,8 @@ toast); the item is absent over tags, remote-tracking labels and the rest of the
 deleted from the graph.
 
 - `BranchGraphUI` registers `GraphPanel` under the manifest's tool. Its project is the one owning the panel's own workspace in the
-  projection's `Workspaces`, not `ContextProjectId`: tereditor's projection follows the active window, while
-  each fork web client has its own, so this keeps a graph in a background window on its project. A project change resets history.
+  projection's `Workspaces`, not `ContextProjectId`, which follows the active window, so a graph in a background
+  window stays on its project. A project change resets history.
   Late reads after a newer refresh or detach are discarded.
 - The graph is the repository's source of truth. It rereads history whenever `Host().GitRevisions` advances for any
   workspace of its project: a ref, any worktree's `HEAD` or the index moved, however and wherever (the app, an
@@ -89,7 +89,7 @@ deleted from the graph.
   on repeated invocation. It compares against the first parent (the empty tree for a root), including
   an empty-state view for an empty commit, without changing the sidebar scope. Historical reviews
   offer neither Keep nor revert actions. Clipboard and patch failures notify
-  the user with the fork's messages.
+  the user ("Could not copy commit hash", "Could not copy patch to clipboard", "Could not copy patch").
 
 ## CI status on commits
 
@@ -114,7 +114,7 @@ icon opens the commit's workflow run in the repo host's own tab (GitHub's Action
 ## Checks and remaining gates
 
 `tests/Tereditor.Checks/BranchGraphChecks.cs` runs through `--branch-graph`, `--plugins` and the full runner.
-Parser and lane checks translate the fork's fixtures: control stripping, fields, page cropping, worktree pairing,
+Parser and lane checks cover control stripping, fields, page cropping, worktree pairing,
 straight/branched/merged/orphan histories, lane caps and carried pages.
 
 Set `TEREDITOR_TEST_GIT_SOURCE` to a local clone of this repository for real Git checks. These fetch its `HEAD`
@@ -123,7 +123,7 @@ Local and WebSocket RPC host checks cover pagination, refs, worktrees, patches a
 shared gutters, copying, Changes scope and paging through both host modes. Independent local and
 WebSocket RPC fixtures cover View changes for multi-file, root and empty commits, kept-tab reuse, committed
 content despite worktree edits and the absence of historical Keep/revert actions. Fresh committed fixtures
-(isolated, unsigned) translate the fork's merge/orphan rendering (branch art only on the merge row, the
+(isolated, unsigned) cover merge/orphan rendering (branch art only on the merge row, the
 orphan's `docs-site` chip) and gutter scenarios (one lane at the tip, widening on scroll into dated
 branches), and cover two windows on different projects (no re-read, Copy patch from the background
 window), project-switch reset, empty history and a failed read that recovers; they need no Git source.

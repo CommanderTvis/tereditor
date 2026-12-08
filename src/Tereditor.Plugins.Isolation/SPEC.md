@@ -71,9 +71,11 @@ lent across it, and the process at its other end. [the Plugin API spec](../Tered
 
 ## Checks
 
-`--plugin-channel` (also a gate case) covers the codec, protocol violations against the loopback, descriptors sent
+Each mode below is also a suite case. `--plugin-channel` covers the codec, protocol violations against the loopback, descriptors sent
 beside an unfinished frame on the Unix transport, and the runner's `probe echo` and `probe avalonia-private` modes,
 including the tables' hash in `Hello`, the refusal of a runner with another, and a child of the runner that does not
 hold its channel. `--plugin-isolated-ui` runs the outsider fixture in `plugin` mode through the host and the app,
-and `--plugin-surface` checks the tile codec, moves and the relay's caps, then its views as pixels in the app. `--plugin-crossing` (also a gate
-case) pins the tables' hashes and drives the generated UI proxy and dispatcher over the real channel.
+and `--plugin-surface` checks the tile codec, moves and the relay's caps, then its views as pixels in the app. `--plugin-crossing` pins the
+tables' hashes and drives the generated UI proxy and dispatcher over the real channel. `--plugin-surface-remote` shows
+one runner's views on two remote clients over WebSocket RPC, each behind its own relay, with the frame and unread-call
+caps, dropped and resumed sessions and per-client input and focus.

@@ -31,7 +31,8 @@ The Contract assembly contains the manifest and wire records. Host references th
 Contract and YamlDotNet, with no dependency on the application or host implementation. UI references
 the plugin UI API, Contract and UI Kit. Core owns the MCP protocol and terminal token routing;
 the plugin contributes all `spec_*` tools. Neither the panel nor the graph uses a spec-specific
-host RPC, application store or core panel implementation.
+host RPC, application store or core panel implementation. Core keeps a separate read-only index
+for the Welcome suggestion ([Core specs](../Tereditor.Host.Core/Specs.SPEC.md)); the plugin never calls it.
 
 ## Spec files and graph
 
@@ -51,11 +52,12 @@ untracked (`git ls-files --cached --others --exclude-standard`), so ignored fixt
 output never enter the graph; a folder without Git is walked instead. Either way symlinks are
 not followed, `.git`, `node_modules`, `dist` and `build` are skipped, as are the scratch
 directories other assistants keep in a project (`.claude`, `.superpowers`, `.gsd`, `.mockups`,
-`.playwright-mcp`), whose plans carry spec-shaped frontmatter, and entries sort together
-by NFC-normalized name, then exact name. The first file with an id wins the graph node;
-validation retains all duplicate paths. A file is cached by modification time and size as its
-frontmatter values only; grep and edits read its text from disk. Every read discovers
-additions, edits and deletions. (tereditor deviation: the fork walks every folder.)
+`.playwright-mcp`), whose plans carry spec-shaped frontmatter. Both lists sort per path
+segment by NFC-normalized name, then exact name, so of two files claiming one id the same one
+wins on every filesystem. The first file with an id wins the graph node; validation retains
+all duplicate paths. A file is cached by modification time and size as its frontmatter values
+only; grep and edits read its text from disk. Every read discovers additions, edits and
+deletions. An unreadable file or folder is skipped. There is no file size limit.
 
 Edges are `parent`, `depends-on`, `references` and `implements`. List fields also include `covers`
 and `tags`. The filesystem remains the source of truth. Graph slices preserve traversal order,
@@ -69,10 +71,14 @@ all dangling edges, duplicate ids and parent cycles.
   when a further match exists.
 - `spec_get`: frontmatter, path and resolved forward/reverse links across all four edge kinds,
   with missing paths marked. It returns no prose body.
-- `spec_graph`: subtree, ancestors or neighbors, optional edge kind and depth (default one).
+- `spec_graph`: subtree (down the parent tree), ancestors (up the parent chain) or neighbors
+  (one edge kind in both directions, `depends-on` by default), expanded breadth first to
+  `depth` hops (default one). Unknown targets are listed as missing.
 - `spec_create`: unique id and an unused, root-relative `.md` path; known type/status enums,
-  canonical frontmatter order, inline lists and heading stubs chosen by type. Rejects paths
-  outside the root, ignored directories, symlinks, non-indexable extensions and collisions.
+  canonical frontmatter order (`id`, `type`, `status`, `title`, `parent`, then inline lists)
+  and heading stubs chosen by type. One path rule (`SpecIndex.ResolvePath`) rejects absolute
+  paths, paths outside the root, ignored directories, symlinks on the way, other extensions,
+  names that match several entries on a case-insensitive filesystem, and collisions.
 - `spec_update`: scalar set/remove and list append/dedupe/prune. It never renames id, removes
   id/type or leaves either empty; set on a list field is refused. YAML comments, custom fields,
   BOM, line endings and prose survive the edit.
@@ -82,7 +88,8 @@ all dangling edges, duplicate ids and parent cycles.
 Schemas come from the typed parameter records; malformed arguments fail before the tool runs.
 Every tool takes an optional absolute `workspace`: it works on that workspace instead of the
 caller's own checkout, and refuses a path that is not a workspace of the caller's project.
-Tools return text and structured details, and error outcomes carry `IsError`.
+Tools return text and structured details, and error outcomes carry `IsError`. The tools keep
+their own index per root, separate from the graph read's per-workspace index.
 
 The host half contributes the `spec_*` item to the agent instructions (H20, order 20) on activation, so a disabled plugin leaves it out.
 
@@ -124,12 +131,16 @@ navigation target, title, role and active-file appearance; Left/Right collapse, 
 navigate hierarchy, and Enter keeps the selected spec. Role labels remain visible on the
 row's own hover or keyboard focus, with path and role also exposed to accessibility.
 
-Pi registration and chat tool cards follow the repository's explicit Pi/chat exclusion.
-The terminal MCP tools implement the portable spec dialect without a Pi dependency.
+The tools reach agents only through the host's MCP server, so any agent given that server
+gets them (terminal agents, and chat agents launched with its address, such as Pi). The plugin has
+no agent-specific registration. Headless MCP offers them under the `spec` tool group
+([headless spec](../Tereditor.Host.Headless/SPEC.md)).
 
 ## Acceptance
 
-Checks exercise the real plugin and panel, including local and remote hosts:
+Checks exercise the real plugin and panel, including local and remote hosts
+(`SpecDialectChecks`, run by the `--plugins` mode and the `spec-dialect` and `spec-dialect-ui`
+suite cases):
 
 - An agent in a created workspace reads and edits that workspace's specs with `workspace`; a path
   outside the project is refused.

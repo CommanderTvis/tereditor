@@ -12,9 +12,8 @@ tags: [plugins]
 
 ## Responsibility
 
-Give an agent in a tereditor terminal a place to draw. The `visualize` MCP tool takes the schema ThinkRail's pi
-visualize extension also uses (a diagram with raw Mermaid, or comparison cards; tereditor adds a
-`svg` type for hand-written SVG, which only widens the `type` enum), records the call per terminal,
+Give an agent in a tereditor terminal a place to draw. The `visualize` MCP tool takes a diagram with raw
+Mermaid, comparison cards, hand-written SVG (`svg`) or Markdown (`markdown`), records the call per terminal,
 and publishes it, where it renders as a live companion pane beside that terminal. Calling again replaces that
 terminal's view in place: many agents can each hold their own view at once, which is the point.
 
@@ -39,7 +38,7 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
   `renderError`, or `pending` while no client has reported this revision), and `selection` (the text the user has
   selected in the pane for this revision, null when none); `rejected` (`revision`, `error`) when the latest call
   was refused and rolled back. It is a separate tool rather than an action on `visualize` because `visualize`'s
-  schema, shared with the fork, requires `type`. Verdicts, refusals and selections are in-memory beside the store,
+  schema requires `type`. Verdicts, refusals and selections are in-memory beside the store,
   forgotten with the workspace; an adopted drawing reads `pending` until a pane reports it.
 - `visualize_clear` (no arguments, bound to the calling terminal the same way, refused outside one) removes that
   terminal's own view for good: the drawing, its verdict, selection and last refusal leave memory, its Markdown file is
@@ -93,12 +92,12 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
   arrives, so the order of drawing and identifying never decides whether a resume can find it. Removing a
   workspace (`WorkspaceRemoved`) forgets both indexes.
 - The store lives as long as the host half's module and an activation only connects its publisher, session
-  lookup and persistence, so turning the plugin off and on keeps the live views, as the fork's module state did.
+  lookup and persistence, so turning the plugin off and on keeps the live views.
   `BuiltinPlugins.All` builds a fresh module per read, so each host runtime in a process has its own store.
 - The wire (`VisualizeContract`): method `report` (the render verdict), method `get` (the snapshot for the
   `changed` state channel, keyed `workspaceId`; its result is the whole per-workspace map, not one terminal's
   entry, since the channel's key is workspace-only), method `select` (the pane's selected text for a shown revision;
-  one for another revision is dropped). Every mutation publishes the whole workspace map on
+  one for another revision is dropped), method `hosting` (a chat tab that hosts companions opened or closed, below). Every mutation publishes the whole workspace map on
   `changed`; the UI half keeps its own per-workspace map built from that.
 - UI half: a companion of kind `visualization` whose availability predicate subscribes to `changed` for the
   workspace it is asked about and answers whether that terminal has an entry, listing the drawing's title for the tab's strip (a tab holds one drawing, so the strip's list of several does not occur yet). A tab's first drawing calls
@@ -138,17 +137,16 @@ Three projects under `Contract`, `Host` and `UI`: `Tereditor.Plugins.Visualize` 
 
 The host half contributes the `visualize` item to the agent instructions (H20, order 10) on activation, so a disabled plugin leaves it out.
 
-## Not ported
+## Chats
 
-- ThinkRail's chat renders the same visualize call inline through the kit card for pi's own visualize tool;
-  tereditor has no chat, so the card's chat states (running, error result) are not part of the kit's card.
-- The fork names the product in the tool's description and answer; tereditor names itself.
+Chats show a `visualize` call as an ordinary tool card (its title and type) and draw it in the chat tab's companion
+pane (above), not inline, so the kit's card has no chat states (running, error result).
 
 ## Framework adaptations
 
 - The state channel and render report cross the existing plugin WebSocket RPC adapter remotely and remain typed
   calls in embedded mode. Register the pending render verdict before publication: an embedded client
-  may report synchronously where the fork sends a WebSocket message.
+  may report synchronously where a remote one sends a WebSocket message.
 - The kit renders Mermaid off the UI thread through the pinned Merman native library (macOS, Windows, Linux,
   Android; the browser client uses its WASM build) instead of browser Mermaid. Pan and zoom use the same gesture math as PDF Preview (25–600%, toolbar factor 1.15).
   Comparison, diagram, error, navigation and companion frames are compiled Avalonia XAML.

@@ -10,12 +10,12 @@ tags: [v1, plugins, blueprint]
 
 ## Goal
 
-Originally ported from the former ThinkRail fork's Blueprint plugin. A blueprint is a Markdown
+A blueprint is a Markdown
 file at the workspace root, `BLUEPRINT.md`, whose real design decisions render as
 editable controls. Its author is an interactive Claude Code or Codex terminal beside the
 document. The host writes reader changes and tells that author to reconcile the rest.
-Pi remains outside tereditor's scope, and a bundled AI chat is not built yet. Their contract vocabulary
-can be read from old records, but authoring starts a visible Claude Code or Codex terminal.
+The contract still names a Pi agent (`BlueprintAgentId.Pi`) and a chat author (`BlueprintChatAuthor`) so old
+records read, but authoring only ever starts a visible Claude Code or Codex terminal.
 
 ## Boundary
 
@@ -35,11 +35,11 @@ blocks. `!control select stable-id` accepts `= Selected — reason` and `- Alter
 reason`. `!control multi stable-id` accepts `[x] Selected — reason` and `[ ] Alternative
 — reason`. IDs slug their question or label; duplicates receive numeric suffixes.
 A control's label is the name exactly as the author wrote it on the marker (`rp-hosting` shows as `rp-hosting`; no capitalizing, no hyphen-to-space); the format has no title field, and a marker without a name shows its generated id. The kind can be inferred for legacy markers. Missing/unknown IDs, kinds and reasons
-produce the fork's diagnostic notes. Incomplete syntax while the author is streaming
+produce diagnostic notes. Incomplete syntax while the author is streaming
 is kept pending rather than exposed as malformed prose. Serialization and block line
 spans derive from the same rendered block representation.
 
-The author instructions retain the fork's exact appendix, source-specific opening
+The author instructions are a system appendix, source-specific opening prompts
 and reconciliation prompts. They ask for registered spec metadata, the project's
 spec structure, explicit decisions, rejected alternatives, rendered Markdown/Mermaid
 and `blueprint_check` after every rewrite.
@@ -59,7 +59,7 @@ and `blueprint_check` after every rewrite.
 
 `changed` is a state channel keyed by `workspaceId`, with `get` as its snapshot.
 Nullable `state` and `author` are explicitly serialized even when null, because the
-fork requires those fields and the strict plugin serializer respects constructor
+records' constructors require those fields and the strict plugin serializer respects constructor
 requirements. All polymorphic sources, authors, edit targets, document blocks and
 change records cross the generic plugin RPC as their declared `kind`.
 
@@ -69,8 +69,9 @@ relative path. Existing `BLUEPRINT.md` avoids revalidating an obsolete source pa
 
 A large idea is handled on the host, so a remote host behaves like a local one. An idea of at most
 1,500 characters (`BlueprintContract.IdeaInlineLimit`) is the opening prompt's own text. A longer one is written exactly
-(UTF-8, no byte order mark, CRLF kept, only the outer whitespace trimmed like any idea) to `BLUEPRINT-IDEA.md` at the workspace root through a
-temporary file, before the session opens. The opening prompt is then short and names that file, so the text is never a
+as typed (UTF-8, no byte order mark, line endings and outer whitespace kept) to `BLUEPRINT-IDEA.md` at the workspace root
+through a temporary file, before the session opens. A file of that name that holds the same idea is reused; one that
+holds other text is never replaced, and the idea takes the next free name (`BLUEPRINT-IDEA-2.md` and so on). The opening prompt is then short and names that file, so the text is never a
 command-line argument or a terminal paste. The limit is 200,000 characters (`MaxIdeaLength`, about 100 pages): the text
 box lays the whole text out on the UI thread, and a larger source belongs in a document. Over it, the dialog shows
 `IdeaTooLong` and keeps the start button off; the host refuses the same text with the same message. Nothing is truncated.
@@ -171,7 +172,7 @@ text in its own scroll box of at most 160 px (a third of the pane's height or le
 
 ## Verification
 
-`BlueprintChecks` translates format, reconciliation and session cases from the fork,
+`BlueprintChecks` covers format, reconciliation and session cases,
 uses the real plugin runtime, exercises host-side delivery and reported session IDs,
 and checks generic WebSocket RPC parity. Its headless UI check opens the file through the
 redirect, edits and confirms prose, toggles a checkbox, opens raw source and verifies

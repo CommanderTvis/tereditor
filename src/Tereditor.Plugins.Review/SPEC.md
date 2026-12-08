@@ -23,7 +23,9 @@ example GitHub); this plugin only gives it a place, through the plugin context's
 
 - `summary({ workspaceId })` returns whether the workspace is a repository, its branch and how many files differ
   from HEAD (untracked included, a rename counted once). An unknown workspace fails with its id.
-- The pane refreshes while attached whenever the workspace's files change, and follows the workspace it is shown for.
+- The pane shows "N changed files on branch", or "No repository selected" when the workspace is not a repository or
+  the read failed. It refreshes while attached whenever the workspace's files change, drops answers a newer refresh
+  replaced, and follows the workspace it is shown for (`Retarget`).
 
 ## When the plugin is disabled
 

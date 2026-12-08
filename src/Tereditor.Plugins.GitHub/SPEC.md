@@ -12,8 +12,8 @@ tags: [plugins, git]
 
 ## Responsibility
 
-`GitHub` (`github`, enabled by default, category Version Control, no dependencies, wire version 2) is
-the first provider of the generic repo hosting surface ([Plugins](../Tereditor.Host.Core/Plugins.SPEC.md#repo-hosting-providers-h24-w28),
+`GitHub` (`github`, enabled by default, category Version Control, no dependencies, wire version 2, not offered on a
+pure web host, no headless support) is the first provider of the generic repo hosting surface ([Plugins](../Tereditor.Host.Core/Plugins.SPEC.md#repo-hosting-providers-h24-w28),
 Plugin API H24 and W28). It owns everything that is GitHub and not git:
 
 - Recognition: a remote URL belongs to it when its host is `github.com` (https, ssh and scp forms; enterprise hosts are
@@ -26,24 +26,27 @@ Plugin API H24 and W28). It owns everything that is GitHub and not git:
 - Its part of the Forge pane ([Forge](../Tereditor.Plugins.Forge/SPEC.md)): the shared screens in GitHub's words ("Pull requests",
   "PR", "Actions", "workflow"), GitHub's own tabs (Discussions, Releases, Contributors, Deployments, Packages) and its link rules.
 - Its UI: the pull request section of the
-  Review panel (state, title, checks and link of the branch's pull request, its next-step button, compose, push updates, merge dialog, setup guidance), the compare-link fallback, and the Settings
-  page `GitHub` (sign-in status from `gh auth status`, Refresh). Wording stays "PR".
+  Review panel (state, title, checks and link of the branch's pull request, its next-step button, compose, push updates, merge dialog, setup guidance), the compare-link fallback, the Settings
+  page `GitHub` (sign-in status from `gh auth status`, read when shown and every 30 seconds, and the cache switch) and the
+  keymap action "Open GitHub settings". Wording stays "PR".
 
 It does not run `git`: pushes, fetches, ahead/behind and the remote branch stay in the host.
 
-## What stays in the host and what moves
+## What stays in the host
 
-Stays: `origin` and remote-URL reading, `GetBranchStatusAsync` git facts (has origin, published, ahead, behind, ahead of
+`origin` and remote-URL reading, `GetBranchStatusAsync` git facts (has origin, published, ahead, behind, ahead of
 base, on base, HEAD), push (never forced, `confirmBase`), delete-remote-branch (leased `git push origin --delete`),
 the Remote segment and its Publish/Push/Sync step, the Open-review guards and push step, the draft proposal (branch
 name and commit subjects), request budgets, the lookup cache and routing ([Git](../Tereditor.Host.Core/Git.SPEC.md)).
 
-Moves here: every `gh` call (`PullRequests.cs`, `GitHubAuthentication.cs`, the `gh` parts of `BranchStatus.cs`),
-`ReviewDetails` and merge-method discovery, the GitHub Settings page, `BranchShip.cs`' pull request half,
-`ReviewPull.cs`, `PrDialogs.cs` and `GitHubStatus`, and the protocol's GitHub RPC (`GitHubContract.cs`,
-`GitHubRpc.cs`, `GitHubAdapters.cs`), replaced by plugin methods.
+## Parts
 
-Out of scope and unchanged: the `shipping-a-pr` skill and other agent workflows (they instruct an agent to use `gh`
+The contract (`GitHubContract`, `GitHubLinks`, `GitHubAvatarUrl`); the host half (`GitHubProvider`
+for pull requests and sign-in, `GitHubBrowser` and its partial files for the Forge methods, `GitHubCommitChecks`);
+the UI half (`GitHubUI`, the Review section `GitHubReviewSection` with `GitHubPrFlow` and `GitHubDialogs`,
+`GitHubSettingsPage`, and the Contributors tab with its charts).
+
+Out of scope: the `shipping-a-pr` skill and other agent workflows (they instruct an agent to use `gh`
 itself; they are not a host feature), GitHub URLs in docs and in the Claude Code marketplace source field, and issue
 references in commit messages.
 
@@ -123,17 +126,17 @@ false for anything else, so Git Graph's CI icon lands on the Actions tab (core r
 ## Failure and timeouts
 
 Everything runs on pool threads; the UI thread only applies results after checking the workspace and branch still
-match (AGENTS.md). A query has the 8 second budget and kills the child's process group; a mutation has the
-5 minute deadline. A missing or unauthenticated `gh`, a timeout, a non-https link or an exception reads as "no pull
+match (AGENTS.md). A pull request query has an 8 second budget and kills the child's process group; a mutation
+has a 60 second deadline. Browsing queries have 20 seconds. A missing or unauthenticated `gh`, a timeout, a non-https link or an exception reads as "no pull
 request" for lookups (logged against the plugin, never cached) and as a `Problem` of `missing` or `unauthenticated`
 for mutations, which the host turns into the compare-link outcome with the setup guidance the UI half draws.
 
 ## Settings and migration
 
-The plugin has two settings beyond `enabled`: `pollSeconds` and `keepCache` (above); the old Settings › GitHub page held none. The merge dialog's
-remembered method and branch-deletion choice per project (today the UI profile's `MergePreferences[projectRoot]`, the string `method|delete` or `method|keep`) moves to the plugin's state
-(H14) on first run; an unreadable old value falls back to the dialog defaults. Profiles without an explicit
-`plugins.github.enabled` get the plugin on.
+The plugin has two settings beyond `enabled`, both from the shared `ForgeSettings`: `pollSeconds` and `keepCache`
+(above). The merge dialog's remembered method and branch-deletion choice per project stays in the UI profile
+(`MergePreferences[projectRoot]`, the string `method|delete` or `method|keep`) behind the repo hosting surface, not in
+plugin state (H14). Profiles without an explicit `plugins.github.enabled` get the plugin on.
 
 ## Switching off
 
@@ -148,13 +151,11 @@ GitHub remote is simply a remote.
 - Needs `gh` on the host's PATH; the browser never runs it (the host probes authentication, as before).
 - Fix with agent, templates, description sources and Merge locally stay unported.
 
-## Implementation status
+## Implementation and checks
 
-Implemented in strangler slices (host seam, plugin projects, UI half, wire): `GitHubProvider` runs every `gh` call through
-the host's bounded runner; the Review section is the W28 registration (`RepoHostUI`, over the
+`GitHubProvider` runs every `gh` call through the host's bounded runner; the Review section is the W28 registration (`RepoHostUI`, over the
 window's `IRepoHostSurface`; the section is not a W23 slot because it needs the window surface); the Settings page is a W4
 section reading sign-in through the plugin's `signIn` method when shown and every 30 s; the wire is protocol 15 (neutral
 `PullRequest` in field 14, provider = plugin id). Category is Version Control. Checks: `--forge` (GitHub's pane and renders beside the fake forge), `--github-browser` (list, counts, query, conversation, unchanged polling, failures, over canned gh output), `--github` (provider, cache, failures, plugin off = plain remote), `--branch-status`, `--review`,
-`--settings`, `--shell`. Open: the merge dialog's remembered choice still lives in the UI profile (`MergePreferences`,
-`method|delete` or `method|keep`) behind the surface rather than in plugin state (H14); the Settings page does not follow a host
-broadcast; no `--plugins` case switches the plugin off through the registry.
+`--settings`, `--shell`. Open: the Settings page does not follow a host broadcast; no `--plugins` case switches the
+plugin off through the registry.
