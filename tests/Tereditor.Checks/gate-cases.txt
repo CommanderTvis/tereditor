@@ -326,3 +326,4 @@ git-events
 git-events-ui
 a2ui-submit
 agent-resume
+chat-copy

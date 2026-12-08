@@ -3063,8 +3063,8 @@ internal static partial class ClaudeChatUiChecks
             Frame(window);
             var menu = list.OpenedMenu;
             var items = menu?.Items.OfType<MenuItem>().ToArray() ?? [];
-            Require(items.Select(item => item.Header as string).SequenceEqual(["Copy link", "Copy"]),
-                $"A right click on a link offers Copy link and Copy, got [{string.Join(", ", items.Select(item => item.Header))}].");
+            Require(items.Select(item => item.Header as string).SequenceEqual(["Copy link", "Copy", "Copy Whole Conversation"]),
+                $"A right click on a link offers Copy link, Copy and Copy Whole Conversation, got [{string.Join(", ", items.Select(item => item.Header))}].");
             items[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
             Frame(window);
             menu!.Close(); Frame(window);
