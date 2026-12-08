@@ -39,6 +39,22 @@ internal static class PromptChecks
         SystemPrompt.Compose(runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.ToolList), runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.Section)),
         CodexSystemPrompt.Compose(runtime.PromptTexts(CodexManifest.Id, PromptPlacement.ToolList), runtime.PromptTexts(CodexManifest.Id, PromptPlacement.Section)));
 
+    // One A2UI text names every extension a Text renders; the instructions and the tool description both carry it.
+    private static void A2uiCapabilities((string Claude, string Codex) all)
+    {
+        string[] extensions = ["|---|", "tables", "```mermaid", "diagram", "fenced code", "monospaced", "links", "no HTML", "no images", "Image"];
+        foreach (var extension in extensions)
+            Require(A2uiStore.TextFeatures.Contains(extension, StringComparison.Ordinal), $"The shared A2UI text does not mention \"{extension}\".");
+        string[] rules = ["10 MB", "workspace", "clicks"];
+        foreach (var rule in rules)
+            Require(A2uiStore.MediaRules.Contains(rule, StringComparison.Ordinal), $"The A2UI media rules do not mention \"{rule}\".");
+        foreach (var (name, text) in new[] { ("instructions", A2uiHost.Guidance), ("tool description", A2uiStore.ToolDescription), ("Claude Code prompt", all.Claude), ("Codex prompt", all.Codex) })
+            Require(text.Contains(A2uiStore.TextFeatures, StringComparison.Ordinal) && text.Contains(A2uiStore.MediaRules, StringComparison.Ordinal), $"The {name} lacks the shared A2UI text.");
+        foreach (var name in new[] { "waitSeconds", "a2ui_read", "tabs", "selection", "600" })
+            Require(A2uiHost.Guidance.Contains(name, StringComparison.Ordinal), $"The A2UI instructions do not mention \"{name}\".");
+        Require(A2uiHost.Guidance.Length < 1_400, "The A2UI instructions outgrew their budget: " + A2uiHost.Guidance.Length);
+    }
+
     internal static async Task Run(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -88,6 +104,7 @@ internal static class PromptChecks
         // All enabled: the old items in the old order, the Code Intelligence text unchanged, after the host's text.
         await Only(Optional);
         var all = Prompts(runtime);
+        A2uiCapabilities(all);
         string[] expected = [texts[VisualizeContract.Manifest.Id], texts[A2uiContract.Manifest.Id], texts[SpecDialectManifest.Manifest.Id], texts[BlueprintContract.Manifest.Id]];
         Require(runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.ToolList).SequenceEqual(expected), "The order hints did not keep the old order.");
         Require(all.Claude.Contains("Prefer available tereditor MCP tools; disabled plugins may hide tools:\n\n- " + string.Join("\n- ", expected) + "\n\nCall `set_title`", StringComparison.Ordinal),

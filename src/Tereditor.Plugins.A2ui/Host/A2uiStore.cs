@@ -27,6 +27,20 @@ internal sealed class A2uiStore
 
     internal const int MaxWaitSeconds = 600;
 
+    /// <summary>
+    /// What a Text shows beyond plain words, our extensions included. The system prompt (<see cref="A2uiHost.Guidance"/>)
+    /// and the tool description both carry this one text, so every agent hears the same thing.
+    /// </summary>
+    internal const string TextFeatures =
+        "A Text takes simple Markdown (# headings, - and 1. lists, **bold**, *italic*, `code`, [label](https://…) links) and our " +
+        "extensions: Markdown tables (a header row, then a |---|---| row), fenced code blocks (``` or ~~~, shown monospaced) and " +
+        "```mermaid blocks, drawn as diagrams (a broken one shows its source). Text shows no HTML and no images: use Image.";
+
+    /// <summary>Where Image, Video and AudioPlayer may read from; the system prompt and the tool description both carry it.</summary>
+    internal const string MediaRules =
+        "Media takes an https URL or a local path inside the workspace or your working folder (at most 10 MB); web media " +
+        "shows only after the user clicks it unless they chose otherwise.";
+
     internal const string ToolDescription =
         "Show an interactive A2UI 1.0 surface (forms, cards, lists, tabs, buttons, inputs, images) in the tereditor workbench, " +
         "in a pane beside this terminal or chat. Send `messages`: createSurface (surfaceId, catalogId " +
@@ -35,12 +49,12 @@ internal sealed class A2uiStore
         "every message has \"version\": \"1.0\". Bind values with {\"@path\": \"/x\"}, call functions with {\"@call\": \"name\", \"args\": {}}. " +
         "Components: Text, Image, Icon, Video, AudioPlayer, Row, Column, List, Card, Tabs, Modal, Divider, Button, TextField, CheckBox, " +
         "ChoicePicker, Slider, DateTimeInput. Later calls patch the same surfaces in place. The result lists errors (VALIDATION_FAILED, " +
-        "INTEGRITY_ERROR, …), renderer function responses and what the user did since your last call. Set `waitSeconds` to wait for the " +
+        "INTEGRITY_ERROR, …), renderer function responses and what the user did since your last call. Set `waitSeconds` (at most 600) to wait for the " +
         "user's next action (a Button event) and get it in the result. Without a waiting call, the user's button press is sent to you " +
         "as a prompt line starting with [A2UI action, once you are idle (it waits while you work or show a dialog, and goes into the " +
-        "prompt unsent when the user has a draft there; where tereditor cannot see your prompt, it is typed in unsent). Text takes simple Markdown " +
-        "and Markdown tables (a header row, then a |---|---| row). When the user selects text in a surface, you see it as your current selection, " +
-        "as for a file. Web images show only after the user clicks them unless they chose otherwise; links open only after the user confirms.";
+        "prompt unsent when the user has a draft there; where tereditor cannot see your prompt, it is typed in unsent). " + TextFeatures + " " +
+        MediaRules + " Links open only after the user confirms. When the user selects text in a surface, you see it as your current " +
+        "selection, as for a file. `a2ui_read` returns the surfaces with the values the user entered.";
 
     internal const string ReadDescription =
         "Read this tab's A2UI surfaces as JSON: each surface's id, catalog, components and current data model (with the user's edits), " +

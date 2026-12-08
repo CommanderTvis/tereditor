@@ -21,6 +21,11 @@ Projects: `Tereditor.Plugins.A2ui` (manifest, wire contract, settings), `.Host` 
 
 ## Host half
 
+- What agents are told: one text, `A2uiStore.TextFeatures` (what a Text renders, our extensions included, and that it
+  shows no HTML or images) and `A2uiStore.MediaRules`, goes into both the `a2ui` tool description and the instruction
+  item (`A2uiHost.Guidance`, a tool-list prompt contribution, so a disabled plugin adds nothing). Claude Code, Codex and
+  ACP agents that take a system prompt get the item; Pi, omp and other ACP agents see only the tool descriptions.
+  `PromptChecks` requires the shared text to name each extension. Add a new Text extension there.
 - `A2uiStore` keeps one engine session per workspace and tab key (a terminal's tab, or a chat's id). The host engine
   validates and stores every message, answers `callRendererFunction`, and holds the data model the user edits (`edit`).
 - `a2ui` (bound to the calling tab by its MCP token) takes `messages` (an array of message objects, at most 2 MB
