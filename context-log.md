@@ -118,3 +118,14 @@ and window focus verifies a refs fingerprint. Checks: `--git-events` (21 operati
 held read coalesced, local and WebSocket UI), `--branch-status`, `--changes`, `--case StartupChecks`, format, merge lane.
 Not verified: reftable (Git 2.43), macOS, Windows. Pre-existing with `TEREDITOR_TEST_GIT_SOURCE` set (fails on base too,
 cause not found): `--branch-graph` switch-back panel never shows again; `--git-host` workspace badge total.
+
+## 2026-12-07 — Agent UI: a button press is sent with Enter
+
+A press no `a2ui` call waits for now goes back to the clicking client, which sends it through `AgentPrompts` (Agent UI
+kit): bracketed paste and a separate Enter only when the agent's hooks say idle and the screen shows an empty prompt;
+busy, a dialog or no prompt writes nothing and the press waits (pane note, Discard); a draft or an unknown state gets
+it unsent. Claude Code and Codex terminals and mounted chats (Claude chats queue during a turn) are targets; other
+terminals, and views that only watch, keep the host's unsent typing (the pane says so). Checks: build, browser build,
+`--a2ui-submit`, `--a2ui-plugin`, `--a2ui-render`, `--claude-chat-ui`, format, merge lane in three shards (318 passed;
+`agent-teams` drift fails against this machine's Claude Code 2.1.339, unrelated). Not verified with a signed-in CLI:
+Enter 250 ms after a bracketed paste, the classifiers on live screens, Codex drafts whose first line is empty.
