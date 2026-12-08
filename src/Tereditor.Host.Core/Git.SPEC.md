@@ -10,21 +10,23 @@ parent: module-host-core
 
 ## Responsibility
 
+Git plumbing for one workspace: the `git` runner, a worktree's changed files and per-file diff sides over
+a diff scope, the commit catalog for the scope menu, the branch catalog for the Create workspace dialog,
+worktree listing and the Git actions. Exposed through `IProjectServices` (`GetGitAsync`, `ListCommitsAsync`,
+`GetDiffAsync`, `GetDiffSidesAsync`, `ListBranchesAsync`, `ApplyGitActionAsync`). Watching the repository for
+changes belongs to [Files.SPEC.md](Files.SPEC.md#change-notification).
+
 Absolute paths returned by Git are normalized using the host's filesystem rules.
 On Windows this keeps Git's forward-slash worktree paths identical to the paths
 used for registry records, project opening and worktree removal. File paths inside
 a repository retain Git's `/` separators on every platform.
 
-Git plumbing for one workspace: the `git` runner, a worktree's changed files and per-file diff sides over
-a diff scope, the commit catalog for the scope menu, the branch catalog for the Create workspace dialog,
-and worktree listing. Exposed through `IProjectServices` (`GetGitAsync`, `ListCommitsAsync`,
-`GetDiffAsync`, `GetDiffSidesAsync`, `ListBranchesAsync`, `ApplyGitActionAsync`).
-
 ## Boundary
 
-- Owns: `GitRefs` (the ref-shape check), `GitRepository` (`RunAsync`, `SnapshotAsync`, `ListCommitsAsync`, `ComparisonBaseAsync`,
-  `CommitRangeAsync`, `CommitDiffArgumentsAsync`, `ParseWorktrees`) and the scope handling in
-  `ProjectServices`.
+- Owns: `GitRefs` (the ref-shape check), `GitRepository` (`RunAsync`, `ProbeAsync`, `TryRunAsync`,
+  `RunBoundedAsync`, `SnapshotAsync`, `ListCommitsAsync`, `ComparisonBaseAsync`, `CommitRangeAsync`,
+  `CommitDiffArgumentsAsync`, `ResolveDiffRangeAsync`, `ParseWorktrees`), the backend seam (`GitBackend.cs`) and the
+  scope handling in `ProjectServices`.
 - Forbidden: UI types; interpreting a Git failure as "no changes".
 
 ## Runner
@@ -45,6 +47,15 @@ exit is a result, never an exception: `ProbeAsync` and `TryRunAsync` hand the ex
 answers "no" (an absent ref, an unset `config --get`, a detached HEAD, a branch with no origin copy, a folder that is
 no repository, a bare repository) raises nothing on every refresh. Every non-zero exit is counted by command
 (`NonZeroExits`) and every raised failure in `Raised`, which `--case idle-git` reads.
+
+`RunBoundedAsync` is the runner plugins reach (Plugin API H17): the same environment, a 30 s default budget, network
+transports refused (`GIT_ALLOW_PROTOCOL=file`) unless the caller asks for them, and every outcome a result (exit,
+timeout or launch failure), never an exception. A killed run whose children keep its pipes open is abandoned after a
+2 s grace. A bounded run slower than 5 s writes one stderr `Trace` line with its phase times and arguments.
+
+A host that cannot start processes (a browser tab, `Tereditor.Browser`) sets `GitBackends.Current`; every Git run
+then goes to that `IGitBackend` instead of the `git` program.
+
 Every path argument is literal, never a pathspec, so a file named like pathspec magic or a glob matches
 only itself. Revisions go after `--end-of-options` and before a trailing `--`, so neither an option-shaped
 ref nor a ref that also names a path can be misread.
@@ -79,8 +90,9 @@ A scope is defined once, and the file list, counts and both diff sides use the s
   while the branch and its target move. An id that names no commit fails as `HostErrorCode.UnknownCommit`. The
   modified side is the worktree, so the scope is mutable. Its snapshot lists no commits. No panel selects
   it yet; it is the range a "since I last looked" review measures.
-- `branch` and `working` serve diff reads only: the comparison baseline to the working tree, and index to
-  working tree.
+- `branch`, `working` and `untracked` serve diff reads only: the comparison baseline (the merge base above) to
+  the working tree, index to working tree, and a whole untracked file as added. A client reads the diffs of an `all`
+  list with a target through `branch`, and an untracked file of a mutable list through `untracked`.
 
 Untracked files count their whole content as added lines (skipping symbolic links, files over 8 MiB and
 content the shared classification does not call text). Line counts come from `--numstat`; binary rows keep zero counts.
@@ -97,8 +109,10 @@ stored, and the read against it fails visibly.
 `GetDiffStatsAsync(workspacePath)` totals a workspace row's badge over the range its Changes panel opens
 on: `diff --shortstat` from the merge base of the review target and the workspace's `HEAD` (the same
 `ComparisonBaseAsync` the snapshot uses), or from `HEAD` without a target. Untracked files are not
-counted. Only a worktree of the session's project is answered; a failed read is an error and the row
-shows no badge. A client of a host without the call gets null.
+counted. The target is read from host state, not sent by the client. Only a worktree of the session's project is
+answered. A worktree whose folder is gone, a folder that is no repository and a repository without commits get no
+totals and start no Git for the missing folder; any other failed read is an error and the row shows no badge. A
+client of a host without the call gets null.
 
 `GetTereditorDirectoryAsync()` reports whether the session's workspace root holds a `.tereditor`
 directory, whether Git tracks anything in it (`ls-files`) and whether the ignore rules already cover it
@@ -139,11 +153,16 @@ clients re-read Git although no file in the workspace changed.
   logging rather than failing when the fetch does. It also reports the checked-out branch
   (`symbolic-ref --quiet --short HEAD`, empty when detached) so the Start work dialog's folder mode can say
   where the work lands.
+- `ApplyGitActionAsync` runs one action at a time per session, under the mutation lock, and answers a fresh
+  snapshot: `stage` and `unstage` one contained path (`rm --cached` on an unborn branch), `create-worktree`,
+  `remove-worktree` and `force-remove-worktree` (never the main, active or a locked worktree, nor an existing worktree
+  the user added, which is removed from tereditor instead), `delete-branch`, `create-branch` and `fetch`.
 - The `delete-branch` action force-deletes a local branch after the client has asked the user, and is
-  refused by the host for a branch that any worktree has checked out: the main worktree's branch is the
-  one currently checked out, and every other worktree is a workspace. The refusal does not depend on which
-  client asked. The `fetch` action brings every remote up to date (`fetch --all --no-prune`) and moves no
-  local branch.
+  refused by the host for a branch that any worktree has checked out (the main worktree's branch is the
+  one currently checked out, and every other worktree is a workspace) and for the project's default branch. The
+  refusal does not depend on which client asked. `create-branch` recreates a deleted branch at the commit it pointed
+  at (`branch --no-track`) and never moves an existing one. The `fetch` action brings every remote up to date
+  (`fetch --all --no-prune`) and moves no local branch.
 - The pull request lookup (the neutral `PullRequest`, in `GetBranchStatusAsync`; unpushed and behind counts, -1 when unknown, only for an
   open one) goes through the repo hosting provider that recognizes `origin` (Plugin API H24, routing in
   [Plugins](Plugins.SPEC.md#repo-hosting-providers-h24-w28)); without one, or when the provider's tool is missing,
@@ -157,10 +176,11 @@ clients re-read Git although no file in the workspace changed.
   files without blocking, re-reads the live branch, pushes `--set-upstream origin <branch>` with prompts
   disabled (`GIT_TERMINAL_PROMPT=0`, `LC_MESSAGES=C` with `LC_ALL` demoted to `LC_CTYPE`, a batch-mode SSH
   command only when the user configured none) and reports `authFailed` for rejected credentials. With no provider
-  for the origin it ends as `pushed`. Otherwise the provider edits an existing pull request by number (the title only
-  when edited), else creates one with an explicit base; a create that failed is re-checked first. Any provider
-  failure ends as `compare`, a pre-filled compare link from the provider with the body capped at 4000 characters
-  and a `Problem` (GitHub: `missing` or `unauthenticated`). The lookup cache is dropped after a push and a mutation.
+  for the origin it ends as `pushed`. Otherwise the provider creates or updates the pull request within a 5-minute
+  budget (GitHub edits an existing one by number, the title only when edited, else creates one with an explicit
+  base). Any provider failure ends as `compare`, a pre-filled compare link from the provider (GitHub caps its body at
+  4000 characters) and a `Problem` (GitHub: `missing` or `unauthenticated`). The lookup cache is dropped after a push
+  and a mutation.
 - Remote-ness is decided against `git remote`, never against the string's shape.
 
 ## Branch status and actions
@@ -212,9 +232,9 @@ operations travel over WebSocket RPC; a host that predates them reports no statu
   Symbolic links (worktree or Git), non-regular Git entries and mode-only changes are refused; a failed
   read of the worktree file is an error, never absence. Writes go through a temporary file beside the
   target and an atomic replace.
-- Trash (`Trash.cs`): the file is first renamed to a claim beside it, then moved into `~/.Trash` on macOS or
-  the freedesktop trash on Linux (`TEREDITOR_TRASH_DIR` overrides the destination). If the trash refuses it
-  the claim is renamed back, or kept as `.tereditor-recovery-*` with its path in the error.
+- Trash (`Trash.cs`): the file is first renamed to a claim beside it, then moved into `~/.Trash` on macOS, the
+  freedesktop trash on Linux or the Recycle Bin on Windows (`TEREDITOR_TRASH_DIR` overrides the destination). If the
+  trash refuses it the claim is renamed back, or kept as `.tereditor-recovery-*` with its path in the error.
   There is no permanent-delete fallback and no trash on other platforms.
 - Receipts are opaque time-sortable ids held per workspace in host memory: at most 20 and 64 MiB of
   held bytes, oldest evicted, newest always kept, dropped when the session opens another workspace and on
@@ -223,12 +243,12 @@ operations travel over WebSocket RPC; a host that predates them reports no statu
   itself undoable once.
 - Failures are `ChangeException` with a `ChangeFailure` (stale view, immutable scope, invalid range,
   unknown receipt, unsupported change). The remote host carries the code in the `x-tereditor-change-code`
-  trailer; this is the only coded failure so far (the general mechanism below remains unported).
+  trailer (`ProjectHeaders.ChangeCode`); other client-visible failures use `HostErrorCode`.
 - Diff sides are read as bytes (`cat-file blob`, so a tree, commit or gitlink is an error) and classified
-  by `ContentClassifier` ([Files.SPEC.md](Files.SPEC.md)). A side is decoded only when it is text; a
-  byte-only side travels empty with its `ContentMetadata`, and a byte-only working side no longer fails
-  the read. Each side also names the revision it was read at (`OriginalRevision`, `ModifiedRevision`:
-  null the working tree or an absent side, empty the index, otherwise a commit id), and an untracked
+  by `ContentClassifier` ([Files.SPEC.md](Files.SPEC.md#reads)). A side is decoded only when it is text; a
+  byte-only side, the working tree's included, travels empty with its `ContentMetadata` instead of failing the
+  read. Each side also names the revision it was read at (`OriginalRevision`, `ModifiedRevision`: null the
+  working tree or an absent side, empty the index, otherwise a commit id), and an untracked
   byte-only file's diff is Git's binary notice.
 - `ReadContentBytesAsync(path, revision)` returns one side's raw bytes plus metadata: the working tree
   for null, the index for empty, otherwise a full 40 or 64 digit commit id that must resolve to a commit
@@ -236,7 +256,7 @@ operations travel over WebSocket RPC; a host that predates them reports no statu
   every other (escape and symbolic links refused), the size is capped at `FileLimits.EditableBytes`, and
   the bytes are never decoded, interpreted or written to disk. A commit id never moves, so reading the
   original side again after the branch advanced returns the same bytes; the hash is the identity a
-  client compares. This is a WebSocket RPC call rather than an HTTP route, as the host serves no HTTP.
+  client compares. It is a WebSocket RPC call, not an HTTP route.
 - `DiffSides` carries a SHA-256 per side (null when the side is absent) and the commit the original side
   was read at (null for the index, an unborn `HEAD` or an absent side). Hashes cover the raw bytes.
 
