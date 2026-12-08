@@ -111,9 +111,8 @@ the Tailscale plugin or what it depends on from such a call (`TailscaleDependenc
   therefore never share a current project, and reconnects need no session.
 - `RequestReplayCache` deduplicates the project service's save, Git action, branch action, `.tereditor` exclude,
   workspace action, file import, prompt image save, revert, undo, pull-request opening and open-in-editor, and the
-  state service's change. Clients send replay metadata only for the methods `ReplayHeaders.IsReplayable` names (save,
-  Git action, revert, undo, pull-request opening, open-in-editor, workspace action and state change), so the others
-  run once per call. A call carrying
+  state service's change. Clients send replay metadata for exactly these methods (`ReplayHeaders.IsReplayable`; `--reconnect`
+  fails when the two lists differ). A call carrying
   `x-tereditor-client` and `x-tereditor-request` runs once per pair, detached from the call so a dropped
   connection cannot abandon it half done (it ends with the host instead); a replay of the pair awaits and
   returns the same outcome, success or failure. The request's method and serialized bytes are its

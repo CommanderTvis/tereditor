@@ -33,11 +33,33 @@ internal static class ReconnectChecks
     {
         using var git = new IsolatedGit(Path.Combine(root, "reconnect-git"));
         await NamedErrors(Path.Combine(root, "named-errors"));
+        ReplayableNamesMatchHost();
         await ReplayedMutations();
         await ReplayCache();
         await ReplayedSave(Path.Combine(root, "replayed-save"));
         await TimeoutOverride();
         await StopDrain();
+    }
+
+    /// <summary>
+    /// The client sends replay metadata exactly for the methods the host runs through its replay cache: one the host dedups but the client
+    /// leaves out fails on a dropped connection instead of being sent again, and one the client replays but the host does not would run twice.
+    /// </summary>
+    private static void ReplayableNamesMatchHost()
+    {
+        if (BoundaryChecks.Checkout() is not { } checkout) { Console.WriteLine("SKIP replayable names: no source checkout"); return; }
+        var remote = Path.Combine(checkout, "src", "Tereditor.Host.Remote");
+        var wrapped = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var file in new[] { "ProjectRpc.cs", "StateRpc.cs" })
+            foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(Path.Combine(remote, file)),
+                @"ValueTask<\w+> (\w+)Async\(\w+ request, CallContext context = default\)\s*=>\s*(Replayed\(context|replay\.RunAsync\(context)"))
+                wrapped.Add(match.Groups[1].Value);
+        var methods = typeof(IProjectRpc).GetMethods().Concat(typeof(IStateRpc).GetMethods()).Select(method => method.Name.Replace("Async", "", StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        Require(wrapped.Count >= 10, $"The host's replayed methods were not found ({string.Join(", ", wrapped)}); update ReplayableNamesMatchHost.");
+        var replayable = methods.Where(ReplayHeaders.IsReplayable).ToHashSet(StringComparer.Ordinal);
+        Require(replayable.SetEquals(wrapped),
+            $"ReplayHeaders.IsReplayable and the host's replay cache disagree. Only the host: {string.Join(", ", wrapped.Except(replayable))}. Only the client: {string.Join(", ", replayable.Except(wrapped))}.");
+        Console.WriteLine($"PASS replayable names: {wrapped.Count} methods replayed on both sides");
     }
 
     /// <summary>
