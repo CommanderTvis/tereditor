@@ -19,25 +19,21 @@ zoom in, reset), pinch and Command- or Control-wheel zoom, and a reload whenever
 
 ## Core composition
 
-`Tereditor.UI/Resources/Pdf` owns the viewer, compiled XAML, selection layer and PDFium engine.
-The resource registry offers PDF preview ahead of the binary file card. Ordinary file tabs and
-persisted legacy PDF viewer tabs use this same registry. No PDF plugin manifest, module, contract
-or assembly remains. External file viewers retain their existing override behavior.
+`Tereditor.UI/Resources/Pdf` owns the viewer (`PdfPreview`, compiled XAML), the selection layer (`PdfTextLayer`,
+`PdfSelection`) and the PDFium engine (`PdfEngine`, `PdfPlatform`). It is a core resource renderer
+(`tereditor/pdf`, registered in `ResourceDocuments.cs`), offered ahead of the binary file card, which stays
+selectable. There is no PDF plugin; a saved tab of the old `viewer` kind restores into this preview. External
+file viewers keep their override behavior.
 
 The workbench supplies byte reads and file-revision observation directly. These use the same
 embedded/remote host services and shared revision stream as other documents; the viewer creates
-no independent filesystem watcher. PDF retry, reload, raster disposal and detach behavior remain.
-The browser supplies its existing PDFium WASM adapter from the core namespace; Android retains its
-native PDFium package. File icons remain core UI-kit assets, controlled by Appearance.
-
-Acceptance requires existing local/remote raster, geometry, Unicode selection, zoom and live-file
-checks to pass without enabling a plugin; PDF must be absent from the plugin roster, its binary
-fallback must remain selectable, and old viewer-kind tabs must restore into the core preview.
+no filesystem watcher of its own. The browser supplies its PDFium WASM adapter through `PdfPlatform`; Android uses
+the `bblanchon.PDFium.Android` package. File icons remain core UI-kit assets, controlled by Appearance.
 
 ## Rendering: PDFium, not pdf.js, PDFKit or a native view
 
-The fork renders with pdf.js because a browser `<iframe>` hides the macOS pinch from the page. tereditor has no
-browser, so the choice is between macOS's PDFKit and a managed binding to a cross-platform renderer:
+The fork renders with pdf.js because a browser `<iframe>` hides the macOS pinch from the page. The desktop app
+has no browser engine, so the choice was between macOS's PDFKit and a managed binding to a cross-platform renderer:
 
 - PDFKit's `PDFView` is a native `NSView`. Embedding it would need the Ghostty bridge's native-control path, which
   cannot run in the headless checks (so the fork's e2e could not be translated), and it would leave Linux, where
@@ -45,9 +41,9 @@ browser, so the choice is between macOS's PDFKit and a managed binding to a cros
   the view but has no text extraction, so selection would need PDFKit through the Objective-C runtime anyway.
 - PDFium, the renderer Chrome uses, through its C API: page rasterization at any scale into a buffer Avalonia draws,
   and per-character text with boxes for a selection layer, on macOS and Linux alike, in-process and headless. The
-  prebuilt libraries come from bblanchon/pdfium-binaries through the NuGet packages `bblanchon.PDFium.macOS` and
-  `bblanchon.PDFium.Linux`, exact-pinned at `[156.0.8076]` in `Directory.Packages.props`. `PdfEngine` binds the
-  twenty functions it uses with `LibraryImport` rather than taking a wrapper package, so the only dependency is
+  prebuilt libraries come from bblanchon/pdfium-binaries through the NuGet packages `bblanchon.PDFium.macOS`,
+  `bblanchon.PDFium.Linux` and `bblanchon.PDFium.Android`, exact-pinned at `[156.0.8076]` in `Directory.Packages.props`.
+  `PdfEngine` binds the twenty-one functions it uses with `LibraryImport` rather than taking a wrapper package, so the only dependency is
   the native library itself.
 
 PDFium is not thread-safe: every call runs under one lock, on a background thread. A document is opened from the
@@ -92,10 +88,9 @@ not shift the selection geometry.
 - Zoom: the toolbar steps by `ZoomGesture.ScaleStep`; a Command- or Control-wheel and a trackpad pinch
   (`PointerTouchPadGestureMagnify`) zoom continuously, clamped by `ZoomGesture.Clamp`. These come from the kit's
   `Visualization.ZoomGesture`, the counterpart of the fork kit's `zoomGesture` (`clampZoomScale`,
-  `zoomScaleForWheel`, `isZoomGesture`, `ZOOM_SCALE_STEP`), added to the kit with this plugin since tereditor's kit
-  had no shared zoom math. The preview claims bubbling pinch gestures over its pages and toolbar so they never change application zoom.
+  `zoomScaleForWheel`, `isZoomGesture`, `ZOOM_SCALE_STEP`). The preview claims bubbling pinch gestures over its pages and toolbar so they never change application zoom.
 - The live scale stretches the pixels rasterized last; the pages are rasterized again once the scale holds still
-  for 120 ms (`PDF_RASTER_SETTLE_MS`), so a continuous pinch never asks for a render per event. A rasterization
+  for 120 ms (`RasterSettle`, the fork's `PDF_RASTER_SETTLE_MS`), so a continuous pinch never asks for a render per event. A rasterization
   superseded by a newer read or zoom is dropped rather than shown.
 - `?t={byteRevision}.{reloads}`: the viewer observes the file's own revision (`ObserveFileRevision`), not the
   workspace's, so a LaTeX build writing a dozen files beside the PDF does not redraw an unchanged document, and
@@ -133,29 +128,10 @@ minimal one-page fixture generated with correct offsets for each text:
 
 ## Remaining port gates
 
-Selection across visible pages, clipboard copying, Unicode selection boundaries and rotated/cropped
-geometry have checks, as do drag autoscroll and native Unicode extraction from a PDF ToUnicode map.
-The toolbar and retry layout use compiled XAML. Control/Command-wheel, ordinary scrolling and
-toolbar zoom bounds have checks. Trackpad magnify and load-race checks, native appearance,
-full packaged-output and full-suite verification remain open.
-
-The browser supplies the same pinned PDFium release as a separate WASM instance through `PdfPlatform`.
-Its adapter returns the viewer's existing page text, character rectangles and premultiplied BGRA rasters,
-including crop and rotation transforms. The shared viewer keeps selection and zoom behavior.
-
-## Core migration verification
-
-The core renderer passes the existing PDF-focused checks through embedded and real WebSocket hosts,
-including 1×/2× page geometry, selection, zoom, retry, live rewrites and watch-readiness races.
-A plugin-era `viewer` tab restores into the core PDF renderer, which is absent from the plugin roster;
-the binary fallback remains selectable. Dependency-boundary, core file-icon and document-body checks
-pass. Clone-dependent Git document scenarios were skipped without an upstream fixture source.
-
-The desktop solution builds in Release with nullable/warnings-as-errors enabled; existing Avalonia
-URI-constructor warnings remain visible. Browser and Android managed `Compile` targets pass with their
-real project references and shared XAML; this is not WASM AOT, browser acceptance or physical-device
-verification. A macOS framework-dependent publish contains a loadable, initializable `libpdfium.dylib`
-and no former PDF plugin assemblies. PDFium notices remain in `licenses/PDFium.txt`, copied by the
-existing package scripts; complete canonical-package and Windows runtime verification are separate.
+Selection across pages, clipboard copying, Unicode selection boundaries, rotated and cropped geometry, drag
+autoscroll, ToUnicode extraction, Control/Command-wheel, ordinary scrolling and toolbar zoom bounds have checks.
+Not verified: trackpad magnify and load races on a real machine, native appearance, packaged output, Windows
+(which ships no PDFium) and the browser and Android adapters beyond compiling. PDFium notices are in
+`licenses/PDFium.txt`, which the package scripts copy.
 
 PDF paper is an invariant white design effect; selection uses the theme selection color at 40% alpha. Toolbar padding follows the shared spacing scale.

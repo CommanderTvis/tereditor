@@ -141,9 +141,12 @@ Users cannot add themes except through a source change. Runtime registration, ex
 discovery, external theme formats, OS contrast following and schedule UI are out of scope; if runtime themes
 ever arrive, the seam is a validated registration path in front of the same catalog.
 
+## Syntax palette
+
+The manifest's `syntax` palette (`ThemeManifest.Syntax`) colors code: the file editor, Markdown Source, source
+diffs and language result snippets map TextMate scope categories to it after each swap, and a role a manifest
+does not name falls back to the text color ([UI kit](../../Tereditor.Plugins.UI.Kit/SPEC.md#syntax-highlighting)).
+
 ## Not built
 
-- Consumption of the manifest's `syntax` palette; `Themes.Parse` validates and carries it
-  (`ThemeManifest.Syntax`), but code surfaces still pick their own colors. The target is one syntax scope map for both Markdown code blocks and the file editor: the
-  editor resolves it to concrete colors after each swap, and a color it cannot resolve is omitted so the
-  editor's own default stays usable rather than painting a wrong one.
+- Syntax colors in rendered Markdown code blocks, which draw plain code text.

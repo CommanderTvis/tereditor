@@ -19,18 +19,28 @@ can use it without a cycle. Theme catalog and color roles have their own documen
 
 ## Where the code lives
 
-The shared controls this spec describes moved into [the plugin UI kit](../../Tereditor.Plugins.UI.Kit/SPEC.md)
+Most shared controls this spec describes live in [the plugin UI kit](../../Tereditor.Plugins.UI.Kit/SPEC.md)
 (`Tereditor.Plugins.UI.Kit`), so a plugin's UI half renders with the same copy the app uses: `Ui`, `ThemeManifest`,
-`DialogWindow`, `FindBar`, `LineWidths`, `ViewerLimits`, the Markdown controls, `EditorFrame` and the Mermaid
-controls, with `Assets/Icons` and `Assets/Fonts`. Their rules below apply unchanged wherever they live. This folder
-keeps the theme catalog (`Themes.cs`), `DiffView`, `MarkdownDiff` and `MarkdownContexts`, which binds the kit's
-Markdown views to a workspace's host (image reads, the spec catalog behind `[[id]]` links) and the window's
-preferences (font size and reading measure). The app applies the catalog's default theme in `App.Initialize`,
-since the kit has no theme of its own.
+`DialogWindow`, `FindBar`, `LineWidths`, `ViewerLimits`, `Switch`, the Markdown controls (`MarkdownPreview`,
+`Frontmatter`, `MarkdownDiff`, `MarkdownLink`), `EditorFrame` and the Mermaid controls, with `Assets/Icons` and
+`Assets/Fonts`. Their rules below apply wherever they live. This folder (`Tereditor.UI/Rendering`) keeps:
+
+- the theme catalog and accents (`Themes.cs`, `Accents.cs`; [Themes.SPEC.md](Themes.SPEC.md)), which the app
+  applies in `App.Initialize`, since the kit has no theme of its own;
+- `ControlStates`, the one table that points Fluent's disabled, pressed and focused states at roles;
+- `DiffView` (with `DiffView.Guard`, `DiffView.Hunks` and `DiffTriage`, the content keys behind Keep);
+- `MarkdownContexts`, which binds the kit's Markdown views to a workspace's host (image reads, the spec catalog
+  behind `[[id]]` links) and the window's preferences (font size and reading measure);
+- `ToastStack` and `ToastCard`;
+- `TextZoomClaim`, the per-view diff text zoom (see Diffs);
+- `TextBoxCaret`, which draws every text box's caret itself, `LayoutRoles.CaretGap` clear of the text's end;
+- `AssetIcon`, a mark that draws a PNG as itself or tints an SVG, with a glyph fallback until it loads;
+- the authored design sources (`Design/colors.json`, `spacing.json`, `typography.json`), from which
+  `-- --design --write` generates the kit's `Generated/*.g.cs`, and the documents that describe them.
 
 ## Boundary
 
-- `Ui.cs` owns the semantic brushes, the interface and code fonts (Geist at weight 370, JetBrains Mono),
+- `Ui` owns the semantic brushes, the interface and code fonts (Geist at weight 370, JetBrains Mono),
   the interface font size, and the primitive factories: `Icon`, `Text`, `Row`, `Button`, `IconButton`,
   `Frame`, `Menu` and `Place`. These play the role of upstream's shared primitives; a panel composes them
   rather than restyling Fluent controls ad hoc.
@@ -61,14 +71,14 @@ since the kit has no theme of its own.
 - Menus are Avalonia `ContextMenu`s whose items come from `Ui.Menu`; the same menu serves the right-click
   gesture and the visible trigger button (the kebab, the change-row chevron, a toolbar pill). A menu opened
   from a trigger is placed against that trigger.
-- Dialogs share one compiled `Panels/DialogWindow` card (see `Panels/SPEC.md`); the solid primary button is
-  marked with the `primary` class and takes `PrimaryFill`/`OnPrimary`.
+- Dialogs share one compiled `DialogWindow` card in the kit (see [Settings and dialogs](../Panels/SPEC.md#dialog-card));
+  the solid primary button is marked with the `primary` class and takes `PrimaryFill`/`OnPrimary`.
 - Selected state is the `Ui.Selected` fill with `TextBrush` text, whether on a tab, a toggle segment
   (List | Tree, Preview | Source) or a rail row, so "selected" reads the same everywhere.
-- An on/off setting is a `Switch` (`Rendering/Switch.cs`, themed in `App.axaml`): a 32 by 18 track with a
-  thumb beside its label. It is a toggle button underneath, so the toggle pattern carries its state to
-  assistive technology and it never shows On or Off text. Checked fills the track with `PrimaryFill`;
-  disabled paints from the disabled roles.
+- An on/off setting is a `Switch` (the kit's `Switch.axaml`; [contract](../../Tereditor.Plugins.UI.Kit/SPEC.md#switch)):
+  a 36 by 20 track in a 40 by 24 target with a thumb beside its label. It is a `ToggleSwitch` underneath, so the
+  toggle pattern carries its state to assistive technology and it never shows On or Off text. Checked fills the
+  track with the accent; disabled paints from the disabled roles.
 - Disabled, pressed and focused states come from roles through one application-wide table and from
   `Ui.Button`/`Ui.IconButton` (see [COLOR.md](COLOR.md)); no control restyles its own.
 
@@ -76,8 +86,8 @@ since the kit has no theme of its own.
 
 - `.md` and `.markdown` files open rendered by default; the extension check is the Markdown gate shared by
   file tabs and diff tabs.
-- Source is a lazy editable file buffer. On macOS it uses the normal file editor / Scintilla with the same font,
-  theme colors, selection and scrollbars as code files; other platforms retain selectable source text.
+- Source is a lazy editable file buffer. It uses the normal file editor (Scintilla) with the same font,
+  theme colors, selection and scrollbars as code files.
   Creating the rendered preview does not allocate the source editor. Source shows the complete file,
   including YAML frontmatter, alert markers and Mermaid fences, and follows the file line-width preference.
 - The choice is per tab, survives tab switches, and is not persisted across reload. Switching Preview
@@ -85,7 +95,7 @@ since the kit has no theme of its own.
   editor in place and preserve its first visible line; returning to a previously hidden Source shows the
   latest disk content when the buffer is clean. Unsaved edits update the preview and use the normal Save,
   conflict and close guards; external changes never replace a dirty buffer. Closing disposes both views.
-- Acceptance checks cover Scintilla selection and typing on macOS, saving, editor identity across mode
+- Acceptance checks cover Scintilla selection and typing, saving, editor identity across mode
   switches and external reloads, and raw frontmatter, alert and Mermaid content. Long files use the
   viewer limits below rather than eagerly creating a rendered preview.
 - External edits reload the document without replacing its mode controls or switching the selected
@@ -166,7 +176,7 @@ cannot load, the source is shown with an unavailability message. Rendered Markdo
 Large rendered Markdown previews and diffs share the UI kit's block virtualization,
 including chunked large tables/lists/code blocks, estimated offscreen heights, expanded unchanged
 runs as top-level blocks, whole-document selection/search and offscreen anchor realization; see the
-[kit contract](../../Tereditor.Plugins.UI.Kit/SPEC.md#reaches-replaced-by-parameters).
+[kit contract](../../Tereditor.Plugins.UI.Kit/SPEC.md#large-markdown-documents).
 
 - `DiffView` shows a path chip, a hide-whitespace toggle, a copy button (copies the diff text; no clipboard
   is a silent no-op), a side-by-side toggle when showing source (on splits, off shows the diff inline),
@@ -195,12 +205,11 @@ runs as top-level blocks, whole-document selection/search and offscreen anchor r
   handled there. The shared editor text size, file editors, other diffs, other panes and the window's page zoom never follow it. The size
   lasts as long as the view and is not saved; the zoom gestures setting still turns it off. Diff editors leave these gestures to their view
   (`ScintillaEditor.ZoomsItself`).
-- On macOS source diffs are read-only Scintilla editors (`Editor/EditorFrame`), so only visible lines are laid
+- Source diffs are read-only Scintilla editors (the kit's `EditorFrame`), so only visible lines are laid
   out and large diffs stay responsive. Each line carries a whole-line style: added/removed lines get a tinted
   foreground over a composited wash band, hunk headers the accent, collapsed context a `⋯ N hidden lines` row.
   The gutter shows file line numbers (old and new columns inline, one per side when split). Split sides hold
-  the same line count (blank fillers pad unequal runs) and follow each other's pixel offset. Other platforms
-  show the raw diff text without view modes.
+  the same line count (blank fillers pad unequal runs) and follow each other's pixel offset.
 - Expensive source diffs wait behind a notice, as in the fork. Above 2000 changed (added plus removed) lines,
   or when the counting parse cannot finish within 250 ms, the Source view shows "too expensive to show
   automatically" with Show diff anyway and, where the modified side is the worktree, Open file. One-sided
@@ -286,9 +295,10 @@ commit rows in the scope menu append it to the short SHA and author.
 - A shared non-modal dialog panel with dialog/title semantics, Escape dismissal and focus return while
   surrounding controls remain interactive; `DialogWindow` supplies modal cards instead.
 - Painting every find match rather than selecting the current one.
-- A user-chosen code font and its ligatures across the editor, terminals, diagrams and code blocks.
-- Syntax highlighting for Markdown code blocks beyond the minimal keyword/string/comment tinting, and a
-  manifest-driven syntax palette. Highlighting must stay off the dispatcher and reject stale results.
+- One user-chosen code font and its ligatures across terminals, diagrams and Markdown code blocks; the editor
+  and diffs take their own font setting (Settings › Editor).
+- Syntax highlighting for Markdown code blocks, which render as plain code text. Highlighting must stay off the
+  dispatcher and reject stale results.
 - A single notice look. Toasts and inline notices share a neutral
   elevated fill whatever the severity; severity is only the one-pixel muted border and the icon color, with
   one line glyph per info, success, warning and error, and a fourth `warning` severity next to the existing

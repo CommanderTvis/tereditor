@@ -15,13 +15,13 @@ Every window has its own arrangement and location. Windows share the host's proj
 and shells, whether that host runs inside the app or on another machine.
 
 The Windows x64 and ARM64 desktop client supports embedded hosting and remote connections.
-Its native editor uses Ctrl-based editing shortcuts and its terminals always use
+Its editor uses Ctrl-based editing shortcuts and its terminals always use
 Skia. Metal and the macOS notification bridge are not loaded or built on Windows; Mermaid renders through
 `TereditorMermaid.dll`, which `scripts/build-merman.cs` builds from Merman's source.
 
-The Linux x64 desktop client (X11 or XWayland, glibc 2.35 or newer, shipped as an AppImage: [Linux](../../docs/linux.md)) has the same
-shape: Ctrl-based editor shortcuts, terminals always on Skia (the saved Metal preference is ignored), the extended client area only where `LinuxWindowChrome` trusts the desktop (see Window chrome) and the system title bar elsewhere, Merman's released `libTereditorMermaid.so` for Mermaid, and `LinuxNotifier`. Its native libraries
-are cross-compiled with Zig by `scripts/build-ghostty-linux.cs` beside Ghostty and Scintilla; Linux execution is covered by the `--linux` gate
+The Linux x64 and ARM64 desktop client (X11 or XWayland, glibc 2.35 or newer, shipped as an AppImage: [Linux](../../docs/linux.md)) has the same
+shape: Ctrl-based editor shortcuts, terminals always on Skia (the saved Metal preference is ignored), the extended client area only where `LinuxWindowChrome` trusts the desktop (see Window chrome) and the system title bar elsewhere, Merman's released `libTereditorMermaid.so` for Mermaid, and `LinuxNotifier`. Ghostty's VT library
+is cross-compiled with Zig by `scripts/build-ghostty-linux.cs` (the editor is managed and needs no native library); Linux execution is covered by the `--linux` gate
 and is otherwise unverified (see [STATUS.md](../../STATUS.md#not-tried-yet)).
 
 
@@ -30,13 +30,6 @@ and is otherwise unverified (see [STATUS.md](../../STATUS.md#not-tried-yet)).
 While content scrolls under a still pointer (wheel, trackpad or scrollbar drag) in any scrollable area, no tooltip opens and an open one closes. After about 200 ms without scrolling, the tooltip of the element under the pointer opens after its normal show delay. Hover and keyboard-focus tooltips are otherwise unchanged. Every tooltip bubble takes the app's one `ToolTip` style (`App.axaml`): inner padding `Ui.TooltipPadding` (8 on every side) and corner radius `Ui.ChipRadius`, the same radius the header's location pills and avatars use, with the popup surface, border and text colors. A tooltip opens below its target, left edges aligned, `Ui.TooltipGap` (6) away, so it never covers the target or what lies below it; Avalonia flips it above at the window edge. `App` sets this placement on every control that gets a tip (unless the control sets its own); `--unified-chrome` checks gap, alignment, radius and padding.
 
 ## Responsibilities and boundaries
-
-With `TEREDITOR_PERFORMANCE=1`, the first workspace open emits monotonic startup milestones
-as `TEREDITOR_PERF` JSON lines. Layout is distinct from initial file and Git data completion;
-`workspace-ready` covers those two refreshes, excludes background statistics and spec scans,
-and reports errors rather than treating a failed refresh as successful readiness. First content
-rendering records a composition batch completed on the render thread, not physical screen
-presentation. These observations do not await or serialize the normal progressive startup.
 
 The app owns startup, shutdown, window chrome, shortcuts, theme application and the connection
 between panels, saved layouts and host state. Panels supply content without knowing where the
@@ -53,12 +46,17 @@ the UI must never become a second authority for host-owned settings. No backgrou
 | Docking | Arrange tabs and tab groups, resize and hide tools | [Docking](Docking/SPEC.md) |
 | State | Restore windows while sharing host settings | [State](State/SPEC.md) |
 | Terminals | Attach a view to a shell and recover from connection failures | [Terminals](Terminal/SPEC.md) |
+| Panels | Projects, Files, Changes, Review and the other tool panes | [Panels](Panels.SPEC.md) |
 | Settings and dialogs | Configure the workbench and confirm actions | [Settings](Panels/SPEC.md) |
 | Documents | Read Markdown, inspect diffs and switch renderers | [Rendering](Rendering/SPEC.md) |
+| Themes | Pick a theme and an accent; follow the system appearance | [Themes](Rendering/Themes.SPEC.md) |
 | PDF files | Read, select, zoom and reload PDF pages | [Core PDF preview](Resources/Pdf/SPEC.md) |
 | Plugins | Add panels, commands and document views | [UI plugins](Plugins/SPEC.md) |
 
-Resource renderers and away notifications are described below. Shared controls, including dialogs,
+Resource renderers and away notifications are described below. The terminal control library
+(`src/Ghostty.Avalonia`) and the editor control (`src/Tereditor.Scintilla`) are standalone projects without a
+spec: their READMEs describe them, and their use here is in [Terminals](Terminal/SPEC.md) and the
+[UI kit](../Tereditor.Plugins.UI.Kit/SPEC.md) (`EditorFrame`). Shared controls, including dialogs,
 Markdown, editor frames and diagrams, belong to the [UI kit](../Tereditor.Plugins.UI.Kit/SPEC.md).
 The docking model has no dependency on panels, host services or persistence; the window supplies
 its content. Persistence knows only the layout data it saves. Application composition and checks
@@ -85,6 +83,9 @@ locations. Relay mode (`--terminal-relay`) bypasses the UI entirely.
 A restored document tab shows "Loading document…" until its read lands. The read starts one hop after the tab renders, so an answer that is
 already there never lands inside that render and is never overwritten by its loading text. A read that a workspace switch made stale
 renders the tab again once the switch has mounted, and a new host connection renders loading tabs again, so a restore is never missed.
+Restored tabs stay visible in Projects while host routing is pending, under an entry derived from the
+in-memory active view when the host has not yet listed that workspace. Resolving its project and
+workspace moves the same tab controls under their canonical row and does not block on file listing.
 
 Desktop profile migration and host/plugin composition start on a worker immediately after Avalonia
 installs its asset loader, overlapping native windowing, Skia and application resource initialization. Only the completed composition is handed
@@ -133,18 +134,7 @@ open documents' revalidation start only after the first frame. `TEREDITOR_PERFOR
 
 `--workspace-switch` measures this against a project of about 3,000 tracked files over five commits, with
 specs and three extra workspaces that each have two documents and a terminal tab open. It fails if the
-switch issues more than one host call before mounting, counting calls rather than wall time. Measured
-headless on a loaded development machine on 2026-10-22, 12 switches per row, times in ms from the click:
-
-| | Loading shown | Mounted (median / p95) | First frame (median / p95) |
-| --- | --- | --- | --- |
-| Before, cold | 12 of 12 | 25–38 / 69–115 | 110–147 / 277–301 |
-| After, cold | 0 of 12 | 12–21 / 19–154 | 71–146 / 85–390 |
-| Before, warm (switch back) | 12 of 12 | 23–27 / 40–46 | 81–84 / 112–141 |
-| After, warm (switch back) | 0 of 12 | 18–19 / 30–50 | 83–94 / 114–296 |
-
-Ranges span two runs. The first-frame time includes a full software render of the headless window, about
-30 ms when idle, so on this machine it is noise beyond the removed loading frame.
+switch issues more than one host call before mounting, counting calls rather than wall time.
 
 A document read again after a change (a watcher refresh of an open file, a Git refresh of a diff tab, the
 description of a byte or Git LFS diff) is one `LatestRequest` per document: a newer read cancels the older,
@@ -156,6 +146,22 @@ to cancel: `ReadFileAsync` only reads bytes, and `GetDiffAsync` and `GetDiffSide
 as canceled and leave no Git child (`--threading-races diff-reads-are-safe-to-cancel`). `--threading-races
 stale-watcher-reload` and `stale-diff-refresh` hold an older read's answer until a newer one has applied and
 then wait for the held request to end (`LatestRequest.Ended`, checks only), not for quiet time.
+
+### Startup measurement
+
+With `TEREDITOR_PERFORMANCE=1`, the first workspace open emits monotonic startup milestones
+as `TEREDITOR_PERF` JSON lines. Layout is distinct from initial file and Git data completion;
+`workspace-ready` covers those two refreshes, excludes background statistics and spec scans,
+and reports errors rather than treating a failed refresh as successful readiness. First content
+rendering records a composition batch completed on the render thread, not physical screen
+presentation. These observations do not await or serialize the normal progressive startup.
+
+The same switch also buffers timestamps before JSON output begins: managed entry, the original
+Avalonia subsystem initialization callbacks, app resources, host/profile/plugin composition and
+window creation/opening. Wrapping the callbacks preserves their order and arguments; ordinary runs
+do not install wrappers. The workspace markers flush early timestamps after capturing
+their own timestamp. These are elapsed phase boundaries, not a claim that all Skia/GPU work happens
+during platform initialization. The [performance module](../../performance/SPEC.md) owns their reporting and measurement contract.
 
 ## Workspace sessions
 
@@ -190,7 +196,9 @@ Closing the last window, or quitting, while any agent terminal is in the middle 
 ("Quit with an agent working?"); Cancel keeps every window open and Quit proceeds through the normal
 shutdown. "In a turn" comes from the in-memory `TabDecoration.IsWorking` an agent plugin returns for its
 terminals (Claude Code and Codex: status Running; omp reports none), read on the UI thread without polling.
-A quit closing several windows asks once.
+It also asks while agents have reported background processes (`owned_process_report`): the dialog is then
+"Quit with background processes running?" and says how many processes quitting stops; each report also shows
+an info toast when it arrives (`OwnedProcessNotices.cs`). A quit closing several windows asks once.
 
 ## Window chrome
 
@@ -209,12 +217,11 @@ accessible names, Close red on hover) after Settings. Dragging and double-click 
 keeps buttons and text boxes clickable. No window menu is offered on right-click, which still opens the View menu. The View menu opens only from the header's own space: a right-click on a button in it (the pickers, Remote and pull request items, plugin header items, Settings) opens no menu. The setting is the
 host's, so every client of a host shares it; non-Linux clients ignore it.
 
-The 40px header (`LayoutRoles.TopbarRow`) is the window's title bar. `WorkbenchWindow.axaml` extends the client area into the
+Where the window keeps a top bar (Windows and Linux; see Unified chrome), the 40px header (`LayoutRoles.TopbarRow`) is the window's title bar. `WorkbenchWindow.axaml` extends the client area into the
 decorations so the native controls stay while the header provides the color; on macOS the header leaves
 80px for the traffic lights. In an Android desktop window the header draws into the system caption bar the same
 way (`CaptionBar`; see [Android](../Tereditor.Android/SPEC.md#windowing)): its row is never shorter than the caption,
 it keeps clear of the caption's controls at each side (at least its ordinary 12px), and those reserves do not zoom. When the system gives no control positions, the header still draws into the caption and keeps clear of a wide default room at each side (`CaptionBar.AssumedLeft`, `AssumedRight`); only controls across the center line, or no caption, keep it below. On macOS the header row grows to 40/zoom below 100% so it never renders shorter than the fixed-size traffic lights. That height is fixed, so below 100% the header's content is counter-scaled to stay at 100% while it all fits the window's width (`WorkbenchWindow.HeaderScale`), and otherwise takes the largest scale between the zoom and 100% at which it fits, so no field disappears that the zoom would have shown; zooming in scales it as usual. The strip reports its natural width from its own measure, so the header is never measured twice. Other platforms zoom the header with the rest. The Error status can be clicked for the actual operation failure and Retry (the pending restore or
-On macOS 26 exactly (`MacWindowChrome.WantsToolbar`, pure on the OS version and window state) `MacWindowChrome` gives the window an empty compact unified toolbar when it opens; 27 and later and earlier systems are untouched and trust the system. Full screen has no corners, and AppKit draws a toolbar there as an opaque, empty strip over the top of the content (Avalonia makes the title bar opaque in full screen and asks for no auto-hiding toolbar), so the window drops the toolbar on every change into full screen and attaches a fresh one on every change out of it; a window restored straight into full screen opens without it. Avalonia reports the state after AppKit's transition ends, so on leaving full screen the toolbar, and with it the larger corner and the lights' offset, returns at the end of the exit animation. Tahoe rounds a window by two inputs, measured on this 2x display as the alpha edge of a window capture (px offset from the left edge at the top row, then 3, 6, 9, 12, 15 px down): an executable linked against an SDK older than 26 (the .NET apphost is stamped 15.x) keeps the old small corner whatever the style (17, 9, 5, 3, 2, 1), with or without the toolbar; linked against SDK 26, a bare titled window gets 35, 18, 13, 10, 7, 5 (TextEdit measures the same), the compact toolbar window 46, 25, 19, 15, 11, 9 (about 23 pt, close to Xcode's), a unified (non-compact) toolbar 63, 36, 28, 23, 19, 15 (Finder). `scripts/mise run package:macos` therefore restamps the packaged executable as SDK 26 with `vtool` before signing; a `scripts/mise run dev` run keeps the stock apphost and the old corner. The toolbar also moves the traffic lights 3 pt right and 4 pt down, from a center 15.75 pt below the top to 19.75 pt, which is the center of the 40 pt header; the header and window background are unchanged (no toolbar background or separator is drawn). The native window owns all corner clipping; the app draws no radius of its own.
 mounted workspace refresh). A remote host that drops is retried automatically, and that is not an Error: the
 status reads Reconnecting (Connecting before the host first answered) with the cause on hover, and so does any transport
 failure while the host is away. A one-off action that fails that way (a save, an open, a git or file action) is not retried,
@@ -235,6 +242,8 @@ Pressing plain header content drags the window; buttons and text inputs in the h
 start a drag. In macOS full screen the traffic lights hide, so the header drops their inset and keeps only
 its ordinary 12px margin. The unified rail header's first row keeps its height in full screen: it still holds the
 add-project button.
+
+On macOS 26 exactly (`MacWindowChrome.WantsToolbar`, pure on the OS version and window state) `MacWindowChrome` gives the window an empty compact unified toolbar when it opens; 27 and later and earlier systems are untouched and trust the system. Full screen has no corners, and AppKit draws a toolbar there as an opaque, empty strip over the top of the content (Avalonia makes the title bar opaque in full screen and asks for no auto-hiding toolbar), so the window drops the toolbar on every change into full screen and attaches a fresh one on every change out of it; a window restored straight into full screen opens without it. Avalonia reports the state after AppKit's transition ends, so on leaving full screen the toolbar, and with it the larger corner and the lights' offset, returns at the end of the exit animation. Tahoe rounds a window by two inputs: an executable linked against an SDK older than 26 (the .NET apphost is stamped 15.x) keeps the old small corner whatever the style; linked against SDK 26, a bare titled window gets the TextEdit corner and the compact toolbar a larger one (about 23 pt, close to Xcode's). `scripts/mise run package:macos` therefore restamps the packaged executable as SDK 26 with `vtool` before signing; a `scripts/mise run dev` run keeps the stock apphost and the old corner. The toolbar also moves the traffic lights 3 pt right and 4 pt down, from a center 15.75 pt below the top to 19.75 pt, which is the center of the 40 pt header; the header and window background are unchanged (no toolbar background or separator is drawn). The native window owns all corner clipping; the app draws no radius of its own.
 
 The header handles double-clicks according to the operating system preference.
 On macOS it reads `AppleActionOnDoubleClick` afresh on every double-click (`defaults read -g`, off the UI
@@ -274,14 +283,14 @@ A workbench window gets:
   Close Tab ⌘W (the normal tab-close action) and Close Window ⇧⌘W (the window's close button); Save ⌘S (the
   editor's Command-S save of the focused center group's selected file), enabled only while that editor has unsaved
   changes and refreshed from its modified state, tab selection and focus. There is no Save All: the editor has none.
-- Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All; Find ⌘F; then the editor context menu's language actions
+- Edit: Undo, Redo, Cut, Copy, Paste, Delete, Select All; Undo Close Tab ⇧⌘T (the reopen chord; ⌘Z stays Undo's); Find ⌘F,
+  Go to File… ⌘P; then the editor context menu's language actions
   in its order (Go to Declaration F12, Go to Type Declaration, Go to Implementation, Find Usages ⌥F7, Document
   Symbols, Workspace Problems, Language Server Status, Start / Retry Language Server, Stop Language Server).
   They are enabled only while the focused control is a code editor whose last language answer named a running
   (ready or initializing) server, the condition the context menu applies; the menu follows focus and the editor's
-  in-memory answers and never asks the host. Planned editor refactoring entries (Show Context Actions, Refactor This,
-  Rename, Optimize Imports and the Refactor submenu, with their chords) are specified in
-  [Refactoring.SPEC.md](../Tereditor.Host.Core/Language/Refactoring.SPEC.md).
+  in-memory answers and never asks the host.
+  Last, where the terminal supports it, the Secure Keyboard Entry check item ([Terminals](Terminal/SPEC.md)).
 - View: Zoom In ⌘+, Zoom Out ⌘−, Actual Size ⌘0 (the zoom chords' commands).
 - Window: Minimize, Zoom, Host Settings… (Settings › Host), Connect to a Tailscale Host… (the same client launch as
   Settings › Host's button; a failure shows as a toast), Bring All to Front.
@@ -362,22 +371,13 @@ host state: it shows what the window already knows and calls the same methods as
   transient notice confirms), and Compare to, which is the Changes panel's own picker
   writing the same per-workspace selection and the same host review target, so the two can never disagree.
 - The branch's sync state (ThinkRail #771, `BranchShip.cs`) is the Remote block beside the Branch block, inside the Branch segment, with its own Remote caption; in the rail the two are equal columns that never change, the Remote block holding its column even without a status, and its controls are built once so a git or status refresh edits only the text, brush or visibility that changed and writes nothing for an unchanged value. A workspace switch inside a repository keeps both blocks in place while the facts load (the last branch and status seen in the run show at once, otherwise an empty block), so the status area never changes size, and in the rail the Branch segment's room stays reserved where there is no branch (Project Home, a folder that is not a repository), so switching between projects moves nothing, and in the top bar the Project and Branch segments have fixed widths (names truncated with an ellipsis, the full name in a tooltip) that do not depend on the active project, still yielding in the same order when the window narrows; the busy line, an overlay on the content's top edge, shows only after `StatusBusyDelay` (400 ms) and never for a status already known. It shows whenever the host reports a
-  branch status. PULL REQUEST (ThinkRail #776) is not core: it is the location item of the repo hosting provider that
-  owns the remote (Plugin API W28; today [GitHub](../Tereditor.Plugins.GitHub/SPEC.md)), absent without one, and the two
-  together turn the status into the branch's next step through one rule (`ShipActions`: the sync step first, the
-  provider's after it). The sync state reads No remote, Not published, In sync, or ↑N / ↓N, with Publish, Push N or Sync (the
-  shell-inert `git pull --rebase origin <branch>` to copy; never a force push). Pushing a branch that is its own
-  base asks first and names it. The branch's pull request is not in the status area, whose size depends on nothing the repo
-  hosting plugin answers; the Review panel's pull request section shows `PR #N`, `Draft #N`, `Merged #N` or `Closed #N`
-  (opening the pull request in the system browser) with its title, a checks glyph and the review verdict, and nothing while the lookup
-  has not answered or finds none; its next step is Open PR and Draft (the Review panel's compose
-  dialog), Ready for review, Merge PR (a dialog offering only the repository's methods and branch deletion,
-  remembered per project in the profile), Reopen, or Delete remote branch. While the branch and origin differ the
-  step stays with the sync state. Merge follows the provider's mergeability, never approvals. The status is read when the branch
-  changes, at most every 15 seconds on Git refreshes, after every action, and every 20 seconds while checks run.
-  Not ported: Fix with agent and Ask agent to integrate (embedded chat is not built yet), description sources,
-  PR templates and Generate with agent, Merge locally, split-button menus (each step is one
-  button) and the branch card's Checks and Review rows.
+  branch status. The sync state reads No remote, Not published, In sync, or ↑N / ↓N, with one next step
+  (`RemoteAction`): Publish, Push N or Sync (a dialog offering the shell-inert `git pull --rebase origin <branch>`
+  to copy; never a force push). Pushing a branch that is its own base asks first and names it. The status is read
+  when the branch changes, at most every 15 seconds on Git refreshes, and after every action. The branch's pull
+  request is not in the status area, whose size depends on nothing a repo hosting plugin answers: it is the Review
+  panel's pull request section, which the repo hosting provider that owns the remote contributes (Plugin API W28;
+  [Review](Panels.SPEC.md), [GitHub](../Tereditor.Plugins.GitHub/SPEC.md)).
 - Pills and the rename input never start a window drag; captions and the space between remain part of the
   title bar.
 - Every field is a muted caption over a value whose first element is a `LayoutRoles.LocationIconSlot` icon column
@@ -392,6 +392,30 @@ host state: it shows what the window already knows and calls the same methods as
 - `LocationStrip` lays the segments out. As width shrinks the provider items yield first, then the branch; a
   segment that would fall under 72px is dropped whole, and the project keeps what is left.
 
+The branch is a control, not a caption: it carries the branch glyph and a chevron and opens the project's
+local branches (`BranchList.cs`), each with the worktree path occupying it, re-read on every open. A branch
+can be deleted from there after a confirmation, since a branch may be the only copy of what it points at,
+except the one currently checked out and a workspace's branch; both say why on the disabled control, and
+the host refuses them again, as it does the project's default branch. One shared flow serves this list and
+plugins (`DeleteBranchAsync`): it refuses with a short message, confirms with the tip's short hash, counts the
+commits that stop being reachable for an unmerged branch and labels that button "Delete unmerged branch", and after
+a delete shows a toast naming the old tip whose Undo recreates the branch there. Disabled delete icons stay dimmed on transparent backgrounds, matching idle
+enabled icons. The list's Fetch brings every remote up to date without moving a local branch. The card keeps its Branch, Compare to and BRANCHES header rows at their natural height and gives the branch list the rest of its height up to 70% of the window (never under 320), so its rows stay compact (28 px, or 40 px with the worktree path as a middle-trimmed hint line) and at least six show at 800 px.
+
+## Projects rail rows
+
+The Projects list itself is described in [Panels](Panels.SPEC.md); these rules cover how its rows live.
+
+On Android the Projects rail suppresses hover colors, tooltips and workspace menu
+reveal/prewarming. Workspace actions remain available through long press.
+
+Projects keeps its panel, scroller, project headers, workspace rows and tab hosts mounted. Rows are keyed
+by project and workspace path: discovery and creation insert rows, removal drops only the removed row and
+its tab host, and labels, branches, selection and folding update existing controls. Surviving controls keep
+focus, open menus and scroll position. Switching projects moves the shared trailing actions only when needed.
+Workspace catalogs refresh on window activation, failed workspace opens and host catalog broadcasts,
+including projects that are not currently open, so removed checkouts leave the Projects list.
+
 ## Resource renderers
 
 The resource registry chooses how to display a file or a diff. A renderer declares what it
@@ -403,7 +427,8 @@ or diff) by descending rank, always ending in the required fallback: `tereditor/
 nothing. That ordered list is both the dispatch order and the document's view toggle; a single candidate
 shows no toggle.
 
-The registry holds no content and no tab state. `ResourceContent` keeps text, bytes that can be fetched
+The registry and the views it offers live in `Resources/` (`ResourceRegistry`, `ResourcePane`, `BundledRenderers`
+and one file per format). The registry holds no content and no tab state. `ResourceContent` keeps text, bytes that can be fetched
 (a loader that checks the SHA-256 it was promised) and an absent diff side as three distinct cases, so
 absence is never an empty byte payload. `ResourcePane` is the file body: it builds a renderer's view on
 first use, keeps it while the pane lives, and reloads the views that can take new content in place. When a reload
@@ -420,27 +445,6 @@ its editing and navigation wiring (`ResourceDocuments.cs`, `RenderedDiffs.cs`). 
 listed in [Panels.SPEC.md](Panels.SPEC.md). A text diff is described by its path; a diff Git reports as
 binary, or one that may hold an LFS pointer, waits for the host's side metadata before choosing.
 
-The branch is a control, not a caption: it carries the branch glyph and a chevron and opens the project's
-local branches (`BranchList.cs`), each with the worktree path occupying it, re-read on every open. A branch
-can be deleted from there after a confirmation, since a branch may be the only copy of what it points at,
-except the one currently checked out and a workspace's branch; both say why on the disabled control, and
-the host refuses them again, as it does the project's default branch. One shared flow serves this list and
-plugins (`DeleteBranchAsync`): it refuses with a short message, confirms with the tip's short hash, counts the
-commits that stop being reachable for an unmerged branch and labels that button "Delete unmerged branch", and after
-a delete shows a toast naming the old tip whose Undo recreates the branch there. Disabled delete icons stay dimmed on transparent backgrounds, matching idle
-enabled icons. The list's Fetch brings every remote up to date without moving a local branch. The card keeps its Branch, Compare to and BRANCHES header rows at their natural height and gives the branch list the rest of its height up to 70% of the window (never under 320), so its rows stay compact (28 px, or 40 px with the worktree path as a middle-trimmed hint line) and at least six show at 800 px.
-
-Workspace descriptions wrap to at most three lines, with an ellipsis for overflow.
-
-On Android the Projects rail suppresses hover colors, tooltips and workspace menu
-reveal/prewarming. Workspace actions remain available through long press.
-
-Projects keeps its panel, scroller, project headers, workspace rows and tab hosts mounted. Rows are keyed
-by project and workspace path: discovery and creation insert rows, removal drops only the removed row and
-its tab host, and labels, branches, selection and folding update existing controls. Surviving controls keep
-focus, open menus and scroll position. Switching projects moves the shared trailing actions only when needed.
-Workspace catalogs refresh on window activation, failed workspace opens and host catalog broadcasts,
-including projects that are not currently open, so removed checkouts leave the Projects list.
 
 ## Global shortcuts
 
@@ -448,7 +452,7 @@ including projects that are not currently open, so removed checkouts leave the P
 
 ### Keymap
 
-A keymap maps action ids to at most two chords. The built-in ids (`KeymapActions`) are the window commands (Settings, OpenProject, NewWorkspace, NewWindow, SearchWorkspace, GoToFile, Back, Forward, Refresh, ToggleLeft, ToggleRight, ZoomIn, ZoomOut, ZoomReset, UndoClose, RedoClose) and the editor's language actions (GoToDeclaration, GoToTypeDeclaration, GoToImplementation, FindUsages, ShowQuickFixes, DocumentSymbols, WorkspaceProblems); plugins add more (below). The model is pure and lives in `Tereditor.Host.Abstractions` (`Keymaps.cs`) so the host can validate it and no UI type leaks into the host.
+A keymap maps action ids to at most two chords. The built-in ids (`KeymapActions`) are the window commands (Settings, OpenProject, NewWorkspace, NewWindow, SearchWorkspace, GoToFile, Back, Forward, Refresh, ToggleLeft, ToggleRight, ZoomIn, ZoomOut, ZoomReset, UndoClose, RedoClose) and the editor's language actions (GoToDeclaration, GoToTypeDeclaration, GoToImplementation, FindUsages, DocumentSymbols, WorkspaceProblems); plugins add more (below). The model is pure and lives in `Tereditor.Host.Abstractions` (`Keymaps.cs`) so the host can validate it and no UI type leaks into the host.
 
 - A chord is spelled `Mod+Shift+N`: modifiers in the order Mod, Ctrl, Alt, Shift, Meta, then a key token (letters, digits, F1-F24, Left, Comma, Plus, OpenBracket and the like). `Mod` is the command key: Command on macOS, Control elsewhere, so one preset means the same on every platform; the platform's own spelling (Meta on macOS, Ctrl elsewhere) folds into it, while Ctrl on macOS and Windows/Linux Meta stay themselves. People see chords as symbols on macOS (⇧⌘N) and words elsewhere (Ctrl+Shift+N).
 - Exactly one built-in preset exists, `IntelliJ`: read-only, undeletable, and its name is taken. It holds the IntelliJ IDEA keymap for the commands tereditor has in two variants, the macOS keymap on macOS and Default for Windows/Linux on every other platform (Android with a keyboard included). A browser tab takes the platform from its page (see the browser SPEC), so a tab on macOS gets the macOS variant and Command. Where IntelliJ has no chord for a command the previous tereditor chord stays; where IntelliJ's chord would reach a terminal (Alt+1 for the Project panel, so Ctrl+1) or the desktop (Ctrl+Alt+Arrow) the previous chord stays.
@@ -458,19 +462,19 @@ A keymap maps action ids to at most two chords. The built-in ids (`KeymapActions
 - Browser-reserved chords. A page never sees Command+N, T, W, Q or the Shift forms (Ctrl+N, T, W off macOS), because the browser takes them first. The preset keeps such a binding; in a browser the Keymap row adds the note "Browser reserves this key" (`Keymaps.BrowserReserved`), and other clients show no note.
 - Matching is exact on modifiers. The active keymap reaches `WindowShortcuts` when the host snapshot arrives; open windows pick it up at once, menu key equivalents are re-set in place, no control tree is rebuilt and focus does not move. Editor, terminal, quit and close chords are not part of the keymap (editor cursor keys are the native editor's fixed table; Mod+W/Q and the terminal-reserved chords are the platform's).
 - Groups. Built-in actions sit in top-level groups by area: General, Navigation, View, Tabs and windows, Language. A plugin's actions form one group each, named by the plugin, listed under a Plugins section after the built-in groups.
-- Language actions are the editor's language-server operations. They run in the focused editor (the request goes to the host, so Start / Retry works without a running server); the context menu lists them while a server runs; the Edit menu, the macOS menu bar, the editor context menu and tooltips show their active first chord and follow keymap changes in place. IntelliJ defaults (macOS / Windows and Linux): Go to Declaration Cmd+B and F12 / Ctrl+B and F12, Go to Type Declaration Cmd+Shift+B / Ctrl+Shift+B, Go to Implementation Cmd+Alt+B / Ctrl+Alt+B, Find Usages Alt+F7 and Shift+F12, Show Quick Fixes Alt+Enter, Document Symbols Cmd+F12 / Ctrl+F12. Workspace Problems (IntelliJ Alt+6 would reach terminals) has no default. Language Server Status, Start / Retry and Stop are menu items only: they have no keymap action and cannot be bound. Toggle left panel is Cmd+1 / Ctrl+1 (IntelliJ's Alt+1 would reach terminals), so Ctrl+B is free for Go to Declaration; a saved preset that already binds a chord keeps it, and a default never takes a chord the preset binds. IntelliJ has editor Rename, Reformat and Comment chords, but tereditor has no such editor commands, so there are no actions for them.
+- Language actions are the editor's language-server operations. They run in the focused editor (the request goes to the host, so Start / Retry works without a running server); the context menu lists them while a server runs; the Edit menu, the macOS menu bar, the editor context menu and tooltips show their active first chord and follow keymap changes in place. IntelliJ defaults (macOS / Windows and Linux): Go to Declaration Cmd+B and F12 / Ctrl+B and F12, Go to Type Declaration Cmd+Shift+B / Ctrl+Shift+B, Go to Implementation Cmd+Alt+B / Ctrl+Alt+B, Find Usages Alt+F7 and Shift+F12, Document Symbols Cmd+F12 / Ctrl+F12. Workspace Problems (IntelliJ Alt+6 would reach terminals) has no default. Language Server Status, Start / Retry and Stop are menu items only: they have no keymap action and cannot be bound. Toggle left panel is Cmd+1 / Ctrl+1 (IntelliJ's Alt+1 would reach terminals), so Ctrl+B is free for Go to Declaration; a saved preset that already binds a chord keeps it, and a default never takes a chord the preset binds. IntelliJ has editor Rename, Reformat and Comment chords, but tereditor has no such editor commands, so there are no actions for them.
 - Not in the keymap, by decision: text-editing keys (the native editor's table), terminal passthrough, platform chords (Mod+W/Q, copy and paste), chat composer keys (Enter, Shift+Tab mode cycling, Esc, history), find-in-document (Mod+F), save (Mod+S), tab and dock drag keys, tree and list navigation, and context-menu keys. These are widget-local conventions rather than commands, and rebinding them risks the terminal and text-field keys the keymap refuses.
 - Plugin actions. A plugin contributes keymap actions through the Plugin API (W29, `IPluginUIContext.KeymapAction` with a `KeymapActionRegistration`): a local id, which the keymap namespaces as `pluginId:localId`, a title, a group name, default chords for macOS and for other platforms (or none) and the command to run. While the plugin is enabled the actions are registered, listed on the page, bindable and conflict-checked against every other action; they take their defaults from the IntelliJ preset, and a custom preset that does not list one inherits the default. Disabling the plugin removes the actions from the live keymap and the page; the stored bindings stay in the preset (ids this build cannot resolve are carried untouched), the page lists them as plugin not available when a preset holds any, and enabling the plugin again restores them. Stored chords of an absent plugin never conflict with live actions. A plugin action's chord is dispatched by the window after the built-in commands, so a built-in command always wins.
 
-The window handles app-wide chords before panels: Mod+O opens a project, Mod+N (and Mod+Alt+N) opens
-Start work, Mod+Shift+N opens a window, Mod+1 toggles left (at Project Home, its Projects pane), Mod+J toggles right, Mod+Shift+F searches the workspace, Mod+P goes to a file, and F5 refreshes.
+The window handles app-wide chords before panels: Mod+O opens a project, Mod+N opens
+Start work, Mod+Shift+N opens a window, Mod+1 toggles left (at Project Home, its Projects pane), Mod+J toggles right, Mod+Shift+F searches the workspace, Mod+P goes to a file,
+F5 or Mod+Alt+Y refreshes, and Mod+Shift+T or Mod+Z reopens the last closed tab (Mod+Shift+Z closes it again) unless a text box or editor, or off macOS a terminal, has focus and keeps the chord (`UndoClose.cs`).
 The search is a dialog (`Panels/SearchDialog.cs`) rather than a panel, because it is a question asked and
 dismissed: one query over the active worktree, results grouped by file with one row per matching line, and
 a hit keeps its file open scrolled to that line. Go to file (Mod+P, also Edit › Go to File…) is not a dialog: it reveals Files and focuses its
 filter box (see Panels.SPEC.md, Files). Mod+P is VS Code's chord and free here: IntelliJ's Go to File is Cmd+Shift+O on macOS
-and Ctrl+Shift+N elsewhere, which is New window. With no active workspace both chords do nothing. On macOS alone, Cmd+, (no other
-modifier) opens Settings, the Preferences chord every Mac app has; Windows and Linux have no such convention,
-so Ctrl+, stays free for whatever else wants it (see Not built). A modal dialog already open receives the chord instead.
+and Ctrl+Shift+N elsewhere, which is New window. With no active workspace both chords do nothing. Settings opens with Cmd+, on macOS, the Preferences chord every Mac app has,
+and with IntelliJ's Ctrl+Alt+S elsewhere; Ctrl+, stays free. A modal dialog already open receives the chord instead.
 Arrangement commands beyond these belong to the docking menus and keyboard handling in `Docking`.
 
 Mod+= (or Mod++), Mod+- and Mod+0 zoom the whole interface like a browser's page zoom: they step one
@@ -532,8 +536,8 @@ adding a theme is adding a manifest. The theme preference is host state: the fix
 mode and the optional light/dark pair. Each client resolves system mode against its own operating-system
 appearance; an appearance change is a local effect and never a host write, so two clients may render
 different themes at once. Surfaces that bake colors (Mermaid, Scintilla, Ghostty) listen to
-`Ui.ThemeChanged` and update without reopening documents. Fonts ship inside the app under
-`Assets/Fonts`; nothing is fetched at runtime.
+`Ui.ThemeChanged` and update without reopening documents. Fonts ship inside the app under the UI kit's
+`Assets/Fonts`; nothing is fetched at runtime. Details: [Themes](Rendering/Themes.SPEC.md).
 
 Icons are sized by context: compact chrome (tabs, panel headers, menus, rails) uses 14px glyphs and the
 header's prominent actions use larger ones. Icon-only controls carry a tooltip and an automation name.
@@ -581,7 +585,7 @@ adding only what a client alone knows: focus, a collection window, the system ch
   fork opens its session switcher there, which tereditor does not have.
 - Delivery is behind `IDesktopNotifier`, which the composition root supplies (`Workbench.Notifier`) the way
   it supplies the terminal factory; a workbench without one, as in every headless check that does not
-  pass a recording one, raises nothing. `MacNotifier` and `LinuxNotifier` are the channels. Inside the app bundle it posts
+  pass a recording one, raises nothing. `MacNotifier` and `LinuxNotifier` are the channels. Inside the app bundle `MacNotifier` posts
   through User Notifications (`Native/Notifications.m`, built by `scripts/build-notifications.cs` (run by the UI project's `BuildNotifications` target) into
   `libTereditorNotifications.dylib`): the system attributes it to tereditor, asks for permission on the
   first notification or when the Settings toggle is turned on, and reports the click. The system refuses
@@ -658,6 +662,8 @@ menu. Abrupt death relies on operating-system process cleanup; remote shells bel
 - Open diffs follow coalesced filesystem and Git changes independently of the Changes panel's
   snapshot and branch listing. New refreshes cancel superseded reads; updates retain the diff pane,
   scope, display mode and rendered scroll position without changing the docking layout.
+- Change-row basenames reserve the file icon width before truncating, keeping the label inside its
+  path column at narrow pane widths ([Panels](Panels.SPEC.md)).
 
 ## Project Home
 
@@ -675,17 +681,13 @@ workspace frame's left side.
 - Keymap import and export, per-workspace keymaps and shortcuts of several key presses in a row.
 - Showing Project Home's Projects pane restores focus to the pane header, not yet to the last tree
   control, active row or first tree control inside it.
-- Away notifications off macOS, reading the system's permission state (a denied permission drops
+- Away notifications on Windows, reading the system's permission state (a denied permission drops
   notifications silently; Settings only points at the system's settings), and a chooser when several
   terminals ask at once.
-- The branch card's Remote and review rows (REMOTE and PULL REQUEST are built, the latter by the repo hosting plugin; see Location bar). The card has no
-  separate Based on row.
+- The branch card's Remote, Checks and Review rows (the Remote block and the Review panel's pull request section stand in;
+  see Location bar), a separate Based on row, and the fork's Fix with agent and Ask agent to integrate steps.
 - A registered URL scheme for location links (they are opened only by `--link` at launch), and a remote
   host cannot confirm that a workspace folder still exists before a history step opens it.
-- Ctrl+, opening Settings on Windows and Linux, from a terminal too and not with Shift held (a layout whose comma
-  key types another character does not match); an already-open Settings keeps its section and drafts, another
-  modal keeps the keyboard, and the Settings control's tooltip advertises the chord only where it is bound.
-  macOS keeps its Cmd+, chord and the browser binds none.
 - Native role items in the Edit menu. Avalonia's menu model has no AppKit role selectors, so the items
   are app commands: editing in native panels (the folder picker's path field) is not served by them.
 - Renderer capabilities beyond dispatch: review anchor geometry, phone support and the per-renderer copy,
@@ -702,7 +704,7 @@ repository copy. The version is the assembly informational version: the packagin
 (`YYYYMMDD-<short commit>`, as the nightly names its builds), giving `0.2.0+<stamp>`; a local build reads `dev`.
 On macOS the application menu's first item is "About tereditor…", followed by Settings…, set from `App.Initialize` (`ApplicationMenu.SetApplicationMenu`):
 Avalonia fills an application menu that is still unset when the platform builds the menu bar with its own "About Avalonia".
-On macOS 26 and later Settings… shows the SF Symbol `gearshape` the way native apps get it (`MacAppMenu`): on the application menu's `NeedsUpdate` and `Opening` the Objective-C runtime finds the native item titled Settings… and sets `[NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:nil]`, a template symbol image the menu sizes and tints itself, once (an item that already has an image is left alone). No `NativeMenuItem.Icon` is set: Avalonia.Native turns any icon into a PNG bitmap image, not a template, scaled to `floor(menu font size × 4/3)` high, which is why the earlier rendered gear looked heavier and stayed dark on the selection highlight. macOS 15 and older get no image, as native apps there show none; 16 counts as 26 on the assumption, unverified, that Tahoe reports 16.0 to binaries linked against an older SDK. macOS 27 is unverified: it hides menu symbol images by default except on items such as Settings, and the item's `preferredImageVisibility` is left as is. About, Hide, Hide Others, Show All and Quit get no image from the app; what Tahoe shows on those items in native apps was not determined. They are Avalonia's items with its own action, so AppKit's automatic action images (keyed by standard selectors) do not reach them. Services is the system's own submenu. Checks: `--about` (no Avalonia icon, the version gate) and `--mac-app-menu` (macOS CI: a native menu built through the runtime, read back from AppKit: template, no bitmap representation, the same size and TIFF rendering as a fresh `gearshape` from the same call, which proves the symbol, not parity with Finder, nothing on macOS 15 versions, ⌘, kept).
+On macOS 26 and later Settings… shows the SF Symbol `gearshape` the way native apps get it (`MacAppMenu`): on the application menu's `NeedsUpdate` and `Opening` the Objective-C runtime finds the native item titled Settings… and sets `[NSImage imageWithSystemSymbolName:@"gearshape" accessibilityDescription:nil]`, a template symbol image the menu sizes and tints itself, once (an item that already has an image is left alone). No `NativeMenuItem.Icon` is set: Avalonia.Native turns any icon into a PNG bitmap image, not a template, scaled to `floor(menu font size × 4/3)` high, which looks heavier and stays dark on the selection highlight. macOS 15 and older get no image, as native apps there show none; 16 counts as 26 on the assumption, unverified, that Tahoe reports 16.0 to binaries linked against an older SDK. macOS 27 is unverified: it hides menu symbol images by default except on items such as Settings, and the item's `preferredImageVisibility` is left as is. About, Hide, Hide Others, Show All and Quit get no image from the app; what Tahoe shows on those items in native apps was not determined. They are Avalonia's items with its own action, so AppKit's automatic action images (keyed by standard selectors) do not reach them. Services is the system's own submenu. Checks: `--about` (no Avalonia icon, the version gate) and `--mac-app-menu` (macOS CI: a native menu built through the runtime, read back from AppKit: template, no bitmap representation, the same size and TIFF rendering as a fresh `gearshape` from the same call, which proves the symbol, not parity with Finder, nothing on macOS 15 versions, ⌘, kept).
 Elsewhere About is Settings › About. The dialog closes with Escape or the close chord. Checks: `--about`.
 
 ## Tailscale client entry
@@ -720,232 +722,97 @@ adapters. Desktop host-serving composition is excluded with `BROWSER`. Workbench
 shared; browser surfaces, persistence and native WASM adapters belong to `../Tereditor.Browser/SPEC.md`.
 Core Settings has no GitHub page: the `GitHub` plugin contributes it (W4) and reads authentication from its host half; credentials and the `gh` process stay on the host.
 
-Restored tabs stay visible in Projects while host routing is pending, under an entry derived from the
-in-memory active view when the host has not yet listed that workspace. Resolving its project and
-workspace moves the same tab controls under their canonical row and does not block on file listing.
-
-Opt-in startup attribution buffers timestamps before JSON output begins: managed entry, the original
-Avalonia subsystem initialization callbacks, app resources, host/profile/plugin composition and
-window creation/opening. Wrapping the callbacks preserves their order and arguments; ordinary runs
-do not install wrappers. The existing workspace markers flush early timestamps after capturing
-their own timestamp. These are elapsed phase boundaries, not a claim that all Skia/GPU work happens
-during platform initialization. The performance module owns their reporting and measurement contract.
-
-Change-row basenames reserve the file icon width before truncating, keeping the label inside its path column at narrow pane widths.
-
 ## Language intelligence
 
-Code documents offer definition (F12), type definition, implementation and references (Shift+F12),
-document symbols, workspace symbol search and a Problems list. Result locations open the file at
-the reported position, including read-only dependencies. Static controls live in compiled XAML.
+This section covers the editor side of language services. The server lifecycle, settings, terms and licensing
+are the host's ([Language](../Tereditor.Host.Core/Language/SPEC.md)); the Settings page is the
+[Code Intelligence plugin](../Tereditor.Plugins.CodeIntelligence/SPEC.md)'s; the Code Intelligence tool pane
+(`LanguagePanel`) is described in [Settings and dialogs](Panels/SPEC.md#code-intelligence-pane) and
+[Panels](Panels.SPEC.md); Air Context's controls are [its plugin's](../Tereditor.Plugins.AirContext/SPEC.md).
+
+Code documents offer Go to Declaration, Go to Type Declaration, Go to Implementation, Find Usages,
+Document Symbols (with a scope that widens it to a server-side workspace symbol search, run on Enter) and
+Workspace Problems (`CodeDocumentView.Language.cs`). Result locations open the file at the reported position,
+including read-only dependencies, and center the target in the visible display lines. Static controls live in
+compiled XAML.
 
 Declaration and usages interactions follow IntelliJ's public GotoTargetHandler and
-ShowUsagesAction patterns: a single declaration navigates directly; multiple declarations
-open a caret-anchored chooser. Its header close control is the shared square cross icon button (tooltip and accessible name "Close"); Escape also closes it. Usages remain in a chooser even for one match. Rows group by
-actual source file, with muted directory, per-file count, aligned line numbers and monospace,
-syntax-colored snippets whose exact returned range is emphasized. No inferred class/module
-groups are shown. Type-to-filter searches loaded results without another server request;
-Enter navigates the selected result identity, Up/Down selects and Escape returns to the editor.
-The footer identifies the selected full path and position. Empty/filter/searching states,
-coverage and truncation remain explicit. Scope changes rerun semantic search; popup width and
-height are bounded by the owner window. Dismissal cancels pending navigation, and background
-inspection does not replace an open chooser's status. Cmd/Ctrl+B and Alt+F7 complement F12 and
-Shift+F12. Workspace-symbol query text remains a separate server-side search on Enter.
-
-Standalone `--plugins` inspection does not replace an open chooser's status. Cmd/Ctrl+B and Alt+F7 complement F12 and
-Shift+F12. Workspace-symbol query text remains a separate server-side search on Enter.
-
-Interaction references (independent Avalonia implementation, no copied JetBrains assets):
-https://github.com/JetBrains/intellij-community/blob/master/platform/lang-impl/src/com/intellij/codeInsight/navigation/GotoTargetHandler.java
-https://github.com/JetBrains/intellij-community/blob/master/platform/lang-impl/src/com/intellij/find/actions/ShowUsagesAction.java
+ShowUsagesAction patterns (an independent Avalonia implementation, no copied JetBrains assets):
+a single declaration navigates directly; multiple declarations open a caret-anchored chooser, and
+usages stay in a chooser even for one match. Its header close control is the shared square cross icon button
+(tooltip and accessible name "Close"); Escape also closes it. Rows group by actual source file, with muted
+directory, per-file count, aligned line numbers and monospace, syntax-colored snippets whose exact returned
+range is emphasized; no inferred class or module groups are shown. Type-to-filter searches loaded results
+without another server request; Enter navigates the selected result, Up/Down selects and Escape returns to the
+editor. The footer names the selected full path and position. Empty results are a compact message without
+filter, list or footer; searching, coverage and truncation stay explicit. The chooser shows at most 200 results
+and says when the host returned more, including navigation answers truncated before they reach the UI. Scope
+changes rerun the search; the popup is bounded by the owner window. Dismissal cancels pending navigation, and
+background inspection does not replace an open chooser's status.
 
 Visible editors refresh language analysis in the background, synchronize unsaved drafts, reject
-results after a newer edit, and release drafts on close. Semantic roles replace syntax colors when available, and diagnostic
-indicators preserve text, selection and undo history. Missing semantic support keeps TextMate colors.
-The management pane and code context menu expose installation/indexing state, diagnostic freshness,
-errors, Retry and Stop without blocking input.
+results after a newer edit, and release drafts on close. Semantic roles replace syntax colors when available;
+static members, enum members and explicitly identified extension methods use italics. Missing or failed
+semantic support keeps TextMate colors, including external sources already revealed as plain text. A
+TextMate-only document waits for its first lexical pass; a document whose initialized semantic provider is
+still answering shows plain text first, with no preparation message or coloring escape hatch, and completed
+styles stay while a semantic refresh is pending. Diagnostic squiggles keep severity, source and message and
+show them after a short mouse hover; hit testing uses UTF-8 editor coordinates and excludes blank space, and
+edits, scrolling, pointer exit and detachment dismiss an old message.
 
-The Code Intelligence tool is available in the dock tool catalog. Its workspace-scoped pane lists detected, manually added and active
-servers; a dropdown adds other supported servers without starting them. Start/Retry and Stop live in each server row’s
-right-click menu and target that row. Refresh works without an open editor. Workspace Problems shows freshness and coverage and opens diagnostic locations. Background
-polling starts no servers, cancels on detach and rejects results from a previous mount. A row shows at most 400 characters of the host's detail and the status line likewise, since laying out a thousand-token progress line on every poll stalls the UI thread.
+Editor context menus check the file's running server before exposing language commands. Idle,
+stopped, disabled, unavailable and unsupported files have no language actions; the status lookup does not
+start a server, and initializing sessions keep their actions. The menu stays closed until that lookup has
+added its actions and then opens once with its final items (`MenuFill`), because a native popup keeps the size
+measured at opening and would clip items added later. There is no persistent language toolbar.
 
-LSP provider identity uses the bundled Material Icon Theme vectors in server rows, add-server
-choices and the Settings rail. Language marks use the theme foreground, independently of
-health/status glyphs and the file-tree icon preference. IntelliJ uses the bundled IntelliJ
-brand motif without its folder outline, normalized to a compact square and recolored through
-the same theme-aware SVG renderer. Unknown provider IDs retain a generic code glyph; an empty
-picker renders only its placeholder. Asset generation and MIT notices remain unchanged.
+Language navigation preserves dependency URIs and their source server. JAR and JDK sources load through the
+host's session-authorized, paginated source operation and open read-only; they never enter workspace file
+reads. A location from an ended session asks for fresh navigation. External source tabs carry an arrow marker
+and tooltip.
 
-The Code Intelligence pane uses one outer scroll viewer; server and problem lists expand with their contents.
-All supported servers can be added without detected files. Detection text explicitly names the
-file that suggested the server, and status icons accompany text labels. Workspace Problems never
-starts or installs servers. Editor LSP commands live in the code context menu, with no persistent
-toolbar. References and multi-location navigation open a caret-anchored, dismissible usages popup
-with file/line and source previews; Enter opens a location, Escape closes it. It displays up to 200
-results and states when more were returned. F12 and Shift+F12 remain available.
+Server configuration opens from a pane row's gear or a Files folder menu as a `DialogWindow` card
+(`LanguageConfigurationView`) headed by the server's display name, with a scrollable form and a fixed footer
+(Save, Save and restart, Reload saved, Close). It loads version-labeled named controls from the host's
+`configurationSchema` operation; typed values update the advanced JSON while preserving unknown properties,
+and invalid numbers block saving. Opening it and Reload saved fetch the host's current configuration. Unsaved
+drafts survive closing and reopening, and a host broadcast that changes the saved values while a draft is
+dirty shows a conflict message instead of replacing it. Save never starts a server. Start blocked by a provider
+choice or unaccepted terms shows `LanguageBlockedNotice` (see Settings and dialogs).
 
-LSP server rows are compact by default, showing status and a detection hint. Left click or
-Enter/Space starts idle or stopped servers and retries failed or unavailable servers; the row
-shows Start or Retry beside its status. For other states, activation expands or collapses details
-and managed version, with a disclosure arrow. Right-click retains Start/Retry and Stop. Errors and
-installation progress always wrap inside their own row, even when unselected. There is no detached selected-server detail block below the list.
-The pane opens with one muted line (`LanguageNotes.Lifetime`, also the first note of Settings › Code
-Intelligence): servers start on demand within the host's limits (Language SPEC "Server limits"), and starting one here is for
-language features in the editor. A row with a
-running server adds a muted line "started by <human|config|workspace creation|agent> · Agent calls: N
-(last: 12 min ago)", or "Agent calls: none yet", so it is visible whether agents use the tools.
-Settings > LSP uses a server navigation rail beside the configuration form for each server’s
-PATH opt-in (off by default; the managed installation is the default), executable and argument overrides, and shows the exact executable path and version a server would run (managed, PATH or override, resolved off the UI thread) with a one-line unverified-binary warning for PATH. There is no per-server allow/deny: a server exists while its
-language server plugin is enabled in Settings > Plugins. A host-wide Enable LSP
-checkbox immediately stops running servers and blocks editor and agent language requests while off;
-server configuration remains available and preserved. Settings are host-wide and update from host broadcasts. Per-server changes take effect
-on the next start/retry; saving never installs or starts a server. The page shows host storage
-and the catalog version and remains available without an active workspace.
-When the catalog is empty (no language server plugin is enabled), the server rail and detail form are hidden and the page shows "No language server plugins are enabled. Turn one on in Settings › Plugins." with an Open Plugins settings button. The Language pane shows the same message and button in place of its empty list and greyed Add language server dropdown once the host has answered with no servers; while the first read is pending, or when plugins are enabled but no server applies to the workspace, it shows the usual list.
+A server with a license block (IntelliJ) offers Enter activation code… in that form and in its pane row while
+its license state is unlicensed or parked. Both open one window (`LicenseActivationWindow`) that activates with
+an activation code, the zip downloaded from the JetBrains portal (chosen with Browse…, dropped on the window, or
+its path typed or pasted: quotes, `~` and `file://` work; Browse and drop exist only on a local host, a remote
+host takes a path on that host) or a license server. The value goes through the host's license action off the
+UI thread; the window shows progress, keeps its text and shows the error when the host refuses, and on success
+closes and the state refreshes. The window never logs, keeps or stores the value: its field is cleared when it
+closes.
 
-For a server whose presentation has terms, the Settings detail pane shows the terms status ("Terms not accepted" or the acceptance date and version), Review and accept terms (opens the terms window; disabled once accepted), and, once accepted and not installed, Install now with progress, a visible failure and Retry; an install that outlasts its wait keeps running in the host. Terms are host-wide, so this completes the license flow without a workspace tool pane. The status is read from the host only for an installed server, because reading the terms of an uninstalled one downloads it; the host has no way to withdraw an acceptance. Choosing and applying a provider with terms points the user to Review and accept terms. Servers without terms show none of it.
-
-A server with a license block (IntelliJ) offers Enter activation code… in the block of its workspace settings and in its Code Intelligence row while its license state is unlicensed or parked. Both open one window that activates with an activation code, the zip downloaded from the JetBrains portal (chosen with Browse…, dropped on the window, or its path typed or pasted: quotes, `~` and `file://` work; Browse and drop exist only on a local host, a remote host takes a path on that host) or a license server. The value goes through the host's license action off the UI thread; the window shows progress, keeps its text and shows the error when the host refuses, and on success closes and the state refreshes. The window never logs, keeps or stores the value: its field is cleared when it closes.
-
-LSP Settings names the default implementation and its provider for every catalog entry. Pinned managed versions are distinguished from SDK versions; the resolved-executable line, not the catalog version, states what will run, and states how completely the managed installation is pinned (see the Language SPEC).
-
-Language result popups display the host's total count and indicate when only the first page
-is displayed, including navigation responses truncated before they reach the UI.
-
-Each LSP header places a workspace settings gear beside its lifecycle action. The gear opens an owned settings window with the server and workspace identified in its header. The editor shows the
-start choice, server arguments, initialization options, and workspace JSON settings; clangd also
-has include directory, fallback compiler flag and compilation database fields. Save persists
-without starting; Save and restart applies the settings to that workspace server. The row indicates
-when restart is needed; the settings window exposes the active configuration snapshot. Polling preserves unsaved
-form edits and reports conflicting saved changes. Configuration controls never activate the row's
-left-click start action. New workspaces copy Default settings once, then diverge independently.
-
-Each server row offers View logs in its context menu; failed rows also show an inline View logs action beside the error details. A workspace/server-labeled, resizable log window uses the app’s elevated dialog card and an in-app draggable heading without native window decorations. It shows live, selectable output with Copy, Refresh and Close. Reading logs runs off the UI thread and never starts the server.
-
-The Code Intelligence pane prominently explains that agents can configure this workspace’s language servers, fix missing libraries/include paths, and restart them. The same capability is described in Codex and Claude’s Capabilities views, alongside navigation and inspections.
-
-LSP workspace-settings disclosure headers use a vector chevron vertically centered with the label, independent of font glyph baselines.
-
-The LSP server gear opens workspace configuration in an owned settings window with a vertically scrollable form and fixed action footer; settings never expand the server row. Unsaved drafts survive closing and reopening the settings window. Host-state broadcasts update saved configuration immediately, including agent-written arguments; dirty drafts retain an explicit external-change conflict message.
-
-Opening LSP workspace settings and Reload saved explicitly fetch the host’s current configuration. Cached inventory is not authoritative for saved values. Agent updates from another host instance appear on the next inventory refresh; same-host updates arrive through the state subscription immediately. Independent app hosts still have independent running servers.
-
-Diagnostic squiggles retain severity/source/message text and show it after a short mouse hover. Hit testing uses UTF-8 editor coordinates and excludes blank space; edits, scrolling, pointer exit and detachment dismiss old messages. Selected LSP rows use a neutral surface and normal text colors instead of a saturated accent fill. Navigation/inspection result rows separate location/diagnostic text from monospace source snippets, whose TextMate syntax roles follow theme changes.
-
-The optional IntelliJ Java/Kotlin workspace settings expose exclusive provider selection, host
-installation, project JDK and importer. Existing providers remain defaults. Start offers download
-and exact EULA review when needed; only explicit user acknowledgement permits native launch.
-Saving configuration does not accept terms. The owned agreement window shows exact installation
-text, build/artifact/digest identity, unchecked consent and an explicit Accept action. Cancel records
-nothing; changed terms reset acknowledgement. Settings provide a single Set up and start action:
-it selects IntelliJ for this workspace and saves the displayed settings. Current host-confirmed acknowledgement starts directly; missing or changed acknowledgement opens the agreement.
-Accept and start continues directly into launch; an already accepted installation instead offers
-Start IntelliJ without another acknowledgement. Closing either view never starts the server.
-Startup progress and failures remain visible, including repeated identical failures after retry.
-Saved acceptance appears checked and read-only, with an explicit Start action; new or changed terms remain unchecked until the user acknowledges them. Server-reported expiry
-is shown inline with logs and requires an authorized newer build or selection of existing providers.
-The language module owns artifact and licensing limitations; no paid-license support is claimed.
-
-Workspace LSP configuration windows load version-labeled named controls from the
-host's `configurationSchema` operation. Typed values update the existing advanced
-JSON while preserving unknown properties, and invalid numeric edits block save.
-They use the same workspace persistence, live updates and restart actions as raw
-JSON configuration; schemas are not bundled into remote clients. Custom servers
-and SDK-dependent versions are visibly distinguished from catalog guarantees.
-
-The Air Context plugin's account section in Settings › Code Intelligence offers JetBrains Context terms review in a separate owned, resizable window. It displays the pinned artifact, all three current legal documents and a cloud-processing notice. Consent starts unchecked; Cancel/close downloads nothing. Accept and download persists the host acknowledgement and shows verified completion in the same window, with Done as its closing action, without starting the CLI or enabling indexing. The pane reads local installation status without fetching terms: a verified binary changes its action to View installation; an invalid binary offers repair. Status digest caching is for display only. Reopening a verified, acknowledged installation shows Done and hides Download; a missing/damaged binary retains the explicit download/repair flow. Changed terms clear consent for a fresh review. Reload recovers from fetch/download failures.
+Each server row offers View logs; a failed row also shows it beside the error. The log window
+(`LanguageLogsWindow`) is resizable, labeled with workspace and server, uses the elevated dialog card with an
+in-app draggable heading and no native decorations, and shows live, selectable output with Copy, Refresh and
+Close. Reading logs runs off the UI thread and never starts the server.
 
 ## Language project folders
 
-Files marks detected project/build roots with a small vector provider/language badge
-at the bottom-right of the existing folder icon. Multiple providers at one root use
-a generic code badge; tooltips and accessibility help list providers, build definitions
-and explicitly unconfirmed import status. Existing icon customizations stay underneath.
-There is no separate Modules pane. Providers without a build-root concept receive no
-fabricated module marker. Inventory rows retain compact runtime/import progress;
-long resolution descriptions and manifest lists remain in analysis coverage.
+Files marks a folder that is the root of a project a provider reported (`ProjectFolderIcon`) with a small accent
+square at the bottom-right of its existing icon; ordinary folders keep their icon width and any icon
+customization stays underneath. The tooltip names each project's kind, its build file (or folder) and its
+language service. A mark represents a detected definition, not confirmed package ownership. There is no
+separate Modules pane, and providers without a build-root concept get no mark.
 
-Discovery is asynchronous and starts no servers. Files refreshes project metadata
-with workspace/file changes, keeps expanded folders and rejects canceled/stale workspace
-responses. Folder context menus use the nearest root for each provider and open the
-existing workspace-scoped configuration window, labeled with its scope. They also offer
-the detected build definitions as editable documents. These actions do not automatically
-rewrite Gradle/Maven/MSBuild models or claim native module configuration/import controls.
+Discovery (the host's `projects` operation, `FileProjects.cs`) is asynchronous and starts no servers. Files
+refreshes it with workspace and file changes, keeps expanded folders, rejects canceled or stale workspace
+responses, and does not rebuild rows or disturb open menus when the metadata is unchanged.
 
-Rule for the Files tree menu: a folder row offers "Configure <server> language service" and "Open build definition"
-only when the folder is itself the root of a project a provider reported (the project's root equals the folder's path); a plain
-subfolder, even inside a project, offers neither. A file row keeps the nearest enclosing root of each provider. The lookup reads
-the in-memory project snapshot Files already refreshes off the UI thread (`ProjectsAt`), so opening the menu does no I/O.
+Rule for the Files tree menu: a folder row offers "Configure <server> language service (workspace)…" and
+"Open build definition · <file>" only when the folder is itself the root of a project a provider reported (the
+project's root equals the folder's path); a plain subfolder, even inside a project, offers neither. A file row
+keeps the nearest enclosing root of each provider. The lookup reads the in-memory project snapshot Files
+already refreshes off the UI thread (`ProjectsAt`), so opening the menu does no I/O. These actions never rewrite
+Gradle, Maven or MSBuild models.
 
 The Files tree menu shows icons on exactly New file, New folder, Copy relative path, Copy absolute path, Move to Trash and plugin file actions that
 bring their own mark (the Claude mention). The icons come from the [menu action icon registry](../Tereditor.Plugins.UI.Kit/ActionIcons/SPEC.md); the
 other rows have none, and the menu's shared icon column keeps all labels aligned.
-
-The Air Context plugin's workspace section in the language servers pane provides workspace-scoped enablement and the indexing
-state; sign-in is global and lives in Settings › Code Intelligence. Both sections are plugin slot contributions (W23) hosted by `PluginSlot` and absent while the plugin is disabled. Cloud enablement uses an explicit confirmation describing source upload,
-automatic tereditor agent-launch indexing and reuse of the CLI's JetBrains login/cache.
-New workspaces stay disabled. Sign in opens a tereditor-owned host terminal; no
-credentials pass through UI configuration. Context controls are compact when disabled.
-Host state broadcasts/polling reconcile enablement and runtime state; errors and login
-requirements remain inline. Logs use the owned log window and remain workspace-scoped.
-Downloading alone still does not execute or index anything.
-
-Language configuration presents implementation, publisher, pinned managed version and managed
-provisioning source on separate lines. The source is not a claim about an overridden runtime.
-Complete, unmodified IntelliJ product artwork
-replaces the cropped motif. Provider artwork retains its supplied colors/proportions. Language fallback icons use the original colored Material Icon Theme assets.
-Module folders show only a small square corner marker, without adjacent provider icons; ordinary
-folders keep their existing icon width. Tooltips identify the build file and service in plain
-language, omitting redundant detection/provenance lines. Build marks represent detected definitions; supported running providers may additionally report source roots. Neither implies confirmed package ownership.
-
-Language navigation preserves dependency URIs and their source-server identity. JAR/JDK sources
-are loaded through the host's existing session-authorized, paginated source operation and open
-read-only; they never enter workspace filesystem reads. Unrestorable ended-session locations
-ask for fresh navigation. TextMate-only documents wait for their first lexical pass. An initialized semantic provider is identified through status metadata; its editor is revealed uncolored before semantic retrieval, then applies the combined semantic/lexical pass. Starting providers also show plain text. There is no preparation message or syntax-reveal button. Completed native styles remain during pending semantic refreshes; exceptions retain the existing fallback/error path.
-
-Visible Files panels refresh provider directory metadata periodically; identical metadata does not rebuild tree rows or disturb open menus.
-
-Semantic-provider imports leave the editor readable as plain text until coloring is available; no coloring escape-hatch control is shown.
-
-Code Intelligence prefers provider-specific artwork where verified, falling back to colored language icons. Plugins settings preserves multicolor assets and uses brand colors for Claude and Discord; neutral glyphs follow the text foreground.
-
-Code Intelligence holds only Language servers; AI configuration guidance and server refresh belong to it. Air Context's cloud
-enablement, installation and indexing controls belong to the Air Context plugin's own side tool.
-Provider settings expose HTTPS website and repository links from host catalog metadata;
-when both destinations match (ignoring a trailing slash), only the repository link appears.
-IntelliJ identifies its public client repository, and Intelephense its documentation repository,
-without implying the proprietary servers are open source. Activation opens the system browser.
-
-Language server labels name both language and implementation, with uniformly sized 24px provider icons.
-Provider routing (a server that replaces others, such as IntelliJ for Java / Kotlin) is chosen in Settings → Code Intelligence, outside individual server settings; the choice appears only while such a server is provided; options whose plugins are off are not listed, one remaining option is shown disabled, none hides the section, and a saved choice that is not offered shows the one in effect. Server names, marks, typed option panels and the terms review come from each server's presentation, which its plugin declares.
-Apply merges only that choice into the latest saved IntelliJ configuration and does not execute it
-or acknowledge terms. Settings saves preserve the latest provider choice even with local edits.
-External source tabs carry an arrow marker and tooltip in active/inactive workspace projections.
-Empty navigation results use a compact message without a filter/list/footer; larger result sets
-use a bounded chooser, with filtering available automatically for larger sets or by typing.
-Semantic static members, enum members and explicitly identified extension methods use italics.
-
-LSP configuration window headings show only the language/provider display name. The configuration opens as a dialog card in the workbench overlay, like Settings: rounded card, dimmed backdrop, Escape and Close dismiss it; it is not an owned window.
-
-Suggested-file links in Code Intelligence open the detected workspace file in the
-editor without starting or expanding its language server.
-
-Air Context is hidden by turning the plugin off in Settings › Plugins; Code Intelligence has no switch for it.
-
-The LSP pane manages servers and does not offer workspace inspection results.
-Editor and agent diagnostic operations remain available independently.
-
-Editor context menus check the file-specific running server before exposing language
-commands. Idle, stopped, disabled, unavailable and unsupported files have no LSP
-actions; status lookup does not start a server. Initializing sessions retain actions.
-The menu stays closed until that lookup has added its actions and then opens once with
-its final items (`MenuFill`), because a native popup keeps the size measured at opening and would
-clip items added later.
-
-Successful server discovery has no redundant status caption. Transient status and
-action/error feedback use the same secondary typography as the section description.
-
-Failed or unavailable semantic inspections restore TextMate coloring, including
-external C# sources already revealed as plain text. Positioned document navigation
-centers its target in visible display lines rather than leaving it at the viewport edge.
