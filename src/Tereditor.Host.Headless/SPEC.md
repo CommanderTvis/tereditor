@@ -19,19 +19,23 @@ stdio for exactly one workspace. An agent such as Claude Code uses tereditor's l
 
 ## Boundary
 
-- Owns `Program.cs` (arguments, exit codes, composition), `StdioMcp.cs` (the line protocol), `McpConfig.cs`, `ToolSwitches.cs` and `CallLog.cs`.
+- Owns `Program.cs` (arguments, exit codes, composition), `StdioMcp.cs` (the line protocol), `ClientChannel.cs`
+  (requests to the client: elicitation), `WorkspacePaths.cs` (how language tools meet an agent's paths), `McpConfig.cs`,
+  `ToolSwitches.cs` and `CallLog.cs`.
 - Allowed deps: `Tereditor.Host.Core` and what it reaches. Forbidden: Avalonia, Skia, any UI project, Kestrel or any network
   listener, terminals, per-terminal tokens. `BoundaryChecks` fails on a project reference or source mention, and
   `--headless` fails on any UI or web package in the restore graph, transitive ones included.
-- Tool behavior is Core's and the plugins'. This project only frames messages. The one change to Core is the optional
-  `instructions` argument of `McpServer.HandleAsync` and the `BuiltinPlugins.Headless` roster, which follows the manifests' `Headless` declaration.
+- Tool behavior is Core's and the plugins'. This project only frames messages. It uses Core's `McpServer.HandleAsync`
+  (with its optional `instructions` argument) and the `BuiltinPlugins.Headless` roster, which follows the manifests'
+  `Headless` declaration.
 
 ## Behavior
 
-- Commands: `tereditor-headless mcp|check-config [--workspace <dir>]`. The workspace is `--workspace`, else `TEREDITOR_ROOT`, else the current directory.
+- Commands: `tereditor-headless mcp|check-config|languages|warm [server ...] [--workspace <dir>]` (default `mcp`;
+  `--help` prints the usage). The workspace is `--workspace`, else `TEREDITOR_ROOT`, else the current directory.
 - State (settings, language server installs and sessions) lives in `TEREDITOR_STATE_DIR`, else `~/.tereditor/headless`. A store with no
   directory would turn language services off, so there is always one. Two processes on one directory are last-writer-wins.
-- Roster: the builtin plugins whose manifest says `Headless = Yes`, which are the spec graph, Blueprint and ten language servers. The language servers are on by default; the spec graph and Blueprint are off by default, as on the desktop, and a run turns them on with `TEREDITOR_TOOLS_ENABLE` (below). An explicit stored enabled state in the state directory wins over both. Every builtin states `Yes` or `No`, a check fails on `Undeclared`, and the host runs as
+- Roster: the builtin plugins whose manifest says `Headless = Yes`, which are the spec graph, Blueprint, Code Intelligence, Runtimes for tooling and ten language servers. All but the spec graph and Blueprint are on by default; the spec graph and Blueprint are off by default, as on the desktop, and a run turns them on with `TEREDITOR_TOOLS_ENABLE` (below). An explicit stored enabled state in the state directory wins over both. Every builtin states `Yes` or `No`, a check fails on `Undeclared`, and the host runs as
   `HostKind.Headless`, so a plugin without `Yes` is refused there and so is a dependent of a refused plugin. The decision per plugin is in
   [headless-design.md](../../docs/develop/headless-design.md). The language servers that declare `Yes` are those whose installation and launch need nothing preinstalled: C#, TypeScript and JavaScript, Python, CSS, shell, PHP, C and C++, Kotlin, Java (Eclipse JDT on a pinned Temurin JDK 21) and Java / Kotlin by IntelliJ, each downloaded on first use
   from a pinned, checksummed source on the pinned .NET SDK, Bun or JDK, or as a self-contained archive. On linux/arm64 clangd/clangd publishes no build, so the image build downloads LLVM's linux-arm64 archive (pinned URL and SHA-256 in ClangdPlugin and, as build args, in the Dockerfile; a check compares them), keeps only `bin/clangd` and `lib/clang/*/include`, and puts them in `preinstalled/clangd` beside the host; `ArtifactInstaller` copies that when its marker holds the pinned SHA-256 and never downloads the archive itself. Go, Rust, Scala, Ruby, R, PowerShell, Swift and Dart need a toolchain without a pinned
@@ -90,7 +94,9 @@ Built from `docker/headless/Dockerfile` by `.github/workflows/container.yml`, pu
   .NET 11 supports Ubuntu 24.04 but publishes base images for 26.04 only, and the 10.0 LTS image keeps being serviced.
   The Dockerfile's publish stage stays on noble too, so a binary built there runs on the base.
 - Why this base: the native binary still loads libicu and libssl at run time, and the .NET SDK it installs for language servers needs those, libstdc++ and zlib. The base carries libssl and libstdc++; the noble stage supplies libicu and zlib. Globalization stays on ICU (the base sets invariant mode; the image turns it off).
-- Publish: always under `scripts/mise`, since Linux links with the host's clang, so Linux publishes run on a Linux host of their architecture (CI: Ubuntu 22.04).
+- Publish: always under `scripts/mise`, since Linux links with the host's clang. CI publishes outside Docker on a native runner per
+  architecture (Ubuntu 24.04, x64 and arm64) and builds the default `prebuilt` target from that output (`PUBLISH_DIR`); the `local`
+  target publishes inside the SDK image's noble userland instead, for local use.
 - User and paths: uid 1654 (the base's `app` user), `HOME=/cache/home`, `WORKDIR /workspace`, `VOLUME /cache`.
 - Environment: `TEREDITOR_TOOLCHAINS=managed`, `TEREDITOR_MANAGED_CACHE=/cache/managed`, `TEREDITOR_STATE_DIR=/cache/state`, `TEREDITOR_ROOT=/workspace`, `DOTNET_NOLOGO=1`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, and git `safe.directory=*` through `GIT_CONFIG_*`.
 - Entry: `ENTRYPOINT ["/opt/tereditor/tereditor-headless"]`, `CMD ["mcp"]`. No wrapper, so stdin and stdout are the process's own. Run with `-i --init`.
@@ -114,7 +120,8 @@ Built from `docker/headless/Dockerfile` by `.github/workflows/container.yml`, pu
 This is the third host composition, beside the app's own host and the remote host, and the
 [plugin security spec](../Tereditor.Plugins.Api/Security.SPEC.md#headless-tereditor) covers it.
 
-- It is published as NativeAOT and loads no plugin code of its own: builtin plugins are compiled in. Its image is not a package, so the packaged gate does not check it. One osx-arm64 publish has run: a 27 MiB binary that answered `check-config`, initialize, tools/list and three tool calls. No Linux binary has been built yet.
+- It is published as NativeAOT and loads no plugin code of its own: builtin plugins are compiled in. The container
+  image and the release archives come from that publish (above).
 - External plugins in `<stateDir>/plugins` are listed and refused: the isolation seam is null here. Once the isolated host half
   exists, only those whose manifest says `Headless = Yes` run, isolated as on other hosts, host half only. No UI half activates
   and no surface opens.
@@ -131,4 +138,4 @@ This is the third host composition, beside the app's own host and the remote hos
 
 ## Not built yet
 
-`manifest`.
+The `manifest` command (version, pinned server versions and hashes as JSON; [headless-design.md](../../docs/develop/headless-design.md)).

@@ -13,19 +13,22 @@ parent: group-host
 The UI's only route to a host. Each host abstraction has two implementations of
 the same interface: a direct local adapter delegating to Core in-process, and a
 remote proxy over code-first WebSocket RPC. The composition root (`App.cs`) picks one per
-service from `TEREDITOR_REMOTE`; nothing downstream knows which it got, which is
+service from the chosen connection or `TEREDITOR_REMOTE`; nothing downstream knows which it got, which is
 what makes remoteness an adapter choice rather than a mandatory daemon.
 
 ## Boundary
 
-- Owns `HostAdapters.cs` (`IWorkspaceHost`), `ProjectAdapters.cs`
-  (`IProjectServices`), `StateAdapters.cs` (`IHostStateService`),
-  `TerminalAdapters.cs` (`ITerminalService` and the remote terminal session),
-  `TerminalCatalogAdapters.cs` (`ITerminalCatalogService`; refusals surface as the exceptions the local
-  catalog throws, and a host without the service as `NotSupportedException`) `PluginAdapters.cs` (`IPluginService`),
-  `IsolatedUIAdapters.cs` (`RemoteIsolatedUIHost`, the remote `IIsolatedUIHost` of external plugins' UI halves) and
-  `HostCalls.cs` (what every unary project and state call shares). The local side of an isolated UI session is the
-  host's `PluginRuntime` itself, so it has no adapter here.
+- Owns `HostAdapters.cs` (`IWorkspaceHost`), `ProjectAdapters.cs`, `ProjectInspectionAdapters.cs`,
+  `SpecAdapters.cs` and `LanguageAdapters.cs` (together `IProjectServices`), `StateAdapters.cs`
+  (`IHostStateService`, `HostCapabilities`), `TerminalAdapters.cs` (`ITerminalService` and the remote terminal
+  session), `TerminalCatalogAdapters.cs` (`ITerminalCatalogService`; refusals surface as the exceptions the local
+  catalog throws, and a host without the service as `NotSupportedException`), `PluginAdapters.cs` (`IPluginService`),
+  `IsolatedUIAdapters.cs` (`RemoteIsolatedUIHost`, the remote `IIsolatedUIHost` of external plugins' UI halves),
+  `HostCalls.cs` (`HostConnection`, `HostRequest` and what every unary project and state call shares),
+  `WorkspaceMessages.cs` (workspace record mapping), `RemoteErrors.cs` (transport failure classification for callers
+  that do not see wire types), `RpcChannel.cs`, `RpcTransports.cs`, `StreamTransports.cs` and
+  `LocalBrowserApprovalClient.cs`. The local side of an isolated UI session is the host's `PluginRuntime` itself, so
+  it has no adapter here.
 - Local adapters are pure delegation: no sockets, serialization or copying.
 - Remote adapters own channel setup, the bearer token on every call, per-call
   deadlines, mapping DTOs to Abstractions records, and reconnection.
@@ -47,16 +50,15 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
   surface for a keyframe, dropping frames until it arrives. A resume the host refuses, or a grace that runs out,
   ends the session with an `IOException`, so its module tells the app, which opens a new one. Disposing it ends its
   messages, which closes the session on the host.
-
-- The project adapter maps independent nullable commit lookup through the same local or WebSocket RPC API;
-  selecting a graph commit does not require it to occur in a comparison catalog.
 - Every remote call carries `authorization: Bearer <token>`; constructing a
   remote adapter without a token fails immediately.
-- Deadlines: short (15 s) for cheap workspace and terminal control calls, 60 s
-  for project, Git and state calls. The host's own network Git budget must stay
-  under that ceiling so its error, naming the ref, wins the race against a bare
-  deadline. Opening a pull request pushes and
-  runs the repo hosting provider's tool, so that call alone carries a 5 minute deadline. Long-lived streams (state watch, file watch, terminal) carry no deadline.
+- Deadlines: 15 s for workspace, terminal control and terminal catalog calls; 60 s for project, Git, state and
+  plugin calls. The host's own network Git budget must stay under that ceiling so its error, naming the ref, wins the
+  race against a bare deadline. Longer deadlines: branch status 1 minute; pull request opening, branch actions and
+  workspace actions 5 minutes (they push, run the repo hosting provider's tool or create worktrees); language
+  operations 5 minutes (7 for a code action, since a browser sign-in waits up to six); language terms review
+  15 minutes (download and verification). Long-lived streams (state, lifecycle, file and plugin watches, terminal)
+  carry no deadline.
 - `HostRequest.WithTimeout(value)` replaces that deadline for the project and state calls the current
   async flow starts until the scope is disposed; scopes nest and restore the enclosing one. It is for a
   call the host answers only after a person acts. Raising it is safe; lowering it below the host's own
@@ -79,10 +81,10 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
   `Changed`. The owner of the state subscription reports transitions (`Report`), since a delivering state
   watch is the one signal that the host is reachable; an embedded host is connected at generation 1 for
   good. A consumer re-reads under each new generation instead of retrying each of its own subscriptions.
-  Workspace rows are part of that read: they are Git's worktree list plus the labels of the state
-  snapshot, both read again under the new generation, so a row whose branch or name changed while the
-  client was away is corrected. There is no workspace registry or lifecycle push whose missed event a
-  separate row repair would have to cover.
+  Workspace rows are part of that read: the host's workspace records (`HostState.Workspaces`,
+  `ListWorkspacesAsync`) are read again under the new generation, so a row whose branch or name changed while the
+  client was away is corrected. The lifecycle stream (`WatchLifecycleAsync`) replays nothing, so its consumers
+  rehydrate from the snapshot after a reconnect.
 - The state watch yields complete snapshots and ends with an exception when the
   transport drops; the caller (`SharedState`) resubscribes and receives a fresh
   snapshot, so nothing missed while disconnected stays stale. A watch on a disposed channel
@@ -94,9 +96,9 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
   new output, and keeps the last requested size for the reattach. A start
   failure (`FailedPrecondition`) surfaces as an `IOException` with the host's
   reason; only transport-level failures are retried. Exit and detach are one-shot
-  outcomes, never replayed; a session has a single reader.
-- A `unix:` address dials a Unix domain socket, which is how local Ghostty tabs
-  reach the app's in-process terminal relay.
+  outcomes, never replayed; a session has a single reader. A TCP connection that carries a terminal is pinged, so
+  one that died silently fails within the keep-alive and its sessions reconnect.
+- A `unix:` address dials a Unix domain socket instead of TCP.
 - A terminal attach carries the tab key, and the first attached reply's prefill
   becomes the session's `Prefill`; a reconnect's attach never sets it again.
 - A remote session is a watcher when the host's first reply says so, and a reconnect resumes in the role it
@@ -111,22 +113,23 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
   and `Unknown` back to the same `PluginCallException` a local call throws; other
   status codes stay transport failures, except that a call or subscription the caller
   cancels ends with `OperationCanceledException`, as locally. A subscription ends with
-  an exception when the transport drops, and the caller resubscribes and re-reads its snapshot. Plugin
-  file reads accept messages up to 256 MiB.
+  an exception when the transport drops, and the caller resubscribes and re-reads its snapshot. A plugin file read
+  is one RPC message, so the 144 MiB message limit bounds it.
 - Remote host-state snapshots map plugin namespaces back to `JsonElement` objects,
   the roster, agent records and the platform (null when the host sent none).
 
 ## Decisions
 
-- The local adapters run Core on the thread pool (project operations and shared-state changes), because
-  Core awaits without leaving the caller's context and a call made from the dispatcher would otherwise persist
+- The local adapters run Core on the thread pool (project operations, language requests and shared-state changes),
+  because Core awaits without leaving the caller's context and a call made from the dispatcher would otherwise persist
   state, start processes and parse their output there.
 - Same interface, two adapters, rather than a local loopback server: embedded
   mode pays no socket or serialization cost, and local/remote parity is checked
   against one contract.
 - The remote state adapter sends the client's protocol version in the handshake and maps `Unimplemented`
   to version 0. `HostCapabilities.Supports(version, introducedAt)` treats no handshake (null) and a lower
-  version as unsupported.
+  version as unsupported; the UI gates features through `SharedState.Supports(introducedAt)`, which is false until
+  the handshake answers and again while disconnected.
 - The project adapter rethrows a change write refusal (the `x-tereditor-change-code` trailer) as the
   `ChangeException` the embedded host throws, so callers branch on one type.
 - `HostCalls.cs` holds the interceptor every unary call of the project and state proxies passes through.
@@ -137,20 +140,9 @@ what makes remoteness an adapter choice rather than a mandatory daemon.
 
 ## Not built
 
-- Gates for the operations added since `HostProtocol.Current` was last raised. The one gate in use is
-  `HostProtocol.ChangeWritePath`: the diff's revert and undo controls consult
-  `SharedState.Supports(introducedAt)`, which is false until the handshake answers and again while
-  disconnected. Resource metadata needs no gate: a reply without it reads as text, which is what that
-  host's own client showed.
-- Raising `HostProtocol.Current` to `RequestReplay` (3). Until a host reports it, mutation replay stays
-  off against every host, including this build's own, and a mutation lost with its connection fails.
+- Version gates for the operations that have no `HostProtocol` constant (path inspection, pre-warm, spec graph,
+  durable-spec query); a client cannot tell an older host that lacks them.
 - An HTTP base derived from the endpoint for host-served worktree files.
-
-Prompt attachments use `SavePromptImageAsync`: bounded PNG bytes are saved under the host state's
-clipboard directory, returning an absolute host path. Local calls run off the dispatcher; remote calls
-carry the bytes and return the same host path, never a client-local file path.
-
-
 
 ## Shared WebSocket calls
 
@@ -162,44 +154,14 @@ code generation in WASM. Terminal fault injection wraps the typed terminal inter
 
 File imports map the same bounded byte/entry request through direct and remote adapters and return
 host paths. File actions preserve the optional originating workspace. Client paths are never sent
-as host source paths by the import API.
+as host source paths by the import API. Prompt images follow the
+[Abstractions spec](../Tereditor.Host.Abstractions/SPEC.md#surfaces).
 
-
-`LocalBrowserApprovalClient` owns the optional loopback browser consent bootstrap. It validates
-literal loopback HTTP(S) targets without DNS lookup, posts using the browser-provided Origin,
-consumes the Protocol JSON reply and returns only the temporary credential to the UI. HTTP
+`LocalBrowserApprovalClient` owns the optional loopback browser credential bootstrap: approval in the app or a
+pairing code. It validates literal loopback HTTP(S) targets without DNS lookup, posts using the browser-provided
+Origin, consumes the Protocol JSON reply and returns only the temporary credential to the UI. HTTP
 rejections retain their status codes for connect-screen guidance. The caller owns cancellation
 and the approval deadline; no shorter HttpClient timeout interrupts the two-minute app prompt.
-
-## Language queries
-
-Local language requests run off the dispatcher. Remote requests preserve the explicit workspace and
-map caller cancellation back to `OperationCanceledException`; the current project cannot retarget
-an in-flight request. Diagnostic freshness, coverage and dependency-file read-only state survive both paths.
-
-Language server inventory maps identically through local and WebSocket adapters for the LSP pane.
-
-Diagnostic scope, selected paths and per-file coverage map identically through both adapters.
-
-Host-wide LSP launcher settings round-trip in the shared host settings snapshot.
-
-Language adapters preserve offset/limit, total/truncated metadata and source preview/body
-fields identically across direct and remote calls.
-
-Local and remote language adapters preserve workspace configuration, restart requests, and saved
-versus active snapshots. State adapters retain workspace language metadata in every snapshot.
-
-
-IntelliJ terms review prepares the managed distribution when needed on the workspace host, through direct/off-dispatcher or typed WebSocket adapters. The remote request allows 15 minutes for download and artifact verification; cancellation reaches the host. Clients never read installation files locally, and older hosts report the operation unavailable.
-
-
-Context consent follows the standard project adapters: direct calls run off the dispatcher, remote calls carry exact reviewed identities and cancellation over typed RPC. Consent and installation live on the selected host; clients do not persist a local replacement receipt.
-
-
-Language adapters preserve project-root metadata and pagination identically for direct/WebSocket clients. Context local-only installation status uses the existing typed consent operation; it never implies acknowledgement.
-
-
-ContextAsync uses the same host implementation through off-dispatcher direct calls and generated WebSocket RPC. State mapping preserves enabled Context workspaces; a missing older-host method is unavailable. Native provisioning, authentication and indexing remain on the workspace host.
 
 `RpcTransports.RegisterTransport` scopes a fresh HTTP handler factory to an exact endpoint, normalizing
 HTTP/WebSocket schemes. It supports private userspace network routes without process-global proxy
@@ -207,7 +169,7 @@ settings. Pool identity includes the registration, preventing ordinary or replac
 a private connection. Every reconnect creates a new handler; failed attempts and final connection teardown
 dispose it. Registration disposal affects new channels; existing channels retain their selected route
 until disposed. Duplicate active registrations are rejected. Unix sockets and browser-default sockets
-retain their existing path; handler registrations are unavailable in browser builds.
+keep their own path; handler registrations are unavailable in browser builds.
 
 `RpcTransports.RegisterStreamTransport` registers a stream dialer instead, for networks that offer TCP streams
 but no sockets or custom handlers (the browser's own Tailscale node). Each connection dials a fresh stream, runs
@@ -216,3 +178,13 @@ subprotocol verification, bounded response head) and wraps it with `WebSocket.Cr
 route is exclusive: a failed dial never falls back to ordinary sockets. `StreamHttpHandler` carries plain HTTP/1.1
 over the same dialer for pairing (one request per connection, no redirects, Content-Length, chunked or
 close-delimited bodies); it refuses HTTPS because the private network encrypts the transport.
+
+## Language queries
+
+Local language requests run off the dispatcher. Remote requests preserve the explicit workspace and
+map caller cancellation back to `OperationCanceledException`; the current project cannot retarget
+an in-flight request. Every field of the request and result (diagnostic scope and coverage, pagination, previews and
+bodies, server inventory, workspace configuration, project roots, code actions and edits) maps identically through
+both adapters, and dependency files keep their read-only state. Language terms review runs on the workspace host,
+which prepares the managed distribution when needed; cancellation reaches the host, clients never read installation
+files locally, and older hosts report the operation unavailable.
