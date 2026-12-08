@@ -11,9 +11,11 @@ parent: module-ui
 ## Responsibility
 
 The feature views a `WorkbenchWindow` builds for its docking surface, in the partial files
-`ProjectPanels.cs` (Projects, Files, Specs), `ProjectHome.cs` (Welcome, Project Home, project and
-workspace actions, Create workspace flow), `GitPanels.cs` / `ChangesTree.cs` (Changes and Review) and
-`WorkbenchWindow.cs` (the empty-center receipt). A panel fills the container `DockSurface` gives it and
+`ProjectPanels.cs` (Projects, Files), `ProjectHome.cs` (Welcome, Project Home, project and
+workspace actions, Create workspace flow), `GitPanels.cs` / `ChangesTree.cs` (Changes) and
+`WorkbenchWindow.cs` (the empty-center receipt), plus the side tools `Panels/AgentPane.cs` (Agent) and
+`Panels/ForgePane.cs` (Forge). The Specs and Review tools are builtin plugins' tool windows (`plugin:spec-dialect:specs`,
+`plugin:review:review`); this spec covers how the workbench hosts them. A panel fills the container `DockSurface` gives it and
 never knows its arrangement: tab strips, group headers, side stacks and center topology belong to
 `Docking`, and a singleton tool renders the same wherever its group moves. Settings and dialogs are
 specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rendering in
@@ -56,10 +58,10 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 - The whole row is one rounded highlight: hover highlights it, and the selected project at Project Home stays
   highlighted.
 - Right-click opens the project context menu at the row without selecting or navigating; with the name
-  focused, the Context Menu key or Shift+F10 opens the same menu. The menu is Copy absolute path, Start work…, Open existing worktree…, Pin, separator,
-  Rename…, Close project…; Open existing worktree… and Rename… are plain text, the others carry icons. Rename (ThinkRail #764) opens the name dialog on the shown name and
+  focused, the Context Menu key or Shift+F10 opens the same menu. The menu is Copy absolute path, Start work…, Open existing worktree…, Pin (Unpin when pinned), separator,
+  Rename…, Close project…; Rename… is plain text, the others carry icons. Rename… opens the name dialog on the shown name and
   sends `HostStateChange.RenameProject`; every window follows the broadcast, restyling the row's text in place.
-  Upstream renames inline in the row; tereditor uses its name dialog, which also refuses leading or trailing spaces. Create is exactly the `+` flow (opening the project's home first if
+  The name dialog refuses leading or trailing spaces. Create is exactly the `+` flow (opening the project's home first if
   needed).
 - Open existing worktree… opens a chooser (`Panels/ExistingWorktreeDialog.cs`) fed by the host's list of
   unattached worktrees: branch and absolute path per row, detached-HEAD rows visible but disabled, an empty
@@ -126,8 +128,9 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   `ListEditorsAsync`, fetched lazily on first open, with explicit “Looking for editors…” and “No editors
   found” rows), Open changes (switches to that workspace, sets its Changes scope to All changes and opens the
   scrolling all-files review; disabled while the rail's change totals show none, and, for the open workspace,
-  Git lists no changed file), Copy name and Reveal in file manager (omitted for a remote host: the folder is on the other machine). A
-  managed worktree adds Rename and Remove worktree… (Delete icon; while the menu is open it reads Remove worktree (1.2 GiB)… once the host reports the disk space removal would free: GiB with one decimal from 1 GiB, else whole MiB, `<1 MiB` below one; the item reads Remove worktree (measuring)… until then, shows a size measured in the last 30 seconds at once, and resting the pointer on the row starts the measurement before the menu opens; the plain label shows again after the menu closes or when the measurement fails); an external one only Remove from tereditor, whose
+  Git lists no changed file), Copy name, Reveal in file manager (omitted for a remote host: the folder is on the other machine) and
+  Mark as unread or Mark as read. A
+  managed worktree adds Rename and Remove worktree… (Delete icon; while the menu is open it reads Remove worktree (1.2 GiB)… once the host reports the disk space removal would free: GiB with one decimal from 1 GiB, else whole MiB, `<1 MiB` below one; the item reads Remove worktree (measuring)… until then, shows a size measured in the last 30 seconds at once, and resting the pointer on the row starts the measurement before the menu opens; the plain label shows again after the menu closes or when the measurement fails); an external one only Remove from tereditor…, whose
   confirmation promises the checkout and its branch stay untouched. The Default workspace gets neither
   mutation. A locked worktree's Remove is disabled.
 - A plain folder has no workspace row: its tabs and terminal/agent actions sit directly beneath the
@@ -140,7 +143,8 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   editor. A rebuild of the rail by a broadcast, or focus moving to another window, keeps the editor open.
   While the host is unreachable a commit stays pending and is sent after reconnecting; other rejections
   report the error and end editing. The label is host state; the branch and folder never change.
-- Remove asks for confirmation (Git refuses a dirty worktree; the branch is kept). Removing the active
+- Remove asks for confirmation (the branch is kept). When Git refuses a worktree with modified or untracked files, a
+  second confirmation, Delete anyway, removes it with force and loses those changes. Removing the active
   workspace first moves to the previously selected workspace, or Project Home. From the confirmation until
   the host finishes, the row is dimmed and inert and its second line reads Removing…; a refusal restores it.
   The deletion runs on the host off the UI thread and never holds up the window: the open workspace stays
@@ -153,7 +157,7 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   are per-user profile state on the client, like rail expansion, so they survive restarts.
 - Opening a project lands on its Project Home, never auto-entering a workspace. Selecting a project row goes
   to that project's home, deselecting the active workspace.
-- The Add project `+` and the Welcome “Open project” card share one menu: Create project…, Open project, Enter host path…
+- The Add project `+` and the Welcome “Open project” card share one menu: Create project…, Open project…, Enter host path…
   (Enter path… locally, where the host is this computer), Clone repository…, and Recent (closed recent
   projects). Create, Open and Clone carry registry icons (NewFolder, OpenFolder, Clone); Enter path… and the Recent entries have none
   and keep their labels on the shared icon column's edge. Clone repository… asks for a URL, the parent folder (Choose… locally, typed on a remote host),
@@ -173,13 +177,12 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
 - A folder that is not a Git repository opens directly, with no offer to initialize one. Workspace
   creation stays disabled for it, since there is no repository for a worktree to attach to.
 
-- Workspace rows show an unread dot after the name (ThinkRail #770, `WorkspaceUnread.cs`): success for a finished or
+- Workspace rows show an unread dot after the name (`WorkspaceUnread.cs`): success for a finished or
   hand-marked result, warning for an agent waiting for input, danger for a failure, with the reason as tooltip. The dot has its own
   Auto column right of the name, vertically centered on the row, so a wrapping name never extends under it.
-  The workspace menu (rail row and header) offers Mark as unread or Mark as read for the current mark; see
+  The workspace menu offers Mark as unread or Mark as read for the current mark; see
   HostState.SPEC.md "Unread workspaces".
-- The unread dot sits in its own right-hand column of the workspace row, centered on the whole row and clear of the
-  actions button. Tab rows' status dots (agent status, failed mark) end on the same column: workspace and tab rows
+- The unread dot sits in its own right-hand column of the workspace row, centered on the whole row. Tab rows' status dots (agent status, failed mark) end on the same column: workspace and tab rows
   share one trailing inset (`RailDotInset`), so their dots have equal right edges and each is centered on its own row. A failure names its agents: the row tooltip reads "Claude Code in “Orchestrator” hit an
   error" (up to three agent/tab pairs, then "and N more"; "An agent hit an error" when only the host mark is known),
   and each failing agent terminal's own tab row (Projects tab list and tab strip) carries a danger dot in the tab's
@@ -188,7 +191,7 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   another result for that tab, when the agent record goes (closed or reset terminal), and when the workspace is read
   (seen in a focused window, or Mark as read).
 - A terminal tab's context menu (the Projects tab list, including terminals of other workspaces, and the tab strip) lists Close (with its icon) first, then Rename…,
-  then the items enabled plugins contribute (Plugin API W26). An agent terminal whose host record has a session
+  then the items enabled plugins contribute (Plugin API W26). Through that slot an agent terminal whose host record has a session
   id offers Copy session ID (Claude Code and Codex): it copies the bare id with the window clipboard and shows a
   "Copied session ID" toast. It is hidden, not disabled, while no id is known. The items come from the host's published
   agent records, so opening the menu does no work off memory. A phone has no tab menu.
@@ -204,8 +207,8 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   workspace and Work in project folder. Whether it has specs is asked lazily through
   `HasDurableSpecsAsync` for the one project at its home, off the UI thread; the cards wait for the first
   answer, later answers arrive after Markdown changes and refill the cards in place (also while they are not
-  attached, so cards that come back are never left empty), and a host that cannot answer leaves the ordinary two cards. Upstream's card seeds an agent prompt; with AI excluded it
-  opens the same Create workspace dialog, so specs are drafted on an isolated branch.
+  attached, so cards that come back are never left empty), and a host that cannot answer leaves the ordinary two cards. The card opens the Create workspace dialog, so specs
+  are drafted on an isolated branch.
 - Active plugins' project-scoped actions (W10) follow the two actions on Project Home. In a folder known not to be a
   repository, Work in project folder says only that files and terminals run in the folder (no "changes"), and
   Create workspace stays hidden.
@@ -241,7 +244,7 @@ can be set by a plugin (W18): uncommitted, one commit, the comparison target, or
 ## Files
 
 Files is one tool with a fixed header row: an **All | Changed** switch and, at its right, Go to file and Collapse all folders
-(ThinkRail #779, `FilesModes.cs`). **Changed** is the [Changes](#changes) view itself, unchanged (scope, target,
+(`FilesModes.cs`). **Changed** is the [Changes](#changes) view itself, unchanged (scope, target,
 List | Tree, diff opening, row actions, review-tab activation), built on first use and kept in the tool-content map
 under `changes`; the separate Changes tool is retired. **All** is the file tree below. The mode is window-wide and
 session-only, default All; Show Changes on Review, a plugin `RevealTool(…, "changes")` and the checks' Changes helper
@@ -251,13 +254,13 @@ reveal Files and select Changed in one step. The Changed label carries the scope
   disagree, and they are applied to in-memory rows only. A changed file shows its name and a trailing `M`/`A`/`U`/`R`
   letter in the status color (modified `Warning`, added and untracked `Success`, renamed `Info`); every ancestor
   folder, expanded or collapsed, shows its name and a trailing dot in `Warning`. Deleted files are not listed and
-  mark no folder. Paths are the host's `/`-spelled relative paths (see #775 below), so Windows separators cannot hide nested marks. A failed refresh keeps
+  mark no folder. Paths are the host's `/`-spelled relative paths, so Windows separators cannot hide nested marks. A failed refresh keeps
   the last marks; a switched workspace starts with none until its first read.
 - Git-ignored entries and everything inside an ignored folder are dimmed (`Hint`, italic).
 - Expanded All folders and collapsed Changed-tree folders (one set for every scope) are remembered per workspace in
   the profile (`Profile.FilesTrees`, keyed by workspace root, dropped when the workspace is removed), so they survive
   the All ↔ Changed switch, side-tab switches, workspace switches and restarts. A workspace with no memory yet
-  keeps the tree its project's previous workspace showed (the retained pane below), rather than upstream's empty one. A folder reopens when it or a folder inside it
+  keeps the tree its project's previous workspace showed (the retained pane below). A folder reopens when it or a folder inside it
   was left expanded (so a splitting compact chain keeps its expansion); collapsing a folder forgets the folders
   inside it. Collapse all folders collapses All, or
   every folder of Changed's Tree view when it has a change; it is disabled in Changed's List view and while Go to
@@ -274,10 +277,6 @@ reveal Files and select Changed in one step. The Changed label carries the scope
   Enter opens it kept and closes the box, a click opens it as a preview and a double click keeps it. Clearing the
   query, Escape, the button again or a workspace switch closes the box and shows the tree or Changed exactly as it
   was. A host below protocol 23 offers no button and the chord does nothing.
-- Not ported from #779: auto-reveal and highlight of the active editor tab's file, per-view scroll memory across
-  reloads (scroll survives within a session through pane retention), and the host-side `/` path fix and
-  `git check-ignore` reader (tereditor's host already lists `/`-compatible relative paths on macOS and Linux and
-  reports ignored state itself).
 
 Git-ignored Files rows remain openable and show a muted icon and chevron, a subtle italic label, and an “Ignored by git” tooltip. Icon-plugin refreshes preserve the ignored appearance.
 
@@ -309,9 +308,11 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
 - A file tab's Show in directory (Docking) reuses the path reveal that terminal folder links use: it shows the Files
   pane, expands the file's parents (a compact chain's row opens as one) and selects the file's node. It works on any host
   because the tree is host-driven.
-- Each row has its own context menu, with no icon on any row (plugin-contributed actions and the language-service entry included), so every label starts at the same edge: New file…, New folder…, separator, Reveal in Finder (Show in Explorer
+- Each row has its own context menu: New file…, New folder…, separator, Reveal in Finder (Show in Explorer
   on Windows, Show in file manager elsewhere; omitted for a remote host), Copy relative path (relative to the workspace root), Copy absolute path, Rename…, Move…, Copy…, and Move to Trash… (files and
-  folders alike). New creates inside a folder row and beside a file row (a compact chain's row stands for its
+  folders alike), then the language-service entries (Configure <server> language service (workspace)…, Open build
+  definition · <manifest>) and plugin-contributed actions. Some items carry icons; the menu's shared icon column keeps
+  every label on the same edge. New creates inside a folder row and beside a file row (a compact chain's row stands for its
   deepest folder); a typed `a/b.md` is a path. Rename selects the stem, so typing keeps the extension.
   One name dialog (`Dialogs.PathName`) takes the name: a name already listed in the destination shows an
   inline collision as it is typed and cannot be confirmed; the dialog stays open while the host acts and
@@ -382,21 +383,9 @@ Git-ignored Files rows remain openable and show a muted icon and chevron, a subt
 
 ## Specs
 
-- The builtin spec dialect owns this panel, built from its `graph` plugin method, loaded off the UI thread and discarded if the project
-  changed meanwhile. Roots are specs with no, a dangling or a self parent; roots and siblings sort by title.
-  A visited guard avoids repeated descendants. Parent cycles have no root and are reported by `spec_validate`.
-  Rows start expanded and mark the active file without rebuilding the panel.
-- Rows stay on one line: role icon, title (a ` — ` or ` – ` separator collapses to ` · `), then the role
-  (`ARCH`, `MODULE`, `SUBMODULE`, `TASK`, `GOAL`, or the normalized type) revealed on hover or keyboard
-  focus. The top-level `goal-and-requirements` spec reads `Main spec` in the accent. The automation help text
-  carries path and role unconditionally.
-- Row click previews the spec's document and double click or Enter keeps it, through the same flow as
-  Files. The chevron alone expands. An inline failed-read notice provides Retry. There is no toolbar, lifecycle status or graph
-  canvas, no editing.
-- An empty graph shows “No specifications in this project”.
-- A refresh re-reads into the mounted tree rather than rebuilding the panel. A read that fails keeps the
-  tree it last showed and puts an inline hint above it (“Specs could not be loaded: …”) with Retry, which
-  repeats the read; the hint goes when a read succeeds. It is never a window error.
+The Specs tool belongs to the builtin spec dialect plugin, which builds the panel from its `graph` method; its rows,
+loading, empty and error states are specified in [Spec dialect](../Tereditor.Plugins.SpecDialect/SPEC.md). A row opens
+its spec through the same preview and keep flow as Files.
 
 ## Changes
 
@@ -450,7 +439,8 @@ scroll position and expansion. A loaded snapshot stays visible while its replace
   rows so counts align.
 - Every file row, in both views, is wrapped in one frame that owns the whole highlight (hover, active diff,
   menu open), including the trailing menu slot. A hover- or focus-revealed chevron and right-click open the
-  same menu: View, Open as tab, Jump to file, Copy relative path, and Stage file / Unstage file where the scope allows it. Folder rows get no
+  same menu: View, Open as tab, Jump to file, Copy relative path, Stage file and Unstage file (each enabled only where
+  the scope and the file's status allow it). Folder rows get no
   menu.
 - Jump to file opens the current workspace's file as a kept document tab, regardless of the selected
   comparison or commit. It uses normal file navigation, including its missing-file error handling.
@@ -543,23 +533,13 @@ neighboring line shifts and expires when the block changes. Identical blocks inc
 size and original position, so removing a twin cannot transfer its decision. Keeping the final block
 marks the file viewed in the same update; explicitly unviewing it survives remounts. Historical and
 staged scopes have no Keep or Revert. Progress is session-local and clears when the tab closes.
-AI turn receipts, review guides and agent send actions are excluded from this port.
-
-User-requested 2026-10-20 headless Skia measurement (`--rendering-bench changes-review`): a stacked review of
-200 files whose first is a 20,000-line diff (1,500 changed lines, the rest context), 1000×700 window, Split
-layout, three interleaved fresh processes per build against the parent commit. Open to first frame with the
-large file's source drawn fell from 5.95–7.10 s to 0.74–1.29 s, and its allocations from 1.08 GB to
-106–126 MB. Scroll steps of 300 px over 120 steps went from a 481–607 ms median and 856–1,053 ms p95 to
-114–162 ms and 380–493 ms. Scroll allocations rose from 54–56 MB to 1.92–1.93 GB: the parent never leaves the
-naturally tall large file in 36,000 px, while the bounded file lets the run pass about a hundred small files
-whose diffs load and unload editors. These are synthetic results, not native presentation latency.
+AI turn receipts, review guides and agent send actions are not offered.
 
 ## File and diff views
 
 - Markdown file tabs render, don't read. A `.md`/`.markdown` file tab (from the file tree or the Specs
   panel — same open path) opens rendered by default and shows a slim `Preview | Source` header.
-  Source is the lazy read-only editor: tereditor uses the shared Scintilla frame on macOS in place of
-  upstream's `MonacoEditor`, with selectable text as the other-platform fallback. Source shows the
+  Source is the shared Scintilla editor on every platform. Source shows the
   complete file, including frontmatter and fenced code. The choice is per tab, survives tab switches,
   and is not persisted across reload. Renderer behavior and lifecycle live in [Rendering/SPEC.md](Rendering/SPEC.md).
 - Format views are chosen by the host's content metadata through the resource registry
@@ -654,12 +634,12 @@ whose diffs load and unload editors. These are synthetic results, not native pre
   `git diff` would.
 - A commit-scope diff is historical: it never offers an action that mutates the working tree.
 - Reverting from a diff tab. A diff whose modified side is the worktree (All changes, Uncommitted, Branch
-  and untracked files; never Staged or a commit) shows Revert file in its header, and on macOS each change
+  and untracked files; never Staged or a commit) shows Revert file in its header, and each change
   block of a source view carries its own Revert on the block's first row, on the modified side when split.
   A block is a run of added and removed lines with its line span on both sides; a file that is all added or
   all deleted has no block, only the file. Buttons follow the editor as it scrolls and are created when
   their row first comes into view. tereditor has no Ask agent action beside them. The rendered Markdown view
-  and the other-platform text fallback offer Revert file only. The controls show only while the connected
+  offers Revert file only. The controls show only while the connected
   host reports `HostProtocol.ChangeWritePath` (`SharedState.Supports`): they are absent until the handshake
   answers, go while the host is disconnected and return in place, and the Undo action is offered under the
   same gate.
@@ -674,26 +654,26 @@ whose diffs load and unload editors. These are synthetic results, not native pre
 
 ## Review
 
-The tool summarizes the changed-file count on the current branch, offers Show Changes (which reveals or
-restores Files and selects Changed) and, through the repo hosting registration (W28, `ReviewPullRequestHost`), hosts the branch's pull
+The Review tool is the [Review plugin](../Tereditor.Plugins.Review/SPEC.md)'s tool window. It summarizes the changed-file
+count on the current branch, offers Show Changes (which reveals or restores Files and selects Changed) and, through the repo hosting registration (W28, `ReviewPullRequestHost`), hosts the branch's pull
 request section contributed by the repo hosting provider that owns the remote ([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)
 today): a deterministic host flow of push plus the provider's calls (see Git.SPEC.md). The slot is empty, and only
 Show Changes remains, while no provider is enabled or recognizes the remote. The bullets below describe that
-section, whose code lives in the plugin's UI half. Upstream hangs this flow on its plan pane; tereditor has no plan, so it lives here and the
-description comes from the host's draft (branch name and commit subjects).
+section, whose code lives in the plugin's UI half (`GitHubReviewSection`, `GitHubPrFlow`); the description comes from the
+host's draft (branch name and commit subjects).
 
 - The open pull request is one state per workspace and branch, first looked up when the panel is drawn for
   that branch (the host's 60-second cache allowed), so startup never waits on the provider. Window activation with
   the panel built and every submit re-read it fresh. A lookup superseded by a newer one, by a submit's answer
   or by a branch switch is dropped; a failed lookup reads as no pull request.
-- A pull request line shows the branch's request in any state (`PR #N`, `Draft #N`, `Merged #N`, `Closed #N`) with its title, a checks glyph and the review verdict, edited in place; the chip links out to its URL through the system browser. It is absent until the lookup answers and when there is none, and the section grows downward only. Ready for review, Merge PR, Reopen and Delete remote branch sit beside the primary action.
+- A pull request line shows the branch's request in any state (`PR #N`, `Draft #N`, `Merged #N`, `Closed #N`) with its title, a checks glyph (re-read every 20 s while shown) and the review verdict, edited in place; the chip links out to its URL through the system browser. It is absent until the lookup answers and when there is none, and the section grows downward only. Ready for review, Merge PR, Reopen and Delete remote branch sit beside the primary action.
 - Without a pull request the panel offers Open PR and Open draft PR. Either fetches the draft (a failure
   toasts “Couldn't prepare the PR”) and opens the compose dialog with editable Title and Description; only
   its submit pushes. The submit reports whether the title was touched, is disabled for a blank title and
   reads `Pushing…` while it runs, during which the dialog cannot be closed. The dialog closes on success and
   stays open with its edits on a failure (“Open PR failed”); canceling forgets them.
 - With a pull request the action reads Push updates, `Push updates (N)` and primary-filled with “N new
-  commits aren't in PR #N yet” when the lookup reports unpushed commits. Unlike upstream it goes through
+  commits aren't in PR #N yet” when the lookup reports unpushed commits. It goes through
   the same dialog, titled Push updates and warning that the description overwrites the open PR's: the only
   source for a silent refresh here would be the regenerated commit list, which must not replace a
   hand-written description unseen.
@@ -744,6 +724,12 @@ disappearance shows.
 - Menus opened from a hidden trigger are placed against the trigger, not the pointer, so keyboard and pointer
   paths agree.
 
+## Agent and Forge panes
+
+The Agent pane (`agent`, rail icon robot) holds every agent's configuration: chips for the enabled and usable agents, where each ACP agent is its own chip with its own name and icon beside Claude Code, Pi and omp (one row that wraps; no dropdown, no second row), and the tabs Context, Settings, Capabilities and Account. A plus button after the chips opens Settings › ACP to add an agent. Plugins fill the tabs; Plugins/SPEC.md has the follow rules. It is one control per window and a workspace switch retargets each agent's content like the Code Intelligence pane ([Panels/SPEC.md](Panels/SPEC.md#code-intelligence-pane)). Its tab strip scrolls horizontally when narrow without a visible scrollbar. With no usable agent it says so and points to Settings, Plugins; with ACP on and no agent set up yet it says so and offers "Add an ACP agent". The default layout seats it in the right group after Files, Specs and Review ([Default layout](Docking/SPEC.md#default-layout)). When the focused tab is a session or chat of an agent, that agent's content describes that session (its terminal key or chat), not the first shown one.
+
+The Forge pane (`forge`, `ForgePane`) is one pane for every forge: it asks each active repo hosting provider with a Forge part (W28) which of the workspace's remotes it serves, off the UI thread with a 15 s deadline, and shows the chosen one's content. Several remotes get a row of choices, origin first, remembered per workspace for the session; none gets a plain line. A workspace change cancels the question and drops a late answer. What the content shows is the [Forge](../Tereditor.Plugins.Forge/SPEC.md) plugin's.
+
 ## Not built
 
 - Scroll-offset restoration across file/diff renderer detach and attach for delayed content. An
@@ -751,10 +737,9 @@ disappearance shows.
   switching away first saves that pending offset rather than the temporary clamped value. The rendered
   Markdown view and its source save their position in the tab's renderer view state; the pending-offset
   rule and the other views are not built.
-- The Changes tree shows a folder's `+N −M` aggregate only while the folder is collapsed (an expanded folder's
-  children already carry the counts); the folder rows always show it. Project and Changes tree rows also still
+- Showing a Changes tree folder's `+N −M` aggregate only while the folder is collapsed (an expanded folder's
+  children already carry the counts); folder rows always show it. Project and Changes rows also still
   use a fixed 28px height rather than the 22px side-pane row role.
-- CI status beside the pull request chip.
 - In pull request setup guidance: a Run action that executes a command in a new workspace terminal, git's
   own error text for a push that could not authenticate (the host reports only that it did) with the
   host-key hint derived from it, and host-platform commands for a remote host.
@@ -774,33 +759,3 @@ disappearance shows.
 - In a rendered Markdown diff, a `<details>` whose body Markdown splits across blocks is not regrouped
   into one disclosure, and a list is compared item by item only when both documents have the same number
   of top-level lists (otherwise an item counts as changed when it carries a mark).
-- Live refresh for remote hosts.
-
-Settings › Host offers a dedicated Tailscale client instance; plugin-owned Settings › Tailscale shows
-verified pairing requests and remembered-device revocation. See
-[Tailscale](../Tereditor.Plugins.Tailscale/SPEC.md).
-
-
-### Local browser connection consent
-
-A local browser can request access without copying a session token. The owning app presents
-Allow/Deny with the exact requesting Origin and the scope of access. Deny has initial keyboard
-focus; Escape, closing the prompt, browser cancellation and listener shutdown never grant access.
-The prompt uses the compiled local-browser fields inside the shared dialog frame and is owned
-by the current app window or its visible dialog. Settings › Host lists approved origins and offers
-Revoke access; credentials are never displayed there. This is ephemeral listener management,
-not a persistent host setting or a remote-client approval surface.
-
-Plugins settings preserves colored plugin assets. Claude and Discord use their brand colors in this listing; neutral marks use the current text foreground. This presentation does not change plugin activation or other workbench icons.
-
-The Java/Kotlin provider selector applies to every project on the connected host, and open Settings follows shared changes without replacing its page. Provider-specific project JDK, installation and importer configuration remain workspace-scoped.
-
-The Agent pane (`agent`, rail icon robot) holds every agent's configuration: chips for the enabled and usable agents, where each ACP agent is its own chip with its own name and icon beside Claude Code, Pi and omp (one row that wraps; no dropdown, no second row), and the tabs Context, Settings, Capabilities and Account. A plus button after the chips opens Settings › ACP to add an agent. Plugins fill the tabs; Plugins/SPEC.md has the follow rules. It is one control per window and a workspace switch retargets each agent's content like the Language pane below. Its tab strip scrolls horizontally when narrow without a visible scrollbar. With no usable agent it says so and points to Settings, Plugins; with ACP on and no agent set up yet it says so and offers "Add an ACP agent". Every layout preset seats it in the upper right rail group, after Specs and Files (after Review in the review preset), where the former Claude Code, Codex and Pi panes were opened. When the focused tab is a session or chat of an agent, that agent's content describes that session (its terminal key or chat), not the first shown one.
-
-The Language pane is one control for every workspace and project of a window: a switch calls its `Retarget`, which drops the old workspace's inventory, rows, added or expanded servers, status line and plugin-slot sections, cancels its requests (the pane's lifetime is replaced, so replies are rejected), closes its settings windows and reads the new inventory at once. Configuration views are kept per workspace and server, so an unsaved draft stays with its workspace and returns with it, and is never saved into another; views of workspaces that no longer exist are dropped.
-
-Each language-server configuration view also offers a project-wide start-before-agent checkbox. It saves immediately and does not alter workspace settings; see [language services](../Tereditor.Host.Core/Language/SPEC.md).
-
-The Settings navigation column is 224 wide. A section label takes the row after its icon and ends in an ellipsis when it does not fit, with its full text as a tooltip; the icon, label and highlight never pass the item. `--settings-navigation` checks it.
-
-Settings names its language-service category “Code Intelligence”. Server rows abbreviate “Language Server” and “LSP” to “LS” in display names and convey runtime status only with the left-hand vector mark or spinner, with a status tooltip and accessible name. Error and configuration details and actions remain visible. Protocol names, server identifiers and acquisition metadata retain their original spelling.
