@@ -492,7 +492,7 @@ internal sealed partial class PiChatSession : IAsyncDisposable
             busy = folder.Header.Status == ChatStatus.Running;
             if (busy)
             {
-                folder.AddQueued(text);
+                folder.AddQueued(text, attachments);
                 ScheduleFlush();
             }
         }

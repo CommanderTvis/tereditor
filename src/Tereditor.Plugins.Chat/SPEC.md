@@ -316,3 +316,7 @@ composer and is never claimed. Chat.UI references no A2UI project.
 The view is covered by `--claude-chat-ui` and `--claude-chat-e2e` (two views of one host for the shared draft), the records and the Claude Code host by `--claude-chat-host`, the
 chips by `--chat-chips`, mentions by `--chat-mentions`, the ACP and Pi hosts by `--acp` and `--pi`, and the
 project and dependency rules by `--conformance` (the boundary table).
+
+## Queued messages
+
+A message queued behind the running turn shows only in the queue strip above the composer (text, attachment names, Edit, Remove, Send now), never as a bubble. The view keeps it out of the rows; when the host releases it (`Queued` cleared: sent to the agent, or echoed by a steering backend) it gets its row at the end of the list, once, with its images. A removal push or a reset drops it from the queue.

@@ -76,9 +76,9 @@ internal sealed class PiFolder
 
     private long Next() => ++seq;
 
-    public ChatUserItem AddQueued(string text)
+    public ChatUserItem AddQueued(string text, IReadOnlyList<ChatAttachment>? attachments = null)
     {
-        var item = new ChatUserItem("q" + ++queued, Next(), text) { Queued = true };
+        var item = new ChatUserItem("q" + ++queued, Next(), text) { Queued = true, Attachments = attachments is { Count: > 0 } ? attachments : null };
         Put(item);
         return item;
     }

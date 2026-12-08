@@ -70,6 +70,9 @@ internal sealed class ChatTranscript
     private readonly Dictionary<string, List<string>> groupSteps = [];
     private readonly Dictionary<string, QuestionDraft> drafts = [];
     private readonly HashSet<string> pending = [];
+    // Messages waiting behind the turn. They have no row: the queue above the composer shows them, and a message gets its row at the end of
+    // the list when the host releases it, which is where the agent took it.
+    private readonly List<string> queuedIds = [];
 
     private static bool IsPending(ChatItem item) => item is ChatPermissionItem { Decision: ChatPermissionDecision.Pending } or ChatQuestionItem { Decision: ChatPermissionDecision.Pending };
 
@@ -96,13 +99,8 @@ internal sealed class ChatTranscript
     public ChatRow? Row(string id) => rowsById.GetValueOrDefault(id);
 
     /// <summary>The user messages waiting for the turn to end, read from the tail of the list.</summary>
-    public IReadOnlyList<ChatUserItem> QueuedMessages()
-    {
-        var queued = new List<ChatUserItem>();
-        for (var index = Rows.Count - 1; index >= 0 && index >= Rows.Count - 200; index--)
-            if (Rows[index].Item is ChatUserItem { Queued: true } message) queued.Insert(0, message);
-        return queued;
-    }
+    public IReadOnlyList<ChatUserItem> QueuedMessages() =>
+        [.. queuedIds.Select(id => items.GetValueOrDefault(id)).OfType<ChatUserItem>().OrderBy(message => message.Seq)];
 
     /// <summary>A copy of the references to every item held, for a search to order and scan off the UI thread.</summary>
     public IReadOnlyList<ChatItem> AllItems() => [.. items.Values];
@@ -151,7 +149,7 @@ internal sealed class ChatTranscript
 
     public void Reset()
     {
-        items.Clear(); children.Clear(); rowsById.Clear(); full.Clear(); groupOf.Clear(); groupSteps.Clear(); drafts.Clear(); pending.Clear();
+        items.Clear(); children.Clear(); rowsById.Clear(); full.Clear(); groupOf.Clear(); groupSteps.Clear(); drafts.Clear(); pending.Clear(); queuedIds.Clear();
         Rows.Clear();
     }
 
@@ -179,7 +177,15 @@ internal sealed class ChatTranscript
             if (!thread.Contains(item.Id)) thread.Add(item.Id);
             return;
         }
-        var known = items.ContainsKey(item.Id);
+        if (item is ChatUserItem { Queued: true })
+        {
+            if (rowsById.ContainsKey(item.Id)) Remove(item.Id);
+            items[item.Id] = item;
+            if (!queuedIds.Contains(item.Id)) queuedIds.Add(item.Id);
+            return;
+        }
+        // A released message is new to the list: its row is added now, after everything that arrived while it waited.
+        var known = items.ContainsKey(item.Id) && !queuedIds.Remove(item.Id);
         items[item.Id] = item;
         if (known && groupOf.TryGetValue(item.Id, out var grouped))
         {
@@ -275,6 +281,7 @@ internal sealed class ChatTranscript
     public void Remove(string id)
     {
         if (!items.ContainsKey(id)) return;
+        if (queuedIds.Remove(id)) { items.Remove(id); return; }
         if (groupOf.Remove(id, out var group))
         {
             groupSteps[group].Remove(id);

@@ -715,7 +715,7 @@ internal sealed partial class ChatView
                     DockPanel.SetDock(sendNow, Dock.Right);
                     sendNowButton = sendNow;
                 }
-                var line = new TextBlock { Foreground = Ui.Muted, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Text = "Queued: " + message.Text.ReplaceLineEndings(" ") };
+                var line = new TextBlock { Foreground = Ui.Muted, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Text = "Queued: " + message.Text.ReplaceLineEndings(" ") + QueueAttachmentNote(message) };
                 ToolTip.SetTip(line, message.Text + " \u2014 runs after the agent finishes");
                 row.Children.Add(remove); row.Children.Add(edit);
                 if (sendNowButton is not null) row.Children.Add(sendNowButton);
@@ -725,6 +725,13 @@ internal sealed partial class ChatView
             if (queueNotes.TryGetValue(message.Id, out var note))
                 queue.Children.Add(new TextBlock { Name = "ChatQueueNote", Text = note, Foreground = Ui.Danger, FontSize = 11, TextWrapping = TextWrapping.Wrap });
         }
+    }
+
+    // An attached image or file stays identifiable in the queue row, since the message has no bubble in the list yet.
+    private static string QueueAttachmentNote(ChatUserItem message)
+    {
+        var names = message.Attachments?.Select(attachment => attachment.Name).Where(name => name.Length > 0).ToList() ?? [];
+        return names.Count == 0 ? "" : " \u00B7 " + string.Join(", ", names);
     }
 
     private TextBox? editBox;

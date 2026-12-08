@@ -311,6 +311,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(InlineStylesCompose), InlineStylesCompose);
         T(nameof(ThinkingMarkdown), ThinkingMarkdown);
         T(nameof(UserBubbleDrawsText), UserBubbleDrawsText);
+        T(nameof(QueuedMessageHasNoBubble), QueuedMessageHasNoBubble);
         T(nameof(SelectedThoughtRow), SelectedThoughtRow);
         T(nameof(SelectionFrameInsets), SelectionFrameInsets);
         T(nameof(TextStartsAlign), TextStartsAlign);
@@ -3162,6 +3163,30 @@ internal static partial class ClaudeChatUiChecks
             context.DrawRectangle(Ui.Surface, null, new Rect(0, 0, 420, layout.Height + 20));
             layout.Draw(context, false, double.NegativeInfinity, double.PositiveInfinity);
         }
+    }
+
+    // A queued message lives only in the queue above the composer; it gets its bubble when the host releases it, after what arrived meanwhile.
+    private static void QueuedMessageHasNoBubble()
+    {
+        var transcript = new Tereditor.Plugins.Chat.UI.ChatTranscript();
+        var picture = new ChatAttachment("shot.png", "/tmp/shot.png") { Kind = "image" };
+        transcript.Upsert(new ChatUserItem("u1", 1, "first"));
+        transcript.Upsert(new ChatUserItem("q1", 2, "later") { Queued = true, Attachments = [picture] });
+        transcript.Upsert(new ChatNoticeItem("t1", 3, ChatNoticeLevel.Info, "step"));
+        transcript.Upsert(new ChatUserItem("q2", 4, "after that") { Queued = true });
+        Require(transcript.Rows.Select(row => row.Id).SequenceEqual(["u1", "t1"]), "Queued messages have no row in the transcript.");
+        Require(transcript.QueuedMessages().Select(message => message.Id).SequenceEqual(["q1", "q2"]) && transcript.QueuedMessages()[0].Attachments is [{ Name: "shot.png" }], "The queue lists them in order, with their attachments.");
+        transcript.Upsert(new ChatUserItem("q2", 4, "after that edited") { Queued = true });
+        Require(transcript.Rows.Count == 2 && transcript.QueuedMessages()[1].Text == "after that edited", "Editing a queued message changes the queue only.");
+        transcript.Remove("q2");
+        Require(transcript.QueuedMessages().Count == 1 && transcript.Item("q2") is null, "A removed queued message leaves the queue and holds no state.");
+        transcript.Upsert(new ChatNoticeItem("t2", 5, ChatNoticeLevel.Info, "step"));
+        transcript.Upsert(new ChatUserItem("q1", 2, "later") { Queued = false, Attachments = [picture] });
+        Require(transcript.Rows.Select(row => row.Id).SequenceEqual(["u1", "t1", "t2", "q1"]) && transcript.QueuedMessages().Count == 0 && transcript.Rows[^1].Item is ChatUserItem { Attachments: [{ Name: "shot.png" }] },
+            "A released message enters the transcript where it was taken, once, with its images.");
+        transcript.Upsert(new ChatUserItem("q3", 6, "held") { Queued = true });
+        transcript.Reset();
+        Require(transcript.QueuedMessages().Count == 0 && transcript.Rows.Count == 0, "A reset clears the queue.");
     }
 
     private static void UserBubbleDrawsText()
