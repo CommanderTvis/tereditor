@@ -43,7 +43,8 @@ public sealed partial class ProjectServices
                     else File.Move(path, target);
                     break;
                 case "trash":
-                    Trash(path);
+                    // Off the caller's thread like reveal: the embedded host runs on the UI thread until its first real await.
+                    await Task.Run(() => TrashAsync(path), cancellationToken);
                     break;
                 case "reveal":
                     // Process work stays off the caller's thread: the embedded host runs on the UI thread until its first real await.
@@ -59,15 +60,16 @@ public sealed partial class ProjectServices
     // Selects the entry in its folder rather than opening it; Linux asks the FileManager1 service, then opens the folder.
     private static void RevealFile(string path) => FileManagerReveal.Reveal(path);
 
-    private static void Trash(string path)
+    // Once started, a move to the trash runs to its end: stopping gio halfway would leave the caller not knowing where the file is.
+    private static async Task TrashAsync(string path)
     {
         if (OperatingSystem.IsWindows()) { WindowsTrash.Move(path); return; }
         if (OperatingSystem.IsMacOS()) { MacTrash.Move(path); return; }
         if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Moving files to the trash is not supported on this platform.");
         using var process = Process.Start(new ProcessStartInfo("gio") { ArgumentList = { "trash", "--", path }, UseShellExecute = false, RedirectStandardError = true })
             ?? throw new IOException("gio is not available to move files to the trash.");
-        var error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
+        var error = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
         if (process.ExitCode != 0) throw new IOException(error.Trim());
     }
 

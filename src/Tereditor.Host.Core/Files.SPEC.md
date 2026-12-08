@@ -117,7 +117,8 @@ no longer exists, so a session left on a removed workspace cannot bring its fold
 - `trash` moves the entry to the OS trash (`NSFileManager` on macOS, `gio trash` on Linux, the Recycle Bin on
   Windows), so a mis-click is recoverable. Windows recycling uses the recycle-on-delete and early-failure flags on a
   background STA thread through source-generated COM interop (`WindowsTrash.cs`), which NativeAOT keeps; an
-  unavailable recycle operation fails instead of falling back to a permanent delete.
+  unavailable recycle operation fails instead of falling back to a permanent delete. The move runs off the caller's
+  thread, and the host awaits `gio` without blocking a thread; once started it runs to its end.
 - `reveal` selects the entry in the file manager (`FileManagerReveal.cs`: `open -R`, `explorer /select,`; on Linux the
   FileManager1 `ShowItems` D-Bus call through `gdbus` or `busctl`, else `xdg-open` or `gio open` on the containing
   folder, run with AppImage `APPDIR` entries removed from the environment, off the caller's thread, and failing with a

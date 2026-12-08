@@ -182,6 +182,7 @@ internal static class ProjectChecks
                 catch (FileNotFoundException) { }
                 Directory.Delete(Path.Combine(fixture, "created-" + label), recursive: true);
             }
+            if (OperatingSystem.IsLinux()) await TrashWithoutBlocking(local, fixture);
             var snapshot = await remote.GetGitAsync();
             Require(!snapshot.IsRepository, "Non-git directory detected as repository.");
             var broken = Path.Combine(fixture, "broken-git");
@@ -550,4 +551,46 @@ internal static class ProjectChecks
 
     private static string UntrackedDiff(string path) =>
         $"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n@@ -0,0 +1 @@\n+Untracked content\n";
+    /// <summary>
+    /// Moving to the trash never blocks its caller (the embedded host runs on the UI thread until its first real await): with <c>gio</c> held
+    /// until released, the call has already returned; released, the entry lands in this check's own trash, never the user's.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    private static async Task TrashWithoutBlocking(IProjectServices local, string fixture)
+    {
+        if (Path.GetDirectoryName(Environment.GetEnvironmentVariable("PATH")?.Split(':').Select(directory => Path.Combine(directory, "gio")).FirstOrDefault(File.Exists) ?? "") is not { Length: > 0 } gioDirectory)
+        {
+            Console.WriteLine("SKIP trash without blocking: no gio");
+            return;
+        }
+        var shim = Directory.CreateDirectory(Path.Combine(fixture, "..", "gio-shim")).FullName;
+        var release = Path.Combine(shim, "release");
+        var started = Path.Combine(shim, "started");
+        File.WriteAllText(Path.Combine(shim, "gio"), $"#!/bin/sh\ntouch '{started}'\nwhile [ ! -e '{release}' ]; do sleep 0.05; done\nexec '{Path.Combine(gioDirectory, "gio")}' \"$@\"\n");
+        File.SetUnixFileMode(Path.Combine(shim, "gio"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var data = Directory.CreateDirectory(Path.Combine(shim, "data")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(fixture, "trashed.txt"), "trash me\n");
+        var (path, xdg) = (Environment.GetEnvironmentVariable("PATH"), Environment.GetEnvironmentVariable("XDG_DATA_HOME"));
+        Environment.SetEnvironmentVariable("PATH", shim + ":" + path);
+        Environment.SetEnvironmentVariable("XDG_DATA_HOME", data);
+        try
+        {
+            var trashing = local.ApplyFileActionAsync(new("trash", "trashed.txt")).AsTask();
+            Require(!trashing.IsCompleted, "Moving to the trash must return to its caller while gio runs.");
+            using (var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                while (!File.Exists(started)) await Task.Delay(20, limit.Token);
+            Require(!trashing.IsCompleted, "Moving to the trash must wait for gio to finish.");
+            File.WriteAllText(release, "");
+            await trashing.WaitAsync(TimeSpan.FromSeconds(20));
+            Require(!File.Exists(Path.Combine(fixture, "trashed.txt")) && File.Exists(Path.Combine(data, "Trash", "files", "trashed.txt")),
+                "A trashed file must leave the workspace for the trash.");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PATH", path);
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", xdg);
+            File.WriteAllText(release, "");
+        }
+        Console.WriteLine("PASS trash: returns to its caller while gio runs, and lands in the trash");
+    }
 }
