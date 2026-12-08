@@ -117,6 +117,20 @@ public static partial class PiLaunch
     /// <summary>Whether a recorded session is a session file rather than an id.</summary>
     public static bool IsSessionFile(string session) => session.EndsWith(".jsonl", StringComparison.Ordinal) || session.Contains('/') || session.Contains('\\');
 
+    /// <summary>
+    /// Whether the session a terminal's command line names (<see cref="SessionOf"/>: an id or a file) is the session stored in <paramref name="file"/>.
+    /// Pi names its files <c>&lt;timestamp&gt;_&lt;id&gt;.jsonl</c>, so a recorded id matches the part after the first underscore.
+    /// </summary>
+    public static bool SessionMatches(string recorded, string file)
+    {
+        if (recorded.Length == 0 || file.Length == 0) return false;
+        if (string.Equals(recorded.Replace('\\', '/'), file.Replace('\\', '/'), StringComparison.Ordinal)) return true;
+        if (IsSessionFile(recorded)) return false;
+        var name = Path.GetFileNameWithoutExtension(file);
+        var underscore = name.IndexOf('_', StringComparison.Ordinal);
+        return underscore >= 0 && string.Equals(name[(underscore + 1)..], recorded, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex(@"^[A-Za-z0-9_./~+=:@%,-]+$")]
     private static partial Regex SafeWord();
 

@@ -20,8 +20,11 @@ public static class AgentLaunchMenu
     /// <summary>Continue the newest session of the workspace (Pi's and omp's <c>-c</c>).</summary>
     public static AgentLaunchPreset Continue { get; } = new("continue", "Continue the last session") { Icon = ActionIcon.Continue };
 
-    /// <summary>Pick a past session in the agent's own selector (Pi's and omp's <c>-r</c>).</summary>
-    public static AgentLaunchPreset Resume { get; } = new("resume", "Resume a session") { Icon = ActionIcon.Resume };
+    /// <summary>
+    /// Pick one of this workspace's earlier sessions from tereditor's list (the chat's Past conversations list). The label ends in an ellipsis because
+    /// the item opens that list before anything starts.
+    /// </summary>
+    public static AgentLaunchPreset Resume { get; } = new("resume", "Resume a session\u2026") { Icon = ActionIcon.Resume };
 
     /// <summary>Start one session with the agent's agent teams on, whatever its setting (Claude Code's experimental teams).</summary>
     public static AgentLaunchPreset AgentTeams { get; } = new("agent-teams", "With agent teams");

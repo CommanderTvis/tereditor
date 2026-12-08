@@ -63,11 +63,16 @@ with the Presentation cards Claude Code's page uses (`PresentationChoice` in [Ag
   start a launcher, and a resume (`LauncherCommandOptions.ResumeSessionId`). In chat mode they open a chat as before. The launcher's line
   (`TerminalCommand`) is the terminal line in both modes, for a start that has no chat (an edited command, Blueprint).
 - Start menu: the start button's right-click menu is the shared `AgentLaunchMenu` (Agent.UI; a tap opens it on a touch screen, with a plain
-  start first). In terminal mode it offers Continue the last session (`pi -c`) and Resume a session (`pi -r`, Pi's own selector); neither
-  line carries `--session-id`, which Pi refuses beside `-c` or `-r` (`docs/cli.md`, Constraints), nor an opening prompt. In chat mode it offers
-  Continue only: the chat resumes the newest session the host lists (`ChatContract.Sessions`), or starts a new one with a notice when there is
-  none; a chat picks other sessions from its own Past conversations list, so Resume is left out there. A tab started with `-c` or `-r` names no
-  session on its command line, so its revive starts a new session. omp's launcher menu (another change) is meant to use the same presets.
+  start first). Both presentations offer Continue the last session and "Resume a session…". Continue in a terminal is `pi -c`; in a chat it
+  resumes the newest session the host lists (`ChatContract.Sessions`), or starts a new one with a notice when there is none. Resume lists this
+  workspace's sessions (the host reads Pi's store for the folder, 50 newest, title from the session's name or first prompt; `ChatSessionPicker`,
+  the chat's Past conversations list) and opens the chosen one: a chat resumes it, a terminal runs `pi --session <file>` (no `--session-id`,
+  which Pi refuses beside `-c`, `-r` and `--session` (`docs/cli.md`, Constraints), and no opening prompt). A session a Pi chat of the workspace runs
+  focuses that chat; one a Pi terminal runs (the tab's recorded id or file, `PiLaunch.SessionMatches`: Pi names files `<timestamp>_<id>.jsonl`) focuses that tab.
+  Pi's own `-r` selector can include other directories (Tab); this list is the workspace's folder only. A tab started with `-c` names no
+  session on its command line, so its revive starts a new session. Verified against Pi 1.7.0 (the pin): `--session <path|id>`, `--continue`, `--resume` and
+  `--session-dir` exist in `--help`, and a session file written in the documented format (`~/.pi/agent/sessions/--<path>--/<timestamp>_<id>.jsonl`) is read by
+  `pi --export`. Opening one with a real model turn was not run (no model key here). omp's launcher menu uses the same presets.
 - Line (`PiLaunch.Line`, shared by the UI and the host's revive): `[TEREDITOR_UI_LAUNCH=pi] [VAR=value…] pi [contributed arguments]
   [--session <file> | -c | -r | --session-id <id>] [--model <m>] [--thinking <level>] [--tools +codemode] [-e <extension>] [--append-system-prompt <text>]
   [-- @image… prompt]`, from Pi's `docs/cli.md` (1.7.0). A new start gets its own `--session-id` (Pi 0.76.0 or later; Pi prints a one-line warning

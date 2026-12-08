@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 
@@ -65,9 +66,8 @@ public sealed class PiUI : PluginUIModule
         return LauncherAvailability.Of(contributions, missing, status?.Installed);
     }
 
-    /// <summary>The start button's menu: continue and resume in a terminal; only continue in a chat, which resumes from its Past conversations list.</summary>
-    public static IReadOnlyList<AgentLaunchPreset> LaunchPresets(bool inTerminal) =>
-        inTerminal ? [AgentLaunchMenu.Continue, AgentLaunchMenu.Resume] : [AgentLaunchMenu.Continue];
+    /// <summary>The start button's menu: continue the newest session, or pick an earlier one of this workspace from a list. Both presentations offer both.</summary>
+    public static IReadOnlyList<AgentLaunchPreset> LaunchPresets { get; } = [AgentLaunchMenu.Continue, AgentLaunchMenu.Resume];
 
     public override PluginDisposer? Activate(IPluginUIContext context)
     {
@@ -106,11 +106,42 @@ public sealed class PiUI : PluginUIModule
             }
             return current;
         }
-        void OpenChat(string workspace, ChatOpenParams open, string? prompt = null, IReadOnlyList<string>? images = null) =>
-            ChatDocuments.Open(context, PiChat.Agent, workspace, open.ChatId, "Pi", open, prompt, images ?? []);
+        void OpenChat(string workspace, ChatOpenParams open, string? prompt = null, IReadOnlyList<string>? images = null, string title = "Pi") =>
+            ChatDocuments.Open(context, PiChat.Agent, workspace, open.ChatId, title, open, prompt, images ?? []);
         bool InTerminal() => PiPresentations.InTerminal(context.Settings<PiSettings>(), status);
-        async Task StartAsync(string workspace, string? group, AgentLaunchPreset? preset)
+        var sessionPicker = new ChatSessionPicker(context);
+        // What choosing a session does: one a Pi chat or terminal of this workspace already runs is focused; any other opens as the presentation says.
+        async Task OpenSessionAsync(string workspace, string? group, ChatSessionInfo session)
         {
+            if (session.ChatId is { } running)
+            {
+                ChatDocuments.Open(context, PiChat.Agent, workspace, running, session.Title);
+                return;
+            }
+            var open = context.Host().Terminals.GetValueOrDefault(workspace)?.FirstOrDefault(tab =>
+                tab.Agent is { Kind: PiManifest.Id, SessionId: { Length: > 0 } recorded } && PiLaunch.SessionMatches(recorded, session.SessionId));
+            if (open is not null)
+            {
+                await context.OpenTerminalAsync(workspace, new() { TabKey = open.TabKey });
+                return;
+            }
+            if (!InTerminal())
+            {
+                OpenChat(workspace, new ChatOpenParams(workspace, ChatDocuments.NewId()) { ResumeSessionId = session.SessionId }, title: session.Title);
+                return;
+            }
+            if (await Prepare() is not { } ready) return;
+            await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new() { ResumeSessionId = session.SessionId }, ready), GroupId = group });
+        }
+        async Task StartAsync(string workspace, string? group, AgentLaunchPreset? preset, Control anchor)
+        {
+            if (preset?.Id == AgentLaunchMenu.Resume.Id)
+            {
+                // The host reads the workspace's session files off the UI thread; the list is the chat's Past conversations list.
+                await sessionPicker.ShowAsync(anchor, async token => (await context.RequestAsync(ChatContract.Sessions, new ChatSessionsParams(workspace), token)).Sessions,
+                    session => _ = OpenSessionAsync(workspace, group, session), "Pi has no earlier session in this workspace.");
+                return;
+            }
             if (!InTerminal())
             {
                 string? resume = null;
@@ -148,12 +179,12 @@ public sealed class PiUI : PluginUIModule
             CreateIcon = (size, color) => PiGlyph.Create(size, color)
         });
         // Like Claude's start button, Pi starts from the strip of a workspace's tabs: a chat, or a terminal in terminal mode. Its right-click menu
-        // continues the newest session (pi -c, or in a chat the newest session the host lists) or opens Pi's own session selector (pi -r), which a
-        // chat does not have: a chat resumes from its Past conversations list instead.
+        // continues the newest session (pi -c, or in a chat the newest session the host lists) or lists this workspace's earlier sessions to pick one
+        // (a chat resumes it, a terminal runs pi --session <file>).
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("pi-chat", (workspace, group) =>
         {
             var button = AgentConfigPane.StartButton("NewPi", "Start Pi", "Start Pi (early support)", PiGlyph.Create(16));
-            AgentLaunchMenu.Attach(button, "PiLaunchMenu", "Start Pi", () => LaunchPresets(InTerminal()), preset => _ = StartAsync(workspace, group, preset));
+            AgentLaunchMenu.Attach(button, "PiLaunchMenu", "Start Pi", () => LaunchPresets, preset => _ = StartAsync(workspace, group, preset, button));
             return button;
         }));
         context.WatchHost(host => string.Join("\n", host.Terminals.SelectMany(pair =>

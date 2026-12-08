@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Chat;
@@ -134,7 +135,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         context.Method(ChatContract.Fork, (_, _, _) => throw Unsupported("Pi cannot fork here yet."));
         context.Method(ChatContract.StopTask, (_, _, _) => throw Unsupported("Pi has no background tasks."));
         context.Method(ChatContract.ItemDetail, (p, _, _) => ValueTask.FromResult(new ChatDetail(Session(p.WorkspaceId, p.ChatId).ItemDetail(p.ItemId) ?? "")));
-        context.Method(ChatContract.Sessions, (p, _, ct) => new ValueTask<ChatSessionList>(Task.Run(async () => ListSessions(await RootOf(p.WorkspaceId, ct)), ct)));
+        context.Method(ChatContract.Sessions, (p, _, ct) => new ValueTask<ChatSessionList>(Task.Run(async () => ListSessions(await RootOf(p.WorkspaceId, ct), ct), ct)));
         context.Method(ChatContract.Files, async (p, _, ct) => await FindFilesAsync(p, ct));
         context.Method(ChatContract.CompletePath, async (p, _, ct) => await CompletePathAsync(p, ct));
     }
@@ -228,13 +229,13 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
     }
 
     /// <summary>Pi's stored sessions for a directory, newest first: <c>--&lt;path with / as -&gt;--</c> under the sessions root.</summary>
-    internal ChatSessionList ListSessions(string cwd)
+    internal ChatSessionList ListSessions(string cwd, CancellationToken cancellationToken = default)
     {
         var directory = Path.Combine(sessionsRoot(), "--" + cwd.TrimStart('/', '\\').Replace('/', '-').Replace('\\', '-').Replace(':', '-') + "--");
         if (!Directory.Exists(directory)) return new([]);
-        var files = new DirectoryInfo(directory).EnumerateFiles("*.jsonl").OrderByDescending(file => file.LastWriteTimeUtc).Take(50);
+        var files = AgentSessionScan.Newest([directory], 50, cancellationToken);
         var open = sessions.Values.Where(session => session.Active && session.SessionFile is not null).ToDictionary(session => session.SessionFile!, session => session);
-        return new([.. files.Select(file => new ChatSessionInfo(file.FullName, TitleOf(file.FullName), file.LastWriteTimeUtc.ToString("o"))
+        return new([.. files.Select(file => new ChatSessionInfo(file.FullName, TitleOf(file.FullName, cancellationToken), file.LastWriteTimeUtc.ToString("o"))
         {
             ChatId = open.TryGetValue(file.FullName, out var live) ? ChatOf(live) : null
         })]);
@@ -243,11 +244,11 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
     private string? ChatOf(PiChatSession session) => sessions.FirstOrDefault(pair => ReferenceEquals(pair.Value, session)).Key.Item2;
 
     // The session's first user message, or the name the user gave it.
-    private static string TitleOf(string path)
+    private static string TitleOf(string path, CancellationToken cancellationToken)
     {
         try
         {
-            foreach (var line in File.ReadLines(path).Take(200))
+            foreach (var line in AgentSessionScan.Lines(path, AgentSessionScan.TitleLines, cancellationToken))
             {
                 using var document = JsonDocument.Parse(line);
                 var root = document.RootElement;
