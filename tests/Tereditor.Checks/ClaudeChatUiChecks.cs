@@ -4299,6 +4299,19 @@ internal static partial class ClaudeChatUiChecks
             PressKey(panel.GetVisualDescendants().OfType<StackPanel>().First(item => item.Name == "ChatPermission"), Key.D4);
             E2eWorkspace.Until(() => chat.Answers.Count == 1);
             Require(chat.Answers[0] is { Allow: false, OptionId: "never" }, "Key 4 sends the fourth option's id, and a reject kind is a denial.");
+
+            // A request titled with a whole script: the question stays short and bold, the script is monospaced at normal weight inside a box that scrolls.
+            var script = string.Join("\n", Enumerable.Range(0, 80).Select(line => $"print('step {line}')"));
+            chat.Push(Item(Ask() with { Id = "script", RequestId = "req-script", Title = "python3 -c \"" + script + "\"", Prompt = "Allow \"python3 -c " + script + "\"?" })); Frame(window); Frame(window);
+            var scrolled = panel.GetVisualDescendants().OfType<ScrollViewer>().First(box => box.Name == "ChatRequestCommand");
+            var code = scrolled.GetVisualDescendants().OfType<TextBlock>().First();
+            Require(view.RequestPrompt == "Allow this action?" && code.FontFamily == Ui.CodeFont && code.FontWeight == FontWeight.Normal && scrolled.Bounds.Height <= ChatPopup.CodeMaxHeight + 1 && scrolled.Bounds.Bottom <= panel.Bounds.Height + 1,
+                $"A long command is monospaced at normal weight and stays inside a box of at most {ChatPopup.CodeMaxHeight}px (height {scrolled.Bounds.Height}).");
+            // A tooltip for code shows a truncated preview, monospaced, with bounds.
+            var tip = ChatPopup.CodeTip(script);
+            var tipText = (TextBlock)tip.Content!;
+            Require(tipText.FontFamily == Ui.CodeFont && tipText.FontWeight == FontWeight.Normal && tipText.Text!.Length <= ChatPopup.TipMaxChars + 1 && tipText.Text.EndsWith('\u2026') && double.IsFinite(tip.MaxHeight) && double.IsFinite(tip.MaxWidth),
+                "A tooltip for a command is a bounded, monospaced preview, cut with an ellipsis.");
         }
         finally { window.Close(); }
     }

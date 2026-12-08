@@ -114,10 +114,23 @@ internal sealed partial class ChatView
         fold.Name = "ChatRequestFold";
         DockPanel.SetDock(fold, Dock.Right);
         head.Children.Add(fold);
-        var title = new TextBlock { Name = "ChatRequestTitle", Text = item.Prompt ?? (plan ? "Accept this plan?" : $"Do you want to proceed with {item.ToolName}?"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Ui.TextBrush, VerticalAlignment = VerticalAlignment.Center };
-        head.Children.Add(title);
+        // A request the agent titled with a command or a script (ACP) keeps the question short and bold; the command itself is code: monospaced, normal
+        // weight, in a box that scrolls past a sensible height, so a whole script never grows past the panel onto the composer.
+        var longTitle = item.Options.Count > 0 && item.Title is { Length: > 0 } call && (call.Length > 60 || call.Contains('\n'));
+        var title = new TextBlock { Name = "ChatRequestTitle", Text = longTitle ? "Allow this action?" : item.Prompt ?? (plan ? "Accept this plan?" : $"Do you want to proceed with {item.ToolName}?"), FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = Ui.TextBrush, VerticalAlignment = VerticalAlignment.Center };
+        Control titleControl = title;
+        head.Children.Add(titleControl);
         root.Children.Add(head);
         if (requestFolded) return root;
+        if (longTitle)
+            root.Children.Add(new ScrollViewer
+            {
+                Name = "ChatRequestCommand",
+                MaxHeight = ChatPopup.CodeMaxHeight,
+                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+                Content = new SelectableTextBlock { Name = "ChatRequestCommandText", Text = item.Title, TextWrapping = TextWrapping.Wrap, FontFamily = Ui.CodeFont, FontWeight = FontWeight.Normal, FontSize = 12, Foreground = Ui.TextBrush }
+            });
 
         commandBox = null;
         var offered = item.Options.Count > 0;

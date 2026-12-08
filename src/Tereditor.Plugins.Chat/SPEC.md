@@ -323,3 +323,8 @@ project and dependency rules by `--conformance` (the boundary table).
 ## Queued messages
 
 A message queued behind the running turn shows only in the queue strip above the composer (text, attachment names, Edit, Remove, Send now), never as a bubble. The view keeps it out of the rows; when the host releases it (`Queued` cleared: sent to the agent, or echoed by a steering backend) it gets its row at the end of the list, once, with its images. A removal push or a reset drops it from the queue.
+
+## Code is monospaced
+
+A command, script, path, tool input or output is drawn in the app monospace font at normal weight, in tool rows, the request panel and tooltips, for every backend. A request the agent titled with a long or multi-line command (ACP) shows the short bold question "Allow this action?" and the command in a scrolling box of at most `ChatPopup.CodeMaxHeight`. A tooltip for a path or command (`ChatPopup.CodeTip`) is bounded and cut to `TipMaxChars` with an ellipsis.
+

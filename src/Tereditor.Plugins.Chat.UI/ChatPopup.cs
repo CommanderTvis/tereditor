@@ -20,6 +20,20 @@ internal static class ChatPopup
     /// <summary>The height of a one-line picker row, and the width of the column that holds the check mark.</summary>
     internal const double RowHeight = 26, CheckWidth = 16;
 
+    /// <summary>The tallest a block of code, a command or a tool's input or output grows in a panel or a tooltip before it scrolls or is cut.</summary>
+    internal const double CodeMaxHeight = 160;
+
+    /// <summary>The longest text a tooltip shows; a longer command or script is cut with an ellipsis.</summary>
+    internal const int TipMaxChars = 600;
+
+    /// <summary>A tooltip for a command, path or other code: monospaced at normal weight, a bounded width and height, a truncated preview of a long text.</summary>
+    internal static ToolTip CodeTip(string text)
+    {
+        var shown = text.Length <= TipMaxChars ? text : text[..TipMaxChars].TrimEnd() + "\u2026";
+        var block = new TextBlock { Name = "ChatCodeTip", Text = shown, FontFamily = Ui.CodeFont, FontWeight = FontWeight.Normal, FontSize = 12, TextWrapping = TextWrapping.Wrap, Foreground = Ui.TextBrush };
+        return new ToolTip { Content = block, MaxWidth = 520, MaxHeight = CodeMaxHeight + 40, Padding = new Thickness(8, 6) };
+    }
+
     /// <summary>The horizontal inset of a row's content, and of every label that lines up with it.</summary>
     internal const double RowInset = 8;
 

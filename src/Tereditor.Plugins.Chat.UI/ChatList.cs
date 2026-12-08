@@ -597,6 +597,17 @@ internal sealed class ChatList : ScrollViewer
         if (hit.Kind is not (ChatHitKind.Toggle or ChatHitKind.CopyCode or ChatHitKind.Tip)) context.DrawLine(new Pen(Ui.Accent, 1), new Point(hit.Bounds.Left, hit.Bounds.Bottom), new Point(hit.Bounds.Right, hit.Bounds.Bottom));
     }
 
+    private (string Text, ToolTip Tip)? codeTip;
+
+    private ToolTip? CodeTipFor(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        if (codeTip is { } known && known.Text == text) return known.Tip;
+        var tip = ChatPopup.CodeTip(text);
+        codeTip = (text, tip);
+        return tip;
+    }
+
     private void TrackHover(Point point, int index)
     {
         (string, ChatHit)? next = null;
@@ -610,7 +621,9 @@ internal sealed class ChatList : ScrollViewer
             else if (row.Item is ChatToolItem or ChatThinkingItem or ChatActivityItem && local.Y < 24) next = (row.Id, new ChatHit(new Rect(0, 0, width, 22), ChatHitKind.Toggle));
         }
         var overText = next is null && index >= 0 && point.Y <= tops[^1] && OverText(index, point);
-        ToolTip.SetTip(surface, next?.Item2.Kind switch { ChatHitKind.CopyCode => copiedCode == next?.Item2.Arg ? "Copied" : "Copy code", ChatHitKind.Tip => next?.Item2.Arg, ChatHitKind.NoticeAction => "Opens a terminal and runs: " + next?.Item2.Arg, _ => null });
+        // A path or command is code: its tooltip is monospaced and bounded, built once per text.
+        object? tip = next?.Item2.Kind switch { ChatHitKind.CopyCode => copiedCode == next?.Item2.Arg ? "Copied" : "Copy code", ChatHitKind.Tip => CodeTipFor(next?.Item2.Arg), ChatHitKind.NoticeAction => CodeTipFor("Opens a terminal and runs: " + next?.Item2.Arg), _ => null };
+        ToolTip.SetTip(surface, tip);
         surface.Cursor = next is not null && next.Value.Item2.Kind != ChatHitKind.Tip ? Hand : selecting || overText ? TextCursor : null;
         if (next?.Item1 == hoverHit?.RowId && next?.Item2 == hoverHit?.Hit) return;
         hoverHit = next;

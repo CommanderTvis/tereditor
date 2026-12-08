@@ -909,7 +909,7 @@ internal sealed class ChatRowLayout : IDisposable
                 var path = tool.FilePath ?? InputText(input, "file_path");
                 if (path.Length > 0)
                 {
-                    var link = Make("Open diff: " + path, Ui.Accent, 12, inner - 8, maxLines: 1);
+                    var link = Make("Open diff: " + path, Ui.Accent, 12, inner - 8, mono: true, maxLines: 1);
                     var linkBox = Place(link, left + 4, y);
                     hits.Add(new(linkBox.Inflate(2), ChatHitKind.OpenDiff));
                     y += link.Height + 4;
