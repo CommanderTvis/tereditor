@@ -29,10 +29,17 @@
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
-      "tereditor.plugins.omp": {
+      "tereditor.plugins.chat": {
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.omp": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )",
+          "Tereditor.Plugins.Chat": "[1.0.0, )"
         }
       }
     },

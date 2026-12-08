@@ -128,10 +128,27 @@
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
       },
-      "tereditor.plugins.omp": {
+      "tereditor.plugins.chat": {
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.chat.ui": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.2.1, )",
+          "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Chat": "[1.0.0, )",
+          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.omp": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )",
+          "Tereditor.Plugins.Chat": "[1.0.0, )"
         }
       },
       "tereditor.plugins.ui.kit": {

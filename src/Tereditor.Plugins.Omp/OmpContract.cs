@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Chat;
 
 namespace Tereditor.Plugins.Omp;
 
@@ -206,7 +207,8 @@ public sealed record OmpSettings
 
 public static class OmpContract
 {
-    public const int WireVersion = 3;
+    /// <summary>The wire version; 4 added the shared chat contract's session list, which the launcher's Resume reads.</summary>
+    public const int WireVersion = 4;
 
     public static readonly PluginMethod<OmpNoParams, OmpStatus> Status = new("status");
     public static readonly PluginMethod<OmpWorkspaceParams, OmpContextSnapshot> Context = new("context");
@@ -234,8 +236,8 @@ public static class OmpContract
 
     public static readonly PluginContract Contract = PluginContract.Create<OmpSettings>(OmpManifest.Id, WireVersion,
         [Status, Context, CreateContextFile, ImportSignIn, Install, CancelInstall, Remove, Extensions, ChangeExtension, CancelExtensionChange,
-            OmpIdeContract.IdeReply, OmpIdeContract.IdeContext],
-        [OmpIdeContract.IdeRequest, OmpIdeContract.IdeChanged], OmpJson.Default);
+            OmpIdeContract.IdeReply, OmpIdeContract.IdeContext, ChatContract.Sessions],
+        [OmpIdeContract.IdeRequest, OmpIdeContract.IdeChanged], OmpJson.Default, ChatContract.Json);
 }
 
 [JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<OmpContextScope>), typeof(PluginJson.EnumConverter<OmpContextTarget>)])]

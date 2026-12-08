@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
+using Tereditor.Plugins.Chat;
 
 namespace Tereditor.Plugins.Omp.Host;
 
@@ -287,6 +288,9 @@ public sealed partial class OmpHost : PluginHostModule
             _ = Task.Run(async () => context.Log.Info("omp setup wizard: " + await SkipSetupWizardAsync(command, home)));
         }
 
+        // The launcher's "Resume a session…" list: read off the caller's thread, bounded and canceled with the request.
+        context.Method(ChatContract.Sessions, (p, _, ct) => new ValueTask<ChatSessionList>(Task.Run(async () =>
+            OmpSessions.List(await RootOf(p.WorkspaceId, ct), OmpSessions.Roots(HomeDirectory, sessions), ct), ct)));
         context.Method(OmpContract.Status, async (_, _, token) => await Task.Run(() => StatusAsync(token), token));
         // A finished download prepares the profile, which waits for the program.
         ManagedDownloads.Register(context, managed, OmpContract.Install, OmpContract.CancelInstall, OmpContract.Remove, token => Task.Run(() => StatusAsync(token), token), EnsureProfile);

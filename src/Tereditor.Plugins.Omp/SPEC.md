@@ -53,12 +53,15 @@ No real omp run backs them; the checks use a fixture `omp`.
   Other plugins' launch contributions wrap the executable word as for the other agents.
   Precedence of the resume words: `ResumePath` (`-r <file>`), then `Resume` (a bare `-r`), then `Continue` (`-c`); any of them drops the opening prompt and images.
 - Start action menu: a click starts omp as before. A right-click (a tap on Android, with "Start omp" first) opens the shared `AgentLaunchMenu` (Agent.UI) with `OmpUI.LaunchPresets`, the same Continue and Resume presets and
-  icons as Pi, Claude and Codex, items named `OmpLaunch_continue` and `OmpLaunch_resume`: "Continue the last session" (`-c`: omp opens the newest session of the project) and "Resume a session" (a bare
-  `-r`: omp shows its own picker in the terminal, so there is no ellipsis; a bare `-r` never takes a following `-flag` as its value, checked in omp 19.2.1
-  `src/cli/flag-tables.ts` and `src/main.ts`). Both go through the same download check and `OmpUI.LaunchLine` as the click, for the managed and the system omp. They leave out
-  `--session-dir`: a fresh per-launch folder is empty, so `-c` would start a blank session and the picker would list nothing. omp's own store for the project
-  is searched instead; a tab started this way has no folder of its own, and its revive line continues in omp's store. Sessions that earlier
-  tabs kept in their own folders are not offered by these two items. A fuller palette would add: resume a tab's own session folder, resume as a new
+  icons as Pi, Claude and Codex, items named `OmpLaunch_continue` and `OmpLaunch_resume`: "Continue the last session" (`-c`: omp opens the newest session of the project) and "Resume a session…" (opens
+  tereditor's list, `ChatSessionPicker`, the chat's Past conversations list, and runs `-r <file>` on the chosen session; `-r <path>` is the documented
+  form in `omp --help` 19.2.1: "by ID prefix, path, or picker if omitted"). Continue goes through the download check and `OmpUI.LaunchLine` as the click does;
+  it leaves out `--session-dir`: a fresh per-launch folder is empty, so `-c` would start a blank session. The list is read by the host (`OmpSessions`, over
+  `ChatContract.Sessions`, off the UI thread, canceled with the request, 50 newest of at most 400 files looked at) from omp's default store, tereditor's profile store
+  and the per-launch folders; it keeps the sessions whose header `cwd` is the workspace folder and skips another client's (`origin`) and subagent files (sub-folders). A session in
+  a per-launch folder runs again in that folder (`--session-dir <folder> -r <file>`), so the tab records the folder as for any start of tereditor; a session in omp's own store runs
+  with `-r <file>` alone, its tab has no folder and its revive continues the newest session of omp's store, which is the one just touched. A tab that runs a per-launch
+  folder is focused instead of starting a second omp on the same files; a session in omp's own store has no record to match, so a second start is not detected (limit). A fuller palette would add: resume a tab's own session folder, resume as a new
   session (`--fork`), a model per launch, the approval mode and `--advisor` per launch, and custom arguments, as Claude's menu has.
 - Settings: command (default `omp`), model, approval mode, advisor, "Give sessions tereditor's tools" (default on) and
   "Use omp's own code intelligence" (default off). Model and approval mode are free text with suggestions: the
@@ -98,7 +101,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   folder when none was saved; the generic launcher's resume continues with `-c` in the folder. The host offers the
   revival and runs it only on Resume (Host Plugins.SPEC, Terminals); the hook's `Fresh` command starts in the same
   folder without `-r`. Sessions in these
-  folders do not appear in omp's own session picker. Windows launches keep omp's default store.
+  folders do not appear in omp's own session picker, but they do in tereditor's "Resume a session…" list. Windows launches keep omp's default store.
 - The Context tab draws these files with the shared Agent UI list (`AgentContextList`), as Claude Code does: offers for missing files as flat rows
   above the heading, the heading with the summed estimate (files omp skips add nothing), then a row per file with its scope chip (`import` for an
   import, nested under its importer), the path link and a token estimate (bytes / 4, said so in the tooltip) or "shadowed" or "cycle".

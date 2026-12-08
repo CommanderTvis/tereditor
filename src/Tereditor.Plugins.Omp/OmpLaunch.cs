@@ -117,6 +117,13 @@ public static partial class OmpLaunch
     [GeneratedRegex(@"^[A-Za-z0-9_./~+=:@%-]+$")]
     private static partial Regex SafeWord();
 
-    [GeneratedRegex(@"--session-dir\s+\S*?/([0-9a-f]{32})\b")]
+    /// <summary>The per-launch folder name (32 hex digits) a session file lives in, or null for a session in omp's own store, whose folders are named after the project.</summary>
+    public static string? LaunchFolderOf(string file)
+    {
+        var name = Path.GetFileName(Path.GetDirectoryName(file.Replace('\\', '/')));
+        return name is { Length: 32 } && name.All(character => char.IsAsciiHexDigitLower(character)) ? name : null;
+    }
+
+    [GeneratedRegex(@"--session-dir\s+(?:'[^']*?|\S*?)/([0-9a-f]{32})\b")]
     private static partial Regex SessionDir();
 }

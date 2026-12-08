@@ -4,6 +4,8 @@ using Avalonia.Threading;
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.Chat;
+using Tereditor.Plugins.Chat.UI;
 
 namespace Tereditor.Plugins.Omp.UI;
 
@@ -15,9 +17,10 @@ public sealed class OmpUI : PluginUIModule
 {
     /// <summary>
     /// The launch line with this host's settings; every new launch gets its own session folder. A resume <paramref name="preset"/> keeps omp's own
-    /// session store instead: a new folder holds nothing to continue or pick from.
+    /// session store instead: a new folder holds nothing to continue or pick from. <paramref name="resumeFile"/> opens that session file
+    /// (<c>-r &lt;file&gt;</c>); one inside a per-launch folder of tereditor runs in that folder again, so the tab keeps its session record.
     /// </summary>
-    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, OmpStatus? status = null, AgentLaunchPreset? preset = null)
+    public static string LaunchLine(IPluginUIContext context, LauncherCommandOptions options, OmpStatus? status = null, AgentLaunchPreset? preset = null, string? resumeFile = null)
     {
         var settings = context.Settings<OmpSettings>();
         var resume = options.ResumeSessionId;
@@ -32,9 +35,11 @@ public sealed class OmpUI : PluginUIModule
             ApprovalMode = settings.ApprovalMode,
             Advisor = settings.Advisor,
             OwnCodeIntelligence = settings.OwnCodeIntelligence,
-            SessionId = preset is not null ? null : resume ?? OmpLaunch.NewSessionId(),
-            Continue = resume is not null || preset?.Id == AgentLaunchMenu.Continue.Id,
-            Resume = preset?.Id == AgentLaunchMenu.Resume.Id,
+            SessionId = preset is not null || resumeFile is not null ? null : resume ?? OmpLaunch.NewSessionId(),
+            SessionDirectory = resumeFile is not null && OmpLaunch.LaunchFolderOf(resumeFile) is not null ? Path.GetDirectoryName(resumeFile) : null,
+            ResumePath = resumeFile,
+            Continue = resumeFile is null && (resume is not null || preset?.Id == AgentLaunchMenu.Continue.Id),
+            Resume = resumeFile is null && preset?.Id == AgentLaunchMenu.Resume.Id,
             SystemPrompt = options.SystemPrompt,
             IdeExtension = status?.IdeExtension,
             InitialPrompt = options.InitialPrompt,
@@ -43,7 +48,7 @@ public sealed class OmpUI : PluginUIModule
         });
     }
 
-    /// <summary>The start button's menu: <c>-c</c> continues the project's newest session, a bare <c>-r</c> opens omp's own picker in the terminal (omp 19.2.1).</summary>
+    /// <summary>The start button's menu: <c>-c</c> continues the project's newest session; "Resume a session…" lists this workspace's sessions and runs <c>-r &lt;file&gt;</c> on the chosen one (omp 19.2.1).</summary>
     public static IReadOnlyList<AgentLaunchPreset> LaunchPresets { get; } = [AgentLaunchMenu.Continue, AgentLaunchMenu.Resume];
 
     /// <summary>The Capabilities tab's sentence naming the profile its changes act on (empty for omp's default profile).</summary>
@@ -101,13 +106,33 @@ public sealed class OmpUI : PluginUIModule
             CreateIcon = (size, color) => new OmpGlyph(context, size, color as ISolidColorBrush),
             Models = () => [.. OmpLaunch.ModelSuggestions.Select(model => new LauncherModel(model, model))]
         });
+        var sessionPicker = new ChatSessionPicker(context);
         context.WorkspaceAction(new WorkspaceScopedActionRegistration("omp-launch", (workspace, group) =>
         {
             var button = AgentConfigPane.StartButton("NewOmp", "Start omp", "Start omp (early support)", new OmpGlyph(context, 16));
             async Task Start(AgentLaunchPreset? preset)
             {
+                if (preset?.Id == AgentLaunchMenu.Resume.Id)
+                {
+                    // The host reads omp's session files off the UI thread; the list is the chat's Past conversations list.
+                    await sessionPicker.ShowAsync(button, async token => (await context.RequestAsync(ChatContract.Sessions, new ChatSessionsParams(workspace), token)).Sessions,
+                        session => _ = OpenSessionAsync(workspace, group, session), "omp has no earlier session in this workspace.");
+                    return;
+                }
                 if (await Prepare() is not { } ready) return;
                 await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, preset), GroupId = group });
+            }
+            // A session a terminal of this workspace runs is focused, never started twice: tereditor's own starts record the folder they run in.
+            async Task OpenSessionAsync(string workspace, string? group, ChatSessionInfo session)
+            {
+                if (OmpLaunch.LaunchFolderOf(session.SessionId) is { } folder && context.Host().Terminals.GetValueOrDefault(workspace)?.FirstOrDefault(tab =>
+                        tab.Agent is { Kind: OmpManifest.Id } && tab.Agent.SessionId == folder) is { } open)
+                {
+                    await context.OpenTerminalAsync(workspace, new() { TabKey = open.TabKey });
+                    return;
+                }
+                if (await Prepare() is not { } ready) return;
+                await context.OpenTerminalAsync(workspace, new() { Command = LaunchLine(context, new(), ready, null, session.SessionId), GroupId = group });
             }
             // Items are named OmpLaunch_continue and OmpLaunch_resume; a tap opens the menu on a touch screen, as for Pi.
             AgentLaunchMenu.Attach(button, "OmpLaunch", "Start omp", () => LaunchPresets, preset => _ = Start(preset));
