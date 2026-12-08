@@ -9,6 +9,21 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-08 — Tabs: titles stay on one line
+
+Chat header titles, past-conversation titles, terminal titles and every dock tab title collapse whitespace and line breaks
+(`ChatTitles.OneLine`, `TabNames.OneLine`, `HostStateStore.SetTerminalTitle`, `LayoutSession.ToolTitle`); the tab label is
+single-line with an ellipsis. Checked: Release build, format, `--conformance` (tab-names). Not checked: the Avalonia UI run, macOS rendering.
+
+## 2026-12-08 — Specs: refreshed against the code
+
+All tracked specs, STATUS.md, ARCHITECTURE.md, the architecture group nodes and the check-mode table in
+`docs/develop/agent-reference.md` were read against the code (some only in part) and corrected: wrong names, defaults
+and modes fixed, built "Not built" items described, change-log prose cut, duplication replaced by links. The mode
+table now lists every mode `Program.cs` accepts. No repo check validates the real spec graph or links; a throwaway script found no missing
+targets, rings or broken relative links. Checks: build, `--specs`, `--conformance` (neither reads the repo's own specs).
+Not checked: `docs/develop/headless-design.md`; the A2UI specs were left to the A2UI job.
+
 ## 2026-12-08 — Agent UI: tables, compact tabs, source view, selection to agents
 
 Text shows GFM tables in the Markdown preview's style (`MarkdownTables`); Tabs headers are 12 px in one scrolling row; the pane has
@@ -113,19 +128,3 @@ macOS, Windows and a real remote host unchecked.
 ## 2026-12-07 — Chats: @ completes paths and attaches files in every chat
 - ACP and Pi never registered `chatCompletePath` and searched only Git by substring; now all hosts share `ChatFileSearch`. Quoted folders with spaces descend. ACP embeds or links mentions (also outside the workspace, with a notice), Pi gets absolute `Attached:` paths.
 - Check: `--chat-mentions` (also in `--acp`, `--claude-chat-ui`). Not run: a live ACP agent, Pi or Claude Code, macOS, Android.
-
-## 2026-12-07 — ACP: resume earlier conversations
-
-ACP agents now list and resume earlier conversations: the launcher's right-click menu (continue, "Resume a session…") and the chat's "Past conversations" use `session/list` (paged, folder-filtered) or, for an agent that can open but not list, the sessions tereditor started; `session/load` replays, `session/resume` does not. No resume control shows for an agent that opens no session or has not started yet. Copilot 1.0.121 declares `loadSession` and `list`: the host already stored and loaded the id, only the list and controls were missing. Facts and the registry table: ACP SPEC. Checks: `--acp` (`AcpResumeChecks`). Not run: a real signed-in Copilot load, macOS UI.
-
-## 2026-12-07 — Git Graph updates at once after any repository change
-
-On Linux a plain commit on a branch already reached the graph (about 255 ms), so the reported symptom did not reproduce
-here. Confirmed misses: another worktree's checkout or detached commit, `worktree add|remove`, and projects below the
-repository root. Hypotheses for the Mac, not verified: root-watcher backoff starving Git watchers, FSEvents coalescing.
-Now Git metadata is watched per `GitMetadata.cs` (started before the root watcher, rebuilt as `worktrees/` comes and goes),
-`GitChanged` means a repository change, `GitRevisions` drives the graph (one read in flight, paged rows and scroll kept),
-and window focus verifies a refs fingerprint. Checks: `--git-events` (21 operations from 4 observers, last worktree removed,
-held read coalesced, local and WebSocket UI), `--branch-status`, `--changes`, `--case StartupChecks`, format, merge lane.
-Not verified: reftable (Git 2.43), macOS, Windows. Pre-existing with `TEREDITOR_TEST_GIT_SOURCE` set (fails on base too,
-cause not found): `--branch-graph` switch-back panel never shows again; `--git-host` workspace badge total.
