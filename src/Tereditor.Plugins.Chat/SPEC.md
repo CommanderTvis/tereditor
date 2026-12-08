@@ -9,8 +9,8 @@ parent: group-plugins-agents
 # Chat (shared contract and view)
 
 The conversation records and the drawn chat view that an agent plugin's chat mode uses. It has no plugin of its own: each agent plugin
-serves the wire contract from its host half and registers its own editor document for the view. The Claude Code plugin is the only
-one today; the seams below are what a second agent protocol (the Agent Client Protocol, ACP, is the intended one) plugs into.
+serves the wire contract from its host half and registers its own editor document for the view. Three plugins have a chat mode: Claude Code
+(stream-json), Pi (RPC) and ACP (the Agent Client Protocol). The seams below are what each agent protocol plugs into.
 
 ## Boundary
 
@@ -18,8 +18,8 @@ one today; the seams below are what a second agent protocol (the Agent Client Pr
   the chat hosts' session lifecycle (below; internal, visible to the three chat hosts and the checks, not plugin API).
   It depends only on the Plugin API. A plugin lists `ChatContract.Methods` and `ChatContract.Updates` in its own `PluginContract`, so
   every method keeps the plugin's id as its namespace on the wire.
-- `Tereditor.Plugins.Chat.UI` owns `ChatView`, the transcript list, composer, pickers and dialogs (internal; visible to the Claude Code
-  UI project and the checks), `ChatDocuments` (registering a plugin's chat document, opening chats) and `ChatAgent`.
+- `Tereditor.Plugins.Chat.UI` owns `ChatView`, the transcript list, composer, pickers and dialogs (internal; visible to the Claude Code,
+  Pi and ACP UI projects and the checks), `ChatDocuments` (registering a plugin's chat document, opening chats) and `ChatAgent`.
 - A `ChatAgent` is how a plugin describes itself to the view: display and short name, document scheme, icon, the terminal agent kind (so a
   session a terminal already runs is not resumed in a chat), a help link, the end of the "host has no chat handler" message, effort levels,
   `PickersWhenOffered` (the model and mode chips show only once the agent has listed something; ACP sets it), and the permission modes it offers with their words (`Modes`, `DescribeMode`). `ChatMode.Dangerous` marks a mode offered only while the
@@ -50,7 +50,7 @@ one today; the seams below are what a second agent protocol (the Agent Client Pr
 - A code span or Markdown link in a reply that names a file (`path`, `path:line[:col]`, `path#Lline`, an absolute path or a `file://` address inside the chat's directory or the workspace) is a link only once the file is found: the view asks `Files` in the background, first in the chat's own directory (`Cwd`, for example a worktree the chat runs in), then in the workspace, and keeps the answer per reference (a miss is asked again after 15 seconds). Until then, and when nothing is found, it stays plain code. Layout never waits: it reads the answers from memory and the view lays rows out again when a file turns up. A click looks again; a file that is gone shows "File not found in this workspace" and stops being a link.
 - A right click on a link in a row offers "Copy link" above Copy. A web link copies as written. A file link copies the file a click opens, from the answers already in memory: workspace-relative, or absolute when it was found in the chat's own directory, with `:line` when the reference names one; a reference not yet found copies as written. `--claude-chat-ui` (`CopiesLinks`) checks it.
 - Chat rows read inline Markdown with their own scanner (`Markdown.Inline`), not the kit preview. Inline styles compose: code inside bold, italic, strikethrough or link text keeps its monospace face with the weight, slant and decorations around it, and no marker is copied.
-- An opened thinking block (`ChatThinkingItem`, whichever agent sent it: Claude Code, Pi, ACP) is read as Markdown with the reply's reader and the same link rules, in a quiet style: muted italic body, headings at body size in bold, bold stays bold, inline code and fenced code stay upright. It is laid out as blocks that are realized only near the viewport, like a reply. While it streams there is no caret, and a marker still open in the last block (`**Prepar`) closes at the end so no asterisks flicker in; a finished block keeps unclosed markers as written. Images are not fetched (there is no image syntax). Copy and selection return the text as shown, without markers or fences (they returned the raw text before). Check: `ThinkingMarkdown`.
+- An opened thinking block (`ChatThinkingItem`, whichever agent sent it: Claude Code, Pi, ACP) is read as Markdown with the reply's reader and the same link rules, in a quiet style: muted italic body, headings at body size in bold, bold stays bold, inline code and fenced code stay upright. It is laid out as blocks that are realized only near the viewport, like a reply. While it streams there is no caret, and a marker still open in the last block (`**Prepar`) closes at the end so no asterisks flicker in; a finished block keeps unclosed markers as written. Images are not fetched (there is no image syntax). Copy and selection return the text as shown, without markers or fences. Check: `ThinkingMarkdown`.
 - Allowed dependencies: Chat -> Api; Chat.UI -> Chat, Api.UI, Kit, Agent.UI. Plugins depend on Chat (and their UI on Chat.UI); the host
   core, UI, Android, Browser and the checks reach it through them. The host never depends on Chat.UI.
 - The launcher (which presets start a chat, the resume menu) stays in the plugin: it knows the agent's command line, the view does not. A launcher that has no chat view yet shows the sessions the host lists with `ChatSessionPicker` (Chat.UI): the Past conversations list at the start button, loaded off the UI thread and canceled by a newer request. Pi and omp do this; omp, which has no chat mode, references Chat and Chat.UI for that list and for `ChatContract.Sessions` only (the boundary check allows it).
@@ -144,7 +144,7 @@ Every chat host (Claude Code, ACP, Pi) serves both methods through `ChatFileSear
 A text paste of more than 10 lines or more than 1,000 characters goes into the composer as one token, `[Pasted text #N +K lines]`
 (`+1 line` for one), and the view keeps the text beside the draft (per chat, client-local, like the local draft copy). N counts the
 draft's big pastes from 1 and starts again after a send; K is the paste's line count. A send replaces every token by its text, so the
-agent and the transcript get what was pasted (the whole message is trimmed, as before), and history recalls that text. The token is one unit: Backspace after it and Delete
+agent and the transcript get what was pasted (the whole message is trimmed), and history recalls that text. The token is one unit: Backspace after it and Delete
 before it remove it whole, and a caret moved into it goes on to its edge (a selection is left alone). A token edited by hand no longer
 matches and is plain text. Cmd+Shift+V (Ctrl+Shift+V), and "Paste as plain text" in the box's menu, paste the text itself; "Expand
 pasted text" in that menu puts back the token at the caret, or every token when the caret is on none. Bash mode always pastes plainly.
@@ -203,7 +203,8 @@ outlines the composer (`FileDrop.Active`) while one is over. Files from outside 
   BaseRevision`); the host transforms it over the edits applied since `BaseRevision`, applies it, and the push carries the edit with the
   new revision. A client that sends whole `Text` keeps working because the host treats it as one replace of the whole range.
 - Persistence. The Claude Code host keeps the drafts in the plugin's user state (see the Claude Code SPEC), bounded and saved after a short
-  debounce; a client reload, another device or a host restart shows the draft again. It is cleared when the message is sent and when the
+  debounce; a client reload, another device or a host restart shows the draft again. The Pi host keeps one draft per chat in memory only,
+  so a host restart loses it. The ACP host serves no draft, so its view keeps the draft client-locally. It is cleared when the message is sent and when the
   chat's workspace is removed.
 - Send. `ChatSendParams` carries `DraftRevision` and `ClientId`. The host claims the revision atomically: a send whose `DraftRevision` is
   at or below the revision a previous send already consumed is refused with `ChatContract.AlreadySent` and sends nothing; otherwise it
@@ -270,9 +271,10 @@ workspace, never by the view.
 - Header fields that only Claude Code has (`Chrome`, `ChatQuestionItem`'s AskUserQuestion shape, rewind and fork by message uuid,
   `StopTask`) are simply never set by another host; ACP has no equivalent of rewind or fork except `session/fork` where offered.
 - Session list: `ChatSessionInfo` has id, title and time, which fits `session/list`; paging and `cwd` filtering are not modeled.
-- Model and mode discovery assume the header carries the lists; ACP's session config options (with categories and values) would need
-  the host half to flatten them into models, effort and modes.
-- Authentication (`authenticate`, agent auth methods) has no contract method; a host half would surface it as a Failure notice.
+- Model and mode discovery assume the header carries the lists; the ACP host flattens the agent's session config options (with categories
+  and values) into models and modes, and gives every other option a chip (`ChatHeader.Options`).
+- Authentication (`authenticate`, agent auth methods) has no contract method; the ACP host shows it as a failure card whose buttons are
+  `ChatNoticeRequest`s ("Failure card action" above).
 - A chat tab registers its document with `HostsCompanions`, so the app embeds companion panes (the `visualize` live view, for one) beside the conversation as it does for a terminal; the chat view itself knows nothing of them.
 
 ## Narrow layouts and selection
@@ -311,5 +313,6 @@ composer and is never claimed. Chat.UI references no A2UI project.
 
 ## Checks
 
-The view is covered by `--claude-chat-ui` and `--claude-chat-e2e` (two views of one host for the shared draft), the records and the Claude Code host by `--claude-chat-host`, and the
+The view is covered by `--claude-chat-ui` and `--claude-chat-e2e` (two views of one host for the shared draft), the records and the Claude Code host by `--claude-chat-host`, the
+chips by `--chat-chips`, mentions by `--chat-mentions`, the ACP and Pi hosts by `--acp` and `--pi`, and the
 project and dependency rules by `--conformance` (the boundary table).

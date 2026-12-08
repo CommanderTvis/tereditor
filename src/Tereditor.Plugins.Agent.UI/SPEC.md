@@ -30,7 +30,7 @@ the module owns no session, account or terminal state.
 - `AgentConfirm.ShowAsync` is the confirmation an agent pane shows before it installs, uninstalls or deletes something (omp's and Pi's
   Capabilities tabs): a title, a plain explanation, the exact facts (source, command, profile, path) in code type, then Cancel and the
   action. Cancel has the focus; Escape, Cancel and closing answer no.
-- `AgentToolsSection` is the Capabilities tab's list of the tools tereditor's MCP server gives the agent: a TEREDITOR TOOLS heading with the count, the tools grouped by the plugin that contributes them (each with its name in code type and a one-line description from `ShortDescription`), or one plain note (`{prefix}Note`) when the agent cannot take MCP servers or the list is loading or unreadable. Only the ACP tab uses it so far; the Capabilities tabs of Claude Code, Codex, Pi and omp list no tereditor tools (see the context log's 2026-12-07 entry).
+- `AgentToolsSection` is the Capabilities tab's list of the tools tereditor's MCP server gives the agent: a TEREDITOR TOOLS heading with the count, the tools grouped by the plugin that contributes them (each with its name in code type and a one-line description from `ShortDescription`), or one plain note (`{prefix}Note`) when the agent cannot take MCP servers or the list is loading or unreadable. Only the ACP tab uses it; the Capabilities tabs of Claude Code, Codex, Pi and omp list no tereditor tools, since each would need its own list request.
 - `AgentCapabilities` and `AgentInstallForm` are the Capabilities tab parts omp and Pi share: the small-capitals heading, one row per thing the
   agent would load (name, version, the scope chip, OFF when it does not load, further chips, the path as a link for a file the editor opens or as
   trimmed text, a line of detail, and the row's actions on the right: a toggle and a removal whose label ends with an ellipsis, since it asks
@@ -40,7 +40,7 @@ the module owns no session, account or terminal state.
 - `AgentLaunchMenu` is the right-click menu of an agent's start button: shared presets (`Continue`: "Continue the last session",
   `Resume`: "Resume a session…" (the ellipsis is there because it opens tereditor's list of the workspace's sessions, `ChatSessionPicker` in Chat.UI, before anything starts), `AgentTeams`: "With agent teams", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
   screen a tap that opens the menu with a plain start first (as Codex's button). Pi and omp use it. Claude Code
-  and Codex keep their own menus, which add models, forks and permissions.
+  and Codex keep their own menus, which add models, forks and permissions; Claude Code's takes the `AgentTeams` preset's label.
 - `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "v1.2.3", with "(pinned, managed by
   tereditor)" for the copy tereditor downloads; while the program is missing, the download's progress or error, that the pinned copy is not
   downloaded, or that the command is not installed with its reason, then where the program comes from.
@@ -117,7 +117,7 @@ no-break spaces, counts text between that line and the box's bottom border as a 
 placeholders and hints of a kind every agent shows (`Press up to edit queued messages`, `Try "…"`, `? for shortcuts`, matched by
 family), and answers `NotAtPrompt` for an open picker row or when no prompt line exists. `MayTypeAsync` reads the tail off the UI thread,
 re-checks the tab and notifies the refusal ("Clear the prompt first: it holds a draft." / "Not at the prompt."). It never
-types speculatively. The pre-existing terminal-driving pickers it once served are retired (see the Claude Code and Codex specs). `TerminalFacts.ActionFactChip` builds a read-only fact chip whose click
+types speculatively. `TerminalFacts.ActionFactChip` builds a read-only fact chip whose click
 runs a caller action, with no menu and no chevron. `TerminalFacts.OpenerChip` is the one owner of the model and effort chips of every agent terminal (Claude Code, Codex): the label is what the agent last reported, the tooltip says so ("Click to open <agent>'s <command> picker", or that the agent is working), the chip is disabled while it works, its accessible name is "Open <model|effort> picker", and the click only runs the plugin's guarded opener.
 
 `AgentPrompts` is the one rule for sending text to an agent on the user's behalf (today an Agent UI button press). An
@@ -147,7 +147,7 @@ press can be submitted together with such a draft; Claude Code's box border make
 ## Pi and omp: differences that stay
 
 Pi and omp share the pane base, the badge, the Context list, the Capabilities rows and add form, the confirmation, the Account words, the settings
-page with its source and download section, and (Pi now, omp planned) the start menu. Labels, order, spacing and wording match. What differs comes
+page with its source and download section, and the start menu. Labels, order, spacing and wording match. What differs comes
 from the tools:
 
 | Part | omp | Pi | Why |
@@ -162,11 +162,11 @@ from the tools:
 | Default source | Managed, pinned | System command | as each plugin shipped; the cards are in the same order |
 | Starts | terminal only | chat (default) or terminal | Pi has an RPC mode |
 | Start menu | Continue, Resume a session… (terminal) | Continue, Resume a session… (chat or terminal) | both open the same list of the workspace's sessions; omp has no chat, so there is nothing to add there |
-| Terminal session | own folder per launch (`--session-dir`), revived with `-c` | `--session-id` in Pi's store, revived with it | Pi takes a session id; omp does not |
+| Terminal session | own folder per launch (`--session-dir`), revived with `-r` on the folder's newest file | `--session-id` in Pi's store, revived with it | Pi takes a session id; omp does not |
 | tereditor tools | the tereditor profile's `mcp.json` | a per-run `-e` extension | omp's profile owns its MCP file; Pi has none tereditor may write |
 | IDE selection | an extension adds it to each prompt, with a tab switch | not yet | see below |
 
-IDE selection for Pi: Pi 1.7.0 has the same `before_agent_start` hook, which may return a message (`docs/extensions.md`), so omp's extension
+IDE selection for Pi: Pi 1.7.0 has the same `before_agent_start` hook, which may return a message (Pi's own `docs/extensions.md`, in its npm package), so omp's extension
 fits with `event.messageType === "user"` in place of omp's `event.reason` and without omp's `ctx.agent.kind`. It would take moving omp's
 loopback route, token, per-terminal switch and chip (`OmpIde`, `OmpIdeUI`) into Agent.Host and Agent.UI, a Pi terminal variable, the file on
 Pi's `-e` list, and checks for both. That is not small, so it is not built.
@@ -181,7 +181,7 @@ The public surface is recorded in `PublicAPI.Unshipped.txt` and checked by
 Moving the components preserves control names, callbacks, formatting, theme brushes
 and compiled layouts. Release compilation checks both consumers and the public
 surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--agent-consistency` checks that Pi's and omp's Capabilities
-tabs use `AgentCapabilities` and `AgentInstallForm`, both Account tabs `Account.Version`, Pi's start button `AgentLaunchMenu`, Pi's package
+tabs use `AgentCapabilities` and `AgentInstallForm`, both Account tabs `Account.Version`, Pi's start button `AgentLaunchMenu` (omp's uses the same presets), Pi's package
 confirmation end to end, and renders each tab of both panes side by side. `--pi` checks the shared parts through Pi's pane and settings
 page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's. The gate case `agent-effort-pickers` (also in `--pi`) builds the Claude Code,
 Codex and Pi settings pages over fake hosts and checks that each level is one `EffortPicker` with the agent's own levels, the same

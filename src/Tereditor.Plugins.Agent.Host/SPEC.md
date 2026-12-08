@@ -10,8 +10,8 @@ tags: [plugins, host]
 # Agent host
 
 Host code that agent plugins share lives in `Tereditor.Plugins.Agent.Host`: Pi and omp share the download, version probe,
-file writes and the runner of the pane's changes; Codex and omp share the process poll. The host projects of these three plugins reference this module; none
-depends on another plugin. It is a library, not a plugin: it has no contract, settings or stored state of its own.
+file writes, the runner of the pane's changes and the session-file reader for the resume list; Codex, omp and Pi (its terminal presentation)
+share the process poll. The host projects of these three plugins reference this module; none depends on another plugin. It is a library, not a plugin: it has no contract, settings or stored state of its own.
 
 ## Boundary
 
@@ -51,11 +51,12 @@ Every type is internal and opened to the three host halves and the checks.
   copy on Bun also passes a test that says whether a `bun` process is that copy.
 
 Not shared, on purpose: Pi's chat over RPC (omp has no chat), the configuration and context readers (Pi and omp discover files by
-different rules), the Claude Code plugin's process poll (it also reads Windows, runs on a steppable timer and reports
-changed workspaces) and the launch lines.
+different rules), the Claude Code plugin's process poll (its own `AgentWatch` in `src/Tereditor.Plugins.ClaudeCode/Host`: it also
+reads Windows, runs on a steppable timer and reports changed workspaces) and the launch lines.
 
 ## Checks
 
 `--pi` and `--omp` run `ManagedAgentChecks.Download` against a fixture `bun` for each pin. `--codex` and `--omp` cover
 process rows, zombies, nested tereditor apps, agents started by agents and the managed Bun copy; `--agent-launches` reads
-the UI launch marker from real processes and follows a replaced agent.
+the UI launch marker from real processes and follows a replaced agent. `--agent-resume` covers `AgentSessionScan` (the
+line cap, sub-folders skipped, the file limit and cancellation) through Pi's and omp's resume lists.

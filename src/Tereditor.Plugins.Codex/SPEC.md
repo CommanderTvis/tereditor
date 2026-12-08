@@ -11,7 +11,7 @@ parent: group-plugins-agents
 Originally ported from the former ThinkRail fork's Codex plugin (wire version 3; workspace naming and its
 prompt/last-message report fields are removed).
 Disabled by default. Host and UI communicate only through plugin contracts. Pi subscription
-invitation is excluded by the tereditor product contract; a Codex chat component is not built yet.
+invitation is excluded by the tereditor product contract. Codex runs in terminals only; it has no chat mode.
 
 ## Acceptance contract
 
@@ -50,7 +50,7 @@ invitation is excluded by the tereditor product contract; a Codex chat component
   facts carry actual token counts and update_plan records. Nested agents preserve the outer record.
 - Launch and editable revival preserve quoting and supported options, refresh terminal MCP ownership
   and apply permission defaults. Both run as the terminal's program through the login shell, so nothing
-  is typed (Host Terminals.SPEC, Terminal programs); Windows types the revival offer as before. The
+  is typed (Host Terminals.SPEC, Terminal programs); Windows types the revival offer. The
   codex CLI (0.163.0) has no way to preassign a session id, so Codex keeps discovering its id from hooks
   and the rollout, and revival without one keeps `resume --last`. The host offers the revival and runs it only on
   Resume (Host Plugins.SPEC, Terminals); the hook's `Fresh` command is the same launch without `resume`. IDE slash commands submit Enter separately after 250ms.
@@ -60,7 +60,9 @@ invitation is excluded by the tereditor product contract; a Codex chat component
   Launcher MCP configuration always approves `set_title`, `spec_get`, `spec_graph`, `spec_grep`,
   `spec_validate`, `blueprint_check`, `lsp_navigate`, `lsp_diagnostics`, `lsp_status`, `lsp_code_actions`, `lsp_rename` and `lsp_format` for that session. Revival refreshes these overrides without
   accumulating them; disabling launcher MCP drops them. Other tools retain their configured policy.
-  The launcher's right-click menu offers With custom arguments: Start passes the typed shell arguments
+  The launcher's right-click menu (`CodexLauncher`, its own, not Agent UI's) offers Continue the last session (`resume --last`),
+  Resume a session and Fork a session (Codex's own pickers, so no ellipsis), the models Codex's catalog lists, Workspace write
+  (approval on request), With live web search, and With custom arguments…: Start passes the typed shell arguments
   to this run, Cancel starts nothing, and the last submitted arguments are prefilled during this app session.
   On Android, where nothing right-clicks, a tap opens that menu and Start Codex is its first item.
 - The prompt appendix directs workspace creation through the host's `workspace_create` tool with a
@@ -101,8 +103,8 @@ invitation is excluded by the tereditor product contract; a Codex chat component
 - **Tell Codex it is running in tereditor** defaults on for POSIX launches. Activation refreshes
   `<stateDir>/codex/thinkrail-prompt-codex.md` with the running build's text; it is generated, never the
   user's. The Context pane ends with the shared instructions view (Agent UI `InstructionSectionsView`): one
-  entry with the PROJECT chip (and, while a prompted session is shown, the launch file's size and path) that
-  and a muted count (`N sections · M off · Choose…`) opens a popup (flyout) of the sections Codex sessions in the workspace get, by source, each a compact checkbox with size and
+  entry with the PROJECT chip (and, while a prompted session is shown, the launch file's size and path) and
+  a muted count (`N sections · M off · Choose…`); it opens an in-window dialog of the sections Codex sessions in the workspace get, by source, each a compact checkbox with size and
   a summary disclosing its read-only text; ticking writes the project's `.tereditor/instructions.toml` disable-list through the
   host (`instructionsList`, `instructionsSet`, `instructionsChanged`; schema in
   [Plugins](../Tereditor.Host.Core/Plugins.SPEC.md#agent-instruction-sections)). Nothing offers free-text
@@ -142,7 +144,7 @@ invitation is excluded by the tereditor product contract; a Codex chat component
   is left whole. Disabling the plugin removes the unedited files and the directories that leaves empty.
   The disposer cannot tell disabling from host shutdown, so the files may also go when the app quits and
   return on the next start; a second running host is not considered.
-- The Account tab starts with a Provider row (`Account.Provider`, shared with Claude Code and Pi): the chosen Model source's name, or "OpenAI sign-in (built in)" when none is chosen. Air Gateway's launches read "JetBrains (Air Gateway)". `CodexChecks` `--codex` runs `AccountProviderChecks`.
+- The Account tab starts with a Provider row (`Account.Provider`, shared with Claude Code and Pi): the chosen Model source's name, or "OpenAI sign-in (built in)" when none is chosen. Air Gateway's launches read "JetBrains (Air Gateway)". `--codex` (and `--claude-code`) runs `AccountProviderChecks`.
 - While another plugin governs Codex launches (an `Account` on its launch contribution, Plugin API H18; Air Gateway, with Codex's Model source set to JetBrains (Air Gateway)), the Account method returns that source's account instead and never starts the OpenAI account read or `codex app-server`; the tab shows the source's identity, credits and refill time, or its actionable problem. Ungoverned launches are unchanged. The terminal fact chips show session token totals and the plan, not vendor quota, so they are unchanged.
 - App-server and IDE bridge messages are built as JSON nodes, and the configuration, rollouts and skills stamp file
   use the plugin's own source-generated metadata, never reflection; the bytes are those the reflection serializer
@@ -178,14 +180,11 @@ Capability templates preserve hook installation/trust messages and the install a
 MCP server's target, scope and source link, and the launcher's own MCP explanation. Static geometry
 and fixed copy belong in compiled XAML; installing hooks still refreshes the host snapshot.
 
-Recovered contract/host/UI draft is registered with its asset and Tomlyn2.10.1 dependency. Shared
-setting calls are adapted to the current kit. Shared account rows and usage windows now use compiled
-XAML in the kit. The settings section, pane header/navigation, instruction offers/totals/rows and
-capability frames also use compiled XAML. Context checks cover all three offers, override precedence,
-user scope and external source links; capability checks cover installation, manual trust and configured
-MCP targets/source links. Configuration value cells, row actions, the trust line, the no-match line, notices and the terminal
-accessory row (the model-and-effort chip, slots for the kit's usage/plan/IDE/attach chips) are
-compiled frames too; the kit's shared setting rows and chips stay kit-owned. The settings list reads as words like
+Static layouts are compiled XAML: the settings section, the pane header, the instruction offers, totals and rows, the capability
+frames, configuration value cells, row actions, the trust line, the no-match line, notices and the terminal accessory row (the
+model-and-effort chip, slots for the kit's usage, plan, IDE and attach chips). Account rows, usage windows, setting rows and chips
+stay in the shared kits. Context checks cover all three offers, override precedence, user scope and external source links;
+capability checks cover installation, manual trust and configured MCP targets and source links. The settings list reads as words like
 Claude Code's (`CodexSettingsSurface`): a top-level key is a row under its hand-written title (`CodexSettingsSurface.Titles`, by documented key, only where Codex's public
 configuration reference describes the key and a plain title says more than the key: "Command run on notifications";
 the words come from that description, never from a guess at the key's meaning) or, with none, under its exact key in the code font with no second line, a table (`features`, `tui`) or a named family (`profiles.<name>`, `projects.<path>`, every
@@ -194,19 +193,17 @@ then the field), enum values read as words ("On request", "Workspace write", "Tr
 item per line, with no quotes or brackets. The exact key stays the row's tag, tooltip and Copy key, the filter matches
 it as well as the words, and a title never has the key's words (`--setting-words` fails on one). Settings observers restart on remount, with host changes both while detached and after
 reattachment covered by WebSocket RPC checks.
-The terminal-driving per-session model picker is retired for the same reasons as Claude Code's (screen-scraped, no
+tereditor has no model picker of its own for a running session, as for Claude Code (it would scrape the screen, and there is no
 authoritative live source). The row declares its kinds to the strip's gear menu under the shared agent ids (`model` for the model-and-effort chip, `usage`, `plan`, `ide`, `attach`), tagging the slots, so a kind hidden there is hidden here too. The terminal shows ONE model-and-effort chip (unlike Claude's two): `TerminalFacts.OpenerChip` in Agent.UI owns the look, the tooltips, the disabled-while-Running rule and the accessible name. It reads `gpt-5.5 · high` from what Codex last reported (the model; `CodexStatusPush.Effort`: the hook payload's `reasoning_effort`/`effort`, else the rollout turn context's effort; kept across sparse pushes), omits the effort while unknown, and reads `model` before Codex has reported anything, so it is always present. Its tooltip is "Change model and effort (/model)" plus the reported value. Codex has no separate effort command, so a click only opens Codex's own `/model` picker: `CodexTerminalCommands.SubmitAsync` types `/model`, then Enter separately, and
 the terminal is focused; tereditor never picks a model. The click and the `/ide` chip first read the screen tail and `PromptGuard.Classify` with Codex's `›` glyph and example prompts (`CodexTerminalCommands.Prompt`): a draft refuses with "Clear the prompt first: it holds a draft.", no recognisable prompt (including an open `› 1.` picker) refuses with "Not at the prompt.". The accessory also registers the tab as an `AgentPrompts` target (Agent UI kit spec) while Codex runs there, with `CodexTerminalFacts.InputStatus` over the status (Blocked is a dialog), so an Agent UI button press is sent with Enter only at an idle, empty prompt. Codex draws no box border, so a draft whose first line is empty is not seen; the session-start automatic `/ide on` is not guarded. The chip is disabled while the session is Running. The `/ide
 on|off` entry uses the same submit under a `HoldInput()` hold released on every outcome. `--codex` covers the typed
 bytes and the release with a fake terminal, and the E2E clicks the chip against the command-input fixture.
-The earlier descendant snapshot teardown passed its resistant-child regression. Its replacement
-uses a private POSIX process group, with new leader-crash and immediate-stop regression cases.
-The .NET build and focused account/configuration/IDE/UI checks pass with that replacement, including
-the leader-crash regression. The helper copies transitively beside the checks executable; macOS
-compilation follows the requested arm64 or x64 RID with separate native caches. Published placement
-and teardown remain to be verified. Account and usage controls carry the upstream licenses.
+The app-server teardown (the private POSIX process group above) has leader-crash and immediate-stop regression cases. The
+helper copies transitively beside the checks executable; macOS compilation follows the requested arm64 or x64 RID with separate
+native caches. Its placement and teardown in a published build are not verified. Account and usage controls carry the upstream
+licenses.
 
-Focused `--codex` logic and real WebSocket RPC UI checks pass: skill installation (idempotent, edits and the
+`--codex` covers, in logic and real WebSocket RPC UI checks: skill installation (idempotent, edits and the
 user's own skills kept, refresh, removal on disable), account, configuration edits/external files,
 context offers, IDE request/reply, launcher options, session-only model selection, lifecycle badges,
 separate IDE submission, rollout usage and plan. Raw terminal fixtures own their mode and read through
@@ -228,9 +225,8 @@ carry no summary, and `Interrupt` settles idle, so a canceled run stays silent. 
 raises no desktop notification; this follows its Claude Code plugin so both agents behave alike.
 `--notifications` covers it with injected pushes and a recording notifier.
 
-Full source-to-draft audit, reactive Start work presentation, editor reload, Windows IPC, native/published/full-suite
-gates remain open. The actual fork index exposes reactive launcher models despite stale prose saying otherwise.
-Private protocol fixtures do not establish compatibility with an installed real CLI.
+Open: reactive Start work presentation, editor reload, the IDE bridge on Windows (it uses Unix sockets and is not started there) and the published
+build. Private protocol fixtures do not establish compatibility with an installed real CLI.
 
 ## Shared agent presentation
 
@@ -255,7 +251,7 @@ workspace, including delegated agents inheriting the parent's MCP connection. De
 that path and the inspection instructions. Launch and revival approve these three tools for the session.
 
 Capabilities explicitly lists `lsp_navigate`, `lsp_diagnostics` and `lsp_status` under the injected
-thinkrail MCP server, states whether new-launch MCP is enabled, and explains workspace/subagent routing.
+`tereditor` MCP server, states whether new-launch MCP is enabled, and explains workspace/subagent routing.
 Its guidance follows the [workbench’s LSP configuration guidance](../Tereditor.UI/SPEC.md#language-intelligence).
 The Windows launcher limitation is explicit; this description does not claim a live connection.
 
@@ -290,9 +286,6 @@ Revival removes and regenerates the three Context approval overrides with the ex
 
 Generated MCP flags use shell continuation lines below the canonical PTY input limit, preserving individual overrides. Revival recognizes those standalone continuations; initial agent launch does not depend on the shell entering raw input mode first.
 
-The prompt file is composed from the template and the enabled plugins' tool guidance (H20) on activation and for every terminal the plugin
-starts, so a plugin turned off leaves nothing in it. The Air Context paragraph is the plugin's own.
-
 Settings › Codex shows the Model source control from Model providers as its first setting, above everything else (Plugin API `UiSlots.ModelSourceView`): the agent's own provider (default) or a provider the user added that speaks the OpenAI Responses API. The choice is recorded by Model providers, which adds `-c model_provider` and `model_providers.tereditor-<id>.*` overrides to new Codex launches (its SPEC, Codex launch seam); the key is read by Codex through the `provider-key` helper, never put in a launch word. With that plugin off the page shows one hint line and nothing else changes. Codex does not depend on Model providers; its manifest declares `agentRouting` (OpenAI Responses through configuration overrides).
 
 ## Launch contributions
@@ -316,4 +309,4 @@ rules and a requirement to report its `lsp_navigate`/`lsp_diagnostics` call coun
 none for code work. Air Context's paragraph (only while enabled) adds MUST `context_search` first. `PromptChecks` asserts these
 phrases in both agents and their absence with the feature or plugin off.
 
-Agent detection never descends through another tereditor app (`Tereditor.UI`/`tereditor` process): a Codex in a nested tereditor's terminal does not mark the outer tab. The poll is shared with omp, in [Agent host](../Tereditor.Plugins.Agent.Host/SPEC.md).
+Agent detection never descends through another tereditor app (`Tereditor.UI`/`tereditor` process): a Codex in a nested tereditor's terminal does not mark the outer tab. The poll is shared with omp and Pi, in [Agent host](../Tereditor.Plugins.Agent.Host/SPEC.md).

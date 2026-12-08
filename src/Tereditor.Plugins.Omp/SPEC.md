@@ -10,7 +10,7 @@ parent: group-plugins-agents
 
 Basic ("Early support") integration of the omp coding agent (https://omp.sh). Disabled by default. The manifest
 declares `Support = early`, which Settings › Plugins shows as an "Early support" badge on the card; the Agent pane content and
-Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version and missing state in the words Pi's Account uses, `Account.Version` and `Account.Missing` in Agent.UI; install link; sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 3). omp comes from one of two
+Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version and missing state in the words Pi's Account uses, `Account.Version` and `Account.Missing` in Agent.UI; install link; sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 4). omp comes from one of two
 sources (below): a pinned copy tereditor downloads and runs on Bun, or the `omp` the host finds on PATH (or the configured command).
 
 Facts below come from omp's docs: CLI https://omp.sh/docs/cli, context files https://omp.sh/docs/context-files,
@@ -41,7 +41,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   false: no version request, no "Update Available" notice, no background update. It also puts its own folder first on the
   run's PATH, and `shim/manager.json` names tereditor as the keeper of that install, so `omp update` (typed in a session,
   or run through the program) says so and changes nothing. `manager.json` is read from omp's source
-  (`src/cli/managed-install.ts`), not from its docs: check it on each pin change. The program does not start omp without
+  (omp's `src/cli/managed-install.ts`), not from its docs: check it on each pin change. The program does not start omp without
   both files. Nothing is written to the user's omp files, and nothing changes in the terminal itself. A System command omp
   gets none of this. Not blocked: `omp update` typed in the shell after omp ends, or in a shell inside a session that
   moves another `omp` ahead on PATH, runs the user's own omp, which updates itself and never the managed copy.
@@ -52,7 +52,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   [--approval-mode <mode>] [--advisor] [--no-lsp] [--extension <IDE context extension>] [--append-system-prompt <text>] [@image…] [prompt]`.
   Other plugins' launch contributions wrap the executable word as for the other agents.
   Precedence of the resume words: `ResumePath` (`-r <file>`), then `Resume` (a bare `-r`), then `Continue` (`-c`); any of them drops the opening prompt and images.
-- Start action menu: a click starts omp as before. A right-click (a tap on Android, with "Start omp" first) opens the shared `AgentLaunchMenu` (Agent.UI) with `OmpUI.LaunchPresets`, the same Continue and Resume presets and
+- Start action menu: a click starts omp. A right-click (a tap on Android, with "Start omp" first) opens the shared `AgentLaunchMenu` (Agent.UI) with `OmpUI.LaunchPresets`, the same Continue and Resume presets and
   icons as Pi, Claude and Codex, items named `OmpLaunch_continue` and `OmpLaunch_resume`: "Continue the last session" (`-c`: omp opens the newest session of the project) and "Resume a session…" (opens
   tereditor's list, `ChatSessionPicker`, the chat's Past conversations list, and runs `-r <file>` on the chosen session; `-r <path>` is the documented
   form in `omp --help` 19.2.1: "by ID prefix, path, or picker if omitted"). Continue goes through the download check and `OmpUI.LaunchLine` as the click does;
@@ -144,7 +144,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   terminal glyph stands in until the asset is read, and a failed read is never remembered: it is retried (six
   attempts, a growing delay) and on the next glyph built, so no launcher icon keeps the stand-in permanently.
 
-- Capabilities (extensions; facts read from omp 19.2.1's source, `cli/plugin-cli.ts`, `extensibility/plugins/loader.ts` and `manager.ts`,
+- Capabilities (extensions; facts read from omp 19.2.1's source, not this repository: `cli/plugin-cli.ts`, `extensibility/plugins/loader.ts` and `manager.ts`,
   `discovery/builtin.ts` and `helpers.ts`, pi-utils `dirs.ts`): the tab lists what omp would load for a launch in the workspace, read from files
   on the host off the UI thread. Listing starts no process, runs no extension code and reaches no network.
   - Profile: the one launches use. `tereditor` when the line gets `--profile tereditor` (MCP on, or a Model source), otherwise the one omp
@@ -188,7 +188,7 @@ Settings › omp shows the Model source control from Model providers as its firs
 ## IDE context
 
 An omp terminal tereditor starts gets the editor selection with each prompt, as Codex's `/ide` and Claude Code's IDE bridge do.
-omp has no IDE protocol, so tereditor uses omp's extensions (omp 19.2.1, `src/extensibility/extensions/types.ts`): every launch
+omp has no IDE protocol, so tereditor uses omp's extensions (omp 19.2.1's `src/extensibility/extensions/types.ts`): every launch
 line tereditor composes (the launcher, the start action, Core's starts, the revive prefill and its fresh start) loads
 `~/.tereditor/omp/ide/tereditor-ide.mjs` with `--extension` (not `--trusted-extension`, which turns off the user's own extensions).
 The host writes that file atomically on activation and leaves it alone while it is current (`OwnedFile`); it is the same for every
@@ -201,7 +201,7 @@ loads none.
   terminal, not per omp process: an omp started later in the same tab uses the same address. An outer tereditor's
   `TEREDITOR_*_IDE_URL` is stripped from an inner one's terminals (Terminals spec).
 - The extension: at load it says hello (`GET <address>/hello`, 2 s bound), so the tab knows its omp has it. In the TUI omp may
-  bind it only after the composer accepts input (`startup-deferral.ts`); the hello still comes at startup, before the first prompt. On omp's
+  bind it only after the composer accepts input (omp's `startup-deferral.ts`); the hello still comes at startup, before the first prompt. On omp's
   `before_agent_start` for a prompt (not a revived subagent, not a subagent session: `ctx.agent.kind`), it reads the address
   (2.5 s bound) and, on 200, returns the text as one custom message (`customType` `tereditor-ide`, not shown in omp's transcript,
   attributed to the user). omp sends it to the model as a user message right after the prompt. With no address, a dead or hung
@@ -235,7 +235,7 @@ loads none.
 
 ## Not yet
 
-Hook-based status (running/blocked/done), account and usage, tereditor's appended instructions (so no generated
+Hook-based status (running/blocked/done), usage, tereditor's appended instructions (so no generated
 instructions file) and skills, and a settings editor for omp's `config.yml` are out of this basic integration.
 
 ## Checks
@@ -244,8 +244,7 @@ instructions file) and skills, and a settings editor for omp's `config.yml` are 
 cancel, one shared download, earlier-pin replacement, version from disk, usability before the download, launch program output and arguments, the program kept as `omp` under a contribution, wizard switch and sign-in import through it, removal, detection of the managed Bun process); launch argv for profile (also with a model source's contribution), session folder, model, approval mode, advisor and
 `--no-lsp` (and its omission), resume lines and Windows; context resolution with nested, cycle-safe, depth-limited
 imports, shadowing, ignored code/e-mail tokens and offers; the profile MCP file; the setup wizard switch (set once, not again, skipped when setupVersion > 0, failures and hangs tolerated); the version probe against a fixture
-`omp` and a missing one; zombie-safe detection; newest-session lookup; a governed launch run by a real shell against fake `omp` and `central` (proxy started, wire
-in omp's environment, arguments unchanged; none when direct; blocked without Central's Pi integration, which is only read); and end to end the
+`omp` and a missing one; zombie-safe detection; newest-session lookup; and end to end the
 Early badge, version, notes, nested rows, an Add offer, the start action's argv and its right-click Continue and Resume lines (a menu render in both themes), the omp mark (not the terminal glyph) on the start action and an omp terminal tab, the sign-in import against a fixture
 `omp` (data lands in the fixture profile, nothing else persisted, a failure shows a masked message) and the
 missing-binary state. IDE context (`OmpIdeChecks`): the `--extension` word and its quoting, the extension file written once and replaced
@@ -266,3 +265,6 @@ the install confirmation (its words; Cancel runs nothing), the error shown, Canc
 confirmations, and Enable. It renders the tab empty and with items to `artifacts/omp-extensions/`. Checked once by hand against the
 real omp 19.2.1 in an isolated home: a folder install links it, the reader's row matches `omp plugin list --json`, disable shows as
 off, uninstall removes only the link.
+
+`--agent-resume` (`AgentResumeChecks`, shared with Pi): "Resume a session…" over both of omp's stores (omp's own and the per-launch folders),
+the title line, the `-r <file>` lines, the already-open match, and the picker rendered light and dark to `artifacts/agent-resume/`.
