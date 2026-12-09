@@ -235,8 +235,8 @@ licenses/lsp-icon-* retain their applicable repository licenses. These identify 
 and do not imply publisher endorsement.
 
 The Discord mark (`Brands/discord.svg`, the Discord plugin's `assets/discord.svg`) is the Simple Icons Discord glyph
-(CC0-1.0, https://simpleicons.org); the GitHub mark is Simple Icons too and the Tailscale icon is from Tailscale's
-press kit (see each plugin's `NOTICE.md`). Discord, GitHub, Claude and Tailscale are trademarks of their owners.
+(CC0-1.0, https://simpleicons.org); the GitHub and Gitea marks are Simple Icons too and the Tailscale icon is from Tailscale's
+press kit (see each plugin's `NOTICE.md`). Discord, GitHub, Gitea, Forgejo, Claude and Tailscale are trademarks of their owners.
 Plugins settings reuses the bundled Claude and Discord mark silhouettes with their brand colors.
 Their original provenance and licensing remain those of the bundled plugin assets; this
 presentation does not imply affiliation with either vendor.

@@ -33,6 +33,8 @@ internal static class Program
         if (args.SequenceEqual([AirContextChecks.FakeMcpArgument])) { AirContextChecks.FakeMcp(); return; }
         if (args.SequenceEqual([FontFallbackChecks.ChildArgument])) { FontFallbackChecks.Child(); return; }
         Environment.SetEnvironmentVariable("TEREDITOR_LSP_DISABLE", "1");
+        // No host the checks start asks a real tea; the Gitea checks use a fake one (GiteaChecks).
+        Environment.SetEnvironmentVariable("TEREDITOR_TEA_OFFLINE", "1");
         // No check may take this machine's real Secure Event Input.
         RecordingSecureEventInput.Install();
         E2E.IsolatedGit.ForProcess();

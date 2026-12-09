@@ -69,7 +69,9 @@ public sealed partial class GiteaBrowser
             .Append("limit=").Append(limit.ToString(CultureInfo.InvariantCulture)).Append("&page=").Append(page.ToString(CultureInfo.InvariantCulture));
         foreach (var key in new[] { "event", "branch", "status", "actor", "head_sha" })
             if (filters.TryGetValue(key, out var value)) path.Append('&').Append(key).Append('=').Append(Uri.EscapeDataString(value));
-        var answer = await ApiAsync(directory, target, path.ToString(), ct);
+        var answer = await ApiAsync(directory, target, path.ToString(), ct, 404);
+        // Forgejo (checked with 11.0.7) has Actions but no API that lists runs.
+        if (answer.Status == 404) return Problem("This server has no API that lists Actions runs (Forgejo and older Gitea versions have none). Open Actions on the server to see them.");
         using var runsJson = JsonDocument.Parse(answer.Body);
         var root = runsJson.RootElement;
         var runs = root.TryGetProperty("workflow_runs", out var r) && r.ValueKind == JsonValueKind.Array ? r.EnumerateArray().ToList() : [];

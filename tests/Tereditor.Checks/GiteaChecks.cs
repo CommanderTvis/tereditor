@@ -27,6 +27,11 @@ internal sealed class FakeTea
     public readonly ConcurrentQueue<string> Missing = new();
     public string Origin { get; set; } = "http://alice:secret@127.0.0.1:3300/alice/demo.git";
     public bool Installed { get; set; } = true;
+
+    /// <summary>Serves the recorded server as if it ran on https under a path (<c>https://git.example.com:8443/code</c>), for what only https gets.</summary>
+    public bool Https { get; set; }
+
+    private string Served(string text) => Https ? text.Replace("http://127.0.0.1:3300", "https://git.example.com:8443/code", StringComparison.Ordinal).Replace("127.0.0.1", "git.example.com", StringComparison.Ordinal) : text;
     public Dictionary<string, string[]> Overrides { get; } = new(StringComparer.Ordinal);
 
     public FakeTea()
@@ -59,7 +64,7 @@ internal sealed class FakeTea
         if (!Installed) throw new Win32Exception(2, "No such file or directory");
         var key = Key(args);
         if (Overrides.TryGetValue(key, out var forced) || answers.TryGetValue(key, out forced))
-            return ValueTask.FromResult(new RepoHostToolResult(int.Parse(forced[0], System.Globalization.CultureInfo.InvariantCulture), forced[1], forced[2]));
+            return ValueTask.FromResult(new RepoHostToolResult(int.Parse(forced[0], System.Globalization.CultureInfo.InvariantCulture), Served(forced[1]), forced[2]));
         Missing.Enqueue(key);
         return ValueTask.FromResult(new RepoHostToolResult(0, "{\"message\":\"not recorded\"}", "HTTP/1.1 404 Not Found\nContent-Type: application/json\n"));
     }
@@ -72,6 +77,7 @@ internal sealed partial class GiteaFixtureJson : System.Text.Json.Serialization.
 public class GiteaFakeContext : DispatchProxy
 {
     internal GiteaBrowser? Browser;
+    public string WebRoot { get; set; } = "http://127.0.0.1:3300";
     public PluginDocumentRegistration? Documents;
     public RepoHostUIRegistration? RepoHost;
     public readonly ConcurrentQueue<string> Opened = new();
@@ -91,18 +97,19 @@ public class GiteaFakeContext : DispatchProxy
             case "Notify": Notes.Enqueue(args![1] + " " + args[2]); return null;
             case "get_Id": return GiteaContract.Id;
             case "RequestAsync":
-                Methods.Enqueue(((PluginMethodSpec)args![0]!).Name);
-                return Activator.CreateInstance(method.ReturnType, Answer(args[1]!, (CancellationToken)args[2]!));
+                var name = ((PluginMethodSpec)args![0]!).Name;
+                Methods.Enqueue(name);
+                return Activator.CreateInstance(method.ReturnType, Answer(name, args[1]!, (CancellationToken)args[2]!));
         }
         return method.ReturnType.IsValueType && method.ReturnType != typeof(void) ? Activator.CreateInstance(method.ReturnType) : null;
     }
 
-    private object Answer(object request, CancellationToken ct)
+    private object Answer(string name, object request, CancellationToken ct)
     {
         var b = Browser!;
         return request switch
         {
-            ForgeRemotesParams => Task.FromResult(new ForgeRemotes([new("origin", "alice/demo", "127.0.0.1") { WebRoot = "http://127.0.0.1:3300" }])),
+            ForgeRemotesParams => Task.FromResult(new ForgeRemotes([new("origin", "alice/demo", new Uri(WebRoot).Host) { WebRoot = WebRoot }])),
             ForgeSignInQuery => Task.FromResult(new ForgeSignIn(true, "local: Signed in as alice")),
             ForgeListParams p => b.ListAsync(Directory, p, ct),
             ForgeDetailParams p => b.DetailAsync(Directory, p, ct),
@@ -116,8 +123,8 @@ public class GiteaFakeContext : DispatchProxy
             ForgeAvatarQuery => Task.FromResult(new ForgeAvatarData(null)),
             ForgeCommitQuery p => b.HasCommitAsync(Directory, p.Sha, ct),
             GiteaLoginsQuery => b.LoginsAsync(ct),
-            GiteaPullParams p when Methods.Last() == "files" => b.FilesAsync(Directory, p, ct),
-            GiteaPullParams p when Methods.Last() == "commits" => b.CommitsAsync(Directory, p, ct),
+            GiteaPullParams p when name == "files" => b.FilesAsync(Directory, p, ct),
+            GiteaPullParams p when name == "commits" => b.CommitsAsync(Directory, p, ct),
             GiteaPullParams p => b.MergeInfoAsync(Directory, p, ct),
             GiteaMergeParams p => b.MergeAsync(Directory, p, ct),
             GiteaEditParams p => b.EditAsync(Directory, p, ct),
@@ -144,12 +151,23 @@ internal static class GiteaChecks
 
     internal static async Task RunHost()
     {
+        Tea.OfflineOverride = true;
+        var off = await Throws<TeaException>(() => new Tea(new FakeTea().Run).LoginsAsync(Checkout, CancellationToken.None));
+        Require(off.Message.Contains("switched off", StringComparison.Ordinal), "TEREDITOR_TEA_OFFLINE=1 stops every tea call");
+        Tea.OfflineOverride = false;
+        try { await RunHostOnline(); }
+        finally { Tea.OfflineOverride = null; }
+    }
+
+    private static async Task RunHostOnline()
+    {
         Matching();
-        await Tea();
+        await TeaCalls();
         await Reads();
         await Writes();
         await Refusals();
-        Console.WriteLine("PASS Gitea host: tea logins pick remotes strictly, answers come from tea api's status lines, reads map Gitea's API onto the Forge records, and writes send only JSON bodies to built endpoints");
+        await Https();
+        Console.WriteLine("PASS Gitea host: tea logins pick remotes strictly, answers come from tea api's status lines, reads map Gitea's API onto the Forge records, writes send only JSON bodies to built endpoints, and an https server under a path gets the Review panel's pull request and actions");
     }
 
     private static void Matching()
@@ -191,7 +209,7 @@ internal static class GiteaChecks
             "Avatars come only over https from a login's host or a known avatar service");
     }
 
-    private static async Task Tea()
+    private static async Task TeaCalls()
     {
         var fake = new FakeTea();
         var tea = new Tea(fake.Run);
@@ -325,6 +343,42 @@ internal static class GiteaChecks
         Require(fake.Calls.Where(c => c.Tool == "tea" && c.Args.Contains("-X")).All(c => c.Args[^1].StartsWith("/repos/alice/demo/", StringComparison.Ordinal)), "Writes go only to the matched repository");
     }
 
+    /// <summary>What only an https server gets: the branch's pull request for the Review panel, its actions, and the compare link.</summary>
+    private static async Task Https()
+    {
+        var fake = new FakeTea { Https = true, Origin = "https://git.example.com:8443/code/alice/demo.git" };
+        var remotes = new GiteaRemotes(fake.Run, new Tea(fake.Run));
+        var provider = new GiteaProvider(fake.Run, remotes, new GiteaBrowser(fake.Run, remotes));
+        var ct = CancellationToken.None;
+        // The host asks Recognizes, which reads the logins snapshot, before it routes a branch to the provider.
+        await remotes.RefreshAsync(ct);
+        Require(provider.Recognizes(fake.Origin) && !provider.Recognizes("https://git.example.com/code/alice/demo.git"), "The provider recognizes the remote under the login's root only");
+        RepoHostBranch fix = new(Checkout, fake.Origin, "fix", "main"), docs = new(Checkout, fake.Origin, "docs", "main");
+        var found = await provider.FindAsync(fix, ct);
+        Require(found is { Number: 4, State: "open", Draft: true, Url: "https://git.example.com:8443/code/alice/demo/pulls/4", SameRepository: true } && found.MergeMethods.All(m => m is "merge" or "squash" or "rebase"),
+            "The branch's pull request maps for the Review panel: " + found);
+        const string Patch = "api --login local --include -X PATCH -d /repos/alice/demo/pulls/4";
+        fake.Overrides[Patch] = ["0", "{\"number\":4,\"html_url\":\"https://git.example.com:8443/code/alice/demo/pulls/4\"}", "HTTP/1.1 201 Created\n"];
+        var updated = await provider.CreateOrUpdateAsync(fix, new("Fix c", true, "Body", true), ct);
+        Require(updated is { Action: "updated", Number: 4 } && fake.Bodies("PATCH", "/repos/alice/demo/pulls/4") is [var edit] && edit.GetProperty("title").GetString() == "WIP: Fix c",
+            "An open pull request is updated; a draft keeps Gitea's WIP: prefix: " + updated);
+        fake.Overrides["api --login local --include /repos/alice/demo/pulls?state=all&sort=recentupdate&limit=50&page=1"] = ["0", "[]", "HTTP/1.1 200 OK\n"];
+        fake.Overrides["api --login local --include -X POST -d /repos/alice/demo/pulls"] = ["0", "{\"number\":6,\"html_url\":\"https://git.example.com:8443/code/alice/demo/pulls/6\"}", "HTTP/1.1 201 Created\n"];
+        var created = await provider.CreateOrUpdateAsync(docs, new("Add docs", true, "Body", false), ct);
+        Require(created is { Action: "created", Number: 6 } && fake.Bodies("POST", "/repos/alice/demo/pulls") is [var made] && made.GetProperty("base").GetString() == "main"
+            && made.GetProperty("head").GetString() == "docs" && made.GetProperty("title").GetString() == "Add docs", "A new pull request is opened from the branch: " + created);
+        await provider.ReadyAsync(fix, found!, ct);
+        Require(fake.Bodies("PATCH", "/repos/alice/demo/pulls/4")[^1].GetProperty("title").GetString() == "fix c", "Ready removes the WIP: prefix");
+        await provider.ReopenAsync(fix, found!, ct);
+        Require(fake.Bodies("PATCH", "/repos/alice/demo/pulls/4")[^1].GetProperty("state").GetString() == "open", "Reopen sends the state");
+        var refused = await Throws<IOException>(async () => await provider.MergeAsync(fix, found!, "squash", "f787c85596c6253ecfe19224228dda0a8e4755b0", ct));
+        Require(refused.Message.Contains("Work in progress", StringComparison.Ordinal) && fake.Bodies("POST", "/repos/alice/demo/pulls/4/merge") is [var merge] && merge.GetProperty("Do").GetString() == "squash"
+            && merge.GetProperty("head_commit_id").GetString() == "f787c85596c6253ecfe19224228dda0a8e4755b0", "A merge from the Review panel sends the style and head, and Gitea's refusal comes back: " + refused.Message);
+        await Throws<ArgumentException>(async () => await provider.MergeAsync(fix, found!, "manually-merged", "f787c85596c6253ecfe19224228dda0a8e4755b0", ct));
+        Require(provider.CompareUrl(docs, new("", false, "", false)) == "https://git.example.com:8443/code/alice/demo/compare/main...docs", "The compare link is under the server's root");
+        Require(fake.Missing.IsEmpty, "Every call was recorded or set: " + string.Join(" | ", fake.Missing));
+    }
+
     private static async Task Refusals()
     {
         var (fake, browser, provider) = Make();
@@ -335,12 +389,23 @@ internal static class GiteaChecks
         Require(!provider.Recognizes("https://github.com/o/r.git"), "Another host is not recognized");
         var (fake2, browser2, _) = Make();
         fake2.Overrides["api --login local --include /repos/alice/demo"] = ["0", "{\"message\":\"token is required\"}", "HTTP/1.1 401 Unauthorized\n"];
+        var (fake3, browser3, _) = Make();
+        fake3.Overrides["api --login local --include /repos/alice/demo/actions/runs?limit=30&page=1"] = ["0", "{\"message\":\"not found\"}", "HTTP/1.1 404 Not Found\n"];
+        var forgejo = await browser3.ViewAsync(Checkout, new("w", "runs", "", []), CancellationToken.None);
+        Require(forgejo.Problem is { } none && none.Contains("no API that lists Actions runs", StringComparison.Ordinal), "A server without a runs API (Forgejo 11) says so: " + forgejo.Problem);
         var denied = await browser2.ListAsync(Checkout, new("w", "issues", "is:open"), CancellationToken.None);
         Require(denied.Problem is { } no && no.Contains("tea login", StringComparison.Ordinal), "A 401 says to sign in again with tea: " + denied.Problem);
     }
 
     /// <summary>The screens, run on the headless dispatcher: the real host half answers over the fake tea.</summary>
     internal static void RunUi()
+    {
+        Tea.OfflineOverride = false;
+        try { RunUiOnline(); }
+        finally { Tea.OfflineOverride = null; }
+    }
+
+    private static void RunUiOnline()
     {
         var (fake, browser, _) = Make();
         var context = DispatchProxy.Create<IPluginUIContext, GiteaFakeContext>();
@@ -362,6 +427,7 @@ internal static class GiteaChecks
         foreach (var chip in new[] { "Label", "Milestone", "Poster", "Assignee", "Sort" })
             Require(said.Any(w => w.StartsWith(chip, StringComparison.Ordinal)), "The filter bar has " + chip + ": " + string.Join(" | ", said.Take(40)));
         NoGitHub(issues, "The issue list");
+        Require(ForgeChecks.Named(issues, "ForgeOpenInBrowser") is { IsVisible: false }, "A server on plain http offers no Open in browser");
         Save(window, "issues");
 
         var pulls = Document(proxy, "changes");
@@ -405,7 +471,36 @@ internal static class GiteaChecks
         ForgeChecks.Pump(() => ForgeChecks.Named(compare, "GiteaPullProblem") is TextBlock { IsVisible: true }, "the create answer");
         Require(((TextBlock)ForgeChecks.Named(compare, "GiteaPullProblem")!).Text!.Contains("already exists", StringComparison.Ordinal), "An existing pull request is named");
         window.Close();
-        Console.WriteLine("PASS Gitea screens: Gitea's tabs, filter bar and row wording, the merge box with its confirm step, files changed, runs, milestones and the compare form");
+        HttpsScreens();
+        Console.WriteLine("PASS Gitea screens: Gitea's tabs, filter bar and row wording, the merge box with its confirm step, files changed, runs, milestones, the compare form, and on https Open in browser and links under the server's root");
+    }
+
+    /// <summary>On https under a path, pages open in the browser and Gitea's links open as tabs; a link outside the root does neither.</summary>
+    private static void HttpsScreens()
+    {
+        var (fake, browser, _) = Make();
+        fake.Https = true;
+        fake.Origin = "https://git.example.com:8443/code/alice/demo.git";
+        var context = DispatchProxy.Create<IPluginUIContext, GiteaFakeContext>();
+        var proxy = (GiteaFakeContext)(object)context;
+        proxy.Browser = browser;
+        proxy.WebRoot = "https://git.example.com:8443/code";
+        new GiteaUI().Activate(context);
+        // The pane reads the remotes, with their root, that links are matched against.
+        var remotes = proxy.RepoHost!.Forge!.Remotes("w", CancellationToken.None).AsTask();
+        ForgeChecks.Pump(() => remotes.IsCompleted, "the remotes with their root");
+        Require(remotes.Result is [{ Name: "origin", Repo: "alice/demo" }] && ForgeUI.Remotes(GiteaUI.Definition, "w") is [{ WebRoot: "https://git.example.com:8443/code" }], "The pane keeps the remote's root");
+        var issues = Document(proxy, "issues");
+        var window = ForgeChecks.Show(issues);
+        ForgeChecks.Pump(() => ForgeChecks.Named(issues, "ForgeOpenInBrowser") is { IsVisible: true }, "Open in browser on an https server");
+        Require((string?)ForgeChecks.Named(issues, "ForgeOpenInBrowser")!.Tag == "https://git.example.com:8443/code/alice/demo/issues", "Open in browser goes to the page under the root: " + ForgeChecks.Named(issues, "ForgeOpenInBrowser")!.Tag);
+        window.Close();
+        foreach (var link in new[] { "https://git.example.com:8443/code/alice/demo/pulls/3", "https://git.example.com:8443/codex/alice/demo/pulls/9" })
+        {
+            var opening = proxy.RepoHost.OpenLink!("w", link).AsTask();
+            ForgeChecks.Pump(() => opening.IsCompleted, "a link");
+        }
+        Require(proxy.Opened.Contains("gitea:change:3") && !proxy.Opened.Any(o => o.EndsWith(":change:9", StringComparison.Ordinal)), "Gitea's links under the root open as tabs; others do not: " + string.Join(", ", proxy.Opened));
     }
 
     private static void Save(Window window, string name)

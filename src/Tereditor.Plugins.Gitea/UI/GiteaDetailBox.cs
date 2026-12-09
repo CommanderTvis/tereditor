@@ -10,8 +10,8 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Gitea.UI;
 
 /// <summary>
-/// What Gitea's issue and pull request pages have beyond the shared conversation, at its end above the comment box: Edit (title and
-/// description), and for a pull request the Commits and Files changed tabs, the review form, and Gitea's merge box (the repository's merge styles
+/// What Gitea's issue and pull request pages have beyond the shared conversation. Under the title: Edit (title and description), and for a
+/// pull request the Commits and Files changed tabs and the review form. At the end of the conversation, above the comment box: Gitea's merge box (the repository's merge styles
 /// in Gitea's words, then a confirmation with the commit title, message and Delete branch, as Gitea asks). One box per item lives across
 /// refreshes, so an open form or tab survives a poll. Everything it loads or sends runs off the UI thread; a write happens only on a click.
 /// </summary>
@@ -80,15 +80,28 @@ internal sealed class GiteaDetailBox : StackPanel
         }
         Children.Add(tabs);
         Children.Add(editor);
-        if (pull) { Children.Add(commits); Children.Add(files); Children.Add(review); Children.Add(mergeBox); }
+        if (pull) { Children.Add(commits); Children.Add(files); Children.Add(review); }
     }
 
-    /// <summary>The box for the shown item, kept across refreshes of its tab.</summary>
-    internal static Control? For(ForgeChangeContext change)
+    /// <summary>The box for the shown item, kept across refreshes of its tab: Edit, Commits, Files changed and Review under the title, as on Gitea.</summary>
+    internal static Control? For(ForgeChangeContext change) => Box(change);
+
+    /// <summary>The merge box at the end of a pull request's conversation, as on Gitea; the box under the title was asked for first and refreshed it.</summary>
+    internal static Control? Merge(ForgeChangeContext change)
+    {
+        if (change.Detail is not { Kind: ForgeMethods.Changes } shown || shown.Problem is not null) return null;
+        if (!Boxes.TryGetValue(Key(change, shown), out var box)) return null;
+        (box.mergeBox.Parent as Panel)?.Children.Remove(box.mergeBox);
+        return box.mergeBox;
+    }
+
+    private static string Key(ForgeChangeContext change, ForgeDetail shown) => change.Site.Key(change.Workspace) + "|" + shown.Kind + "|" + shown.Number;
+
+    private static GiteaDetailBox? Box(ForgeChangeContext change)
     {
         if (change.Detail is not { } shown || shown.Problem is not null) return null;
         var pull = shown.Kind == ForgeMethods.Changes;
-        var key = change.Site.Key(change.Workspace) + "|" + shown.Kind + "|" + shown.Number;
+        var key = Key(change, shown);
         if (!Boxes.TryGetValue(key, out var box))
         {
             if (Boxes.Count > 50) Boxes.Clear();

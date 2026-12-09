@@ -25,8 +25,10 @@ headless support) is the second forge of the Forge pane ([Forge](../Tereditor.Pl
   Commits and Files changed, the Edit, Review and Merge boxes, the New pull request form, the Settings page and the keymap action
   "Open Gitea settings".
 
-Forgejo is a fork of Gitea with the same API v1 and the same tea; it is served the same way and named "Forgejo" in Settings when its
-version says so (`+gitea-` in `/version`).
+Forgejo is a fork of Gitea; tea and this plugin talk to it the same way. Checked live with Forgejo 11.0.7: lists, conversations,
+files, commits, releases, labels, milestones, notifications, comments, reviews and a squash merge work. Forgejo has no API that lists
+Actions runs, so the Actions tab says so. Settings names the server "Forgejo 11.0.7" (its `/version` has `+gitea-`); the screens
+say Gitea.
 
 ## Logins and recognition
 
@@ -50,7 +52,7 @@ version says so (`+gitea-` in `/version`).
 
 ## tea api
 
-`tea api` (tea 0.10 and later) exits 0 on an HTTP error. With `--include` it writes the status line and headers to standard error,
+`tea api` exits 0 on an HTTP error (checked with tea 0.16.0, the version this plugin was run with). With `--include` it writes the status line and headers to standard error,
 so the status comes from there: 401 and 403 say to sign in again with `tea login add`, 404 says the repository or item is not there or
 not visible to the login. `X-Total-Count` gives list counts. User text travels only in a JSON body (`-d`, written with the JSON
 writer); `-f` and `-F` are never used (`-F` reads `@file`). Queries time out after 20 seconds, writes after 60. Error text is scrubbed
@@ -65,11 +67,12 @@ Words: "Gitea", "Pull requests", "pull request", "PR", "Actions", "workflow". La
   merged …", then the milestone. Scoped labels (`kind/bug` with exclusive set) draw as two-part pills. Queries are the shared tokens:
   `is:open|closed`, `author:` (created_by), `label:` (ids), `milestone:`, `assignee:` (assigned_by), `sort:`; other words are the
   `q` search. Gitea's issue list has no sort parameter: sorts other than newest order the first 100 matches.
-- A conversation: Gitea's timeline (comments, reviews with their inline comments, close, reopen, merge, label added or removed,
-  milestone, assignees, title change, branch deleted, pushed commits, references, target branch change, review requests, lock, pin).
-  A pull request also has the commit status of its head, Edit (title and description), Commits, Files changed (per file, colored
-  diff, 400 lines a file, 2 MB a diff), Review (Approve, Comment, Request changes) and the merge box. A draft is a title starting
-  with `WIP:` or `[WIP]`, as on Gitea.
+- A conversation: under the title, Gitea's line ("alice wants to merge 1 commit from fix into main · 1 file changed, +1 -0"), the
+  commit status of the head, labels and milestone, then Edit (title and description) and, for a pull request, Commits, Files changed
+  (per file, colored diff, 400 lines a file, 2 MB a diff) and Review (Approve, Comment, Request changes). Then Gitea's timeline
+  (comments, reviews with their inline comments, close, reopen, merge, label added or removed, milestone, assignees, title change,
+  branch deleted, pushed commits, references, target branch change, review requests, lock, pin), the merge box and the comment box.
+  A draft is a title starting with `WIP:` or `[WIP]`, as on Gitea.
 - Merge box: the styles the repository allows (Create merge commit, Rebase then fast-forward, Rebase then create merge commit,
   Create squash commit, Fast-forward only, Mark as manually merged), its default style first, then a confirm step with the commit
   title, message and "Delete branch" (the repository's default). The merge sends the head the box was shown for
@@ -89,15 +92,17 @@ Words: "Gitea", "Pull requests", "pull request", "PR", "Actions", "workflow". La
   port and under its path. A server on plain http shows its links as plain text.
 - Avatars: only https URLs on a login's host with `/avatars/` or `/avatar/`, or Gravatar and Libravatar, through the shared avatar
   store.
-- Writes run only from a click: comment, close, reopen, edit, new issue, review, merge, new pull request; the Review panel's create,
-  ready, reopen and merge go through the same host methods with the host's own confirmations.
+- Writes run only from a click: comment, close, reopen, edit, new issue, review, merge, new pull request.
+- Gitea has no default web host: until the Forge pane has read a workspace's remotes, a Gitea tab opens nothing in the browser.
 
 ## Review panel (H24)
 
-`FindAsync` finds the branch's pull request (head on the same repository), `CreateOrUpdateAsync` opens or edits it (a draft gets a
-`WIP:` prefix; ready removes it), `MergeAsync` merges with the matching style, `CommitChecksAsync` reads `/commits/{sha}/status`
+The provider implements the whole H24 surface. `FindAsync` finds the branch's pull request (head on the same repository; only when its
+link is https, as the contract asks), `CreateOrUpdateAsync` opens or edits it (a draft gets a `WIP:` prefix; ready removes it),
+`MergeAsync` merges with the matching style and head, `CommitChecksAsync` reads `/commits/{sha}/status`
 (four at a time, cached ten minutes when final, 30 seconds when pending, two minutes of quiet after a failure). The Review panel's
-pull request section is GitHub's own control and is not shown for Gitea yet; the branch status and commit checks are.
+pull request section is GitHub's own control and is not shown for Gitea yet, so no UI calls create, ready, reopen or merge through
+the provider today; the branch status and commit checks are shown.
 
 ## Gaps against GitHub
 
@@ -105,7 +110,8 @@ Not offered, because Gitea has no matching feature or API: Discussions, Deployme
 (Gitea's packages belong to an owner), check runs with annotations (Gitea has commit statuses only), resolving review threads,
 suggested changes, auto-merge. Not done yet: the Review panel's pull request section (GitHub's is its own control), inline review
 comments on the Files changed diff, label, milestone and assignee edits on an existing item. A server on plain http shows its
-links as text and its pull requests are not offered to the Review panel, whose contract wants an https link. Forgejo was not run.
+links as text and its pull requests are not offered to the Review panel, whose contract wants an https link. Forgejo's Actions
+runs are not listed (no API).
 
 ## Checks
 

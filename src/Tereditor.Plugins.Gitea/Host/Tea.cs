@@ -52,7 +52,10 @@ public sealed partial class Tea(ToolRunner run)
     };
 
     /// <summary>Whether tea is switched off for this session (<c>TEREDITOR_TEA_OFFLINE=1</c>): every call then reports it.</summary>
-    public static bool Offline => System.Environment.GetEnvironmentVariable("TEREDITOR_TEA_OFFLINE") == "1";
+    public static bool Offline => OfflineOverride ?? System.Environment.GetEnvironmentVariable("TEREDITOR_TEA_OFFLINE") == "1";
+
+    /// <summary>The checks switch tea off for every host they start and back on for the Gitea checks, which hand in a fake tea.</summary>
+    internal static bool? OfflineOverride { get; set; }
 
     /// <summary>tea's logins, in its own order; never their tokens.</summary>
     public async Task<IReadOnlyList<TeaLogin>> LoginsAsync(string directory, CancellationToken ct)
@@ -110,7 +113,7 @@ public sealed partial class Tea(ToolRunner run)
         {
             401 => "Gitea did not accept the login. Run: tea login add (or tea login edit) with a new token.",
             403 => (message.Length > 0 ? message.TrimEnd('.') + ". " : "") + "The login may lack the permission or the token scope. Check the token's scopes in Gitea, Settings, Applications.",
-            404 => message.Length > 0 && message != "not found" ? message : "Gitea did not find it. The repository may be private, or the feature may be turned off.",
+            404 => message.Length > 0 && message != "not found" ? message : "The server did not find it. The repository may be private, or the feature may be turned off.",
             _ => message.Length > 0 ? message : "Gitea answered with status " + status.ToString(CultureInfo.InvariantCulture) + "."
         };
     }

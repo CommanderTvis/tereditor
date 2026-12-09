@@ -15,7 +15,7 @@ namespace Tereditor.Plugins.Gitea.UI;
 public sealed class GiteaUI : PluginUIModule
 {
     /// <summary>Gitea as the shared Forge screens see it. Its pages live under each login's own address, so the link rules take the site.</summary>
-    internal static readonly ForgeDefinition Definition = new(GiteaContract.Scheme, "gitea.com", new ForgeWords
+    internal static readonly ForgeDefinition Definition = new(GiteaContract.Scheme, "", new ForgeWords
     {
         Forge = "Gitea",
         Changes = "Pull requests",
@@ -46,7 +46,9 @@ public sealed class GiteaUI : PluginUIModule
         IssueSiteUrl = (site, repo, number) => site.WebRoot + "/" + repo + "/issues/" + number.ToString(System.Globalization.CultureInfo.InvariantCulture),
         PageSiteUrl = PageUrl,
         AvatarKey = url => GiteaAvatarUrl.Normalize(url),
-        DetailExtras = GiteaDetailBox.For,
+        DetailHeader = GiteaDetailBox.For,
+        DetailExtras = GiteaDetailBox.Merge,
+        ChangeLine = (detail, pull) => $"{detail.Author} wants to merge {Count(pull.Commits, "commit")} from {pull.HeadRef} into {pull.BaseRef} · {Count(pull.ChangedFiles, "file")} changed, +{pull.Additions} -{pull.Deletions}",
         ListAction = (context, kind) => kind == "changes" ? NewPullButton(context) : null,
     };
 
@@ -118,4 +120,6 @@ public sealed class GiteaUI : PluginUIModule
         try { await context.Context.OpenDocumentAsync(context.Workspace, GiteaContract.Scheme, context.Site.DocumentId("compare"), ForgeUI.Title(context.Site, "New pull request")); }
         catch (Exception error) when (error is not OperationCanceledException) { context.Context.Notify(PluginNotificationKind.Error, "Couldn't open Gitea", error.Message); }
     }
+
+    private static string Count(int n, string noun) => n < 0 ? noun + "s" : n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + noun + (n == 1 ? "" : "s");
 }
