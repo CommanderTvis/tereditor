@@ -40,7 +40,7 @@ internal sealed class AcpCapabilitiesView : StackPanel
             list.Content = NoTools(entry);
             return;
         }
-        list.Content = AgentToolsSection.Note("Reading the tools…", Prefix);
+        list.Content = TereditorToolsRow.Create(TereditorToolsState.Unconfirmed, [], "Reading the tools…");
         _ = Task.Run(async () =>
         {
             AcpToolList read;
@@ -62,7 +62,7 @@ internal sealed class AcpCapabilitiesView : StackPanel
     }
 
     private static Control NoTools(AcpAgentEntry entry) =>
-        AgentToolsSection.Note($"tereditor gives {entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.", Prefix);
+        TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], $"tereditor gives {entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.");
 
     private void Show(AcpAgentEntry entry, AcpToolList read)
     {
@@ -74,27 +74,17 @@ internal sealed class AcpCapabilitiesView : StackPanel
             support.Text = AcpEntryText.SupportLine(current);
         }
         if (entry.TereditorSupport is "instructions" or "none") { list.Content = NoTools(entry); return; }
-        if (read.Error.Length > 0) { list.Content = AgentToolsSection.Note(read.Error, Prefix); return; }
-        if (read.Groups.Count == 0) { list.Content = AgentToolsSection.Note("tereditor lists no tools for this project.", Prefix); return; }
+        if (read.Error.Length > 0) { list.Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], read.Error); return; }
+        if (read.Groups.Count == 0) { list.Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], "tereditor lists no tools for this project."); return; }
         IReadOnlyList<AgentToolGroup> groups = [.. read.Groups.Select(group => new AgentToolGroup(group.Source, [.. group.Tools.Select(tool => new AgentTool(tool.Name, tool.Description))]))];
-        // One line with the count; the list with descriptions is in its own popup, so the tab stays short.
-        var section = new StackPanel { Name = Prefix + "Section", Spacing = 6 };
-        var heading = AgentCapabilities.Heading("TEREDITOR TOOLS");
-        heading.Name = Prefix + "Heading";
-        section.Children.Add(heading);
+        // The shared row names the tools; the list with descriptions is in its own popup, so the tab stays short. Before its first chat nobody
+        // knows whether the agent takes them, and the row says so.
         var open = Ui.Button(CountLine(groups), () => _ = OpenAsync(entry.Name, groups));
         open.Name = "AcpToolsOpen";
         open.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         ToolTip.SetTip(open, "Show the tools and what each does");
-        section.Children.Add(open);
-        // Before its first chat nobody knows whether the agent takes them; say so under the line, never instead of it.
-        if (entry.TereditorSupport.Length == 0)
-        {
-            var unsure = Ui.Note($"tereditor offers these to every chat. Whether {entry.Name} takes them is known after its first chat.", Ui.Hint, 12);
-            unsure.Name = Prefix + "Unconfirmed";
-            section.Children.Add(unsure);
-        }
-        list.Content = section;
+        var state = entry.TereditorSupport.Length == 0 ? TereditorToolsState.Unconfirmed : TereditorToolsState.Provided;
+        list.Content = TereditorToolsRow.Create(state, [.. groups.SelectMany(group => group.Tools).Select(tool => tool.Name).Distinct()], details: open);
     }
 
     private async Task OpenAsync(string agentName, IReadOnlyList<AgentToolGroup> groups)

@@ -146,6 +146,9 @@ internal sealed partial class OmpPanel : AgentConfigPane
         codeIntelligence.Text = CodeIntelligenceNote(settings);
         profileNote.Text = ProfileNote(settings);
         profileNote.IsVisible = profileNote.Text is not null;
+        frame.FindControl<ContentControl>("TereditorToolsHost")!.Content = settings.Mcp
+            ? TereditorToolsRow.Create(TereditorToolsState.Provided)
+            : TereditorToolsRow.Create(TereditorToolsState.Off, reason: "Off for new launches. Turn on MCP in omp Settings.");
         signIn.IsVisible = installed && settings.Mcp;
         frame.FindControl<TextBlock>("OmpAccountNothing")!.IsVisible = !signIn.IsVisible;
     }

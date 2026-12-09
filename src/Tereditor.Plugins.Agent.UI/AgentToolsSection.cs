@@ -15,10 +15,9 @@ public sealed record AgentToolGroup(string Source, IReadOnlyList<AgentTool> Tool
 
 /// <summary>
 /// The part of an agent pane's Capabilities tab that lists the tools tereditor gives the agent: a heading, then the tools grouped by the
-/// plugin that contributes them, each with its name and a one-line description; or one plain note when there is nothing to list (the agent
-/// cannot take MCP servers, the list is still loading or could not be read). Control names come from a prefix, as <see cref="AgentCapabilities"/>
+/// plugin that contributes them, each with its name and a one-line description. Control names come from a prefix, as <see cref="AgentCapabilities"/>
 /// does: <c>{prefix}Heading</c>, <c>{prefix}Group</c> (tagged with the source), <c>{prefix}Tool</c> (tagged with the name), <c>{prefix}ToolName</c>,
-/// <c>{prefix}ToolText</c> and <c>{prefix}Note</c>.
+/// and <c>{prefix}ToolText</c>.
 /// </summary>
 public static class AgentToolsSection
 {
@@ -56,19 +55,6 @@ public static class AgentToolsSection
             foreach (var tool in group.Tools) box.Children.Add(Row(tool, prefix));
             section.Children.Add(box);
         }
-        return section;
-    }
-
-    /// <summary>The section as one plain note under the heading, for an agent that cannot take the tools or a list that is not there.</summary>
-    public static Control Note(string text, string prefix, string title = "TEREDITOR TOOLS")
-    {
-        var section = new StackPanel { Name = prefix + "Section", Spacing = 6 };
-        var heading = AgentCapabilities.Heading(title);
-        heading.Name = prefix + "Heading";
-        section.Children.Add(heading);
-        var note = Ui.Note(text, Ui.Muted, 13);
-        note.Name = prefix + "Note";
-        section.Children.Add(note);
         return section;
     }
 

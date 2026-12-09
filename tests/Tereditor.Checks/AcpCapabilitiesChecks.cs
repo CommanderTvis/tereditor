@@ -193,9 +193,10 @@ internal static class AcpCapabilitiesChecks
             var both = Show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "both" });
             Until(() => Opened(both));
             Require(Texts(both, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("both"), "The tab opens with the line the settings page shows.");
-            Require(Label(Named<Button>(both, "AcpToolsOpen")) == "5 tools from 4 sources" && Texts(both, "AcpToolHeading").Single() == "TEREDITOR TOOLS", "The tab shows the tools as one line with their count: " + Label(Named<Button>(both, "AcpToolsOpen")));
+            Require(Label(Named<Button>(both, "AcpToolsOpen")) == "5 tools from 4 sources" && Texts(both, "TereditorToolsName").Single() == TereditorToolsRow.Title && Texts(both, "TereditorToolsList").Single() == "workspace_create · set_title · processes_status · visualize · lsp_status", "The tab shows the shared tereditor tools row with the count line: " + Label(Named<Button>(both, "AcpToolsOpen")));
+            Require(both.GetLogicalDescendants().OfType<Border>().Count(row => row.Classes.Contains(TereditorToolsRow.RowClass)) == 1, "The tab has the one shared tereditor tools row.");
             Require(Texts(both, "AcpToolToolName").Count == 0 && Texts(both, "AcpToolToolText").Count == 0, "The tab itself lists no tool and no description.");
-            Require(Texts(both, "AcpToolUnconfirmed").Count == 0, "A known agent has no unconfirmed note.");
+            Require(Texts(both, "TereditorToolsProvenance").Single() == TereditorToolsRow.Provenance(TereditorToolsState.Provided), "A known agent shows the shared provenance line.");
             Until(() => { lock (requests) return requests.Count > 1; });
             lock (requests) Require(requests.Order().SequenceEqual(["mcpServers", "tools"]), "The tab asks the host once for the tools and once for the user's servers: " + string.Join(",", requests));
 
@@ -215,27 +216,27 @@ internal static class AcpCapabilitiesChecks
 
             var fresh = Show(new("junie", "Junie", "/opt/junie"));
             Until(() => Opened(fresh));
-            Require(Texts(fresh, "AcpToolUnconfirmed").Single().Contains("first chat", StringComparison.Ordinal) && Texts(fresh, "AcpAgentSupport").Single() == AcpEntryText.SupportLine(""), "Before its first chat the tools line has a note that support is not known yet.");
+            Require(Texts(fresh, "TereditorToolsProvenance").Single().Contains("first chat", StringComparison.Ordinal) && Texts(fresh, "AcpAgentSupport").Single() == AcpEntryText.SupportLine(""), "Before its first chat the tools line has a note that support is not known yet.");
 
             // A chat that started after the pane read its agents: the host's answer carries what the agent took, so a stale entry is corrected.
             var stale = Show(new("copilot", "GitHub Copilot", "/opt/copilot"), () => Listed() with { Support = "tools" });
             Until(() => Opened(stale));
-            Require(Texts(stale, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("tools") && Texts(stale, "AcpToolUnconfirmed").Count == 0, "A stale blank entry shows what the host last recorded, with no unconfirmed note.");
+            Require(Texts(stale, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("tools") && !Texts(stale, "TereditorToolsProvenance").Single().Contains("first chat", StringComparison.Ordinal), "A stale blank entry shows what the host last recorded, with no unconfirmed note.");
             var staleNone = Show(new("copilot", "GitHub Copilot", "/opt/copilot"), () => new([], "", "none"));
-            Until(() => Texts(staleNone, "AcpToolNote").Count > 0 && Texts(staleNone, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("none"));
+            Until(() => Texts(staleNone, "TereditorToolsProvenance").Count > 0 && !Texts(staleNone, "TereditorToolsProvenance").Single().Contains("first chat", StringComparison.Ordinal) && Texts(staleNone, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("none"));
             Require(!Opened(staleNone), "A chat that found the agent takes no tereditor server turns the line into the plain note.");
 
             foreach (var support in new[] { "none", "instructions" })
             {
                 var without = Show(new("old", "Old Agent", "/opt/old") { TereditorSupport = support });
                 Until(() => Named<Button>(without, "AcpMcpAdd").IsEnabled && Texts(without, "AcpMcpServersEmpty").SingleOrDefault()?.StartsWith("No MCP", StringComparison.Ordinal) == true);
-                Require(Texts(without, "AcpToolNote").Single() == "tereditor gives Old Agent no tools of its own. The agent takes no tereditor server, or this host has none to give it." && !Opened(without), $"An agent with support '{support}' gets a plain note and no tools line.");
+                Require(Texts(without, "TereditorToolsProvenance").Single() == "tereditor gives Old Agent no tools of its own. The agent takes no tereditor server, or this host has none to give it." && !Opened(without), $"An agent with support '{support}' gets a plain note and no tools line.");
                 lock (requests) Require(requests.SequenceEqual(["mcpServers"]), "An agent that takes no tereditor server asks only for the user's servers, which it can still get: " + string.Join(",", requests));
                 Require(Named<Button>(without, "AcpMcpAdd").IsEnabled, "The user can add a server for it.");
             }
 
             var failing = Show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "tools" }, () => new([], "The tools could not be read from tereditor's server."));
-            Until(() => Texts(failing, "AcpToolNote").Any(text => text.StartsWith("The tools could not", StringComparison.Ordinal)));
+            Until(() => Texts(failing, "TereditorToolsProvenance").Any(text => text.StartsWith("The tools could not", StringComparison.Ordinal)));
             Console.WriteLine("PASS ACP Capabilities tab: tools as one counted line that opens a popup grouped by plugin, the unconfirmed note, a plain note for an agent without a tereditor server, errors said plainly");
 
             McpServers(window, Show);

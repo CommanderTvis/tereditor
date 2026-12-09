@@ -172,8 +172,8 @@ internal static class ClaudeCodeChecks
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeContextTotal"));
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_capabilities"));
-        E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeLspCapability"));
-        var lsp = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeLspCapability");
+        E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == TereditorToolsRow.ControlName));
+        var lsp = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == TereditorToolsRow.ControlName);
         var lspText = string.Join(" ", lsp.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text));
         Require(new[] { "lsp_navigate", "lsp_diagnostics", "lsp_status" }.All(name => lspText.Contains(name, StringComparison.Ordinal)),
             "Claude capabilities must name all three LSP MCP tools.");

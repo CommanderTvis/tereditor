@@ -25,6 +25,7 @@
     <!-- Extensions omp would load here, and the form that adds a plugin; rows are built in OmpPanel.Extensions.cs. -->
     <ScrollViewer x:Name="OmpCapabilitiesTab" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
       <StackPanel Margin="8,4" Spacing="8">
+        <ContentControl x:Name="TereditorToolsHost" HorizontalContentAlignment="Stretch" />
         <StackPanel Spacing="2">
           <TextBlock x:Name="OmpExtensionsProfile" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" Text="Reading omp's extensions…" />
           <TextBlock x:Name="OmpExtensionsFolder" FontSize="12" Foreground="{x:Static kit:Ui.Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />

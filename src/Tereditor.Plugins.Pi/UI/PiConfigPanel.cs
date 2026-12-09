@@ -251,6 +251,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
     internal Control CapabilitiesSurface(PiConfigSnapshot current)
     {
         var list = new StackPanel { Name = "PiCapabilities", Margin = new Thickness(8, 4), Spacing = 8 };
+        list.Children.Add(TereditorToolsRow.Create(TereditorToolsState.Provided));
         var top = new StackPanel { Spacing = 2 };
         var where = Ui.Note("Changes act on Pi's settings files, the ones tereditor starts Pi with.", Ui.Muted, 13);
         where.Name = "PiPackagesWhere";

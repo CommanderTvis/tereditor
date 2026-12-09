@@ -74,9 +74,10 @@ internal static class AgentConsistencyChecks
     {
         UiChecks.EnsureHeadlessApp();
         Shared();
+        ToolsRow();
         Launcher();
         Render();
-        Console.WriteLine("PASS agent consistency: shared Capabilities rows and form, shared Account words, Pi launch menu, side-by-side renders");
+        Console.WriteLine("PASS agent consistency: shared Capabilities rows and form, one shared tereditor tools row, shared Account words, Pi launch menu, side-by-side renders");
     }
 
     // Both Capabilities tabs are built from the same parts, and so are both Account version lines.
@@ -93,6 +94,7 @@ internal static class AgentConsistencyChecks
                 Pump(() => Find<Control>(pane, control => control.Classes.Contains(AgentCapabilities.RowClass)).Count >= 2);
                 var rows = Find<Control>(pane, control => control.Classes.Contains(AgentCapabilities.RowClass));
                 Require(rows.Count >= 2 && rows.All(row => row.Name == prefix + "Row"), $"{name}: the rows are the shared AgentCapabilities rows, found {rows.Count}");
+                Require(Find<Control>(pane, control => control.Classes.Contains(TereditorToolsRow.RowClass)).Count == 1, $"{name}: the Capabilities tab has the one shared tereditor tools row");
                 var forms = Find<AgentInstallForm>(pane, _ => true);
                 Require(forms.Count == 1 && forms[0].Name == prefix + "Form", $"{name}: one shared add form");
                 Require(Find<Button>(forms[0], button => button.Name == prefix + "Install").Single().Content as string == "Install…", $"{name}: Install… asks first");
@@ -105,6 +107,45 @@ internal static class AgentConsistencyChecks
                 Require(version == Account.Version(name == "omp" ? "19.2.1" : "1.7.0", managed: true), $"{name}: the Account version line is the shared one: {version}");
             }
             finally { window.Close(); }
+        }
+    }
+
+    // Every agent page draws tereditor's tools with TereditorToolsRow and no copy of its own. Claude Code, Codex and ACP (with its child plugins)
+    // assert the row on their own pages in their checks; this scan fails on any plugin UI source that words the tools or their provenance itself,
+    // and on an agent plugin that does not use the shared row.
+    private static void ToolsRow()
+    {
+        var root = AppContext.BaseDirectory;
+        while (root is not null && !File.Exists(Path.Combine(root, "Tereditor.slnx"))) root = Path.GetDirectoryName(root);
+        Require(root is not null, "the solution folder is found");
+        var sources = Path.Combine(root!, "src");
+        var copies = new List<string>();
+        foreach (var plugin in Directory.GetDirectories(sources, "Tereditor.Plugins.*"))
+        {
+            var name = Path.GetFileName(plugin);
+            if (name is "Tereditor.Plugins.Agent.UI") continue;
+            foreach (var file in Directory.EnumerateFiles(plugin, "*.*", SearchOption.AllDirectories)
+                .Where(file => (file.EndsWith(".cs") || file.EndsWith(".axaml")) && !file.Contains("/obj/") && !file.Contains("/bin/") && Path.GetFileName(file) != "SPEC.md"))
+            {
+                var text = File.ReadAllText(file);
+                if (text.Contains("Provided by tereditor", StringComparison.Ordinal) || text.Contains("lsp_navigate · ", StringComparison.Ordinal) || text.Contains("LSP: lsp_navigate", StringComparison.Ordinal))
+                    copies.Add(Path.GetRelativePath(root!, file));
+            }
+        }
+        Require(copies.Count == 0, "no agent page words tereditor's tools itself: " + string.Join(", ", copies));
+        foreach (var plugin in new[] { "ClaudeCode", "Codex", "Pi", "Omp", "Acp" })
+        {
+            var folder = Path.Combine(sources, "Tereditor.Plugins." + plugin, "UI");
+            Require(Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains("TereditorToolsRow.Create(", StringComparison.Ordinal)),
+                $"{plugin}: the Capabilities page uses TereditorToolsRow");
+        }
+        // The row reads the same for every state: header, status word, tool line (code type) and provenance, in the order an MCP server row has.
+        foreach (var state in Enum.GetValues<TereditorToolsState>())
+        {
+            var row = (Border)TereditorToolsRow.Create(state);
+            var parts = row.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Name).ToArray();
+            Require(parts.SequenceEqual(["TereditorToolsName", "TereditorToolsStatus", "TereditorToolsList", "TereditorToolsProvenance"]), $"{state}: the row's parts are {string.Join(",", parts)}");
+            Require(row.Classes.Contains(TereditorToolsRow.RowClass) && row.Name == TereditorToolsRow.ControlName, $"{state}: the row is named and classed");
         }
     }
 

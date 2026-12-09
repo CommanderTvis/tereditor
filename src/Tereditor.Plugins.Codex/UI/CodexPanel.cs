@@ -291,11 +291,11 @@ public static class CodexPanel
         Control CapabilitiesSurface(CodexConfigSnapshot current)
         {
             var frame = new CodexCapabilitiesFrame();
-            frame.FindControl<TextBlock>("LspAvailability")!.Text = context.Host().HostPlatform == HostPlatform.Windows
-                ? "Automatic LSP MCP launch wiring is unavailable on Windows."
+            frame.FindControl<ContentControl>("TereditorToolsHost")!.Content = context.Host().HostPlatform == HostPlatform.Windows
+                ? TereditorToolsRow.Create(TereditorToolsState.Unavailable, reason: "tereditor cannot add its server to Codex launches on Windows.")
                 : context.Settings<CodexSettings>().Mcp
-                ? "LSP MCP is included in new tereditor launches."
-                : "LSP MCP is off for new launches. Enable MCP in Codex Settings.";
+                ? TereditorToolsRow.Create(TereditorToolsState.Provided)
+                : TereditorToolsRow.Create(TereditorToolsState.Off, reason: "Off for new launches. Turn on MCP in Codex Settings.");
             frame.FindControl<ContentControl>("HooksAction")!.Content = current.HooksInstalled
                 ? ScopedSetting.ScopeChip("user")
                 : ScopedSetting.RowAction("CodexInstallHooks", "Install",

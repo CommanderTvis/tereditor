@@ -443,7 +443,7 @@ internal static class CodexE2E
         Require(Texts(Server()).Contains("reader", StringComparison.Ordinal) && Texts(Server()).Contains("fixture-reader", StringComparison.Ordinal) &&
             One<Border>(Server(), "ScopeChip").Tag as string == "user", "configured MCP capability has its target and scope");
         Require(Equals(ToolTip.GetTip(One<Button>(Server(), "SourcePath")), config), "the capability's source path has the full tooltip");
-        Require(Texts(panel).Contains("added to every session", StringComparison.Ordinal), "the launcher's own MCP explanation remains visible");
+        Require(All<Control>(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.ControlName).Count == 1 && Texts(panel).Contains(Tereditor.Plugins.Agent.UI.TereditorToolsRow.Provenance(Tereditor.Plugins.Agent.UI.TereditorToolsState.Provided), StringComparison.Ordinal), "the shared tereditor tools row shows its provenance");
         Require(new[] { "lsp_navigate", "lsp_diagnostics", "lsp_status" }.All(name => Texts(panel).Contains(name, StringComparison.Ordinal)),
             "Codex capabilities must name all three LSP MCP tools.");
         codex.App.Click(One<Button>(Hooks(), "CodexInstallHooks"));

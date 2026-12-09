@@ -11,13 +11,5 @@
     </DockPanel>
   </Border>
   <StackPanel x:Name="Servers" />
-  <Border Padding="8,4" BorderBrush="{x:Static kit:Ui.BorderBrush}" BorderThickness="0,0,0,1">
-    <StackPanel Spacing="2">
-      <TextBlock Text="tereditor" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" Foreground="{x:Static kit:Ui.TextBrush}" />
-      <TextBlock x:Name="LspAvailability" FontSize="12" Foreground="{x:Static kit:Ui.TextBrush}" TextWrapping="Wrap" />
-      <TextBlock x:Name="LspTools" Text="LSP: lsp_navigate · lsp_diagnostics · lsp_status" FontSize="12" Foreground="{x:Static kit:Ui.TextBrush}" TextWrapping="Wrap" />
-      <TextBlock Text="tereditor's own MCP server, added to every session the launcher starts unless turned off in Settings."
-                 FontSize="12" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" TextTrimming="None" />
-    </StackPanel>
-  </Border>
+  <ContentControl x:Name="TereditorToolsHost" HorizontalContentAlignment="Stretch" />
 </StackPanel>

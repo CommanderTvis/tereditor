@@ -389,7 +389,6 @@ static Tereditor.Plugins.Agent.UI.AgentTool.operator ==(Tereditor.Plugins.Agent.
 static Tereditor.Plugins.Agent.UI.AgentToolGroup.operator !=(Tereditor.Plugins.Agent.UI.AgentToolGroup? left, Tereditor.Plugins.Agent.UI.AgentToolGroup? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentToolGroup.operator ==(Tereditor.Plugins.Agent.UI.AgentToolGroup? left, Tereditor.Plugins.Agent.UI.AgentToolGroup? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.Create(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
-static Tereditor.Plugins.Agent.UI.AgentToolsSection.Note(string! text, string! prefix, string! title = "TEREDITOR TOOLS") -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.AgentToolsSection.ShortDescription(string! description) -> string!
 static Tereditor.Plugins.Agent.UI.AgentLaunchMenu.AgentTeams.get -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
 Tereditor.Plugins.Agent.UI.AgentInputStatus
@@ -473,3 +472,15 @@ static Tereditor.Plugins.Agent.UI.AgentMcpForm.Lines(string? text) -> System.Col
 static Tereditor.Plugins.Agent.UI.AgentMcpForm.Pairs(string? text, string! separator) -> System.Collections.Generic.Dictionary<string!, string!>!
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ActionsBelow.get -> bool
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ActionsBelow.init -> void
+const Tereditor.Plugins.Agent.UI.TereditorToolsRow.ControlName = "TereditorTools" -> string!
+const Tereditor.Plugins.Agent.UI.TereditorToolsRow.RowClass = "tereditor-tools-row" -> string!
+const Tereditor.Plugins.Agent.UI.TereditorToolsRow.Title = "tereditor tools · MCP" -> string!
+Tereditor.Plugins.Agent.UI.TereditorToolsState
+Tereditor.Plugins.Agent.UI.TereditorToolsState.Off = 1 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
+Tereditor.Plugins.Agent.UI.TereditorToolsState.Provided = 0 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
+Tereditor.Plugins.Agent.UI.TereditorToolsState.Unavailable = 2 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
+Tereditor.Plugins.Agent.UI.TereditorToolsState.Unconfirmed = 3 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
+static Tereditor.Plugins.Agent.UI.TereditorToolsRow.Create(Tereditor.Plugins.Agent.UI.TereditorToolsState state, System.Collections.Generic.IReadOnlyList<string!>? tools = null, string! reason = "", Avalonia.Controls.Control? details = null) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.TereditorToolsRow.Provenance(Tereditor.Plugins.Agent.UI.TereditorToolsState state, string! reason = "") -> string!
+static readonly Tereditor.Plugins.Agent.UI.TereditorToolsRow.DefaultTools -> System.Collections.Generic.IReadOnlyList<string!>!
+Tereditor.Plugins.Agent.UI.TereditorToolsRow

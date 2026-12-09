@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.ClaudeCode.UI;
@@ -118,7 +119,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
             }
             adding.Children.Add(buttons);
             list.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = adding });
-            list.Children.Add(new ClaudeLspCapability());
+            list.Children.Add(TereditorToolsRow.Create(TereditorToolsState.Provided));
             if (capabilities.Count == 0)
             {
                 var none = Ui.Text("No additional capabilities are configured here.", Ui.Muted, 13);
