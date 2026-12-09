@@ -190,6 +190,13 @@ The view occludes itself when it, any ancestor (`IsVisible` flags are watched wh
 not only when it detaches. Ghostty then releases its whole swap chain; after `DefaultDropDelay` (30 s) hidden the view also
 calls `gav_texture_drop`, which lets go of the last presented frame (`GhosttyTexture.m`), the one pane-sized texture a hidden
 surface still held. The next visible draw presents a new frame; until then nothing is painted.
+A view occludes its surface from construction until it is first attached, so a surface created for a tab that is never
+shown draws nothing. `Reclaim.patch` also adds `gavDisplayDraw`, which `MetalTexture.patch` makes the layer's display
+callback: a bounds change draws synchronously only while the swap chain exists, so it cannot rebuild one released while the
+surface is hidden (only the render thread, which checks visibility, rebuilds it). After every draw, reclaim and release, each
+renderer publishes what its swap chain holds (font atlas copies, cell and uniform buffers, targets) to process-wide totals
+(`gpu-bytes.zig`, copied to `src/renderer/gav_gpu_bytes.zig`); `gav_texture_gpu_bytes` reads them from any thread and
+`GhosttyMemory` exposes them with the live views to the app's memory counters.
 
 `ExternalIo.patch` adds this backend to pinned Ghostty and exposes its existing
 locked output parser through the C ABI. It creates no subprocess, socket or RPC

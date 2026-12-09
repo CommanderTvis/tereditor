@@ -405,6 +405,14 @@ occluded and Ghostty frees its whole swap chain. The one texture it still holds 
 tab flip shows content at once; after 30 seconds hidden (`DefaultDropDelay`, `gav_texture_drop`) the view lets that go too, so a
 terminal left alone owns no GPU memory. Showing it again draws a fresh frame, and until that completes (a few milliseconds) the
 view paints nothing: only a terminal hidden for 30 seconds or more can show one blank frame, a quick flip never does.
+Ghostty's own occlusion handler frees the whole swap chain of a hidden surface (render targets, three font atlas copies,
+cell and uniform buffers) at once. Two paths could still give a hidden surface GPU memory, and both are closed: the layer's
+display callback (a bounds change, drawn synchronously on the main thread) used to rebuild a released swap chain whatever the
+visibility, and now draws only while one exists (`gavDisplayDraw`, `Reclaim.patch` and `MetalTexture.patch`); and a view
+starts occluded and stays so until it is first attached, so a terminal created for a tab that is never shown draws nothing.
+The instrumented build's `ghostty-swap-chains`, `ghostty-atlas` and `ghostty-buffers` counters read the native totals each
+renderer publishes after every draw, reclaim and release (`gpu-bytes.zig`); with every hidden terminal released,
+`ghostty-swap-chains` equals `ghostty-visible`.
 By hand in the running app: open six terminals in different workspaces or projects, view one, wait 35 seconds, then
 `footprint <pid>` (or `vmmap -summary <pid>`) shows "owned unmapped (graphics)" and IOSurface without the about 35 MB each
 kept frame would cost. `--native-surface-memory` measures the same properties with a fixed set of views (steps c4 to c7). The latest completed target and in-flight readers remain bounded by Ghostty's
