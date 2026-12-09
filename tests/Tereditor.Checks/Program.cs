@@ -2129,7 +2129,6 @@ internal static class Program
         Gate.Case("documents", () => ResourceChecks.RunDocuments(root));
         Gate.Case("claude-code-launcher", () => ClaudeCodeChecks.Launcher(root));
         Gate.Case("forge", () => ForgeChecks.Run(root));
-        Gate.Case("gitea", () => { RunPumped(GiteaChecks.RunHost); GiteaChecks.RunUi(); });
         Gate.Case("github-browser", () => { RunPumped(GitHubBrowserChecks.Run); GitHubBrowserChecks.RunUi(); GitHubActionsChecks.RunSweep(); GitHubBrowserChecks.RunTabIcon(root); GitHubBrowserChecks.RunTabMenu(root); });
         Gate.Case("workspace-switch", () => E2E.WorkspaceSwitchProfile.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("agent-pane", () => AgentPaneChecks.Run(root));
@@ -2214,6 +2213,7 @@ internal static class Program
         Gate.Case("acp-children", () => Task.Run(() => AcpChildrenChecks.Run(Path.Combine(root, "acp-children"))).GetAwaiter().GetResult());
         Gate.Case("acp-children-ui", () => { AcpChildrenChecks.RunUi(root); AcpChildrenChecks.Attention(); });
         Gate.Case("window-release", () => WindowReleaseChecks.Run(root));
+        Gate.Case("gitea", () => { RunPumped(GiteaChecks.RunHost); GiteaChecks.RunUi(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
