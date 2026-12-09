@@ -13,6 +13,8 @@ internal sealed record AcpChatRecord(string WorkspaceId, string ChatId)
 {
     public string? AgentId { get; init; }
     public string? SessionId { get; init; }
+    /// <summary>The name the user gave the chat; null when the agent names it.</summary>
+    public string? Title { get; init; }
 }
 
 /// <summary>The registry of ACP chats and the handler of every <see cref="ChatContract"/> method.</summary>
@@ -418,6 +420,13 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         context.Method(ChatContract.SetModel, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModelAsync(p.Value));
         context.Method(ChatContract.SetPermissionMode, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModeAsync(p.Value));
         context.Method(ChatContract.SetOption, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetOptionAsync(p.OptionId, p.Value));
+        context.Method(ChatContract.SetTitle, (p, _, _) =>
+        {
+            var title = p.Value.Trim();
+            SaveRecord(p.WorkspaceId, p.ChatId, record => record with { Title = title.Length > 0 ? title : null });
+            if (sessions.TryGetValue((p.WorkspaceId, p.ChatId), out var session)) session.SetTitle(title);
+            return ValueTask.FromResult(new Ack());
+        });
         context.Method(ChatContract.SetEffort, (_, _, _) => throw Unsupported("This agent exposes no effort levels."));
         context.Method(ChatContract.Answer, (p, _, _) =>
         {
@@ -514,6 +523,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         if (existing is not null) session.Seed(existing.History());
         sessions[(p.WorkspaceId, p.ChatId)] = session;
         if (existing is not null) await existing.DisposeAsync();
+        if (record?.Title is { Length: > 0 } named) session.SetTitle(named);
         var header = session.Begin();
         _ = session.StartAsync(p.ResumeSessionId ?? record?.SessionId, () =>
         {

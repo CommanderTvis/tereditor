@@ -525,6 +525,13 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         lock (gate) { folder.Update(header => header with { Effort = value, Pending = null }); FlushNow(); return folder.Header; }
     }
 
+    /// <summary>Names the Pi session; Pi keeps the name in its session file, so a reopened chat shows it.</summary>
+    public async Task SetTitleAsync(string title)
+    {
+        await RequestAsync(new JsonObject { ["type"] = "set_session_name", ["name"] = title });
+        lock (gate) { folder.Update(header => header with { Title = title }); ScheduleFlush(); }
+    }
+
     public string? ItemDetail(string id)
     {
         lock (gate) return folder.Detail(id);

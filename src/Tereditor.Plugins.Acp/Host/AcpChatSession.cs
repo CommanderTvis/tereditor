@@ -197,6 +197,17 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         }
     }
 
+    /// <summary>The user's name for the chat; the agent's own title no longer replaces it.</summary>
+    public void SetTitle(string title)
+    {
+        lock (gate)
+        {
+            folder.TitleLocked = title.Length > 0;
+            if (title.Length > 0) folder.Update(header => header with { Title = title });
+            ScheduleFlush();
+        }
+    }
+
     // Callers hold the gate. Nothing a start that is over, or replaced, says or does reaches the chat.
     private bool Stale(ChatRun mine) => mine != run || mine.Over;
 

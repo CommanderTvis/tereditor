@@ -326,6 +326,8 @@ The view is covered by `--claude-chat-ui` and `--claude-chat-e2e` (two views of 
 chips by `--chat-chips`, mentions by `--chat-mentions`, the ACP and Pi hosts by `--acp` and `--pi`, and the
 project and dependency rules by `--conformance` (the boundary table).
 
+Every chat host registers a handler for each `ChatContract` command the view sends (a tab's rename is `SetTitle`), or answers with a sentence when it cannot do it. `--chat-commands` scans the view's sources for the commands it requests and fails when the ACP or Pi host has no handler; the commands the view sends only when a header flag offers them (`SetDraft`, `RunShell`, `StopShell`, `DismissSide`, `SetOption`, `DebugLog`, `DebugClear`) are exempt. It also renames an ACP chat. ACP keeps the name in the chat's record and the agent's own title no longer replaces it; Pi sends `set_session_name`.
+
 ## Queued messages
 
 A message queued behind the running turn shows only in the queue strip above the composer (text, attachment names, Edit, Remove, Send now), never as a bubble. The view keeps it out of the rows; when the host releases it (`Queued` cleared: sent to the agent, or echoed by a steering backend) it gets its row at the end of the list, once, with its images. A removal push or a reset drops it from the queue.

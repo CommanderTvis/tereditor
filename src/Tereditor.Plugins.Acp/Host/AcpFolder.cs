@@ -40,6 +40,9 @@ internal sealed partial class AcpFolder
         return result;
     }
 
+    /// <summary>Set once the user named the chat: the agent's own title no longer replaces it.</summary>
+    public bool TitleLocked { get; set; }
+
     public void Update(Func<ChatHeader, ChatHeader> edit)
     {
         Header = edit(Header);
@@ -227,7 +230,7 @@ internal sealed partial class AcpFolder
                 ApplyConfig(update["configOptions"] as JsonArray);
                 return true;
             case "session_info_update":
-                if (Str(update, "title") is { Length: > 0 } title) Update(header => header with { Title = title });
+                if (!TitleLocked && Str(update, "title") is { Length: > 0 } title) Update(header => header with { Title = title });
                 return true;
             case "usage_update":
                 Update(header => header with

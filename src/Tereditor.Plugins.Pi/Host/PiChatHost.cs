@@ -124,12 +124,18 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         }));
         context.Method(ChatContract.SetModel, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetModelAsync(p.Value));
         context.Method(ChatContract.SetEffort, async (p, _, _) => await Session(p.WorkspaceId, p.ChatId).SetEffortAsync(p.Value));
+        context.Method(ChatContract.SetTitle, async (p, _, _) =>
+        {
+            if (p.Value.Trim() is { Length: > 0 } title) await Session(p.WorkspaceId, p.ChatId).SetTitleAsync(title);
+            return new Ack();
+        });
         context.Method(ChatContract.SetPermissionMode, (p, _, _) => ValueTask.FromResult(Session(p.WorkspaceId, p.ChatId).Header));
         context.Method(ChatContract.Answer, async (p, _, _) => { await Session(p.WorkspaceId, p.ChatId).AnswerAsync(p.RequestId, p.OptionId); return new Ack(); });
         context.Method(ChatContract.AnswerQuestion, async (p, _, _) => { await Session(p.WorkspaceId, p.ChatId).AnswerQuestionAsync(p.RequestId, p.Answers, p.Cancelled == true); return new Ack(); });
         context.Method(ChatContract.SetDraft, (p, _, _) => ValueTask.FromResult(Session(p.WorkspaceId, p.ChatId).SetDraft(p.Text, p.ClientId)));
         context.Method(ChatContract.Dequeue, (_, _, _) => throw Unsupported("Pi does not take back a queued message."));
         context.Method(ChatContract.EditQueued, (_, _, _) => throw Unsupported("Pi does not change a queued message."));
+        context.Method(ChatContract.SendQueuedNow, (_, _, _) => throw Unsupported("Pi does not send a queued message early."));
         context.Method(ChatContract.Rewind, (_, _, _) => throw Unsupported("Pi cannot rewind here yet."));
         context.Method(ChatContract.RewindPreview, (_, _, _) => throw Unsupported("Pi cannot rewind here yet."));
         context.Method(ChatContract.Fork, (_, _, _) => throw Unsupported("Pi cannot fork here yet."));

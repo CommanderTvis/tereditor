@@ -1875,11 +1875,17 @@ internal static class Program
             Console.WriteLine("PASS Pi checks");
             return;
         }
+        if (args.SequenceEqual(["--chat-commands"]))
+        {
+            Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult();
+            return;
+        }
         if (args.SequenceEqual(["--acp"]))
         {
             AcpChecks.SettingsText();
             AcpChecks.Run(Path.Combine(root, "acp")).GetAwaiter().GetResult();
             AcpCapabilitiesChecks.RunHost().GetAwaiter().GetResult();
+            Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult();
             // No UI here, but the run above leaves the dispatcher's context on this thread: run off it, so every await finishes.
             Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult();
             Task.Run(() => AcpMcpServersChecks.Run(Path.Combine(root, "acp-mcp-servers"))).GetAwaiter().GetResult();
@@ -2210,6 +2216,7 @@ internal static class Program
         Gate.Case("diff-lsp", () => DiffLanguageChecks.Run(root));
         // Off the dispatcher's context, as in the --acp mode, so every await finishes.
         Gate.Case("acp-resume", () => Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult());
+        Gate.Case("chat-commands", () => Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult());
         Gate.Case("acp-children", () => Task.Run(() => AcpChildrenChecks.Run(Path.Combine(root, "acp-children"))).GetAwaiter().GetResult());
         Gate.Case("acp-children-ui", () => { AcpChildrenChecks.RunUi(root); AcpChildrenChecks.Attention(); });
         Gate.Case("window-release", () => WindowReleaseChecks.Run(root));
