@@ -2232,11 +2232,11 @@ internal static class Program
         Gate.Case("diff-lsp", () => DiffLanguageChecks.Run(root));
         // Off the dispatcher's context, as in the --acp mode, so every await finishes.
         Gate.Case("acp-resume", () => Task.Run(() => AcpResumeChecks.Run(Path.Combine(root, "acp-resume"))).GetAwaiter().GetResult());
-        Gate.Case("chat-commands", () => Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult());
         Gate.Case("acp-children", () => Task.Run(() => AcpChildrenChecks.Run(Path.Combine(root, "acp-children"))).GetAwaiter().GetResult());
         Gate.Case("acp-children-ui", () => { AcpChildrenChecks.RunUi(root); AcpChildrenChecks.Attention(); });
         Gate.Case("window-release", () => WindowReleaseChecks.Run(root));
         Gate.Case("gitea", () => { RunPumped(GiteaChecks.RunHost); GiteaChecks.RunUi(); });
+        Gate.Case("chat-commands", () => Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

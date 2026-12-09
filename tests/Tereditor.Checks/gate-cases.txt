@@ -334,3 +334,4 @@ acp-children
 acp-children-ui
 window-release
 gitea
+chat-commands
