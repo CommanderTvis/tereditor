@@ -28,7 +28,7 @@ public sealed class GiteaUI : PluginUIModule
         Tool = "the tea command-line tool",
     })
     {
-        Capabilities = new() { RunGroups = true, NewIssue = false, Comments = false },
+        Capabilities = new() { RunGroups = true },
         RunQualifiers = ["branch", "event", "actor", "status", "head_sha"],
         Tabs =
         [
@@ -36,6 +36,7 @@ public sealed class GiteaUI : PluginUIModule
             new("milestones", "Milestones", ForgeIcons.MapPin),
             new("labels", "Labels", ForgeIcons.PriceTag),
             new("notifications", "Notifications", ForgeIcons.Bell),
+            new("compare", "New pull request", ForgeIcons.GitPullRequest) { InPane = false, Create = (context, site, workspace, _) => new GiteaNewPull(context, site, workspace) },
         ],
         // Gitea's issue list filter bar: Label, Milestone, Poster, Assignee, then Sort (Project and Type are not offered here).
         ListChips = [new("label", "Label"), new("milestone", "Milestone"), new("author", "Poster"), new("assignee", "Assignee"), new("sort", "Sort")],
@@ -45,6 +46,8 @@ public sealed class GiteaUI : PluginUIModule
         IssueSiteUrl = (site, repo, number) => site.WebRoot + "/" + repo + "/issues/" + number.ToString(System.Globalization.CultureInfo.InvariantCulture),
         PageSiteUrl = PageUrl,
         AvatarKey = url => GiteaAvatarUrl.Normalize(url),
+        DetailExtras = GiteaDetailBox.For,
+        ListAction = (context, kind) => kind == "changes" ? NewPullButton(context) : null,
     };
 
     public override PluginDisposer? Activate(IPluginUIContext context)
@@ -101,4 +104,18 @@ public sealed class GiteaUI : PluginUIModule
         _ when page.StartsWith("run:", StringComparison.Ordinal) => "/actions/runs/" + page["run:".Length..],
         _ => "/" + page
     });
+
+    private static Control NewPullButton(ForgeChangeContext context)
+    {
+        var button = Ui.Button("New pull request", () => _ = OpenNewPullAsync(context));
+        button.Name = "GiteaNewPull";
+        button.Background = ForgeColors.Open; button.Foreground = Brushes.White; button.BorderBrush = ForgeColors.Open;
+        return button;
+    }
+
+    private static async Task OpenNewPullAsync(ForgeChangeContext context)
+    {
+        try { await context.Context.OpenDocumentAsync(context.Workspace, GiteaContract.Scheme, context.Site.DocumentId("compare"), ForgeUI.Title(context.Site, "New pull request")); }
+        catch (Exception error) when (error is not OperationCanceledException) { context.Context.Notify(PluginNotificationKind.Error, "Couldn't open Gitea", error.Message); }
+    }
 }

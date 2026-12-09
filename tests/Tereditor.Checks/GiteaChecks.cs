@@ -367,12 +367,22 @@ internal static class GiteaChecks
         var pulls = Document(proxy, "changes");
         window.Content = pulls;
         ForgeChecks.Pump(() => ForgeChecks.Words(pulls).Any(w => w.Contains("Feature: more text", StringComparison.Ordinal)), "the Gitea pull requests");
-        Require(ForgeChecks.Named(pulls, "GiteaNewPull") is null && ForgeChecks.Named(pulls, "ForgeComposer") is null, "Nothing on the list writes yet");
+        Require(ForgeChecks.Named(pulls, "GiteaNewPull") is Button, "The pull request list offers New pull request");
         NoGitHub(pulls, "The pull request list");
 
         var detail = Document(proxy, "change:3");
         window.Content = detail;
-        ForgeChecks.Pump(() => ForgeChecks.Words(detail).Any(w => w.Contains("Please rename b.txt", StringComparison.Ordinal)), "the pull request conversation");
+        ForgeChecks.Pump(() => ForgeChecks.Named(detail, "GiteaMergeStart") is Button, "the merge box");
+        Require(ForgeChecks.Words(detail).Contains("Create merge commit"), "The merge box names Gitea's default style");
+        Click(ForgeChecks.Named(detail, "GiteaMergeStart") as Button);
+        ForgeChecks.Pump(() => ForgeChecks.Named(detail, "GiteaMergeConfirm") is Button, "the merge confirmation");
+        Require(fake.Bodies("POST", "/repos/alice/demo/pulls/3/merge").Count == 0, "Nothing merges before the confirmation");
+        Click(ForgeChecks.Named(detail, "GiteaMergeConfirm") as Button);
+        ForgeChecks.Pump(() => fake.Bodies("POST", "/repos/alice/demo/pulls/3/merge").Count == 1, "the merge request");
+        var body = fake.Bodies("POST", "/repos/alice/demo/pulls/3/merge")[0];
+        Require(body.GetProperty("Do").GetString() == "merge" && body.GetProperty("head_commit_id").GetString() == "c708b92118a01d437941535a819caada2af5f944", "The confirmed merge sends the shown head and style");
+        Click(ForgeChecks.Named(detail, "GiteaFilesTab") as Button);
+        ForgeChecks.Pump(() => ForgeChecks.Words(detail).Contains("b.txt"), "the files changed");
         Save(window, "pull");
         NoGitHub(detail, "The pull request");
 
@@ -386,8 +396,16 @@ internal static class GiteaChecks
         window.Content = milestones;
         ForgeChecks.Pump(() => ForgeChecks.Words(milestones).Contains("v1.0"), "the milestones");
 
+        var compare = Document(proxy, "compare");
+        window.Content = compare;
+        ForgeChecks.Pump(() => ForgeChecks.Named(compare, "GiteaPullBase") is ComboBox { SelectedItem: "main" } && ForgeChecks.Named(compare, "GiteaPullHead") is ComboBox { SelectedItem: "fix" }, "the compare form");
+        Require(fake.Bodies("POST", "/repos/alice/demo/pulls").Count == 0, "The compare form sends nothing until Create");
+        Save(window, "compare");
+        Click(ForgeChecks.Named(compare, "GiteaPullCreate") as Button);
+        ForgeChecks.Pump(() => ForgeChecks.Named(compare, "GiteaPullProblem") is TextBlock { IsVisible: true }, "the create answer");
+        Require(((TextBlock)ForgeChecks.Named(compare, "GiteaPullProblem")!).Text!.Contains("already exists", StringComparison.Ordinal), "An existing pull request is named");
         window.Close();
-        Console.WriteLine("PASS Gitea screens: Gitea's tabs, filter bar and row wording, the pull request conversation, runs and milestones");
+        Console.WriteLine("PASS Gitea screens: Gitea's tabs, filter bar and row wording, the merge box with its confirm step, files changed, runs, milestones and the compare form");
     }
 
     private static void Save(Window window, string name)
