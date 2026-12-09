@@ -12,7 +12,8 @@ namespace Tereditor.Plugins.Chat.UI;
 
 internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, Tip, DismissSide, NoticeAction, NoticeRequest }
 
-internal readonly record struct ChatHit(Rect Bounds, ChatHitKind Kind, string? Arg = null);
+// Group ties the per-line rectangles of one wrapped link together; 0 means the hit is a single rectangle.
+internal readonly record struct ChatHit(Rect Bounds, ChatHitKind Kind, string? Arg = null, int Group = 0);
 
 /// <summary>
 /// One row laid out for a width: filled rectangles, cached <see cref="TextLayout"/>s and the click targets over them.
@@ -57,6 +58,7 @@ internal sealed class ChatRowLayout : IDisposable
     private readonly List<ChatHit> hits = [];
     // A fenced block's copy button and the code it copies, in the block's coordinates.
     private readonly List<(Rect Bounds, string Code)> copies = [];
+    private int linkGroups;
     private readonly double left;
     private readonly double inner;
     private readonly double rightPad;
@@ -244,11 +246,31 @@ internal sealed class ChatRowLayout : IDisposable
     /// <summary>The row's click targets in reading order, those of realized blocks included, for keyboard focus; whole-line toggles and (unless the row is hovered) the hover-only actions are left out.</summary>
     internal IReadOnlyList<ChatHit> TabStops(bool hovered)
     {
-        var stops = new List<ChatHit>(hits);
-        foreach (var plan in plans)
-            if (plan.Fragment is { } fragment) stops.AddRange(fragment.hits.Select(hit => hit with { Bounds = hit.Bounds.Translate(new Vector(0, plan.Top)) }));
-        return [.. stops.Where(hit => hit.Kind != ChatHitKind.Toggle && (hovered || hit.Kind is not (ChatHitKind.Fork or ChatHitKind.Rewind))).OrderBy(hit => Math.Round(hit.Bounds.Y)).ThenBy(hit => hit.Bounds.X)];
+        var seen = new HashSet<(string?, int, double)>();
+        return [.. AllHits().Where(hit => hit.Kind != ChatHitKind.Toggle && (hovered || hit.Kind is not (ChatHitKind.Fork or ChatHitKind.Rewind))).OrderBy(hit => Math.Round(hit.Bounds.Y)).ThenBy(hit => hit.Bounds.X)
+            // A link that wraps is one stop, its first line, not one per line.
+            .Where(hit => hit.Group == 0 || seen.Add((hit.Arg, hit.Group, PlanOf(hit))))];
     }
+
+    private IEnumerable<ChatHit> AllHits()
+    {
+        foreach (var hit in hits) yield return hit;
+        foreach (var plan in plans)
+            if (plan.Fragment is { } fragment)
+                foreach (var hit in fragment.hits) yield return hit with { Bounds = hit.Bounds.Translate(new Vector(0, plan.Top)) };
+    }
+
+    // Groups count per layout, so the block a hit sits in tells two groups with the same number apart.
+    private double PlanOf(ChatHit hit)
+    {
+        for (var at = 0; at < plans.Count; at++)
+            if (plans[at].Fragment is not null && hit.Bounds.Top >= plans[at].Top && hit.Bounds.Top < plans[at].Top + plans[at].Height) return at;
+        return -1;
+    }
+
+    /// <summary>Every line rectangle of the link a focused stop belongs to (just the stop for anything else), in the row's coordinates.</summary>
+    internal IReadOnlyList<Rect> StopRects(ChatHit stop) =>
+        stop.Group == 0 ? [stop.Bounds] : [.. AllHits().Where(hit => hit.Group == stop.Group && hit.Arg == stop.Arg && PlanOf(hit) == PlanOf(stop)).Select(hit => hit.Bounds)];
 
     /// <summary>True when the row has blocks that come and go with the viewport, so scrolling must redraw it.</summary>
     public bool Blocked => plans.Count > 1;
@@ -689,8 +711,11 @@ internal sealed class ChatRowLayout : IDisposable
         var origin = new Point(left + indent, y);
         texts.Add(new(origin, layout, false));
         foreach (var (start, length, url) in links)
+        {
+            linkGroups++;
             foreach (var rect in layout.HitTestTextRange(start, length))
-                hits.Add(new(new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.Width, rect.Height), ChatHitKind.Link, url));
+                hits.Add(new(new Rect(origin.X + rect.X, origin.Y + rect.Y, rect.Width, rect.Height), ChatHitKind.Link, url, linkGroups));
+        }
         if (caret && !quiet)
         {
             var end = layout.HitTestTextPosition(plain.Length);

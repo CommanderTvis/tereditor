@@ -314,6 +314,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(QueuedMessageHasNoBubble), QueuedMessageHasNoBubble);
         T(nameof(SelectedThoughtRow), SelectedThoughtRow);
         T(nameof(SelectionFrameInsets), SelectionFrameInsets);
+        T(nameof(WrappedCodeLinkFocus), WrappedCodeLinkFocus);
         T(nameof(TextStartsAlign), TextStartsAlign);
     }
 
@@ -2079,6 +2080,39 @@ internal static partial class ClaudeChatUiChecks
         Gaps("an assistant message", ChatRowLayout.TextSelectionPadX, pad, [ChatRowLayout.TextStart - frame.Left, 4 - frame.Top, frame.Right - (width - ChatRowLayout.TextStart), frame.Bottom - (reply.BlocksBottom - ChatRowLayout.Gap)]);
         Require(prompt.SelectionFrame.Bottom <= prompt.Height && prompt.SelectionFrame.Top >= 0 && reply.SelectionFrame.Bottom <= reply.Height, "The selection frame stays inside its row.");
         Console.WriteLine("PASS chat: the selection frame has equal gaps around a prompt and a reply");
+    }
+
+    // A code span that names a file is a link. When it wraps, keyboard focus is one stop that washes each of its lines inside that line's box:
+    // no outline (it crossed the selection frame and the text beside it), and no rectangle that overlaps another line's.
+    private static void WrappedCodeLinkFocus()
+    {
+        const string path = "src/Tereditor.Plugins.Chat.UI/ChatRowLayout.cs";
+        var text = $"Removed the table `x86_64 defconfig progress by directory` from `{path}` and widened `{path}` (id: 104) to the full width of the panel.";
+        foreach (var width in new double[] { 900, 420, 300, 200 })
+        {
+            using var layout = ChatRowLayout.Build(new ChatRow(new ChatAssistantItem("a", 2, text), 0, 1, false, null), width, true);
+            layout.Realize(double.NegativeInfinity, double.PositiveInfinity);
+            var stops = layout.TabStops(false).Where(hit => hit.Kind == ChatHitKind.Link).ToList();
+            var links = stops.SelectMany(stop => layout.StopRects(stop).Select(rect => stop with { Bounds = rect })).ToList();
+            var groups = stops.Select(hit => hit.Group).Distinct().ToList();
+            Require(stops.Count == 2 && groups.Count == 2, $"At width {width} each file link is one keyboard stop, wrapped or not ({groups.Count} groups, {stops.Count} stops).");
+            var frame = layout.SelectionFrame;
+            foreach (var stop in stops)
+            {
+                var rects = layout.StopRects(stop);
+                Require(rects.Count == links.Count(hit => hit.Group == stop.Group), $"At width {width} the focus covers every line of the link.");
+                foreach (var rect in rects)
+                    Require(rect.Left >= frame.Left + ChatRowLayout.TextSelectionPadX - 0.5 && rect.Right <= frame.Right - ChatRowLayout.TextSelectionPadX + 0.5 && rect.Top >= frame.Top && rect.Bottom <= frame.Bottom,
+                        $"At width {width} a link's focus stays inside the message, away from the selection frame ({rect} in {frame}).");
+                foreach (var other in links.Where(hit => hit.Group != stop.Group).Select(hit => hit.Bounds))
+                    foreach (var rect in rects)
+                        Require(!rect.Intersects(other.Deflate(0.5)), $"At width {width} the focus of one link does not overlap another link ({rect} against {other}).");
+                for (var a = 0; a < rects.Count; a++)
+                    for (var b = a + 1; b < rects.Count; b++)
+                        Require(rects[a].Bottom <= rects[b].Top + 0.5 || rects[b].Bottom <= rects[a].Top + 0.5, $"At width {width} the lines of one link do not overlap each other.");
+            }
+        }
+        Console.WriteLine("PASS chat: a wrapped file link has one focus stop that stays inside its line boxes");
     }
 
     // Text starts at the same x in every kind of row: a prompt's text sits inside its bubble, so replies, lists, code, thoughts, tools, errors and the rest start where it does,

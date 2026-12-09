@@ -289,6 +289,8 @@ A chat document asks the dock for 360px beside another document (`ChatView.MinDo
 
 A row's hover-only controls show while the pointer is over it. A selected prompt also keeps Rewind and Fork visible; selecting a reply does not show its code-copy buttons. A selected, focused row wears an accent frame around its content: for a prompt the bubble plus its Rewind and Fork strip, for a reply its text. The frame uses the card radius of the prompt bubble. Around a prompt it sits `SelectionPad` (3px) outside the bubble on all four sides; around a reply or any other row it sits `TextSelectionPadX` (6px) outside at the sides and `SelectionPad` above and below, so it never touches the text.
 
+Keyboard focus on a link (a code span that names a file, or a web link) is a background wash, never an outline: a link that wraps is one Tab stop, and the wash covers each of its lines inside that line's box, so it never crosses the selection frame or the text beside it. Hover washes a link without growing past its line box. Other targets (buttons, copy) keep their accent outline. Check: `WrappedCodeLinkFocus`.
+
 Text starts at the same x in every kind of row. A prompt's bubble sits `Pad` (12px) from the edge and pads its text by `BubblePad` (12px); every other row (reply text, lists, code blocks, thoughts, tools, errors, attachments, notices, streaming) insets its column to `TextStart` (`Pad` + `BubblePad`, 24px) and mirrors that on the right, so the scrollbar side stays balanced. A check measures this from 900px down to 200px (`TextStartsAlign`).
 
 Search history is a row of the composer's "+" menu, not a button in the prompt box; it opens the same prompt and conversation search. It has no keyboard shortcut.

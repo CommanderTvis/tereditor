@@ -557,10 +557,15 @@ internal sealed class ChatList : ScrollViewer
             using (context.PushTransform(Matrix.CreateTranslation(0, tops[i])))
             {
                 // A folded row's whole line is its Toggle target; once the row wears the selection ring that line is not washed as well, so a selected row is the ring alone.
-                layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Bounds.Inflate(2) : null, copiedCode);
+                layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Kind == ChatHitKind.Link ? washed.Hit.Bounds : washed.Hit.Bounds.Inflate(2) : null, copiedCode);
                 if (hoverHit is { } over && over.RowId == row.Id) DrawHover(context, over.Hit);
                 if (focusStop is { } stop && row.Id == selectedId && surface.IsFocused)
-                    context.DrawRectangle(null, new Pen(Ui.Accent, 1.5), stop.Bounds.Inflate(2), 3, 3);
+                {
+                    // A link's focus is a wash over each of its lines, inside the line box: an outline around one wrapped piece crossed the bubble's border and its neighbors.
+                    if (stop.Kind == ChatHitKind.Link)
+                        foreach (var part in layout.StopRects(stop)) context.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)Ui.Accent).Color, 0.28), null, part, 3, 3);
+                    else context.DrawRectangle(null, new Pen(Ui.Accent, 1.5), stop.Bounds.Inflate(2), 3, 3);
+                }
                 if (row.Id == selectedId && surface.IsFocused && layout.SelectionFrame is { Width: > 0 } frame)
                     context.DrawRectangle(null, new Pen(Ui.Accent, 1), frame, ChatRowLayout.CardRadius, ChatRowLayout.CardRadius);
             }
