@@ -326,6 +326,36 @@ internal static partial class TerminalHostChecks
         big.Restore(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("line of output\n", 20_000))));
         Require(big.Snapshot().Length <= TerminalRecorder.SnapshotBytes + 64, "Restored bytes must be capped.");
         Console.WriteLine("PASS terminal recorder restore: snapshot round-trips, modes re-parsed, size capped");
+        ResumeRingGrows();
+    }
+
+    // The resume ring grows with the output and then behaves as the full ring: every resume position answers the same bytes as
+    // a reference copy of the whole output would, before, across and after the growth steps and the first wrap.
+    private static void ResumeRingGrows()
+    {
+        const int capacity = 64 * 1024;
+        var recorder = new TerminalRecorder(resumeBytes: capacity);
+        Require(recorder.RetainedBytes < TerminalRecorder.MinResumeBytes + 64, "A recorder with no output must not hold a resume ring: " + recorder.RetainedBytes);
+        var all = new List<byte>();
+        var random = new Random(7);
+        foreach (var size in new[] { 1, 100, 5000, 12_000, 1, 30_000, 20_000, 64 * 1024, 3, 70_000, 9000 })
+        {
+            var chunk = new byte[size];
+            random.NextBytes(chunk);
+            recorder.Push(chunk);
+            all.AddRange(chunk);
+            if (all.Count < TerminalRecorder.MinResumeBytes)
+                Require(recorder.RetainedBytes < TerminalRecorder.MinResumeBytes + 64 * 1024, "A quiet terminal must keep a small ring.");
+            foreach (var back in new[] { 0, 1, 777, all.Count / 2, capacity - 1, capacity, capacity + 1, all.Count })
+            {
+                var position = (long)all.Count - back;
+                if (position < 0) continue;
+                var bytes = recorder.From(position);
+                if (back > capacity) Require(bytes is null, $"Output {back} bytes back is no longer retained after {all.Count} bytes.");
+                else Require(bytes is not null && bytes.AsSpan().SequenceEqual(all.Skip((int)position).ToArray()), $"Resuming {back} bytes back after {all.Count} bytes returned the wrong bytes.");
+            }
+        }
+        Console.WriteLine("PASS terminal resume ring: grows with output, resumes exactly across growth and wrap");
     }
 
     private static async Task Exercise(ITerminalService terminals, string workspace, string mode)

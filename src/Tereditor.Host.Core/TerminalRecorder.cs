@@ -27,7 +27,11 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
     private byte[] joined = [];
     private int? alternate;
     private readonly SortedSet<int> input = [];
-    private readonly byte[] resume = new byte[resumeBytes];
+    // The resume ring grows with the output, from MinResumeBytes up to resumeBytes, so a quiet terminal does not hold a full ring.
+    // Until it first wraps its bytes sit at [0, Position), so growing is one copy; ring arithmetic starts once it has grown to
+    // resumeBytes, the same as a ring allocated full size.
+    internal const int MinResumeBytes = 16 * 1024;
+    private byte[] resume = [];
 
     // Bytes this recorder holds in its buffers, for memory diagnostics.
     internal long RetainedBytes => resume.Length + recorded.Length + alternateOutput.Length + joined.Length + carry.Length;
@@ -109,12 +113,23 @@ internal sealed class TerminalRecorder(int snapshotBytes = TerminalRecorder.Snap
 
     private void Retain(ReadOnlySpan<byte> chunk)
     {
+        if (resume.Length < resumeBytes) Grow(Position + chunk.Length);
+        if (resume.Length == 0) return;
         var position = Position;
         if (chunk.Length > resume.Length) { position += chunk.Length - resume.Length; chunk = chunk[^resume.Length..]; }
         var start = (int)(position % resume.Length);
         var first = Math.Min(chunk.Length, resume.Length - start);
         chunk[..first].CopyTo(resume.AsSpan(start));
         chunk[first..].CopyTo(resume);
+    }
+
+    private void Grow(long needed)
+    {
+        if (needed <= resume.Length) return;
+        var size = needed >= resumeBytes ? resumeBytes : (int)Math.Min(resumeBytes, Math.Max(MinResumeBytes, (long)System.Numerics.BitOperations.RoundUpToPowerOf2((ulong)needed)));
+        var next = new byte[size];
+        resume.AsSpan(0, (int)Position).CopyTo(next);
+        resume = next;
     }
 
     private void Consume(ReadOnlySpan<byte> text)
