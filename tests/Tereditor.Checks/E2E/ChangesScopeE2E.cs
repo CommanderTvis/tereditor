@@ -22,6 +22,7 @@ internal static class ChangesScopeE2E
         TargetPicker(root, source);
         MergeBase(root, source);
         CommitPill(root, source);
+        RevisionPicker(root, source);
         PerWorkspaceMenu(root, source);
         RetargetOpenTabs(root, source);
         RewrittenCommit(root, source);
@@ -164,6 +165,39 @@ internal static class ChangesScopeE2E
         Until(() => Equals(Avalonia.Controls.ToolTip.GetTip(app.Find<Button>("ChangesScope")), "e2e scope commit"));
         Require(Text(app.Find<Button>("ChangesBranch")).Contains(main, StringComparison.Ordinal), "The target picker must keep naming the base branch beside a commit pill.");
         Console.WriteLine("PASS upstream changes.spec.ts: A commit scope keeps the header readable: short sha on the pill, subject in its tooltip");
+    }
+
+    /// <summary>Regression: with a commit chosen, the pill shows its hash; clicking that hash must open the revision picker, every time.</summary>
+    internal static void RevisionPicker(string root, string source)
+    {
+        var (app, worktree) = Open(root, "changes-revision-click", source);
+        using var _ = app;
+        SeedCommitAndDirtyEdit(worktree);
+        ShowChanges(app);
+        UntilRows(app, "README.md", "committed.txt");
+        Pick(app, "ChangesScope", CommitItem("e2e scope commit"));
+        Until(() => Sha(ScopeLabel(app)));
+        UntilRows(app, "committed.txt");
+        for (var round = 0; round < 2; round++)
+        {
+            var hash = app.Find<Button>("ChangesScope");
+            app.Click(hash);
+            Until(() => app.Find<Button>("ChangesScope").ContextMenu!.IsOpen);
+            Until(() => HasMenuItem(app, "ChangesScope", item => CommitItem("e2e scope commit")(item) && item.IsChecked));
+            CloseMenu(app.Find<Button>("ChangesScope"));
+        }
+        // A refresh that rebuilds the toolbar's menu while the click's read is still running must not eat the click.
+        var churn = 0;
+        for (var round = 0; round < 3; round++)
+        {
+            app.Click(app.Find<Button>("ChangesScope"));
+            File.WriteAllText(Path.Combine(worktree, "churn.txt"), "churn " + ++churn + "\n");
+            ChangesFixture.Git(worktree, "add", "-A");
+            Commit(worktree, "e2e churn " + churn);
+            Until(() => app.Find<Button>("ChangesScope").ContextMenu!.IsOpen);
+            CloseMenu(app.Find<Button>("ChangesScope"));
+        }
+        Console.WriteLine("PASS Clicking the commit hash in Changes opens the revision picker with the commit marked");
     }
 
     private static void PerWorkspaceMenu(string root, string source)

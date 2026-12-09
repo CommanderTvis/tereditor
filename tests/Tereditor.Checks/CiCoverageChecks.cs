@@ -51,6 +51,7 @@ internal static partial class CiCoverageChecks
         ["--changes"] = Cases("changes", "ChangesE2E", "ChangesScopeE2E"),
         ["--changes-branch-switch"] = Cases("ChangesBranchSwitchChecks"),
         ["--changes-menu"] = Cases("ChangesScopeE2E"),
+        ["--changes-revision-picker"] = Cases("ChangesScopeE2E"),
         ["--chat-chips"] = Cases("chat-chips"),
         ["--chat-copy"] = Cases("chat-copy"),
         ["--chat-mentions"] = Cases("chat-mentions", "claude-chat-ui-composer"),

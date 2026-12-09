@@ -1771,6 +1771,14 @@ internal static class Program
             Console.WriteLine("PASS Changes checks");
             return;
         }
+        if (args.SequenceEqual(["--changes-revision-picker"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            E2E.ChangesScopeE2E.RevisionPicker(Path.Combine(root, "upstream-e2e"), E2E.ChangesFixture.Source ?? throw new InvalidOperationException("Set TEREDITOR_TEST_GIT_SOURCE."));
+            Console.WriteLine("PASS Changes revision picker check");
+            return;
+        }
         if (args.SequenceEqual(["--changes-menu"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
