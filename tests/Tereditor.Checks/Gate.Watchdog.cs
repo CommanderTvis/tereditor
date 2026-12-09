@@ -144,7 +144,7 @@ internal static partial class Gate
         List<int> pids = [root];
         if (!OperatingSystem.IsWindows()) pids.AddRange(ProcessTree.Below(ProcessTree.Snapshot(), root).Where(process => !process.Zombie && process.Pid != self).Select(process => process.Pid));
         HashSet<int> managed;
-        try { managed = [.. DiagnosticsClient.GetPublishedProcesses()]; }
+        try { managed = [.. DiagnosticsClient.GetPublishedProcesses().Where(Published)]; }
         catch (Exception error) { managed = []; Console.WriteLine("Could not list the .NET processes: " + error.Message); }
         Console.WriteLine("PROCESSES (pid: command)");
         foreach (var pid in pids) Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {pid}{(managed.Contains(pid) ? " [.NET]" : "")}: {CommandLine(pid)}"));
@@ -157,6 +157,23 @@ internal static partial class Gate
             Console.Out.Flush();
         }
         return 0;
+    }
+
+    // The runtime names its diagnostic socket dotnet-diagnostic-<pid>-<start>-socket, where start is the process's start time
+    // in clock ticks. A socket left by a killed process (a restarted machine keeps /tmp) can match a new process that reuses
+    // its pid, so on Linux a process counts as .NET only when a socket carries its own start time.
+    private static bool Published(int pid)
+    {
+        if (!OperatingSystem.IsLinux()) return true;
+        try
+        {
+            var stat = File.ReadAllText($"/proc/{pid}/stat");
+            var start = stat[(stat.LastIndexOf(')') + 2)..].Split(' ')[19];
+            var directory = Environment.GetEnvironmentVariable("TMPDIR") is { Length: > 0 } temp ? temp : "/tmp";
+            return File.Exists(Path.Combine(directory, $"dotnet-diagnostic-{pid}-{start}-socket"));
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     private static string CommandLine(int pid)
