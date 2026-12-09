@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-09 — Forge: Gitea and Forgejo over tea
+
+New builtin plugin Gitea shows Gitea and Forgejo repositories in the Forge pane through `tea` (only hosts with a tea login; issues, pull requests with writes and merge, runs on Gitea, releases, labels, notifications). The Forge contract gained forge-neutral extension points. Also a watchdog fix for a stale runtime socket. The job's AGENTS.md line about forges was not merged. Checked in the cloud: build, format, focused modes, full suite but agent-teams (this VM's Claude CLI differs); live tests against Gitea 28.4 and Forgejo 11.0.7. Not verified: macOS, packaging, NativeAOT, Android, Browser, a real https server.
+
 ## 2026-12-09 — Memory: hidden terminals, counters, idle GPU purge
 
 Hidden and never-shown terminals keep no GPU memory (macOS swap-chain guard); the 1 MB resume ring starts at 16 KB; Skia frees unused GPU textures after 30 s idle (default, `TEREDITOR_MEMORY_GPU_PURGE_SECONDS=off` turns it off). Instrumented counters now cover Ghostty atlases, buffers and swap chains and Skia textures by size (NaN until the first probe). Estimated savings only; the 164 MB of 4 MB private Metal regions in the 2026-12-08 Mac reading is still unattributed. Not verified: the Zig patch and Metal (no Ghostty build in the cloud); a StartupChecks tab-missing failure (line 79) was seen once with cause open.
