@@ -19,10 +19,12 @@ internal sealed class ForgeFreshness : Grid
     private readonly Action refresh;
     private readonly string key;
     private readonly Button web;
+    private readonly ForgeSite? site;
 
     public ForgeFreshness(Control content, Action refresh, string key = "", ForgeSite? site = null)
     {
         web = ForgeWebLink.Create(site, "");
+        this.site = site;
         this.refresh = refresh;
         this.key = key;
         Name = "ForgeFreshness";
@@ -56,8 +58,17 @@ internal sealed class ForgeFreshness : Grid
         else Show($"Showing saved data from {Ago(note.FetchedAt)}. {note.Reason}".TrimEnd(), true);
     }
 
-    /// <summary>The forge's page of what this tab shows; empty hides the Open in browser button.</summary>
-    public string Url { get => (string)(web.Tag ?? ""); set { ForgeWebLink.Set(web, value); ForgeWebLink.Remember(key, value); } }
+    /// <summary>The forge's page of what this tab shows; empty, or a page the site would not open (a server on plain http), hides the Open in browser button.</summary>
+    public string Url
+    {
+        get => (string)(web.Tag ?? "");
+        set
+        {
+            var page = site is null || site.Allows(value) ? value : "";
+            ForgeWebLink.Set(web, page);
+            ForgeWebLink.Remember(key, page);
+        }
+    }
 
     internal string Line => text.Text ?? "";
 

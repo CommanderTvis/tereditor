@@ -428,7 +428,9 @@ internal sealed class ForgeListTab : Border
         }
         if (detail.Change is { } pull)
         {
-            root.Children.Add(Ui.Text($"{detail.Author} wants to merge {Commits(pull.Commits >= 0 ? pull.Commits : detail.Timeline.Count(e => e.Kind == "commit"))} into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}", Ui.Muted, 13));
+            var line = site.Forge.ChangeLine?.Invoke(detail, pull)
+                ?? $"{detail.Author} wants to merge {Commits(pull.Commits >= 0 ? pull.Commits : detail.Timeline.Count(e => e.Kind == "commit"))} into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}";
+            root.Children.Add(Ui.Text(line, Ui.Muted, 13));
             foreach (var check in pull.CheckRuns) root.Children.Add(Ui.Text((check.State == "passing" ? "✓ " : check.State == "failing" ? "✗ " : "● ") + check.Name, Muted(check.State), 12));
         }
         if (detail.Labels.Count > 0 || detail.Assignees.Count > 0 || detail.Milestone is not null)
@@ -440,6 +442,8 @@ internal sealed class ForgeListTab : Border
             if (detail.Milestone is not null) side.Children.Add(Ui.Text("  Milestone " + detail.Milestone, Ui.Muted, 12));
             root.Children.Add(side);
         }
+        ForgeChangeContext change = new(context, site, workspace, detail, () => { revision = null; Refresh(); });
+        if (site.Forge.DetailHeader?.Invoke(change) is { } header) root.Children.Add(header);
         root.Children.Add(Card(detail.Author, detail.CreatedAt, "", detail.Body.Length == 0 ? "No description provided." : detail.Body, null, linker, Face(detail.Author, detail.AuthorAvatarUrl)));
         if (detail.TimelineProblem is { } timelineProblem) root.Children.Add(Message(timelineProblem));
         ForgeEvent[] events = [.. detail.Timeline, .. pending];
@@ -452,7 +456,7 @@ internal sealed class ForgeListTab : Border
             root.Children.Add(CommitReferences(events[i..end]));
             i = end;
         }
-        if (site.Forge.DetailExtras?.Invoke(new(context, site, workspace, detail, () => { revision = null; Refresh(); })) is { } extras) root.Children.Add(extras);
+        if (site.Forge.DetailExtras?.Invoke(change) is { } extras) root.Children.Add(extras);
         if (detail.Truncated) root.Children.Add(Ui.Text("The conversation is longer than this tab loads. The rest is on " + Words.Forge + ".", Ui.Muted, 12));
         var id = detail.Number;
         if (!site.Forge.Capabilities.Comments) { Show(root); Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded); return; }

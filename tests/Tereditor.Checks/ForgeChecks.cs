@@ -197,6 +197,15 @@ internal static class ForgeChecks
         Require(site.Allows("https://tanuki.example/group/app/-/issues/3") && site.Allows("https://TANUKI.example/x"), "The site opens its own https pages");
         foreach (var refused in new[] { "http://tanuki.example/x", "https://user@tanuki.example/x", "https://tanuki.example:8443/x", "https://github.com/o/r", "https://evil.example/tanuki.example", "javascript:alert(1)", "file:///etc/passwd" })
             Require(!site.Allows(refused), "The site refuses " + refused);
+        // A server on its own port under a path (the remote's WebRoot): only https on that host and port, under that path.
+        var rooted = new ForgeSite(TanukiUI.Definition, "", "git.example.com") { Root = "https://git.example.com:8443/code" };
+        Require(rooted.Allows("https://git.example.com:8443/code/o/r/issues/1") && rooted.Allows("https://git.example.com:8443/code"), "A rooted site opens its pages under its root");
+        foreach (var refused in new[] { "https://git.example.com:8443/codex/o/r", "https://git.example.com/code/o/r", "https://git.example.com:9443/code/o/r", "http://git.example.com:8443/code/o/r",
+            "https://u@git.example.com:8443/code/o/r", "https://git.example.com:8443/code/../o/r", "https://evil.example:8443/code/o/r" })
+            Require(!rooted.Allows(refused), "The rooted site refuses " + refused);
+        Require(rooted.RepoOf("https://git.example.com:8443/code/o/r/issues/1") == "o/r", "A rooted site reads owner and name after its root");
+        var plain = new ForgeSite(TanukiUI.Definition, "", "127.0.0.1") { Root = "http://127.0.0.1:3300" };
+        Require(!plain.Allows("http://127.0.0.1:3300/o/r") && !plain.Allows("https://127.0.0.1:3300/o/r"), "A site on plain http opens nothing in the browser");
         var mirror = ForgeUI.Site(TanukiUI.Definition, "w", "mirror");
         Require(mirror.DocumentId("issues") == "issues@mirror" && ForgeSite.Parse("issue:3@mirror") == ("issue:3", "mirror") && ForgeSite.Parse("issue:3") == ("issue:3", ""), "A remote other than origin is part of the document id");
         Require(ForgeMarkdown.Rewrite("See #3, `#4`", "group/app", TanukiUI.Definition.IssueUrl) == "See [#3](https://tanuki.example/group/app/-/issues/3), `#4`", "A bare #N links to the forge's own issue page");

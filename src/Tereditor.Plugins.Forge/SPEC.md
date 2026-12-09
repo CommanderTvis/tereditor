@@ -68,8 +68,11 @@ What a forge supplies (`ForgeDefinition`, in `Forge.UI`):
 - The list header: `ListChips` (which filter chips, in order: `author`, `label` and `sort` are built in, any other key is a choice
   the host half sends in `ForgeList.Choices`), `SortOptions` (label and `sort:` value), `RowMeta` (the line under a row's title)
   and `ListAction` (a control beside the search box, such as New pull request).
-- `DetailExtras`: a control under an issue or change request's conversation, for the forge's own actions (edit, files, review,
-  merge); it gets a `ForgeChangeContext` with the detail and a refresh.
+- `DetailHeader` and `DetailExtras`: controls above and under an issue or change request's conversation, for the forge's own tabs and
+  actions (edit, commits, files, review, merge); each gets a `ForgeChangeContext` with the detail and a refresh. `ChangeLine`: the
+  change request's summary line in the forge's words.
+- `DefaultWebHost` may be empty for a self-hosted forge: its pages then open nowhere until the host half names the remote's host.
+- Open in browser shows only for a page the site would open (`Allows`), so a server on plain http shows none.
 - A `ForgeTab` with `InPane = false` is a document only (a form), not a pane entry.
 - Records carry optional facts a forge may fill: `ForgeItem.Milestone`, `ForgeLabel.Exclusive` (a scoped label, drawn as two
   parts) and `Description`, and `ForgeChangeFacts.Commits` (else the timeline's commit events are counted).

@@ -91,7 +91,7 @@ public sealed record ForgeTab(string Id, string Label, string Icon)
 /// to <see cref="ForgeUI.Register"/>.
 /// </summary>
 /// <param name="Scheme">The plugin's document scheme; every Forge tab of this forge is a document of it.</param>
-/// <param name="DefaultWebHost">The host of the forge's web pages when a remote does not say.</param>
+/// <param name="DefaultWebHost">The host of the forge's web pages when a remote does not say; empty for a self-hosted forge, whose pages then open nowhere until its host half names the remote's host.</param>
 public sealed record ForgeDefinition(string Scheme, string DefaultWebHost, ForgeWords Words)
 {
     private readonly Func<string, Uri?> avatarKey = _ => null;
@@ -142,6 +142,12 @@ public sealed record ForgeDefinition(string Scheme, string DefaultWebHost, Forge
     /// anything else itself, off the UI thread.
     /// </summary>
     public Func<ForgeChangeContext, Control?>? DetailExtras { get; init; }
+
+    /// <summary>Like <see cref="DetailExtras"/>, but under the title and facts, above the conversation (such as a forge's own tabs of a change request).</summary>
+    public Func<ForgeChangeContext, Control?>? DetailHeader { get; init; }
+
+    /// <summary>The summary line of a change request (who wants to merge what into where), in the forge's own words and order; null keeps the shared one.</summary>
+    public Func<ForgeDetail, ForgeChangeFacts, string>? ChangeLine { get; init; }
 
     /// <summary>The line under a list row's title (number, author, age), in the forge's own order; null keeps the shared one. The flag is true on the change request list.</summary>
     public Func<ForgeItem, bool, string>? RowMeta { get; init; }
