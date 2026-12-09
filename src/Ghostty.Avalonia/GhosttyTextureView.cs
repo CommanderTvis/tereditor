@@ -51,12 +51,43 @@ public sealed partial class GhosttyTextureView : Control, IDisposable
     /// <summary>Times the last presented frame was let go (a hide shorter than the delay never counts).</summary>
     internal int Drops { get; private set; }
     internal TimeSpan DropDelay { get => dropTimer.Interval; set => dropTimer.Interval = value; }
-    private bool occluded;
+    // Starts true: a view occludes its surface until it is first attached (OnAttachedToVisualTree decides then), so a terminal
+    // built for a tab that is never shown draws nothing and holds no swap chain. Read by the memory counters' thread.
+    private volatile bool occluded = true;
     /// <summary>Times the native reclaim was requested (a hide shorter than the delay never counts).</summary>
     internal int Reclaims { get; private set; }
     internal TimeSpan ReclaimDelay { get => reclaimTimer.Interval; set => reclaimTimer.Interval = value; }
 
     /// <summary>Scrolls the previous (negative) or next prompt to the top of the view through Ghostty's jump_to_prompt.</summary>
+    private static readonly HashSet<GhosttyTextureView> live = [];
+
+    /// <summary>The live views (shown or not, attached or not), how many are shown, and the last presented frames hidden ones
+    /// still keep, in bytes. Any thread.</summary>
+    internal static (int Live, int Shown, long KeptFrameBytes) Census()
+    {
+        GhosttyTextureView[] views;
+        lock (live) views = [.. live];
+        int shown = 0;
+        long kept = 0;
+        foreach (var view in views)
+        {
+            if (!view.occluded) { shown++; continue; }
+            var size = view.TextureSize;
+            kept += (long)view.RetainedTextureCount * size.Width * size.Height * 4;
+        }
+        return (views.Length, shown, kept);
+    }
+
+    /// <summary>Totals over every Ghostty swap chain in the process; null when the native library predates the export.</summary>
+    internal static unsafe (long Atlas, long Buffers, long Targets, int SwapChains)? GpuBytes()
+    {
+        var totals = stackalloc ulong[4];
+        try { Native.GpuBytes(totals); }
+        catch (EntryPointNotFoundException) { return null; }
+        catch (DllNotFoundException) { return null; }
+        return ((long)totals[0], (long)totals[1], (long)totals[2], (int)totals[3]);
+    }
+
     public void JumpToPrompt(int delta)
     {
         if (!disposed) Native.Action(terminal.Handle, "jump_to_prompt:" + delta.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -69,6 +100,8 @@ public sealed partial class GhosttyTextureView : Control, IDisposable
         settle = new(Resize);
         terminal = new GhosttyView(launch);
         source = Native.Enable(terminal.Handle);
+        Native.Visible(terminal.Handle, false);
+        lock (live) live.Add(this);
         terminal.Exited += (_, code) => Exited?.Invoke(this, code);
         terminal.OpenUrl += (_, url) => _ = OpenUrlAsync(url);
         reclaimTimer.Tick += (_, _) =>
@@ -391,6 +424,7 @@ public sealed partial class GhosttyTextureView : Control, IDisposable
 
     public void Dispose()
     {
+        lock (live) live.Remove(this);
         lock (frameLock)
         {
             if (disposed) return;

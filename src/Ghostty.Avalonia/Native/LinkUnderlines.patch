@@ -1,6 +1,6 @@
 --- a/src/renderer/generic.zig
 +++ b/src/renderer/generic.zig
-@@ -48,6 +48,9 @@
+@@ -49,6 +49,9 @@
  
  const log = std.log.scoped(.generic_renderer);
  
@@ -10,7 +10,7 @@
  /// Create a renderer type with the provided graphics API wrapper.
  ///
  /// The graphics API wrapper must provide the interface outlined below.
-@@ -87,6 +90,14 @@
+@@ -88,6 +91,14 @@
  ///                     in case that the frame needs to be composited with
  ///                     UI elements by the graphical toolkit manually.
  ///
@@ -25,7 +25,7 @@
  pub fn Renderer(comptime GraphicsAPI: type) type {
      return struct {
          const Self = @This();
-@@ -185,6 +196,18 @@
+@@ -186,6 +197,18 @@
          /// when a program places an image.
          images_rebuilt: bool = false,
  
@@ -44,7 +44,7 @@
          /// The current GPU uniform values.
          uniforms: shaderpkg.Uniforms,
  
-@@ -844,6 +867,9 @@
+@@ -849,6 +872,9 @@
              // shaders. Those are freed with `releaseGpuResources`.
  
              if (self.overlay) |*overlay| overlay.deinit(self.alloc);
@@ -54,12 +54,10 @@
              self.terminal_state.deinit(self.alloc);
              if (self.search_selected_match) |*m| m.arena.deinit();
              if (self.search_matches) |*m| m.arena.deinit();
-@@ -1391,6 +1417,41 @@
-                 @floatFromInt(self.grid_metrics.cell_width),
-                 @floatFromInt(self.grid_metrics.cell_height),
+@@ -1438,6 +1464,41 @@
              };
-+        }
-+
+         }
+ 
 +        /// Maps the file-link cells to this frame's viewport. A cell is underlined only while it still shows the
 +        /// codepoint it was resolved with. Returns whether the underlined cells differ from the previous frame.
 +        /// Caller must hold the renderer state mutex.
@@ -93,20 +91,22 @@
 +            self.gav_visible.deinit(self.alloc);
 +            self.gav_visible = next;
 +            return changed;
-         }
- 
++        }
++
          /// Update the frame data.
-@@ -1430,6 +1491,9 @@
-                 scrollbar: terminal.Scrollbar,
+         pub fn updateFrame(
+             self: *Self,
+@@ -1476,6 +1537,9 @@
                  overlay_features: []const Overlay.Feature,
              };
-+
+ 
 +            // Whether the file-link underlines changed, which forces a full rebuild of the cells.
 +            var gav_changed = false;
- 
++
              // Update all our data as tightly as possible within the mutex.
              var critical: Critical = critical: {
-@@ -1512,6 +1576,9 @@
+                 // NOTE: This code needs be updated to 0.16.0 before you
+@@ -1557,6 +1621,9 @@
                      state.terminal,
                  );
  
@@ -116,7 +116,7 @@
                  // If our terminal state is dirty at all we need to redo
                  // the viewport search.
                  if (self.terminal_state.dirty != .false) {
-@@ -1591,6 +1658,7 @@
+@@ -1636,6 +1703,7 @@
              // within it. This must be done before anything reads the
              // render state (e.g. rebuildCells).
              self.terminal_state.endUpdate();
@@ -124,7 +124,7 @@
  
              // Outside the critical area we can update our links to contain
              // our regex results.
-@@ -3275,7 +3343,7 @@
+@@ -3321,7 +3389,7 @@
                      if (links.contains(.{
                          .x = @intCast(x),
                          .y = @intCast(y),

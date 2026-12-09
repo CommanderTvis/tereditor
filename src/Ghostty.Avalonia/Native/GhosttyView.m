@@ -7,6 +7,7 @@
 // keyboard-mode.zig, appended to libghostty: the embedding API does not expose the negotiated keyboard protocol.
 extern bool gav_ghostty_agent_newline(ghostty_surface_t surface);
 extern void gav_ghostty_reclaim_targets(ghostty_surface_t surface);
+extern void gav_ghostty_gpu_bytes(uint64_t out[4]);
 
 @interface GAVTerminalView : NSView <NSTextInputClient>
 @property(nonatomic, assign) ghostty_surface_t surface;
@@ -444,6 +445,7 @@ void gav_texture_reclaim(void *pointer) {
     GAVTerminalView *view = (__bridge GAVTerminalView *)pointer;
     if (view.surface) gav_ghostty_reclaim_targets(view.surface);
 }
+void gav_texture_gpu_bytes(uint64_t out[4]) { gav_ghostty_gpu_bytes(out); }
 void gav_texture_focus(void *pointer, bool focused) {
     GAVTerminalView *view = (__bridge GAVTerminalView *)pointer;
     ghostty_app_set_focus(app, true);

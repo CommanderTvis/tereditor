@@ -1,6 +1,16 @@
 --- a/src/renderer/Metal.zig
 +++ b/src/renderer/Metal.zig
-@@ -235,6 +235,11 @@
+@@ -154,7 +154,8 @@ pub fn loopEnter(self: *Metal) void {
+ }
+ 
+ fn displayCallback(renderer: *Renderer) align(8) void {
+-    renderer.drawFrame(true) catch |err| {
++    // A hidden surface's released swap chain stays released (see gavDisplayDraw).
++    renderer.gavDisplayDraw() catch |err| {
+         log.warn("Error drawing frame in display callback, err={}", .{err});
+     };
+ }
+@@ -235,6 +236,11 @@ pub fn initTarget(self: *const Metal, width: usize, height: usize) !Target {
  
  /// Present the provided target.
  pub inline fn present(self: *Metal, target: Target, sync: bool) !void {
@@ -14,7 +24,7 @@
      } else {
 --- a/src/renderer/metal/Frame.zig
 +++ b/src/renderer/metal/Frame.zig
-@@ -35,6 +35,12 @@
+@@ -35,6 +35,12 @@ pub fn begin(
      /// The target is presented via the provided renderer's API when completed.
      target: *Target,
  ) !Self {
@@ -27,7 +37,7 @@
      const buffer = opts.queue.msgSend(
          objc.Object,
          objc.sel("commandBuffer"),
-@@ -86,6 +92,11 @@
+@@ -86,6 +92,11 @@ fn bufferCompleted(
              log.err("Failed to present render target: err={}", .{err});
          };
      }
@@ -41,7 +51,7 @@
  }
 --- a/src/renderer/metal/Target.zig
 +++ b/src/renderer/metal/Target.zig
-@@ -72,7 +72,7 @@
+@@ -72,7 +72,7 @@ pub fn init(opts: Options) !Self {
      desc.setProperty("width", @as(c_ulong, @intCast(opts.width)));
      desc.setProperty("height", @as(c_ulong, @intCast(opts.height)));
      desc.setProperty("pixelFormat", @backingInt(opts.pixel_format));

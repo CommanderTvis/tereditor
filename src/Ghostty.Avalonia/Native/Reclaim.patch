@@ -1,20 +1,6 @@
---- a/src/renderer/message.zig
-+++ b/src/renderer/message.zig
-@@ -22,6 +22,11 @@
-     /// and still have focus.
-     visible: bool,
- 
-+    /// Free the render targets of an occluded surface except the one holding
-+    /// the last presented frame. They are recreated, at the unchanged size,
-+    /// by the draws that follow once the surface is visible again.
-+    gav_reclaim: void,
-+
-     /// Reset the cursor blink by immediately showing the cursor then
-     /// restarting the timer.
-     reset_cursor_blink,
 --- a/src/renderer/Thread.zig
 +++ b/src/renderer/Thread.zig
-@@ -331,6 +331,11 @@
+@@ -331,6 +331,11 @@ fn drainMailbox(self: *Thread) !void {
                  // check the visible state themselves to control their behavior.
              },
  
@@ -28,12 +14,29 @@
                  if (self.flags.focused == v) break :focus;
 --- a/src/renderer/generic.zig
 +++ b/src/renderer/generic.zig
-@@ -1212,6 +1212,32 @@
-         /// Returns how well frames can be presented.
-         pub fn presentationHealth(self: *Self) Health {
-             return self.presentation_health.load(.seq_cst);
-+        }
+@@ -13,6 +13,7 @@ const renderer = @import("../renderer.zig");
+ const math = @import("../math.zig");
+ const Surface = @import("../Surface.zig");
+ const link = @import("link.zig");
++const gav_gpu_bytes = @import("gav_gpu_bytes.zig");
+ const cellpkg = @import("cell.zig");
+ const noMinContrast = cellpkg.noMinContrast;
+ const constraintWidth = cellpkg.constraintWidth;
+@@ -257,6 +258,10 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+         /// unrealized. Rebuilt on the next `drawFrame`.
+         swap_chain: ?SwapChain,
+ 
++        /// The GPU bytes this renderer's swap chain last added to the
++        /// process-wide totals (`gav_gpu_bytes.zig`).
++        gav_gpu_published: gav_gpu_bytes.Bytes = .{},
 +
+         /// This value is used to force-update swap chain targets in the
+         /// event of a config change that requires it (such as blending mode).
+         target_config_modified: usize = 0,
+@@ -1214,6 +1219,71 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+             return self.presentation_health.load(.seq_cst);
+         }
+ 
 +        /// Replaces the targets of every frame but the most recently drawn one
 +        /// (the frame the apprt may still present) with 1x1 ones, freeing their
 +        /// GPU memory. The draws that follow resize each target to the
@@ -58,6 +61,77 @@
 +                frame.target.deinit();
 +                frame.target = target;
 +            }
-         }
- 
++            self.gavPublishGpuBytes();
++        }
++
++        /// Publishes what the swap chain holds now (font atlas copies,
++        /// cell and uniform buffers, render targets) to the process-wide
++        /// totals the embedder's memory counters read.
++        ///
++        /// Must be called with `draw_mutex` held.
++        fn gavPublishGpuBytes(self: *Self) void {
++            var next: gav_gpu_bytes.Bytes = .{};
++            if (self.swap_chain) |*sc| {
++                next.chains = 1;
++                for (&sc.frames) |*frame| {
++                    next.atlas += frame.grayscale.width * frame.grayscale.height +
++                        frame.color.width * frame.color.height * 4;
++                    next.buffers += frame.uniforms.len * @sizeOf(shaderpkg.Uniforms) +
++                        frame.cells.len * @sizeOf(shaderpkg.CellText) +
++                        frame.cells_bg.len * @sizeOf(shaderpkg.CellBg) +
++                        frame.bg_image_buffer.len * @sizeOf(shaderpkg.BgImage);
++                    next.targets += frame.target.width * frame.target.height * 4;
++                }
++            }
++            gav_gpu_bytes.publish(&self.gav_gpu_published, next);
++        }
++
++        /// The layer's display callback: a synchronous draw on the main
++        /// thread when the layer's bounds change. It never rebuilds a
++        /// swap chain released while the surface is hidden; only the
++        /// render thread, which checks visibility, does that.
++        pub fn gavDisplayDraw(self: *Self) !void {
++            const sync_display_link = locked: {
++                self.draw_mutex.lockUncancelable(global.io());
++                defer self.draw_mutex.unlock(global.io());
++                if (self.swap_chain == null) return;
++                defer self.gavPublishGpuBytes();
++                break :locked try self.drawFrameLocked(true);
++            };
++
++            if (sync_display_link) self.syncDisplayLink(null, null);
++        }
++
          /// Callback when the window is visible or occluded.
+         ///
+         /// Must be called on the render thread.
+@@ -1248,6 +1318,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+                 sc.deinit();
+                 self.swap_chain = null;
+             }
++            self.gavPublishGpuBytes();
+ 
+             // Release the shaders as well if we're unrealized.
+             if (!self.display_realized) {
+@@ -1724,6 +1795,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
+             const sync_display_link = locked: {
+                 self.draw_mutex.lockUncancelable(global.io());
+                 defer self.draw_mutex.unlock(global.io());
++                defer self.gavPublishGpuBytes();
+                 break :locked try self.drawFrameLocked(sync);
+             };
+ 
+--- a/src/renderer/message.zig
++++ b/src/renderer/message.zig
+@@ -22,6 +22,11 @@ pub const Message = union(enum) {
+     /// and still have focus.
+     visible: bool,
+ 
++    /// Free the render targets of an occluded surface except the one holding
++    /// the last presented frame. They are recreated, at the unchanged size,
++    /// by the draws that follow once the surface is visible again.
++    gav_reclaim: void,
++
+     /// Reset the cursor blink by immediately showing the cursor then
+     /// restarting the timer.
+     reset_cursor_blink,
