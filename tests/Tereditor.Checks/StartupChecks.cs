@@ -92,12 +92,17 @@ internal static class StartupChecks
         Await(window.OpenDocumentAsync("hello.txt", true));
         Require(Branch(window) == "new-branch", "A superseded Git result overwrote the current workspace.");
 
+        var answered = host.Requests.Count;
         Await(window.OpenProjectAsync(root));
-        // The checks root is shared with the cases before this one: their file changes may add Git refreshes, and the newest one is the one that must fail.
-        Pump(() => host.Requests.Count >= 4);
-        host.Requests.Last().Result.SetException(new IOException("Git unavailable"));
         window.RevealToolFor(window.WorkspaceRoot, "changes");
-        Pump(() => window.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Git could not be loaded: Git unavailable"));
+        // Watcher batches (the checks root is shared with earlier cases) can add or supersede refreshes at any time, so every
+        // refresh of the reopened workspace fails until the newest one's failure shows.
+        Pump(() =>
+        {
+            foreach (var request in host.Requests.Skip(answered).Where(request => !request.Result.Task.IsCompleted))
+                request.Result.SetException(new IOException("Git unavailable"));
+            return window.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Git could not be loaded: Git unavailable");
+        });
         Await(window.OpenDocumentAsync("hello.txt", true));
         Require(window.WorkspaceMounted && !window.FindControl<TextBlock>("ConnectionStatus")!.IsVisible,
             "Git failure made an accessible workspace unusable.");
