@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-09 — Memory: hidden terminals, counters, idle GPU purge
+
+Hidden and never-shown terminals keep no GPU memory (macOS swap-chain guard); the 1 MB resume ring starts at 16 KB; Skia frees unused GPU textures after 30 s idle (default, `TEREDITOR_MEMORY_GPU_PURGE_SECONDS=off` turns it off). Instrumented counters now cover Ghostty atlases, buffers and swap chains and Skia textures by size (NaN until the first probe). Estimated savings only; the 164 MB of 4 MB private Metal regions in the 2026-12-08 Mac reading is still unattributed. Not verified: the Zig patch and Metal (no Ghostty build in the cloud); a StartupChecks tab-missing failure (line 79) was seen once with cause open.
+
 ## 2026-12-08 — Antigravity child plugin; ACP failure details; closed-window leak
 
 Antigravity gets tereditor's instructions, Context, Capabilities, Settings and Account tabs and notifications (ACP child plugin, `Children.SPEC.md`). A closed window no longer stays in memory (`--window-release`). Merged on this Mac without a build: CI is the first check of the Antigravity port on this main.
