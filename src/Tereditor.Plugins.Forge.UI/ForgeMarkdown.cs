@@ -23,7 +23,7 @@ public static partial class ForgeMarkdown
 {
     internal static Control Render(string text, ForgeLinker? linker = null)
     {
-        var shown = linker is null ? text : Rewrite(text, linker.Repo, linker.Site.Forge.IssueUrl);
+        var shown = linker is null ? text : Rewrite(text, linker.Repo, linker.Site.IssueUrl);
         var preview = new MarkdownPreview(shown, "forge.md", new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, Ui.FontSize, 100, true)
         {
             OpenLink = url => linker?.Open(url) ?? false

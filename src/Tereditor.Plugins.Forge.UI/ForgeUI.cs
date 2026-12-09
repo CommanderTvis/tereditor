@@ -22,8 +22,12 @@ public static class ForgeUI
     /// <summary>The site of a remote of a workspace: the web host the forge's host half reported, else the forge's default host.</summary>
     public static ForgeSite Site(ForgeDefinition forge, string workspace, string remote) =>
         Known.TryGetValue(KnownKey(forge.Scheme, workspace, remote), out var known) && known.WebHost.Length > 0
-            ? new(forge, remote == "origin" ? "" : remote, known.WebHost)
+            ? new(forge, remote == "origin" ? "" : remote, known.WebHost) { Root = known.WebRoot }
             : new(forge, remote == "origin" ? "" : remote, forge.DefaultWebHost);
+
+    /// <summary>The remotes of a workspace the forge's host half last reported, so a link can be matched to its repository.</summary>
+    public static IReadOnlyList<ForgeRemote> Remotes(ForgeDefinition forge, string workspace) =>
+        [.. Known.Where(entry => entry.Key.StartsWith(forge.Scheme + "\n" + workspace + "\n", StringComparison.Ordinal)).Select(entry => entry.Value)];
 
     /// <summary>A tab title on a site: the label, plus the remote's name when it is not origin.</summary>
     public static string Title(ForgeSite site, string label) => site.Remote.Length == 0 || site.Remote == "origin" ? label : label + " (" + site.Remote + ")";
@@ -76,8 +80,17 @@ public static class ForgeUI
     /// </summary>
     public static async ValueTask<bool> OpenLinkAsync(IPluginUIContext context, ForgeDefinition forge, string workspace, string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Segments.Length < 3) return false;
-        if (forge.ParseLink(url, uri.Segments[1].Trim('/') + "/" + uri.Segments[2].Trim('/')) is not { } target) return false;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+        // A remote the host half reported knows its repository and web root, which a server under a path prefix needs.
+        foreach (var remote in Remotes(forge, workspace).OrderBy(r => r.Name == "origin" ? 0 : 1))
+        {
+            var site = Site(forge, workspace, remote.Name);
+            if (site.LinkTarget(url, remote.Repo) is not { } known) continue;
+            await context.OpenDocumentAsync(workspace, forge.Scheme, site.DocumentId(known.Id), Title(site, known.Title));
+            return true;
+        }
+        if (uri.Segments.Length < 3) return false;
+        if (ForgeSite.Origin(forge).LinkTarget(url, uri.Segments[1].Trim('/') + "/" + uri.Segments[2].Trim('/')) is not { } target) return false;
         await context.OpenDocumentAsync(workspace, forge.Scheme, target.Id, target.Title);
         return true;
     }

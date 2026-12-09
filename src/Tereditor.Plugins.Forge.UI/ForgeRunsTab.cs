@@ -265,7 +265,7 @@ internal sealed class ForgeRunsTab : Border
     {
         total = view.Total;
         repoUrl = view.RepoUrl.Length > 0 ? view.RepoUrl : repoUrl;
-        freshness.Url = repoUrl.Length > 0 ? site.Forge.PageUrl(RepoName(repoUrl), ForgeMethods.Runs) : "";
+        freshness.Url = repoUrl.Length > 0 ? site.PageUrl(site.RepoOf(repoUrl), ForgeMethods.Runs) : "";
         if (view.Links.Count > 0 && !view.Links.SequenceEqual(links)) { links = view.Links; BuildSidebar(); }
         if (view.NewGroupUrl.Length > 0) newGroupUrl = view.NewGroupUrl;
         title.Text = view.Title;
@@ -475,9 +475,6 @@ internal sealed class ForgeRunsTab : Border
         border.PointerPressed += (_, e) => { if (e.GetCurrentPoint(border).Properties.IsLeftButtonPressed) OpenRun(run); };
         return border;
     }
-
-    /// <summary>The owner/name path of a repository's web address.</summary>
-    private static string RepoName(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.AbsolutePath.Trim('/') : "";
 
     private void Trigger(Panel meta, ForgeRun run)
     {

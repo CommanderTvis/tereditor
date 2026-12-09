@@ -28,7 +28,7 @@ internal sealed class ForgePaneContent : StackPanel
         if (forge.Capabilities.Issues) Children.Add(Open("Issues", ForgeIcons.AlertImportant, ForgeListTab.Issues));
         if (forge.Capabilities.Changes) Children.Add(Open(forge.Words.Changes, ForgeIcons.GitPullRequest, ForgeListTab.Pulls));
         if (forge.Capabilities.Runs) Children.Add(Open(forge.Words.Runs, ForgeIcons.PlayCircle, ForgeMethods.Runs));
-        foreach (var tab in forge.Tabs) Children.Add(Open(tab.Label, tab.Icon, tab.Id));
+        foreach (var tab in forge.Tabs.Where(tab => tab.InPane)) Children.Add(Open(tab.Label, tab.Icon, tab.Id));
         Children.Add(Open("Settings", ForgeIcons.Settings, ForgeListTab.Settings));
     }
 

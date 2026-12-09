@@ -62,12 +62,22 @@ What a forge supplies (`ForgeDefinition`, in `Forge.UI`):
 - `ForgeCapabilities`: Issues, NewIssue, Changes, Runs, Comments, RunGroups. A screen or button for an undeclared one is not shown.
 - `Tabs`: its own tabs (`ForgeTab`), each the generic view or its own control; item pages (`discussion:N`) may end with the comment box.
 - `ParseLink` (its links to tab ids), `IssueUrl` (for a bare #N), `PageUrl` (its web page of a list or item), `AvatarKey` (its
-  avatar host rule), `RunQualifiers`.
+  avatar host rule), `RunQualifiers`. A forge whose server can live under a path or on its own port sets `ParseSiteLink`,
+  `IssueSiteUrl` and `PageSiteUrl` instead, which get the site with its root (`ForgeRemote.WebRoot`, `ForgeSite.Root`).
+- The list header: `ListChips` (which filter chips, in order: `author`, `label` and `sort` are built in, any other key is a choice
+  the host half sends in `ForgeList.Choices`), `SortOptions` (label and `sort:` value), `RowMeta` (the line under a row's title)
+  and `ListAction` (a control beside the search box, such as New pull request).
+- `DetailExtras`: a control under an issue or change request's conversation, for the forge's own actions (edit, files, review,
+  merge); it gets a `ForgeChangeContext` with the detail and a refresh.
+- A `ForgeTab` with `InPane = false` is a document only (a form), not a pane entry.
+- Records carry optional facts a forge may fill: `ForgeItem.Milestone`, `ForgeLabel.Exclusive` (a scoped label, drawn as two
+  parts) and `Description`, and `ForgeChangeFacts.Commits` (else the timeline's commit events are counted).
 
 ## Trust
 
 - A link opens in the browser only through `ForgeSite.Open`: https, the default port, no user info, and the host is the remote's web
-  host. The host half reads that host from the remote's URL; until it has, the forge's default host is used. A link from a payload on
+  host. When the host half gives a root (`WebRoot`, such as `https://git.example.com:8443/code`), the link must instead be https on
+  the root's host and port and under its path. The host half reads that host from the remote's URL; until it has, the forge's default host is used. A link from a payload on
   any other host stays plain text.
 - Avatars: the UI never fetches. It asks its own host half (`avatar`), whose `ForgeAvatarStore` takes only what the forge's rule
   allows, and then only public https without user info; it keeps the size and type limits (PNG, JPEG, GIF, WebP, 256 KB).
@@ -123,6 +133,6 @@ Checked against GitLab's public API documentation (issues, merge requests, pipel
 shows its issues, merge requests, pipelines, a pipeline page with its log, its own tab and its settings in the shared screens; every
 word a person can read or hear is scanned for GitHub's words; undeclared capabilities leave no button; links on other hosts stay
 plain; the screens call only the shared methods; the workbench pane offers several remotes, keeps a choice, says when none serves
-and drops a late answer; no file of the shared projects names GitHub or runs gh. It saves PNGs of the pane beside an issue list and a
+and drops a late answer; no file of the shared projects names GitHub, Gitea or Forgejo or runs gh or tea. It saves PNGs of the pane beside an issue list and a
 runs list for GitHub and Tanuki (`forge-pane/*.png`). GitHub's own checks (`--github-browser`, `--github`) run against the shared
 screens.

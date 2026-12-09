@@ -136,6 +136,8 @@ internal static class ForgeChecks
                 if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) || file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
                 var text = File.ReadAllText(file).Replace("https://github.com/avaloniaui", "", StringComparison.Ordinal);
                 Require(!text.Contains("github", StringComparison.OrdinalIgnoreCase), "A shared Forge file names GitHub: " + file);
+                Require(!System.Text.RegularExpressions.Regex.IsMatch(text, "gitea|forgejo\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "A shared Forge file names Gitea or Forgejo: " + file);
+                Require(!System.Text.RegularExpressions.Regex.IsMatch(text, "\"tea\"|\\btea (api|login|pulls|issues)\\b"), "A shared Forge file runs tea: " + file);
                 Require(!System.Text.RegularExpressions.Regex.IsMatch(text, "\"gh\"|\\bgh (api|auth|repo|pr)\\b"), "A shared Forge file runs gh: " + file);
                 // Words a person reads come from the forge (ForgeWords), never from a literal in the shared code; comments may give examples.
                 foreach (var line in text.Split('\n').Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)))
@@ -202,7 +204,7 @@ internal static class ForgeChecks
         Require(ForgeAvatars.Normalize("http://avatars.tanuki.example/u/ann") is null && ForgeAvatars.Normalize("https://evil.example/u/ann") is null, "An avatar address no forge accepts, or plain http, shows the initial only");
     }
 
-    private static Window Show(Control content, double width = 1000, double height = 700)
+    internal static Window Show(Control content, double width = 1000, double height = 700)
     {
         var window = new Window { Width = width, Height = height, Content = content };
         window.Show();
@@ -210,20 +212,20 @@ internal static class ForgeChecks
         return window;
     }
 
-    private static void Frame(Window window)
+    internal static void Frame(Window window)
     {
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
     }
 
-    private static void Pump(Func<bool> done, string what)
+    internal static void Pump(Func<bool> done, string what)
     {
         for (var i = 0; i < 1000 && !done(); i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
         Require(done(), "Timed out waiting for " + what);
     }
 
-    private static Control? Named(Control root, string name) => root.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name);
+    internal static Control? Named(Control root, string name) => root.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name);
 
     /// <summary>Every word a person can read or hear in a tree: text, inlines, tooltips, automation names, placeholders and button labels.</summary>
     internal static List<string> Words(Control root)

@@ -80,6 +80,9 @@ public sealed record ForgeTab(string Id, string Label, string Icon)
 
     /// <summary>Whether an item's page ends with the comment box (the forge's <c>post</c> takes <see cref="Id"/> as the kind).</summary>
     public bool ItemComments { get; init; }
+
+    /// <summary>Whether the Forge pane shows a button for it; false for a tab another screen opens (such as a form).</summary>
+    public bool InPane { get; init; } = true;
 }
 
 /// <summary>
@@ -113,6 +116,39 @@ public sealed record ForgeDefinition(string Scheme, string DefaultWebHost, Forge
     /// <summary>A web page of a repository: <c>issues</c>, <c>changes</c>, <c>new-issue</c> or <c>runs</c>; empty for none.</summary>
     public Func<string, string, string> PageUrl { get; init; } = (_, _) => "";
 
+    /// <summary>
+    /// Like <see cref="ParseLink"/>, for a forge whose pages live under a root that differs per server (a port or a path prefix): given the site
+    /// as well. When set it is asked instead of <see cref="ParseLink"/>.
+    /// </summary>
+    public Func<ForgeSite, string, string, (string Id, string Title)?>? ParseSiteLink { get; init; }
+
+    /// <summary>Like <see cref="IssueUrl"/>, given the site; asked instead of it when set.</summary>
+    public Func<ForgeSite, string, int, string>? IssueSiteUrl { get; init; }
+
+    /// <summary>Like <see cref="PageUrl"/>, given the site; asked instead of it when set.</summary>
+    public Func<ForgeSite, string, string, string>? PageSiteUrl { get; init; }
+
+    /// <summary>The chips of the issue and change request list headers, in order: a query qualifier and its label. <c>author</c>, <c>label</c> and
+    /// <c>sort</c> take their options from the list and <see cref="SortOptions"/>; any other qualifier takes them from <see cref="ForgeList.Choices"/>.</summary>
+    public IReadOnlyList<ForgeListChip> ListChips { get; init; } = [new("author", "Author"), new("label", "Label"), new("sort", "Sort")];
+
+    /// <summary>The Sort chip's options: the label and the value of <c>sort:</c>.</summary>
+    public IReadOnlyList<(string Label, string Value)> SortOptions { get; init; } =
+        [("Newest", "created-desc"), ("Oldest", "created-asc"), ("Most commented", "comments-desc"), ("Least commented", "comments-asc"), ("Recently updated", "updated-desc"), ("Least recently updated", "updated-asc")];
+
+    /// <summary>
+    /// What an issue's or change request's page shows of the forge's own between the conversation and the comment box (such as editing, a merge
+    /// box and the changed files); null for nothing. Called on the UI thread with the shown detail; it reads only what it is given and loads
+    /// anything else itself, off the UI thread.
+    /// </summary>
+    public Func<ForgeChangeContext, Control?>? DetailExtras { get; init; }
+
+    /// <summary>The line under a list row's title (number, author, age), in the forge's own order; null keeps the shared one. The flag is true on the change request list.</summary>
+    public Func<ForgeItem, bool, string>? RowMeta { get; init; }
+
+    /// <summary>A button or other control at the right end of a list's search row (such as a New pull request button), by list kind; null for none.</summary>
+    public Func<ForgeChangeContext, string, Control?>? ListAction { get; init; }
+
     /// <summary>The one form an avatar address is looked up in, or null for an address of a host the forge does not serve avatars from.</summary>
     public Func<string, Uri?> AvatarKey
     {
@@ -121,19 +157,63 @@ public sealed record ForgeDefinition(string Scheme, string DefaultWebHost, Forge
     }
 }
 
+/// <summary>One chip of a list header: the query qualifier it edits and its label.</summary>
+public sealed record ForgeListChip(string Qualifier, string Label);
+
+/// <summary>What a forge's own part of a shared screen gets: the plugin context, the site, the workspace, the shown change request (null on a list)
+/// and a way to make the screen ask again.</summary>
+public sealed record ForgeChangeContext(IPluginUIContext Context, ForgeSite Site, string Workspace, ForgeDetail? Detail, Action Refresh);
+
 /// <summary>One forge serving one remote of a workspace: the definition, the remote's name and the web host its pages may open on.</summary>
 public sealed record ForgeSite(ForgeDefinition Forge, string Remote, string WebHost)
 {
+    /// <summary>
+    /// Where the forge's pages of this site start when that is more than https on <see cref="WebHost"/>: a scheme, host, port and path prefix such
+    /// as <c>https://git.example.com:8443/code</c>. Empty means <c>https://</c> and the web host.
+    /// </summary>
+    public string Root { get; init; } = "";
+
+    /// <summary>The start of every page of this site, without a final slash.</summary>
+    public string WebRoot => Root.Length > 0 ? Root.TrimEnd('/') : "https://" + WebHost;
+
+    /// <summary>The repository part (owner/name) of a page address of this site, or the address's path when it is not under the root.</summary>
+    public string RepoOf(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return "";
+        var path = uri.AbsolutePath.Trim('/');
+        var prefix = Uri.TryCreate(WebRoot, UriKind.Absolute, out var root) ? root.AbsolutePath.Trim('/') : "";
+        if (prefix.Length > 0 && path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase)) path = path[(prefix.Length + 1)..];
+        var parts = path.Split('/');
+        return parts.Length >= 2 ? parts[0] + "/" + parts[1] : path;
+    }
+
+    /// <summary>The forge's page of a repository by the shared page names (<see cref="ForgeDefinition.PageUrl"/>).</summary>
+    public string PageUrl(string repo, string page) => Forge.PageSiteUrl is { } site ? site(this, repo, page) : Forge.PageUrl(repo, page);
+
+    /// <summary>The page of issue N, which a bare #N links to (<see cref="ForgeDefinition.IssueUrl"/>).</summary>
+    public string IssueUrl(string repo, int number) => Forge.IssueSiteUrl is { } site ? site(this, repo, number) : Forge.IssueUrl(repo, number);
+
+    /// <summary>The tab a link of this site opens (<see cref="ForgeDefinition.ParseLink"/>), or null.</summary>
+    public (string Id, string Title)? LinkTarget(string url, string repo) => Forge.ParseSiteLink is { } site ? site(this, url, repo) : Forge.ParseLink(url, repo);
+
     /// <summary>The site of the origin remote on the forge's default host.</summary>
     public static ForgeSite Origin(ForgeDefinition forge) => new(forge, "", forge.DefaultWebHost);
 
     /// <summary>A key for state kept per forge, remote and workspace (drafts, open forms).</summary>
     public string Key(string workspace) => Forge.Scheme + "|" + Remote + "|" + workspace;
 
-    /// <summary>Whether an address may open in the browser from this site: https, the default port, no user info, on the site's web host.</summary>
-    public bool Allows(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0
-        && string.Equals(uri.Host, WebHost, StringComparison.OrdinalIgnoreCase);
+    /// <summary>Whether an address may open in the browser from this site: https, the default port, no user info, on the site's web host. With a
+    /// <see cref="Root"/>, the address must also be on its port and under its path.</summary>
+    public bool Allows(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length > 0
+            || !string.Equals(uri.Host, WebHost, StringComparison.OrdinalIgnoreCase)) return false;
+        if (Root.Length == 0) return uri.IsDefaultPort;
+        if (!Uri.TryCreate(WebRoot, UriKind.Absolute, out var root) || root.Scheme != Uri.UriSchemeHttps || root.Port != uri.Port
+            || !string.Equals(root.Host, uri.Host, StringComparison.OrdinalIgnoreCase)) return false;
+        var prefix = root.AbsolutePath.TrimEnd('/');
+        return prefix.Length == 0 || uri.AbsolutePath.Equals(prefix, StringComparison.OrdinalIgnoreCase) || uri.AbsolutePath.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>Opens an address in the system browser, off the UI thread, when <see cref="Allows"/> says so; any other address is ignored.</summary>
     public void Open(string url)

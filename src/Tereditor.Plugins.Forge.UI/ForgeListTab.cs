@@ -110,7 +110,7 @@ internal sealed class ForgeListTab : Border
         (form.Parent as Panel)?.Children.Remove(form);
         if (form.Parent is ContentControl holder) holder.Content = null;
         page.Show(null, form);
-        freshness.Url = repoSlug.Length > 0 ? site.Forge.PageUrl(repoSlug, "new-issue") : "";
+        freshness.Url = repoSlug.Length > 0 ? site.PageUrl(repoSlug, "new-issue") : "";
     }
 
     private void LeaveForm()
@@ -149,7 +149,7 @@ internal sealed class ForgeListTab : Border
 
     private bool HandleLink(string url)
     {
-        if (site.Forge.ParseLink(url, repoSlug) is not { } target) return false;
+        if (site.LinkTarget(url, repoSlug) is not { } target) return false;
         var parts = target.Id.Split(':', 2);
         if (!standalone && !composing && parts.Length == 2 && (parts[0] == "issue" && kind == Issues || parts[0] == "change" && kind == Pulls))
         {
@@ -227,7 +227,7 @@ internal sealed class ForgeListTab : Border
 
     internal void RenderList(ForgeList list)
     {
-        freshness.Url = list.Repo.Length > 0 ? site.Forge.PageUrl(list.Repo, kind == Pulls ? "changes" : "issues") : "";
+        freshness.Url = list.Repo.Length > 0 ? site.PageUrl(list.Repo, kind == Pulls ? "changes" : "issues") : "";
         var offset = scroll.Offset;
         var root = new StackPanel { Spacing = 0, Margin = new Thickness(24, 0, 24, 16), MaxWidth = 1012 };
         var header = new StackPanel { Spacing = 0, Margin = new Thickness(24, 16, 24, 0), MaxWidth = 1012 };
@@ -242,7 +242,12 @@ internal sealed class ForgeListTab : Border
         var search = Ui.Button("Search", () => { limit = 25; revision = null; Refresh(); }, ForgeIcons.Search);
         search.Margin = new Thickness(12, 0, 0, 0);
         Grid.SetColumn(search, 1); bar.Children.Add(search);
-        if (kind == Issues && list.NewIssueBlocked is null && site.Forge.Capabilities.NewIssue)
+        if (site.Forge.ListAction?.Invoke(new(context, site, workspace, null, () => { revision = null; Refresh(); }), kind) is { } action)
+        {
+            action.Margin = new Thickness(8, 0, 0, 0);
+            Grid.SetColumn(action, 3); bar.Children.Add(action);
+        }
+        else if (kind == Issues && list.NewIssueBlocked is null && site.Forge.Capabilities.NewIssue)
         {
             // Where the forge's web page puts it: at the right end of the search row. It shows only where creating can work.
             var add = Ui.Button("New issue", OpenForm); add.Name = "ForgeNewIssue";
@@ -261,9 +266,14 @@ internal sealed class ForgeListTab : Border
         newIssueExtras = list.NewIssueExtras; factsKnown = true;
         form?.SetChoices(repoLabels, newIssueExtras);
         var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-        chips.Children.Add(Chip("Author", "author", [.. authors.Select(a => (a.Login, a.Login))], authors));
-        chips.Children.Add(Chip("Label", "label", [.. repoLabels.Select(l => (l.Name, l.Name.Contains(' ') ? "\"" + l.Name + "\"" : l.Name))]));
-        chips.Children.Add(Chip("Sort", "sort", [("Newest", "created-desc"), ("Oldest", "created-asc"), ("Most commented", "comments-desc"), ("Least commented", "comments-asc"), ("Recently updated", "updated-desc"), ("Least recently updated", "updated-asc")]));
+        foreach (var chip in site.Forge.ListChips)
+        {
+            if (chip.Qualifier == "author") chips.Children.Add(Chip(chip.Label, "author", [.. authors.Select(a => (a.Login, a.Login))], authors));
+            else if (chip.Qualifier == "label") chips.Children.Add(Chip(chip.Label, "label", [.. repoLabels.Select(l => (l.Name, Quoted(l.Name)))]));
+            else if (chip.Qualifier == "sort") chips.Children.Add(Chip(chip.Label, "sort", site.Forge.SortOptions));
+            else if (list.Choices.FirstOrDefault(c => c.Key == chip.Qualifier) is { } choice)
+                chips.Children.Add(Chip(chip.Label, chip.Qualifier, [.. choice.Options.Select(o => (o, Quoted(o)))], choice.People));
+        }
         header.Children.Add(chips);
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(12, 8) };
         head.Children.Add(Toggle($"{list.Open} Open", "is:open", Open));
@@ -283,6 +293,10 @@ internal sealed class ForgeListTab : Border
         page.Show(header, root);
         Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded);
     }
+
+    private static string Commits(int count) => count == 1 ? "1 commit" : count.ToString(System.Globalization.CultureInfo.InvariantCulture) + " commits";
+
+    private static string Quoted(string value) => value.Contains(' ') ? "\"" + value + "\"" : value;
 
     private Control Chip(string label, string qualifier, IReadOnlyList<(string Label, string Value)> options, IReadOnlyList<ForgePerson>? people = null)
     {
@@ -340,7 +354,7 @@ internal sealed class ForgeListTab : Border
         if (item.Checks != "none") titleRow.Children.Add(Ui.Text(item.Checks switch { "passing" => "checks passing", "failing" => "checks failing", _ => "checks running" }, Muted(item.Checks), 12));
         text.Children.Add(titleRow);
         var verb = item.State == "merged" ? "merged" : item.State == "closed" ? "closed" : "opened";
-        text.Children.Add(Ui.Text($"#{item.Number} · {item.Author} {verb} {Ago(item.ClosedAt ?? item.CreatedAt)}" + (item.Review == "approved" ? " · Approved" : item.Review == "changes-requested" ? " · Changes requested" : ""), Ui.Muted, 12));
+        text.Children.Add(Ui.Text(site.Forge.RowMeta?.Invoke(item, kind == Pulls) ?? $"#{item.Number} · {item.Author} {verb} {Ago(item.ClosedAt ?? item.CreatedAt)}" + (item.Review == "approved" ? " · Approved" : item.Review == "changes-requested" ? " · Changes requested" : ""), Ui.Muted, 12));
         Grid.SetColumn(text, 1); grid.Children.Add(text);
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Top };
         if (item.Assignees.Count > 0) right.Children.Add(ForgeAvatars.Stack(item.Assignees, AvatarSource));
@@ -414,7 +428,7 @@ internal sealed class ForgeListTab : Border
         }
         if (detail.Change is { } pull)
         {
-            root.Children.Add(Ui.Text($"{detail.Author} wants to merge {detail.Timeline.Count(e => e.Kind == "commit")} commits into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}", Ui.Muted, 13));
+            root.Children.Add(Ui.Text($"{detail.Author} wants to merge {Commits(pull.Commits >= 0 ? pull.Commits : detail.Timeline.Count(e => e.Kind == "commit"))} into {pull.BaseRef} from {pull.HeadRef} · +{pull.Additions} -{pull.Deletions} in {pull.ChangedFiles} files · merge: {pull.Mergeability} · reviews: {pull.Review}", Ui.Muted, 13));
             foreach (var check in pull.CheckRuns) root.Children.Add(Ui.Text((check.State == "passing" ? "✓ " : check.State == "failing" ? "✗ " : "● ") + check.Name, Muted(check.State), 12));
         }
         if (detail.Labels.Count > 0 || detail.Assignees.Count > 0 || detail.Milestone is not null)
@@ -438,6 +452,7 @@ internal sealed class ForgeListTab : Border
             root.Children.Add(CommitReferences(events[i..end]));
             i = end;
         }
+        if (site.Forge.DetailExtras?.Invoke(new(context, site, workspace, detail, () => { revision = null; Refresh(); })) is { } extras) root.Children.Add(extras);
         if (detail.Truncated) root.Children.Add(Ui.Text("The conversation is longer than this tab loads. The rest is on " + Words.Forge + ".", Ui.Muted, 12));
         var id = detail.Number;
         if (!site.Forge.Capabilities.Comments) { Show(root); Dispatcher.UIThread.Post(() => scroll.Offset = offset, DispatcherPriority.Loaded); return; }
@@ -588,16 +603,33 @@ internal sealed class ForgeListTab : Border
 
     internal static Control LabelChip(ForgeLabel label)
     {
-        var color = label.Color.Length == 6 ? Color.Parse("#" + label.Color) : Colors.Gray;
+        var color = Color.TryParse("#" + label.Color, out var parsed) && label.Color.Length == 6 ? parsed : Colors.Gray;
         var luminance = (0.299 * color.R + 0.587 * color.G + 0.114 * color.B) / 255;
-        return new Border
+        var ink = luminance > 0.55 ? Brushes.Black : Brushes.White;
+        var slash = label.Name.LastIndexOf('/');
+        Control chip;
+        if (label.Exclusive && slash > 0 && slash < label.Name.Length - 1)
         {
-            Background = new SolidColorBrush(color),
-            CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(7, 1),
-            Margin = new Thickness(0, 0, 4, 0),
-            Child = Ui.Text(label.Name, luminance > 0.55 ? Brushes.Black : Brushes.White, 12)
-        };
+            // A scoped label: the scope on a darker part, the value on the label's color, as one pill.
+            var dark = Color.FromRgb((byte)(color.R * 0.7), (byte)(color.G * 0.7), (byte)(color.B * 0.7));
+            var parts = new StackPanel { Orientation = Orientation.Horizontal };
+            parts.Children.Add(new Border { Background = new SolidColorBrush(dark), Padding = new Thickness(7, 1, 5, 1), Child = Ui.Text(label.Name[..slash], Brushes.White, 12) });
+            parts.Children.Add(new Border { Background = new SolidColorBrush(color), Padding = new Thickness(5, 1, 7, 1), Child = Ui.Text(label.Name[(slash + 1)..], ink, 12) });
+            chip = new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Margin = new Thickness(0, 0, 4, 0), Child = parts };
+        }
+        else
+        {
+            chip = new Border
+            {
+                Background = new SolidColorBrush(color),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(7, 1),
+                Margin = new Thickness(0, 0, 4, 0),
+                Child = Ui.Text(label.Name, ink, 12)
+            };
+        }
+        if (label.Description.Length > 0) ToolTip.SetTip(chip, label.Description);
+        return chip;
     }
 
     private static Control StateIcon(string state, bool draft, bool pull)

@@ -28,7 +28,12 @@ public sealed record ForgeRemotesParams(string WorkspaceId);
 /// One git remote the host routed to this forge (H24 recognition). Repo is the forge's name for the repository (owner/name), WebHost the host
 /// its web pages live on, read from the remote's URL by the host half. Shared screens open web pages only on WebHost.
 /// </summary>
-public sealed record ForgeRemote(string Name, string Repo, string WebHost);
+public sealed record ForgeRemote(string Name, string Repo, string WebHost)
+{
+    /// <summary>Where the forge's pages start when that is more than https on WebHost (a port or a path prefix), such as
+    /// <c>https://git.example.com:8443/code</c>; empty otherwise.</summary>
+    public string WebRoot { get; init; } = "";
+}
 
 /// <summary>The remotes this forge serves, in git's order.</summary>
 public sealed record ForgeRemotes(IReadOnlyList<ForgeRemote> Remotes);
@@ -42,7 +47,14 @@ public sealed record ForgeSignInQuery;
 public sealed record ForgeSignIn(bool Connected, string Detail);
 
 /// <summary>One label with the forge's own color as six hex digits (no #).</summary>
-public sealed record ForgeLabel(string Name, string Color);
+public sealed record ForgeLabel(string Name, string Color)
+{
+    /// <summary>The label is scoped (<c>scope/name</c>, one per scope on an item), which the chip draws as two parts.</summary>
+    public bool Exclusive { get; init; }
+
+    /// <summary>The label's description, shown as its tooltip; empty for none.</summary>
+    public string Description { get; init; } = "";
+}
 
 /// <summary>One row of an issue or change request list. State is open, closed or merged; Checks is passing, failing, pending or none.</summary>
 /// <summary>A person with the address of their avatar image (http or https; may be empty).</summary>
@@ -60,6 +72,9 @@ public sealed record ForgeItem(int Number, string Title, string State, bool Draf
 
     /// <summary>The author with their picture and name; null when the account is gone.</summary>
     public ForgePerson? AuthorPerson { get; set; }
+
+    /// <summary>The milestone's title, empty for none (forges that show it in the row send it).</summary>
+    public string Milestone { get; init; } = "";
 }
 
 /// <summary>Kind is issues or changes. Remote names the git remote (origin when empty). Query is the shared query text (<see cref="ForgeQuery"/>) without the repository and kind qualifiers. Revision is what the caller holds; the host answers Unchanged when it still matches.</summary>
@@ -82,6 +97,9 @@ public sealed record ForgeList(bool Unchanged, string Revision, string Repo, IRe
 
     /// <summary>Not null when this answer is the saved copy.</summary>
     public ForgeCacheNote? Cached { get; init; }
+
+    /// <summary>Options of the forge's own list chips (such as milestones or assignees), by qualifier in <see cref="ForgeFilter.Key"/>.</summary>
+    public IReadOnlyList<ForgeFilter> Choices { get; init; } = [];
 }
 
 /// <summary>One filter chip a view offers; Value is what is chosen now ("" for none).</summary>
@@ -272,7 +290,11 @@ public sealed record ForgeCheck(string Name, string State);
 
 /// <summary>Change request facts that an issue lacks.</summary>
 public sealed record ForgeChangeFacts(string BaseRef, string HeadRef, int Additions, int Deletions, int ChangedFiles, string Review, string Mergeability,
-    string Checks, IReadOnlyList<ForgeCheck> CheckRuns);
+    string Checks, IReadOnlyList<ForgeCheck> CheckRuns)
+{
+    /// <summary>The number of commits when the forge counts them; -1 means count the timeline's commit events.</summary>
+    public int Commits { get; init; } = -1;
+}
 
 public sealed record ForgeDetailParams(string WorkspaceId, string Kind, int Number, string? Revision = null)
 {

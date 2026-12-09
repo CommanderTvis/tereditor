@@ -65,7 +65,7 @@ internal sealed class ForgeViewTab : Border
 
     private bool HandleLink(string url)
     {
-        if (site.Forge.ParseLink(url, repoSlug) is not { } target) return false;
+        if (site.LinkTarget(url, repoSlug) is not { } target) return false;
         var parts = target.Id.Split(':', 2);
         if (!standalone && itemId.Length == 0 && parts.Length == 2 && (parts[0] == "run" && kind == ForgeMethods.Runs || own is { ItemPrefix.Length: > 0 } && parts[0] == own.ItemPrefix))
         {
@@ -108,16 +108,16 @@ internal sealed class ForgeViewTab : Border
     /// <summary>The owner/name of the repository, read from the first address of the site in the answer.</summary>
     private static string RepoFrom(ForgeSite site, ForgeView view)
     {
+        if (view.RepoUrl.Length > 0) return site.RepoOf(view.RepoUrl);
         var url = view.Rows.Select(r => r.Url).Concat([view.Summary]).FirstOrDefault(site.Allows) ?? "";
-        var parts = url.Split('/');
-        return parts.Length > 4 ? parts[3] + "/" + parts[4] : "";
+        return url.Length > 0 ? site.RepoOf(url) : "";
     }
 
     internal void Render(ForgeView view)
     {
         var repoUrl = ForgeWebLink.RepoUrl(site, view);
-        var repo = Uri.TryCreate(repoUrl, UriKind.Absolute, out var address) ? address.AbsolutePath.Trim('/') : "";
-        freshness.Url = repo.Length == 0 ? "" : site.Forge.PageUrl(repo, itemId.Length > 0 && own is { ItemPrefix.Length: > 0 } ? own.ItemPrefix + ":" + itemId : kind);
+        var repo = repoUrl.Length > 0 ? site.RepoOf(repoUrl) : "";
+        freshness.Url = repo.Length == 0 ? "" : site.PageUrl(repo, itemId.Length > 0 && own is { ItemPrefix.Length: > 0 } ? own.ItemPrefix + ":" + itemId : kind);
         var offset = scroll.Offset;
         var body = Build(view, out var top);
         page.Show(top, body);

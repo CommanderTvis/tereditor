@@ -38,4 +38,9 @@ public static class ForgeIcons
     public const string MoreHorizontal = "moreHorizontal";
     public const string Add = "add";
     public const string More = "more";
+    public const string Bell = "bell";
+    public const string MapPin = "mapPin";
+    public const string GitBranch = "gitBranch";
+    public const string FileDiff = "fileDiff";
+    public const string Pencil = "pencil";
 }
