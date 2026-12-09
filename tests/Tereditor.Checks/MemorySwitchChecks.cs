@@ -31,6 +31,7 @@ internal static class MemorySwitchChecks
     {
         Parsing();
         ScratchSizes();
+        SkiaDump();
         var original = QuietScroll.OverlayCurtains;
         try
         {
@@ -161,6 +162,7 @@ internal static class MemorySwitchChecks
             var count = new MemoryCounters.MaskCount();
             MemoryCounters.CountMasks(window, ref count, scale: 2);
             Console.WriteLine($"MASKS {(overlays ? "overlay curtains" : "default")}: {Describe(count)}");
+            if (!overlays) Probe(window);
             foreach (var visual in window.GetVisualDescendants().Where(visual => visual.IsEffectivelyVisible && visual.OpacityMask is not null))
             {
                 var size = visual.Bounds.Size;
@@ -171,6 +173,36 @@ internal static class MemorySwitchChecks
             window.Close();
             Settle(window);
         }
+    }
+
+    // The counters' probe reaches a real workbench window: it walks the tree, and the 1x1 probe in the overlay layer is drawn by
+    // the next frame. Headless Skia has no GPU context, so the Skia values stay unmeasured (NaN in the counters), never 0.
+    private static void Probe(WorkbenchWindow window)
+    {
+        var (walks, draws, gpu) = (MemoryCounters.TreeProbes, MemoryCounters.ProbeDraws, MemoryCounters.SkiaProbes);
+        MemoryCounters.Probe([window]);
+        Require(MemoryCounters.TreeProbes == walks + 1, "The memory probe did not walk the window.");
+        for (var pass = 0; pass < 20 && MemoryCounters.ProbeDraws == draws; pass++) { using (window.CaptureRenderedFrame()) { } Settle(window); }
+        Require(MemoryCounters.ProbeDraws > draws, "The memory probe in the window's overlay layer was never drawn.");
+        Require(MemoryCounters.SkiaProbes == gpu, "A headless probe has no GPU context and must not report Skia GPU values.");
+    }
+
+    // Skia's memory dump is split by resource type, and exact 4 MiB textures and 32 KiB buffers are counted to compare with the
+    // region sizes footprint shows; untyped entries (CPU caches) count only toward the total.
+    private static void SkiaDump()
+    {
+        using var dump = new MemoryCounters.Dump();
+        dump.Numeric("skia/gpu_resources/resource_1", "size", "bytes", 4 << 20);
+        dump.Text("skia/gpu_resources/resource_1", "type", "Texture");
+        dump.Numeric("skia/gpu_resources/resource_1", "purgeable_size", "bytes", 4 << 20);
+        dump.Numeric("skia/gpu_resources/resource_2", "size", "bytes", 32 << 10);
+        dump.Text("skia/gpu_resources/resource_2", "type", "Buffer");
+        dump.Text("skia/gpu_resources/resource_3", "type", "RenderTarget");
+        dump.Numeric("skia/gpu_resources/resource_3", "size", "bytes", 1000);
+        dump.Numeric("skia/gr_text_blob_cache", "size", "bytes", 100);
+        dump.Numeric("skia/gpu_resources/resource_4", "size", "count", 7);
+        var totals = dump.Totals();
+        Require(totals == ((4 << 20) + (32 << 10) + 1100, (4 << 20) + 1000, 32 << 10, 4 << 20, 1, 1), "The Skia memory dump was summed wrong: " + totals);
     }
 
     private static string Owner(Visual visual)

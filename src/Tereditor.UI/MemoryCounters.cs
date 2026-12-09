@@ -24,8 +24,10 @@ namespace Tereditor.UI;
 /// graphics share as macOS accounts them, their high-water marks since launch, Skia's GPU memory, Ghostty's render targets and
 /// the terminal replay buffers. Only builds with EventSource support have them (the instrumented NativeAOT build, Debug and JIT
 /// runs): the packaged and `native` builds publish with EventSource off, so <see cref="Start"/> returns at once and nothing is
-/// sampled. Skia and Ghostty are read only while a listener is attached: each poll asks the UI thread to redraw a 1x1 probe in
-/// every window, whose draw reads the Skia context on the render thread, so an unwatched app never wakes for them.
+/// sampled. Skia is read only while a listener is attached: enabling the provider and each poll ask the UI thread to redraw a 1x1
+/// probe in every window, whose draw reads the Skia context on the render thread, so an unwatched app never wakes for it. Until
+/// the first probe has drawn, the values it feeds read NaN (not measured), never 0. Ghostty's numbers are read on the counters'
+/// thread from the live views and the native totals, so hidden, detached and never-shown terminals count too.
 /// </summary>
 [EventSource(Name = "Tereditor-Memory")]
 internal sealed class MemoryCounters : EventSource
@@ -34,9 +36,9 @@ internal sealed class MemoryCounters : EventSource
 
     private static MemoryCounters? log;
     private static long peakCommitted, sampledPeakFootprint, graphicsAtPeak, committedAtPeak;
-    private static long skiaBudgeted, skiaLimit, skiaOwned, ghosttyViews, ghosttyVisible, ghosttyTargets;
+    private static long skiaBudgeted, skiaLimit, skiaOwned, skiaTextures, skiaBuffers, skiaPurgeable, skia4MbTextures, skia32KbBuffers;
     private static long maskedViews, maskedIcons, maskBytes, curtainOverlays;
-    private static int probing;
+    private static int probing, skiaProbes, treeProbes, probeDraws;
     private DiagnosticCounter[]? counters;
 
     /// <summary>The local terminal host's replay and resume buffers in bytes; null when the terminals are remote.</summary>
@@ -67,7 +69,10 @@ internal sealed class MemoryCounters : EventSource
     {
         if (command.Command != EventCommand.Enable || counters is not null) return;
         static double Mega(long bytes) => bytes / Mb;
+        // A value the probe feeds is not measured until the probe has run at least once.
+        static double Probed(ref int probes, long value, bool mega) => Volatile.Read(ref probes) == 0 ? double.NaN : mega ? Mega(value) : value;
         PollingCounter Counter(string name, string display, Func<double> read) => new(name, this, read) { DisplayName = display, DisplayUnits = "MB" };
+        PollingCounter Count(string name, string display, Func<double> read) => new(name, this, read) { DisplayName = display };
         counters =
         [
             Counter("footprint", "Physical footprint (macOS)", () => MacMemory.Read() is { } mac ? Mega(mac.Footprint) : double.NaN),
@@ -78,54 +83,79 @@ internal sealed class MemoryCounters : EventSource
             Counter("gc-committed-at-peak", "GC committed at that sample", () => Mega(Volatile.Read(ref committedAtPeak))),
             Counter("gc-committed", "GC committed now", () => Mega(GC.GetGCMemoryInfo().TotalCommittedBytes)),
             Counter("gc-committed-peak", "GC committed peak since launch (5 s samples)", () => Mega(Volatile.Read(ref peakCommitted))),
-            Counter("skia-gpu-owned", "Skia GPU memory it owns (cache, layers, atlases)", () => { RequestProbe(); return Mega(Volatile.Read(ref skiaOwned)); }),
-            Counter("skia-gpu-budgeted", "Skia GPU resource cache in use", () => Mega(Volatile.Read(ref skiaBudgeted))),
-            Counter("skia-gpu-limit", "Skia GPU resource cache limit", () => Mega(Volatile.Read(ref skiaLimit))),
+            Counter("skia-gpu-owned", "Skia GPU memory it owns (cache, layers, atlases)", () => { RequestProbe(); return Probed(ref skiaProbes, Volatile.Read(ref skiaOwned), true); }),
+            Counter("skia-gpu-budgeted", "Skia GPU resource cache in use", () => Probed(ref skiaProbes, Volatile.Read(ref skiaBudgeted), true)),
+            Counter("skia-gpu-limit", "Skia GPU resource cache limit", () => Probed(ref skiaProbes, Volatile.Read(ref skiaLimit), true)),
+            Counter("skia-gpu-textures", "Skia GPU textures and render targets it owns", () => Probed(ref skiaProbes, Volatile.Read(ref skiaTextures), true)),
+            Counter("skia-gpu-buffers", "Skia GPU buffers it owns (vertex, index, uniform)", () => Probed(ref skiaProbes, Volatile.Read(ref skiaBuffers), true)),
+            Counter("skia-gpu-purgeable", "Skia GPU memory it could free at once", () => Probed(ref skiaProbes, Volatile.Read(ref skiaPurgeable), true)),
+            Count("skia-gpu-4mb-textures", "Skia GPU textures of exactly 4 MiB (compare footprint's 4096K regions)", () => Probed(ref skiaProbes, Volatile.Read(ref skia4MbTextures), false)),
+            Count("skia-gpu-32k-buffers", "Skia GPU buffers of exactly 32 KiB (compare footprint's 32K regions)", () => Probed(ref skiaProbes, Volatile.Read(ref skia32KbBuffers), false)),
+            Count("skia-probes", "Skia probe draws since the counters were enabled", () => Volatile.Read(ref skiaProbes)),
             Counter("skia-font-cache", "Skia glyph cache (CPU)", () => Mega(SKGraphics.GetFontCacheUsed())),
             Counter("skia-cpu-cache", "Skia resource cache (CPU)", () => Mega(SKGraphics.GetResourceCacheTotalBytesUsed())),
             Counter("skia-cpu-limit", "Skia resource cache limit (CPU)", () => Mega(SKGraphics.GetResourceCacheTotalByteLimit())),
-            Counter("ghostty-targets", "Ghostty render targets, upper bound (3 shown, 1 hidden)", () => Mega(Volatile.Read(ref ghosttyTargets))),
-            new PollingCounter("ghostty-views", this, () => Volatile.Read(ref ghosttyViews)) { DisplayName = "Ghostty texture views" },
-            new PollingCounter("ghostty-visible", this, () => Volatile.Read(ref ghosttyVisible)) { DisplayName = "Ghostty texture views shown" },
+            Counter("ghostty-targets", "Ghostty render targets of its swap chains, plus frames hidden views keep", () => Ghostty(gpu => gpu.Targets, views => views.KeptFrameBytes)),
+            Counter("ghostty-atlas", "Ghostty font atlas textures (three copies per surface holding a swap chain)", () => Ghostty(gpu => gpu.Atlas, null)),
+            Counter("ghostty-buffers", "Ghostty cell and uniform buffers", () => Ghostty(gpu => gpu.Buffers, null)),
+            Count("ghostty-swap-chains", "Ghostty surfaces holding a swap chain (shown, or not yet released)", () => OperatingSystem.IsMacOS() && GhosttyMemory.Gpu() is { } gpu ? gpu.SwapChains : double.NaN),
+            Count("ghostty-views", "Ghostty texture views alive (shown or not)", () => OperatingSystem.IsMacOS() ? GhosttyMemory.Views().Live : double.NaN),
+            Count("ghostty-visible", "Ghostty texture views shown", () => OperatingSystem.IsMacOS() ? GhosttyMemory.Views().Shown : double.NaN),
             Counter("terminal-replay", "Terminal replay and resume buffers", () => TerminalReplayBytes is { } read ? Mega(read()) : double.NaN),
-            Counter("mask-layers", "Opacity mask layers shown, upper bound (Skia scratch textures)", () => Mega(Volatile.Read(ref maskBytes))),
-            new PollingCounter("masked-scroll-views", this, () => Volatile.Read(ref maskedViews)) { DisplayName = "Scroll views with a curtain mask shown" },
-            new PollingCounter("curtain-overlays", this, () => Volatile.Read(ref curtainOverlays)) { DisplayName = "Scroll views with curtain overlays shown" },
-            new PollingCounter("masked-icons", this, () => Volatile.Read(ref maskedIcons)) { DisplayName = "Masked icons shown" },
+            Counter("mask-layers", "Opacity mask layers shown, upper bound (Skia scratch textures)", () => Probed(ref treeProbes, Volatile.Read(ref maskBytes), true)),
+            Count("masked-scroll-views", "Scroll views with a curtain mask shown", () => Probed(ref treeProbes, Volatile.Read(ref maskedViews), false)),
+            Count("curtain-overlays", "Scroll views with curtain overlays shown", () => Probed(ref treeProbes, Volatile.Read(ref curtainOverlays), false)),
+            Count("masked-icons", "Masked icons shown", () => Probed(ref treeProbes, Volatile.Read(ref maskedIcons), false)),
             Counter("skia-gpu-purged", "Skia GPU memory the last idle purge freed", () => Mega(SkiaGpuPurge.LastPurgedBytes)),
-            new PollingCounter("skia-gpu-purges", this, () => SkiaGpuPurge.Count) { DisplayName = "Idle GPU purges since launch" },
+            Count("skia-gpu-purges", "Idle GPU purges since launch", () => SkiaGpuPurge.Count),
         ];
+        // Probe now, so the first poll after enabling already has numbers.
+        RequestProbe();
     }
 
-    // Called from the counters' timer thread: one probe at a time, all UI work posted.
+    // Ghostty's bytes in MB: the native swap-chain totals, plus a view-side share; NaN off macOS or with an older library.
+    private static double Ghostty(Func<(long Atlas, long Buffers, long Targets, int SwapChains), long> native, Func<(int Live, int Shown, long KeptFrameBytes), long>? views)
+    {
+        if (!OperatingSystem.IsMacOS() || GhosttyMemory.Gpu() is not { } gpu) return double.NaN;
+        return (native(gpu) + (views is null ? 0 : views(GhosttyMemory.Views()))) / Mb;
+    }
+
+    // Called from the counters' timer thread: one probe at a time, all UI work posted. Normal priority: a Background post can
+    // wait behind a busy dispatcher for longer than a poll interval.
     private static void RequestProbe()
     {
         if (Application.Current is null || Interlocked.Exchange(ref probing, 1) != 0) return;
         Dispatcher.UIThread.Post(() =>
         {
             Volatile.Write(ref probing, 0);
-            if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
-            long views = 0, visible = 0, targets = 0;
-            var masks = new MaskCount();
-            foreach (var window in desktop.Windows)
-            {
-                if (window.IsVisible) CountMasks(window, ref masks);
-                if (OverlayLayer.GetOverlayLayer(window) is { } overlay)
-                {
-                    if (overlay.Children.OfType<SkiaProbe>().FirstOrDefault() is not { } probe) overlay.Children.Add(probe = new SkiaProbe());
-                    probe.InvalidateVisual();
-                }
-                if (OperatingSystem.IsMacOS()) CountGhostty(window, ref views, ref visible, ref targets);
-            }
-            Volatile.Write(ref ghosttyViews, views);
-            Volatile.Write(ref ghosttyVisible, visible);
-            Volatile.Write(ref ghosttyTargets, targets);
-            Volatile.Write(ref maskedViews, masks.Views);
-            Volatile.Write(ref maskedIcons, masks.Icons);
-            Volatile.Write(ref maskBytes, masks.Bytes);
-            Volatile.Write(ref curtainOverlays, masks.Overlays);
-        }, DispatcherPriority.Background);
+            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) Probe(desktop.Windows);
+        }, DispatcherPriority.Normal);
     }
+
+    /// <summary>On the UI thread: counts the windows' opacity masks and asks each window to draw the Skia probe.</summary>
+    internal static void Probe(IEnumerable<Window> windows)
+    {
+        var masks = new MaskCount();
+        foreach (var window in windows)
+        {
+            if (window.IsVisible) CountMasks(window, ref masks);
+            if (OverlayLayer.GetOverlayLayer(window) is { } overlay)
+            {
+                if (overlay.Children.OfType<SkiaProbe>().FirstOrDefault() is not { } probe) overlay.Children.Add(probe = new SkiaProbe());
+                probe.InvalidateVisual();
+            }
+        }
+        Volatile.Write(ref maskedViews, masks.Views);
+        Volatile.Write(ref maskedIcons, masks.Icons);
+        Volatile.Write(ref maskBytes, masks.Bytes);
+        Volatile.Write(ref curtainOverlays, masks.Overlays);
+        Interlocked.Increment(ref treeProbes);
+    }
+
+    /// <summary>For checks: tree walks, probe draws, and probe draws that found a GPU context and read it.</summary>
+    internal static int TreeProbes => Volatile.Read(ref treeProbes);
+    internal static int ProbeDraws => Volatile.Read(ref probeDraws);
+    internal static int SkiaProbes => Volatile.Read(ref skiaProbes);
 
     internal struct MaskCount
     {
@@ -161,18 +191,6 @@ internal sealed class MemoryCounters : EventSource
         return value <= middle ? middle : ceiling;
     }
 
-    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    private static void CountGhostty(Window window, ref long views, ref long visible, ref long targets)
-    {
-        foreach (var view in window.GetVisualDescendants().OfType<GhosttyTextureView>())
-        {
-            var shown = view.IsEffectivelyVisible;
-            views++;
-            if (shown) visible++;
-            targets += (long)view.TextureSize.Width * view.TextureSize.Height * 4 * (shown ? 3 : 1);
-        }
-    }
-
     private sealed class SkiaProbe : Control
     {
         public SkiaProbe()
@@ -195,27 +213,69 @@ internal sealed class MemoryCounters : EventSource
 
         public void Render(ImmediateDrawingContext context)
         {
+            Interlocked.Increment(ref probeDraws);
             if (context.TryGetFeature<ISkiaSharpApiLeaseFeature>() is not { } feature) return;
             using var lease = feature.Lease();
+            // A probe without a GPU context (a software renderer) leaves the values unmeasured.
             if (lease.GrContext is not { } gpu) return;
             gpu.GetResourceCacheUsage(out _, out var budgeted);
             using var dump = new Dump();
             gpu.DumpMemoryStatistics(dump);
+            var totals = dump.Totals();
             Volatile.Write(ref skiaBudgeted, budgeted);
             Volatile.Write(ref skiaLimit, gpu.GetResourceCacheLimit());
-            Volatile.Write(ref skiaOwned, dump.Bytes);
+            Volatile.Write(ref skiaOwned, totals.Owned);
+            Volatile.Write(ref skiaTextures, totals.Textures);
+            Volatile.Write(ref skiaBuffers, totals.Buffers);
+            Volatile.Write(ref skiaPurgeable, totals.Purgeable);
+            Volatile.Write(ref skia4MbTextures, totals.Textures4Mb);
+            Volatile.Write(ref skia32KbBuffers, totals.Buffers32Kb);
+            Interlocked.Increment(ref skiaProbes);
         }
     }
 
-    // Sums the size of every GPU resource the context owns, budgeted or not; textures it only wraps (window drawables,
-    // Ghostty's IOSurfaces) are left out.
-    private sealed class Dump() : SKTraceMemoryDump(detailedDump: false, dumpWrappedObjects: false)
+    /// <summary>Sums Skia's dump of every GPU resource the context owns, budgeted or not; textures it only wraps (window
+    /// drawables, Ghostty's IOSurfaces) are left out. Each resource reports its size, type ("Buffer", "Texture",
+    /// "RenderTarget" and so on) and, when it could be freed at once, a purgeable size.</summary>
+    internal sealed class Dump() : SKTraceMemoryDump(detailedDump: false, dumpWrappedObjects: false)
     {
-        public long Bytes;
+        private readonly Dictionary<string, (long Size, long Purgeable, string? Type)> resources = new(StringComparer.Ordinal);
 
-        protected override void OnDumpNumericValue(string dumpName, string valueName, string units, ulong value)
+        protected override void OnDumpNumericValue(string dumpName, string valueName, string units, ulong value) => Numeric(dumpName, valueName, units, value);
+
+        protected override void OnDumpStringValue(string dumpName, string valueName, string value) => Text(dumpName, valueName, value);
+
+        internal void Numeric(string dumpName, string valueName, string units, ulong value)
         {
-            if (valueName == "size" && units == "bytes") Bytes += (long)value;
+            if (units != "bytes") return;
+            var entry = resources.GetValueOrDefault(dumpName);
+            if (valueName == "size") entry.Size += (long)value;
+            else if (valueName == "purgeable_size") entry.Purgeable += (long)value;
+            else return;
+            resources[dumpName] = entry;
+        }
+
+        internal void Text(string dumpName, string valueName, string value)
+        {
+            if (valueName != "type") return;
+            var entry = resources.GetValueOrDefault(dumpName);
+            entry.Type = value;
+            resources[dumpName] = entry;
+        }
+
+        internal (long Owned, long Textures, long Buffers, long Purgeable, long Textures4Mb, long Buffers32Kb) Totals()
+        {
+            long owned = 0, textures = 0, buffers = 0, purgeable = 0, textures4Mb = 0, buffers32Kb = 0;
+            foreach (var (size, free, type) in resources.Values)
+            {
+                owned += size;
+                purgeable += free;
+                // Entries without a type are caches, not GPU resources (the text blob cache).
+                if (type is null) continue;
+                if (type == "Buffer") { buffers += size; if (size == 32 << 10) buffers32Kb++; }
+                else { textures += size; if (size == 4 << 20) textures4Mb++; }
+            }
+            return (owned, textures, buffers, purgeable, textures4Mb, buffers32Kb);
         }
     }
 

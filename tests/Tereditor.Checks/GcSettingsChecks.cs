@@ -13,7 +13,9 @@ internal static class GcSettingsChecks
     [
         "footprint", "footprint-peak", "graphics", "gc-committed-peak", "skia-gpu-owned", "skia-gpu-budgeted", "skia-font-cache",
         "ghostty-targets", "ghostty-views", "terminal-replay", "mask-layers", "masked-scroll-views", "curtain-overlays", "masked-icons",
-        "skia-gpu-purged", "skia-gpu-purges", "gc-committed", "skia-cpu-limit"
+        "skia-gpu-purged", "skia-gpu-purges", "gc-committed", "skia-cpu-limit", "skia-gpu-textures", "skia-gpu-buffers",
+        "skia-gpu-purgeable", "skia-gpu-4mb-textures", "skia-gpu-32k-buffers", "skia-probes", "ghostty-atlas", "ghostty-buffers",
+        "ghostty-swap-chains", "ghostty-visible"
     ];
 
     internal static void Run(string root)
@@ -130,6 +132,12 @@ internal static class GcSettingsChecks
         foreach (var name in CounterNames)
             Require(listener.Values.ContainsKey(name), "The memory counters lack " + name + ".");
         Require(listener.Values["gc-committed-peak"] >= 123 && listener.Values["terminal-replay"] == 5, "The memory counters report wrong values.");
+        // Nothing has probed here (no app), so the probe-fed values are unmeasured, not 0; Ghostty reads NaN off macOS.
+        foreach (var name in new[] { "skia-gpu-owned", "skia-gpu-budgeted", "skia-gpu-textures", "skia-gpu-4mb-textures", "mask-layers", "masked-icons" })
+            Require(double.IsNaN(listener.Values[name]), name + " must read NaN before any probe, not " + listener.Values[name] + ".");
+        if (!OperatingSystem.IsMacOS())
+            foreach (var name in new[] { "ghostty-views", "ghostty-targets", "ghostty-atlas", "ghostty-swap-chains" })
+                Require(double.IsNaN(listener.Values[name]), name + " must read NaN off macOS, not " + listener.Values[name] + ".");
         Require(OperatingSystem.IsMacOS() ? listener.Values["footprint"] > 0 && listener.Values["footprint-peak"] >= listener.Values["footprint"] : double.IsNaN(listener.Values["footprint"]),
             "The footprint counter is wrong for this system.");
         MemoryCounters.TerminalReplayBytes = null;
