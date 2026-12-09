@@ -292,6 +292,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--changes` | Host-owned revert and undo: line arithmetic, then the same scenarios through the embedded and WebSocket RPC hosts; then the Changes panel and scope E2E cases (need `TEREDITOR_TEST_GIT_SOURCE`, else they say SKIP). |
 | `--changes-menu` | The Changes panel's message for a failed Git read (needs `TEREDITOR_TEST_GIT_SOURCE`). |
 | `--changes-revision-picker` | Clicking the commit hash on the Changes scope pill opens the revision picker, also while Git refreshes (needs `TEREDITOR_TEST_GIT_SOURCE`). |
+| `--changes-failed-action` | A Git action that fails while Git loads leaves the Changes panel usable, not stuck on Loading Git (needs `TEREDITOR_TEST_GIT_SOURCE`). |
 | `--branch-status` | The host's branch status and branch actions against local bare origins and a `gh` shim, the header's next-step rule, remote parity; no network. |
 | `--reconnect` | Named host failures and reconnects through the embedded and WebSocket RPC hosts; a remote window behind `CutProxy` re-reads what it needs when the connection returns. |
 | `--browser`, `--transport` | Browser transport (authentication, protobuf fragmentation, replay, error trailers, deadlines, state watch, host clipboard, duplex PTYs) and WebSocket RPC flow (multiplexing, chunking, slow consumers, cancellation, receive credit). |

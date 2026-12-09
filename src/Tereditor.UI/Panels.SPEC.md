@@ -411,11 +411,16 @@ scroll position and expansion. A loaded snapshot stays visible while its replace
   changes”, disabled, instead of opening an unexplained empty list. Each degrades on its own: a failed
   commit read says “Commits could not be loaded” when there are no earlier rows to keep, and a failed probe
   leaves the row as it was. The menu opens only once both answers are in
-  (`MenuFill`), so its native popup is measured with its final rows; the comparison-branch menu likewise
+  (`MenuFill`), so its native popup is measured with its final rows (the popup is never opened early; a slow
+  repo is answered by a busy pill instead: it dims with a wait cursor at once, and a second click while the read runs
+  keeps that read rather than restarting it); the comparison-branch menu likewise
   re-reads the branch catalog before it opens. Before the first read the rows say `Loading commits…`;
   a reopened menu shows the rows of its new read. A selected commit scope already read the catalog to
   validate its commit, so its rows are present without opening. Changing the comparison target or the
   workspace drops the rows.
+- `gitLoading` makes the panel ignore pointer input, so it must always end. A Git action cancels the running
+  refresh before it asks the host; if the action then fails or is superseded in the same workspace while the
+  panel still shows loading, the panel reads Git again, so a failed action never leaves it stuck on `Loading Git…`.
 - A selected commit that no longer exists (rebase, reset) resets the scope to All changes with a notice.
   Existence is checked through the host's single-commit lookup, independently of the comparison menu;
   a plugin's graph can select a commit on another branch or beyond that menu's 200 rows.

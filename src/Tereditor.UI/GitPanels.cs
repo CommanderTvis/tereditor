@@ -4,6 +4,7 @@ using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
@@ -179,7 +180,16 @@ public sealed partial class WorkbenchWindow
             var none = status.IsRepository && status.Changes.Count == 0;
             uncommitted.Header = none ? "No uncommitted changes" : "Uncommitted";
             uncommitted.IsEnabled = !none;
-        }, lifetime: lifetime.Token);
+        }, lifetime: lifetime.Token, busy: SetMenuBusy);
+    }
+
+    // The pill answers a click at once: it dims and shows a wait cursor while its menu reads, and the menu opens when that ends.
+    private static void SetMenuBusy(Control holder, bool busy)
+    {
+        holder.Opacity = busy ? 0.6 : 1;
+        holder.Cursor = busy ? new Cursor(StandardCursorType.Wait) : null;
+        AutomationProperties.SetHelpText(holder, busy ? "Loading…" : "");
+        holder.Classes.Set("busy", busy);
     }
 
     /// <summary>The comparison target picker of Changes and of the header's branch card: one selection, one handler.</summary>
@@ -464,22 +474,33 @@ public sealed partial class WorkbenchWindow
     /// Applies a Git action in the workspace it was prepared for and refreshes the panels; false when it failed (already
     /// reported) or that workspace is no longer the one shown.
     /// </summary>
+    /// <summary>For checks: marks Git as loading, as a mount does, so a Git action can be tried against that state.</summary>
+    internal void BeginGitLoadingForCheck() { gitLoading = true; gitError = null; RefreshGitPanels(); }
+
+    /// <summary>For checks: whether the Git load is still shown as running.</summary>
+    internal bool GitLoadingForCheck => gitLoading;
+
+    /// <summary>For checks: applies a Git action to the shown workspace.</summary>
+    internal Task<bool> GitActionForCheckAsync(GitAction action) => GitActionAsync(Target(), action);
+
     private async Task<bool> GitActionAsync(ActionTarget at, GitAction action, string? failure = null)
     {
         // A menu opened in a workspace that was removed since acts nowhere: its session names a folder that is gone.
         if (at.Removed.IsCancellationRequested) return false;
-        if (at.Workspace == workspaceRoot) gitRefresh?.Cancel();
+        var request = projectRequest;
+        var sameWorkspace = at.Workspace == workspaceRoot;
+        if (sameWorkspace) gitRefresh?.Cancel();
+        var settled = false;
         try
         {
-            var request = projectRequest;
             var snapshot = await at.Host.ApplyGitActionAsync(action, lifetime.Token);
             if (request != projectRequest || at.Workspace != workspaceRoot) return false;
             gitRefresh?.Cancel();
             ClearError();
-            if (changeScope == "Staged" || selectedCommit is not null || comparison.Length > 0) await RefreshGitAsync(request);
+            if (changeScope == "Staged" || selectedCommit is not null || comparison.Length > 0) { settled = true; await RefreshGitAsync(request); }
             else
             {
-                git = snapshot; gitLoading = false; gitError = null;
+                git = snapshot; gitLoading = false; gitError = null; settled = true;
                 RefreshGitPanels();
             }
             return true;
@@ -488,6 +509,13 @@ public sealed partial class WorkbenchWindow
         {
             if (failure is null) Report(error); else ReportDialogFailure(failure, error);
             return false;
+        }
+        finally
+        {
+            // The action cancelled a refresh that was loading; if it failed or left early, nothing else clears the loading
+            // state, and the panel stays unclickable. Read again so it ends.
+            if (!settled && sameWorkspace && gitLoading && request == projectRequest && at.Workspace == workspaceRoot && WorkspaceMounted && !lifetime.IsCancellationRequested)
+                _ = RefreshGitAsync(request);
         }
     }
 

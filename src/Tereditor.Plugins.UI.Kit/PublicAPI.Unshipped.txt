@@ -621,7 +621,7 @@ Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.LineOffset(int line, bool reve
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.SourceAt(double offset) -> (int Line, double Fraction)?
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.ScrollToLine(int line) -> bool
 Tereditor.Plugins.UI.Kit.MenuFill
-static Tereditor.Plugins.UI.Kit.MenuFill.FillBeforeOpening<T>(Avalonia.Controls.ContextMenu! menu, Avalonia.Controls.Control! owner, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! gather, System.Action<T>! apply, System.Action<System.Exception!>? failed = null, System.Threading.CancellationToken lifetime = default(System.Threading.CancellationToken)) -> void
+static Tereditor.Plugins.UI.Kit.MenuFill.FillBeforeOpening<T>(Avalonia.Controls.ContextMenu! menu, Avalonia.Controls.Control! owner, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! gather, System.Action<T>! apply, System.Action<System.Exception!>? failed = null, System.Threading.CancellationToken lifetime = default(System.Threading.CancellationToken), System.Action<Avalonia.Controls.Control!, bool>? busy = null) -> void
 static Tereditor.Plugins.UI.Kit.MenuFill.Open(Avalonia.Controls.ContextMenu! menu, Avalonia.Controls.Control! target) -> void
 Tereditor.Plugins.UI.Kit.Visualization.ComparisonOptionView.Svg.get -> string?
 Tereditor.Plugins.UI.Kit.Visualization.ComparisonOptionView.Svg.init -> void

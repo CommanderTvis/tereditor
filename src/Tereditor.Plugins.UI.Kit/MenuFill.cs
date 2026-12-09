@@ -30,19 +30,23 @@ public static class MenuFill
     /// raises no <see cref="ContextMenu.Opening"/>.
     /// </summary>
     public static void FillBeforeOpening<T>(ContextMenu menu, Control owner, Func<CancellationToken, Task<T>> gather, Action<T> apply,
-        Action<Exception>? failed = null, CancellationToken lifetime = default)
+        Action<Exception>? failed = null, CancellationToken lifetime = default, Action<Control, bool>? busy = null)
     {
         var generation = 0;
+        var loading = false;
         var ready = false;
         CancellationTokenSource? pending = null;
 #pragma warning disable TDT001 // A menu opening fills it; nothing awaits it, so a failure reaches the UI error guard.
         async void Request(Control? target)
 #pragma warning restore TDT001
         {
+            // A click while the read runs keeps that read: cancelling it would restart a slow read on every click.
+            if (loading && pending is { IsCancellationRequested: false }) return;
             var current = ++generation;
             pending?.Cancel(); pending?.Dispose();
             var load = pending = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
             var holder = target ?? (Holders.TryGetValue(menu, out var held) ? held : owner);
+            loading = true; busy?.Invoke(holder, true);
             bool Current() => current == generation && !load.IsCancellationRequested && TopLevel.GetTopLevel(holder) is not null && holder.IsEffectivelyVisible;
             try
             {
@@ -55,6 +59,10 @@ public static class MenuFill
             {
                 if (!Current()) return;
                 failed?.Invoke(error);
+            }
+            finally
+            {
+                if (current == generation) { loading = false; busy?.Invoke(holder, false); }
             }
             // A rebuilt view handed the holder a fresh filled menu while this one filled: the request opens that one instead.
             if (holder.ContextMenu is { } replacement && !ReferenceEquals(replacement, menu) && Requests.TryGetValue(replacement, out var forward) &&

@@ -23,6 +23,7 @@ internal static class ChangesScopeE2E
         MergeBase(root, source);
         CommitPill(root, source);
         RevisionPicker(root, source);
+        FailedActionWhileLoading(root, source);
         PerWorkspaceMenu(root, source);
         RetargetOpenTabs(root, source);
         RewrittenCommit(root, source);
@@ -184,6 +185,7 @@ internal static class ChangesScopeE2E
             app.Click(hash);
             Until(() => app.Find<Button>("ChangesScope").ContextMenu!.IsOpen);
             Until(() => HasMenuItem(app, "ChangesScope", item => CommitItem("e2e scope commit")(item) && item.IsChecked));
+            Require(app.Find<Button>("ChangesScope").Opacity == 1 && !app.Find<Button>("ChangesScope").Classes.Contains("busy"), "The pill's busy state must end once its menu opens.");
             CloseMenu(app.Find<Button>("ChangesScope"));
         }
         // A refresh that rebuilds the toolbar's menu while the click's read is still running must not eat the click.
@@ -198,6 +200,26 @@ internal static class ChangesScopeE2E
             CloseMenu(app.Find<Button>("ChangesScope"));
         }
         Console.WriteLine("PASS Clicking the commit hash in Changes opens the revision picker with the commit marked");
+    }
+
+    /// <summary>Regression: a Git action that cancels a loading refresh and then fails must not leave the panel stuck loading and unclickable.</summary>
+    internal static void FailedActionWhileLoading(string root, string source)
+    {
+        var (app, worktree) = Open(root, "changes-failed-action", source);
+        using var _ = app;
+        SeedCommitAndDirtyEdit(worktree);
+        ShowChanges(app);
+        UntilRows(app, "README.md", "committed.txt");
+        app.Window.BeginGitLoadingForCheck();
+        Require(app.Window.GitLoadingForCheck, "The check must start in the loading state.");
+        var action = app.Window.GitActionForCheckAsync(new("delete-branch", "", "no-such-branch-e2e"));
+        Until(() => action.IsCompleted);
+        Require(!action.GetAwaiter().GetResult(), "Deleting a missing branch must fail.");
+        Until(() => !app.Window.GitLoadingForCheck);
+        Require(app.Find<Button>("ChangesScope").IsEffectivelyVisible && app.Window.GetLogicalDescendants().OfType<Control>().All(c => c.Name != "ChangesLoading"),
+            "A failed action must not leave the Changes panel on Loading Git.");
+        UntilRows(app, "README.md", "committed.txt");
+        Console.WriteLine("PASS A failed Git action while Git loads never leaves the Changes panel stuck loading");
     }
 
     private static void PerWorkspaceMenu(string root, string source)

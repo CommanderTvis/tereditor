@@ -85,7 +85,8 @@ A native popup keeps the size it measured when it opened, so items added or chan
 A context menu whose items need off-UI-thread work registers through `MenuFill.FillBeforeOpening`: an open
 request (a context request, or `MenuFill.Open` from code, since `ContextMenu.Open` raises no `Opening`) keeps
 the menu closed, gathers on the thread pool, applies the result on the UI thread and then opens the menu once
-on the control that asked. A newer request, a canceled lifetime or a holder that left the visual tree drops
+on the control that asked. A request made while a read is running is ignored, so the running read is never restarted;
+the optional `busy` callback is told when a read starts and ends so the holder can show it (the Changes pill dims). A canceled lifetime or a holder that left the visual tree drops
 the result, and a menu with no items stays closed. The editor menu, the Changes scope and comparison-branch
 menus and the Projects workspace menu (its Open in editors) use it; Ghostty's terminal menu, which cannot depend
 on this kit, follows the same rule itself. Checks record each menu's items when it opens and require them unchanged
