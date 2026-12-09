@@ -4,7 +4,7 @@ type: module-design
 status: active
 title: Forge — one pane for every repo hosting service, and how to add one
 parent: group-plugins-source-control
-references: [module-plugin-api, submodule-host-plugins, submodule-ui-plugins, module-plugin-github]
+references: [module-plugin-api, submodule-host-plugins, submodule-ui-plugins, module-plugin-github, module-plugin-gitea]
 tags: [plugins, git, ui]
 ---
 
@@ -13,7 +13,8 @@ tags: [plugins, git, ui]
 The Forge pane shows what a project's forge holds: issues, change requests (pull requests, merge requests), CI runs and their
 logs, and anything else the forge offers. It works like the Agent pane: the workbench owns the pane, a shared library owns the
 screens, and each forge is a plugin that registers into them. Nothing shared names a forge. GitHub
-([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)) is the first forge; it joins only through the points below.
+([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)) is the first forge and [Gitea and Forgejo](../Tereditor.Plugins.Gitea/SPEC.md) the second; both join only
+through the points below.
 
 ## Parts
 
@@ -134,5 +135,5 @@ shows its issues, merge requests, pipelines, a pipeline page with its log, its o
 word a person can read or hear is scanned for GitHub's words; undeclared capabilities leave no button; links on other hosts stay
 plain; the screens call only the shared methods; the workbench pane offers several remotes, keeps a choice, says when none serves
 and drops a late answer; no file of the shared projects names GitHub, Gitea or Forgejo or runs gh or tea. It saves PNGs of the pane beside an issue list and a
-runs list for GitHub and Tanuki (`forge-pane/*.png`). GitHub's own checks (`--github-browser`, `--github`) run against the shared
-screens.
+runs list for GitHub and Tanuki (`forge-pane/*.png`). GitHub's own checks (`--github-browser`, `--github`) and Gitea's (`--gitea`) run
+against the shared screens.

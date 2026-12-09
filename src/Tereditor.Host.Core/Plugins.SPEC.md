@@ -494,8 +494,8 @@ is per plugin, as for any dependency.
 ## Repo hosting providers (H24, W28)
 
 Git stays in the host; what a forge adds on top of a remote is contributed by plugins. A provider registers with
-`RepoHost(id, provider)` (H24), and `GitHub` ([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)) is the first; GitLab,
-Gitea or anything else is another plugin, with no host change.
+`RepoHost(id, provider)` (H24), and `GitHub` ([GitHub](../Tereditor.Plugins.GitHub/SPEC.md)) is the first and `gitea`
+([Gitea and Forgejo](../Tereditor.Plugins.Gitea/SPEC.md)) the second; GitLab or anything else is another plugin, with no host change.
 
 - Routing. For a workspace the host reads `origin`'s URL (git, never the string's shape for remote-ness) and asks the
   active providers `Recognizes(url)` in plugin id order; the first yes owns the branch. None means a plain remote:

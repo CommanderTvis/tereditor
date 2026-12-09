@@ -55,6 +55,7 @@
           "Tereditor.Plugins.EnvPython.Host": "[1.0.0, )",
           "Tereditor.Plugins.Epub.Host": "[1.0.0, )",
           "Tereditor.Plugins.GitHub.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Gitea.Host": "[1.0.0, )",
           "Tereditor.Plugins.Isolation": "[1.0.0, )",
           "Tereditor.Plugins.Lsp.CSharp": "[1.0.0, )",
           "Tereditor.Plugins.Lsp.Clangd": "[1.0.0, )",
@@ -379,6 +380,21 @@
         "dependencies": {
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
           "Tereditor.Plugins.Forge": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.gitea": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )",
+          "Tereditor.Plugins.Forge": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.gitea.host": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Forge.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Gitea": "[1.0.0, )"
         }
       },
       "tereditor.plugins.github": {

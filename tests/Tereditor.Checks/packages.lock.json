@@ -359,6 +359,7 @@
           "Tereditor.Plugins.EnvPython.Host": "[1.0.0, )",
           "Tereditor.Plugins.Epub.Host": "[1.0.0, )",
           "Tereditor.Plugins.GitHub.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Gitea.Host": "[1.0.0, )",
           "Tereditor.Plugins.Isolation": "[1.0.0, )",
           "Tereditor.Plugins.Lsp.CSharp": "[1.0.0, )",
           "Tereditor.Plugins.Lsp.Clangd": "[1.0.0, )",
@@ -873,6 +874,31 @@
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
         }
       },
+      "tereditor.plugins.gitea": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api": "[1.0.0, )",
+          "Tereditor.Plugins.Forge": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.gitea.host": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Forge.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Gitea": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.gitea.ui": {
+        "type": "Project",
+        "dependencies": {
+          "Avalonia": "[12.2.1, )",
+          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Forge.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Gitea": "[1.0.0, )",
+          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
+        }
+      },
       "tereditor.plugins.github": {
         "type": "Project",
         "dependencies": {
@@ -1324,6 +1350,7 @@
           "Tereditor.Plugins.Env.UI": "[1.0.0, )",
           "Tereditor.Plugins.Epub.UI": "[1.0.0, )",
           "Tereditor.Plugins.GitHub.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Gitea.UI": "[1.0.0, )",
           "Tereditor.Plugins.Omp.UI": "[1.0.0, )",
           "Tereditor.Plugins.OpenAi.UI": "[1.0.0, )",
           "Tereditor.Plugins.Pi.UI": "[1.0.0, )",

@@ -25,6 +25,8 @@ using Tereditor.Plugins.Env;
 using Tereditor.Plugins.Env.UI;
 using Tereditor.Plugins.Epub;
 using Tereditor.Plugins.Epub.UI;
+using Tereditor.Plugins.Gitea;
+using Tereditor.Plugins.Gitea.UI;
 using Tereditor.Plugins.GitHub;
 using Tereditor.Plugins.GitHub.UI;
 using Tereditor.Plugins.Omp;
@@ -80,6 +82,7 @@ public static class BuiltinPlugins
         (TailscaleContract.Manifest, () => new TailscaleUI()),
         (EpubContract.Manifest, () => new EpubUI()),
         (GitHubContract.Manifest, () => new GitHubUI()),
+        (GiteaContract.Manifest, () => new GiteaUI()),
         (EnvContract.Manifest, () => new EnvUI())
     ];
 
@@ -93,6 +96,6 @@ public static class BuiltinPlugins
         SpecDialectContract.Contract, BlueprintContract.Contract, ClaudeCodeContract.Contract, DiscordContract.Contract, BranchGraphContract.Contract, ReviewContract.Contract,
         ProcessesContract.Contract, RuntimesContract.Contract, VisualizeContract.Contract, A2uiContract.Contract, CodexContract.Contract, OmpContract.Contract, PiContract.Contract, AcpContract.Contract,
         ProvidersContract.Contract, OpenAiManifest.Contract, BedrockManifest.Contract, VertexManifest.Contract, AirGatewayContract.Contract, AirContextContract.Contract, TailscaleContract.Contract, EpubContract.Contract,
-        GitHubContract.Contract, EnvContract.Contract, CodeIntelligenceContract.Contract
+        GitHubContract.Contract, GiteaContract.Contract, EnvContract.Contract, CodeIntelligenceContract.Contract
     ];
 }

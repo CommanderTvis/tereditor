@@ -12,6 +12,7 @@
     <ProjectReference Include="../Tereditor.Plugins.CodeIntelligence/Host/Tereditor.Plugins.CodeIntelligence.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Env/Host/Tereditor.Plugins.Env.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.GitHub/Host/Tereditor.Plugins.GitHub.Host.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Gitea/Host/Tereditor.Plugins.Gitea.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.EnvDirenv/Host/Tereditor.Plugins.EnvDirenv.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.EnvPython/Host/Tereditor.Plugins.EnvPython.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.EnvJvm/Host/Tereditor.Plugins.EnvJvm.Host.csproj" />

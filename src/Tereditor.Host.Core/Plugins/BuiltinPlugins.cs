@@ -38,6 +38,8 @@ using Tereditor.Plugins.EnvPython;
 using Tereditor.Plugins.EnvPython.Host;
 using Tereditor.Plugins.Epub;
 using Tereditor.Plugins.Epub.Host;
+using Tereditor.Plugins.Gitea;
+using Tereditor.Plugins.Gitea.Host;
 using Tereditor.Plugins.GitHub;
 using Tereditor.Plugins.GitHub.Host;
 using Tereditor.Plugins.Lsp.Clangd;
@@ -167,6 +169,7 @@ public static class BuiltinPlugins
         (TailscaleContract.Manifest, new TailscaleHost(tailscale)),
         (EpubContract.Manifest, new EpubHost()),
         (GitHubContract.Manifest, new GitHubHost()),
+        (GiteaContract.Manifest, new GiteaHost()),
         (EnvContract.Manifest, new EnvHost()),
         (EnvMiseContract.Manifest, new EnvMiseHost()),
         (EnvDirenvContract.Manifest, new EnvDirenvHost()),

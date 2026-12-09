@@ -40,6 +40,9 @@
     <Project Path="src/Tereditor.Plugins.GitHub/Contract/Tereditor.Plugins.GitHub.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/Host/Tereditor.Plugins.GitHub.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.GitHub/UI/Tereditor.Plugins.GitHub.UI.csproj" />
+    <Project Path="src/Tereditor.Plugins.Gitea/Contract/Tereditor.Plugins.Gitea.csproj" />
+    <Project Path="src/Tereditor.Plugins.Gitea/Host/Tereditor.Plugins.Gitea.Host.csproj" />
+    <Project Path="src/Tereditor.Plugins.Gitea/UI/Tereditor.Plugins.Gitea.UI.csproj" />
     <Project Path="src/Tereditor.Plugins.EnvDirenv/Contract/Tereditor.Plugins.EnvDirenv.csproj" />
     <Project Path="src/Tereditor.Plugins.EnvDirenv/Host/Tereditor.Plugins.EnvDirenv.Host.csproj" />
     <Project Path="src/Tereditor.Plugins.EnvPython/Contract/Tereditor.Plugins.EnvPython.csproj" />

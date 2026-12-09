@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault><AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Contract/Tereditor.Plugins.Gitea.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.Forge.UI/Tereditor.Plugins.Forge.UI.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.Api.UI/Tereditor.Plugins.Api.UI.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
+    <PackageReference Include="Avalonia" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+    <Using Include="Tereditor.Plugins.Forge" />
+    <Using Include="Tereditor.Plugins.Forge.UI" />
+  </ItemGroup>
+</Project>

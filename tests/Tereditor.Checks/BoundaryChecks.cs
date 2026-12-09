@@ -107,7 +107,7 @@ internal static class BoundaryChecks
         var projects = new[] { "src", "tests" }.Select(area => Path.Combine(root, area)).Where(Directory.Exists)
             .SelectMany(Directory.EnumerateDirectories).SelectMany(directory => Directory.EnumerateFiles(directory, "*.csproj", SearchOption.AllDirectories).Where(project => !Path.GetRelativePath(directory, project).Split(Path.DirectorySeparatorChar).Any(part => Generated.Contains(part) || part.StartsWith('.')))).Order(StringComparer.Ordinal).ToArray();
         var rules = Allowed.ToDictionary();
-        foreach (var plugin in new[] { "Acp", "SpecDialect", "Blueprint", "ClaudeCode", "Discord", "BranchGraph", "Review", "Processes", "Runtimes", "Visualize", "A2ui", "Codex", "Omp", "Pi", "Providers", "OpenAi", "Bedrock", "Vertex", "AirGateway", "AirContext", "Tailscale", "Epub", "CodeIntelligence", "EnvMise", "EnvDirenv", "EnvPython", "EnvJavaScript", "EnvJvm", "Env", "GitHub" })
+        foreach (var plugin in new[] { "Acp", "SpecDialect", "Blueprint", "ClaudeCode", "Discord", "BranchGraph", "Review", "Processes", "Runtimes", "Visualize", "A2ui", "Codex", "Omp", "Pi", "Providers", "OpenAi", "Bedrock", "Vertex", "AirGateway", "AirContext", "Tailscale", "Epub", "CodeIntelligence", "EnvMise", "EnvDirenv", "EnvPython", "EnvJavaScript", "EnvJvm", "Env", "GitHub", "Gitea" })
         {
             var contract = "Tereditor.Plugins." + plugin;
             rules[contract] = [Api];
@@ -146,9 +146,12 @@ internal static class BoundaryChecks
         rules[ForgeHost] = [Api, ApiHost, Forge];
         rules[ForgeUi] = [Api, ApiUi, Kit, Scintilla, Forge];
         rules["Tereditor.ForgeFixture.UI"] = [Api, ApiUi, Kit, Scintilla, Forge, ForgeUi];
-        rules["Tereditor.Plugins.GitHub"] = [.. rules["Tereditor.Plugins.GitHub"], Forge];
-        rules["Tereditor.Plugins.GitHub.Host"] = [.. rules["Tereditor.Plugins.GitHub.Host"], Forge, ForgeHost];
-        rules["Tereditor.Plugins.GitHub.UI"] = [.. rules["Tereditor.Plugins.GitHub.UI"], Forge, ForgeUi];
+        foreach (var forge in new[] { "Tereditor.Plugins.GitHub", "Tereditor.Plugins.Gitea" })
+        {
+            rules[forge] = [.. rules[forge], Forge];
+            rules[forge + ".Host"] = [.. rules[forge + ".Host"], Forge, ForgeHost];
+            rules[forge + ".UI"] = [.. rules[forge + ".UI"], Forge, ForgeUi];
+        }
         rules[Core] = [.. rules[Core], Forge, ForgeHost];
         foreach (var client in new[] { UI, Android, Browser }) rules[client] = [.. rules[client], Forge, ForgeUi];
         rules[Checks] = [.. rules[Checks], Forge, ForgeHost, ForgeUi, "Tereditor.ForgeFixture.UI"];

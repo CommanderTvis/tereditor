@@ -810,6 +810,14 @@ internal static class Program
             ForgeChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--gitea"]))
+        {
+            // Off the UI thread: no dispatcher is pumped while this waits.
+            Task.Run(GiteaChecks.RunHost).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            GiteaChecks.RunUi();
+            return;
+        }
         if (args.SequenceEqual(["--github-browser"]))
         {
             GitHubBrowserChecks.Run().GetAwaiter().GetResult();
@@ -2119,6 +2127,7 @@ internal static class Program
         Gate.Case("documents", () => ResourceChecks.RunDocuments(root));
         Gate.Case("claude-code-launcher", () => ClaudeCodeChecks.Launcher(root));
         Gate.Case("forge", () => ForgeChecks.Run(root));
+        Gate.Case("gitea", () => { RunPumped(GiteaChecks.RunHost); GiteaChecks.RunUi(); });
         Gate.Case("github-browser", () => { RunPumped(GitHubBrowserChecks.Run); GitHubBrowserChecks.RunUi(); GitHubActionsChecks.RunSweep(); GitHubBrowserChecks.RunTabIcon(root); GitHubBrowserChecks.RunTabMenu(root); });
         Gate.Case("workspace-switch", () => E2E.WorkspaceSwitchProfile.Run(Path.Combine(root, "upstream-e2e")));
         Gate.Case("agent-pane", () => AgentPaneChecks.Run(root));

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
+    <ProjectReference Include="../Contract/Tereditor.Plugins.Gitea.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.Forge.Host/Tereditor.Plugins.Forge.Host.csproj" />
+    <None Include="../assets/**" Link="plugins/gitea/assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="Tereditor.Checks" />
+    <Using Include="Tereditor.Plugins.Forge" />
+    <Using Include="Tereditor.Plugins.Forge.Host" />
+    <Using Include="Tereditor.Plugins.Api.Host" />
+  </ItemGroup>
+</Project>
