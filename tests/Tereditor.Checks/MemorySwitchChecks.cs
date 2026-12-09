@@ -44,23 +44,29 @@ internal static class MemorySwitchChecks
 
     private static void Parsing()
     {
-        Require(MemorySwitches.Read(_ => null) == MemorySwitches.None && MemorySwitches.None.Active().Count == 0 && MemorySwitches.None.SkiaGpuBytes is null,
-            "Unset memory switches must keep today's behavior.");
+        Require(MemorySwitches.Read(_ => null) == MemorySwitches.Default && MemorySwitches.Default.Active().Count == 0 && MemorySwitches.Default.SkiaGpuBytes is null
+            && MemorySwitches.Default is { GpuPurgeSeconds: MemorySwitches.DefaultPurgeSeconds, CurtainOverlays: false, SkiaCpuMegabytes: null },
+            "Unset memory switches must keep the defaults: the idle GPU purge on, the rest off.");
+        foreach (var off in new[] { "off", "0", " off " })
+        {
+            var read = MemorySwitches.Read(name => name == MemorySwitches.GpuPurgeVariable ? off : null);
+            Require(read.GpuPurgeSeconds is null && read.Active().SequenceEqual([MemorySwitches.GpuPurgeVariable + "=off"]), $"'{off}' must turn the idle GPU purge off: {read}.");
+        }
         var values = new Dictionary<string, string>
         {
             [MemorySwitches.SkiaGpuVariable] = "16",
             [MemorySwitches.SkiaCpuVariable] = " 8 ",
-            [MemorySwitches.GpuPurgeVariable] = "30",
+            [MemorySwitches.GpuPurgeVariable] = "60",
             [MemorySwitches.CurtainOverlaysVariable] = "1",
         };
         var on = MemorySwitches.Read(values.GetValueOrDefault);
-        Require(on == new MemorySwitches(16, 8, 30, true) && on.SkiaGpuBytes == 16L << 20 && on.Active().Count == 4, "The memory switches did not read their values: " + on);
+        Require(on == new MemorySwitches(16, 8, 60, true) && on.SkiaGpuBytes == 16L << 20 && on.Active().Count == 4, "The memory switches did not read their values: " + on);
         var small = MemorySwitches.Read(_ => "3");
         Require(small is { SkiaGpuMegabytes: null, SkiaCpuMegabytes: null, GpuPurgeSeconds: 3 }, "A cache budget under 4 MB must be ignored; 3 seconds is a valid purge age: " + small);
-        foreach (var bad in new[] { "", "abc", "0", "-5", "1e3", "16.5", "99999", "0x10" })
+        foreach (var bad in new[] { "", "abc", "-5", "1e3", "16.5", "99999", "0x10" })
         {
             var read = MemorySwitches.Read(_ => bad);
-            Require(read == MemorySwitches.None, $"The memory switch value '{bad}' must be ignored, not read as {read}.");
+            Require(read == MemorySwitches.Default, $"The memory switch value '{bad}' must be ignored, not read as {read}.");
         }
         Require(MemorySwitches.Variables.All(name => name.StartsWith("TEREDITOR_MEMORY_", StringComparison.Ordinal)), "Every memory switch is named TEREDITOR_MEMORY_*.");
     }

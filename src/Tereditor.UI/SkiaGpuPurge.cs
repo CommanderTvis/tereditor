@@ -12,7 +12,8 @@ using Avalonia.Threading;
 namespace Tereditor.UI;
 
 /// <summary>
-/// The memory switch <c>TEREDITOR_MEMORY_GPU_PURGE_SECONDS</c>: when the idle trim runs, Skia frees the GPU resources (scratch
+/// The idle GPU purge, on by default (memory switch <c>TEREDITOR_MEMORY_GPU_PURGE_SECONDS</c>, 30 s; <c>off</c> turns it off): when
+/// the idle trim runs, Skia frees the GPU resources (scratch
 /// layers, uploaded images, cached paths) that no frame used for that many seconds. Avalonia never purges Skia's cache, so
 /// textures of closed documents, hidden panes and old mask layers stay until the budget pushes them out. The purge runs on the
 /// render thread, where the context lives: the UI thread only redraws a 1x1 probe, whose draw does it.

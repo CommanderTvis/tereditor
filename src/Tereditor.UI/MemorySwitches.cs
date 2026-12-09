@@ -6,9 +6,10 @@ using SkiaSharp;
 namespace Tereditor.UI;
 
 /// <summary>
-/// Memory levers that are off by default, so one Mac run can measure each with <c>footprint</c> and the
+/// Memory levers read once at startup from environment variables, so one Mac run can measure each with <c>footprint</c> and the
 /// <c>Tereditor-Memory</c> counters without a rebuild (scripts/README.md, "Memory switches"; performance/memory-budget.md).
-/// Read once at startup from environment variables. An unset or invalid value keeps today's behavior.
+/// An unset or invalid value keeps the default: the idle GPU purge is on (<see cref="DefaultPurgeSeconds"/>; <c>off</c> or
+/// <c>0</c> turns it off), the others are off.
 /// </summary>
 internal sealed record MemorySwitches(int? SkiaGpuMegabytes, int? SkiaCpuMegabytes, int? GpuPurgeSeconds, bool CurtainOverlays)
 {
@@ -24,7 +25,10 @@ internal sealed record MemorySwitches(int? SkiaGpuMegabytes, int? SkiaCpuMegabyt
     private const int MinCacheMegabytes = 4, MaxCacheMegabytes = 1024;
     private const int MinPurgeSeconds = 1, MaxPurgeSeconds = 3600;
 
-    internal static MemorySwitches None { get; } = new(null, null, null, false);
+    /// <summary>The idle GPU purge's default age: it frees only what no frame used for this long, and only when the idle trim runs.</summary>
+    internal const int DefaultPurgeSeconds = 30;
+
+    internal static MemorySwitches Default { get; } = new(null, null, DefaultPurgeSeconds, false);
 
     /// <summary>The switches of this process, read on first use.</summary>
     internal static MemorySwitches Current { get; } = Read(Environment.GetEnvironmentVariable);
@@ -32,19 +36,19 @@ internal sealed record MemorySwitches(int? SkiaGpuMegabytes, int? SkiaCpuMegabyt
     internal static MemorySwitches Read(Func<string, string?> variable) => new(
         Number(variable(SkiaGpuVariable), MinCacheMegabytes, MaxCacheMegabytes),
         Number(variable(SkiaCpuVariable), MinCacheMegabytes, MaxCacheMegabytes),
-        Number(variable(GpuPurgeVariable), MinPurgeSeconds, MaxPurgeSeconds),
+        variable(GpuPurgeVariable)?.Trim() is "off" or "0" ? null : Number(variable(GpuPurgeVariable), MinPurgeSeconds, MaxPurgeSeconds) ?? DefaultPurgeSeconds,
         variable(CurtainOverlaysVariable)?.Trim() is "1" or "true" or "on");
 
     private static int? Number(string? text, int min, int max) =>
         int.TryParse(text?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var value) && value >= min && value <= max ? value : null;
 
-    /// <summary>The switches that are on, as <c>NAME=value</c>; empty when none is.</summary>
+    /// <summary>The switches that differ from the default, as <c>NAME=value</c>; empty when none does.</summary>
     internal IReadOnlyList<string> Active()
     {
         var on = new List<string>();
         if (SkiaGpuMegabytes is { } gpu) on.Add($"{SkiaGpuVariable}={gpu}");
         if (SkiaCpuMegabytes is { } cpu) on.Add($"{SkiaCpuVariable}={cpu}");
-        if (GpuPurgeSeconds is { } purge) on.Add($"{GpuPurgeVariable}={purge}");
+        if (GpuPurgeSeconds != DefaultPurgeSeconds) on.Add($"{GpuPurgeVariable}={(GpuPurgeSeconds is { } purge ? purge.ToString(CultureInfo.InvariantCulture) : "off")}");
         if (CurtainOverlays) on.Add($"{CurtainOverlaysVariable}=1");
         return on;
     }
