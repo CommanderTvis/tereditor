@@ -74,11 +74,20 @@ subfolders). `.aiexclude` and `.antigravityignore` are protected like the five f
 
 ## Account (`AntigravityAccount`)
 
-Below ACP's sign-in list: `<home>/antigravity-acp/acp_token.json` (Google login) and `acp_business_token.json` (Gemini Enterprise) by
-existence only, the path as text, never opened, read or exposed to the editor; and `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
-`GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` as set or not set. These are the profile's credential variables: ACP sends the child only
-the names of those set and not empty (the entry's own value first, then the host's), never a value. Nothing is marked as tried first: the
-agent picks the method. The plan name is slice 1's.
+Below ACP's sign-in list. Each login is found by a file, by existence and modification time only: never opened, read or exposed to the
+editor. A found login reads "Signed in" with the date it last changed; none found reads "Not signed in".
+
+- Google login: `<home>/antigravity-cli/antigravity-oauth-token` (seen on a Mac after a real sign-in: mode 600, rewritten at sign-in; the ACP
+  folder held no `acp_token.json`), or `<home>/antigravity-acp/acp_token.json` (where the ACP server's code says it keeps it).
+- Gemini Enterprise login: `<home>/antigravity-acp/acp_business_token.json`, from the ACP server's code only. No real Enterprise sign-in was
+  seen, so this location is not confirmed and the row says so.
+- API key and Agent Platform: no file. `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` show as set or
+  not set. These are the profile's credential variables: ACP sends the child only the names of those set and not empty (the entry's own
+  value first, then the host's), never a value. Antigravity's docs say the CLI does not store the API key.
+
+Antigravity's docs say the CLI keeps a login in the system keychain; a login kept only there is not seen (the keychain is never queried).
+Nothing is marked as tried first: the agent picks the method. The plan name is slice 1's. The sign-in buttons and list lines use the method
+names the agent gives ("Log in with Google"), with no words added.
 
 ## Gaps against the Claude Code plugin
 
@@ -103,6 +112,6 @@ offer and its creation, a refused path, a child that never answers, and the head
 link and by the variable), servers by program or bare address with names only, a `serverUrl`-only entry, a command that is not a string, the plugin mark, a sentinel in
 every argument, value, header and address part that reaches no answer, and the headless tab's sections and shared rows. Settings: missing
 files, the values with comments and trailing commas, no values from an Hjson-only file, the trust verdict, `.aiexclude`, a protected
-`.aiexclude` write, and the headless tab's rows. Account: a login file with a sentinel token shows as saved and never opens, `GEMINI_HOME`
+`.aiexclude` write, and the headless tab's rows. Account: a login file with a sentinel token shows as signed in with its change time and never opens (the CLI token in the real layout and the older ACP file), no file shows not signed in, `GEMINI_HOME`
 moves it, a key in the entry's environment shows as set with its value nowhere, the host's environment is empty in the fixture, and the
 headless tab draws no link for a login file.

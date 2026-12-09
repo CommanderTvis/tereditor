@@ -1,19 +1,30 @@
+using System.Globalization;
+
 using Tereditor.Plugins.Acp;
 
 namespace Tereditor.Plugins.Antigravity.Host;
 
 /// <summary>
-/// The Account tab's sign-in sources (<c>paths.py</c>, <c>server.py</c>): the two login files by existence only, never opened, read or listed for
-/// the editor, and the credential variables by whether they are set. The agent picks the method; nothing here says which one it tries first.
+/// The Account tab's sign-in sources: the files each login leaves behind, by existence and modification time only (never opened, read or
+/// listed for the editor), and the credential variables by whether they are set. The agent picks the method; nothing here says which one it tries first.
 /// </summary>
 internal static class AntigravityAccount
 {
+    /// <summary>
+    /// The files that mean "signed in with Google", relative to the home folder. The first is the one a real sign-in wrote (Antigravity CLI's token,
+    /// seen on a Mac after a successful login); the second is where the ACP server's own code says it keeps its login.
+    /// </summary>
+    internal static readonly string[] GoogleFiles = ["antigravity-cli/antigravity-oauth-token", "antigravity-acp/acp_token.json"];
+
+    /// <summary>Where the ACP server's code keeps the Gemini Enterprise login. No real sign-in with it has been seen, so this location is not confirmed.</summary>
+    internal static readonly string[] EnterpriseFiles = ["antigravity-acp/acp_business_token.json"];
+
     public static IReadOnlyList<AcpChildValue> Read(AntigravityPlace place, IReadOnlyList<string> set)
     {
         var values = new List<AcpChildValue>
         {
-            Login(place, "acp_token.json", "Google login"),
-            Login(place, "acp_business_token.json", "Gemini Enterprise login")
+            Login(place, GoogleFiles, "Google login", ""),
+            Login(place, EnterpriseFiles, "Gemini Enterprise login", "The location of this login is not confirmed. A login kept in the system keychain is not seen.")
         };
         foreach (var (name, what) in Variables)
             values.Add(new("account", name, set.Contains(name) ? "Set" : "Not set") { Note = what, Open = false });
@@ -29,10 +40,22 @@ internal static class AntigravityAccount
         ("GOOGLE_CLOUD_LOCATION", "The Agent Platform method uses it with the project.")
     ];
 
-    // Existence only: the file holds the login's tokens.
-    private static AcpChildValue Login(AntigravityPlace place, string name, string label)
+    // Existence and modification time only: the file holds the login's tokens.
+    private static AcpChildValue Login(AntigravityPlace place, string[] files, string label, string missingNote)
     {
-        var path = Path.Combine(place.AcpDirectory, name);
-        return new("account", label, File.Exists(path) ? "Saved" : "None") { Path = path, Open = false };
+        foreach (var file in files)
+        {
+            var path = Path.Combine(place.Home, file.Replace('/', Path.DirectorySeparatorChar));
+            var info = new FileInfo(path);
+            if (!info.Exists) continue;
+            return new("account", label, "Signed in")
+            {
+                Path = path,
+                Open = false,
+                Note = "Signed in on " + info.LastWriteTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) + "."
+            };
+        }
+        var shown = Path.Combine(place.Home, files[0].Replace('/', Path.DirectorySeparatorChar));
+        return new("account", label, "Not signed in") { Path = shown, Open = false, Note = missingNote };
     }
 }

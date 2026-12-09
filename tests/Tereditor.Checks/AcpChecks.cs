@@ -1311,7 +1311,7 @@ internal static class AcpChecks
         secrets.Add(Dump(info));
         Require(info.Lines[0] is { Kind: "stored", CheckedFirst: false } && info.Lines[0].Text == "A stored login, if you ran `copilot login`", "After the agent answered, the stored login shows as something that may be there, not as found.");
         Require(info.Lines.All(line => !line.CheckedFirst), "Nothing is marked when an earlier source may be the one in use.");
-        Require(info.Lines[^1] is { Kind: "agent" } last && last.Text == "A sign-in the agent will ask for: Log in with Copilot CLI (Copilot Login)", "The agent's own sign-in is listed with its terminal label.");
+        Require(info.Lines[^1] is { Kind: "agent" } last && last.Text == "The agent offers this sign-in: Log in with Copilot CLI (Copilot Login)", "The agent's own sign-in is listed with its terminal label.");
         Require(info.Methods.Single() is { Id: "copilot-login", Label: "Copilot Login", CommandLine: "/path/copilot login" } && info.Terminal is not null, "Copilot's method has no type but carries a terminal login; its command line is the exact one.");
         info = await new AcpSignIn(clean(logged), home).ResolveAsync(copilot, null, true, ct);
         Require(info.Lines[0].Kind == "stored", "A failed start also makes the stored login show.");
@@ -1367,7 +1367,7 @@ internal static class AcpChecks
         var terminalButton = notice.Requests.Select(request => AcpChatSignIn.Decode(request.Request)).Single(sign => sign?.Kind == AcpChatSignIn.TerminalKind)!;
         Require(notice.Requests.Any(request => request.Label == "Run in terminal") && terminalButton is { WorkspaceId: "ws", ChatId: "chat-auth", AgentId: "custom-typed" } && (windows || terminalButton.Value == expectedCommand) && notice.Text.Contains("Run in terminal opens a terminal tab with: ", StringComparison.Ordinal),
             "The failure card carries the exact terminal command as its button, and says it.");
-        Require(notice.Text.Contains("Signs in with:", StringComparison.Ordinal) && notice.Text.Contains("- A sign-in the agent will ask for: Sign in in a terminal", StringComparison.Ordinal) && notice.Text.Contains("- The agent says it uses: octocat", StringComparison.Ordinal) && notice.Text.Contains("- The agent says it uses: second-account", StringComparison.Ordinal) && notice.Text.Contains("- A sign-in the agent will ask for: Let the agent do it", StringComparison.Ordinal) && notice.Text.Contains("Why:", StringComparison.Ordinal), "The failure card lists where the sign-in comes from, with the agent's own methods and accounts.");
+        Require(notice.Text.Contains("Signs in with:", StringComparison.Ordinal) && notice.Text.Contains("- The agent offers this sign-in: Sign in in a terminal", StringComparison.Ordinal) && notice.Text.Contains("- The agent says it uses: octocat", StringComparison.Ordinal) && notice.Text.Contains("- The agent says it uses: second-account", StringComparison.Ordinal) && notice.Text.Contains("- The agent offers this sign-in: Let the agent do it", StringComparison.Ordinal) && notice.Text.Contains("Why:", StringComparison.Ordinal), "The failure card lists where the sign-in comes from, with the agent's own methods and accounts.");
         info = await detector.ResolveAsync(noticeEntry, seen, false, ct);
         Require(info.Methods.Count == 2 && info.Methods[1].CommandLine is null && info.Terminal!.Id == "term", "Only the terminal-type method has a command line.");
         secrets.Add(notice.Text + "\n" + terminalButton.Value + "\n" + string.Join('\n', captured));
@@ -1375,7 +1375,7 @@ internal static class AcpChecks
 
         // A sign-in the agent does itself gets its own button, on the card and in the settings; a terminal one does not (the protocol forbids sending it to authenticate).
         Require(info.Methods.Single(method => method.Id == "agent-login").Authenticate && !info.Methods.Single(method => method.Id == "term").Authenticate && info.Authenticable.Single().Id == "agent-login", "Only the agent-type method is offered as a Sign in button.");
-        Require(notice.Requests.Select(request => request.Label).SequenceEqual(["Sign in with Let the agent do it", "Run in terminal", "Try again"])
+        Require(notice.Requests.Select(request => request.Label).SequenceEqual(["Let the agent do it", "Run in terminal", "Try again"])
             && AcpChatSignIn.Decode(notice.Requests[0].Request) == new AcpChatSignIn(AcpChatSignIn.AuthenticateKind, "ws", "chat-auth", "custom-typed", "agent-login")
             && AcpChatSignIn.Decode(notice.Requests[2].Request) == new AcpChatSignIn(AcpChatSignIn.RetryKind, "ws", "chat-auth", "custom-typed", "")
             && notice.Text.Contains("Choose a sign-in below", StringComparison.Ordinal), "The failure card has a Sign in with button for the agent's own method (naming the chat and the method id), the terminal and Try again.");
@@ -1403,7 +1403,7 @@ internal static class AcpChecks
             got => junieSeen = got, () => new AcpSignIn(clean(null), home).ResolveAsync(junieEntry, junieSeen, false, ct));
         junieSession.Begin();
         await junieSession.StartAsync(null);
-        Require(Items(junieSession).OfType<ChatNoticeItem>().Single(item => item.Category == ChatNoticeKinds.Failure).Requests.Count(request => request.Label.StartsWith("Sign in with", StringComparison.Ordinal)) == 1 && junieSession.Header.Status == ChatStatus.Failed, "An agent that refuses with other words than -32000 still gets the sign-in buttons.");
+        Require(Items(junieSession).OfType<ChatNoticeItem>().Single(item => item.Category == ChatNoticeKinds.Failure).Requests.Count(request => request.Label.Length > 0 && request.Request.Contains("authenticate", StringComparison.Ordinal)) == 1 && junieSession.Header.Status == ChatStatus.Failed, "An agent that refuses with other words than -32000 still gets the sign-in buttons.");
 
         // An agent that does not advertise auth/status is never asked it.
         Require(!fake.Methods.Contains("auth/status"), "Copilot's initialize does not advertise auth/status, so it is not asked.");

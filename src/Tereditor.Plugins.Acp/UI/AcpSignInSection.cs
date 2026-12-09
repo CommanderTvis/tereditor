@@ -87,7 +87,7 @@ internal sealed class AcpSignInSection : StackPanel
         foreach (var method in info.Authenticable)
         {
             var id = method.Id;
-            var button = Ui.Button("Sign in with " + method.Name, () => _ = AuthenticateAsync(id));
+            var button = Ui.Button(method.Name, () => _ = AuthenticateAsync(id));
             button.Name = "AcpSignInAuthenticate_" + id;
             ToolTip.SetTip(button, method.Description is { Length: > 0 } description ? description : "Asks the agent to sign you in. It finishes in its own tool, for example your browser.");
             actions.Children.Add(button);

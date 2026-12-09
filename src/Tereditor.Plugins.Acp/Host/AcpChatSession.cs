@@ -442,7 +442,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         if (agentId is not null)
         {
             var own = found?.Authenticable.Select(method => (method.Id, method.Name)) ?? agent?.AuthMethods.Where(method => !method.Terminal).Select(method => (method.Id, method.Name)) ?? [];
-            foreach (var (id, name) in own) requests.Add(Request("Sign in with " + name, AcpChatSignIn.AuthenticateKind, id));
+            foreach (var (id, name) in own) requests.Add(Request(name, AcpChatSignIn.AuthenticateKind, id));
             if (terminal is not null) requests.Add(Request(terminal.Label is { Length: > 0 } label ? "Run in terminal: " + label : "Run in terminal", AcpChatSignIn.TerminalKind, terminal.CommandLine!));
             requests.Add(Request("Try again", AcpChatSignIn.RetryKind, ""));
         }

@@ -454,11 +454,25 @@ internal static class AcpChildrenChecks
         var relocated = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
         Require(relocated.Answer!.Files[0].Path == Path.Combine(moved, "GEMINI.md"), "GEMINI_HOME moves the global file: " + relocated.Answer.Files[0].Path);
         static string Account(AcpChildAnswer answer) => string.Join("; ", answer.Values.Where(value => value.Tab == "account").Select(value => value.Label + "=" + value.Value + (value.Open ? " (opens)" : "")));
-        Require(Account(info.Answer) == "Google login=Saved; Gemini Enterprise login=None; GEMINI_API_KEY=Not set; GOOGLE_API_KEY=Not set; GOOGLE_CLOUD_PROJECT=Not set; GOOGLE_CLOUD_LOCATION=Not set",
+        Require(Account(info.Answer) == "Google login=Signed in; Gemini Enterprise login=Not signed in; GEMINI_API_KEY=Not set; GOOGLE_API_KEY=Not set; GOOGLE_CLOUD_PROJECT=Not set; GOOGLE_CLOUD_LOCATION=Not set",
             "The Account tab: login files by existence, never opened, variables by name: " + Account(info.Answer));
-        Require(Account(relocated.Answer).StartsWith("Google login=None", StringComparison.Ordinal) && Account(relocated.Answer).Contains("GEMINI_API_KEY=Set", StringComparison.Ordinal),
+        Require(Account(relocated.Answer).StartsWith("Google login=Not signed in", StringComparison.Ordinal) && Account(relocated.Answer).Contains("GEMINI_API_KEY=Set", StringComparison.Ordinal),
             "GEMINI_HOME moves the login files, and a key in the agent's environment shows as set: " + Account(relocated.Answer));
         Require(!fixture.Log.Any(line => line.Contains("SENTINEL", StringComparison.Ordinal)) && !System.Text.Json.JsonSerializer.Serialize(relocated.Answer, AcpChildrenJson.Default.AcpChildAnswer).Contains("SENTINEL", StringComparison.Ordinal), "A key in the agent's environment reaches neither the answer nor the log.");
+
+        // The real layout after a sign-in on a Mac: the CLI's token file, and the ACP folder with no token in it.
+        Write(Path.Combine(moved, "antigravity-acp", "settings.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(moved, "antigravity-acp", "brain"));
+        Directory.CreateDirectory(Path.Combine(moved, "antigravity-acp", "conversations"));
+        var token = Path.Combine(moved, "antigravity-cli", "antigravity-oauth-token");
+        Write(token, "SENTINEL-KEY-41c2");
+        File.SetLastWriteTime(token, new DateTime(2026, 12, 9, 14, 3, 0));
+        var signedIn = await fixture.Call(AcpContract.Child, new AcpChildParams(fixture.Workspace, entry.Id));
+        var google = signedIn.Answer!.Values.Single(value => value.Label == "Google login");
+        var enterprise = signedIn.Answer.Values.Single(value => value.Label == "Gemini Enterprise login");
+        Require(google.Value == "Signed in" && google.Path == token && !google.Open && google.Note == "Signed in on 2026-12-09 14:03.", "The CLI's token file shows Google login as signed in with its change time: " + google.Value + " " + google.Note);
+        Require(enterprise.Value == "Not signed in" && enterprise.Path.EndsWith("acp_business_token.json", StringComparison.Ordinal), "No Enterprise file shows not signed in: " + enterprise.Value);
+        Require(!fixture.Runtime.AllowsExternalFile(fixture.Workspace, token) && !System.Text.Json.JsonSerializer.Serialize(signedIn.Answer, AcpChildrenJson.Default.AcpChildAnswer).Contains("SENTINEL", StringComparison.Ordinal), "The token file never opens in the editor and its content reaches no answer.");
 
         // A folder with no rules of its own is offered an AGENTS.md; creating it makes it, inside the folder only.
         var bare = Path.Combine(repo, "bare");
