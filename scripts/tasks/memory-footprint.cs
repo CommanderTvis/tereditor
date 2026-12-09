@@ -106,7 +106,7 @@ static int PrintTable(string records)
         ("Skia GPU resource cache in use", "Skia GPU cache in use (MB)"),
         ("Skia GPU resource cache limit", "Skia GPU cache limit (MB)"),
         ("Skia GPU textures and render targets", "Skia GPU textures (MB)"),
-        ("Skia GPU buffers", "Skia GPU buffers (MB)"),
+        ("Skia GPU buffers it owns", "Skia GPU buffers (MB)"),
         ("Skia GPU textures of exactly 4 MiB", "Skia 4 MiB textures"),
         ("Skia GPU buffers of exactly 32 KiB", "Skia 32 KiB buffers"),
         ("Skia probe draws", "Skia probe draws"),

@@ -23,10 +23,9 @@ from code. Nothing on the GPU side was measured after a change: a Linux session 
 ## Switchable levers toward 300 to 350 MB (2026-12-02)
 
 The user set the target at 300 to 350 MB settled, from about 540 to 590 MB after two idle minutes (610 to 650 MB in use).
-Two drawables and no window layer stay closed. Every GPU lever below is built behind an environment variable, off by
-default, so one Mac run can price each (`scripts/README.md`, "Memory switches"; `scripts/mise run memory-footprint`
-prints the table). Nothing changed by default: no GPU saving can be proven without a Mac, and the managed levers measured
-under the 10 MB bar.
+Two drawables and no window layer stay closed. Every GPU lever below is built behind an environment variable, so one Mac
+run can price each (`scripts/README.md`, "Memory switches"; `scripts/mise run memory-footprint` prints the table). All
+were off by default on 2026-12-02; since 2026-12-08 the idle GPU purge is on (see the 2026-12-08 section).
 
 | Lever | Switch | Evidence | Expected saving | Risk to watch |
 | --- | --- | --- | --- | --- |
@@ -175,10 +174,12 @@ Ghostty (`GHOSTTY_VIEW_COMMIT`) with this repo's patches applied:
 
 Two paths could still give a hidden surface GPU memory. Both are closed now (Terminal SPEC, texture views): the layer's
 display callback rebuilt a released swap chain on any bounds change whatever the visibility, and a view built for a tab
-never shown drew at its default 640x360 size. Each such surface could hold up to about 35 to 58 MB (three targets of
-11.3 MB at this window size plus three copies of both atlases, 24 MB at 2048 and 1024). Whether any did is unknown, so
-the expected saving is 0 MB in the measured state if the IOSurface reading is complete, and at most 164 MB if the 4 MB
-regions were such surfaces (estimated).
+never shown drew at its default 640x360 points. A display-callback rebuild draws one frame: one pane-sized target
+(11.3 MB at this window size) and one atlas pair (8 MB at 2048 grayscale and 1024 color), about 19 MB. A never-shown
+view draws at 1280x720 px: targets of 3.7 MB, up to about 11 MB, plus up to three atlas pairs (24 MB). Whether any
+surface was in either state is unknown; most likely none was in the measured state (the IOSurface reading shows no hidden
+targets), so the expected saving there is 0 MB, and at most the 164 MB of 4 MB regions if they were such surfaces
+(estimated).
 
 Who allocates the 32K regions is not answered by the code. Ghostty holds 12 buffers per surface with a swap chain (three
 frames of uniforms, cells, backgrounds and background image), so at most a few dozen, not 1530. Skia's vertex and index
@@ -200,7 +201,7 @@ workbench window (`--memory-switches`), but headless Skia has no GPU context.
 
 | Lever | State | Expected saving | Evidence |
 | --- | --- | --- | --- |
-| Hidden or never-shown terminals hold no swap chain | Built | 0 to 164 MB, about 35 to 58 MB per affected surface | Estimated from code; only a Mac run says whether any surface was affected. |
+| Hidden or never-shown terminals hold no swap chain | Built | Most likely 0 MB in the measured state; about 19 MB per display-callback rebuild, up to about 35 MB per never-shown view | Estimated from code; only a Mac run says whether any surface was affected. |
 | Idle GPU purge on by default (30 s) | Built, `off` turns it off | Up to the 28 MB Skia budget after an idle period, 0 while in use | Estimated. The purge runs only with the idle trim, on the render thread; risk is one slower frame on return. |
 | Resume ring grows with output | Built | Up to about 1 MB per open terminal that printed under 1 MB; 0 for agent terminals that stream more | Measured on Linux: the soak's open terminals stream, so replay stayed 2.3 MB and the heap moved about 1 MB (noise). |
 | `ConserveMemory` 5 to 7 | Not changed | None measured | Linux soak, 6 rounds each: committed after the round-6 phases averaged about 123 MB both ways. The soak forces full GCs, so it cannot show steady-state fragmentation; the Mac's 54 MB of free space between trims is the target only a Mac run can price. |

@@ -133,8 +133,13 @@ internal static class GcSettingsChecks
             Require(listener.Values.ContainsKey(name), "The memory counters lack " + name + ".");
         Require(listener.Values["gc-committed-peak"] >= 123 && listener.Values["terminal-replay"] == 5, "The memory counters report wrong values.");
         // Nothing has probed here (no app), so the probe-fed values are unmeasured, not 0; Ghostty reads NaN off macOS.
-        foreach (var name in new[] { "skia-gpu-owned", "skia-gpu-budgeted", "skia-gpu-textures", "skia-gpu-4mb-textures", "mask-layers", "masked-icons" })
-            Require(double.IsNaN(listener.Values[name]), name + " must read NaN before any probe, not " + listener.Values[name] + ".");
+        // Another case in the same process may already have probed a window, so each half is checked only while unprobed.
+        if (MemoryCounters.SkiaProbes == 0)
+            foreach (var name in new[] { "skia-gpu-owned", "skia-gpu-budgeted", "skia-gpu-textures", "skia-gpu-4mb-textures" })
+                Require(double.IsNaN(listener.Values[name]), name + " must read NaN before any probe, not " + listener.Values[name] + ".");
+        if (MemoryCounters.TreeProbes == 0)
+            foreach (var name in new[] { "mask-layers", "masked-icons" })
+                Require(double.IsNaN(listener.Values[name]), name + " must read NaN before any probe, not " + listener.Values[name] + ".");
         if (!OperatingSystem.IsMacOS())
             foreach (var name in new[] { "ghostty-views", "ghostty-targets", "ghostty-atlas", "ghostty-swap-chains" })
                 Require(double.IsNaN(listener.Values[name]), name + " must read NaN off macOS, not " + listener.Values[name] + ".");
