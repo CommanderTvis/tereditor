@@ -31,7 +31,7 @@ under the 10 MB bar.
 | Lever | Switch | Evidence | Expected saving | Risk to watch |
 | --- | --- | --- | --- | --- |
 | Smaller Skia GPU budget | `TEREDITOR_MEMORY_SKIA_GPU_MB` | Avalonia's Metal context takes `SkiaOptions.MaxGpuResourceSizeBytes` (read from the decompiled `SkiaMetalGpu`). | 28.1 to 16 MB: at most 12 MB; to 8 MB: at most 20 MB (estimated, only if the cache is full). | Re-uploads while scrolling. |
-| Idle GPU purge | `TEREDITOR_MEMORY_GPU_PURGE_SECONDS` | Avalonia.Skia never purges Skia's cache (no purge call in the assembly), so textures of closed or hidden content stay until the budget pushes them out. The purge runs with the idle trim, on the render thread. | Part of the budgeted cache when idle: up to the 28 MB pool, overlapping the budget lever (estimated). | One slower frame when coming back. |
+| Idle GPU purge (on by default at 30 s since 2026-12-08; `off` turns it off) | `TEREDITOR_MEMORY_GPU_PURGE_SECONDS` | Avalonia.Skia never purges Skia's cache (no purge call in the assembly), so textures of closed or hidden content stay until the budget pushes them out. The purge runs with the idle trim, on the render thread. | Part of the budgeted cache when idle: up to the 28 MB pool, overlapping the budget lever (estimated). | One slower frame when coming back. |
 | Overlay curtains | `TEREDITOR_MEMORY_CURTAIN_OVERLAYS` | An opacity mask is `SaveLayer(bounds)`: a scratch texture the size of the viewport. `--memory-switches` shows the overlay draws the mask's pixels over a solid background (largest channel difference 2 or less). | Budgeted, so inside the same 28 MB pool. A 700x900 pt chat list at 2x takes a 1536x2048 layer, 12 MB; two such views fill the pool. A session of terminals only has few or none: read `masked-scroll-views` first. | A wrong-colored band where a background was not found. |
 | Smaller Skia CPU cache | `TEREDITOR_MEMORY_SKIA_CPU_MB` | `skia-cpu-cache` reads the use. | Unknown until read (Skia's default limit is 32 MB, from its source, not read on this build). | Slower image redraws. |
 
@@ -151,6 +151,79 @@ confirmations a real day closes, which only a Mac run with the fixes can tell. A
 caches gain about 3 KB a round (840 entries over 28 rounds). Next on the Mac: `sample <pid> 10` (or an Instruments time
 profile) during the high-CPU idle, checking every tab for a bouncing bar first, and `footprint` after a day with these
 fixes.
+
+## 2026-12-08: 680 MB after 83 minutes, and the 4 MB graphics regions
+
+The Mac reading (instrumented NativeAOT, 3024x1898 window, one terminal shown): footprint 680 MB, peak 754 MB (1.18 GB
+seen once in Activity Monitor, not captured). Owned unmapped graphics about 245 MB, up from 211 MB in 113 regions on
+2026-12-01: 41 regions of exactly 4096K (164 MB), 1530 of 32K (48 MB) and the window layer (22.8 MB). IOSurface 99 MB:
+three drawables at 22.2 MB and three Ghostty targets of 1552x1820 at 10.9 MB. GC committed 208 MB (gen2 116 with 37 free,
+LOH 68 with 17 free).
+
+The hypothesis that hidden terminals keep Ghostty's glyph atlases is not confirmed by the code. Read from the pinned
+Ghostty (`GHOSTTY_VIEW_COMMIT`) with this repo's patches applied:
+
+- Occluding a surface already frees its whole swap chain at once (`setVisible(false)` calls `releaseGpuResources`):
+  render targets, the three per-frame copies of both atlases (grayscale R8 and color BGRA, sized as the shared font
+  atlas, which starts at 512 and doubles) and the cell and uniform buffers. Images (kitty graphics) stay, by design.
+- A rebuilt swap chain always comes with full-size targets, and the IOSurface reading shows targets for the one shown
+  terminal only. So "large atlases but no targets" is not a state the code reaches, and hidden surfaces most likely held
+  nothing on 2026-12-08.
+- Atlases use shared storage (unified memory), and 4096K fits other textures as well: a 2048x2048 R8 atlas, a 1024x1024
+  BGRA atlas, a 1024x1024 BGRA Skia scratch layer (the approximate fit of any layer side from 513 to 1024 px) or a Skia
+  A8 glyph atlas page.
+
+Two paths could still give a hidden surface GPU memory. Both are closed now (Terminal SPEC, texture views): the layer's
+display callback rebuilt a released swap chain on any bounds change whatever the visibility, and a view built for a tab
+never shown drew at its default 640x360 size. Each such surface could hold up to about 35 to 58 MB (three targets of
+11.3 MB at this window size plus three copies of both atlases, 24 MB at 2048 and 1024). Whether any did is unknown, so
+the expected saving is 0 MB in the measured state if the IOSurface reading is complete, and at most 164 MB if the 4 MB
+regions were such surfaces (estimated).
+
+Who allocates the 32K regions is not answered by the code. Ghostty holds 12 buffers per surface with a swap chain (three
+frames of uniforms, cells, backgrounds and background image), so at most a few dozen, not 1530. Skia's vertex and index
+pools use 32 KiB blocks by default; that is a candidate, not a finding. The new counters decide it.
+
+### What the counters showed and what changed
+
+The `Tereditor-Memory` probe values read 0 for two reasons visible in the code. A probe-fed counter returned the
+previous probe's value, so the first sample after attaching was always 0, and a 12 s capture at 5 s has only two
+samples. The Ghostty counts walked the visual trees, so detached hidden tabs were never counted. Now Ghostty's numbers
+come from a registry of live views and from native totals that each renderer publishes after every draw, reclaim and
+release (`ghostty-atlas`, `ghostty-buffers`, `ghostty-targets`, `ghostty-swap-chains`); the Skia probe runs as soon as the
+provider is enabled, posts at normal priority, and its values read NaN until it has drawn once (`skia-probes`). Skia's
+memory is split into textures and buffers, with counts of textures of exactly 4 MiB and buffers of exactly 32 KiB to set
+against footprint's regions. Whether the old probe also failed to draw on the Mac is not known: headless, it draws in a
+workbench window (`--memory-switches`), but headless Skia has no GPU context.
+
+### Next savings, with expected MB
+
+| Lever | State | Expected saving | Evidence |
+| --- | --- | --- | --- |
+| Hidden or never-shown terminals hold no swap chain | Built | 0 to 164 MB, about 35 to 58 MB per affected surface | Estimated from code; only a Mac run says whether any surface was affected. |
+| Idle GPU purge on by default (30 s) | Built, `off` turns it off | Up to the 28 MB Skia budget after an idle period, 0 while in use | Estimated. The purge runs only with the idle trim, on the render thread; risk is one slower frame on return. |
+| Resume ring grows with output | Built | Up to about 1 MB per open terminal that printed under 1 MB; 0 for agent terminals that stream more | Measured on Linux: the soak's open terminals stream, so replay stayed 2.3 MB and the heap moved about 1 MB (noise). |
+| `ConserveMemory` 5 to 7 | Not changed | None measured | Linux soak, 6 rounds each: committed after the round-6 phases averaged about 123 MB both ways. The soak forces full GCs, so it cannot show steady-state fragmentation; the Mac's 54 MB of free space between trims is the target only a Mac run can price. |
+| Skia GPU budget 16 MB | Not changed | At most 12 MB | Estimated. Off by default because its risk (re-upload stutter while scrolling) cannot be checked without a Mac. |
+| Overlay curtains | Not changed | Inside the same 28 MB pool | A wrong-colored band cannot be checked here. |
+| Chat tool payloads on disk, one copy per document | Not built | At most 8.2 MB per chat tab; under 2 MB for ten documents | Measured and estimated earlier (above); both touch chat replay or the editor. |
+
+The GPU levers share Skia's one 28 MB pool, so their savings do not add up. Without the 4 MB regions being terminals, these
+changes do not reach 300 to 350 MB: the unattributed graphics memory (about 164 MB of 4 MB regions and 48 MB of 32K
+regions) is the part to find, and the counters above are built to find it.
+
+### What only a Mac run can verify
+
+Nothing on the GPU side was compiled or run here: the patched Ghostty passed `zig ast-check` and the new Zig unit test,
+and the patches apply in the recipe's order on a fresh checkout, but neither the Metal build nor the Objective-C wrapper
+was compiled. On the Mac:
+
+1. `scripts/mise run instrumented-native`, same profile, several terminals in different workspaces, one shown.
+2. Record at least 30 s of counters after 7 minutes (`--duration 00:00:30`), then `footprint` and `vmmap -summary`.
+3. Check `ghostty-swap-chains` equals `ghostty-visible`, and set `ghostty-atlas` against the 4096K regions.
+4. Set `skia-gpu-4mb-textures` and `skia-gpu-32k-buffers` against footprint's 4096K and 32K region counts.
+5. Close hidden terminal tabs one at a time and count the 4096K regions after each; then A/B the Metal and Skia terminal
+   renderers.
 
 ## The next Mac measurement
 
