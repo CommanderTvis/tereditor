@@ -185,7 +185,7 @@ public static class GiteaContract
         Category = PluginCategories.VersionControl,
         // Runs the tea command-line tool on the host's operating system, which a browser tab does not have.
         UnavailableOn = [HostKind.PureWeb],
-        Description = "Gitea and Forgejo in the Forge pane for remotes on a server you signed in to with the tea command-line tool.",
+        Description = "Gitea and Forgejo repositories through tea.",
         EnabledByDefault = true,
         Headless = HeadlessSupport.No,
         Assets = "assets",
