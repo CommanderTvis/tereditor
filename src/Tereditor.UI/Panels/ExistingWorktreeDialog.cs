@@ -76,7 +76,7 @@ public sealed class ExistingWorktreeDialog
     {
         var labels = new StackPanel { Spacing = 2 };
         labels.Children.Add(Ui.Text(candidate.IsDetached ? "Detached HEAD" : candidate.Branch, Ui.TextBrush));
-        var path = Ui.Text(candidate.Path, Ui.Hint, 12); path.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        var path = new PathText { Path = candidate.Path, Foreground = Ui.Hint };
         labels.Children.Add(path);
         if (candidate.IsDetached) labels.Children.Add(Ui.Text("Create a branch in this worktree before opening it.", Ui.Hint, 12));
         var content = new Grid { ColumnDefinitions = new ColumnDefinitions("14,8,*") };

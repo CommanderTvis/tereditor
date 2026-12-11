@@ -260,7 +260,8 @@ internal sealed partial class ChatView
             var diff = item.Diffs[at];
             var open = Ui.Button("Open diff", () => _ = env.OpenDiff(new ChatDiffRequest(Relative(diff.Path), _ => diff.NewText)));
             open.Name = "ChatPermDiff" + (at == 0 ? "" : "_" + at);
-            root.Children.Add(Ui.Text(diff.Path + (diff.OldText is null ? " (new file)" : ""), Ui.Muted, 12));
+            root.Children.Add(new PathText { Path = diff.Path, Foreground = Ui.Muted });
+            if (diff.OldText is null) root.Children.Add(Ui.Text("New file", Ui.Muted, 12));
             var lines = new SelectableTextBlock { Name = "ChatPermDiffText", Text = PermissionFacts.Unified(diff.OldText, diff.NewText), FontFamily = Ui.CodeFont, FontSize = 11, Foreground = Ui.TextBrush };
             root.Children.Add(new ScrollViewer { MaxHeight = 160, Content = lines, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto });
             root.Children.Add(open);

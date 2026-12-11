@@ -109,11 +109,7 @@ public static class AgentCapabilities
             if (item.OpenPath is { } open) column.Children.Add(ScopedSetting.SourcePath(item.Path, open, prefix + "Path"));
             else
             {
-                var path = Ui.Text(ScopedSetting.AbbreviateHomePath(item.Path), Ui.Hint, 12);
-                path.FontFamily = Ui.CodeFont;
-                path.TextWrapping = TextWrapping.NoWrap;
-                path.TextTrimming = TextTrimming.CharacterEllipsis;
-                path.Name = prefix + "Path";
+                var path = new PathText { Name = prefix + "Path", Path = ScopedSetting.AbbreviateHomePath(item.Path), FontFamily = Ui.CodeFont, Foreground = Ui.Hint };
                 ToolTip.SetTip(path, item.Path);
                 column.Children.Add(path);
             }

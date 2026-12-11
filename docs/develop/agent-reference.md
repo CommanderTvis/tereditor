@@ -274,7 +274,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--button-centering` | Fixed-height buttons center their content vertically under the app's real styles. |
 | `--number-box-centering` | Number boxes center and inset their value like a text box; fields with attached buttons keep their rounded outline. |
 | `--section-headers` | Collapsible section headers start at their content's left edge. |
-| `--shared-controls` | Shared checkbox glyphs, primary labels and selected toggles in every bundled theme; clickable source paths; hover colors from styles. |
+| `--shared-controls` | Shared checkbox glyphs, primary labels and selected toggles in every bundled theme; clickable source paths; hover colors from styles; `PathText` on one line at 600 to 70 px with its start, file name and full tooltip. |
 | `--switch` | The shared Switch control: controlled state, geometry, mouse, keyboard, automation and disabled themes. |
 | `--drawn-rendering`, `--drawn-trees`, `--drawn-caret` | Drawn surfaces: `--drawn-rendering` runs viewport-bounded Markdown preview and diff, split chunks, table spacing, large selections, virtualized trees and the caret gap; `--drawn-trees` runs the tree cases alone and `--drawn-caret` checks that a single-line text box draws its caret apart from the last character. |
 | `--files` | Project host parity, the shared workspace watchers, the Files tree E2E cases and live refresh. |

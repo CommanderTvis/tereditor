@@ -101,6 +101,10 @@ internal sealed class AcpAgentPane : DockPanel
     private static TextBlock Line(string text, bool hint = false, string? name = null) =>
         new() { Text = text, Name = name, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = hint ? Ui.Hint : Ui.Muted };
 
+    // A path or command prints on one line, cut in the middle to the pane's width; the tooltip has the whole text.
+    private static PathText PathLine(string prefix, string path, string name) =>
+        new() { Name = name, Prefix = prefix, Path = path, Foreground = Ui.Hint };
+
     private void Render()
     {
         var entry = agents.Find(agentId);
@@ -128,8 +132,8 @@ internal sealed class AcpAgentPane : DockPanel
                 // The Runs line names the package (npx pkg@1.2.3, for example); the version line is left out where it already does.
                 var runs = string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args));
                 if (entry.Version is { Length: > 0 } version && !AcpRows.NamesVersion(runs, version)) panel.Children.Add(Line("Version " + version, hint: true));
-                panel.Children.Add(Line("Runs: " + runs, hint: true, name: "AcpAgentRuns"));
-                panel.Children.Add(Line("Folder: " + (entry.Cwd.Length > 0 ? entry.Cwd : ScopedSetting.AbbreviateHomePath(workspaceId)), hint: true));
+                panel.Children.Add(PathLine("Runs: ", runs, "AcpAgentRuns"));
+                panel.Children.Add(PathLine("Folder: ", entry.Cwd.Length > 0 ? entry.Cwd : ScopedSetting.AbbreviateHomePath(workspaceId), "AcpAgentFolder"));
                 // A child plugin reads the agent's own instruction files; without one the agent reports its context only in the chat.
                 if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "context"));
                 else panel.Children.Add(Line("The agent reports its own context in the chat."));

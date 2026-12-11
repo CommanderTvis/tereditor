@@ -878,3 +878,17 @@ Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock
 Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock.MermaidBlock(string! source, System.Func<string!, Avalonia.Controls.Control!>! sourceView) -> void
 Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock.Source.get -> string!
 Tereditor.Plugins.UI.Kit.Visualization.MermaidBlock.Rendered -> System.Action?
+Tereditor.Plugins.UI.Kit.PathText
+Tereditor.Plugins.UI.Kit.PathText.FontFamily.get -> Avalonia.Media.FontFamily!
+Tereditor.Plugins.UI.Kit.PathText.FontFamily.set -> void
+Tereditor.Plugins.UI.Kit.PathText.FontSize.get -> double
+Tereditor.Plugins.UI.Kit.PathText.FontSize.set -> void
+Tereditor.Plugins.UI.Kit.PathText.Foreground.get -> Avalonia.Media.IBrush?
+Tereditor.Plugins.UI.Kit.PathText.Foreground.set -> void
+Tereditor.Plugins.UI.Kit.PathText.FullText.get -> string!
+Tereditor.Plugins.UI.Kit.PathText.Path.get -> string!
+Tereditor.Plugins.UI.Kit.PathText.Path.set -> void
+Tereditor.Plugins.UI.Kit.PathText.PathText() -> void
+Tereditor.Plugins.UI.Kit.PathText.Prefix.get -> string!
+Tereditor.Plugins.UI.Kit.PathText.Prefix.set -> void
+Tereditor.Plugins.UI.Kit.PathText.Shown.get -> string?

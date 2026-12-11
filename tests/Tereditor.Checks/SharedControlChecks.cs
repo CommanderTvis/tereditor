@@ -56,6 +56,47 @@ internal static class SharedControlChecks
         Console.WriteLine("PASS shared checkbox glyphs, primary labels and selected toggles across every bundled theme");
         HoverStyles();
         SourcePathHitArea();
+        PathTextWidths();
+    }
+
+    /// <summary>
+    /// <see cref="PathText"/> at several widths: always one line inside its width, the prefix and the start kept, the file name kept while
+    /// it fits and cut in its own middle after that, the whole text as tooltip, and a short path left whole.
+    /// </summary>
+    private static void PathTextWidths()
+    {
+        const string path = "/Users/commandertvis/.tereditor/acp/agents/antigravity-acp/1.5.2/agy_acp_server.par";
+        var line = new PathText { Prefix = "Runs: ", Path = path };
+        var host = new Border { Width = 600, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Child = line };
+        var window = new Window { Width = 700, Height = 80, Content = host };
+        window.Show();
+        try
+        {
+            var oneLine = 0.0;
+            foreach (var width in new double[] { 600, 420, 300, 260, 180, 120, 70 })
+            {
+                host.Width = width;
+                Settle(10);
+                var block = line.GetVisualDescendants().OfType<TextBlock>().Single();
+                var shown = line.Shown!;
+                var lines = block.TextLayout.TextLines;
+                if (oneLine == 0) oneLine = lines[0].Height;
+                Require(lines.Count == 1 && !lines[0].HasCollapsed && block.Bounds.Height < oneLine * 1.5 && line.Bounds.Width <= width + 0.5 && block.TextLayout.WidthIncludingTrailingWhitespace <= width + 0.5,
+                    $"At {width}px the path must stay on one line inside its width, but it showed '{shown}' on {lines.Count} line(s), width {line.Bounds.Width}, height {line.Bounds.Height} against {oneLine}, text {block.TextLayout.WidthIncludingTrailingWhitespace}.");
+                Require(shown.StartsWith("Runs: ", StringComparison.Ordinal), $"At {width}px the prefix must stay: '{shown}'.");
+                if (width >= 260) Require(shown.EndsWith("/agy_acp_server.par", StringComparison.Ordinal), $"At {width}px the file name must stay whole: '{shown}'.");
+                if (width <= 420) Require(shown.Contains('…'), $"At {width}px the middle must become an ellipsis: '{shown}'.");
+                if (width == 600) Require(shown == line.FullText, "A path that fits is shown whole.");
+                Require(ToolTip.GetTip(line) as string == "Runs: " + path && line.FullText == "Runs: " + path, "The tooltip must be the full text.");
+            }
+            Require(line.ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Header as string == "Copy path"), "The path's context menu must offer Copy path.");
+            line.Path = "/a/b";
+            host.Width = 300;
+            Settle(10);
+            Require(line.Shown == "Runs: /a/b", "A short path stays whole.");
+        }
+        finally { window.Close(); }
+        Console.WriteLine("PASS a path text stays on one line at every width, keeps its start and file name, and has the full path as tooltip");
     }
 
     /// <summary>
@@ -88,9 +129,9 @@ internal static class SharedControlChecks
             LinkHitArea.Check(window, small.Link, () => clicks, "A source path in a context row");
             window.Width = 240;
             Settle(10);
-            var trimmed = (TextBlock)large.Link.Content!;
+            var trimmed = (PathText)large.Link.Content!;
             var right = large.Link.TranslatePoint(new Point(large.Link.Bounds.Width, 0), large.Row)!.Value.X;
-            Require(trimmed.TextLayout.TextLines.Any(line => line.HasCollapsed) && right <= large.Count.Bounds.X + 0.5 &&
+            Require(trimmed.Shown!.Contains('…') && trimmed.Shown.EndsWith("/AGENTS.md", StringComparison.Ordinal) && right <= large.Count.Bounds.X + 0.5 &&
                 large.Count.Bounds.Width >= large.Count.DesiredSize.Width - 0.5, "A long source path trims with an ellipsis before the count in a narrow pane.");
         }
         finally { window.Close(); }
@@ -116,7 +157,7 @@ internal static class SharedControlChecks
         {
             window.MouseMove(new Point(390, 290));
             Settle(10);
-            var sourceText = (TextBlock)source.Content!;
+            var sourceText = ((PathText)source.Content!).GetVisualDescendants().OfType<TextBlock>().Single();
             var line = (Border)separator.Child!;
             Require(ReferenceEquals(sourceText.Foreground, Ui.Muted) && sourceText.TextDecorations is null, "A source path rests muted without an underline.");
             Require(ReferenceEquals(line.Background, Ui.BorderBrush), "A pane separator rests in the border color.");

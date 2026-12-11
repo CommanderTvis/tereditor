@@ -226,7 +226,7 @@ internal sealed partial class AcpSettingsView : Grid
         panel.Children.Add(state);
         if (detail.IsRegistry)
         {
-            panel.Children.Add(Text("Location: " + detail.Location, detail: true));
+            panel.Children.Add(new PathText { Name = "AcpLocation", Prefix = "Location: ", Path = detail.Location, Foreground = Ui.Hint });
             var checks = Text("Checked: " + detail.Verification, detail: true);
             checks.Name = "AcpVerification";
             panel.Children.Add(checks);

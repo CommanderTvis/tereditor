@@ -15,7 +15,8 @@ internal static class LinkHitArea
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         // A link stretched across its row would put the point beside it outside the stretched control, so its width is checked first.
-        var text = link as TextBlock ?? (TextBlock)((ContentControl)link).Content!;
+        var content = ((ContentControl)link).Content;
+        var text = link as TextBlock ?? content as TextBlock ?? ((Control)content!).GetVisualDescendants().OfType<TextBlock>().Single();
         Require(link.Bounds.Width <= text.TextLayout.WidthIncludingTrailingWhitespace + 1,
             $"{what}: the link is as wide as its text ({link.Bounds.Width} against {text.TextLayout.WidthIncludingTrailingWhitespace}).");
         var on = link.TranslatePoint(new Point(link.Bounds.Width / 2, link.Bounds.Height / 2), window)!.Value;

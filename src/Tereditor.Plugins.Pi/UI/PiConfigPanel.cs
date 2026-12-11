@@ -256,9 +256,7 @@ internal sealed class PiConfigPanel : AgentConfigPane
         var where = Ui.Note("Changes act on Pi's settings files, the ones tereditor starts Pi with.", Ui.Muted, 13);
         where.Name = "PiPackagesWhere";
         top.Children.Add(where);
-        var folder = Ui.Text("Agent folder: " + ScopedSetting.AbbreviateHomePath(current.AgentDir), Ui.Hint, 12);
-        folder.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-        ToolTip.SetTip(folder, current.AgentDir);
+        var folder = new PathText { Name = "PiAgentFolder", Prefix = "Agent folder: ", Path = ScopedSetting.AbbreviateHomePath(current.AgentDir), Foreground = Ui.Hint };
         top.Children.Add(folder);
         list.Children.Add(top);
         if (Blocked() is { Length: > 0 } blocked)

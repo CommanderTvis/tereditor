@@ -86,10 +86,7 @@ public static partial class ScopedSetting
     /// <summary>A home-abbreviated path that opens its file when clicked, with the whole path on hover.</summary>
     public static Button SourcePath(string path, Action<string> onOpen, string name = "SourcePath")
     {
-        var text = Ui.Text(AbbreviateHomePath(path), Ui.Muted, 12);
-        text.FontFamily = Ui.CodeFont;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.TextWrapping = TextWrapping.NoWrap;
+        var text = new PathText { Path = AbbreviateHomePath(path), FontFamily = Ui.CodeFont, Foreground = Ui.Muted };
         var button = new Button
         {
             Name = name,
@@ -104,7 +101,7 @@ public static partial class ScopedSetting
         };
         button.Classes.Add("quiet");
         button.Classes.Add("source-path");
-        text.ClearValue(TextBlock.ForegroundProperty);
+        text.Foreground = null;
         ToolTip.SetTip(button, path);
         AutomationProperties.SetName(button, path);
         button.Click += (_, _) => onOpen(path);
