@@ -4699,7 +4699,7 @@ internal static partial class ClaudeChatUiChecks
             OpenDiff = request => { diffs.Add(request); return Task.CompletedTask; },
             ActiveSelection = () => selected,
             ComposerPreference = composerPreference,
-            OpenFileAt = (path, line) => { opened.Add((path, line)); return Task.CompletedTask; },
+            OpenFileAt = (path, line, _) => { opened.Add((path, line)); return Task.CompletedTask; },
             Notify = (_, title, text) => fileNotes.Add(title + ": " + text)
         }, Workspace, Chat);
         var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };

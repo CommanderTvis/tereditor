@@ -567,6 +567,14 @@ internal static class Program
             GhosttySkiaChecks.CheckFailedBadgesFollowContent();
             return;
         }
+        if (args.SequenceEqual(["--file-link-position"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            EditorWorkbenchChecks.FileLinkPosition(root);
+            EditorWorkbenchChecks.FileLinkJsonPosition(root);
+            return;
+        }
         if (args.SequenceEqual(["--terminal-links"]))
         {
             TerminalFileLinkChecks.Run(root).GetAwaiter().GetResult();
@@ -580,6 +588,7 @@ internal static class Program
             TerminalFileLinkChecks.RunUi(root);
             TerminalFileLinkChecks.RunWorkbench(root);
             EditorWorkbenchChecks.FileLinkPosition(root);
+            EditorWorkbenchChecks.FileLinkJsonPosition(root);
             if (OperatingSystem.IsMacOS()) TerminalFileLinkChecks.RunNativeRenderers();
             return;
         }
@@ -2188,7 +2197,7 @@ internal static class Program
         Gate.Case("dialog-overlay", () => DialogOverlayChecks.Run(root));
         Gate.Case("closed-chat-tabs", () => ClaudeChatUiChecks.ClosedTabsForgetWindowState(root));
         Gate.Case("editor-settings", () => EditorSettingsChecks.Run(root));
-        Gate.Case("terminal-links-ui", () => { GhosttySkiaChecks.CheckUnderlinesBeforeFrame(); GhosttySkiaChecks.CheckEditedLineKeepsUnderlines(); GhosttySkiaChecks.CheckFailedBadgesFollowContent(); TerminalFileLinkChecks.RunUi(root); TerminalFileLinkChecks.RunWorkbench(root); EditorWorkbenchChecks.FileLinkPosition(root); });
+        Gate.Case("terminal-links-ui", () => { GhosttySkiaChecks.CheckUnderlinesBeforeFrame(); GhosttySkiaChecks.CheckEditedLineKeepsUnderlines(); GhosttySkiaChecks.CheckFailedBadgesFollowContent(); TerminalFileLinkChecks.RunUi(root); TerminalFileLinkChecks.RunWorkbench(root); EditorWorkbenchChecks.FileLinkPosition(root); EditorWorkbenchChecks.FileLinkJsonPosition(root); });
         Gate.Case("plugin-json", () => RunPumped(() => PluginJsonChecks.Run(root)));
         Gate.Case("keymap", () => { KeymapChecks.Model(); RunPumped(() => KeymapChecks.Host(root)); KeymapChecks.Runtime(root); KeymapChecks.Page(root); KeymapChecks.BrowserPlatform(root); KeymapChecks.PluginActions(root); });
         // The rest of the Claude chat UI checks, split off claude-chat-ui (20 minutes on CI, nearly all of shard 1's overrun) onto shards 2, 3 and 1, in that order (ordinals 286, 287, 288).

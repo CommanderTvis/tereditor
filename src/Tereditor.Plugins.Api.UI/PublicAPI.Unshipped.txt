@@ -254,6 +254,8 @@ Tereditor.Plugins.Api.UI.EditorOpenOptions.KeyPath.get -> System.Collections.Gen
 Tereditor.Plugins.Api.UI.EditorOpenOptions.KeyPath.init -> void
 Tereditor.Plugins.Api.UI.EditorOpenOptions.Line.get -> int?
 Tereditor.Plugins.Api.UI.EditorOpenOptions.Line.init -> void
+Tereditor.Plugins.Api.UI.EditorOpenOptions.Column.get -> int?
+Tereditor.Plugins.Api.UI.EditorOpenOptions.Column.init -> void
 Tereditor.Plugins.Api.UI.EditorOpenOptions.Preview.get -> bool
 Tereditor.Plugins.Api.UI.EditorOpenOptions.Preview.init -> void
 Tereditor.Plugins.Api.UI.EditorOpenOptions.Raw.get -> bool

@@ -22,10 +22,10 @@ internal sealed record ChatEnvironment(IChatClient Client, ChatAgent Agent)
     public Func<ChatDiffRequest, Task> OpenDiff { get; init; } = _ => Task.CompletedTask;
     public Func<string, Task> OpenFile { get; init; } = _ => Task.CompletedTask;
     /// <summary>Follows a link that passed the safe-scheme check.</summary>
-    /// <summary>Opens a workspace file at a one-based line (0 for none).</summary>
-    public Func<string, int, Task> OpenFileAt { get; init; } = (_, _) => Task.CompletedTask;
+    /// <summary>Opens a workspace file at a one-based line and column (0 for none).</summary>
+    public Func<string, int, int, Task> OpenFileAt { get; init; } = (_, _, _) => Task.CompletedTask;
     /// <summary>Opens a file of another root than the chat's workspace (the chat's own directory), at a one-based line; null falls back to <see cref="OpenFileAt"/>.</summary>
-    public Func<string, string, int, Task>? OpenFileIn { get; init; }
+    public Func<string, string, int, int, Task>? OpenFileIn { get; init; }
     public Action<string> OpenLink { get; init; } = _ => { };
     /// <summary>Opens a terminal in the chat's workspace that runs one command line (a notice's action, such as an agent's sign-in).</summary>
     public Func<string, Task> RunInTerminal { get; init; } = _ => Task.CompletedTask;
@@ -994,8 +994,8 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             env.Notify(PluginNotificationKind.Info, "File not found in this workspace", Markdown.FileTarget(target)?.Path ?? target);
             return;
         }
-        if (located.Root != workspaceId && env.OpenFileIn is { } openIn) await openIn(located.Root, located.Path, file.Line);
-        else await env.OpenFileAt(located.Path, file.Line);
+        if (located.Root != workspaceId && env.OpenFileIn is { } openIn) await openIn(located.Root, located.Path, file.Line, file.Column);
+        else await env.OpenFileAt(located.Path, file.Line, file.Column);
     }
 
     /// <summary>

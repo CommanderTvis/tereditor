@@ -36,6 +36,7 @@ public sealed partial class WorkbenchWindow
 
     private void DropDocumentContent(string key)
     {
+        pendingReveals.Remove(key);
         if (!documentContent.Remove(key, out var control)) return;
         if (control is IDisposable disposable) disposable.Dispose();
         // A plugin's images are the plugin's: they may be shared with its other tabs, so only the plugin releases them.

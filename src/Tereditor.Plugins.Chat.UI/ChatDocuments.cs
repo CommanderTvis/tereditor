@@ -81,8 +81,8 @@ internal static class ChatDocuments
         // A proposal opens tereditor's own diff of the file against the text the call would write; a call that already ran shows the file's changes.
         OpenDiff = request => OpenDiffAsync(context, readFile, workspaceId, request),
         OpenFile = async path => { if (path.Length > 0) await context.Editors.OpenAsync(workspaceId, path); },
-        OpenFileAt = async (path, line) => { if (path.Length > 0) await context.Editors.OpenAsync(workspaceId, path, new() { Line = line > 0 ? line : null }); },
-        OpenFileIn = async (root, path, line) => { if (path.Length > 0) await context.Editors.OpenAsync(root, path, new() { Line = line > 0 ? line : null }); },
+        OpenFileAt = async (path, line, column) => { if (path.Length > 0) await context.Editors.OpenAsync(workspaceId, path, new() { Line = line > 0 ? line : null, Column = line > 0 && column > 0 ? column : null }); },
+        OpenFileIn = async (root, path, line, column) => { if (path.Length > 0) await context.Editors.OpenAsync(root, path, new() { Line = line > 0 ? line : null, Column = line > 0 && column > 0 ? column : null }); },
         OpenLink = url => Launch(url),
         RunInTerminal = async command =>
         {

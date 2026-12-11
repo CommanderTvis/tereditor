@@ -783,7 +783,9 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         if (documents.TryGetValue(key, out var document))
         {
             var content = tab.Kind == "viewer" ? ViewerContent(tab, key, document) : tab.Kind == "diff" ? DiffDocument(document, tab, key) : FileBody(document, tab, key);
-            documentContent[key] = content; return content;
+            documentContent[key] = content;
+            if (pendingReveals.Remove(key, out var reveal)) RevealLine(workspaceRoot, key, reveal.Line, reveal.Column);
+            return content;
         }
         var loading = Ui.Text("Loading document…");
         if (WorkspaceMounted && restoringDocuments.Add(key)) _ = RestoreDocumentAsync(tab, key);
@@ -835,32 +837,62 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             { documents[key] = document; DropDocumentContent(key); }
             Layout.Open(tab, keep, destination, activate: destination == Layout.View.FocusedCenter);
             if (anchor is not null) ScrollToAnchor(key, anchor);
-            if (line > 0)
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (workspaceRoot != workspace) return;
-                    if (EditableDocument(documentContent.GetValueOrDefault(key)) is { } code)
-                    {
-                        if (column > 0)
-                        {
-                            var text = code.Editor.Text;
-                            var offset = 0;
-                            for (var row = 1; row < line && offset < text.Length; row++)
-                            {
-                                var next = text.IndexOf('\n', offset);
-                                offset = next < 0 ? text.Length : next + 1;
-                            }
-                            var end = text.IndexOf('\n', offset);
-                            if (end < 0) end = text.Length;
-                            if (end > offset && text[end - 1] == '\r') end--;
-                            code.Editor.SelectRange(offset + Math.Min(column - 1, end - offset), 0);
-                            code.Editor.CenterLine(Math.Max(0, line - 1));
-                        }
-                        else code.Editor.ScrollToLine(Math.Max(0, line - 4));
-                    }
-                }, DispatcherPriority.Loaded);
+            if (line > 0) RevealLine(workspace, key, line, column);
         }
         catch (Exception error) when (error is not OperationCanceledException) { Report(error); }
+    }
+
+    // Lines to reveal in a tab whose content is not built yet (a document still loading); applied once it exists.
+    private readonly Dictionary<string, (int Line, int Column)> pendingReveals = [];
+
+    /// <summary>
+    /// Moves the caret of a tab's code editor to a one-based line (and column). A tab that shows another view of the file (the JSON tree)
+    /// switches to its code view first; a tab whose content is still loading keeps the request until the content exists.
+    /// </summary>
+    private void RevealLine(string workspace, string key, int line, int column)
+    {
+        if (documentContent.GetValueOrDefault(key) is null) { pendingReveals[key] = (line, column); return; }
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (workspaceRoot != workspace) return;
+            var content = documentContent.GetValueOrDefault(key);
+            if (content is null) { pendingReveals[key] = (line, column); return; }
+            if (EditableDocument(content) is null && content is Tereditor.UI.Resources.ResourcePane pane &&
+                pane.Candidates.Contains(Tereditor.UI.Resources.ResourceRegistry.Code)) pane.Select(Tereditor.UI.Resources.ResourceRegistry.Code);
+            if (EditableDocument(content) is not { } code) return;
+            if (column > 0)
+            {
+                var text = code.Editor.Text;
+                var offset = 0;
+                for (var row = 1; row < line && offset < text.Length; row++)
+                {
+                    var next = text.IndexOf('\n', offset);
+                    offset = next < 0 ? text.Length : next + 1;
+                }
+                var end = text.IndexOf('\n', offset);
+                if (end < 0) end = text.Length;
+                if (end > offset && text[end - 1] == '\r') end--;
+                code.Editor.SelectRange(offset + Math.Min(column - 1, end - offset), 0);
+                code.Editor.CenterLine(Math.Max(0, line - 1));
+            }
+            else
+            {
+                code.Editor.SelectRange(LineOffset(code.Editor.Text, line), 0);
+                code.Editor.ScrollToLine(Math.Max(0, line - 4));
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    private static int LineOffset(string text, int line)
+    {
+        var offset = 0;
+        for (var row = 1; row < line && offset < text.Length; row++)
+        {
+            var next = text.IndexOf('\n', offset);
+            if (next < 0) return text.Length;
+            offset = next + 1;
+        }
+        return offset;
     }
 
     /// <summary>An embedded host cannot disconnect, so its healthy state shows no indicator.</summary>

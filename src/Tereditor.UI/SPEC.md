@@ -449,6 +449,11 @@ its editing and navigation wiring (`ResourceDocuments.cs`, `RenderedDiffs.cs`). 
 listed in [Panels.SPEC.md](Panels.SPEC.md). A text diff is described by its path; a diff Git reports as
 binary, or one that may hold an LFS pointer, waits for the host's side metadata before choosing.
 
+Opening a file at a line (`OpenDocumentAsync(line, column)`: a chat or terminal link, `path:line[:col]`) moves the caret of the code
+editor whatever view the tab shows. A tab on another view of the text (the JSON tree) switches to its code view first. A tab whose
+content is not built yet keeps the request and applies it when the content exists. `--file-link-position` opens a `.json` file at a
+line and at a line and column and asserts the caret (the Scintilla native library is needed).
+
 
 ## Global shortcuts
 

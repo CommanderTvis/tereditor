@@ -797,7 +797,7 @@ public sealed partial class WorkbenchWindow
             catch (IOException) { line = 0; }
         // A plain open takes the same preview-then-keep flow as a click in Files, so a double click keeps one tab.
         if (line == 0 && !options.Raw) await BrowseDocumentAsync(path, !options.Preview);
-        else await OpenDocumentAsync(path, !options.Preview, line: line, raw: options.Raw);
+        else await OpenDocumentAsync(path, !options.Preview, line: line, raw: options.Raw, column: options.KeyPath is { Count: > 0 } ? 0 : options.Column ?? 0);
         return EditorRefs().FirstOrDefault(editor => editor.WorkspaceId == workspaceRoot && editor.Path == path);
     }
 

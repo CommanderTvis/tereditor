@@ -67,6 +67,29 @@ internal static class EditorWorkbenchChecks
         finally { window.Close(); Dispatcher.UIThread.RunJobs(); }
     }
 
+    // A chat link such as options/locale/locale_en-US.json:760 opens the JSON tree by default; the line must still land in the code view.
+    internal static void FileLinkJsonPosition(string fixture)
+    {
+        var root = Path.Combine(fixture, "file-link-json");
+        Directory.CreateDirectory(Path.Combine(root, "options"));
+        File.WriteAllText(Path.Combine(root, ".git"), "gitdir: " + Path.Combine(root, "missing"));
+        File.WriteAllText(Path.Combine(root, "options", "locale.json"), "{\n  \"a\": 1,\n  \"bb\": 2,\n  \"c\": 3\n}\n");
+        var window = new WorkbenchWindow(new LocalProjectAdapter(new ProjectServices(root)), root,
+            new ProfileStore(Path.Combine(root, ".profile")), E2E.E2eTerminals.Plain);
+        window.Show(); Pump(() => window.WorkspaceMounted);
+        try
+        {
+            Await(window.OpenDocumentAsync("options/locale.json", true, line: 3));
+            window.UpdateLayout();
+            Pump(() => window.GetLogicalDescendants().OfType<ScintillaEditor>().Any() && Editor(window).CaretLine == 3);
+            Require(Editor(window).CaretLine == 3, "A .json file opened with a line did not put the caret on that line.");
+            Await(window.OpenDocumentAsync("options/locale.json", true, line: 4, column: 5));
+            Pump(() => Editor(window).Selection.StartLine == 4);
+            Require(Editor(window).Selection.StartColumn == 5, "A .json file opened with a line and column did not put the caret there.");
+        }
+        finally { window.Close(); Dispatcher.UIThread.RunJobs(); }
+    }
+
     // A trackpad pinch (or a zooming wheel, a browser's pinch) over the code sizes the editor text continuously, not the window's page zoom, and the size it settles on is reported once.
     private static void EditorPinch(string fixture)
     {

@@ -333,6 +333,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--review-presentation`, `--review-retention` | Parts of the continuous Changes review: presentation switches; tab retention through hidden and visible refreshes. |
 | `--terminal-links` | Terminal file and web links: lookup, Skia underlines and OSC 8 hyperlinks, failed-command badges, workbench navigation; the native renderers on macOS. |
 | `--terminal-badges` | Skia failed-command badges follow their line, skip the alternate screen and go with erased lines. |
+| `--file-link-position` | A file opened at `path:line[:col]` puts the caret there, including a `.json` file whose tab shows the tree. |
 | `--terminal-surfaces` | Hidden Skia terminals hold no surface after the grace period and repaint identically when shown. |
 | `--terminal-signals` | OSC 9;4 progress, OSC 9 and 777 notifications and bells reach every host client and the workbench; the memory guard's banner. |
 | `--terminal-watch-replay` | A fresh view of a live full-screen program gets its alternate screen and mouse modes back after the snapshot, and not after the program leaves them; locally and over WebSocket RPC. |
