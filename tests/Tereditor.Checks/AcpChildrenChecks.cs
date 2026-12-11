@@ -229,7 +229,7 @@ internal static class AcpChildrenChecks
             E2E.E2eWorkspace.Until(() => Texts(pane, "AcpChildContextName").Count > 0);
             Require(Texts(pane, "AcpChildContextName").SequenceEqual(answer.Files.Select(file => file.Label)), "The Context tab lists the child's files in its order: " + string.Join(", ", Texts(pane, "AcpChildContextName")));
             Require(Texts(pane, "AcpChildFileNote").Single().Contains("24,000", StringComparison.Ordinal), "The cut file says so under its row.");
-            Require(Texts(pane, "AcpChildGap").Any(text => text.Contains("not confirmed", StringComparison.Ordinal)), "The tab names what is not confirmed.");
+            Require(Texts(pane, "AcpChildGap").Any(text => text.Contains("ACP does not confirm it", StringComparison.Ordinal)), "The tab names what ACP does not confirm.");
             lock (requests) Require(requests.SequenceEqual([AcpContract.Child.Name]), "The tab asks the host once: " + string.Join(",", requests));
 
             lock (requests) requests.Clear();
@@ -442,7 +442,7 @@ internal static class AcpChildrenChecks
         var big = files.Single(file => file.Label == "app/GEMINI.md");
         Require(big.Size == 25_000 && big.Note.Contains("24,000", StringComparison.Ordinal) && files.Where(file => file != big).All(file => file.Note.Length == 0), "A file over 24,000 bytes says it is cut; the others say nothing.");
         Require(info.Answer.Offers.Count == 0, "A folder with its own GEMINI.md gets no offer.");
-        Require(info.Answer.Notes.Any(note => note.Tab == "context" && note.Text.Contains("not confirmed", StringComparison.Ordinal)), "The tab says the rule files are not confirmed for the ACP server.");
+        Require(info.Answer.Notes.Any(note => note.Tab == "context" && note.Text.Contains("ACP does not confirm it", StringComparison.Ordinal)), "The tab says ACP does not confirm that Antigravity reads the rule files.");
         Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, files[0].Path), "A listed file outside the workspace opens in the editor.");
         Require(!fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "antigravity-acp", "acp_token.json")), "Nothing else in the home folder opens.");
         Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "config", "mcp_config.json")), "A listed capability file opens in the editor too.");

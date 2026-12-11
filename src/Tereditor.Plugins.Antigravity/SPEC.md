@@ -40,8 +40,8 @@ modules, never run, and nobody signed in. Where a fact is the harness guide's an
 The harness guide's rule files, which the pane lists with size: `<home>/GEMINI.md` (user), then from the repository root (the nearest folder up
 with `.git`; only the agent's folder when there is none) down to the agent's folder, each folder's `GEMINI.md`, `AGENTS.md` and
 `.agents/rules/*.md` (project). A file over 24,000 bytes says Antigravity reads only the first 24,000. A folder with neither `AGENTS.md` nor
-`GEMINI.md` is offered an empty `AGENTS.md`. The ACP server passes no rule paths to its harness, so the tab says this is not confirmed for ACP.
-Imports inside a rule are not listed.
+`GEMINI.md` is offered an empty `AGENTS.md`. The tab says ACP does not confirm that Antigravity reads them (its ACP server passes no rule paths to its harness).
+Imported files are not listed.
 
 ## Capabilities (`AntigravityCapabilities`)
 
@@ -91,7 +91,7 @@ names the agent gives ("Log in with Google"), with no words added.
 
 ## Gaps against the Claude Code plugin
 
-`AntigravityGaps` is the one list; the pane shows each under its tab. Context: rule files are the guide's, not confirmed for ACP; imports are
+`AntigravityGaps` is the one list; the pane shows each under its tab. Context: ACP does not confirm that Antigravity reads the rule files; imported files are
 not listed. Capabilities: workspace hooks wait for trust; no subagents and no tool filter, and tereditor cannot turn items on or off (edit the
 files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
 to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize`, and no
