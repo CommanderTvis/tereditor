@@ -972,11 +972,15 @@ internal static partial class ClaudeChatUiChecks
                 static double Box(Control chip, Control panel) => chip.TranslatePoint(new Point(0, 0), panel)!.Value.X;
                 if (rows.Count < 2) continue;
                 wrapped = true;
-                // The "+" and the context pie sit on the first chips row, not centred against the wrapped block.
+                // The "+" and the context pie sit on the first chips row, not centred against the wrapped block; when the chips drop to their own
+                // rows under them (a narrow pane), they sit on a row of their own above the first chip row instead.
                 var firstTop = rows[0][0].TranslatePoint(new Point(0, 0), view)!.Value.Y;
                 var left = view.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Name == "ChatPlus").GetVisualParent()!.GetVisualChildren().OfType<Button>().ToList();
-                Require(left.Count == 2 && left.All(button => Math.Abs(button.TranslatePoint(new Point(0, 0), view)!.Value.Y - firstTop) <= 2),
-                    $"The plus and the context meter align to the first footer row at {width}px (tops {string.Join(",", left.Select(button => button.TranslatePoint(new Point(0, 0), view)!.Value.Y.ToString("0.#")))}, first row {firstTop:0.#}).");
+                var dropped = view.GetVisualDescendants().OfType<ChatFooterPanel>().First().Stacked;
+                Require(left.Count == 2 && left.All(button => dropped
+                        ? button.TranslatePoint(new Point(0, button.Bounds.Height), view)!.Value.Y <= firstTop + 0.5
+                        : Math.Abs(button.TranslatePoint(new Point(0, 0), view)!.Value.Y - firstTop) <= 2),
+                    $"The plus and the context meter align to the first footer row, or sit above the chips when they drop, at {width}px (tops {string.Join(",", left.Select(button => button.TranslatePoint(new Point(0, 0), view)!.Value.Y.ToString("0.#")))}, first row {firstTop:0.#}, dropped {dropped}).");
                 var edges = rows.Select(row => Box(row[0], panel) + 0d).ToList();
                 var contents = rows.Select(row => Content(row[0], panel)).ToList();
                 Require(edges.All(edge => Math.Abs(edge - edges[0]) <= 0.5) && contents.All(edge => Math.Abs(edge - contents[0]) <= 0.5),
