@@ -186,6 +186,8 @@ internal sealed partial class ChatView
         inputControls = right;
         var inputRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = Space.Gap, Name = "ChatInputRow" };
         input.VerticalAlignment = VerticalAlignment.Center;
+        // In a narrow box the input gives way to the controls: its text and placeholder clip at its own edge and never run under Send.
+        input.MinWidth = 0; input.ClipToBounds = true;
         shellMark = new TextBlock { Name = "ChatShellMark", Text = "!", FontSize = 13, FontWeight = FontWeight.Bold, Foreground = Ui.Accent, VerticalAlignment = VerticalAlignment.Center, IsVisible = false };
         inputRow.Children.Add(shellMark);
         Grid.SetColumn(input, 1);
@@ -243,9 +245,7 @@ internal sealed partial class ChatView
         chips.VerticalAlignment = VerticalAlignment.Top;
         chips.HorizontalAlignment = HorizontalAlignment.Right;
         // The strip behind the chips has no fill of its own: it is the chat page, so only the chips are drawn.
-        var footer = new Grid { Name = "ChatFooter", Margin = new Thickness(Space.Inset, 0), ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*"), ColumnSpacing = Space.Gap };
-        Grid.SetColumn(hint, 1);
-        Grid.SetColumn(chips, 2);
+        var footer = new ChatFooterPanel { Name = "ChatFooter", Margin = new Thickness(Space.Inset, 0) };
         footer.Children.Add(leftGroup);
         footer.Children.Add(hint);
         footer.Children.Add(chips);

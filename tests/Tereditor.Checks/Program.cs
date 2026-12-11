@@ -1307,6 +1307,14 @@ internal static class Program
             UiErrorChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--chat-composer-narrow"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ClaudeChatUiChecks.NarrowComposer();
+            Console.WriteLine("PASS Chat composer in narrow panes");
+            return;
+        }
         if (args.SequenceEqual(["--claude-chat-ui"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();

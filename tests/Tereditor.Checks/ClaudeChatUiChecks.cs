@@ -338,6 +338,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(DurationFormat), DurationFormat);
         T(nameof(OnlyRunningChips), OnlyRunningChips);
         T(nameof(RunningFooter), RunningFooter);
+        T(nameof(NarrowComposer), NarrowComposer);
         T(nameof(FooterChipEdges), FooterChipEdges);
         T(nameof(ChipVisibility), ChipVisibility);
         T(nameof(ChipColours), ChipColours);
@@ -794,6 +795,77 @@ internal static partial class ClaudeChatUiChecks
         }
         catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
         finally { multiWindow.Close(); }
+    }
+
+    // In a narrow pane the composer's chips wrap onto more rows under the "+" instead of stacking one per line at the right edge: at every width
+    // from 200 to 600px, idle and running, at 100% and 150% zoom, no chip leaves the footer or the chat, no two controls overlap, and the
+    // input never runs under Send, Stop or the queue arrow.
+    internal static void NarrowComposer()
+    {
+        foreach (var status in new[] { ChatStatus.Idle, ChatStatus.Running })
+            foreach (var zoom in new[] { 1.0, 1.5 })
+            {
+                var chat = new FakeChat { Header = new ChatHeader(status) { Model = "claude-opus-4-1-extended-preview", Effort = "medium", PermissionMode = "default", Cwd = "/work/some-long-project-directory-name", Usage = new ChatUsage { Input = 1200, Output = 300, CostUsd = 0.5, ContextTokens = 40_000, ContextWindow = 200_000 } } };
+                chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, chat.Header));
+                var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+                var host = new LayoutTransformControl { LayoutTransform = new ScaleTransform(zoom, zoom), Child = view };
+                var window = new Window { Width = 900, Height = 700, Content = host, Background = Ui.Surface };
+                window.Show();
+                try
+                {
+                    Frame(window); Frame(window);
+                    var stackedSeen = false;
+                    foreach (var width in new[] { 600, 520, 440, 380, 320, 260, 230, 200 })
+                    {
+                        window.Width = width * zoom; Frame(window); Frame(window); Frame(window);
+                        var where = $"at {width}px, zoom {zoom}, {status}";
+                        T Find<T>(string name) where T : Control => view.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
+                        Rect Box(Control control) => new(control.TranslatePoint(new Point(0, 0), view)!.Value, control.Bounds.Size);
+                        var footer = Find<ChatFooterPanel>("ChatFooter");
+                        stackedSeen |= footer.Stacked;
+                        var footerBox = Box(footer);
+                        var chipsPanel = Find<WrapPanel>("ChatChips");
+                        var controls = new List<(string Name, Rect Box)> { ("ChatPlus", Box(Find<Button>("ChatPlus"))) };
+                        var pie = view.GetVisualDescendants().OfType<Button>().FirstOrDefault(button => button.Name == "ChatContextPie" && button.IsEffectivelyVisible);
+                        if (pie is not null) controls.Add(("ChatContextPie", Box(pie)));
+                        controls.AddRange(chipsPanel.Children.Where(child => child.IsEffectivelyVisible).Select((child, index) => ((child.Name ?? "chip") + "#" + index, Box(child))));
+                        Require(controls.Count >= 5, $"The footer shows its chips {where} ({controls.Count}).");
+                        foreach (var (name, box) in controls)
+                        {
+                            Require(box.Width > 0 && box.Height > 0, $"{name} has a size {where}.");
+                            Require(box.Left >= footerBox.Left - 0.5 && box.Right <= footerBox.Right + 0.5 && box.Top >= footerBox.Top - 0.5 && box.Bottom <= footerBox.Bottom + 0.5,
+                                $"{name} stays inside the footer {where} (x {box.Left:0}..{box.Right:0} of {footerBox.Left:0}..{footerBox.Right:0}, y {box.Top:0}..{box.Bottom:0} of {footerBox.Top:0}..{footerBox.Bottom:0}).");
+                            Require(box.Left >= -0.5 && box.Right <= view.Bounds.Width + 0.5, $"{name} stays inside the chat {where}.");
+                        }
+                        for (var a = 0; a < controls.Count; a++)
+                            for (var b = a + 1; b < controls.Count; b++)
+                            {
+                                var overlap = controls[a].Box.Intersect(controls[b].Box);
+                                Require(overlap.Width <= 0.5 || overlap.Height <= 0.5, $"{controls[a].Name} and {controls[b].Name} do not overlap {where}.");
+                            }
+                        // A chip keeps its label or shortens it inside its own bounds: its content never runs wider than the button.
+                        foreach (var button in chipsPanel.Children.OfType<Button>().Where(button => button.IsEffectivelyVisible))
+                            if (button.Presenter?.Child is { } inner)
+                                Require(inner.Bounds.Width <= button.Bounds.Width + 0.5, $"{button.Name} holds its content in its own bounds {where} ({inner.Bounds.Width:0} in {button.Bounds.Width:0}).");
+
+                        // The input stops before the controls at its right, and the controls stay inside the shell.
+                        var shell = Box(Find<Border>("ChatComposerShell"));
+                        var input = Box(view.Input);
+                        var right = new[] { "ChatStop", "ChatSend", "ChatSendMenu", "ChatWorking" }
+                            .Select(name => view.GetVisualDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name)).Where(control => control is { IsEffectivelyVisible: true }).Cast<Control>().Select(Box).ToList();
+                        Require(right.Count >= 1, $"Send or Stop shows {where}.");
+                        foreach (var box in right)
+                        {
+                            Require(input.Right <= box.Left + 0.5, $"The input ends before the send controls {where} (input right {input.Right:0}, control left {box.Left:0}).");
+                            Require(box.Left >= shell.Left - 0.5 && box.Right <= shell.Right + 0.5, $"The send controls stay inside the box {where}.");
+                        }
+                        Require(input.Left >= shell.Left - 0.5, $"The input stays inside the box {where}.");
+                    }
+                    Require(stackedSeen, $"The chips drop to their own rows in a narrow pane (zoom {zoom}, {status}).");
+                }
+                catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
+                finally { window.Close(); }
+            }
     }
 
     // While the turn runs the footer holds Stop, Queue, the send menu, history and the working text: at every width, and at 150% zoom,
