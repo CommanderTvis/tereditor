@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-11 — Composer chips wrap; file links with a line reach JSON
+
+The chat footer lays out through `ChatFooterPanel`: chips drop under the "+" in narrow panes instead of clipping (`--chat-composer-narrow`). A chat link `file.json:760` now opens the code view at that line (the JSON tree dropped the reveal), and the column is kept. Not verified: macOS rendering; the job saw `--terminal-links` fail on Linux in a Skia terminal case (`file link on wrapped continuation`) and did not tell if it was already failing, so CI is the first answer.
+
 ## 2026-12-09 — ACP/Pi chat rename, Changes hash check, one tereditor-tools row
 
 Renaming an ACP chat (every ACP child agent) and a Pi chat now has a handler; `--chat-commands` fails when a command the chat view sends has none. Every agent page shows tereditor's own tools through one shared row (`--agent-consistency`). The Changes commit-hash click could not be reproduced: only a regression check landed, the suspects are a stuck git-loading state and a slow commit read. Not verified live: Pi's `set_session_name` against a real Pi; the macOS native popup.
