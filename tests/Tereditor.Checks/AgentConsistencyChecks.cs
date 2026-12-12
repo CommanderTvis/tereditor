@@ -152,12 +152,12 @@ internal static class AgentConsistencyChecks
             foreach (var groups in new[] { null, many })
             {
                 var row = (Border)TereditorToolsRow.Create(state, groups);
-                var parts = row.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Name).ToArray();
+                var parts = row.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Name).Where(part => part is not null).ToArray();
                 Require(parts.SequenceEqual(["TereditorToolsName", "TereditorToolsStatus", "TereditorToolsProvenance"]), $"{state}: the row's parts are {string.Join(",", parts)}");
                 Require(row.Classes.Contains(TereditorToolsRow.RowClass) && row.Name == TereditorToolsRow.ControlName, $"{state}: the row is named and classed");
                 Require(!row.GetLogicalDescendants().OfType<TextBlock>().Any(text => ToolNames.Concat(["spec_search"]).Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)), $"{state}: the row lists no tool name inline");
                 var button = row.GetLogicalDescendants().OfType<Button>().Single();
-                Require(button.Name == TereditorToolsRow.OpenName && button.Content as string == "3 tools…", $"{state}: the button reads \"{button.Content}\"");
+                Require(button.Name == TereditorToolsRow.OpenName && Avalonia.Automation.AutomationProperties.GetName(button) == "3 tools…", $"{state}: the button reads \"{Avalonia.Automation.AutomationProperties.GetName(button)}\"");
             }
         }
         var popup = TereditorToolsPopup.Content(many);
