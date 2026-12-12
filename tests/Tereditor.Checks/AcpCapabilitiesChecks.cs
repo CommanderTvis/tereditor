@@ -188,31 +188,31 @@ internal static class AcpCapabilitiesChecks
                 Dispatcher.UIThread.RunJobs();
                 return pane;
             }
-            bool Opened(Control pane) => pane.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "AcpToolsOpen");
+            bool Opened(Control pane) => pane.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == TereditorToolsRow.OpenName);
 
             var both = Show(new("copilot", "GitHub Copilot", "/opt/copilot") { TereditorSupport = "both" });
             Until(() => Opened(both));
             Require(Texts(both, "AcpAgentSupport").Single() == AcpEntryText.SupportLine("both"), "The tab opens with the line the settings page shows.");
-            Require(Label(Named<Button>(both, "AcpToolsOpen")) == "5 tools from 4 sources" && Texts(both, "TereditorToolsName").Single() == TereditorToolsRow.Title && Texts(both, "TereditorToolsList").Single() == "workspace_create · set_title · processes_status · visualize · lsp_status", "The tab shows the shared tereditor tools row with the count line: " + Label(Named<Button>(both, "AcpToolsOpen")));
+            Require(Label(Named<Button>(both, TereditorToolsRow.OpenName)) == "5 tools…" && Texts(both, "TereditorToolsName").Single() == TereditorToolsRow.Title && Texts(both, "TereditorToolsList").Count == 0, "The tab shows the shared tereditor tools row with the count line: " + Label(Named<Button>(both, TereditorToolsRow.OpenName)));
             Require(both.GetLogicalDescendants().OfType<Border>().Count(row => row.Classes.Contains(TereditorToolsRow.RowClass)) == 1, "The tab has the one shared tereditor tools row.");
-            Require(Texts(both, "AcpToolToolName").Count == 0 && Texts(both, "AcpToolToolText").Count == 0, "The tab itself lists no tool and no description.");
+            Require(Texts(both, "TereditorToolToolName").Count == 0 && Texts(both, "TereditorToolToolText").Count == 0, "The tab itself lists no tool and no description.");
             Require(Texts(both, "TereditorToolsProvenance").Single() == TereditorToolsRow.Provenance(TereditorToolsState.Provided), "A known agent shows the shared provenance line.");
             Until(() => { lock (requests) return requests.Count > 1; });
             lock (requests) Require(requests.Order().SequenceEqual(["mcpServers", "tools"]), "The tab asks the host once for the tools and once for the user's servers: " + string.Join(",", requests));
 
             // The line opens a popup with the tools grouped by plugin, each with its name and a short description.
-            Press(both, "AcpToolsOpen");
-            var popup = Dialog(window, AcpToolsPopup.Tag);
-            var groups = popup.GetLogicalDescendants().OfType<StackPanel>().Where(panel => panel.Name == "AcpToolGroup").Select(panel => (string)panel.Tag!).ToArray();
+            Press(both, TereditorToolsRow.OpenName);
+            var popup = Dialog(window, TereditorToolsPopup.Tag);
+            var groups = popup.GetLogicalDescendants().OfType<StackPanel>().Where(panel => panel.Name == "TereditorToolGroup").Select(panel => (string)panel.Tag!).ToArray();
             Require(groups.SequenceEqual(["Workspaces", "Processes", "Visualize", "Code intelligence"]), "The popup groups the tools by plugin: " + string.Join(",", groups));
-            Require(Texts(popup, "AcpToolToolName").SequenceEqual(["workspace_create", "set_title", "processes_status", "visualize", "lsp_status"]), "Each tool shows its name.");
-            var visualize = Texts(popup, "AcpToolToolText")[3];
-            Require(Texts(popup, "AcpToolToolText")[1] == "Titles this terminal once the task is clear." && visualize.Length <= AgentToolsSection.ShortLength && visualize.EndsWith('…'), "A description is one short line, cut at a word with an ellipsis: " + visualize);
-            Require(Texts(popup, "AcpToolHeading").Single() == "TEREDITOR TOOLS (5)", "The popup's heading counts the tools.");
+            Require(Texts(popup, "TereditorToolToolName").SequenceEqual(["workspace_create", "set_title", "processes_status", "visualize", "lsp_status"]), "Each tool shows its name.");
+            var visualize = Texts(popup, "TereditorToolToolText")[3];
+            Require(Texts(popup, "TereditorToolToolText")[1] == "Titles this terminal once the task is clear." && visualize.Length <= AgentToolsSection.ShortLength && visualize.EndsWith('…'), "A description is one short line, cut at a word with an ellipsis: " + visualize);
+            Require(Texts(popup, "TereditorToolHeading").Single() == "TEREDITOR TOOLS (5)", "The popup's heading counts the tools.");
             Require(AgentToolsSection.ShortDescription("Runs a tool, e.g. a build. Then stops.") == "Runs a tool, e.g. a build.", "A period after e.g. does not end the description.");
-            Press(popup, "AcpToolsClose");
-            Closed(window, AcpToolsPopup.Tag);
-            Require(AcpCapabilitiesView.CountLine([new("A", [new("one", "")])]) == "1 tool from 1 source", "One tool from one source reads in the singular.");
+            Press(popup, "TereditorToolsClose");
+            Closed(window, TereditorToolsPopup.Tag);
+            Require(TereditorToolsRow.CountLine([new("A", [new("one", "")])]) == "1 tool from 1 source", "One tool from one source reads in the singular.");
 
             var fresh = Show(new("junie", "Junie", "/opt/junie"));
             Until(() => Opened(fresh));
@@ -384,7 +384,7 @@ internal static class AcpCapabilitiesChecks
                     {
                         All = [new("files") { Command = "files-mcp", Env = new Dictionary<string, string> { ["FILES_TOKEN"] = "x" } }, new("remote") { Transport = "http", Url = "https://mcp.example.com/mcp", AgentId = "copilot" }]
                     });
-                    Until(() => pane.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "AcpToolsOpen") && pane.GetLogicalDescendants().OfType<DockPanel>().Any(row => row.Name == AcpMcpSection.RowPrefix + "Row"));
+                    Until(() => pane.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == TereditorToolsRow.OpenName) && pane.GetLogicalDescendants().OfType<DockPanel>().Any(row => row.Name == AcpMcpSection.RowPrefix + "Row"));
                     using (var frame = window.CaptureRenderedFrame()) frame?.Save(CheckRoot.Artifact("acp-capabilities", $"acp-capabilities-{label}-{theme}.png"), PngBitmapEncoderOptions.Default);
                     var plain = show(new("old", "Old Agent", "/opt/old") { TereditorSupport = "none" }, null, null);
                     Dispatcher.UIThread.RunJobs();

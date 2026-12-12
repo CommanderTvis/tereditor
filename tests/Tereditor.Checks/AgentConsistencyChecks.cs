@@ -95,6 +95,9 @@ internal static class AgentConsistencyChecks
                 var rows = Find<Control>(pane, control => control.Classes.Contains(AgentCapabilities.RowClass));
                 Require(rows.Count >= 2 && rows.All(row => row.Name == prefix + "Row"), $"{name}: the rows are the shared AgentCapabilities rows, found {rows.Count}");
                 Require(Find<Control>(pane, control => control.Classes.Contains(TereditorToolsRow.RowClass)).Count == 1, $"{name}: the Capabilities tab has the one shared tereditor tools row");
+                var inline = Find<TextBlock>(pane, text => ToolNames.Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)).Select(text => text.Text).ToArray();
+                Require(inline.Length == 0, $"{name}: no tereditor tool name is listed in the tab: {string.Join(" | ", inline)}");
+                Require(Find<Button>(pane, button => button.Name == TereditorToolsRow.OpenName).Count == 1, $"{name}: the shared row has the one tools button");
                 var forms = Find<AgentInstallForm>(pane, _ => true);
                 Require(forms.Count == 1 && forms[0].Name == prefix + "Form", $"{name}: one shared add form");
                 Require(Find<Button>(forms[0], button => button.Name == prefix + "Install").Single().Content as string == "Install…", $"{name}: Install… asks first");
@@ -109,6 +112,9 @@ internal static class AgentConsistencyChecks
             finally { window.Close(); }
         }
     }
+
+    // Names of tools that must never show inline in a tab; they live in the popup only.
+    private static readonly string[] ToolNames = [.. TereditorToolsRow.DefaultGroups.SelectMany(group => group.Tools).Select(tool => tool.Name), "workspace_create", "set_title", "processes_status", "visualize"];
 
     // Every agent page draws tereditor's tools with TereditorToolsRow and no copy of its own. Claude Code, Codex and ACP (with its child plugins)
     // assert the row on their own pages in their checks; this scan fails on any plugin UI source that words the tools or their provenance itself,
@@ -139,14 +145,25 @@ internal static class AgentConsistencyChecks
             Require(Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains("TereditorToolsRow.Create(", StringComparison.Ordinal)),
                 $"{plugin}: the Capabilities page uses TereditorToolsRow");
         }
-        // The row reads the same for every state: header, status word, tool line (code type) and provenance, in the order an MCP server row has.
+        // The row reads the same for every state: header, status word and provenance, then one count button. No tool name is drawn in it.
+        var many = new[] { new AgentToolGroup("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]), new AgentToolGroup("Spec", [new("spec_search", "Searches the specs.")]) };
         foreach (var state in Enum.GetValues<TereditorToolsState>())
         {
-            var row = (Border)TereditorToolsRow.Create(state);
-            var parts = row.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Name).ToArray();
-            Require(parts.SequenceEqual(["TereditorToolsName", "TereditorToolsStatus", "TereditorToolsList", "TereditorToolsProvenance"]), $"{state}: the row's parts are {string.Join(",", parts)}");
-            Require(row.Classes.Contains(TereditorToolsRow.RowClass) && row.Name == TereditorToolsRow.ControlName, $"{state}: the row is named and classed");
+            foreach (var groups in new[] { null, many })
+            {
+                var row = (Border)TereditorToolsRow.Create(state, groups);
+                var parts = row.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Name).ToArray();
+                Require(parts.SequenceEqual(["TereditorToolsName", "TereditorToolsStatus", "TereditorToolsProvenance"]), $"{state}: the row's parts are {string.Join(",", parts)}");
+                Require(row.Classes.Contains(TereditorToolsRow.RowClass) && row.Name == TereditorToolsRow.ControlName, $"{state}: the row is named and classed");
+                Require(!row.GetLogicalDescendants().OfType<TextBlock>().Any(text => ToolNames.Concat(["spec_search"]).Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)), $"{state}: the row lists no tool name inline");
+                var button = row.GetLogicalDescendants().OfType<Button>().Single();
+                Require(button.Name == TereditorToolsRow.OpenName && button.Content as string == "3 tools…", $"{state}: the button reads \"{button.Content}\"");
+            }
         }
+        var popup = TereditorToolsPopup.Content(many);
+        var listed = popup.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.Name == "TereditorToolToolName").Select(text => text.Text).ToArray();
+        Require(listed.SequenceEqual(["workspace_create", "set_title", "spec_search"]), "the popup lists the tools by source: " + string.Join(",", listed));
+        Require(TereditorToolsRow.Create(TereditorToolsState.Off, []).GetLogicalDescendants().OfType<Button>().Count() == 0, "an empty tool list shows no button");
     }
 
     // Pi's start button: a click starts, the right-click menu continues and resumes with Pi's own flags; a chat has the same two.

@@ -480,7 +480,15 @@ Tereditor.Plugins.Agent.UI.TereditorToolsState.Off = 1 -> Tereditor.Plugins.Agen
 Tereditor.Plugins.Agent.UI.TereditorToolsState.Provided = 0 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
 Tereditor.Plugins.Agent.UI.TereditorToolsState.Unavailable = 2 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
 Tereditor.Plugins.Agent.UI.TereditorToolsState.Unconfirmed = 3 -> Tereditor.Plugins.Agent.UI.TereditorToolsState
-static Tereditor.Plugins.Agent.UI.TereditorToolsRow.Create(Tereditor.Plugins.Agent.UI.TereditorToolsState state, System.Collections.Generic.IReadOnlyList<string!>? tools = null, string! reason = "", Avalonia.Controls.Control? details = null) -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.TereditorToolsRow.Provenance(Tereditor.Plugins.Agent.UI.TereditorToolsState state, string! reason = "") -> string!
-static readonly Tereditor.Plugins.Agent.UI.TereditorToolsRow.DefaultTools -> System.Collections.Generic.IReadOnlyList<string!>!
 Tereditor.Plugins.Agent.UI.TereditorToolsRow
+static Tereditor.Plugins.Agent.UI.TereditorToolsRow.Create(Tereditor.Plugins.Agent.UI.TereditorToolsState state, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>? groups = null, string! reason = "", string! agentName = "") -> Avalonia.Controls.Control!
+static readonly Tereditor.Plugins.Agent.UI.TereditorToolsRow.DefaultGroups -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>!
+const Tereditor.Plugins.Agent.UI.TereditorToolsRow.OpenName = "TereditorToolsOpen" -> string!
+static Tereditor.Plugins.Agent.UI.TereditorToolsRow.CountLabel(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups) -> string!
+static Tereditor.Plugins.Agent.UI.TereditorToolsRow.CountLine(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups) -> string!
+Tereditor.Plugins.Agent.UI.TereditorToolsPopup
+const Tereditor.Plugins.Agent.UI.TereditorToolsPopup.Tag = "TereditorToolsDialog" -> string!
+const Tereditor.Plugins.Agent.UI.TereditorToolsPopup.Prefix = "TereditorTool" -> string!
+static Tereditor.Plugins.Agent.UI.TereditorToolsPopup.Content(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.TereditorToolsPopup.ShowAsync(Avalonia.Controls.Window! owner, string! agentName, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups) -> System.Threading.Tasks.Task!
