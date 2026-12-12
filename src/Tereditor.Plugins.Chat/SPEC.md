@@ -295,6 +295,20 @@ Text starts at the same x in every kind of row. A prompt's bubble sits `Pad` (12
 
 Search history is a row of the composer's "+" menu, not a button in the prompt box; it opens the same prompt and conversation search. It has no keyboard shortcut.
 
+## Find in chat
+
+Find in Chat (`ChatView.Find.cs`, `ChatFind`, `ChatList.Find.cs`) opens the kit's find bar (`FindBar` with an `IFindSource`) at the top right of the transcript: the same look, the count as `3/17` (screen readers hear "3 of 17"), Enter for the next match and Shift+Enter (or Mod+G and Mod+Shift+G) for the previous, both wrapping, and Escape to close. It has no case toggle, because the editor's find has none; matching ignores case. The bar is made the first time it opens.
+
+- Opening. The keymap action Find in Chat (`KeymapActions.FindInChat`, Mod+F: Command-F on macOS, Ctrl+F elsewhere) runs only while the keyboard focus is inside the chat (the transcript, the composer or the bar): the view is an `IFindScope` and the window asks `FindScopes.Focused`. An editor or document with its own find handles Mod+F before the chord reaches the window, and with the focus in a terminal or anywhere else the chord goes on unused. On macOS, Edit › Find in Chat does the same and is enabled while a chat has focus; Edit › Find keeps the Command-F key equivalent and forwards the chord to the focused control, which in a chat reaches this command.
+- What is searched. Every row of the transcript, not only the rows laid out: each row's selectable text as it reads unfolded (prompts, replies as rendered text, not Markdown source, so a link's address is not a match; tool call titles, input and the output the card shows; thinking text; notices). A tool output cut by the card or the wire is searched as far as the card shows it. A subagent's own messages live in its thread dialog, which has no find bar.
+- Threads. Row texts are read on the UI thread in slices of about 8 ms and kept by row revision, so a later query reads nothing again; the matching runs on the thread pool over that copy. A newer query or a closed bar cancels the run, and a stale result is dropped.
+- Matches are a row id and an offset into that text, like the selection, so they outlive virtualization. Every match the drawn rows show gets a faint wash in the theme's warning hue and the current one a stronger wash with an accent ring; the selection is left alone.
+- The current match. A new query starts at the first match from the top of the viewport down. Stepping scrolls the match into the upper third of the viewport unless it is in view, through the reading anchor, so the list lets go of the end and heights corrected above do not move the match away. A match inside a folded tool call, thinking block or long prompt opens that block; the count does not change.
+- Streaming. While the bar is open, changed rows are searched again 150 ms after the last change; the current match stays the same match, and the view does not move.
+- Escape in the bar closes it and does not interrupt a running turn. Closing clears every highlight and gives the focus back.
+
+Check: `--chat-find` (a 800-row chat: the count over folded and never-drawn rows, link text but not link address, the wrap both ways, a match far above the viewport scrolled into view, folded thinking and tool blocks opened by stepping, a streamed match joining the count, Mod+G, no match, Escape while running, highlights cleared on close, and the command's focus scope). Only a real macOS run shows that Command-F from the menu bar reaches the chat and that the native Edit menu enables Find in Chat by focus.
+
 ## Inline A2UI
 
 A reply or tool result may carry A2UI 1.0 messages (`application/a2ui+json`). `ChatA2ui` finds them: an ACP or MCP
@@ -325,7 +339,7 @@ composer and is never claimed. A user bubble that starts with `[A2UI action "nam
 ## Checks
 
 The view is covered by `--claude-chat-ui` and `--claude-chat-e2e` (two views of one host for the shared draft), the records and the Claude Code host by `--claude-chat-host`, the
-chips by `--chat-chips`, mentions by `--chat-mentions`, the ACP and Pi hosts by `--acp` and `--pi`, and the
+chips by `--chat-chips`, mentions by `--chat-mentions`, find by `--chat-find`, the ACP and Pi hosts by `--acp` and `--pi`, and the
 project and dependency rules by `--conformance` (the boundary table).
 
 Every chat host registers a handler for each `ChatContract` command the view sends (a tab's rename is `SetTitle`), or answers with a sentence when it cannot do it. `--chat-commands` scans the view's sources for the commands it requests and fails when the ACP or Pi host has no handler; the commands the view sends only when a header flag offers them (`SetDraft`, `RunShell`, `StopShell`, `DismissSide`, `SetOption`, `DebugLog`, `DebugClear`) are exempt. It also renames an ACP chat. ACP keeps the name in the chat's record and the agent's own title no longer replaces it; Pi sends `set_session_name`.

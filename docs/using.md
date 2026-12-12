@@ -35,10 +35,11 @@
 - Settings › Keymap picks the keymap preset: the built-in IntelliJ one (the macOS or the Windows/Linux version, whichever matches your system) or a custom one. The choice applies at once to every window.
 - New preset duplicates the selected preset under a name you type; Rename, Duplicate and Delete work on custom presets. Deleting the active one returns to IntelliJ. IntelliJ itself is read-only: the first edit makes a custom copy and switches to it.
 - Select an action and press Edit (or double-click it), then press the new shortcut. Escape cancels; Backspace or Delete clears it. Each action holds up to two shortcuts. A shortcut another action uses is reported by name and can be reassigned; keys terminals need (for example Ctrl+C) are refused. Reset to preset puts a row back to the preset the copy was made from.
-- Actions are grouped by area (General, Navigation, View, Tabs and windows, Language), and each plugin's actions form a group of their own under Plugins. Click a group to collapse it; search looks across every group and opens the ones with a match. The page shows how many shortcuts are used twice, and Reset group puts a whole group back to its preset in a custom preset.
+- Actions are grouped by area (General, Navigation, View, Tabs and windows, Chat, Language), and each plugin's actions form a group of their own under Plugins. Click a group to collapse it; search looks across every group and opens the ones with a match. The page shows how many shortcuts are used twice, and Reset group puts a whole group back to its preset in a custom preset.
 - Language covers the editor's language-server actions: Go to Declaration (⌘B or F12; F12 on Windows and Linux), Go to Type Declaration (⌘⇧B), Go to Implementation (⌘⌥B), Find Usages (⌥F7), Document Symbols (⌘F12), plus Workspace Problems and the language server controls, which have no shortcut until you give them one. The editor's context menu and the Edit menu show the current shortcuts.
 - A plugin's actions keep your shortcuts when the plugin is turned off: they stop working and the page lists them as plugin not available, then come back when you turn the plugin on again.
-- Text-editing keys, terminal keys, chat composer keys, find and save are not part of the keymap.
+- Chat has Find in Chat (⌘F; Ctrl+F on Windows and Linux). It works only while an AI chat has focus, so an editor or terminal keeps its own ⌘F.
+- Text-editing keys, terminal keys, chat composer keys, find in editors and documents, and save are not part of the keymap.
 
 ## Files and editing
 
@@ -71,4 +72,5 @@ See [Terminal rendering](terminal.md) for how terminals draw.
 
 - [Agents](agents.md) covers the agent panes, worktrees and environments, and [ACP agents](agents.md#acp-agents-early-support) (early support).
 - In the Claude Code chat, a dynamic workflow or monitor is one card: its name, description, phases, status and result, with the script folded away. Its completion updates that card instead of adding a message.
+- Find text in an AI chat with ⌘F (Ctrl+F on Windows and Linux) while the chat has focus, or with Edit › Find in Chat. It searches the whole conversation, including tool output and thinking. Enter goes to the next match and Shift+Enter to the previous one; the count shows which match you are on. A match inside a folded tool call or thinking block opens it. Escape closes the bar.
 - [Remote hosts and clients](remote.md) covers working on a host from another desktop or [Android](android.md).

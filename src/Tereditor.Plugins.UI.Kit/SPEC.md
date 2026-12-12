@@ -22,6 +22,11 @@ endless bar and Cancel), `HoverLink` and `LinkedTextBlock` (link-like text and p
 (how running text quotes a tab's title), `Units` (a number and its unit joined by a no-break space) and `ViewerLimits`
 (the sizes past which a viewer degrades).
 
+`FindBar` searches the controls under a root (editors and rendered text), or, given an `IFindSource`, is only the input and
+the count while the source finds, highlights and reveals matches itself and reports the count; the drawn, virtualized chat
+transcript uses that form. The count reads `3/17` everywhere, and its automation name "3 of 17". `IFindScope` and
+`FindScopes.Focused` let a window command open the find bar of the view that holds the focus.
+
 ## List and pane
 
 `MasterDetail` is a list on the left and the selected item's pane on the right. The list is 280 px wide by default (`RailWidth`) and the user drags the divider to resize it. Rows come from `Row`: icon, name, a small note after the name (a version), one trimmed line of description, an optional trailing action (an Install button, a check mark) and an optional red problem dot. `Group` adds a heading between groups of rows; a heading is never selected and never reported. The list takes the height it is given and scrolls on its own, and the pane scrolls on its own when it is taller; the header above the list and the footer under it stay put. `SetRows` keeps the selection and does not raise `Selected`. The ACP settings and the Model providers page use it.
