@@ -4,7 +4,11 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in the owning module `SPEC.md` files and open work is in [STATUS.md](STATUS.md); this file is not
 a second contract and code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## YYYY-MM-DD — topic`, at most about ten lines:
+Rules for adding to it: one short entry per landed task (heading `## 2026-12-12 — Find in AI chat, tools popup, path-control checks
+
+Mod+F finds across every agent chat, from the data rather than the rows on screen (`--chat-find`, gated). The tereditor-tools row is now a count button with a popup; only ACP agents pass the full tool list, the others still show the three LSP tools. Checks broken by the path control read its full text now. Not verified: macOS rendering of the popup and find bar; Android and Browser builds; the full suite on the combined tip (CI is the first run).
+
+## YYYY-MM-DD — topic`, at most about ten lines:
 what changed, checks run, what was not verified). Keep roughly the last twenty entries; when adding one, delete the
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
@@ -114,31 +118,3 @@ focused text field. Check: `--blueprint-ui` (find section, light and dark PNGs u
 ## 2026-12-03 — Claude Code: code mode remembered per session
 - Settings switch, launcher menu item, `TerminalAgentRecord.CodeMode` and `ChatRecord.CodeMode`; revive, continue, resume and chat resume set the variable to 1 or 0 from the session's own file or record, never the setting. Facts in the Claude Code SPEC.
 - Checks: see the commit report. Not run: a live code mode session, macOS, Windows.
-
-## 2026-12-07 — ACP detail: the version once
-
-A registry agent's detail page no longer repeats its version: the Version line is dropped where the source line names it (npm or PyPI spec), kept for a download with no versioned source, and an update reads "Installed X. Version Y is available." The Agent pane's Context tab follows the same rule. Checked: Release build, `--acp` (detail page renders light and dark, four fixtures), format. Not checked: full suite, macOS, the Pi and omp settings pages (their version lines sit beside managed-download notes, not a Source line).
-
-## 2026-12-07 — Forge Actions: filter row no longer overlaps
-
-- The runs table header (count, auto-refresh, filters) is one wrapping row; the sidebar hides below 560 px. Issues, pull requests and generic views already wrap their chips.
-- Checks: `--github-browser` (new width sweep, 1280 to 320 px, both themes, renders), format, full suite.
-- Not verified: macOS, Metal and packaging (CI only). Run rows at very narrow widths are still cramped.
-
-## 2026-12-07 — Agent pane: ACP Capabilities lists tereditor's tools
-
-- ACP sessions already got tereditor's MCP server (HTTP, or the stdio bridge) in `session/new` and `session/load`; the tab was only empty. It now shows the support line and the tools grouped by plugin, read from the server's own `tools/list` (tools carry `_meta["tereditor/source"]`); an agent that cannot take MCP gets one plain note.
-- The Capabilities tabs of Claude Code, Codex, Pi and omp list no tereditor tools (Claude Code's Context tab lists its measured MCP tools; Pi's Context has one read-only `tereditor` row). Left as is: each would need its own list request; `AgentToolsSection` is ready for them. The stdio bridge only runs where the host process is the desktop executable (`Tereditor.UI` handles `--acp-mcp-bridge`).
-- Checks: build, format, `--acp`, `--agent-pane`, full gate in three shards. Not run: macOS, Metal, packaging.
-
-## 2026-12-07 — Rail rows drag their path into shells, agents and chats
-- Workspace and project rows drag (mouse, past about 6 px; click unchanged) with `WorkspacePathFormat`; plain shells (new, also for Files pane entries), agent terminals (`FileDrop.InsertPath`) and chat composers (caret text, outlined) take the quoted host path, never Enter. `ITerminalBackend.Paste` brackets in Skia only.
-- Checks: `--path-drop` (new, rail drag, exact strings, invalid targets, light and dark renders), `--file-drop` updated. Not run: macOS, Windows, a live shell's bracketed paste, Android, browser drags.
-
-## 2026-12-03 — Claude Code agent teams: teammates as terminals
-- Settings › Claude Code › Agent teams (off, in the lead, as terminals) and a "With agent teams" launcher item. Teammates as
-  terminals answers Claude Code's `tmux -L claude-swarm-*` calls through a shim on the launch line's `PATH` and the plugin's
-  `tmux/<token>` route; `TMUX` stays unset (`--teammate-mode tmux`). Trace, commands and fragile points: Claude Code SPEC, Agent teams.
-- Teammates are a companion of the lead; companions with several items share one selector header (Plugins UI SPEC, W6).
-- Checks run on Linux: build, format, `--agent-teams` (replay, real tmux 3.4 oracle, shim end to end, drift against CLI
-  2.1.335, workbench companion and renders), `--claude-code`. Not run: macOS, Metal, Windows (in-process only), a real team in the app.
