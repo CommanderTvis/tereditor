@@ -721,14 +721,14 @@ internal static class ClaudeCodeChecks
             var chip = all.Single(control => control.Name == "ClaudeScopeChip");
             var remove = all.OfType<Button>().Single(button => button.Name == "ClaudeSettingRemove");
             var bounds = new Rect(row.Bounds.Size);
-            var label = open.GetVisualDescendants().OfType<TextBlock>().Single();
+            var label = open.GetVisualDescendants().OfType<PathText>().Single();
             foreach (var part in new Control[] { open, chip, remove })
                 Require(part.Bounds.Width > 0 && bounds.Contains(In(part).TopLeft) && In(part).Right <= bounds.Right + 0.5 && In(part).Bottom <= bounds.Bottom + 0.5,
                     $"Footer control {part.Name} must sit inside the row at {narrow}px (marked: {marked}): {In(part)} in {bounds}.");
             Require(remove.Bounds.Width >= remove.DesiredSize.Width - 0.5 && In(remove).Right <= bounds.Right + 0.5 && !In(open).Intersects(In(remove)) && !In(chip).Intersects(In(remove)),
                 "Remove keeps its full size at the right and nothing overlaps it.");
-            Require(label.Bounds.Width <= open.Bounds.Width + 0.5 && FullWidth(label) > open.Bounds.Width && Avalonia.Controls.ToolTip.GetTip(open) as string == path,
-                "The long path trims inside the space left and keeps the full path as its tip.");
+            Require(label.Bounds.Width <= open.Bounds.Width + 0.5 && label.Shown!.Contains('…') && label.Shown.StartsWith("/Users", StringComparison.Ordinal) && Avalonia.Controls.ToolTip.GetTip(open) as string == path,
+                $"The long path trims inside the space left and keeps the full path as its tip (shown '{label.Shown}', label {label.Bounds.Width}, button {open.Bounds.Width}, tip '{Avalonia.Controls.ToolTip.GetTip(open)}').");
             Require(all.Any(control => control.Name == "ClaudeOverrideMark") == marked && (!marked || In(all.Single(control => control.Name == "ClaudeOverrideMark")).Right <= bounds.Right + 0.5),
                 "The info mark is inside the row for a marked key and absent otherwise.");
         }

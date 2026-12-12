@@ -109,7 +109,8 @@ internal static class CodexE2E
     private static bool Has(Control scope, string name) => All<Control>(scope, name).Count > 0;
 
     private static string Texts(Control control) =>
-        string.Join(" ", new[] { control }.Concat(control.GetLogicalDescendants()).OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).Select(text => text.Text));
+        string.Join(" ", new[] { control }.Concat(control.GetLogicalDescendants().OfType<Control>()).Where(item => item.IsEffectivelyVisible && item is TextBlock { Name: not "PathTextBlock" } or PathText)
+            .Select(item => item is PathText path ? path.FullText : ((TextBlock)item).Text));
 
     private sealed class Codex : IDisposable
     {

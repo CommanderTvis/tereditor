@@ -4425,7 +4425,7 @@ internal static partial class ClaudeChatUiChecks
             var buttons = panel.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.StartsWith("ChatPermOption_", StringComparison.Ordinal) == true).ToList();
             Require(view.RequestPrompt == "Allow \"Create file\"?" && buttons.Count == 4 && string.Join("|", buttons.Select(button => string.Concat(button.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text + " ")).Trim())) == "1 Yes, once|2 Yes, always|3 No|4 Never",
                 "The card shows the agent's own answers, in its order.");
-            Require(Text().Contains("/work/a.txt:3", StringComparison.Ordinal) && Text().Contains("echo hi", StringComparison.Ordinal) && Text().Contains("+ one", StringComparison.Ordinal) && Text().Contains("(new file)", StringComparison.Ordinal) && Text().Contains("edit", StringComparison.Ordinal),
+            Require(Text().Contains("/work/a.txt:3", StringComparison.Ordinal) && Text().Contains("echo hi", StringComparison.Ordinal) && Text().Contains("+ one", StringComparison.Ordinal) && Text().Contains("New file", StringComparison.Ordinal) && Text().Contains("edit", StringComparison.Ordinal),
                 "The card shows the kind, the file, the command and the new file's lines.");
             var warning = panel.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name?.StartsWith("ChatPermOptionWarning_", StringComparison.Ordinal) == true);
             var card = panel.GetVisualDescendants().OfType<StackPanel>().First(item => item.Name == "ChatPermission");

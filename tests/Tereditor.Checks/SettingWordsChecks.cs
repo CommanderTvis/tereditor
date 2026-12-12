@@ -282,9 +282,10 @@ internal static class SettingWordsChecks
     private static Control Line(Control root, string key) => All(root).Single(control => control.Name is "ClaudeSetting" or "CodexSetting" && Equals(control.Tag, key));
     private static Control Group(Control root, string key) => All(root).Single(control => control.Name is "ClaudeSettingGroup" or "CodexSettingGroup" && Equals(control.Tag, key));
     // What a person reads: visible text, leaving out the scope chips and the row actions.
-    private static string[] Texts(Control root) => [.. All(root).OfType<TextBlock>().Where(text => text.IsVisible &&
-        !text.GetLogicalAncestors().OfType<Control>().Any(parent => parent.Classes.Contains("row-action") || parent.Name?.EndsWith("ScopeChip", StringComparison.Ordinal) == true))
-        .Select(text => text.Text ?? "")];
+    // A path control reads as its whole text, not as what it shows after trimming.
+    private static string[] Texts(Control root) => [.. All(root).Where(control => control is TextBlock { IsVisible: true, Name: not "PathTextBlock" } or PathText { IsVisible: true } &&
+        !control.GetLogicalAncestors().OfType<Control>().Any(parent => parent.Classes.Contains("row-action") || parent.Name?.EndsWith("ScopeChip", StringComparison.Ordinal) == true))
+        .Select(control => control is PathText path ? path.FullText : ((TextBlock)control).Text ?? "")];
     private static void Type(TextBox box, string text)
     {
         box.Text = text;
