@@ -61,7 +61,18 @@ Tereditor.Plugins.UI.Kit.Editor.EditorFrame
 Tereditor.Plugins.UI.Kit.Editor.EditorFrame.Editor.get -> Tereditor.Scintilla.ScintillaEditor!
 Tereditor.Plugins.UI.Kit.Editor.EditorFrame.ThemeApplied -> System.Action?
 Tereditor.Plugins.UI.Kit.FindBar
-Tereditor.Plugins.UI.Kit.FindBar.Attach(Avalonia.Controls.Control! host) -> void
+Tereditor.Plugins.UI.Kit.FindBar.Attach(Avalonia.Controls.Control! host, bool open = true) -> void
+Tereditor.Plugins.UI.Kit.FindBar.FindBar(Tereditor.Plugins.UI.Kit.IFindSource! source) -> void
+Tereditor.Plugins.UI.Kit.FindBar.Step(int direction) -> void
+Tereditor.Plugins.UI.Kit.FindScopes
+Tereditor.Plugins.UI.Kit.IFindScope
+Tereditor.Plugins.UI.Kit.IFindScope.OpenFind() -> void
+Tereditor.Plugins.UI.Kit.IFindSource
+Tereditor.Plugins.UI.Kit.IFindSource.Clear() -> void
+Tereditor.Plugins.UI.Kit.IFindSource.Found -> System.Action<int, int>?
+Tereditor.Plugins.UI.Kit.IFindSource.Search(string! query) -> void
+Tereditor.Plugins.UI.Kit.IFindSource.Step(int direction) -> void
+static Tereditor.Plugins.UI.Kit.FindScopes.Focused(Avalonia.Controls.TopLevel? top) -> Tereditor.Plugins.UI.Kit.IFindScope?
 Tereditor.Plugins.UI.Kit.FindBar.Close() -> void
 Tereditor.Plugins.UI.Kit.FindBar.FindBar(System.Func<Avalonia.Controls.Control?>! root) -> void
 Tereditor.Plugins.UI.Kit.FindBar.Missed.get -> bool

@@ -146,6 +146,18 @@ internal sealed class ChatRowLayout : IDisposable
             if (plan.Fragment is null && plan.Top + plan.Height >= top && plan.Top <= bottom) plan.Fragment = Fragment(plan.Piece, plan.Caret);
     }
 
+    /// <summary>Realizes the block that holds a character offset of the selectable text, so <see cref="RangeRects"/> can place it wherever it lies.</summary>
+    internal void RealizeOffset(int offset)
+    {
+        var start = 0;
+        foreach (var plan in plans)
+        {
+            var length = plan.Texts.Sum(text => text.Length + 1);
+            if (offset < start + length) { plan.Fragment ??= Fragment(plan.Piece, plan.Caret); return; }
+            start += length;
+        }
+    }
+
     /// <summary>The offset of the character nearest a point of the row, or -1 when no text is realized.</summary>
     internal int OffsetAt(Point point)
     {

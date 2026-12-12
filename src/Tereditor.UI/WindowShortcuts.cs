@@ -51,10 +51,13 @@ public static class WindowShortcuts
     /// <summary>Ghostty's redo: closes the tab undo reopened.</summary>
     public static readonly WindowShortcut RedoClose = new(KeymapActions.RedoClose);
 
+    /// <summary>Opens the find bar of the AI chat that has the keyboard focus; with the focus anywhere else the chord goes on unused.</summary>
+    public static readonly WindowShortcut FindInChat = new(KeymapActions.FindInChat);
+
     /// <summary>The close chord menus show; <see cref="AppCommands"/> decides when it applies.</summary>
     public static KeyGesture Close => Mod(Key.W);
 
     /// <summary>Every chord, in dispatch order: a more specific chord precedes the one it would also match.</summary>
     public static IReadOnlyList<WindowShortcut> All { get; } =
-    [OpenProject, NewWindow, SearchWorkspace, GoToFile, NewWorkspace, Settings, ToggleLeft, ToggleRight, ZoomIn, ZoomOut, ZoomReset, Refresh, Back, Forward, UndoClose, RedoClose];
+    [OpenProject, NewWindow, SearchWorkspace, GoToFile, NewWorkspace, Settings, ToggleLeft, ToggleRight, ZoomIn, ZoomOut, ZoomReset, Refresh, Back, Forward, UndoClose, RedoClose, FindInChat];
 }

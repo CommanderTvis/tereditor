@@ -220,6 +220,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         body.Children.Add(list);
         body.Children.Add(jump);
         InitDebug(body);
+        InitFind(body);
         Place(body, 3);
         Place(widgetsAbove, 4);
         Place(requestPanel, 5);
@@ -559,7 +560,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     }
 
     // Shift+Tab cycles the permission mode, and Esc interrupts the turn from anywhere in the view: not while a request is waiting for an answer
-    // (Esc declines that), and not while a menu or the history overlay has the key.
+    // (Esc declines that), and not while a menu, the history overlay or the find bar has the key.
     private void ViewKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Tab && e.KeyModifiers == KeyModifiers.Shift)
@@ -567,7 +568,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             CycleMode();
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && status == ChatStatus.Running && transcript.PendingCount == 0 && !menu.IsOpen && !HistoryOpen)
+        else if (e.Key == Key.Escape && status == ChatStatus.Running && transcript.PendingCount == 0 && !menu.IsOpen && !HistoryOpen && findBar?.IsKeyboardFocusWithin != true)
         {
             _ = Interrupt();
             e.Handled = true;

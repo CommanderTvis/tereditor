@@ -2227,6 +2227,7 @@ Tereditor.Host.Abstractions.KeymapAction.PluginName.get -> string!
 Tereditor.Host.Abstractions.KeymapAction.PluginName.init -> void
 const Tereditor.Host.Abstractions.KeymapActions.DocumentSymbols = "DocumentSymbols" -> string!
 const Tereditor.Host.Abstractions.KeymapActions.FindUsages = "FindUsages" -> string!
+const Tereditor.Host.Abstractions.KeymapActions.FindInChat = "FindInChat" -> string!
 const Tereditor.Host.Abstractions.KeymapActions.GoToDeclaration = "GoToDeclaration" -> string!
 const Tereditor.Host.Abstractions.KeymapActions.GoToImplementation = "GoToImplementation" -> string!
 const Tereditor.Host.Abstractions.KeymapActions.GoToTypeDeclaration = "GoToTypeDeclaration" -> string!

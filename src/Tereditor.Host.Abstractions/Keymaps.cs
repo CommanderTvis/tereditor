@@ -124,7 +124,7 @@ public static class KeymapActions
         Settings = "Settings", ToggleLeft = "ToggleLeft", ToggleRight = "ToggleRight", ZoomIn = "ZoomIn", ZoomOut = "ZoomOut", ZoomReset = "ZoomReset",
         Refresh = "Refresh", Back = "Back", Forward = "Forward", UndoClose = "UndoClose", RedoClose = "RedoClose",
         GoToDeclaration = "GoToDeclaration", GoToTypeDeclaration = "GoToTypeDeclaration", GoToImplementation = "GoToImplementation",
-        FindUsages = "FindUsages", DocumentSymbols = "DocumentSymbols", WorkspaceProblems = "WorkspaceProblems";
+        FindUsages = "FindUsages", DocumentSymbols = "DocumentSymbols", WorkspaceProblems = "WorkspaceProblems", FindInChat = "FindInChat";
 
     /// <summary>The group of the editor's language-server actions.</summary>
     public const string LanguageGroup = "Language";
@@ -147,6 +147,7 @@ public static class KeymapActions
         new(ZoomReset, "Actual size", "View"),
         new(UndoClose, "Reopen closed tab", "Tabs and windows"),
         new(RedoClose, "Close reopened tab", "Tabs and windows"),
+        new(FindInChat, "Find in chat", "Chat"),
         new(GoToDeclaration, "Go to Declaration", LanguageGroup),
         new(GoToTypeDeclaration, "Go to Type Declaration", LanguageGroup),
         new(GoToImplementation, "Go to Implementation", LanguageGroup),
@@ -278,6 +279,8 @@ public sealed class KeymapBindings
         (KeymapActions.Forward, ["Mod+CloseBracket"], ["Alt+Right"]),
         (KeymapActions.UndoClose, ["Mod+Shift+T", "Mod+Z"], ["Mod+Shift+T", "Mod+Z"]),
         (KeymapActions.RedoClose, ["Mod+Shift+Z"], ["Mod+Shift+Z"]),
+        // Find in an AI chat: acts only while the chat has focus, so an editor or terminal keeps its own Mod+F.
+        (KeymapActions.FindInChat, ["Mod+F"], ["Mod+F"]),
         // Language: IntelliJ's chords. Workspace Problems
         // (Alt+6) would reach terminals, so it has no default.
         (KeymapActions.GoToDeclaration, ["Mod+B", "F12"], ["Mod+B", "F12"]),

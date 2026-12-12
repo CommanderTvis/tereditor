@@ -111,6 +111,7 @@ public static class ApplicationMenu
         edit.Items.Add(Follow(Item("Undo Close Tab", WindowShortcuts.UndoClose.Gesture, () => window.UndoClose()), WindowShortcuts.UndoClose, window));
         edit.Items.Add(new NativeMenuItemSeparator());
         edit.Items.Add(Item("Find", Key.F, Command, () => Edit(window, Key.F, Command, box => Press(box, Key.F, Command))));
+        edit.Items.Add(FindInChat(window));
         edit.Items.Add(Shortcut("Go to File…", WindowShortcuts.GoToFile));
         edit.Items.Add(new NativeMenuItemSeparator());
         var language = Language(window);
@@ -211,6 +212,25 @@ public static class ApplicationMenu
         Refresh();
         secure.Changed += Changed;
         window.Closed += (_, _) => secure.Changed -= Changed;
+        return item;
+    }
+
+    /// <summary>
+    /// Find in Chat opens the find bar of the AI chat that has focus, and is enabled while one has. Find already carries Command-F and
+    /// forwards it to the focused control, which in a chat reaches this command; so this item shows the command's chord only when the
+    /// keymap gives it another one, and the system never sees two items with the same key equivalent.
+    /// </summary>
+    private static NativeMenuItem FindInChat(WorkbenchWindow window)
+    {
+        var item = Item("Find in Chat", Key.None, KeyModifiers.None, () => FindScopes.Focused(window)?.OpenFind());
+        void Gesture() => item.Gesture = !ActiveKeymap.Recording && WindowShortcuts.FindInChat.Gesture is { Key: not Key.None } gesture &&
+            !(gesture.Key == Key.F && gesture.KeyModifiers == Command) ? gesture : null;
+        Gesture();
+        ActiveKeymap.Changed += Gesture;
+        window.Closed += (_, _) => ActiveKeymap.Changed -= Gesture;
+        void Refresh() => item.IsEnabled = FindScopes.Focused(window) is not null;
+        Refresh();
+        window.AddHandler(InputElement.GotFocusEvent, (_, _) => Refresh(), RoutingStrategies.Bubble, handledEventsToo: true);
         return item;
     }
 

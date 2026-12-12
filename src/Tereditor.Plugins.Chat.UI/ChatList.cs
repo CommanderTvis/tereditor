@@ -35,7 +35,7 @@ internal interface IChatRowActions
 /// guesses that are refined as rows come into view, and the row being read stays where it is while that happens: the reading band, a line
 /// inset from the viewport's top (after upstream's turn inset), names the row and the offset into it that scrolling restores.
 /// </summary>
-internal sealed class ChatList : ScrollViewer
+internal sealed partial class ChatList : ScrollViewer
 {
     private const int HeightLimit = 200_000;
     private const int KeptLayouts = 6;
@@ -542,6 +542,7 @@ internal sealed class ChatList : ScrollViewer
         var used = new HashSet<(string, int, int)>();
         var changed = false;
         var w = (int)Math.Round(width);
+        var marksDrawn = 0;
         Frames++;
         if (Math.Abs(surface.Bounds.Width - width) >= 1) StaleFrames++;
         for (var i = Math.Max(0, RowAt(from)); i < rows.Count && tops[i] <= to; i++)
@@ -558,6 +559,7 @@ internal sealed class ChatList : ScrollViewer
             {
                 // A folded row's whole line is its Toggle target; once the row wears the selection ring that line is not washed as well, so a selected row is the ring alone.
                 layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Kind == ChatHitKind.Link ? washed.Hit.Bounds : washed.Hit.Bounds.Inflate(2) : null, copiedCode);
+                marksDrawn += DrawFound(context, row, layout, key);
                 if (hoverHit is { } over && over.RowId == row.Id) DrawHover(context, over.Hit);
                 if (focusStop is { } stop && row.Id == selectedId && surface.IsFocused)
                 {
@@ -571,6 +573,7 @@ internal sealed class ChatList : ScrollViewer
             }
         }
         Trim(used);
+        FoundMarksDrawn = marksDrawn;
         if (changed) { Corrections++; topsDirty = true; SchedulePass(); }
     }
 

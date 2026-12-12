@@ -205,6 +205,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         // A text box or editor keeps its own undo; off macOS a terminal keeps Ctrl+Z for its shell.
         (WindowShortcuts.UndoClose, () => CanUndoClose() && UndoCloseFocusAllows(!OperatingSystem.IsMacOS()), () => UndoClose()),
         (WindowShortcuts.RedoClose, () => CanRedoClose() && UndoCloseFocusAllows(!OperatingSystem.IsMacOS()), RedoClose),
+        // Only a focused chat takes it: an editor handles its own Mod+F before the chord reaches the window, and elsewhere it goes unused.
+        (WindowShortcuts.FindInChat, () => FindScopes.Focused(this) is not null, () => FindScopes.Focused(this)?.OpenFind()),
     ];
 
     /// <summary>The first chord in <see cref="WindowShortcuts.All"/> order that matches and is enabled.</summary>
