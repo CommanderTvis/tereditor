@@ -146,6 +146,9 @@ internal sealed class ChatRowLayout : IDisposable
             if (plan.Fragment is null && plan.Top + plan.Height >= top && plan.Top <= bottom) plan.Fragment = Fragment(plan.Piece, plan.Caret);
     }
 
+    /// <summary>Where a folded long prompt cuts its text off ("Show more"); null when nothing is cut.</summary>
+    internal Rect? FoldClip => plansClip;
+
     /// <summary>Realizes the block that holds a character offset of the selectable text, so <see cref="RangeRects"/> can place it wherever it lies.</summary>
     internal void RealizeOffset(int offset)
     {

@@ -27,6 +27,8 @@ internal sealed class ChatFind : IFindSource
     private int current = -1;
     private CancellationTokenSource? job;
     private bool refreshPosted;
+    // A new query waits to be scrolled to until a run applies; a refresh that cancels its run must not drop that.
+    private bool revealPending;
 
     internal ChatFind(ChatList list, Action<string> unfold)
     {
@@ -48,10 +50,17 @@ internal sealed class ChatFind : IFindSource
     /// <summary>The rows read for find so far, to show a long search reads each row once.</summary>
     internal int RowsRead { get; private set; }
 
+    /// <summary>The longest stretch the UI thread spent on find at once: a slice of reading rows, or applying a result.</summary>
+    internal TimeSpan LongestSlice { get; private set; }
+
+    /// <summary>Searches again now, as a changed row does after its pause; the current match stays.</summary>
+    internal void Refresh() { if (query.Length > 0) _ = RunAsync(); }
+
     public void Search(string next)
     {
         query = next;
-        _ = RunAsync(reveal: true);
+        revealPending = true;
+        _ = RunAsync();
     }
 
     public void Step(int direction)
@@ -65,6 +74,7 @@ internal sealed class ChatFind : IFindSource
     {
         job?.Cancel();
         job = null;
+        revealPending = false;
         query = "";
         matches = [];
         byRow = [];
@@ -80,19 +90,18 @@ internal sealed class ChatFind : IFindSource
         DispatcherTimer.RunOnce(() =>
         {
             refreshPosted = false;
-            if (query.Length > 0) _ = RunAsync(reveal: false);
+            if (query.Length > 0) _ = RunAsync();
         }, TimeSpan.FromMilliseconds(150));
     }
 
-    private async Task RunAsync(bool reveal)
+    private async Task RunAsync()
     {
         job?.Cancel();
         var cancel = new CancellationTokenSource();
         job = cancel;
         var token = cancel.Token;
         var needle = query;
-        if (needle.Length == 0) { Apply(needle, [], reveal, null); job = null; return; }
-        var kept = current >= 0 && current < matches.Count ? matches[current] : ((string Id, int Row, int Start)?)null;
+        if (needle.Length == 0) { job = null; revealPending = false; Apply(needle, [], false, null); return; }
         // The rows as they are now, and each one's text: a row whose revision is known is not read again.
         var rows = list.Rows.ToArray();
         var snapshot = new (string Id, string Text)[rows.Length];
@@ -109,6 +118,7 @@ internal sealed class ChatFind : IFindSource
             snapshot[i] = (row.Id, known.Text);
             if (clock.ElapsedMilliseconds >= SliceMilliseconds)
             {
+                if (clock.Elapsed > LongestSlice) LongestSlice = clock.Elapsed;
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
                 if (token.IsCancellationRequested) return;
                 clock.Restart();
@@ -119,17 +129,24 @@ internal sealed class ChatFind : IFindSource
             var live = rows.Select(row => row.Id).ToHashSet();
             foreach (var gone in texts.Keys.Where(id => !live.Contains(id)).ToArray()) texts.Remove(gone);
         }
+        if (clock.Elapsed > LongestSlice) LongestSlice = clock.Elapsed;
         List<(string Id, int Row, int Start)> found;
         try { found = await Task.Run(() => Match(snapshot, needle, token), token); }
         catch (OperationCanceledException) { return; }
         if (token.IsCancellationRequested || !ReferenceEquals(job, cancel)) return;
         job = null;
+        clock.Restart();
         var rowsFound = new Dictionary<string, (string Text, IReadOnlyList<int> Starts)>();
         foreach (var group in found.GroupBy(match => match.Row))
             rowsFound[snapshot[group.Key].Id] = (snapshot[group.Key].Text, [.. group.Select(match => match.Start)]);
+        // Read now, not when the run started: a step taken while it ran is the match to keep.
+        var kept = current >= 0 && current < matches.Count ? matches[current] : ((string Id, int Row, int Start)?)null;
+        var reveal = revealPending;
+        revealPending = false;
         matches = found;
         byRow = rowsFound;
         Apply(needle, rowsFound, reveal, kept);
+        if (clock.Elapsed > LongestSlice) LongestSlice = clock.Elapsed;
     }
 
     /// <summary>Every occurrence of <paramref name="needle"/>, case-insensitively, without overlaps, in row order.</summary>
@@ -168,7 +185,7 @@ internal sealed class ChatFind : IFindSource
     private void Show(bool reveal)
     {
         var at = current >= 0 && current < matches.Count ? matches[current] : ((string Id, int Row, int Start)?)null;
-        if (reveal && at is { } match && list.Rows.FirstOrDefault(row => row.Id == match.Id) is { } row && byRow.TryGetValue(match.Id, out var shown) && !list.ShowsFindText(row, shown.Text))
+        if (reveal && at is { } match && list.Rows.FirstOrDefault(row => row.Id == match.Id) is { } row && byRow.TryGetValue(match.Id, out var shown) && list.HidesMatch(row, shown.Text, match.Start, query.Length))
             unfold(match.Id);
         list.SetFound(byRow, query.Length, at is { } target ? (target.Id, target.Start) : null);
         if (reveal && at is { } go) list.ScrollToMatch(go.Id, go.Start, query.Length);

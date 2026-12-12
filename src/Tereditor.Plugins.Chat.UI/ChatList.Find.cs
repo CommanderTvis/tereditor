@@ -34,13 +34,25 @@ internal sealed partial class ChatList
     /// </summary>
     internal string FindText(ChatRow row)
     {
-        if (row.Expanded) return TextOfRow(row);
+        // A reply has no fold: its text is the one kept for selection, so a streaming reply is not laid out twice.
+        if (row.Expanded || row.Item is ChatAssistantItem) return TextOfRow(row);
         using var open = ChatRowLayout.Build(row with { Expanded = true }, width, true, KnownFile);
         return open.SelectableText();
     }
 
-    /// <summary>Whether the row as it is drawn now shows the text it was searched in; false while a fold hides some of it.</summary>
-    internal bool ShowsFindText(ChatRow row, string text) => row.Expanded || TextOfRow(row) == text;
+    /// <summary>
+    /// Whether the row as drawn now hides a match: a folded tool call or thinking block leaves the text out, and a folded long prompt
+    /// keeps it but cuts it off below "Show more".
+    /// </summary>
+    internal bool HidesMatch(ChatRow row, string text, int start, int length)
+    {
+        if (!row.Expanded && TextOfRow(row) != text) return true;
+        var layout = LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(width)));
+        if (layout.FoldClip is not { } clip) return false;
+        layout.RealizeOffset(start);
+        var rects = layout.RangeRects(start, start + length);
+        return rects.Count == 0 || rects.Any(rect => rect.Bottom > clip.Bottom + 0.5);
+    }
 
     /// <summary>Sets the matches to draw (null clears them) and the current one.</summary>
     internal void SetFound(IReadOnlyDictionary<string, (string Text, IReadOnlyList<int> Starts)>? rowsFound, int length, (string Id, int Start)? currentMatch)
@@ -68,11 +80,14 @@ internal sealed partial class ChatList
         IBrush wash = new SolidColorBrush(hue, 0.28), strong = new SolidColorBrush(hue, 0.55);
         var ring = new Pen(Ui.Accent, 1);
         var drawn = 0;
+        // A folded long prompt draws its text through a clip; so do its marks.
+        using var clipped = layout.FoldClip is { } clip ? context.PushClip(clip) : default;
         foreach (var start in matches.Starts)
         {
             var isCurrent = foundCurrent is { } at && at.Id == row.Id && at.Start == start;
             foreach (var rect in layout.RangeRects(start, start + foundLength))
             {
+                if (layout.FoldClip is { } cut && rect.Top >= cut.Bottom) continue;
                 context.DrawRectangle(isCurrent ? strong : wash, isCurrent ? ring : null, rect, 2, 2);
                 drawn++;
             }

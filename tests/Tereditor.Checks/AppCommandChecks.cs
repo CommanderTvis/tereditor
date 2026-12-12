@@ -51,9 +51,9 @@ internal static class AppCommandChecks
             var chord = shortcut.Gesture;
             var reached = window.ShortcutFor(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = chord.Key, KeyModifiers = chord.KeyModifiers });
             // Search and Go to file are disabled at the Welcome screen, where its chord reaches nothing.
-            // Preferences has its own chord on macOS only. Undo and redo close act only with a closed tab to reopen.
+            // Preferences has its own chord on macOS only. Undo and redo close act only with a closed tab to reopen. Find in Chat acts only in a focused chat.
             Require(reached == shortcut || (shortcut == WindowShortcuts.SearchWorkspace || shortcut == WindowShortcuts.GoToFile || shortcut == WindowShortcuts.Settings && !mac ||
-                shortcut == WindowShortcuts.UndoClose || shortcut == WindowShortcuts.RedoClose) && reached is null, $"The {shortcut.Id} chord must reach its own command, reached {reached?.Id ?? "none"}.");
+                shortcut == WindowShortcuts.UndoClose || shortcut == WindowShortcuts.RedoClose || shortcut == WindowShortcuts.FindInChat) && reached is null, $"The {shortcut.Id} chord must reach its own command, reached {reached?.Id ?? "none"}.");
         }
         Require(window.ShortcutFor(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.O, KeyModifiers = KeyModifiers.None }) is null, "A bare letter is not a window chord.");
         void Press(Key key, RawInputModifiers modifiers, PhysicalKey physical) { window.KeyPress(key, modifiers, physical, null); Dispatcher.UIThread.RunJobs(); }
@@ -118,6 +118,31 @@ internal static class AppCommandChecks
         Pump(() => !window.OpenSettingsViews.Any(), "Mod+W did not dismiss Settings.");
         Require(window.IsVisible && Has("close-a"), "Dismissing Settings with Mod+W must not close the window or a tab.");
 
+        // Mod+F reaches Find in Chat only while a find scope (a chat) holds the focus: with the focus anywhere else the window leaves it alone.
+        var finds = 0;
+        var probeBox = new TextBox { Name = "FindScopeProbeInput" };
+        var probe = new FindScopeProbe(() => finds++) { Child = probeBox };
+        var overlay = Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(window)!;
+        overlay.Children.Add(probe);
+        Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+        var outside = window.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Focusable && control.IsEffectivelyVisible && control != probeBox && control.Name != "FindScopeProbeInput");
+        outside?.Focus();
+        Press(Key.F, command, PhysicalKey.F);
+        Require(outside is not null && finds == 0, $"Mod+F with the focus outside a chat ({outside?.GetType().Name}) must not open Find in Chat.");
+        probeBox.Focus();
+        Press(Key.F, command, PhysicalKey.F);
+        Require(finds == 1, "Mod+F with the focus in a chat must open its find bar.");
+        // The other platform's spelling: Command-F on macOS, Ctrl+F elsewhere.
+        var other = mac ? Tereditor.Host.Abstractions.KeymapPlatform.Other : Tereditor.Host.Abstractions.KeymapPlatform.Mac;
+        ActiveKeymap.SetPlatform(other);
+        try
+        {
+            Press(Key.F, mac ? RawInputModifiers.Control : RawInputModifiers.Meta, PhysicalKey.F);
+            Require(finds == 2, $"Find in Chat is Mod+F in the {other} keymap too.");
+        }
+        finally { ActiveKeymap.SetPlatform(null); }
+        overlay.Children.Remove(probe);
+
         KeyEventArgs Event(Key key, PhysicalKey physical, string? symbol, KeyModifiers modifiers) =>
             new() { RoutedEvent = InputElement.KeyDownEvent, Key = key, PhysicalKey = physical, KeySymbol = symbol, KeyModifiers = modifiers };
         var modifier = mac ? KeyModifiers.Meta : KeyModifiers.Control;
@@ -126,5 +151,10 @@ internal static class AppCommandChecks
         Require(!AppCommands.Matches(Event(Key.X, PhysicalKey.Q, "x", modifier), 'Q'), "A Latin layout that types another letter on the Q position must not match.");
         Require(!AppCommands.Matches(Event(Key.Q, PhysicalKey.Q, "q", modifier | KeyModifiers.Shift), 'Q'), "Extra modifiers must not match the chord.");
         window.Close();
+    }
+
+    private sealed class FindScopeProbe(Action open) : Avalonia.Controls.Decorator, IFindScope
+    {
+        public void OpenFind() => open();
     }
 }

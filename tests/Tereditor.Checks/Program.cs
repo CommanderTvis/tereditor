@@ -1359,6 +1359,7 @@ internal static class Program
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             ClaudeChatUiChecks.FindInChat();
+            ClaudeChatUiChecks.FindInLongChat();
             Console.WriteLine("PASS Find in Chat checks");
             return;
         }
@@ -2262,7 +2263,7 @@ internal static class Program
         Gate.Case("window-release", () => WindowReleaseChecks.Run(root));
         Gate.Case("gitea", () => { RunPumped(GiteaChecks.RunHost); GiteaChecks.RunUi(); });
         Gate.Case("chat-commands", () => Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult());
-        Gate.Case("chat-find", ClaudeChatUiChecks.FindInChat);
+        Gate.Case("chat-find", () => { ClaudeChatUiChecks.FindInChat(); ClaudeChatUiChecks.FindInLongChat(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
