@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-13 — Two racy or width-dependent checks fixed
+
+The Air Context sign-out check waited for a text that lasts one 100 ms poll; `pane-retarget` compared width-cut path text. Both now assert stable values. Not verified: the miss was not reproduced by injected ordering; CI is the full-suite answer.
+
 ## 2026-12-13 — Chat chips wrap one by one, one hover look for tool calls
 
 Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`). Tool call rows have one hover background and keep chevron and dot at full strength. Not verified: macOS rendering; the hover job had not finished its full suite when landed, so CI is the answer.
@@ -113,7 +117,3 @@ A2UI buttons that call `openUrl` offer "Copy link" and "Open link" on right clic
 - Settings… now gets AppKit's `gearshape` symbol image on native macOS menu items; none before 26.
 - Checks: `--about`, `--case ci-coverage`, format, merge lane in three shards (304 passed, 0 failed).
 - Not run here: `--mac-app-menu`; it proves a synthetic native menu, not the real exported menu bar.
-
-## 2026-12-05 — Android APK on Pixel 8
-
-Fixed the Android build's unresolved `TreeViewItem.Tag` cref by referencing inherited `Control.Tag`; built and installed the Release APK on Pixel 8. Hardened Blueprint, counter, runner, Git-isolation and diff-width checks after failures. Focused modes and whole-solution format passed. Full local suite still times out waiting for `DiffNewText` in `EditorWorkbenchChecks.LargeDiff` (also reproduced in its focused mode); follow-up CI is not yet verified.
