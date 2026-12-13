@@ -292,10 +292,10 @@ public static class CodexPanel
         {
             var frame = new CodexCapabilitiesFrame();
             frame.FindControl<ContentControl>("TereditorToolsHost")!.Content = context.Host().HostPlatform == HostPlatform.Windows
-                ? TereditorToolsRow.Create(TereditorToolsState.Unavailable, reason: "tereditor cannot add its server to Codex launches on Windows.")
+                ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Unavailable, "tereditor cannot add its server to Codex launches on Windows.", "Codex")
                 : context.Settings<CodexSettings>().Mcp
-                ? TereditorToolsRow.Create(TereditorToolsState.Provided)
-                : TereditorToolsRow.Create(TereditorToolsState.Off, reason: "Off for new launches. Turn on MCP in Codex Settings.");
+                ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Provided, agentName: "Codex")
+                : new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Off, "Off for new launches. Turn on MCP in Codex Settings.", "Codex");
             frame.FindControl<ContentControl>("HooksAction")!.Content = current.HooksInstalled
                 ? ScopedSetting.ScopeChip("user")
                 : ScopedSetting.RowAction("CodexInstallHooks", "Install",

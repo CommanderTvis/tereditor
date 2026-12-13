@@ -150,9 +150,11 @@ internal sealed class E2eWorkspace : IDisposable
         State = profile.OpenState();
         EnableSpecPlugins(State);
         // As in App.cs: the app's own host runs its plugins in process, from the profile directory's plugins/.
-        var server = loopback = new LoopbackServer(null, State);
-        // As in the app, plugins can see the host's terminals (process table, revive hooks) when a check asks for it.
-        var hosted = pluginTerminals && terminals is null ? new E2eTerminals(new PtyTerminalService("/bin/sh")) : null;
+        // As in the app, plugins can see the host's terminals (process table, revive hooks) when a check asks for it, and the loopback server
+        // resolves their MCP tokens, so a plugin can read the tool list the way a session would.
+        var pty = pluginTerminals && terminals is null ? new PtyTerminalService("/bin/sh") : null;
+        var server = loopback = new LoopbackServer(pty, State);
+        var hosted = pty is null ? null : new E2eTerminals(pty);
         pluginRuntime = new PluginRuntime(new()
         {
             StateDirectory = profile.DirectoryPath,

@@ -127,9 +127,9 @@ internal static class WorkspaceToolChecks
         Require(listed.Where(tool => tool!["name"]!.GetValue<string>() is "workspace_create" or "set_title" or "workspace_delete").All(tool => Source(tool) == "Workspaces")
             && listed.Where(tool => tool!["name"]!.GetValue<string>().StartsWith("lsp_", StringComparison.Ordinal)).Any(), "The workspace tools say Workspaces and the language tools are listed.");
         Require(listed.Where(tool => tool!["name"]!.GetValue<string>().StartsWith("lsp_", StringComparison.Ordinal)).All(tool => Source(tool) == "Code intelligence"), "The lsp_* tools say Code intelligence.");
-        var tab = Tereditor.Plugins.Acp.Host.AcpToolListing.Parse(await Tereditor.Plugins.Acp.Host.AcpToolListing.HttpPost(url, Tereditor.Plugins.Acp.Host.AcpToolListing.Request, default));
+        var tab = Tereditor.Plugins.Agent.Host.AgentToolsReader.Parse(await Tereditor.Plugins.Agent.Host.AgentToolsReader.HttpPost(url, Tereditor.Plugins.Agent.Host.AgentToolsReader.Request, default));
         Require(tab.Groups.SelectMany(group => group.Tools.Select(tool => tool.Name)).Order().SequenceEqual(listed.Select(tool => tool!["name"]!.GetValue<string>()).Order())
-            && tab.Groups.All(group => group.Source != Tereditor.Plugins.Acp.Host.AcpToolListing.OtherSource), "The tab's list over the real route has every tool and none under Other: " + string.Join(",", tab.Groups.Select(group => group.Source)));
+            && tab.Groups.All(group => group.Source != Tereditor.Plugins.Agent.Host.AgentToolsReader.OtherSource), "The tab's list over the real route has every tool and none under Other: " + string.Join(",", tab.Groups.Select(group => group.Source)));
         Console.WriteLine("INFO ACP tab groups over the real route: " + string.Join("; ", tab.Groups.Select(group => group.Source + "=" + group.Tools.Count)));
         foreach (var arguments in new object[] { new { description = "  " }, new { description = "Invalid branch", branch = "../bad" }, new { description = "Invalid base", baseBranch = "missing-base" } })
         {

@@ -16,6 +16,7 @@
   <ItemGroup>
     <Using Include="Tereditor.Plugins.Chat" />
     <ProjectReference Include="../Tereditor.Plugins.ClaudeCode.csproj" />
+    <ProjectReference Include="../../Tereditor.Plugins.Agent.Host/Tereditor.Plugins.Agent.Host.csproj" />
     <ProjectReference Include="../../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
     <PackageReference Include="YamlDotNet" />
     <InternalsVisibleTo Include="Tereditor.Checks" />

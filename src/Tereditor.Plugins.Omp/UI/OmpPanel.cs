@@ -141,14 +141,23 @@ internal sealed partial class OmpPanel : AgentConfigPane
         }
     }
 
+    private bool? toolsMcp;
+
     private void Notes(OmpSettings settings)
     {
         codeIntelligence.Text = CodeIntelligenceNote(settings);
         profileNote.Text = ProfileNote(settings);
         profileNote.IsVisible = profileNote.Text is not null;
-        frame.FindControl<ContentControl>("TereditorToolsHost")!.Content = settings.Mcp
-            ? TereditorToolsRow.Create(TereditorToolsState.Provided)
-            : TereditorToolsRow.Create(TereditorToolsState.Off, reason: "Off for new launches. Turn on MCP in omp Settings.");
+        // Every refresh comes here; the row is built again only when MCP is switched, so the list is not asked for twice.
+        var tools = frame.FindControl<ContentControl>("TereditorToolsHost")!;
+        if (tools.Content is null || toolsMcp != settings.Mcp)
+        {
+            toolsMcp = settings.Mcp;
+            tools.Content = settings.Mcp
+                ? new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Provided, agentName: "omp")
+                : new TereditorToolsView(context, () => WorkspaceId, TereditorToolsState.Off, "Off for new launches. Turn on MCP in omp Settings.", "omp");
+        }
+        (tools.Content as TereditorToolsView)?.Refresh();
         signIn.IsVisible = installed && settings.Mcp;
         frame.FindControl<TextBlock>("OmpAccountNothing")!.IsVisible = !signIn.IsVisible;
     }

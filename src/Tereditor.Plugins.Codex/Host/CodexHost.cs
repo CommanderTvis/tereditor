@@ -78,6 +78,7 @@ public sealed class CodexHost : PluginHostModule
                 return new CodexAccount(false, false, []) { Governed = await governing.Read(cancellationToken), Provider = provider };
             return (await account.ReadAsync()) with { Provider = provider };
         });
+        AgentToolsReader.Serve(context);
         context.Method(CodexContract.Installed, async (_, _, _) => await Task.Run(() => AgentExecutable.Probe(CommandOf(context))));
         context.Method(CodexContract.Daemon, (_, _, _) => new ValueTask<CodexDaemonState>(daemon.ReadAsync()));
         // The same folder the terminal gets as TEREDITOR_SCRATCH_DIR, so a user root that already is it is not added twice.

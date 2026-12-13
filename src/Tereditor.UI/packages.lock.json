@@ -399,6 +399,7 @@
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Acp": "[1.0.0, )",
+          "Tereditor.Plugins.Agent.Host": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )"
         }
       },
@@ -597,6 +598,7 @@
       "tereditor.plugins.claudecode.host": {
         "type": "Project",
         "dependencies": {
+          "Tereditor.Plugins.Agent.Host": "[1.0.0, )",
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
           "Tereditor.Plugins.ClaudeCode": "[1.0.0, )",
           "YamlDotNet": "[18.1.0, )"

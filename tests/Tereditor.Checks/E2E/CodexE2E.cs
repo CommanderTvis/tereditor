@@ -444,9 +444,12 @@ internal static class CodexE2E
         Require(Texts(Server()).Contains("reader", StringComparison.Ordinal) && Texts(Server()).Contains("fixture-reader", StringComparison.Ordinal) &&
             One<Border>(Server(), "ScopeChip").Tag as string == "user", "configured MCP capability has its target and scope");
         Require(Equals(ToolTip.GetTip(One<Button>(Server(), "SourcePath")), config), "the capability's source path has the full tooltip");
-        Require(All<Control>(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.ControlName).Count == 1 && Texts(panel).Contains(Tereditor.Plugins.Agent.UI.TereditorToolsRow.Provenance(Tereditor.Plugins.Agent.UI.TereditorToolsState.Provided), StringComparison.Ordinal), "the shared tereditor tools row shows its provenance");
-        Require(new[] { "lsp_navigate", "lsp_diagnostics", "lsp_status" }.All(name => Texts(panel).Contains(name, StringComparison.Ordinal)),
-            "Codex capabilities must name all three LSP MCP tools.");
+        // The list is read from the host when the tab is shown, so the row first says it is reading, then shows the one count button for the whole list.
+        E2eWorkspace.Until(() => Has(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.OpenName));
+        Require(All<Control>(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.ControlName).Count == 1 && Texts(panel).Contains("Provided", StringComparison.Ordinal), "the shared tereditor tools row shows its status");
+        var codexTools = One<Button>(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.OpenName);
+        Require(System.Text.RegularExpressions.Regex.IsMatch((string)Avalonia.Automation.AutomationProperties.GetName(codexTools)!, @"^([3-9]|\d\d+) tools…$"),
+            "Codex capabilities count the host's tools, at least the three language tools: " + Avalonia.Automation.AutomationProperties.GetName(codexTools));
         codex.App.Click(One<Button>(Hooks(), "CodexInstallHooks"));
         E2eWorkspace.Until(() => !Has(panel, "CodexInstallHooks") && Texts(Hooks()).Contains("Installed; waiting", StringComparison.Ordinal));
         Require(One<Border>(Hooks(), "ScopeChip").Tag as string == "user" && Has(panel, "CodexConfigProblem"), "installed hooks retain the trust warning and user scope");

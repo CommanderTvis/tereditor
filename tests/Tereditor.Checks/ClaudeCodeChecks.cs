@@ -172,11 +172,11 @@ internal static class ClaudeCodeChecks
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeContextTotal"));
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_capabilities"));
-        E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == TereditorToolsRow.ControlName));
-        var lsp = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == TereditorToolsRow.ControlName);
-        var lspText = string.Join(" ", lsp.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text));
-        Require(new[] { "lsp_navigate", "lsp_diagnostics", "lsp_status" }.All(name => lspText.Contains(name, StringComparison.Ordinal)),
-            "Claude capabilities must name all three LSP MCP tools.");
+        // The list is read from the host when the tab is shown; the row then holds one count button for the whole list.
+        E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Button>().Any(control => control.Name == TereditorToolsRow.OpenName));
+        var claudeTools = app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == TereditorToolsRow.OpenName);
+        Require(System.Text.RegularExpressions.Regex.IsMatch(Avalonia.Automation.AutomationProperties.GetName(claudeTools)!, @"^([3-9]|\d\d+) tools…$"),
+            "Claude capabilities count the host's tools, at least the three language tools: " + Avalonia.Automation.AutomationProperties.GetName(claudeTools));
         AgentPaneChecks.RefreshSharesHeading(app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeConfigPanel"), "ClaudeConfigRefresh", "WHAT CLAUDE CAN REACH");
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_context"));
         var contextButton = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "AgentTab_context");

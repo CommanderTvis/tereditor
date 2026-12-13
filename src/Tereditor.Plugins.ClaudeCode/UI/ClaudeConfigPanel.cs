@@ -1055,6 +1055,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     }
 
     string? IClaudeCapabilityHost.ProjectRoot => snapshot?.Root;
+    Control IClaudeCapabilityHost.TereditorTools() => new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Provided, agentName: "Claude Code");
 
     string? IClaudeCapabilityHost.RevealLabel => context.RevealLabel();
 

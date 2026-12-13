@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
@@ -41,8 +42,8 @@ internal sealed class AcpCapabilitiesView : StackPanel
         list.Content = TereditorToolsRow.Create(TereditorToolsState.Unconfirmed, [], "Reading the tools…");
         _ = Task.Run(async () =>
         {
-            AcpToolList read;
-            try { read = await context.RequestAsync(AcpContract.Tools, new AcpToolsParams(workspaceId, entry.Id)) ?? new([], "tereditor sent no tool list."); }
+            ListedTools read;
+            try { read = await context.RequestAsync(AgentToolsContract.Tools, new AgentToolsParams(workspaceId, entry.Id)) ?? new([], "tereditor sent no tool list."); }
             catch (Exception error) when (error is not OperationCanceledException) { read = new([], "The tools could not be read: " + error.Message); }
             Dispatcher.UIThread.Post(() => Show(entry, read));
         });
@@ -54,7 +55,7 @@ internal sealed class AcpCapabilitiesView : StackPanel
     private static Control NoTools(AcpAgentEntry entry) =>
         TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], $"tereditor gives {entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.");
 
-    private void Show(AcpAgentEntry entry, AcpToolList read)
+    private void Show(AcpAgentEntry entry, ListedTools read)
     {
         if (retired) return;
         // A chat may have started since the pane read its agents: the host's answer says what the agent last took.

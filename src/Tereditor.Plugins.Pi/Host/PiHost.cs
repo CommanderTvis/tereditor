@@ -102,6 +102,7 @@ public sealed class PiHost : PluginHostModule
             return await PiTerminals.WithTerminalAsync(status, settings, managed, FindBunAsync, extensions, message => context.Log.Warn(message));
         }
         var terminals = PiTerminals.Register(context, managed, extensions);
+        AgentToolsReader.Serve(context);
         context.Method(PiContract.Status, async (_, _, _) => await Task.Run(() => StatusAsync()));
         context.Method(PiContract.Config, (request, _, token) => ConfigAsync(context, chats, request.WorkspaceId, token));
         var changes = new AgentChanges();

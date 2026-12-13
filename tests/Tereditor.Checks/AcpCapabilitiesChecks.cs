@@ -79,7 +79,7 @@ internal static class AcpCapabilitiesChecks
             }
         };
         var list = await host.ToolsAsync("/w", "", CancellationToken.None);
-        Require(list.Error.Length == 0 && posted.Single().EndsWith("/mcp/probe-/w-" + AcpToolListing.ProbeChatId, StringComparison.Ordinal), "The list is read through a probe address keyed to the workspace, never a real chat: " + string.Join(",", posted));
+        Require(list.Error.Length == 0 && posted.Single().EndsWith("/mcp/probe-/w-" + Tereditor.Plugins.Agent.Host.AgentToolsReader.ProbeKey, StringComparison.Ordinal), "The list is read through a probe address keyed to the workspace, never a real chat: " + string.Join(",", posted));
         Require(list.Groups.Select(group => group.Source).SequenceEqual(["Workspaces", "Processes", "Visualize", "Code intelligence", "Other"]), "The tools are grouped by the source the server names, in listed order: " + string.Join(",", list.Groups.Select(group => group.Source)));
         Require(list.Groups.SelectMany(group => group.Tools.Select(tool => tool.Name)).SequenceEqual(Table.Select(tool => tool.Name)), "Every tool the server lists is in the groups, once.");
         Require(list.Groups[0].Tools.Select(tool => tool.Name).SequenceEqual(["workspace_create", "set_title"]) && list.Groups[0].Tools[1].Description == "Titles this terminal once the task is clear.", "A group holds its tools with the description the server lists.");
@@ -105,7 +105,7 @@ internal static class AcpCapabilitiesChecks
         public readonly List<string> Removed = [];
     }
 
-    private static IPluginUIContext UiContext(List<string> requests, Func<AcpToolList> answer, Servers? servers = null)
+    private static IPluginUIContext UiContext(List<string> requests, Func<ListedTools> answer, Servers? servers = null)
     {
         servers ??= new();
         var context = DispatchProxy.Create<IPluginUIContext, PiChecks.Stub>();
@@ -140,7 +140,7 @@ internal static class AcpCapabilitiesChecks
         return context;
     }
 
-    private static AcpToolList Listed() => new([
+    private static ListedTools Listed() => new([
         new("Workspaces", [new("workspace_create", Table[0].Description), new("set_title", Table[1].Description)]),
         new("Processes", [new("processes_status", Table[2].Description)]),
         new("Visualize", [new("visualize", Table[3].Description)]),
@@ -180,7 +180,7 @@ internal static class AcpCapabilitiesChecks
         window.Show();
         try
         {
-            AcpAgentPane Show(AcpAgentEntry entry, Func<AcpToolList>? answer = null, Servers? servers = null)
+            AcpAgentPane Show(AcpAgentEntry entry, Func<ListedTools>? answer = null, Servers? servers = null)
             {
                 lock (requests) requests.Clear();
                 var pane = Pane(UiContext(requests, answer ?? Listed, servers), entry);
@@ -253,7 +253,7 @@ internal static class AcpCapabilitiesChecks
 
     // The MCP SERVERS section: rows for this agent's servers and every agent's, names but never values, the form an agent does not take marked,
     // Disable, Remove… with its confirmation, Edit… and Add an MCP server… through the shared form, each sent to the host.
-    private static void McpServers(Window window, Func<AcpAgentEntry, Func<AcpToolList>?, Servers?, AcpAgentPane> show)
+    private static void McpServers(Window window, Func<AcpAgentEntry, Func<ListedTools>?, Servers?, AcpAgentPane> show)
     {
         const string Secret = "sk-secret-in-row";
         var servers = new Servers
@@ -366,7 +366,7 @@ internal static class AcpCapabilitiesChecks
         Console.WriteLine("PASS shared MCP form: Claude Code's names, remote environment, malformed lines named");
     }
 
-    private static void Capture(Window window, string root, Func<AcpAgentEntry, Func<AcpToolList>?, Servers?, AcpAgentPane> show)
+    private static void Capture(Window window, string root, Func<AcpAgentEntry, Func<ListedTools>?, Servers?, AcpAgentPane> show)
     {
         var original = Ui.Theme;
         var application = Application.Current!;

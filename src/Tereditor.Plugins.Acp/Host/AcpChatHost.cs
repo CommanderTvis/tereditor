@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Chat;
@@ -41,7 +42,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     public AcpFetch FetchIcon { get; init; } = AcpIconCache.HttpFetch;
 
     /// <summary>Posts one JSON-RPC body to the host's MCP address and returns the reply text; a check replaces it with the real server's handler.</summary>
-    public Func<string, string, CancellationToken, Task<string>> PostMcp { get; init; } = AcpToolListing.HttpPost;
+    public Func<string, string, CancellationToken, Task<string>> PostMcp { get; init; } = AgentToolsReader.HttpPost;
 
     private AcpAgentIcons? agentIcons;
 
@@ -279,24 +280,11 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     }
 
     /// <summary>The tools tereditor's server lists for a session in this workspace, read through a probe address like the one Claude Code's MCP list uses.</summary>
-    internal async Task<AcpToolList> ToolsAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
+    internal async Task<ListedTools> ToolsAsync(string workspaceId, string agentId, CancellationToken cancellationToken)
     {
         var support = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId)?.TereditorSupport;
-        var read = await ToolsAsync(workspaceId, cancellationToken);
+        var read = await new AgentToolsReader(context) { Post = PostMcp }.ReadAsync(workspaceId, cancellationToken);
         return read with { Support = support };
-    }
-
-    private async Task<AcpToolList> ToolsAsync(string workspaceId, CancellationToken cancellationToken)
-    {
-        string url;
-        try { url = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new TerminalRef(workspaceId, AcpToolListing.ProbeChatId))}"; }
-        catch (InvalidOperationException error) { return new([], "This host has no tools address: " + error.Message); }
-        try { return AcpToolListing.Parse(await PostMcp(url, AcpToolListing.Request, cancellationToken)); }
-        catch (Exception error) when ((error is HttpRequestException or JsonException or InvalidOperationException or TaskCanceledException or FormatException) && !cancellationToken.IsCancellationRequested)
-        {
-            context.Log.Warn("could not list tereditor's tools: " + error.Message);
-            return new([], "The tools could not be read from tereditor's server.");
-        }
     }
 
     public AcpAgentList RemoveAgent(string id)
@@ -352,7 +340,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         context.Method(AcpContract.McpServers, (p, _, _) => ValueTask.FromResult(ListMcpServers() with { Transports = ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId)?.McpTransports }));
         context.Method(AcpContract.SaveMcpServer, (p, _, _) => ValueTask.FromResult(SaveMcpServer(p)));
         context.Method(AcpContract.RemoveMcpServer, (p, _, _) => ValueTask.FromResult(RemoveMcpServer(p.Name)));
-        context.Method(AcpContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, p.AgentId, ct));
+        context.Method(AgentToolsContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, p.AgentId, ct));
         context.Method(AcpContract.Registry, async (p, _, ct) => (await Cache.LoadAsync(p.Refresh, ct)).View);
         context.Method(AcpContract.Icons, async (p, _, ct) => await IconsAsync(p, ct));
         context.Method(AcpContract.SignIn, async (p, _, ct) => await SignInAsync(p.AgentId, ct));

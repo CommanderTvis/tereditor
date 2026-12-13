@@ -10,7 +10,7 @@ parent: group-plugins-agents
 
 Basic ("Early support") integration of the omp coding agent (https://omp.sh). Disabled by default. The manifest
 declares `Support = early`, which Settings › Plugins shows as an "Early support" badge on the card; the Agent pane content and
-Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version and missing state in the words Pi's Account uses, `Account.Version` and `Account.Missing` in Agent.UI; install link; sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 4). omp comes from one of two
+Settings › omp wear the same badge. omp fills Context (context files and offers), Account (version and missing state in the words Pi's Account uses, `Account.Version` and `Account.Missing` in Agent.UI; install link; sign-in import), Settings (the code-intelligence and profile notes) and Capabilities (extensions, below). Host and UI talk only through the plugin contract (wire version 5, with the shared `tools` call that lists tereditor's tools on Capabilities). omp comes from one of two
 sources (below): a pinned copy tereditor downloads and runs on Bun, or the `omp` the host finds on PATH (or the configured command).
 
 Facts below come from omp's docs: CLI https://omp.sh/docs/cli, context files https://omp.sh/docs/context-files,

@@ -23,7 +23,7 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   `-c model_reasoning_effort="…"` override. Generic launcher selections, model presets and custom
   arguments take precedence without editing Codex's saved configuration or a running session.
   Unset defaults persist as empty strings so merged settings updates clear earlier overrides.
-  tereditor wire version 6 covers this, the daemon extension and the writable-roots read below: mismatched host/UI halves stay dormant
+  tereditor wire version 7 covers this, the shared `tools` call for the Capabilities row, the daemon extension and the writable-roots read below: mismatched host/UI halves stay dormant
   rather than having the older strict schema silently fall back to defaults.
 - Settings › Codex has "Use the shared Codex daemon" (`SharedDaemon`, host state, default on). Off, every
   UI launch and revival adds `--no-daemon` (standalone). On, a launch attaches with `--remote unix://` only

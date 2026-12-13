@@ -492,3 +492,7 @@ const Tereditor.Plugins.Agent.UI.TereditorToolsPopup.Tag = "TereditorToolsDialog
 const Tereditor.Plugins.Agent.UI.TereditorToolsPopup.Prefix = "TereditorTool" -> string!
 static Tereditor.Plugins.Agent.UI.TereditorToolsPopup.Content(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups) -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.TereditorToolsPopup.ShowAsync(Avalonia.Controls.Window! owner, string! agentName, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentToolGroup!>! groups) -> System.Threading.Tasks.Task!
+Tereditor.Plugins.Agent.UI.TereditorToolsView
+Tereditor.Plugins.Agent.UI.TereditorToolsView.Requested.get -> bool
+Tereditor.Plugins.Agent.UI.TereditorToolsView.TereditorToolsView(Tereditor.Plugins.Api.UI.IPluginUIContext! context, System.Func<string?>! workspaceId, Tereditor.Plugins.Agent.UI.TereditorToolsState state, string! reason = "", string! agentName = "") -> void
+Tereditor.Plugins.Agent.UI.TereditorToolsView.Refresh() -> void

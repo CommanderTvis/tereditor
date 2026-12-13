@@ -111,7 +111,7 @@ helper, a gateway, or some policies; then the session runs with ordinary tools a
 a terminal as typed text and sets no variable there. Verified against the 2.1.335 bundle and headless runs; a live code mode session was not run.
 
 Unset launch defaults persist as empty strings so a merged settings update can clear an earlier override.
-The manifest's wire version (5) rises with the settings and contract shape: the strict settings schema would make an
+The manifest's wire version (6; 6 added the shared `tools` call behind the Capabilities tools row) rises with the settings and contract shape: the strict settings schema would make an
 older UI half fall back to defaults, so mismatched host/UI halves stay dormant.
 
 ## Chat mode (host)

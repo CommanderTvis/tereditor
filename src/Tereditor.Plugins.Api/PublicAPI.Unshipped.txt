@@ -643,3 +643,64 @@ Tereditor.Plugins.Api.AgentLaunchContribution.Provider.init -> void
 static Tereditor.Plugins.Api.AgentLaunchComposition.ProviderName(System.Collections.Generic.IEnumerable<Tereditor.Plugins.Api.AgentLaunchContribution!>! contributions) -> string?
 static Tereditor.Plugins.Api.AgentArgument.Valid(string! value, int maxLength, bool allowInnerBlanks) -> bool
 Tereditor.Plugins.Api.AgentArgument
+Tereditor.Plugins.Api.AgentToolsContract
+Tereditor.Plugins.Api.AgentToolsParams
+Tereditor.Plugins.Api.AgentToolsParams.<Clone>$() -> Tereditor.Plugins.Api.AgentToolsParams!
+Tereditor.Plugins.Api.AgentToolsParams.AgentId.get -> string!
+Tereditor.Plugins.Api.AgentToolsParams.AgentId.init -> void
+Tereditor.Plugins.Api.AgentToolsParams.AgentToolsParams(string! WorkspaceId, string! AgentId = "") -> void
+Tereditor.Plugins.Api.AgentToolsParams.Deconstruct(out string! WorkspaceId, out string! AgentId) -> void
+Tereditor.Plugins.Api.AgentToolsParams.Equals(Tereditor.Plugins.Api.AgentToolsParams? other) -> bool
+Tereditor.Plugins.Api.AgentToolsParams.WorkspaceId.get -> string!
+Tereditor.Plugins.Api.AgentToolsParams.WorkspaceId.init -> void
+Tereditor.Plugins.Api.ListedTool
+Tereditor.Plugins.Api.ListedTool.<Clone>$() -> Tereditor.Plugins.Api.ListedTool!
+Tereditor.Plugins.Api.ListedTool.Deconstruct(out string! Name, out string! Description) -> void
+Tereditor.Plugins.Api.ListedTool.Description.get -> string!
+Tereditor.Plugins.Api.ListedTool.Description.init -> void
+Tereditor.Plugins.Api.ListedTool.Equals(Tereditor.Plugins.Api.ListedTool? other) -> bool
+Tereditor.Plugins.Api.ListedTool.ListedTool(string! Name, string! Description) -> void
+Tereditor.Plugins.Api.ListedTool.Name.get -> string!
+Tereditor.Plugins.Api.ListedTool.Name.init -> void
+Tereditor.Plugins.Api.ListedToolGroup
+Tereditor.Plugins.Api.ListedToolGroup.<Clone>$() -> Tereditor.Plugins.Api.ListedToolGroup!
+Tereditor.Plugins.Api.ListedToolGroup.Deconstruct(out string! Source, out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.ListedTool!>! Tools) -> void
+Tereditor.Plugins.Api.ListedToolGroup.Equals(Tereditor.Plugins.Api.ListedToolGroup? other) -> bool
+Tereditor.Plugins.Api.ListedToolGroup.ListedToolGroup(string! Source, System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.ListedTool!>! Tools) -> void
+Tereditor.Plugins.Api.ListedToolGroup.Source.get -> string!
+Tereditor.Plugins.Api.ListedToolGroup.Source.init -> void
+Tereditor.Plugins.Api.ListedToolGroup.Tools.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.ListedTool!>!
+Tereditor.Plugins.Api.ListedToolGroup.Tools.init -> void
+Tereditor.Plugins.Api.ListedTools
+Tereditor.Plugins.Api.ListedTools.<Clone>$() -> Tereditor.Plugins.Api.ListedTools!
+Tereditor.Plugins.Api.ListedTools.Deconstruct(out System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.ListedToolGroup!>! Groups, out string! Error, out string? Support) -> void
+Tereditor.Plugins.Api.ListedTools.Equals(Tereditor.Plugins.Api.ListedTools? other) -> bool
+Tereditor.Plugins.Api.ListedTools.Error.get -> string!
+Tereditor.Plugins.Api.ListedTools.Error.init -> void
+Tereditor.Plugins.Api.ListedTools.Groups.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.ListedToolGroup!>!
+Tereditor.Plugins.Api.ListedTools.Groups.init -> void
+Tereditor.Plugins.Api.ListedTools.ListedTools(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Api.ListedToolGroup!>! Groups, string! Error = "", string? Support = null) -> void
+Tereditor.Plugins.Api.ListedTools.Support.get -> string?
+Tereditor.Plugins.Api.ListedTools.Support.init -> void
+override Tereditor.Plugins.Api.AgentToolsParams.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.AgentToolsParams.GetHashCode() -> int
+override Tereditor.Plugins.Api.AgentToolsParams.ToString() -> string!
+override Tereditor.Plugins.Api.ListedTool.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.ListedTool.GetHashCode() -> int
+override Tereditor.Plugins.Api.ListedTool.ToString() -> string!
+override Tereditor.Plugins.Api.ListedToolGroup.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.ListedToolGroup.GetHashCode() -> int
+override Tereditor.Plugins.Api.ListedToolGroup.ToString() -> string!
+override Tereditor.Plugins.Api.ListedTools.Equals(object? obj) -> bool
+override Tereditor.Plugins.Api.ListedTools.GetHashCode() -> int
+override Tereditor.Plugins.Api.ListedTools.ToString() -> string!
+static Tereditor.Plugins.Api.AgentToolsContract.Json.get -> System.Text.Json.Serialization.Metadata.IJsonTypeInfoResolver!
+static Tereditor.Plugins.Api.AgentToolsParams.operator !=(Tereditor.Plugins.Api.AgentToolsParams? left, Tereditor.Plugins.Api.AgentToolsParams? right) -> bool
+static Tereditor.Plugins.Api.AgentToolsParams.operator ==(Tereditor.Plugins.Api.AgentToolsParams? left, Tereditor.Plugins.Api.AgentToolsParams? right) -> bool
+static Tereditor.Plugins.Api.ListedTool.operator !=(Tereditor.Plugins.Api.ListedTool? left, Tereditor.Plugins.Api.ListedTool? right) -> bool
+static Tereditor.Plugins.Api.ListedTool.operator ==(Tereditor.Plugins.Api.ListedTool? left, Tereditor.Plugins.Api.ListedTool? right) -> bool
+static Tereditor.Plugins.Api.ListedToolGroup.operator !=(Tereditor.Plugins.Api.ListedToolGroup? left, Tereditor.Plugins.Api.ListedToolGroup? right) -> bool
+static Tereditor.Plugins.Api.ListedToolGroup.operator ==(Tereditor.Plugins.Api.ListedToolGroup? left, Tereditor.Plugins.Api.ListedToolGroup? right) -> bool
+static Tereditor.Plugins.Api.ListedTools.operator !=(Tereditor.Plugins.Api.ListedTools? left, Tereditor.Plugins.Api.ListedTools? right) -> bool
+static Tereditor.Plugins.Api.ListedTools.operator ==(Tereditor.Plugins.Api.ListedTools? left, Tereditor.Plugins.Api.ListedTools? right) -> bool
+static readonly Tereditor.Plugins.Api.AgentToolsContract.Tools -> Tereditor.Plugins.Api.PluginMethod<Tereditor.Plugins.Api.AgentToolsParams!, Tereditor.Plugins.Api.ListedTools!>!

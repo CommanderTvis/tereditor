@@ -16,6 +16,8 @@ internal interface IClaudeCapabilityHost
 {
     /// <summary>The project the pane describes, or null when none is open.</summary>
     string? ProjectRoot { get; }
+    /// <summary>The shared tereditor tools row, which reads its list when the tab is shown.</summary>
+    Control TereditorTools();
     void Open(string path, IReadOnlyList<string>? keyPath);
     void Review(PendingEdit pending);
     void Uninstall(PluginUninstallTarget target);
@@ -119,7 +121,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
             }
             adding.Children.Add(buttons);
             list.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = adding });
-            list.Children.Add(TereditorToolsRow.Create(TereditorToolsState.Provided));
+            list.Children.Add(pane.TereditorTools());
             if (capabilities.Count == 0)
             {
                 var none = Ui.Text("No additional capabilities are configured here.", Ui.Muted, 13);

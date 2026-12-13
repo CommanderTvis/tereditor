@@ -88,22 +88,6 @@ public sealed record AcpChatAgentsParams(string WorkspaceId);
 /// <summary>The agent entry id of each chat of the workspace that has chosen one, by chat id.</summary>
 public sealed record AcpChatAgents(IReadOnlyDictionary<string, string> Agents);
 
-/// <summary>Asks which tools tereditor's MCP server lists for a session in a workspace, and what the agent was last recorded to take (the Capabilities tab).</summary>
-public sealed record AcpToolsParams(string WorkspaceId, string AgentId = "");
-
-/// <summary>One tool tereditor offers: its name and the description its server lists.</summary>
-public sealed record AcpToolInfo(string Name, string Description);
-
-/// <summary>The tools one source contributes: the host's own group or one enabled plugin, by the name the Plugins page shows.</summary>
-public sealed record AcpToolGroup(string Source, IReadOnlyList<AcpToolInfo> Tools);
-
-/// <summary>
-/// What the server lists, grouped by source in listed order; <paramref name="Error"/> is a plain sentence when it could not be read;
-/// <paramref name="Support"/> is the agent's current <see cref="AcpAgentEntry.TereditorSupport"/> (null when the request named no known agent),
-/// so a chat that started after the pane read its agents still shows what it got.
-/// </summary>
-public sealed record AcpToolList(IReadOnlyList<AcpToolGroup> Groups, string Error = "", string? Support = null);
-
 /// <summary>
 /// An MCP server the user added for ACP agents, passed in <c>mcpServers</c> of every <c>session/new</c> and <c>session/load</c>. It is kept in
 /// the plugin's state under the user's tereditor directory, never in a project; its environment and header values are secrets and are never logged.
@@ -170,8 +154,6 @@ public static class AcpContract
     public static readonly PluginMethod<AcpIconParams, AcpIconSet> Icons = new("icons");
     /// <summary>The icon of one registry agent: from disk, or fetched once per run when a chat of it started. Empty for a custom agent or on failure.</summary>
     public static readonly PluginMethod<AcpAgentIconParams, AcpIconSet> AgentIcon = new("agentIcon");
-    /// <summary>The tools tereditor's MCP server lists for a session in a workspace, read from the server itself so the tab never drifts from what a session gets.</summary>
-    public static readonly PluginMethod<AcpToolsParams, AcpToolList> Tools = new("tools");
     /// <summary>The MCP servers the user added for ACP agents, with their values: the Capabilities tab's list and edit form.</summary>
     public static readonly PluginMethod<AcpMcpListParams, AcpMcpServerList> McpServers = new("mcpServers");
     /// <summary>Adds or replaces one server; a new chat or a reopened one gets it, a running one keeps what it started with.</summary>
@@ -208,8 +190,8 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged],
-        AcpJson.Default, ChatContract.Json);
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged],
+        AcpJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
 
 [JsonSerializable(typeof(AcpSettings))]
@@ -228,8 +210,6 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpAgentIconParams))]
 [JsonSerializable(typeof(AcpChatAgentsParams))]
 [JsonSerializable(typeof(AcpChatAgents))]
-[JsonSerializable(typeof(AcpToolsParams))]
-[JsonSerializable(typeof(AcpToolList))]
 [JsonSerializable(typeof(AcpMcpServerList))]
 [JsonSerializable(typeof(AcpMcpSaveParams))]
 [JsonSerializable(typeof(AcpMcpListParams))]

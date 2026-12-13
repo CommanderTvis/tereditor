@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json.Serialization.Metadata;
 
+using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.ClaudeCode.Host.ClaudeConfig;
@@ -314,6 +315,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
 
         teams = new Teams.AgentTeams(context);
         context.Method(ClaudeCodeContract.TeammatesSnapshot, (p, _, _) => Done(teams.Snapshot(p.WorkspaceId)));
+        AgentToolsReader.Serve(context);
         context.Method(ClaudeCodeContract.AgentTeamsGet, async (_, _, _) => await Task.Run(() => Teams.AgentTeamsLaunch.Probe(tmuxShimDirectory)));
         // The shim tereditor puts first on PATH for a launch with teammates as terminals; written once per activation, off the caller.
         tmuxShimDirectory = await Task.Run(() =>

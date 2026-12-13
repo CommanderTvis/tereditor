@@ -7,6 +7,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Agent.UI;
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Omp;
 using Tereditor.Plugins.Omp.UI;
@@ -39,6 +40,14 @@ internal static class AgentConsistencyChecks
 
     private static List<T> Find<T>(Control root, Func<T, bool> where) where T : Control => [.. root.GetLogicalDescendants().OfType<T>().Where(where)];
 
+    // What the host's one tool call answers for every agent: five tools from three sources, as a workspace with the host's own tools and two plugins.
+    private static readonly ListedTools Listed = new([
+        new("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]),
+        new("Processes", [new("processes_status", "Lists processes.")]),
+        new("Code intelligence", [new("lsp_navigate", "Jumps."), new("lsp_status", "Shows servers.")])]);
+
+    private static readonly Dictionary<string, AgentContextChecks.Fixture> Fixtures = [];
+
     private static AgentConfigPane Omp()
     {
         var fixture = new AgentContextChecks.Fixture();
@@ -51,6 +60,8 @@ internal static class AgentConsistencyChecks
                 new("reviewer", OmpExtensionKinds.Plugin, "user", "reviewer", Home + "/.omp/profiles/tereditor/plugins/node_modules/reviewer") { Version = "1.2.0", Description = "Reviews each change.", CanToggle = true, CanRemove = true },
                 new(Home + "/.omp/profiles/tereditor/agent/extensions/hello.ts", OmpExtensionKinds.File, "user", "hello.ts", Home + "/.omp/profiles/tereditor/agent/extensions/hello.ts") { CanRemove = true }
             ]);
+        fixture.Answers[typeof(ListedTools)] = Listed;
+        Fixtures[nameof(Omp)] = fixture;
         return new OmpPanel(fixture.Context(), "ws");
     }
 
@@ -67,6 +78,8 @@ internal static class AgentConsistencyChecks
             ],
             [new PiConfigSetting("theme", PiScopes.User, "\"dark\"", true)], [new PiConfigCommand("skill:review", "skill", "Review the diff")], true)
         { Provider = "Pi's own provider (built in)" };
+        fixture.Answers[typeof(ListedTools)] = Listed;
+        Fixtures[nameof(Pi)] = fixture;
         return new PiConfigPanel(fixture.Context(), "ws");
     }
 
@@ -97,7 +110,12 @@ internal static class AgentConsistencyChecks
                 Require(Find<Control>(pane, control => control.Classes.Contains(TereditorToolsRow.RowClass)).Count == 1, $"{name}: the Capabilities tab has the one shared tereditor tools row");
                 var inline = Find<TextBlock>(pane, text => ToolNames.Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)).Select(text => text.Text).ToArray();
                 Require(inline.Length == 0, $"{name}: no tereditor tool name is listed in the tab: {string.Join(" | ", inline)}");
-                Require(Find<Button>(pane, button => button.Name == TereditorToolsRow.OpenName).Count == 1, $"{name}: the shared row has the one tools button");
+                Pump(() => Find<Button>(pane, button => button.Name == TereditorToolsRow.OpenName).Count == 1);
+                var open = Find<Button>(pane, button => button.Name == TereditorToolsRow.OpenName);
+                Require(open.Count == 1, $"{name}: the shared row has the one tools button");
+                Require(Avalonia.Automation.AutomationProperties.GetName(open[0]) == "5 tools…", $"{name}: the button counts the host's list, not the three defaults: {Avalonia.Automation.AutomationProperties.GetName(open[0])}");
+                var asked = Fixtures[name == "omp" ? nameof(Omp) : nameof(Pi)].Asked;
+                lock (asked) Require(asked.Count(method => method == AgentToolsContract.Tools.Name) == 1, $"{name}: the tab asked the host once for the tools (shown, not built): {string.Join(",", asked)}");
                 var forms = Find<AgentInstallForm>(pane, _ => true);
                 Require(forms.Count == 1 && forms[0].Name == prefix + "Form", $"{name}: one shared add form");
                 Require(Find<Button>(forms[0], button => button.Name == prefix + "Install").Single().Content as string == "Install…", $"{name}: Install… asks first");
@@ -142,8 +160,13 @@ internal static class AgentConsistencyChecks
         foreach (var plugin in new[] { "ClaudeCode", "Codex", "Pi", "Omp", "Acp" })
         {
             var folder = Path.Combine(sources, "Tereditor.Plugins." + plugin, "UI");
-            Require(Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories).Any(file => File.ReadAllText(file).Contains("TereditorToolsRow.Create(", StringComparison.Ordinal)),
-                $"{plugin}: the Capabilities page uses TereditorToolsRow");
+            var uiSources = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText).ToArray();
+            Require(uiSources.Any(text => text.Contains("TereditorToolsRow.Create(", StringComparison.Ordinal) || text.Contains("new TereditorToolsView(", StringComparison.Ordinal)),
+                $"{plugin}: the Capabilities page uses the shared tereditor tools row");
+            // One shared host call: no agent reads the list with a call of its own. ACP reads it itself only to add its recorded support.
+            var host = string.Join('\n', Directory.EnumerateFiles(Path.Combine(sources, "Tereditor.Plugins." + plugin, "Host"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+            Require(host.Contains("AgentToolsReader.Serve(context)", StringComparison.Ordinal) || plugin == "Acp" && host.Contains("AgentToolsContract.Tools", StringComparison.Ordinal), $"{plugin}: its host serves the shared tools call");
+            if (plugin != "Acp") Require(uiSources.All(text => !text.Contains("TereditorToolsRow.Create(TereditorToolsState.Provided", StringComparison.Ordinal)), $"{plugin}: no Provided row built without the shared list");
         }
         // The row reads the same for every state: header, status word and provenance, then one count button. No tool name is drawn in it.
         var many = new[] { new AgentToolGroup("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]), new AgentToolGroup("Spec", [new("spec_search", "Searches the specs.")]) };
@@ -164,6 +187,62 @@ internal static class AgentConsistencyChecks
         var listed = popup.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.Name == "TereditorToolToolName").Select(text => text.Text).ToArray();
         Require(listed.SequenceEqual(["workspace_create", "set_title", "spec_search"]), "the popup lists the tools by source: " + string.Join(",", listed));
         Require(TereditorToolsRow.Create(TereditorToolsState.Off, []).GetLogicalDescendants().OfType<Button>().Count() == 0, "an empty tool list shows no button");
+        ToolsView();
+    }
+
+    // The shared view that every agent but ACP builds: nothing is asked while it is built or for an agent that does not get the tools; the list is
+    // asked once when it is first shown; an answer for a workspace that is no longer shown is dropped.
+    private static void ToolsView()
+    {
+        string? shown = "w1";
+        var fixture = new AgentContextChecks.Fixture();
+        fixture.Answers[typeof(ListedTools)] = Listed;
+        var context = fixture.Context();
+        int Asked() { lock (fixture.Asked) return fixture.Asked.Count(method => method == AgentToolsContract.Tools.Name); }
+        string Label(Control view) => Avalonia.Automation.AutomationProperties.GetName(Find<Button>(view, button => button.Name == TereditorToolsRow.OpenName).Single())!;
+        bool HasButton(Control view) => Find<Button>(view, button => button.Name == TereditorToolsRow.OpenName).Count == 1;
+
+        var provided = new TereditorToolsView(context, () => shown, TereditorToolsState.Provided, agentName: "Claude Code");
+        Pump();
+        Require(Asked() == 0 && !provided.Requested && !HasButton(provided), "building the view asks nothing");
+        var window = new Window { Width = 420, Height = 300, Content = provided };
+        window.Show();
+        try
+        {
+            Pump(() => HasButton(provided));
+            Require(Asked() == 1 && Label(provided) == "5 tools…" && provided.Requested, "showing it asks once and counts the host's tools: " + (HasButton(provided) ? Label(provided) : "no button"));
+            Require(Find<TextBlock>(provided, text => text.Name == "TereditorToolsStatus").Single().Text == "Provided", "an agent that gets the tools says Provided");
+
+            // Another workspace is shown before the answer lands: the answer is dropped, and the next showing reads for the new workspace.
+            // The workspace changes the moment the request is made, so the answer always lands for a workspace that is no longer shown.
+            var askedBefore = Asked();
+            var stale = new TereditorToolsView(context, () => Asked() > askedBefore ? "w2" : "w1", TereditorToolsState.Provided);
+            window.Content = stale;
+            Pump();
+            Require(Asked() == askedBefore + 1 && !HasButton(stale), "an answer for a workspace that is no longer shown is dropped");
+            window.Content = null;
+            window.Content = stale;
+            Pump(() => HasButton(stale));
+            Require(HasButton(stale) && Label(stale) == "5 tools…", "showing it for the new workspace reads again");
+
+            // An agent that does not get the tools lists none and asks nothing.
+            var before = Asked();
+            foreach (var state in new[] { TereditorToolsState.Off, TereditorToolsState.Unavailable })
+            {
+                var none = new TereditorToolsView(context, () => shown, state, "Not for this agent.");
+                window.Content = none;
+                Pump();
+                Require(Asked() == before && !HasButton(none), $"{state}: no list and no request");
+            }
+
+            // A host that cannot list says why, with no button, and tries again when the tab is shown again.
+            fixture.Answers[typeof(ListedTools)] = new ListedTools([], "The tools could not be read from tereditor's server.");
+            var failing = new TereditorToolsView(context, () => shown, TereditorToolsState.Provided);
+            window.Content = failing;
+            Pump(() => Find<TextBlock>(failing, text => text.Name == "TereditorToolsProvenance").Single().Text!.StartsWith("The tools could not", StringComparison.Ordinal));
+            Require(!HasButton(failing) && !failing.Requested, "a failed read shows its sentence, no button, and may be asked again");
+        }
+        finally { window.Close(); }
     }
 
     // Pi's start button: a click starts, the right-click menu continues and resumes with Pi's own flags; a chat has the same two.
