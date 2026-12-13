@@ -29,7 +29,9 @@ internal static class PaneRetargetChecks
         var lines = new List<string>();
         foreach (var control in all)
         {
-            if (control is TextBlock { Text: { Length: > 0 } text }) lines.Add(text);
+            // A path's shown text is cut to the width it has, which differs between a pane's first layout and a later one: compare its full text.
+            if (control is PathText { FullText: { Length: > 0 } full }) lines.Add(full);
+            else if (control is TextBlock { Name: not "PathTextBlock", Text: { Length: > 0 } text }) lines.Add(text);
             if (control.Tag is string tag) lines.Add("tag:" + tag);
         }
         return string.Join("\n", lines);
