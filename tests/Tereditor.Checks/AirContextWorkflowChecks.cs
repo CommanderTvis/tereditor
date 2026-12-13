@@ -284,7 +284,10 @@ internal static partial class AirContextChecks
                 // An expired account shows Sign in under its text; a sign-in made in a terminal clears the text on its own while the section is open.
                 Tereditor.Plugins.AirContext.UI.AirContextPane.SignInPollInterval = TimeSpan.FromMilliseconds(100);
                 Button(settings, "ContextLogout");
-                E2E.E2eWorkspace.Until(() => Find<TextBlock>(settings, "AccountState").Text?.StartsWith("Not signed in", StringComparison.Ordinal) == true);
+                // The expired-watch probes every 100 ms and the fixture's status answers "expired", so the "Not signed in" text from the logout reply is replaced
+                // within one tick. Wait for the stable signed-out state instead of the transient text: either text, with Sign in under it.
+                E2E.E2eWorkspace.Until(() => Find<Button>(settings, "ContextSignIn").IsVisible && Find<TextBlock>(settings, "AccountState").Text is { } signedOut
+                    && (signedOut.StartsWith("Not signed in", StringComparison.Ordinal) || signedOut.StartsWith("Your JetBrains sign-in has expired", StringComparison.Ordinal)));
                 Require(Find<Button>(settings, "ContextSignIn").IsVisible && !Find<Button>(settings, "ContextSignInCancel").IsVisible, "A signed-out account offered no Sign in under its text.");
                 runtime.SignedIn = true;
                 var polled = System.Diagnostics.Stopwatch.StartNew();
