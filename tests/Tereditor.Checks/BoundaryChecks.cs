@@ -120,7 +120,7 @@ internal static class BoundaryChecks
             rules[Checks] = [.. rules[Checks], contract, contract + ".Host", contract + ".UI"];
             // A browser tab runs Pi's host in the page (TabPi), so the tab client names its host module.
             if (plugin is "Pi") rules[Browser] = [.. rules[Browser], contract + ".Host"];
-            if (plugin is "Codex" or "Omp" or "Pi") rules[contract + ".Host"] = [.. rules[contract + ".Host"], AgentHost];
+            if (plugin is "Codex" or "Omp" or "Pi" or "Acp" or "ClaudeCode") rules[contract + ".Host"] = [.. rules[contract + ".Host"], AgentHost];
             // Agent UI validates on the host with the A2UI engine and draws with its renderer; actions reach a chat's composer.
             if (plugin is "A2ui")
             {
