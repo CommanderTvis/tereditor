@@ -4,18 +4,18 @@ Recent task outcomes that a later session may need to continue: what landed, wha
 Durable facts belong in the owning module `SPEC.md` files and open work is in [STATUS.md](STATUS.md); this file is not
 a second contract and code is the source of truth.
 
-Rules for adding to it: one short entry per landed task (heading `## 2026-12-12 — Every agent lists the full tereditor tools
+Rules for adding to it: one short entry per landed task (heading `## YYYY-MM-DD — topic`, at most about ten lines:
+what changed, checks run, what was not verified). Keep roughly the last twenty entries; when adding one, delete the
+oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
+build logs, step-by-step progress or rebase notes.
+
+## 2026-12-12 — Every agent lists the full tereditor tools
 
 Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list through one host call, `AgentToolsContract.Tools`, served by `AgentToolsReader` (Agent.Host); the shared `TereditorToolsView` loads it when the tab is shown and drops stale workspace answers. Agents that are Off or Unavailable list nothing. Wire versions: Claude 6, Codex 7, Pi 5, omp 5. `--agent-consistency` covers the view and both panes. Not verified: the `agent-teams` gate case fails here because the container's `claude` CLI has no TmuxBackend module (environment, not this change); macOS, Android and Browser builds.
 
 ## 2026-12-12 — Find in AI chat, tools popup, path-control checks
 
 Mod+F finds across every agent chat, from the data rather than the rows on screen (`--chat-find`, gated). The tereditor-tools row is now a count button with a popup. Checks broken by the path control read its full text now. Not verified: macOS rendering of the popup and find bar; Android and Browser builds; the full suite on the combined tip (CI is the first run).
-
-## YYYY-MM-DD — topic`, at most about ten lines:
-what changed, checks run, what was not verified). Keep roughly the last twenty entries; when adding one, delete the
-oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
-build logs, step-by-step progress or rebase notes.
 
 ## 2026-12-11 — Composer chips wrap; file links with a line reach JSON
 
