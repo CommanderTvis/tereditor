@@ -243,7 +243,7 @@ internal sealed partial class ChatView
         leftGroup.Children.Add(plus);
         leftGroup.Children.Add(pie);
         chips.VerticalAlignment = VerticalAlignment.Top;
-        chips.HorizontalAlignment = HorizontalAlignment.Right;
+        chips.HorizontalAlignment = HorizontalAlignment.Stretch; // the footer panel places the flow itself
         // The strip behind the chips has no fill of its own: it is the chat page, so only the chips are drawn.
         var footer = new ChatFooterPanel { Name = "ChatFooter", Margin = new Thickness(Space.Inset, 0) };
         footer.Children.Add(leftGroup);

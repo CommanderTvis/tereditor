@@ -130,7 +130,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private readonly ChatTranscript transcript = new();
     private readonly ChatList list;
     // Every chip and icon button lives in the composer's footer, in one flow: pickers, then the facts, then the buttons.
-    private readonly WrapPanel chips = new() { Name = "ChatChips", Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ItemSpacing = Space.Gap, LineSpacing = Space.Gap };
+    private readonly ChatChipFlow chips = new() { Name = "ChatChips", Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ItemSpacing = Space.Gap, LineSpacing = Space.Gap };
     private readonly WrapPanel tasks = new() { Name = "ChatTasks", Orientation = Orientation.Horizontal };
     private readonly TextBlock title = new() { Name = "ChatTitle", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border banner = new() { Name = "ChatBanner", IsVisible = false, Padding = new Thickness(12, 6) };

@@ -815,6 +815,7 @@ internal static partial class ClaudeChatUiChecks
                 {
                     Frame(window); Frame(window);
                     var stackedSeen = false;
+                    var partialSeen = false;
                     foreach (var width in new[] { 600, 520, 440, 380, 320, 260, 230, 200 })
                     {
                         window.Width = width * zoom; Frame(window); Frame(window); Frame(window);
@@ -822,7 +823,7 @@ internal static partial class ClaudeChatUiChecks
                         T Find<T>(string name) where T : Control => view.GetVisualDescendants().OfType<T>().First(control => control.Name == name);
                         Rect Box(Control control) => new(control.TranslatePoint(new Point(0, 0), view)!.Value, control.Bounds.Size);
                         var footer = Find<ChatFooterPanel>("ChatFooter");
-                        stackedSeen |= footer.Stacked;
+                        stackedSeen |= footer.Wrapped;
                         var footerBox = Box(footer);
                         var chipsPanel = Find<WrapPanel>("ChatChips");
                         var controls = new List<(string Name, Rect Box)> { ("ChatPlus", Box(Find<Button>("ChatPlus"))) };
@@ -843,6 +844,20 @@ internal static partial class ClaudeChatUiChecks
                                 var overlap = controls[a].Box.Intersect(controls[b].Box);
                                 Require(overlap.Width <= 0.5 || overlap.Height <= 0.5, $"{controls[a].Name} and {controls[b].Name} do not overlap {where}.");
                             }
+                        // Only some chips fit beside the icons: those stay on the first row to the right of the "+" and the pie, and the rest
+                        // continue on rows that start at the footer's left edge, under the "+".
+                        if (footer.Wrapped && !footer.ChipsBelow)
+                        {
+                            partialSeen = true;
+                            var shown = chipsPanel.Children.Where(child => child.IsEffectivelyVisible).Select(Box).ToList();
+                            var plusBox = controls[0].Box;
+                            var iconsRight = controls.Where(control => control.Name is "ChatPlus" or "ChatContextPie").Max(control => control.Box.Right);
+                            var firstRow = shown.Where(box => Math.Abs(box.Top - plusBox.Top) <= 2).ToList();
+                            var later = shown.Where(box => box.Top > plusBox.Top + 2).ToList();
+                            Require(firstRow.Count >= 1 && firstRow.All(box => box.Left >= iconsRight - 0.5), $"Some chips sit on the first row beside the icons {where}.");
+                            Require(later.Count >= 1 && later.GroupBy(box => Math.Round(box.Top / 4)).All(group => Math.Abs(group.Min(box => box.Left) - footerBox.Left) <= 0.5),
+                                $"Each continuation row starts at the footer's left edge {where} (footer {footerBox.Left:0.#}; plus top {plusBox.Top:0.#}; chips {string.Join(",", shown.Select(box => box.Left.ToString("0") + "@" + box.Top.ToString("0") + "w" + box.Width.ToString("0")))}; rows {string.Join(" / ", later.GroupBy(box => Math.Round(box.Top / 4)).Select(group => group.Min(box => box.Left).ToString("0.#") + "@" + group.Key))}).");
+                        }
                         // A chip keeps its label or shortens it inside its own bounds: its content never runs wider than the button.
                         foreach (var button in chipsPanel.Children.OfType<Button>().Where(button => button.IsEffectivelyVisible))
                             if (button.Presenter?.Child is { } inner)
@@ -861,7 +876,8 @@ internal static partial class ClaudeChatUiChecks
                         }
                         Require(input.Left >= shell.Left - 0.5, $"The input stays inside the box {where}.");
                     }
-                    Require(stackedSeen, $"The chips drop to their own rows in a narrow pane (zoom {zoom}, {status}).");
+                    Require(partialSeen, $"Some width shows only some chips beside the icons (zoom {zoom}, {status}).");
+                    Require(stackedSeen, $"The chips wrap onto more rows in a narrow pane (zoom {zoom}, {status}).");
                 }
                 catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
                 finally { window.Close(); }
@@ -976,15 +992,16 @@ internal static partial class ClaudeChatUiChecks
                 // rows under them (a narrow pane), they sit on a row of their own above the first chip row instead.
                 var firstTop = rows[0][0].TranslatePoint(new Point(0, 0), view)!.Value.Y;
                 var left = view.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Name == "ChatPlus").GetVisualParent()!.GetVisualChildren().OfType<Button>().ToList();
-                var dropped = view.GetVisualDescendants().OfType<ChatFooterPanel>().First().Stacked;
+                var dropped = view.GetVisualDescendants().OfType<ChatFooterPanel>().First().ChipsBelow;
                 Require(left.Count == 2 && left.All(button => dropped
                         ? button.TranslatePoint(new Point(0, button.Bounds.Height), view)!.Value.Y <= firstTop + 0.5
                         : Math.Abs(button.TranslatePoint(new Point(0, 0), view)!.Value.Y - firstTop) <= 2),
                     $"The plus and the context meter align to the first footer row, or sit above the chips when they drop, at {width}px (tops {string.Join(",", left.Select(button => button.TranslatePoint(new Point(0, 0), view)!.Value.Y.ToString("0.#")))}, first row {firstTop:0.#}, dropped {dropped}).");
-                var edges = rows.Select(row => Box(row[0], panel) + 0d).ToList();
-                var contents = rows.Select(row => Content(row[0], panel)).ToList();
+                // The first row starts beside the "+" and the pie; the continuation rows start at the left edge.
+                var edges = rows.Skip(1).Select(row => Box(row[0], panel) + 0d).ToList();
+                var contents = rows.Skip(1).Select(row => Content(row[0], panel)).ToList();
                 Require(edges.All(edge => Math.Abs(edge - edges[0]) <= 0.5) && contents.All(edge => Math.Abs(edge - contents[0]) <= 0.5),
-                    $"Every wrapped footer row starts at one left edge at {width}px (boxes {string.Join(",", edges.Select(edge => edge.ToString("0.#")))}, content {string.Join(",", contents.Select(edge => edge.ToString("0.#")))}).");
+                    $"Every continuation footer row starts at one left edge at {width}px (boxes {string.Join(",", edges.Select(edge => edge.ToString("0.#")))}, content {string.Join(",", contents.Select(edge => edge.ToString("0.#")))}).");
                 var insets = new[] { "TerminalAgentFact_advisor", "TerminalAgentFact_model", "TerminalAgentFact_permission" }
                     .Select(name => (name, chip: chips.FirstOrDefault(chip => chip.Name == name))).Where(pair => pair.chip is not null)
                     .Select(pair => (pair.name, inset: Content(pair.chip!, panel) - Box(pair.chip!, panel))).ToList();
