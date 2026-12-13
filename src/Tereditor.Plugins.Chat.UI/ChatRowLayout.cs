@@ -369,7 +369,14 @@ internal sealed class ChatRowLayout : IDisposable
     public void Draw(DrawingContext context, bool hovered, double top = double.NegativeInfinity, double bottom = double.PositiveInfinity, IReadOnlyList<Rect>? marks = null, Rect? wash = null, string? copied = null)
     {
         // The row's own fills (a prompt's bubble) go under the blocks that sit inside them, never over.
-        foreach (var fill in fills) context.DrawRectangle(fill.Brush, fill.Pen, fill.Bounds, fill.Radius, fill.Radius);
+        // A hover wash lies on the row's backdrop but under its small marks (a tool's status dot), so fills that hold the wash go first and the rest after it.
+        var washed = wash is { } area && !plans.Any(plan => area.Bottom > plan.Top && area.Top < plan.Top + plan.Height);
+        foreach (var fill in fills)
+            if (!washed || fill.Bounds.Contains(wash!.Value)) context.DrawRectangle(fill.Brush, fill.Pen, fill.Bounds, fill.Radius, fill.Radius);
+        if (washed) context.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)Ui.Hover).Color, 0.6), null, wash!.Value, 4, 4);
+        if (washed)
+            foreach (var fill in fills)
+                if (!fill.Bounds.Contains(wash!.Value)) context.DrawRectangle(fill.Brush, fill.Pen, fill.Bounds, fill.Radius, fill.Radius);
         foreach (var plan in plans)
         {
             var near = plan.Top + plan.Height >= top && plan.Top <= bottom;
@@ -388,9 +395,6 @@ internal sealed class ChatRowLayout : IDisposable
         if (marks is not null)
             foreach (var mark in marks)
                 if (!plans.Any(plan => mark.Bottom > plan.Top && mark.Top < plan.Top + plan.Height)) context.DrawRectangle(Ui.TextSelection, null, mark);
-        // The hover wash sits under the text, never over it, so hovering does not tint what it highlights.
-        if (wash is { } hit && !plans.Any(plan => hit.Bottom > plan.Top && hit.Top < plan.Top + plan.Height))
-            context.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)Ui.Hover).Color, 0.6), null, hit, 3, 3);
         foreach (var text in texts)
         {
             if (text.HoverOnly && !hovered) continue;

@@ -229,6 +229,9 @@ internal static partial class ClaudeChatUiChecks
     }
 
     // The pixel in the area that is farthest from its top-left pixel (the text's own colour at its core), as the frame holds it.
+    // Antialiased edges blend with the wash under them, so full strength is equal within a few levels; a dimmed glyph is tens of levels off.
+    private static bool Near(uint a, uint b) => Enumerable.Range(0, 3).All(channel => Math.Abs((int)((a >> (channel * 8)) & 0xFF) - (int)((b >> (channel * 8)) & 0xFF)) <= 6);
+
     private static uint Extreme(Window window, Rect area)
     {
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
@@ -2075,6 +2078,25 @@ internal static partial class ClaudeChatUiChecks
             window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
             var plain = Extreme(window, area);
             Require(hovered == plain, $"Hovering a tool call must not tint its text: {hovered:X8} hovered, {plain:X8} not.");
+
+            // One hover look: the same box and the same wash wherever the pointer is over the header, and the chevron and the dot keep full strength.
+            var glyphs = new[] { new Rect(origin.X + header.X, origin.Y + list.RowTop("tool") + header.Y + 4, 10, header.Height - 8), new Rect(origin.X + header.X + 14, origin.Y + list.RowTop("tool") + header.Y + 4, 8, header.Height - 8) };
+            window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
+            var plainGlyphs = glyphs.Select(glyph => Extreme(window, glyph)).ToArray();
+            var boxes = new List<Rect>();
+            var washes = new List<uint>();
+            foreach (var x in new[] { 1.0, header.X - 3, 120, header.Right + 5 })
+            {
+                window.MouseMove(new Point(origin.X + x, origin.Y + list.RowTop("tool") + header.Y + 10)); Frame(window);
+                Require(list.HoveredHit is { Kind: ChatHitKind.Toggle } over && over.RowId == "tool", $"The header is hovered at x={x}.");
+                boxes.Add(list.HoveredHit!.Value.Bounds);
+                washes.Add(PixelAt(window, new Point(origin.X + header.X - 2, origin.Y + list.RowTop("tool") + header.Y + header.Height / 2)));
+                for (var i = 0; i < glyphs.Length; i++)
+                    Require(Near(Extreme(window, glyphs[i]), plainGlyphs[i]), $"Hovering must not dim the chevron or the dot (glyph {i}, x={x}): {Extreme(window, glyphs[i]):X8} hovered, {plainGlyphs[i]:X8} not.");
+            }
+            Require(boxes.All(box => box == boxes[0]), "One hover box wherever the pointer is on the header: " + string.Join(", ", boxes));
+            Require(washes.All(pixel => pixel == washes[0]) && washes[0] != PixelAt(window, new Point(origin.X + 1, origin.Y + list.RowTop("tool") + header.Y + 10)), "One wash colour, just inside the box's left padding, wherever the pointer is.");
+            window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
 
             // Rewind and Fork appear on hover, are links like any other, and are reached from the keyboard.
             var prompt = In("u", 200, 10);

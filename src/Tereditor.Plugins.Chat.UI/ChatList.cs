@@ -558,7 +558,7 @@ internal sealed partial class ChatList : ScrollViewer
             using (context.PushTransform(Matrix.CreateTranslation(0, tops[i])))
             {
                 // A folded row's whole line is its Toggle target; once the row wears the selection ring that line is not washed as well, so a selected row is the ring alone.
-                layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Kind == ChatHitKind.Link ? washed.Hit.Bounds : washed.Hit.Bounds.Inflate(2) : null, copiedCode);
+                layout.Draw(context, ActionsShown(i) || focusStop is { Kind: ChatHitKind.CopyCode } && row.Id == selectedId, from - tops[i], to - tops[i], MarksFor(i, layout), hoverHit is { } washed && washed.RowId == row.Id && !(washed.Hit.Kind == ChatHitKind.Toggle && row.Id == selectedId && surface.IsFocused) ? washed.Hit.Kind == ChatHitKind.Link ? washed.Hit.Bounds : washed.Hit.Kind == ChatHitKind.Toggle ? washed.Hit.Bounds.Inflate(new Thickness(4, 2)) : washed.Hit.Bounds.Inflate(2) : null, copiedCode);
                 marksDrawn += DrawFound(context, row, layout, key);
                 if (hoverHit is { } over && over.RowId == row.Id) DrawHover(context, over.Hit);
                 if (focusStop is { } stop && row.Id == selectedId && surface.IsFocused)
@@ -622,6 +622,12 @@ internal sealed partial class ChatList : ScrollViewer
         return tip;
     }
 
+    /// <summary>The row's own header toggle for a point on its first line outside the header's box (the side margins), so the wash and the click area stay the one box wherever the pointer is.</summary>
+    private static ChatHit? HeaderToggle(ChatRow row, ChatRowLayout layout, Point local) =>
+        row.Item is ChatToolItem or ChatThinkingItem or ChatActivityItem && local.Y < 24
+            ? layout.OwnHits.Where(hit => hit.Kind == ChatHitKind.Toggle).Select(hit => (ChatHit?)hit).FirstOrDefault()
+            : null;
+
     private void TrackHover(Point point, int index)
     {
         (string, ChatHit)? next = null;
@@ -632,7 +638,7 @@ internal sealed partial class ChatList : ScrollViewer
             var local = new Point(point.X, point.Y - tops[index]);
             if (layout.HitAt(local) is { } hit && !(hit.Kind is ChatHitKind.Rewind or ChatHitKind.Fork && !ActionsShown(index)))
                 next = (row.Id, hit);
-            else if (row.Item is ChatToolItem or ChatThinkingItem or ChatActivityItem && local.Y < 24) next = (row.Id, new ChatHit(new Rect(0, 0, width, 22), ChatHitKind.Toggle));
+            else if (HeaderToggle(row, layout, local) is { } header) next = (row.Id, header);
         }
         var overText = next is null && index >= 0 && point.Y <= tops[^1] && OverText(index, point);
         // A path or command is code: its tooltip is monospaced and bounded, built once per text.
@@ -681,7 +687,7 @@ internal sealed partial class ChatList : ScrollViewer
                 return;
             }
         }
-        else if (row.Item is ChatToolItem or ChatThinkingItem or ChatActivityItem && local.Y < 24)
+        else if (HeaderToggle(row, layout, local) is not null)
         {
             actions.Activate(row, ChatHitKind.Toggle);
             e.Handled = true;
