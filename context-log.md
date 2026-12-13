@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-13 — Chat chips wrap one by one, one hover look for tool calls
+
+Composer chips flow beside the "+" and wrap under it (`--chat-composer-narrow`). Tool call rows have one hover background and keep chevron and dot at full strength. Not verified: macOS rendering; the hover job had not finished its full suite when landed, so CI is the answer.
+
 ## 2026-12-12 — Every agent lists the full tereditor tools
 
 Claude Code, Codex, Pi, omp and ACP (with child plugins) read the tool list through one host call, `AgentToolsContract.Tools`, served by `AgentToolsReader` (Agent.Host); the shared `TereditorToolsView` loads it when the tab is shown and drops stale workspace answers. Agents that are Off or Unavailable list nothing. Wire versions: Claude 6, Codex 7, Pi 5, omp 5. `--agent-consistency` covers the view and both panes. Not verified: the `agent-teams` gate case fails here because the container's `claude` CLI has no TmuxBackend module (environment, not this change); macOS, Android and Browser builds.
@@ -113,12 +117,3 @@ A2UI buttons that call `openUrl` offer "Copy link" and "Open link" on right clic
 ## 2026-12-05 — Android APK on Pixel 8
 
 Fixed the Android build's unresolved `TreeViewItem.Tag` cref by referencing inherited `Control.Tag`; built and installed the Release APK on Pixel 8. Hardened Blueprint, counter, runner, Git-isolation and diff-width checks after failures. Focused modes and whole-solution format passed. Full local suite still times out waiting for `DiffNewText` in `EditorWorkbenchChecks.LargeDiff` (also reproduced in its focused mode); follow-up CI is not yet verified.
-
-## 2026-12-03 — Blueprint: Cmd/Ctrl+F opens find
-The Blueprint pane had no find bar. It now hosts the shared `FindBar` over its document; option and control text is selectable
-(no pointer input) so matches are marked. `FindBar` also steps with Mod+G / Mod+Shift+G, and Edit > Find reaches it from a
-focused text field. Check: `--blueprint-ui` (find section, light and dark PNGs under the check root). Not verified: macOS native menu.
-
-## 2026-12-03 — Claude Code: code mode remembered per session
-- Settings switch, launcher menu item, `TerminalAgentRecord.CodeMode` and `ChatRecord.CodeMode`; revive, continue, resume and chat resume set the variable to 1 or 0 from the session's own file or record, never the setting. Facts in the Claude Code SPEC.
-- Checks: see the commit report. Not run: a live code mode session, macOS, Windows.
