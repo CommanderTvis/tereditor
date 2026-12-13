@@ -31,9 +31,8 @@ public sealed class TereditorToolsView : ContentControl
     public TereditorToolsView(IPluginUIContext context, Func<string?> workspaceId, TereditorToolsState state, string reason = "", string agentName = "")
     {
         this.context = context; this.workspaceId = workspaceId; this.state = state; this.agentName = agentName;
-        Content = state == TereditorToolsState.Provided
-            ? TereditorToolsRow.Create(state, [], "Reading the tools…", agentName)
-            : TereditorToolsRow.Create(state, [], reason, agentName);
+        // Until the list arrives the row has its stock words and no button.
+        Content = TereditorToolsRow.Create(state, [], reason, agentName);
     }
 
     /// <summary>Whether the list was asked for: false for an agent that does not get the tools, and before the tab was shown.</summary>
