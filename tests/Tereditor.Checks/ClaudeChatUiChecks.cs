@@ -2095,7 +2095,7 @@ internal static partial class ClaudeChatUiChecks
                     Require(Near(Extreme(window, glyphs[i]), plainGlyphs[i]), $"Hovering must not dim the chevron or the dot (glyph {i}, x={x}): {Extreme(window, glyphs[i]):X8} hovered, {plainGlyphs[i]:X8} not.");
             }
             Require(boxes.All(box => box == boxes[0]), "One hover box wherever the pointer is on the header: " + string.Join(", ", boxes));
-            Require(washes.All(pixel => pixel == washes[0]) && washes[0] != PixelAt(window, new Point(origin.X + 1, origin.Y + list.RowTop("tool") + header.Y + 10)), "One wash colour, just inside the box's left padding, wherever the pointer is.");
+            Require(washes.All(pixel => pixel == washes[0]) && washes[0] != PixelAt(window, new Point(origin.X + 1, origin.Y + list.RowTop("tool") + header.Y + 10)), "One wash color, just inside the box's left padding, wherever the pointer is.");
             window.MouseMove(new Point(origin.X + 5, origin.Y - 4)); Frame(window);
 
             // Rewind and Fork appear on hover, are links like any other, and are reached from the keyboard.
