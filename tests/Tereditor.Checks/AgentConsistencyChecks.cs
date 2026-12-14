@@ -168,6 +168,15 @@ internal static class AgentConsistencyChecks
             Require(host.Contains("AgentToolsReader.Serve(context)", StringComparison.Ordinal) || plugin == "Acp" && host.Contains("AgentToolsContract.Tools", StringComparison.Ordinal), $"{plugin}: its host serves the shared tools call");
             if (plugin != "Acp") Require(uiSources.All(text => !text.Contains("TereditorToolsRow.Create(TereditorToolsState.Provided", StringComparison.Ordinal)), $"{plugin}: no Provided row built without the shared list");
         }
+        // ACP's child plugins (Children.SPEC.md) use ACP's pane and its shared tools row: none builds a pane, a tools row or a tools call of its own.
+        foreach (var child in new[] { "Antigravity", "Freehand" })
+        {
+            var text = string.Join('\n', Directory.EnumerateFiles(Path.Combine(sources, "Tereditor.Plugins." + child), "*.cs", SearchOption.AllDirectories)
+                .Where(file => !file.Contains("/obj/") && !file.Contains("/bin/")).Select(File.ReadAllText));
+            Require(text.Contains("AcpContract.ChildRegister", StringComparison.Ordinal), $"{child}: it registers with ACP as a child");
+            foreach (var own in new[] { "context.AgentPane(", "TereditorToolsRow.Create(", "new TereditorToolsView(", "AgentToolsReader" })
+                Require(!text.Contains(own, StringComparison.Ordinal), $"{child}: no {own} of its own; ACP's pane draws it");
+        }
         // The row reads the same for every state: header, status word and provenance, then one count button. No tool name is drawn in it.
         var many = new[] { new AgentToolGroup("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]), new AgentToolGroup("Spec", [new("spec_search", "Searches the specs.")]) };
         foreach (var state in Enum.GetValues<TereditorToolsState>())

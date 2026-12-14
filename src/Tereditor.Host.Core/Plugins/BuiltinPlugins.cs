@@ -38,6 +38,8 @@ using Tereditor.Plugins.EnvPython;
 using Tereditor.Plugins.EnvPython.Host;
 using Tereditor.Plugins.Epub;
 using Tereditor.Plugins.Epub.Host;
+using Tereditor.Plugins.Freehand;
+using Tereditor.Plugins.Freehand.Host;
 using Tereditor.Plugins.Gitea;
 using Tereditor.Plugins.Gitea.Host;
 using Tereditor.Plugins.GitHub;
@@ -160,6 +162,7 @@ public static class BuiltinPlugins
         (PiManifest.Manifest, new PiHost()),
         (AcpManifest.Manifest, new AcpHost()),
         (AntigravityManifest.Manifest, new AntigravityHost()),
+        (FreehandManifest.Manifest, new FreehandHost()),
         (ProvidersManifest.Manifest, new ProvidersHost()),
         (OpenAiManifest.Manifest, null),
         (BedrockManifest.Manifest, new BedrockHost()),

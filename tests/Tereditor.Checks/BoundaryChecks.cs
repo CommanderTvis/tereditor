@@ -167,6 +167,18 @@ internal static class BoundaryChecks
             rules[Core] = [.. rules[Core], contract, contract + ".Host"];
             rules[Checks] = [.. rules[Checks], contract, contract + ".Host"];
         }
+        // Freehand is an ACP child with a UI half of its own (the launcher and the settings page); its pane is still ACP's.
+        {
+            const string Acp = "Tereditor.Plugins.Acp", Freehand = "Tereditor.Plugins.Freehand";
+            rules[Freehand] = [Api, Acp, Chat];
+            rules[Freehand + ".Host"] = [Api, ApiHost, Freehand, Acp, Chat];
+            rules[Freehand + ".UI"] = [Api, ApiUi, Kit, Freehand, Acp, Chat, "Tereditor.Plugins.Agent.UI"];
+            rules[Core] = [.. rules[Core], Freehand, Freehand + ".Host"];
+            rules[UI] = [.. rules[UI], Freehand, Freehand + ".UI"];
+            rules[Android] = [.. rules[Android], Freehand, Freehand + ".UI"];
+            rules[Browser] = [.. rules[Browser], Freehand, Freehand + ".UI"];
+            rules[Checks] = [.. rules[Checks], Freehand, Freehand + ".Host", Freehand + ".UI"];
+        }
         rules["Tereditor.Plugins.OpenAi.UI"] = [.. rules["Tereditor.Plugins.OpenAi.UI"], "Tereditor.Plugins.Providers"];
         // The cloud platform plugins depend on Model providers in all three halves: they contribute a provider and fill its page.
         // Air Gateway does the same for JetBrains (Air Gateway): it contributes a provider and fills its place in the list.

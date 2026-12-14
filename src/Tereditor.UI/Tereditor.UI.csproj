@@ -36,6 +36,7 @@
     <ProjectReference Include="../Tereditor.Plugins.A2ui/UI/Tereditor.Plugins.A2ui.UI.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Codex/UI/Tereditor.Plugins.Codex.UI.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Omp/UI/Tereditor.Plugins.Omp.UI.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Freehand/UI/Tereditor.Plugins.Freehand.UI.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Pi/UI/Tereditor.Plugins.Pi.UI.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Acp/UI/Tereditor.Plugins.Acp.UI.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.OpenAi/UI/Tereditor.Plugins.OpenAi.UI.csproj" />

@@ -25,6 +25,8 @@ using Tereditor.Plugins.Env;
 using Tereditor.Plugins.Env.UI;
 using Tereditor.Plugins.Epub;
 using Tereditor.Plugins.Epub.UI;
+using Tereditor.Plugins.Freehand;
+using Tereditor.Plugins.Freehand.UI;
 using Tereditor.Plugins.Gitea;
 using Tereditor.Plugins.Gitea.UI;
 using Tereditor.Plugins.GitHub;
@@ -73,6 +75,7 @@ public static class BuiltinPlugins
         (OmpManifest.Manifest, () => new OmpUI()),
         (PiManifest.Manifest, () => new PiUI()),
         (AcpManifest.Manifest, () => new AcpUI()),
+        (FreehandManifest.Manifest, () => new FreehandUI()),
         (ProvidersManifest.Manifest, () => new ProvidersUI()),
         (OpenAiManifest.Manifest, () => new OpenAiUI()),
         (BedrockManifest.Manifest, () => new BedrockUI()),

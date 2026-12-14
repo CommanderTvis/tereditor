@@ -1944,6 +1944,11 @@ internal static class Program
             Console.WriteLine("PASS ACP checks");
             return;
         }
+        if (args.SequenceEqual(["--freehand"]))
+        {
+            Task.Run(() => FreehandChecks.Run(Path.Combine(root, "freehand"))).GetAwaiter().GetResult();
+            return;
+        }
         if (args.SequenceEqual(["--air-gateway"]))
         {
             AirGatewayChecks.Run(root).GetAwaiter().GetResult();
@@ -2264,6 +2269,7 @@ internal static class Program
         Gate.Case("gitea", () => { RunPumped(GiteaChecks.RunHost); GiteaChecks.RunUi(); });
         Gate.Case("chat-commands", () => Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult());
         Gate.Case("chat-find", () => { ClaudeChatUiChecks.FindInChat(); ClaudeChatUiChecks.FindInLongChat(); });
+        Gate.Case("freehand", () => Task.Run(() => FreehandChecks.Run(Path.Combine(root, "freehand"))).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

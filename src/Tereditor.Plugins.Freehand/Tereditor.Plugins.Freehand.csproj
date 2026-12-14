@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Freehand plugin: manifest, contract and launch rules both halves and the checks share. It is a child of ACP (its pane is ACP's) with a UI half for the launcher and the settings page. -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Host/**;UI/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Acp/Tereditor.Plugins.Acp.csproj" />
+  </ItemGroup>
+</Project>

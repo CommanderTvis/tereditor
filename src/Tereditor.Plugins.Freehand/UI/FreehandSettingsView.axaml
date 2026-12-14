@@ -1,0 +1,21 @@
+<StackPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:kit="using:Tereditor.Plugins.UI.Kit" xmlns:agent="using:Tereditor.Plugins.Agent.UI"
+            x:Class="Tereditor.Plugins.Freehand.UI.FreehandSettingsView" x:ClassModifier="internal"
+            Name="SettingsFreehand" Spacing="16">
+  <StackPanel Spacing="4">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBlock Text="Freehand" FontSize="15" FontWeight="SemiBold" />
+      <agent:EarlySupportBadge />
+    </StackPanel>
+    <TextBlock Classes="detail" Text="Freehand runs in a terminal or as an ACP chat, in a Freehand home that tereditor keeps. It gets tereditor's tools and instructions. Sign in once in that home: run Freehand with login in a terminal. Model providers and keys are managed in Settings › Plugins › Model providers." />
+    <TextBlock x:Name="FreehandWarning" Classes="detail" Text="Freehand runs every command without asking. It has no sandbox and no approval prompt." />
+    <TextBlock x:Name="FreehandUnavailable" Classes="detail" IsVisible="False" />
+  </StackPanel>
+  <StackPanel x:Name="ModelSourceHost" />
+  <agent:AgentSourceSection x:Name="SourceSection" />
+  <StackPanel Spacing="4">
+    <TextBlock Text="Model (--model)" />
+    <TextBox x:Name="FreehandModel" PlaceholderText="Use Freehand's default" FontFamily="{x:Static kit:Ui.CodeFont}" FontSize="12" AutomationProperties.Name="Freehand model" />
+    <TextBlock Classes="detail" Text="A model id the provider serves. It applies to new terminals and chats." />
+  </StackPanel>
+</StackPanel>

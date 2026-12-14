@@ -336,3 +336,4 @@ window-release
 gitea
 chat-commands
 chat-find
+freehand

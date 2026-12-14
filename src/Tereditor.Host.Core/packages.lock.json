@@ -323,6 +323,20 @@
           "Tereditor.Plugins.Forge": "[1.0.0, )"
         }
       },
+      "tereditor.plugins.freehand": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Acp": "[1.0.0, )",
+          "Tereditor.Plugins.Api": "[1.0.0, )"
+        }
+      },
+      "tereditor.plugins.freehand.host": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api.Host": "[1.0.0, )",
+          "Tereditor.Plugins.Freehand": "[1.0.0, )"
+        }
+      },
       "tereditor.plugins.gitea": {
         "type": "Project",
         "dependencies": {
