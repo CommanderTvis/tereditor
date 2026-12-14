@@ -202,6 +202,6 @@ internal sealed class AcpIconCache(string directory, AcpFetch fetch, Func<DateTi
             finally { gate.Release(); }
         }).ToList();
         var all = await Task.WhenAll(tasks);
-        return all.Where(item => item.Svg is not null).ToDictionary(item => item.Id, item => item.Svg!);
+        return all.Where(item => item.Svg is not null).ToDictionary(item => item.Id, item => AcpBrandIcons.Apply(item.Id, item.Svg!));
     }
 }

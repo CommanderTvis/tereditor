@@ -1139,6 +1139,11 @@ internal static class AcpChecks
         body = new string('x', AcpIconRules.MaxBytes + 1);
         Require((await new AcpIconCache(Path.Combine(root, "icons-big"), fetch, () => clock).LoadAsync(wanted, false, false, CancellationToken.None)).Count == 0, "An oversized answer is not kept.");
 
+        const string mono = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="10" height="10" fill="currentColor"/></svg>""";
+        var junie = AcpBrandIcons.Apply("junie", mono);
+        Require(!junie.Contains("currentColor") && junie.Contains("#21D789") && AcpIconRules.Reject(junie) is null, "Junie's monochrome registry icon gets its brand green, and stays a safe icon.");
+        Require(AcpBrandIcons.Apply("goose", mono) == mono && AcpBrandIcons.Apply("junie", junie) == junie, "An agent with no known brand color, or an icon that already has colors, is left as it is.");
+
         Require(!Tereditor.Plugins.Acp.UI.AcpGlyph.HasIcon(null) && !Tereditor.Plugins.Acp.UI.AcpGlyph.HasIcon(" ") && Tereditor.Plugins.Acp.UI.AcpGlyph.HasIcon(GoodIcon), "Without an icon the generic glyph is drawn: custom agents, rejected, missing or not yet fetched icons.");
     }
 
