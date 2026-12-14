@@ -16,12 +16,19 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
     /// <summary>The servers the user added that reach this chat's agent (<see cref="AcpMcpServer.Reaches"/>), enabled or not; see <see cref="McpServers"/>.</summary>
     public IReadOnlyList<AcpMcpServer> UserServers { get; init; } = [];
 
+    /// <summary>The child that served the agent when its process started: its launch variables (<see cref="AcpChildProfile.McpVariable"/>, <see cref="AcpChildProfile.InstructionsVariable"/>) were set then.</summary>
+    public AcpChildProfile? LaunchChild { get; init; }
+
     /// <summary>The value recorded on the agent's entry: what tereditor itself gave it (the user's servers do not count), or "" before its first chat.</summary>
     public string Support(AcpAgentInfo agent) =>
-        (TereditorServers(agent).Count > 0, TakesInstructions(agent)) switch { (true, true) => "both", (true, false) => "tools", (false, true) => "instructions", _ => "none" };
+        (TereditorServers(agent).Count > 0 || ToolsByVariable, TakesInstructions(agent)) switch { (true, true) => "both", (true, false) => "tools", (false, true) => "instructions", _ => "none" };
 
-    /// <summary>Whether the agent takes appended instructions: the standard <c>systemPrompt</c>, or the child's place when the agent advertises it.</summary>
-    public bool TakesInstructions(AcpAgentInfo agent) => agent.SystemPromptAppend || ChildInstructionsPath(agent) is not null;
+    /// <summary>Whether the agent got tereditor's address in its launch variable instead of an entry in <c>mcpServers</c>.</summary>
+    public bool ToolsByVariable => LaunchChild is { McpVariable.Length: > 0 } && McpUrl is { Length: > 0 };
+
+    /// <summary>Whether the agent takes appended instructions: the standard <c>systemPrompt</c>, the child's place when the agent advertises it, or the child's launch variable.</summary>
+    public bool TakesInstructions(AcpAgentInfo agent) => agent.SystemPromptAppend || ChildInstructionsPath(agent) is not null
+        || LaunchChild is { InstructionsVariable.Length: > 0 } && Instructions is { Length: > 0 };
 
     /// <summary>
     /// Where the child's profile puts the instructions, when the agent has no standard <c>systemPrompt</c> and advertises the child's place. An agent that
@@ -75,7 +82,7 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
     /// </summary>
     public JsonArray TereditorServers(AcpAgentInfo agent)
     {
-        if (McpUrl is not { Length: > 0 } url) return new JsonArray();
+        if (McpUrl is not { Length: > 0 } url || ToolsByVariable) return new JsonArray();
         if (agent.McpHttp) return new JsonArray(new JsonObject { ["type"] = "http", ["name"] = ServerName, ["url"] = url, ["headers"] = new JsonArray() });
         if (Bridge is null) return new JsonArray();
         return new JsonArray(new JsonObject
@@ -98,12 +105,7 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
 internal sealed record AcpBridgeCommand(string Command, IReadOnlyList<string> Args)
 {
     /// <summary>This process's own executable (under dotnet, the entry assembly), or null when it cannot be told.</summary>
-    public static AcpBridgeCommand? Current()
-    {
-        if (Environment.ProcessPath is not { Length: > 0 } path) return null;
-        if (Path.GetFileNameWithoutExtension(path) != "dotnet") return new(path, [AcpMcpBridge.Argument]);
-        return System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is { Length: > 0 } name ? new(path, [Path.Combine(AppContext.BaseDirectory, name + ".dll"), AcpMcpBridge.Argument]) : null;
-    }
+    public static AcpBridgeCommand? Current() => AcpMcpBridge.CurrentCommand() is { } run ? new(run.Command, run.Args) : null;
 }
 
 /// <summary>How a chat gets its <see cref="AcpSessionSetup"/> and reports what the agent can take.</summary>

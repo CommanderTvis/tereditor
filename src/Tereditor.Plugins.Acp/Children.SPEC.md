@@ -10,7 +10,7 @@ parent: module-plugin-acp
 
 The ACP plugin talks to any agent that speaks the Agent Client Protocol. ACP covers the conversation, and nothing about the agent's own files:
 its instructions, skills, hooks, MCP servers, settings or account. A child plugin adds that for one agent, so its side pane can reach the
-level of the Claude Code plugin. Antigravity (`antigravity-acp`) is the first child.
+level of the Claude Code plugin. Antigravity (`antigravity-acp`) is the first child; [Freehand](../Tereditor.Plugins.Freehand/SPEC.md) the second, with a launcher of its own.
 
 ## What the Claude Code plugin gives, and what is shared
 
@@ -30,7 +30,7 @@ level of the Claude Code plugin. Antigravity (`antigravity-acp`) is the first ch
 | IDE bridge | Claude's lock file and WebSocket MCP | `EditorContextTracker` | ACP's `fs/*`, `terminal/*` and prompt selections already cover it |
 | Sessions | Resume, revive | `ChatSessionPicker` | Generic: `session/list`, `load`, `resume` |
 | Chat mode | stream-json | `ChatContract`, `ChatView` | Generic |
-| Model provider | Providers slot | `UiSlots.ModelSource` | Not applicable: an ACP agent signs in by itself |
+| Model provider | Providers slot | `UiSlots.ModelSource` | Not applicable for most: an ACP agent signs in by itself. A child with a UI half can embed the slot (Freehand passes the source on its agent's command line) |
 | Status line | A settings key only | No | Not applicable |
 
 ## Antigravity: what it has
@@ -67,7 +67,7 @@ https://antigravity.google/docs/rules-workflows). The agent was not run and nobo
 
 ## The contract
 
-A child is a builtin plugin with a host half only. Its manifest says `DependsOn = [new(AcpManifest.Id, AcpContract.WireVersion)]`, so it
+A child is a builtin plugin with a host half; it may also have a UI half for what is not about the pane (Freehand: a terminal launcher and a settings page with the Model source), never for the pane itself. Its manifest says `DependsOn = [new(AcpManifest.Id, AcpContract.WireVersion)]`, so it
 activates after ACP, is switched off with it (the settings cascade), and can call ACP's methods and subscribe to its channels. ACP cannot
 call a child, and no control crosses between plugins, so ACP draws everything with the shared Agent.UI parts from data the child supplies.
 Builtins are compiled in: there is no runtime loading, nothing reflects over a type, and every message is a record in a source-generated
@@ -79,6 +79,10 @@ What a child supplies:
   registry ids and `agentInfo.name` values it serves, the launch variables it needs to see (names only, for example `GEMINI_HOME`), the
   `_meta` path where the agent advertises appended instructions and the `_meta` path where it takes them, the `_meta` path of the plan name in
   session answers, extra folders whose writes ask first, and credential facts for the sign-in list (variable names, files under the home).
+- Launch variables, for an agent that takes neither instructions nor a `tereditor` server on the wire as ACP sends them: `McpVariable` (ACP sets
+  it on the agent's process to the chat's MCP address and leaves its own `tereditor` entry out of `mcpServers`; the agent's own configuration,
+  which the child keeps, names the server) and `InstructionsVariable` (ACP sets it to the workspace's instruction text; the child's own hook in the
+  agent reads it). They are set when the process starts, from the child that serves the agent then, and the support line counts them.
 - Answers about the agent's files: ACP publishes `childAsk` (a query id, the agent id, the workspace folder, the requested launch variables)
   and the child answers with `childAnswer` within a few seconds: context files, skills, hooks, MCP servers, plugins, settings values, the
   workspace's trust state, and notes on what the agent cannot do. Paths, names, descriptions and values only: never a secret, never a token's

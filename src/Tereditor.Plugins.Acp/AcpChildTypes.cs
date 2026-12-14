@@ -32,6 +32,16 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public IReadOnlyList<string> ProtectedFolders { get; init; } = [];
     /// <summary>Why a write to <see cref="ProtectedFolders"/> asks, as one plain sentence.</summary>
     public string ProtectedWhy { get; init; } = "";
+    /// <summary>
+    /// For an agent that reads tereditor's server from its own configuration: ACP sets this launch variable to the chat's MCP address and leaves
+    /// tereditor's own entry out of <c>mcpServers</c> (an agent that refuses a session server named like one of its own needs this). Empty for none.
+    /// </summary>
+    public string McpVariable { get; init; } = "";
+    /// <summary>
+    /// For an agent that takes no instructions on the wire: ACP sets this launch variable to the instruction text, and the agent's own setup (a hook
+    /// the child installs) reads it. Empty for none.
+    /// </summary>
+    public string InstructionsVariable { get; init; } = "";
 }
 
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>

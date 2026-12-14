@@ -14,6 +14,14 @@ public static class AcpMcpBridge
     public const string Argument = "--acp-mcp-bridge";
     public const string UrlVariable = "TEREDITOR_ACP_MCP_URL";
 
+    /// <summary>The program that runs the bridge: this process's own executable (under dotnet, the entry assembly) and the arguments that select the mode; null when it cannot be told.</summary>
+    public static (string Command, IReadOnlyList<string> Args)? CurrentCommand()
+    {
+        if (Environment.ProcessPath is not { Length: > 0 } path) return null;
+        if (Path.GetFileNameWithoutExtension(path) != "dotnet") return (path, [Argument]);
+        return System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name is { Length: > 0 } name ? (path, [Path.Combine(AppContext.BaseDirectory, name + ".dll"), Argument]) : null;
+    }
+
     /// <summary>Runs as the process: stdin to stdout against the URL in the environment. Returns the exit code.</summary>
     public static int Run()
     {

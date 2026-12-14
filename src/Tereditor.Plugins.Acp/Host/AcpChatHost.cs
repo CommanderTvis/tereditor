@@ -266,17 +266,41 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     /// text for the workspace. It reads the project's instruction file, so the session start calls it off the UI thread. A part that
     /// cannot be made is left out and the chat still starts.
     /// </summary>
-    private AcpSessionSetup SetupFor(string workspaceId, string chatId, AcpAgentEntry entry)
+    private AcpSessionSetup SetupFor(string workspaceId, string chatId, AcpAgentEntry entry, AcpChildProfile? launched = null) =>
+        new(McpUrlFor(workspaceId, chatId), InstructionsFor(workspaceId), AcpBridgeCommand.Current(), info => Children.Of(entry.Id, AcpChildren.AgentName(info)))
+        {
+            UserServers = [.. ListMcpServers().Servers.Where(server => server.Reaches(entry.Id))],
+            LaunchChild = launched
+        };
+
+    private string? McpUrlFor(string workspaceId, string chatId)
     {
-        string? url = null, text = null;
-        try { url = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new TerminalRef(workspaceId, chatId))}"; }
+        try { return $"{LoopbackRoot()}/mcp/{context.TerminalToken(new TerminalRef(workspaceId, chatId))}"; }
         catch (InvalidOperationException error) { context.Log.Warn("the chat gets no tereditor tools: " + error.Message); }
+        return null;
+    }
+
+    private string? InstructionsFor(string workspaceId)
+    {
         try
         {
-            text = AcpSystemPrompt.Compose(context.PromptTexts(AcpManifest.Id, PromptPlacement.ToolList, workspaceId), context.PromptTexts(AcpManifest.Id, PromptPlacement.Section, workspaceId));
+            return AcpSystemPrompt.Compose(context.PromptTexts(AcpManifest.Id, PromptPlacement.ToolList, workspaceId), context.PromptTexts(AcpManifest.Id, PromptPlacement.Section, workspaceId));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException) { context.Log.Warn("the chat gets no tereditor instructions: " + error.Message); }
-        return new(url, text, AcpBridgeCommand.Current(), info => Children.Of(entry.Id, AcpChildren.AgentName(info))) { UserServers = [.. ListMcpServers().Servers.Where(server => server.Reaches(entry.Id))] };
+        return null;
+    }
+
+    /// <summary>
+    /// The entry a chat starts with: for an agent whose child names launch variables, the chat's MCP address and the instruction text are added to its
+    /// environment (Children.SPEC.md). The values never reach a log; the address is one of the chat's known secrets already.
+    /// </summary>
+    private AcpAgentEntry WithChildVariables(AcpAgentEntry entry, AcpChildProfile? child, string workspaceId, string chatId)
+    {
+        if (child is null || child.McpVariable.Length == 0 && child.InstructionsVariable.Length == 0) return entry;
+        var env = new Dictionary<string, string>(entry.Env);
+        if (child.McpVariable.Length > 0 && McpUrlFor(workspaceId, chatId) is { } url) env[child.McpVariable] = url;
+        if (child.InstructionsVariable.Length > 0 && InstructionsFor(workspaceId) is { Length: > 0 } text) env[child.InstructionsVariable] = text;
+        return entry with { Env = env };
     }
 
     /// <summary>The tools tereditor's server lists for a session in this workspace, read through a probe address like the one Claude Code's MCP list uses.</summary>
@@ -493,14 +517,22 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         // signing in or starting again after a sign-in: replacing it would end the sign-in and lose the prompt waiting for it.
         if (existing is { IsOpen: true } && existing.AgentId == entry.Id || existing is { Resuming: true }) return existing.Header;
         AcpChatSession? created = null;
+        // The child serving the agent when its process starts: its launch variables are set then, and the session's setup follows what was set.
+        AcpChildProfile? launched = null;
+        Task<IAcpTransport> Launch(CancellationToken cancellationToken)
+        {
+            launched = ChildOf(entry.Id);
+            var started = WithChildVariables(entry, launched, p.WorkspaceId, p.ChatId);
+            return connect is null ? LaunchAsync(started, cwd, cancellationToken) : connect(started, cwd);
+        }
         var methods = new AcpClientMethods(cwd,
             async (path, token) => await buffers.UnsavedAsync(p.WorkspaceId, Path.GetRelativePath(cwd, path).Replace('\\', '/'), token),
             (path, why, before, after, token) => created is null ? Task.FromResult(false) : created.AskAsync(path, why, before, after, token),
             id => created?.SessionId is { } own && own != id ? null : [cwd],
             relative => AcpChildren.ProtectedReason(ChildOf(entry.Id), relative));
-        var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, cancellationToken => connect is null ? LaunchAsync(entry, cwd, cancellationToken) : connect(entry, cwd), Publish, message => context.Log.Warn(message), methods,
+        var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, Launch, Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
-            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
+            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry, launched), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
             {
                 Initialized = info => RememberAgentName(entry.Id, AcpChildren.AgentName(info)),
                 Opened = answer => NotePlan(entry.Id, answer),
