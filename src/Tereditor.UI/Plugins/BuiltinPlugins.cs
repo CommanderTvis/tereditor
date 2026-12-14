@@ -97,7 +97,7 @@ public static class BuiltinPlugins
     public static IReadOnlyList<PluginContract> Contracts =>
     [
         SpecDialectContract.Contract, BlueprintContract.Contract, ClaudeCodeContract.Contract, DiscordContract.Contract, BranchGraphContract.Contract, ReviewContract.Contract,
-        ProcessesContract.Contract, RuntimesContract.Contract, VisualizeContract.Contract, A2uiContract.Contract, CodexContract.Contract, OmpContract.Contract, PiContract.Contract, AcpContract.Contract,
+        ProcessesContract.Contract, RuntimesContract.Contract, VisualizeContract.Contract, A2uiContract.Contract, CodexContract.Contract, OmpContract.Contract, PiContract.Contract, AcpContract.Contract, FreehandContract.Contract,
         ProvidersContract.Contract, OpenAiManifest.Contract, BedrockManifest.Contract, VertexManifest.Contract, AirGatewayContract.Contract, AirContextContract.Contract, TailscaleContract.Contract, EpubContract.Contract,
         GitHubContract.Contract, GiteaContract.Contract, EnvContract.Contract, CodeIntelligenceContract.Contract
     ];
