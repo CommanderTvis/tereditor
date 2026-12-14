@@ -15,6 +15,15 @@ public static class ProviderLaunch
     /// <summary>The launcher id Claude Code asks with.</summary>
     public const string Claude = "claude";
 
+    /// <summary>The launcher id and agent id of Freehand.</summary>
+    public const string Freehand = "freehand";
+
+    /// <summary>
+    /// The variables Freehand's own program reads (the Freehand plugin's <c>FreehandLaunch</c>): the helper's path and the provider id go in, the program
+    /// runs the helper and puts the key in <see cref="FreehandKeyVariable"/> for Freehand alone. A key is never in the contribution.
+    /// </summary>
+    public const string FreehandKeyHelper = "FREEHAND_KEY_HELPER", FreehandKeyProvider = "FREEHAND_KEY_PROVIDER", FreehandKeyVariable = "FREEHAND_PROVIDER_KEY";
+
     /// <summary>The agent id of Claude Code, which its model source is recorded under.</summary>
     public const string ClaudeAgent = "claude-code";
 
@@ -43,7 +52,7 @@ public static class ProviderLaunch
     /// <param name="report">The latest merged list and sources.</param>
     /// <param name="windows">Whether the launch line is read by a Windows shell, which gets no variables; null reads this host's system.</param>
     public static AgentLaunchContribution? For(string launcherId, ModelProvidersReport? report, bool? windows = null) =>
-        ForLauncher(launcherId, report, windows) is { } contribution ? contribution with { Provider = SourceName(report!, launcherId == Claude ? ClaudeAgent : Codex) } : null;
+        ForLauncher(launcherId, report, windows) is { } contribution ? contribution with { Provider = SourceName(report!, launcherId == Claude ? ClaudeAgent : launcherId) } : null;
 
     /// <summary>The name of the provider an agent's model source chose (the provider's name, else its id); null when the agent uses its own provider.</summary>
     public static string? SourceName(ModelProvidersReport report, string agentId) =>
@@ -53,6 +62,7 @@ public static class ProviderLaunch
     private static AgentLaunchContribution? ForLauncher(string launcherId, ModelProvidersReport? report, bool? windows)
     {
         if (launcherId == Claude) return ForClaude(report, windows ?? OperatingSystem.IsWindows());
+        if (launcherId == Freehand) return ForFreehand(report);
         if (launcherId != Codex || report?.Sources.FirstOrDefault(choice => choice.AgentId == Codex) is not { } source) return null;
         if (report.Providers.FirstOrDefault(row => row.Provider.Id == source.ProviderId) is not { Ready: true } row) return Blocked("The chosen model source is not ready. Choose another in Settings › Plugins › Model providers.");
         var provider = row.Provider;
@@ -107,6 +117,35 @@ public static class ProviderLaunch
                 ConflictingArguments = ["--settings"],
                 ConflictReason = "The Claude command has its own --settings, so the model source cannot apply. Remove it or clear the source."
             };
+    }
+
+    /// <summary>
+    /// Freehand takes a provider on its command line (<c>--provider</c>, <c>--api-base</c>, <c>--api-key-env</c>, <c>--model</c>; Freehand 0.1.5 <c>cli.py</c>),
+    /// before its command, for the terminal and for <c>freehand acp</c> alike. The OpenAI Responses API is preferred, then Anthropic Messages, then OpenAI Chat.
+    /// The key variable is always named, so Freehand never falls back to a key of its own for this endpoint; for a keyless provider it stays unset.
+    /// OpenAI Chat needs a model: the source's, else the provider's first; the Freehand page's model, placed later on the line, wins.
+    /// </summary>
+    private static AgentLaunchContribution? ForFreehand(ModelProvidersReport? report)
+    {
+        if (report?.Sources.FirstOrDefault(choice => choice.AgentId == Freehand) is not { } source) return null;
+        if (report.Providers.FirstOrDefault(row => row.Provider.Id == source.ProviderId) is not { Ready: true } row) return Blocked("The chosen model source is not ready. Choose another in Settings › Plugins › Model providers.");
+        var provider = row.Provider;
+        if (provider.WiredAgents.Contains(Freehand)) return null;
+        ProviderApi? Find(string kind) => provider.Apis.FirstOrDefault(api => api.Kind == kind && api.Auth.Contains(ModelAuthKind.ApiKey));
+        var (api, flag) = Find(ModelApiKinds.OpenAiResponses) is { } responses ? (responses, "openai-responses")
+            : Find(ModelApiKinds.AnthropicMessages) is { } messages ? (messages, "anthropic")
+            : Find(ModelApiKinds.OpenAiChat) is { } chat ? (chat, "openai-chat") : (null, "");
+        if (api is null) return Blocked("The chosen model source has no API Freehand takes (OpenAI Responses, Anthropic Messages or OpenAI Chat).");
+        List<string> words = ["--provider", flag, "--api-base", api.BaseUrl, "--api-key-env", FreehandKeyVariable];
+        if (flag == "openai-chat" && (source.Model ?? provider.Models.FirstOrDefault()) is { Length: > 0 } model) words.AddRange(["--model", model]);
+        var env = new Dictionary<string, string>();
+        if (provider.NeedsKey)
+        {
+            if (report.Helper is not { Length: > 0 } helper) return Blocked("The key helper is missing. Save the key again in Settings › Plugins › Model providers.");
+            env[FreehandKeyHelper] = helper;
+            env[FreehandKeyProvider] = provider.Id;
+        }
+        return words.Any(word => word.Any(char.IsControl)) ? Blocked("The chosen model source has a name or address Freehand cannot take.") : new() { Arguments = words, Environment = env };
     }
 
     private static AgentLaunchContribution Blocked(string reason) => new() { BlockedReason = reason };

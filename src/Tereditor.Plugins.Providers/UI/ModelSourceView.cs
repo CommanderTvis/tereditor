@@ -94,6 +94,7 @@ internal sealed class ModelSourceView : StackPanel
             : offered.Count == 0 && chosen is null ? "No provider you added fits this agent yet. Add one in Settings › Plugins › Model providers."
             : agentId is "pi" or "omp" ? (chosen is null ? "This agent starts with its own provider." : "A new start of this agent uses this provider. Its key stays in tereditor and is never put on the command line.")
             : agentId == ProviderLaunch.Codex ? "The choice is saved. New Codex launches use it."
+            : agentId == ProviderLaunch.Freehand ? "The choice is saved. New Freehand terminals and chats use it. Its key stays in tereditor and is never put on the command line."
             : agentId == ProviderLaunch.ClaudeAgent ? "The choice is saved. New Claude Code launches use it. Its key stays in tereditor and is never put on the command line."
             : "The choice is saved. It does not change how the agent starts yet.";
     }

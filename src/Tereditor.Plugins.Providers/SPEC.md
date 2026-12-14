@@ -37,7 +37,7 @@ off. This plugin is the optional side that matches providers to those declaratio
 - The model source of an agent is recorded in this plugin's own state (`modelSources`), per agent plugin id: none (the default, tereditor
   does not step in) or a ready provider, that is one with a key stored or none needed. Removing a key, a custom provider or a contributor
   drops the choices that used it. Each agent settings page embeds the slot (`core:model-source:<id>`): a list of the agent's own provider
-  and the ready providers the agent is offered. Only Pi, omp, Codex and Claude Code embed it, and the choice is live for each (Launch seams, Codex launch seam and Claude Code launch seam below).
+  and the ready providers the agent is offered. Pi, omp, Codex, Claude Code and Freehand embed it, and the choice is live for each (Launch seams, Codex launch seam, Claude Code launch seam and Freehand launch seam below).
 
 ## Cloud platforms and the Claude Code seam
 
@@ -59,6 +59,13 @@ The Air Gateway plugin depends on this one, has no settings page of its own (its
 - With no source chosen for Codex, with no report yet, or with Model providers off, the contribution is absent and the Codex line is the one Codex builds itself (gate case `agent-launch-contributions` pins it).
 - With a source chosen the contribution adds arguments (a TOML literal string each, so Windows quoting keeps them): `-c model_provider='tereditor-<id>'`, and under `model_providers.tereditor-<id>` the `name`, `base_url` (the provider's OpenAI Responses API), `wire_api='responses'` and, for a provider that needs a key, `auth.command` (the helper) and `auth.args=['<id>']`. The `tereditor-` prefix keeps clear of Codex's built-in provider ids. The key stays in the key store; Codex runs the helper itself. A name or address Codex cannot take, a source that is not ready, or a missing helper blocks the Codex launch with a reason, so it never starts on another account.
 - A launch that starts before the first report reaches a half is the agent's own.
+
+## Freehand launch seam
+
+- Providers contributes to launcher `freehand` in both halves (`ProviderLaunch.ForFreehand`), from the latest report in memory. With no source, no report or this plugin off, the line is the one Freehand builds itself.
+- With a source: `--provider` (`openai-responses` when the provider has an OpenAI Responses API with a key, else `anthropic` for Anthropic Messages, else `openai-chat`), `--api-base` (that API's base URL), `--api-key-env FREEHAND_PROVIDER_KEY` (always, so Freehand never uses a key of its own for this endpoint) and, for OpenAI Chat, `--model` (the source's model, else the provider's first). A provider that needs a key adds the variables `FREEHAND_KEY_HELPER` (the helper's path) and `FREEHAND_KEY_PROVIDER` (the provider id).
+- Freehand reads a key only from a variable or its own `auth.json`, so the Freehand plugin's program runs the helper when it starts and puts the key in `FREEHAND_PROVIDER_KEY` for Freehand's process alone; tereditor's Freehand home keeps that variable out of the commands the agent runs (Freehand SPEC). The key is never in an argument, a contribution, a file or a log; this is the one agent whose key reaches a process environment.
+- A source that is not ready, has no API Freehand takes, a missing helper or a control character blocks the start with a reason; the Freehand plugin carries the reason to its ACP agent too.
 
 ## Claude Code launch seam
 
