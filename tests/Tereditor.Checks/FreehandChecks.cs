@@ -38,7 +38,7 @@ internal static class FreehandChecks
         Manifest();
         Launch();
         ModelSource();
-        Home(Path.Combine(root, "home"));
+        await Home(Path.Combine(root, "home"));
         if (!OperatingSystem.IsWindows())
         {
             await Program(Path.Combine(root, "program"));
@@ -55,8 +55,8 @@ internal static class FreehandChecks
         Require(manifest.DependsOn.Single().Id == AcpManifest.Id, "Freehand depends on ACP, whose chat and pane it uses.");
         Require(manifest.AgentRouting!.Accepts.Select(api => api.Kind).Order().SequenceEqual(new[] { ModelApiKinds.AnthropicMessages, ModelApiKinds.OpenAiChat, ModelApiKinds.OpenAiResponses }.Order()),
             "Freehand takes the OpenAI Responses, Anthropic Messages and OpenAI Chat APIs.");
-        Require(FreehandHost.Profile.AgentIds.SequenceEqual([FreehandLaunch.AgentId]) && FreehandHost.Profile.AgentNames.SequenceEqual(["freehand"])
-            && FreehandHost.Profile.McpVariable == "THINKRAIL_MCP_URL" && FreehandHost.Profile.InstructionsVariable.Length > 0, "The child profile matches the agent and names its two launch variables.");
+        Require(FreehandHost.Profile.AgentIds.SequenceEqual([FreehandLaunch.AgentId]) && FreehandHost.Profile.AgentNames.Count == 0
+            && FreehandHost.Profile.McpVariable == "THINKRAIL_MCP_URL" && FreehandHost.Profile.InstructionsVariable.Length > 0, "The child profile matches only the agent it keeps (a custom freehand agent has no tereditor server in its home) and names its two launch variables.");
         Require(FreehandLaunch.Unsupported(windows: true) is { Length: > 0 } reason && reason.Contains("Windows", StringComparison.Ordinal) && FreehandLaunch.Unsupported(windows: false) is null, "Windows is unavailable with the reason.");
     }
 
@@ -78,9 +78,10 @@ internal static class FreehandChecks
         var report = new ModelProvidersReport([new(Bundled("openai"), true), new(Bundled("anthropic"), true), new(Bundled("mistral"), true)], [new(ProviderLaunch.Freehand, "openai")]) { Helper = Helper };
         Require(ProviderLaunch.For(ProviderLaunch.Freehand, null) is null && ProviderLaunch.For(ProviderLaunch.Freehand, report with { Sources = [] }) is null, "With no source the Freehand launch is its own.");
         var openai = ProviderLaunch.For(ProviderLaunch.Freehand, report)!;
-        Require(openai.Arguments.SequenceEqual(["--provider", "openai-responses", "--api-base", "https://api.openai.com/v1", "--api-key-env", ProviderLaunch.FreehandKeyVariable]), "OpenAI goes through the Responses API: " + string.Join(' ', openai.Arguments));
-        Require(openai.Environment[ProviderLaunch.FreehandKeyHelper] == Helper && openai.Environment[ProviderLaunch.FreehandKeyProvider] == "openai" && openai.Provider is { Length: > 0 }, "The helper and the provider id ride in variables, and the source has a name.");
-        Require(ProviderLaunch.FreehandKeyHelper == FreehandLaunch.KeyHelperVariable && ProviderLaunch.FreehandKeyProvider == FreehandLaunch.KeyProviderVariable && ProviderLaunch.FreehandKeyVariable == FreehandLaunch.KeyVariable, "Both plugins name the same variables.");
+        Require(openai.Arguments.SequenceEqual(["--provider", "openai-responses", "--api-base", "https://api.openai.com/v1", "--api-key-env", "FREEHAND_PROVIDER_KEY_OPENAI"]), "OpenAI goes through the Responses API with its own key variable: " + string.Join(' ', openai.Arguments));
+        Require(openai.Environment[ProviderLaunch.FreehandKeyHelper] == Helper && openai.Environment[ProviderLaunch.FreehandKeyProvider] == "openai" && openai.Environment[ProviderLaunch.FreehandKeyName] == "FREEHAND_PROVIDER_KEY_OPENAI" && openai.Provider is { Length: > 0 }, "The helper and the provider id ride in variables, and the source has a name.");
+        Require(ProviderLaunch.FreehandKeyHelper == FreehandLaunch.KeyHelperVariable && ProviderLaunch.FreehandKeyProvider == FreehandLaunch.KeyProviderVariable && ProviderLaunch.FreehandKeyName == FreehandLaunch.KeyNameVariable && ProviderLaunch.FreehandKeyPrefix == FreehandLaunch.KeyPrefix, "Both plugins name the same variables.");
+        Require(anthropicKey(report) != "FREEHAND_PROVIDER_KEY_OPENAI", "Each provider has its own key variable, so a resumed session never gets another provider's key.");
         var anthropic = ProviderLaunch.For(ProviderLaunch.Freehand, report with { Sources = [new(ProviderLaunch.Freehand, "anthropic")] })!;
         Require(anthropic.Arguments.Take(4).SequenceEqual(["--provider", "anthropic", "--api-base", "https://api.anthropic.com"]), "Anthropic goes through the Messages API.");
         var router = ProviderLaunch.For(ProviderLaunch.Freehand, report with { Sources = [new(ProviderLaunch.Freehand, "mistral") { Model = "vendor/model-1" }] })!;
@@ -89,30 +90,36 @@ internal static class FreehandChecks
         Require(ProviderLaunch.For(ProviderLaunch.Freehand, noHelper)?.BlockedReason is { Length: > 0 }, "A missing key helper blocks the start.");
         foreach (var contribution in new[] { openai, anthropic, router })
             Require(!string.Join(' ', contribution.Arguments.Concat(contribution.Environment.Values)).Contains(Sentinel, StringComparison.Ordinal), "No key is in a contribution.");
+        var chat = new AgentLaunchContribution { Arguments = ["--provider", "openai-chat", "--api-base", "http://localhost:1/v1"] };
+        Require(FreehandLaunch.AcpEnvironment([chat]).ContainsKey(FreehandLaunch.BlockedVariable) && !FreehandLaunch.AcpEnvironment([chat], hasModel: true).ContainsKey(FreehandLaunch.BlockedVariable),
+            "An OpenAI Chat source with no model stops the chat; a model on the Freehand page lets it start.");
         var line = FreehandLaunch.Line("/s/freehand/bin/freehand", new() { Contributions = [openai] });
         Require(line.Contains("FREEHAND_KEY_HELPER=", StringComparison.Ordinal) && line.Contains("/s/freehand/bin/freehand --provider openai-responses", StringComparison.Ordinal), "The terminal line applies the source to the freehand word: " + line);
     }
 
-    private static void Home(string directory)
+    private static string anthropicKey(ModelProvidersReport report) =>
+        ProviderLaunch.For(ProviderLaunch.Freehand, report with { Sources = [new(ProviderLaunch.Freehand, "anthropic")] })!.Environment[ProviderLaunch.FreehandKeyName];
+
+    private static async Task Home(string directory)
     {
         var home = new FreehandHome(directory);
         Directory.CreateDirectory(home.Home);
         File.WriteAllText(home.Config, """{"model": "mine", "projects": {"/p": "trusted"}, "hooks": {"post_turn": ["notify.sh"], "on_session_start": "mine.sh"}, "mcp_servers": {"docs": {"url": "https://docs.example/mcp"}}, "shell_environment_policy": {"inherit": "core"}}""");
-        Require(home.Write("/usr/bin/freehand", "", ("/app/tereditor", ["--acp-mcp-bridge"]), "TEXT") is null, "The home is written.");
+        Require(await home.WriteAsync("/usr/bin/freehand", "", ("/app/tereditor", ["--acp-mcp-bridge"]), "TEXT") is null, "The home is written.");
         var config = JsonNode.Parse(File.ReadAllText(home.Config))!.AsObject();
         Require(config["model"]!.GetValue<string>() == "mine" && config["projects"]!["/p"]!.GetValue<string>() == "trusted" && config["mcp_servers"]!["docs"] is not null && config["hooks"]!["post_turn"] is not null, "Freehand's own keys stay.");
         var server = config["mcp_servers"]!["tereditor"]!;
         Require(server["command"]!.GetValue<string>() == "/app/tereditor" && server["env"]![AcpMcpBridge.UrlVariable]!.GetValue<string>() == "${THINKRAIL_MCP_URL}", "tereditor's server runs the bridge with the launch's address.");
         var starts = config["hooks"]!["on_session_start"]!.AsArray();
         Require(starts.Count == 2 && starts[0]!.GetValue<string>() == "mine.sh" && starts[1]!["command"]!.GetValue<string>() == FreehandLaunch.ShellQuote(home.Hook), "The user's start hook stays and tereditor's follows it.");
-        Require(config["shell_environment_policy"]!["inherit"]!.GetValue<string>() == "core" && config["shell_environment_policy"]!["exclude"]!.AsArray().Single()!.GetValue<string>() == FreehandLaunch.KeyVariable, "The key variable is kept out of the agent's commands.");
+        Require(config["shell_environment_policy"]!["inherit"]!.GetValue<string>() == "core" && config["shell_environment_policy"]!["exclude"]!.AsArray().Single()!.GetValue<string>() == FreehandLaunch.KeyPattern, "The key variable is kept out of the agent's commands.");
         var written = File.GetLastWriteTimeUtc(home.Config);
         var text = File.ReadAllText(home.Config);
-        home.Write("/usr/bin/freehand", "", ("/app/tereditor", ["--acp-mcp-bridge"]), "TEXT");
+        await home.WriteAsync("/usr/bin/freehand", "", ("/app/tereditor", ["--acp-mcp-bridge"]), "TEXT");
         Require(File.ReadAllText(home.Config) == text && File.GetLastWriteTimeUtc(home.Config) == written, "A second write changes nothing.");
         Require(JsonNode.Parse(File.ReadAllText(home.Config))!["hooks"]!["on_session_start"]!.AsArray().Count == 2, "The hook is never added twice.");
         File.WriteAllText(home.Config, "{ not json");
-        Require(home.Write(null, "missing", null, "TEXT") is { } problem && problem.Contains("not valid JSON", StringComparison.Ordinal) && File.ReadAllText(home.Config) == "{ not json", "A config that is not JSON is left alone, and the reason is given.");
+        Require(await home.WriteAsync(null, "missing", null, "TEXT") is { } problem && problem.Contains("not valid JSON", StringComparison.Ordinal) && File.ReadAllText(home.Config) == "{ not json", "A config that is not JSON is left alone, and the reason is given.");
         Require(File.ReadAllText(home.Instructions) == "TEXT" && File.ReadAllText(home.Program).Contains("missing", StringComparison.Ordinal), "The instruction file and the program are written.");
         Require(!File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".freehand", "config.json.tereditor.tmp")), "The user's own Freehand home is never touched.");
     }
@@ -139,7 +146,7 @@ internal static class FreehandChecks
             case "$1" in
               --version) echo "freehand 0.1.5" ;;
               status) echo "Signed in with ChatGPT as {{Email}}"; echo "Using ChatGPT plan"; echo "API key OPENAI_API_KEY: environment"; echo "API key bad name: saved"; echo "Provider of new sessions: anthropic"; echo "Credentials: $FREEHAND_HOME/auth.json" ;;
-              *) echo "args=$*"; echo "home=$FREEHAND_HOME"; echo "file=${TEREDITOR_FREEHAND_INSTRUCTIONS_FILE:-}"; echo "key=${FREEHAND_PROVIDER_KEY:-}"; echo "helper=${FREEHAND_KEY_HELPER:-}" ;;
+              *) echo "args=$*"; echo "home=$FREEHAND_HOME"; echo "file=${TEREDITOR_FREEHAND_INSTRUCTIONS_FILE:-}"; echo "key=${FREEHAND_PROVIDER_KEY_OPENAI:-}"; echo "helper=${FREEHAND_KEY_HELPER:-}${FREEHAND_KEY_VARIABLE:-}" ;;
             esac
             """.Replace("\r", "", StringComparison.Ordinal) + "\n");
         File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -155,20 +162,22 @@ internal static class FreehandChecks
         File.WriteAllText(helper, $"#!/bin/sh\n[ \"$1\" = openai ] && echo {Sentinel}\n");
         File.SetUnixFileMode(helper, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var home = new FreehandHome(directory);
-        home.Write(fake, "", null, "TEXT");
+        await home.WriteAsync(fake, "", null, "TEXT");
         var plain = await Shell(FreehandLaunch.Line(home.Program, new() { Model = "m1" }));
         Require(plain.Contains("args=--model m1", StringComparison.Ordinal) && plain.Contains("home=" + home.Home, StringComparison.Ordinal) && plain.Contains("file=" + home.Instructions, StringComparison.Ordinal) && plain.Contains("key=\n", StringComparison.Ordinal), "The program runs Freehand in tereditor's home with the instruction file: " + plain);
-        var source = new AgentLaunchContribution { Arguments = ["--provider", "openai-responses"], Environment = new Dictionary<string, string> { [FreehandLaunch.KeyHelperVariable] = helper, [FreehandLaunch.KeyProviderVariable] = "openai" } };
+        var source = new AgentLaunchContribution { Arguments = ["--provider", "openai-responses"], Environment = new Dictionary<string, string> { [FreehandLaunch.KeyHelperVariable] = helper, [FreehandLaunch.KeyProviderVariable] = "openai", [FreehandLaunch.KeyNameVariable] = "FREEHAND_PROVIDER_KEY_OPENAI" } };
         var line = FreehandLaunch.Line(home.Program, new() { Contributions = [source] });
         Require(!line.Contains(Sentinel, StringComparison.Ordinal), "The line holds no key.");
         var keyed = await Shell(line);
         Require(keyed.Contains("key=" + Sentinel, StringComparison.Ordinal) && keyed.Contains("helper=\n", StringComparison.Ordinal) && keyed.Contains("args=--provider openai-responses", StringComparison.Ordinal), "The program puts the helper's key in Freehand's variable and drops the helper's: " + keyed);
         Require(!File.ReadAllText(home.Program).Contains(Sentinel, StringComparison.Ordinal), "The program file holds no key.");
+        var odd = await Shell(FreehandLaunch.Line(home.Program, new() { Contributions = [source with { Environment = new Dictionary<string, string>(source.Environment) { [FreehandLaunch.KeyNameVariable] = "PATH" } }] }));
+        Require(odd.StartsWith("exit=1", StringComparison.Ordinal) && !odd.Contains("args=", StringComparison.Ordinal), "The program fills only a key variable of tereditor's form: " + odd);
         var failing = await Shell(FreehandLaunch.Line(home.Program, new() { Contributions = [source with { Environment = new Dictionary<string, string> { [FreehandLaunch.KeyHelperVariable] = "/bin/false" } }] }));
         Require(failing.StartsWith("exit=1", StringComparison.Ordinal) && failing.Contains("key could not be read", StringComparison.Ordinal) && !failing.Contains("args=", StringComparison.Ordinal), "A helper that fails stops the start: " + failing);
         var stopped = await Shell($"{FreehandLaunch.BlockedVariable}='Not ready.' {FreehandLaunch.ShellQuote(home.Program)}");
         Require(stopped.StartsWith("exit=1", StringComparison.Ordinal) && stopped.Contains("Not ready.", StringComparison.Ordinal) && !stopped.Contains("args=", StringComparison.Ordinal), "A blocked source stops the ACP agent's start: " + stopped);
-        home.Write(null, "Freehand is not downloaded yet.", null, "TEXT");
+        await home.WriteAsync(null, "Freehand is not downloaded yet.", null, "TEXT");
         var missing = await Shell(FreehandLaunch.ShellQuote(home.Program));
         Require(missing.StartsWith("exit=1", StringComparison.Ordinal) && missing.Contains("Freehand is not downloaded yet.", StringComparison.Ordinal), "With no Freehand the program says why: " + missing);
     }
@@ -176,7 +185,7 @@ internal static class FreehandChecks
     private static async Task Hook(string directory)
     {
         var home = new FreehandHome(directory);
-        home.Write("/bin/true", "", null, "From the file.");
+        await home.WriteAsync("/bin/true", "", null, "From the file.");
         const string Id = "20261214-105924-cc658c";
         var prompt = Path.Combine(home.Home, "sessions", Id, "prompt.md");
         Directory.CreateDirectory(Path.GetDirectoryName(prompt)!);

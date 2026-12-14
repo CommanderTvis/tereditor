@@ -19,10 +19,16 @@ public static class ProviderLaunch
     public const string Freehand = "freehand";
 
     /// <summary>
-    /// The variables Freehand's own program reads (the Freehand plugin's <c>FreehandLaunch</c>): the helper's path and the provider id go in, the program
-    /// runs the helper and puts the key in <see cref="FreehandKeyVariable"/> for Freehand alone. A key is never in the contribution.
+    /// The variables Freehand's own program reads (the Freehand plugin's <c>FreehandLaunch</c>): the helper's path, the provider id and the variable to fill
+    /// go in; the program runs the helper and puts the key in that variable for Freehand alone. A key is never in the contribution.
     /// </summary>
-    public const string FreehandKeyHelper = "FREEHAND_KEY_HELPER", FreehandKeyProvider = "FREEHAND_KEY_PROVIDER", FreehandKeyVariable = "FREEHAND_PROVIDER_KEY";
+    public const string FreehandKeyHelper = "FREEHAND_KEY_HELPER", FreehandKeyProvider = "FREEHAND_KEY_PROVIDER", FreehandKeyName = "FREEHAND_KEY_VARIABLE", FreehandKeyPrefix = "FREEHAND_PROVIDER_KEY_";
+
+    /// <summary>
+    /// The key variable of one provider: <c>FREEHAND_PROVIDER_KEY_&lt;ID&gt;</c>. Freehand keeps a session's <c>--api-key-env</c> when the session is resumed,
+    /// so a session started under one provider never gets another provider's key in its variable; it finds none and fails.
+    /// </summary>
+    public static string FreehandKeyVariable(string providerId) => FreehandKeyPrefix + new string([.. providerId.ToUpperInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '_')]);
 
     /// <summary>The agent id of Claude Code, which its model source is recorded under.</summary>
     public const string ClaudeAgent = "claude-code";
@@ -122,7 +128,7 @@ public static class ProviderLaunch
     /// <summary>
     /// Freehand takes a provider on its command line (<c>--provider</c>, <c>--api-base</c>, <c>--api-key-env</c>, <c>--model</c>; Freehand 0.1.5 <c>cli.py</c>),
     /// before its command, for the terminal and for <c>freehand acp</c> alike. The OpenAI Responses API is preferred, then Anthropic Messages, then OpenAI Chat.
-    /// The key variable is always named, so Freehand never falls back to a key of its own for this endpoint; for a keyless provider it stays unset.
+    /// The key variable is always named (one per provider), so Freehand never falls back to a key of its own for this endpoint; for a keyless provider it stays unset.
     /// OpenAI Chat needs a model: the source's, else the provider's first; the Freehand page's model, placed later on the line, wins.
     /// </summary>
     private static AgentLaunchContribution? ForFreehand(ModelProvidersReport? report)
@@ -136,7 +142,8 @@ public static class ProviderLaunch
             : Find(ModelApiKinds.AnthropicMessages) is { } messages ? (messages, "anthropic")
             : Find(ModelApiKinds.OpenAiChat) is { } chat ? (chat, "openai-chat") : (null, "");
         if (api is null) return Blocked("The chosen model source has no API Freehand takes (OpenAI Responses, Anthropic Messages or OpenAI Chat).");
-        List<string> words = ["--provider", flag, "--api-base", api.BaseUrl, "--api-key-env", FreehandKeyVariable];
+        var variable = FreehandKeyVariable(provider.Id);
+        List<string> words = ["--provider", flag, "--api-base", api.BaseUrl, "--api-key-env", variable];
         if (flag == "openai-chat" && (source.Model ?? provider.Models.FirstOrDefault()) is { Length: > 0 } model) words.AddRange(["--model", model]);
         var env = new Dictionary<string, string>();
         if (provider.NeedsKey)
@@ -144,6 +151,7 @@ public static class ProviderLaunch
             if (report.Helper is not { Length: > 0 } helper) return Blocked("The key helper is missing. Save the key again in Settings › Plugins › Model providers.");
             env[FreehandKeyHelper] = helper;
             env[FreehandKeyProvider] = provider.Id;
+            env[FreehandKeyName] = variable;
         }
         return words.Any(word => word.Any(char.IsControl)) ? Blocked("The chosen model source has a name or address Freehand cannot take.") : new() { Arguments = words, Environment = env };
     }

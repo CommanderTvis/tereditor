@@ -23,7 +23,6 @@ public sealed class FreehandHost : PluginHostModule
     internal static readonly AcpChildProfile Profile = new(FreehandManifest.Id, "Freehand")
     {
         AgentIds = [FreehandLaunch.AgentId],
-        AgentNames = [FreehandLaunch.AgentName],
         McpVariable = FreehandLaunch.McpVariable,
         InstructionsVariable = FreehandLaunch.InstructionsVariable
     };
@@ -45,6 +44,8 @@ public sealed class FreehandHost : PluginHostModule
         var managed = new FreehandManaged(FreehandLaunch.ManagedPath(state), async (folder, token) => await context.ResolveRuntimeAsync(RuntimeKind.Uv, folder, token), context.TrackRuntimeProcess);
         var listed = new ConcurrentDictionary<string, IReadOnlyList<string>>();
         context.ExternalFiles(workspaceId => listed.GetValueOrDefault(workspaceId, []));
+        // tereditor rewrites its instruction file, so it opens for reading only.
+        context.ReadOnlyExternalFiles(_ => [home.Instructions]);
         var prepare = new SemaphoreSlim(1, 1);
 
         // The real program in use (not tereditor's script), or null with the reason.
@@ -89,7 +90,7 @@ public sealed class FreehandHost : PluginHostModule
                     Error = error
                 };
                 if (windows) return status;
-                var problem = home.Write(program, detail, AcpMcpBridge.CurrentCommand(), Instructions());
+                var problem = await home.WriteAsync(program, detail, AcpMcpBridge.CurrentCommand(), Instructions(), token);
                 if (problem is not null) context.Log.Warn(problem);
                 await SyncAgentAsync(acp, home.Program, context.AgentLaunchContributions(FreehandManifest.Id), settings.Model, token);
                 return status with { LaunchCommand = home.Program };
@@ -110,6 +111,12 @@ public sealed class FreehandHost : PluginHostModule
         });
         context.Method(FreehandContract.CancelInstall, async (_, _, token) => { managed.Cancel(); return await PrepareAsync(token); });
         context.Method(FreehandContract.Remove, async (_, _, token) => { managed.Remove(); return await PrepareAsync(token); });
+        // Turning the plugin off deletes the pinned copy, as Pi and omp do. The home (sign-in, sessions) stays: it is the user's.
+        context.OnUserDisabled(() =>
+        {
+            managed.Remove();
+            return ValueTask.CompletedTask;
+        });
         context.OnSettings<FreehandSettings>(changed => _ = Task.Run(() => PrepareAsync(CancellationToken.None)));
 
         // ACP publishes on its own thread: hop off it before reading any file or running Freehand.
@@ -132,7 +139,7 @@ public sealed class FreehandHost : PluginHostModule
                     answer = new(ask.QueryId) { Notes = [new("context", "Freehand's files could not be read: " + problem.Message)] };
                 }
                 IReadOnlyList<string> paths = [.. answer.Files.Select(file => file.Path).Concat(answer.Items.Select(item => item.Path))
-                    .Concat(answer.Values.Where(value => value.Open && value.Path.Length > 0 && File.Exists(value.Path)).Select(value => value.Path)).Distinct()];
+                    .Concat(answer.Values.Where(value => value.Open && value.Path.Length > 0 && File.Exists(value.Path)).Select(value => value.Path)).Where(path => path != home.Instructions).Distinct()];
                 listed[ask.WorkspaceId] = paths;
                 if (ask.WorkspaceRoot.Length > 0) listed[ask.WorkspaceRoot] = paths;
                 try { await acp.RequestAsync(AcpContract.ChildAnswer, answer); }
@@ -186,7 +193,7 @@ public sealed class FreehandHost : PluginHostModule
         var args = FreehandLaunch.AcpArguments(contributions, model);
         var env = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, value) in existing?.Env ?? new Dictionary<string, string>()) if (!FreehandLaunch.OwnedVariables.Contains(name)) env[name] = value;
-        foreach (var (name, value) in FreehandLaunch.AcpEnvironment(contributions)) env[name] = value;
+        foreach (var (name, value) in FreehandLaunch.AcpEnvironment(contributions, model.Length > 0)) env[name] = value;
         if (existing is not null && existing.Command == program && existing.CommandOverride.Length == 0 && existing.Args.SequenceEqual(args)
             && existing.Env.Count == env.Count && existing.Env.All(pair => env.TryGetValue(pair.Key, out var value) && value == pair.Value)) return;
         var entry = (existing ?? new AcpAgentEntry(FreehandLaunch.AgentId, "Freehand", program) { Description = "Freehand over ACP, set up by the Freehand plugin. It runs commands without asking." })

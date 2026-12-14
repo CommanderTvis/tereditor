@@ -63,8 +63,8 @@ The Air Gateway plugin depends on this one, has no settings page of its own (its
 ## Freehand launch seam
 
 - Providers contributes to launcher `freehand` in both halves (`ProviderLaunch.ForFreehand`), from the latest report in memory. With no source, no report or this plugin off, the line is the one Freehand builds itself.
-- With a source: `--provider` (`openai-responses` when the provider has an OpenAI Responses API with a key, else `anthropic` for Anthropic Messages, else `openai-chat`), `--api-base` (that API's base URL), `--api-key-env FREEHAND_PROVIDER_KEY` (always, so Freehand never uses a key of its own for this endpoint) and, for OpenAI Chat, `--model` (the source's model, else the provider's first). A provider that needs a key adds the variables `FREEHAND_KEY_HELPER` (the helper's path) and `FREEHAND_KEY_PROVIDER` (the provider id).
-- Freehand reads a key only from a variable or its own `auth.json`, so the Freehand plugin's program runs the helper when it starts and puts the key in `FREEHAND_PROVIDER_KEY` for Freehand's process alone; tereditor's Freehand home keeps that variable out of the commands the agent runs (Freehand SPEC). The key is never in an argument, a contribution, a file or a log; this is the one agent whose key reaches a process environment.
+- With a source: `--provider` (`openai-responses` when the provider has an OpenAI Responses API with a key, else `anthropic` for Anthropic Messages, else `openai-chat`), `--api-base` (that API's base URL), `--api-key-env FREEHAND_PROVIDER_KEY_<ID>` (always, one per provider, so Freehand never uses a key of its own for this endpoint and a resumed session of another provider finds no key) and, for OpenAI Chat, `--model` (the source's model, else the provider's first). A provider that needs a key adds the variables `FREEHAND_KEY_HELPER` (the helper's path), `FREEHAND_KEY_PROVIDER` (the provider id) and `FREEHAND_KEY_VARIABLE` (that variable's name).
+- Freehand reads a key only from a variable or its own `auth.json`, so the Freehand plugin's program runs the helper when it starts and puts the key in that variable for Freehand's process alone; tereditor's Freehand home keeps that variable out of the commands the agent runs (Freehand SPEC). The key is never in an argument, a contribution, a file or a log; this is the one agent whose key reaches a process environment.
 - A source that is not ready, has no API Freehand takes, a missing helper or a control character blocks the start with a reason; the Freehand plugin carries the reason to its ACP agent too.
 
 ## Claude Code launch seam
@@ -84,7 +84,7 @@ The Air Gateway plugin depends on this one, has no settings page of its own (its
   built in, so it needs nothing shipped with the app and works in the NativeAOT host and the headless archive. It refuses an id that is
   not a plain provider id. An agent calls it through its own credential-helper setting: Claude Code `apiKeyHelper`, Codex `auth.command`,
   Pi and omp `!command`. A real key is never put into an argument, an environment variable, a wrapper, a revive line, host state, a log,
-  a settings file or a report.
+  a settings file or a report. The one exception is Freehand (Freehand launch seam above): its program puts the key the helper prints into Freehand's own process environment, because Freehand reads keys from nothing else.
 
 ## Launch seams (Pi and omp)
 

@@ -42,10 +42,13 @@ public static class FreehandLaunch
     public const string InstructionsVariable = "TEREDITOR_FREEHAND_INSTRUCTIONS";
     /// <summary>The program sets this to tereditor's instruction file, which the hook reads when <see cref="InstructionsVariable"/> is not set (a terminal).</summary>
     public const string InstructionsFileVariable = "TEREDITOR_FREEHAND_INSTRUCTIONS_FILE";
-    /// <summary>A Model source names the key helper and the provider here; the program runs the helper and puts the key in <see cref="KeyVariable"/>, which <c>--api-key-env</c> names.</summary>
+    /// <summary>A Model source names the key helper, the provider and the variable to fill here; the program runs the helper and puts the key in that variable, which <c>--api-key-env</c> names.</summary>
     public const string KeyHelperVariable = "FREEHAND_KEY_HELPER";
     public const string KeyProviderVariable = "FREEHAND_KEY_PROVIDER";
-    public const string KeyVariable = "FREEHAND_PROVIDER_KEY";
+    public const string KeyNameVariable = "FREEHAND_KEY_VARIABLE";
+    /// <summary>Every key variable starts with this (<c>FREEHAND_PROVIDER_KEY_&lt;PROVIDER&gt;</c>); the home keeps <see cref="KeyPattern"/> out of the agent's commands.</summary>
+    public const string KeyPrefix = "FREEHAND_PROVIDER_KEY_";
+    public const string KeyPattern = "FREEHAND_PROVIDER_KEY*";
     /// <summary>Set on the ACP agent when the Model source is blocked: the program prints it and exits, so a chat never runs on another account.</summary>
     public const string BlockedVariable = "FREEHAND_TEREDITOR_BLOCKED";
     /// <summary>The ACP agent entry tereditor keeps for Freehand; the child profile matches it by this id before its first start.</summary>
@@ -86,16 +89,20 @@ public static class FreehandLaunch
     }
 
     /// <summary>The ACP agent's variables from the model source: its own (the key helper's path and the provider id, never a key), or the blocked reason.</summary>
-    public static IReadOnlyDictionary<string, string> AcpEnvironment(IReadOnlyList<AgentLaunchContribution> contributions)
+    public static IReadOnlyDictionary<string, string> AcpEnvironment(IReadOnlyList<AgentLaunchContribution> contributions, bool hasModel = false)
     {
         if (AgentLaunchComposition.Blocked(contributions) is { } reason) return new Dictionary<string, string> { [BlockedVariable] = reason };
+        // Freehand's terminal refuses OpenAI Chat without a model; its ACP server would start one on another model, so the chat stops instead.
+        var words = contributions.SelectMany(contribution => contribution.Arguments).ToArray();
+        if (words.Contains("openai-chat") && !words.Contains("--model") && !hasModel)
+            return new Dictionary<string, string> { [BlockedVariable] = "The model source needs a model for Freehand. Type one in Settings › Freehand › Model." };
         var env = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (name, value) in contributions.SelectMany(contribution => contribution.Environment)) env.TryAdd(name, value);
         return env;
     }
 
     /// <summary>The variables tereditor owns on the ACP agent entry; the rest of the entry's environment is the user's and stays.</summary>
-    public static IReadOnlyList<string> OwnedVariables { get; } = [KeyHelperVariable, KeyProviderVariable, BlockedVariable];
+    public static IReadOnlyList<string> OwnedVariables { get; } = [KeyHelperVariable, KeyProviderVariable, KeyNameVariable, BlockedVariable];
 
     /// <summary>Quotes a word for a POSIX shell (single quotes).</summary>
     public static string ShellQuote(string value) =>

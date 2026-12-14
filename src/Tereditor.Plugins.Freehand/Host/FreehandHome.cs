@@ -29,14 +29,14 @@ internal sealed class FreehandHome(string state)
     /// tereditor's server (run by <paramref name="bridge"/>, or none) and hook, and the terminal's instruction file holds <paramref name="instructions"/>.
     /// Returns a plain sentence when the config could not be changed (it is not JSON); the rest is still written.
     /// </summary>
-    public string? Write(string? program, string missing, (string Command, IReadOnlyList<string> Args)? bridge, string instructions)
+    public async Task<string?> WriteAsync(string? program, string missing, (string Command, IReadOnlyList<string> Args)? bridge, string instructions, CancellationToken token = default)
     {
         CreatePrivate(Home);
         Directory.CreateDirectory(Path.GetDirectoryName(Program)!);
         WriteIfChanged(Hook, HookScript(), executable: true);
         WriteIfChanged(Program, ProgramScript(Home, Instructions, program, missing), executable: true);
         WriteIfChanged(Instructions, instructions, executable: false);
-        return MergeConfig(bridge);
+        return await MergeConfigAsync(bridge, token);
     }
 
     /// <summary>The program every launch runs. It never holds a key: a Model source names the helper, and the key goes from the helper to Freehand's environment only.</summary>
@@ -49,11 +49,15 @@ internal sealed class FreehandHome(string state)
         text.Append($"{FreehandLaunch.HomeVariable}={q(home)}\nexport {FreehandLaunch.HomeVariable}\n");
         text.Append($"if [ -z \"${{{FreehandLaunch.InstructionsVariable}:-}}\" ]; then {FreehandLaunch.InstructionsFileVariable}={q(instructions)}; export {FreehandLaunch.InstructionsFileVariable}; fi\n");
         text.Append($"if [ -n \"${{{FreehandLaunch.BlockedVariable}:-}}\" ]; then printf 'Freehand cannot start: %s\\n' \"${FreehandLaunch.BlockedVariable}\" >&2; exit 1; fi\n");
+        var unreadable = q("Freehand cannot start: the Model source key could not be read. Save it again in Settings › Plugins › Model providers.");
         text.Append($"if [ -n \"${{{FreehandLaunch.KeyHelperVariable}:-}}\" ]; then\n");
-        text.Append($"  {FreehandLaunch.KeyVariable}=$(\"${FreehandLaunch.KeyHelperVariable}\" \"${{{FreehandLaunch.KeyProviderVariable}:-}}\") || {{ echo {q("Freehand cannot start: the Model source key could not be read. Save it again in Settings › Plugins › Model providers.")} >&2; exit 1; }}\n");
-        text.Append($"  export {FreehandLaunch.KeyVariable}\n");
+        // Only a variable of tereditor's own form is filled: FREEHAND_PROVIDER_KEY_ and capitals, digits or underscores.
+        text.Append($"  case \"${{{FreehandLaunch.KeyNameVariable}:-}}\" in {FreehandLaunch.KeyPrefix}*[!A-Z0-9_]*|\"\") echo {unreadable} >&2; exit 1 ;; {FreehandLaunch.KeyPrefix}?*) ;; *) echo {unreadable} >&2; exit 1 ;; esac\n");
+        text.Append($"  key=$(\"${FreehandLaunch.KeyHelperVariable}\" \"${{{FreehandLaunch.KeyProviderVariable}:-}}\") || {{ echo {unreadable} >&2; exit 1; }}\n");
+        text.Append($"  export \"${FreehandLaunch.KeyNameVariable}=$key\"\n");
+        text.Append("  unset key\n");
         text.Append("fi\n");
-        text.Append($"unset {FreehandLaunch.KeyHelperVariable} {FreehandLaunch.KeyProviderVariable}\n");
+        text.Append($"unset {FreehandLaunch.KeyHelperVariable} {FreehandLaunch.KeyProviderVariable} {FreehandLaunch.KeyNameVariable}\n");
         text.Append(program is { Length: > 0 } run ? $"exec {q(run)} \"$@\"\n" : $"echo {q(missing)} >&2\nexit 1\n");
         return text.ToString();
     }
@@ -83,9 +87,9 @@ internal sealed class FreehandHome(string state)
     /// Sets tereditor's three keys in the home's <c>config.json</c> under Freehand's own lock file (<c>config.lock</c>, which Freehand locks around
     /// every write) and writes it only when it changed, through a file beside it. A file that is not a JSON object is left alone.
     /// </summary>
-    internal string? MergeConfig((string Command, IReadOnlyList<string> Args)? bridge)
+    internal async Task<string?> MergeConfigAsync((string Command, IReadOnlyList<string> Args)? bridge, CancellationToken token = default)
     {
-        using var held = Lock();
+        using var held = await LockAsync(token);
         JsonObject root;
         try
         {
@@ -122,7 +126,7 @@ internal sealed class FreehandHome(string state)
         if (policy is null) root["shell_environment_policy"] = policy = [];
         var exclude = policy["exclude"] as JsonArray;
         if (exclude is null) policy["exclude"] = exclude = [];
-        if (!exclude.Any(item => item is JsonValue value && value.TryGetValue<string>(out var name) && name == FreehandLaunch.KeyVariable)) exclude.Add((JsonNode)JsonValue.Create(FreehandLaunch.KeyVariable)!);
+        if (!exclude.Any(item => item is JsonValue value && value.TryGetValue<string>(out var name) && name == FreehandLaunch.KeyPattern)) exclude.Add((JsonNode)JsonValue.Create(FreehandLaunch.KeyPattern)!);
         if (root.ToJsonString() == before && File.Exists(Config)) return null;
         var temporary = Config + ".tereditor.tmp";
         File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
@@ -138,13 +142,13 @@ internal sealed class FreehandHome(string state)
     };
 
     // Freehand locks config.lock with flock around each read-modify-write; .NET's exclusive FileStream takes the same advisory lock on Unix.
-    private IDisposable? Lock()
+    private async Task<IDisposable?> LockAsync(CancellationToken token)
     {
         var path = Path.Combine(Home, "config.lock");
         for (var attempt = 0; attempt < 50; attempt++)
         {
             try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) when (attempt < 49) { Thread.Yield(); SpinWait.SpinUntil(() => false, 20); }
+            catch (IOException) when (attempt < 49) { await Task.Delay(20, token); }
         }
         return null;
     }

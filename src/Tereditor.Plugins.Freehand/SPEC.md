@@ -52,16 +52,16 @@ Everything lives in `<state>/freehand` (`FreehandLaunch.Folder`; state is `TERED
 - `home/` is the `FREEHAND_HOME` of every launch: Freehand's own sign-in, settings, sessions and skills for tereditor. Default taken (open
   question 1): an owned home, because terminal sessions get MCP servers and extra instructions only from files in the home, and writing those into
   `~/.freehand` would also change Freehand outside tereditor (and a `tereditor` server there would break every chat, above). The cost: the user
-  signs in once more there (`<program> login` in a terminal), and their own `~/.freehand` AGENTS.md, skills and hooks do not load.
+  signs in once more there (start the Freehand launcher and type `/login`, or run `<program> login`), and their own `~/.freehand` AGENTS.md, skills and hooks do not load.
 - `home/config.json`: only three keys are tereditor's (`FreehandHome.MergeConfig`), set under Freehand's own lock file `config.lock` and written
   through a file beside it only when they changed: `mcp_servers.tereditor` (the tereditor executable's `--acp-mcp-bridge` mode with
   `env: {TEREDITOR_ACP_MCP_URL: "${THINKRAIL_MCP_URL}"}`), one entry of `hooks.on_session_start` (tereditor's hook, after any of the user's) and
-  `FREEHAND_PROVIDER_KEY` in `shell_environment_policy.exclude`. Every other key is Freehand's. A file that is not a JSON object is left alone,
+  `FREEHAND_PROVIDER_KEY*` in `shell_environment_policy.exclude`. Every other key is Freehand's. A file that is not a JSON object is left alone,
   and the log says why.
 - `bin/freehand`, the program every launch runs (`FreehandHome.ProgramScript`): it exports `FREEHAND_HOME`, names `instructions.md` in
   `TEREDITOR_FREEHAND_INSTRUCTIONS_FILE` (unless the instruction text is already set), stops with `FREEHAND_TEREDITOR_BLOCKED`'s reason when it is
-  set, runs the Model source's key helper when `FREEHAND_KEY_HELPER` is set (the key goes into `FREEHAND_PROVIDER_KEY` for Freehand only; the
-  helper's variables are unset), and runs the Freehand in use (or prints why there is none and exits 1). It never holds a key.
+  set, runs the Model source's key helper when `FREEHAND_KEY_HELPER` is set (the key goes into the variable `FREEHAND_KEY_VARIABLE` names, which must
+  be `FREEHAND_PROVIDER_KEY_` and capitals, digits or underscores; the helper's variables are unset), and runs the Freehand in use (or prints why there is none and exits 1). It never holds a key.
 - `bin/session-start`, the `on_session_start` hook (`FreehandHome.HookScript`): it reads the session id from the event, and replaces everything
   after the line `<!-- tereditor instructions -->` in that session's `prompt.md` with `TEREDITOR_FREEHAND_INSTRUCTIONS`, else the file in
   `TEREDITOR_FREEHAND_INSTRUCTIONS_FILE`. A session id that is not a plain name, a missing file or no text changes nothing. A resumed session
@@ -83,7 +83,8 @@ in-memory launch contributions every 5 seconds, since no event says so). All of 
 - Observed with the real 0.1.5 (scratch home written by this plugin's code, a fake OpenAI Chat endpoint, the real `Tereditor.UI --acp-mcp-bridge`
   against a POST-only JSON MCP route): `freehand mcp tools tereditor` and `mcp call` work through the bridge; over ACP the first request's system
   prompt ends with the instruction text once, the first message lists `tereditor`, a key from the helper authorizes the request and is not in its
-  body, and a bash command the model runs sees `THINKRAIL_MCP_URL` and `FREEHAND_HOME` but not `FREEHAND_PROVIDER_KEY`. The terminal interface was
+  body, and a bash command the model runs sees `THINKRAIL_MCP_URL` and `FREEHAND_HOME` but not the key variable. A session started under
+  provider A and loaded again with provider B's source keeps A's address (Freehand keeps a session's provider settings) and sends no key, not B's. The terminal interface was
   not run (it needs a TTY); it takes the same `hooks.attach` path in `ui.py`.
 
 ## Launcher and chat
@@ -94,8 +95,9 @@ in-memory launch contributions every 5 seconds, since no event says so). All of 
 - Chat: the host keeps an ACP agent `freehand` (custom, "Freehand") whose command is the program and whose arguments are the Model source's flags,
   the model and `acp` (`FreehandHost.SyncAgentAsync`). What the user set on it (on or off, mode, folder, their own variables) stays; only the
   program, the arguments and tereditor's variables (`FREEHAND_KEY_HELPER`, `FREEHAND_KEY_PROVIDER`, `FREEHAND_TEREDITOR_BLOCKED`) change, and only
-  when they differ. A custom ACP agent the user made for `freehand acp` matches the child by `agentInfo.name` after its first start, but runs in
-  Freehand's own home without tereditor's tools in the home. Turning the plugin off withdraws the profile; the ACP agent stays (deleting it at
+  when they differ. An OpenAI Chat source with no model stops the chat's start with a reason (Freehand's ACP server would not ask). The profile
+  matches only this agent (`AgentIds`, no `AgentNames`): a custom ACP agent the user made for `freehand acp` runs in Freehand's own home, which has
+  no `tereditor` server, so it stays a plain ACP agent. Turning the plugin off withdraws the profile; the ACP agent stays (deleting it at
   every stop would also delete it at shutdown).
 
 ## Where Freehand comes from
@@ -109,8 +111,9 @@ in-memory launch contributions every 5 seconds, since no event says so). All of 
   `UV_PYTHON_INSTALL_DIR` and `UV_PYTHON_BIN_DIR` inside `<state>/freehand/managed/0.1.5` and `UV_NO_CONFIG`, so uv checks the wheel against the
   SHA-256, and the Python and every file stay in that folder. Freehand does not pin its dependencies; `--exclude-newer` resolves them as of the
   release's upload day. The copy counts once `freehand --version` reported 0.1.5 and the marker is written; a failure or Cancel deletes the folder,
-  Remove deletes all of `managed`. The process is reported to Runtimes. Observed: this install (with uv 0.11.32) takes about 2 seconds with a
-  warm cache and gives a working `freehand 0.1.5`.
+  Remove deletes all of `managed`, and so does turning the plugin off (the home stays). The process is reported to Runtimes. Observed: this exact
+  command and environment with uv 0.11.32 downloaded CPython 3.12.13 into the folder and gave a working `freehand 0.1.5` in about 3 seconds; the
+  host code that runs it (`FreehandManaged`) was not run against real uv.
 - No Bun or npm path exists: the package has only a Python entry point, and the npm package named `freehand` is an unrelated library.
 
 ## Settings › Freehand
@@ -122,10 +125,11 @@ or approval prompt, and on Windows that Freehand does not run there.
 ## Model source
 
 Model providers contributes to launcher `freehand` in both halves (`ProviderLaunch.ForFreehand`, Providers SPEC): `--provider` (OpenAI Responses
-preferred, then Anthropic Messages, then OpenAI Chat), `--api-base`, `--api-key-env FREEHAND_PROVIDER_KEY`, and for OpenAI Chat a `--model`
-(the source's, else the provider's first); for a provider that needs a key, the variables `FREEHAND_KEY_HELPER` (the `provider-key` helper's
-path) and `FREEHAND_KEY_PROVIDER` (the provider id). The key is only in Freehand's process environment, read by the program from the helper at
-start, and kept out of the agent's commands by the home's `shell_environment_policy`. This is the one agent whose key reaches a process
+preferred, then Anthropic Messages, then OpenAI Chat), `--api-base`, `--api-key-env FREEHAND_PROVIDER_KEY_<PROVIDER ID>`, and for OpenAI Chat a
+`--model` (the source's, else the provider's first); for a provider that needs a key, the variables `FREEHAND_KEY_HELPER` (the `provider-key`
+helper's path), `FREEHAND_KEY_PROVIDER` (the provider id) and `FREEHAND_KEY_VARIABLE` (the variable to fill). The key is only in Freehand's
+process environment, read by the program from the helper at start. The home's `shell_environment_policy` keeps it out of the environment of the
+agent's commands; Freehand has no sandbox, so a command could still read it from the Freehand process itself. This is the one agent whose key reaches a process
 environment: Freehand reads a key only from a variable or its own `auth.json`, and tereditor never writes a key into a file.
 
 ## Agent pane (ACP's chip for the Freehand agent)
@@ -151,6 +155,8 @@ environment: Freehand reads a key only from a variable or its own `auth.json`, a
 - ACP sessions never ask for project trust, so a project's `AGENTS.md` and skills reach a chat only after the folder was trusted in a terminal.
 - No tab mark or revive for a terminal running Freehand, no resume list, no away notices for the terminal (ACP's chat has them).
 - The user's `~/.freehand` sign-in, skills and AGENTS.md are not shared.
+- Not run: Freehand's -32000 "session is running in another Freehand process" against ACP's sign-in card; the settings page and launcher have no
+  headless check; the launcher drops a launcher's opening prompt and system prompt, and offers no Continue item.
 - The pane shows a generic pen glyph, not Freehand's mark.
 - macOS was not run (CI covers the build only).
 
