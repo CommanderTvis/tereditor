@@ -78,6 +78,9 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
     /// <summary>A warning about the source in use, under the cards; empty shows none.</summary>
     protected virtual string SourceNote => "";
 
+    /// <summary>The line a click on Download shows before the host answers: the runtime the download looks for first.</summary>
+    protected virtual string DownloadStarting => "Looking for Bun…";
+
     /// <summary>Shows the settings and the state in the agent's own controls. A change it makes saves nothing.</summary>
     protected abstract void Render(TSettings settings);
 
@@ -155,7 +158,7 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
         };
         download.Click += (_, _) =>
         {
-            update(Starting(status(), "Looking for Bun…"));
+            update(Starting(status(), DownloadStarting));
             redraw(context.Settings<TSettings>());
             _ = RequestAsync(install);
             if (!polling) _ = PollAsync();
