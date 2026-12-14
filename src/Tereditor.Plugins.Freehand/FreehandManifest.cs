@@ -15,7 +15,7 @@ public static class FreehandManifest
     public static readonly PluginManifest Manifest = new(Id, "Freehand", Icon, "0.1.0", PluginApi.Generation, FreehandContract.WireVersion)
     {
         Category = PluginCategories.Agents,
-        Description = "Runs the Freehand agent in a terminal or an ACP chat, with tereditor's tools and instructions.",
+        Description = "Runs Freehand in a terminal or chat with tereditor's tools.",
         Support = PluginSupportLevels.Early,
         ManagedDownload = true,
         // Freehand takes the OpenAI Responses, Anthropic Messages and OpenAI Chat APIs (--provider, --api-base, --api-key-env); its own sign-in stays.
