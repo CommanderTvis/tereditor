@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-14 — Freehand agent
+
+New builtin plugin Freehand (early support, off by default, needs ACP): terminal launcher, ACP chat, tereditor MCP tools and instructions, agent page, model source, managed `freehand-ai` 0.1.5 through uv after a click. It uses its own home under `~/.tereditor/freehand`. A provider key stays in Freehand's process environment. Checked in the cloud: `--freehand` and related modes, real freehand-ai against a fake endpoint. Not verified: full suite on the final commit, its terminal UI, the C# install against real uv, macOS, NativeAOT, Android, Browser.
+
 ## 2026-12-13 — Two racy or width-dependent checks fixed
 
 The Air Context sign-out check waited for a text that lasts one 100 ms poll; `pane-retarget` compared width-cut path text. Both now assert stable values. Not verified: the miss was not reproduced by injected ordering; CI is the full-suite answer.
@@ -111,9 +115,3 @@ A2UI buttons that call `openUrl` offer "Copy link" and "Open link" on right clic
 ## 2026-12-03 — Memory: a long-day soak and four leaks
 
 `--memory-soak` replays a workbench day and prints heap by phase; `--memory-leaks` holds fixes to counts. Fixed retained dialogs, tab strips, environment chips, and closed chat items. Heap after 30 rounds: 299 to 91 MB ([memory budget](performance/memory-budget.md)). Checked on Linux: build, format, focused modes, full suite. Not verified: macOS, Metal, the running app.
-
-## 2026-12-03 — macOS app menu: the system gear on Settings…
-
-- Settings… now gets AppKit's `gearshape` symbol image on native macOS menu items; none before 26.
-- Checks: `--about`, `--case ci-coverage`, format, merge lane in three shards (304 passed, 0 failed).
-- Not run here: `--mac-app-menu`; it proves a synthetic native menu, not the real exported menu bar.
