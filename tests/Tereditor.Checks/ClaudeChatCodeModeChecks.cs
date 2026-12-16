@@ -68,7 +68,7 @@ internal static class ClaudeChatCodeModeChecks
         Require(events[4] is { Kind: "user-message", Label: "user message", FromUser: true, Text: "Also check the README" }, "A user's message in a Poll is marked as the user's.");
 
         var late = Tool("toolu_repl_late");
-        Require(late.Script is { Dispatched: true, Settled: true, Error: "Error: sleep was cancelled" } && late.Script.SettledIn is { } deliverer
+        Require(late.Script is { Dispatched: true, Settled: true, Error: "Error: sleep was stopped" } && late.Script.SettledIn is { } deliverer
             && items.OfType<ChatToolItem>().Single(item => item.Id == deliverer) is { Display: ChatToolDisplay.Wait, Name: "Events", Events: [{ Kind: "repl-eval", CallId: "toolu_repl_late" }] },
             "A result delivered between turns is a quiet events row that settles its card.");
         Require(!items.OfType<ChatUserItem>().Any(), "No code mode text becomes a prompt row.");
