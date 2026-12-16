@@ -10,7 +10,7 @@ internal sealed class ClaudeAutoRefresh(Func<DateTimeOffset> now, Func<bool> vis
     /// <summary>How old the shown usage and context may get before the pane refreshes them by itself.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
-    /// <summary>How often the pane re-renders "Measured … ago" and asks <see cref="Tick"/>.</summary>
+    /// <summary>How often the pane asks <see cref="Tick"/> whether the usage and context are due.</summary>
     public static readonly TimeSpan TickEvery = TimeSpan.FromMinutes(1);
 
     /// <summary>Refreshes when due; returns whether it did.</summary>

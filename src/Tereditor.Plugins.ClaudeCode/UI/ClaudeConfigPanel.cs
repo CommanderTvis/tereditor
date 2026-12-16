@@ -168,7 +168,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         if (minute is null)
         {
             minute = new DispatcherTimer { Interval = ClaudeAutoRefresh.TickEvery };
-            minute.Tick += (_, _) => { usageView.Retick(); auto.Tick(); };
+            minute.Tick += (_, _) => auto.Tick();
             minute.Start();
         }
         (session, activeTab) = Shown(context.Host());
