@@ -356,6 +356,8 @@ specs require no spec workflow or unsolicited spec creation.
 The Context tab's offers, heading and file rows are the shared Agent UI list (`AgentContextList`), which Codex, omp and Pi draw too.
 
 The Context surface's context table is the one place for baseline costs, in tokens only (no sizes on disk). The refresh button shares the row of the "Context of Claude in tab …" title, at its right end; the title wraps to its left in a narrow pane. On the other tabs, which have no such title, the button floats at the right end of the tab's first row (for Capabilities, the "WHAT CLAUDE CAN REACH" heading row) and takes no row of its own.
+
+The Capabilities tab's five add actions (MCP server, skill, hook, plugin, marketplace) are labeled buttons in a wide pane and one row of icon buttons in a narrow one (under 300 px; back to labeled at 340 px, so a resize at the edge does not flicker). Each icon has a tooltip and accessible name of the full action ("Add MCP server", "Add skill", …). On a row, the server's status and the scope chip sit on a line under the name, so the name keeps the row's width.
 Its rows are everything a fresh session started like the tab's pays for, as `/context` counts it: the memory and
 instruction files the resolver lists (a file `/context` does not list says "not loaded", an on-demand rule shows a
 dash). A rule row is marked ALWAYS or ON DEMAND, shows the patterns that load it (or its note) on a line under its

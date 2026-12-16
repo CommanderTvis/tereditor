@@ -83,6 +83,12 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         return groups;
     }
 
+    /// <summary>The add actions are icons below this width and labeled buttons from <see cref="WideAddWidth"/> up; between the two the form stays as it is.</summary>
+    internal const double NarrowAddWidth = 300;
+    internal const double WideAddWidth = 340;
+
+    internal static bool CompactAdd(double width, bool current) => width <= 0 ? current : current ? width < WideAddWidth : width < NarrowAddWidth;
+
     private static readonly (string Kind, string Label)[] Addable = [("mcp", "MCP server"), ("skill", "Skill"), ("hook", "Hook"), ("plugin", "Plugin"), ("marketplace", "Marketplace")];
 
     /// <summary>The edit a row's switch proposes, or null for a capability Claude Code gives no switch.</summary>
@@ -107,19 +113,37 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
             var list = new StackPanel();
             var adding = new StackPanel { Spacing = 4, Margin = new Thickness(8, 4) };
             adding.Children.Add(Ui.Text("WHAT CLAUDE CAN REACH", Ui.Muted, 11));
-            var buttons = new WrapPanel();
+            var buttons = new WrapPanel { Name = "ClaudeAddLabeled" };
+            var icons = new StackPanel { Name = "ClaudeAddCompact", Orientation = Orientation.Horizontal, IsVisible = false };
             foreach (var (kind, label) in Addable)
             {
-                var button = Ui.Button(label, () =>
+                void Run()
                 {
                     if (kind == "marketplace") pane.Marketplace(new AddMarketplace("", ClaudeWritableScope.User));
                     else pane.Add(kind);
-                }, "add");
+                }
+                var button = Ui.Button(label, Run, "add");
                 button.Name = "ClaudeAdd_" + kind;
                 button.Margin = new Thickness(0, 0, 4, 4);
                 buttons.Children.Add(button);
+                var icon = Ui.IconButton("add", "Add " + (kind == "mcp" ? label : label.ToLowerInvariant()), Run);
+                icon.Name = "ClaudeAddIcon_" + kind;
+                icon.Width = icon.Height = 24;
+                icon.Margin = new Thickness(0, 0, 4, 0);
+                icons.Children.Add(icon);
             }
             adding.Children.Add(buttons);
+            adding.Children.Add(icons);
+            // The two forms swap by the pane's width, with a gap between the widths so a resize at the edge does not flicker.
+            var compact = false;
+            adding.SizeChanged += (_, args) =>
+            {
+                var next = CompactAdd(args.NewSize.Width, compact);
+                if (next == compact) return;
+                compact = next;
+                buttons.IsVisible = !compact;
+                icons.IsVisible = compact;
+            };
             list.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = adding });
             list.Children.Add(pane.TereditorTools());
             if (capabilities.Count == 0)
@@ -336,6 +360,8 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         var row = new StackPanel { Name = "ClaudeCapability", Tag = item, Margin = new Thickness(8, 4) };
         var head = new DockPanel { Background = Brushes.Transparent };
         var actions = Actions(item);
+        // The status and the scope chip sit on the line under the name, so the name keeps the row's full width.
+        var tags = new WrapPanel { Name = "ClaudeCapabilityTags", Orientation = Orientation.Horizontal };
         if (actions.Count > 0)
         {
             Button? menuButton = null;
@@ -370,21 +396,21 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         if (item.Origin.Path is null)
         {
             var chip = ClaudeParts.ScopeChip(item.Origin.Scope.Name(), ClaudeParts.ScopeMeaning(item.Origin.Scope.Name()));
-            chip.Margin = new Thickness(4, 0);
-            DockPanel.SetDock(chip, Dock.Right);
-            head.Children.Add(chip);
+            chip.VerticalAlignment = VerticalAlignment.Center;
+            tags.Children.Add(chip);
         }
         if (item.Status is { } status)
         {
             var badge = StatusBadge(status, item.StatusText);
-            badge.Margin = new Thickness(4, 0);
-            DockPanel.SetDock(badge, Dock.Right);
-            head.Children.Add(badge);
+            badge.VerticalAlignment = VerticalAlignment.Center;
+            badge.Margin = new Thickness(0, 0, 6, 0);
+            tags.Children.Insert(0, badge);
         }
         Control name = Ui.Text(item.Name, Ui.TextBrush, 13);
         if (group is not null) name = Disclosure(name, head, group);
         head.Children.Add(name);
         row.Children.Add(head);
+        if (tags.Children.Count > 0) row.Children.Add(tags);
         if (item.DisabledBy?.Path is { } disabledPath && disabledPath != item.Origin.Path)
             row.Children.Add(ClaudeParts.SourceButton(disabledPath, item.DisabledBy.KeyPath, pane.Open));
         if (SourceFile(item) is { } path)

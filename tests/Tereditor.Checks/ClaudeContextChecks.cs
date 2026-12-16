@@ -359,6 +359,7 @@ internal static class ClaudeContextChecks
         CapabilityTree();
         PluginPartsTree();
         TreeConnectorBounds();
+        CompactAddActions();
         Require(rows.Single(row => row.Key == "skills").Children.Select(skill => skill.Label).SequenceEqual(["dataviz", "example", "tidy"]),
             "Skills open into each skill and each plugin, heaviest first.");
 
@@ -1010,6 +1011,42 @@ internal static class ClaudeContextChecks
         Require(McpList.Capabilities(McpList.Parse("claude.ai Gmail: https://gmail.mcp.claude.com/mcp - ✔ Connected\n"), new HashSet<string>(), "/p").Single() is { Status: ClaudeMcpStatus.Connected, Detail: "https://gmail.mcp.claude.com/mcp" },
             "The detail line keeps only the target; the status travels apart.");
         Console.WriteLine("PASS Claude Code capabilities: marketplaces and their plugins form one tree with the Instructions connectors, fold, and keep their menus");
+    }
+
+    // The five add actions: labeled buttons in a wide pane, one row of named icon buttons in a narrow one, switched with a gap between the widths.
+    private static void CompactAddActions()
+    {
+        Require(!ClaudeCapabilitiesSurface.CompactAdd(320, false) && ClaudeCapabilitiesSurface.CompactAdd(320, true) && ClaudeCapabilitiesSurface.CompactAdd(299, false) && !ClaudeCapabilitiesSurface.CompactAdd(340, true),
+            "The add actions change form only across the gap between 300 and 340.");
+        string[] kinds = ["mcp", "skill", "hook", "plugin", "marketplace"];
+        string[] tips = ["Add MCP server", "Add skill", "Add hook", "Add plugin", "Add marketplace"];
+        foreach (var width in new[] { 260.0, 700 })
+        {
+            var host = new FakeCapabilityHost();
+            var view = new ClaudeCapabilitiesSurface(host, []).View;
+            var window = new Window { Width = width, Height = 600, Content = view };
+            window.Show();
+            try
+            {
+                E2eWorkspace.Settle();
+                var narrow = width < 300;
+                var labeled = view.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeAddLabeled");
+                var icons = view.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeAddCompact");
+                Require(labeled.IsVisible == !narrow && icons.IsVisible == narrow, $"At {width} px the add actions are {(narrow ? "icons" : "labeled buttons")}.");
+                var shown = narrow ? kinds.Select(kind => view.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeAddIcon_" + kind)).ToArray()
+                    : kinds.Select(kind => view.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeAdd_" + kind)).ToArray();
+                Require(shown.All(button => button.IsEffectivelyVisible && button.Bounds.Width > 0 && button.Bounds.Right <= width), $"All five add actions are visible and inside the pane at {width} px.");
+                if (narrow)
+                {
+                    Require(shown.Select(button => Avalonia.Automation.AutomationProperties.GetName(button)).SequenceEqual(tips) && shown.All(button => ToolTip.GetTip(button) is string) &&
+                        shown.Select(button => button.Bounds.Top).Distinct().Count() == 1, "The icons sit on one row, each named and with a tooltip.");
+                    host.Calls.Clear();
+                    foreach (var button in shown.Take(4)) button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Require(host.Calls.SequenceEqual(["add mcp", "add skill", "add hook", "add plugin"]), "Each icon adds its own kind. Got: " + string.Join(", ", host.Calls));
+                }
+            }
+            finally { window.Close(); }
+        }
     }
 
     // The tree connectors of a group stay inside it: the vertical line of the first level ends at the elbow of the group's last plugin and
