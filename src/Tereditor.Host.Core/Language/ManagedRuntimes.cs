@@ -280,6 +280,12 @@ internal static class ManagedRuntimes
         return variables;
     }
 
+    /// <summary>
+    /// The <c>BUN_OPTIONS</c> value that points every Bun at an empty config and turns off .env. Bun splits this value like a shell would, and inside quotes a
+    /// backslash escapes the next character, which ate every separator of a Windows path. The path is written with forward slashes, which Windows accepts.
+    /// </summary>
+    internal static string BunOptions(string config) => "\"--config=" + config.Replace('\\', '/').Replace("\"", "\\\"") + "\" --no-env-file";
+
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Gates = new(StringComparer.Ordinal);
 
     /// <summary>Makes sure a pin is installed. Offline, a missing artifact fails at once and clearly; online it is downloaded, verified against the pinned SHA-256 and installed atomically.</summary>

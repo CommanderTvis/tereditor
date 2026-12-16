@@ -254,7 +254,7 @@ Bun is the JavaScript runtime of the Node-based servers (each plugin's `Runtime`
 GitHub release archive per platform (macOS and Linux arm64 and x64, glibc builds; Windows arm64 and x64) with its SHA-256,
 downloaded on first use, also under the default `path` source when no Bun is on PATH. It also installs the servers' lockfiles, which
 Bun checks against the same integrity hashes, and runs the ACP plugin's npx agents. Bun reads `bunfig.toml` and `.env` from
-the working directory, so every Bun run gets `BUN_OPTIONS` pointing at an empty config with `.env` off, and its home in the cache.
+the working directory, so every Bun run gets `BUN_OPTIONS` pointing at an empty config with `.env` off, and its home in the cache. The config path is written with forward slashes: Bun reads a backslash inside the quotes as an escape and would drop every separator of a Windows path.
 A musl Linux has no pinned Bun: use a Bun of your own (Use path…) or set a server's runtime to `node`. All five servers
 passed `initialize`, a symbol request and a hover under Bun like under Node.
 

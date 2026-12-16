@@ -305,6 +305,9 @@ internal static class ManagedRuntimeChecks
         var options = start.Environment["BUN_OPTIONS"] ?? "";
         Require(options.Contains("--no-env-file", StringComparison.Ordinal) && options.Contains("empty-bunfig.toml", StringComparison.Ordinal) && !options.Contains(workspace, StringComparison.Ordinal) && start.Environment["BUN_INSTALL"]!.StartsWith(Path.Combine(root, "bun-launch"), StringComparison.Ordinal), "Bun was not kept from the workspace's bunfig and .env: " + options);
         Require(new FileInfo(options.Split('"')[1].Replace("--config=", "")).Length == 0, "The config Bun is pointed at is not empty.");
+        var windows = ManagedRuntimes.BunOptions(@"C:\Users\olena\.tereditor\language\bun-home\empty-bunfig.toml");
+        Require(windows == "\"--config=C:/Users/olena/.tereditor/language/bun-home/empty-bunfig.toml\" --no-env-file" && !windows.Contains('\\'), "A Windows config path reached BUN_OPTIONS with backslashes Bun would eat: " + windows);
+        Require(ManagedRuntimes.BunOptions(@"C:\Users\Jo Smith\bun-home\empty-bunfig.toml").StartsWith("\"--config=C:/Users/Jo Smith/", StringComparison.Ordinal), "A config path with a space was not kept in one quoted argument.");
         Console.WriteLine("PASS a Node-based server installs and launches with Bun alone, away from the workspace's bunfig and .env");
     }
 }

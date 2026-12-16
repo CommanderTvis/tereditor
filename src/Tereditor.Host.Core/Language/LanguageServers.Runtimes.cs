@@ -107,7 +107,7 @@ internal sealed partial class LanguageServers
             var config = Path.Combine(home, "empty-bunfig.toml");
             Directory.CreateDirectory(home);
             if (!File.Exists(config)) File.WriteAllText(config, "");
-            return new Dictionary<string, string> { ["BUN_INSTALL"] = home, ["BUN_OPTIONS"] = $"\"--config={config}\" --no-env-file", ["DO_NOT_TRACK"] = "1" };
+            return new Dictionary<string, string> { ["BUN_INSTALL"] = home, ["BUN_OPTIONS"] = ManagedRuntimes.BunOptions(config), ["DO_NOT_TRACK"] = "1" };
         }
         if (kind == RuntimeKind.Jdk) return new Dictionary<string, string>();
         var env = new Dictionary<string, string> { ["UV_NO_CONFIG"] = "1", ["UV_NO_ENV_FILE"] = "1" };

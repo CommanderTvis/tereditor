@@ -287,7 +287,7 @@ internal sealed partial class LanguageServers(string directory, Func<string>? co
         Directory.CreateDirectory(Path.GetDirectoryName(config)!);
         if (!File.Exists(config)) File.WriteAllText(config, "");
         start.Environment["BUN_INSTALL"] = Path.Combine(cache, "bun-home");
-        start.Environment["BUN_OPTIONS"] = $"\"--config={config}\" --no-env-file";
+        start.Environment["BUN_OPTIONS"] = ManagedRuntimes.BunOptions(config);
         start.Environment["DO_NOT_TRACK"] = "1";
         return start;
     }
