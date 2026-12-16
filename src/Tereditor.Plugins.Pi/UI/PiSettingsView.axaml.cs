@@ -58,6 +58,12 @@ internal sealed partial class PiSettingsView : AgentSettingsPage<PiSettings, PiN
         ], "Launch command", "pi launch command", PiContract.Install, PiContract.CancelInstall, PiContract.Remove);
     }
 
+    protected override string? RuntimeFirst => "bun";
+
+    protected override string DownloadStarting => "Downloading Pi…";
+
+    protected override PiStatus Failed(PiStatus? state, string error) => Starting(state, "") with { Installing = false, Error = error };
+
     protected override AgentDownload Download(PiStatus state) => new(state.Installing, state.Progress, state.Error, state.PinnedVersion, state.ManagedVersion);
 
     protected override PiStatus Starting(PiStatus? state, string progress) =>

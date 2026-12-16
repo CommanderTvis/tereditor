@@ -92,7 +92,7 @@ public sealed class PiHost : PluginHostModule
             var present = (await context.RuntimeStatusAsync(token)).Any(status => status.Kind == RuntimeKind.Bun && status.Source is not null);
             return present ? await context.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, token) : RuntimeResolution.Unavailable(RuntimeKind.Bun, PiManaged.NoBun);
         }
-        var managed = new PiManaged(PiManaged.DefaultRoot(), (workspace, token) => context.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, token).AsTask(), FindBunAsync);
+        var managed = new PiManaged(PiManaged.DefaultRoot(), (workspace, token) => ManagedDownloads.ResolveBunAsync(context, workspace, token), FindBunAsync);
         var chats = new PiChatHost(context, managed: managed);
         var extensions = PiMcpExtension.DefaultDirectory();
         async Task<PiStatus> StatusAsync()

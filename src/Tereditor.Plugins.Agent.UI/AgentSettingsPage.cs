@@ -66,6 +66,18 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
     /// <summary>The state to show right after a click on Download, before the host answers.</summary>
     protected abstract TStatus Starting(TStatus? state, string progress);
 
+    /// <summary>
+    /// The runtime a click on Download gets first (<c>bun</c>), or <see langword="null"/> for none. The click is the user's consent: the page turns
+    /// Runtimes on and downloads the pinned runtime, then asks the host for the agent, in one progress flow.
+    /// </summary>
+    protected virtual string? RuntimeFirst => null;
+
+    /// <summary>The runtime's name in the progress line.</summary>
+    protected virtual string RuntimeName => "Bun";
+
+    /// <summary>The state after the runtime could not be got: not downloading, with <paramref name="error"/> in red.</summary>
+    protected virtual TStatus Failed(TStatus? state, string error) => Starting(state, "");
+
     /// <summary>The source the page shows as chosen, <c>managed</c> or <c>system</c>.</summary>
     protected abstract string ShownSource(TSettings settings);
 
@@ -131,7 +143,7 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
             line.IsVisible = !installing;
             error.Text = state?.Error ?? "";
             error.IsVisible = error.Text.Length > 0;
-            if (installing && strip is null) progress.Children.Add(strip = new DownloadStrip(state!.Progress, () => _ = RequestAsync(cancel)));
+            if (installing && strip is null) progress.Children.Add(strip = new DownloadStrip(state!.Progress, () => CancelDownload(cancel)));
             else if (!installing && strip is not null)
             {
                 progress.Children.Clear();
@@ -158,6 +170,12 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
         };
         download.Click += (_, _) =>
         {
+            if (preparing is not null) return;
+            if (RuntimeFirst is { } runtime)
+            {
+                _ = PrepareThenAsync(runtime, install);
+                return;
+            }
             update(Starting(status(), DownloadStarting));
             redraw(context.Settings<TSettings>());
             _ = RequestAsync(install);
@@ -207,9 +225,42 @@ public abstract class AgentSettingsPage<TSettings, TParams, TStatus> : StackPane
         if (input is AutoCompleteBox box) box.DropDownClosed += (_, _) => Commit();
     }
 
+    private CancellationTokenSource? preparing;
+
+    private void CancelDownload(PluginMethod<TParams, TStatus> cancel)
+    {
+        preparing?.Cancel();
+        _ = RequestAsync(cancel);
+    }
+
+    // Turns Runtimes on and downloads the runtime the agent needs, then asks the host to download the agent. Both steps show on the page's line.
+    private async Task PrepareThenAsync(string runtime, PluginMethod<TParams, TStatus> install)
+    {
+        using var source = preparing = new CancellationTokenSource();
+        update(Starting(status(), $"Downloading {RuntimeName}…"));
+        redraw(context.Settings<TSettings>());
+        string problem;
+        try { problem = await context.TurnOnRuntimeAsync(runtime, source.Token); }
+        catch (OperationCanceledException) { problem = "The download was canceled."; }
+        catch (Exception error) { problem = error.Message; }
+        preparing = null;
+        if (problem.Length > 0)
+        {
+            update(Failed(status(), problem));
+            redraw(context.Settings<TSettings>());
+            return;
+        }
+        update(Starting(status(), DownloadStarting));
+        redraw(context.Settings<TSettings>());
+        _ = RequestAsync(install);
+        if (!polling) _ = PollAsync();
+    }
+
     // The host does the download; the page asks for its state while one runs, so it also shows a download started elsewhere.
     private async Task RequestAsync(PluginMethod<TParams, TStatus> method)
     {
+        // A read would overwrite the line that says the runtime is downloading.
+        if (preparing is not null && method == read) return;
         try { update(await context.RequestAsync(method, new TParams())); }
         catch (Exception error) when (error is not OperationCanceledException) { }
         redraw(context.Settings<TSettings>());

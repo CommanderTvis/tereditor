@@ -35,6 +35,12 @@ internal sealed partial class OmpSettingsView : AgentSettingsPage<OmpSettings, O
         ], "Launch command", "omp launch command", OmpContract.Install, OmpContract.CancelInstall, OmpContract.Remove);
     }
 
+    protected override string? RuntimeFirst => "bun";
+
+    protected override string DownloadStarting => "Downloading omp…";
+
+    protected override OmpStatus Failed(OmpStatus? state, string error) => Starting(state, "") with { Installing = false, Error = error };
+
     protected override AgentDownload Download(OmpStatus state) => new(state.Installing, state.Progress, state.Error, state.PinnedVersion, state.ManagedVersion);
 
     protected override OmpStatus Starting(OmpStatus? state, string progress) =>

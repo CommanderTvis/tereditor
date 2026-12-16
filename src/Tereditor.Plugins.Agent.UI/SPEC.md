@@ -60,7 +60,7 @@ the module owns no session, account or terminal state.
   command or a pinned download: the source as two option cards, the download's line, error,
   progress with Cancel, Download or Update and Remove download (a button that cannot act is hidden, not dimmed; focus moves to Cancel or the source cards if its button hides), the command box, saving settings and text boxes, and asking the host
   for the state on show, on a source change and each half second while a download runs. It asks for a download only on a click on
-  Download. The plugin supplies its requests, its other settings and its words, including the first line a download shows (`DownloadStarting`: "Looking for Bun…" by default, "Looking for uv…" for Freehand).
+  Download. The plugin supplies its requests, its other settings and its words, including the first line a download shows (`DownloadStarting`: "Looking for Bun…" by default, "Looking for uv…" for Freehand). A page can set `RuntimeFirst` (`bun` for Pi and omp): a click on Download then turns Runtimes on and downloads that runtime ("Downloading Bun…"), then asks the host for the agent in one flow; Cancel stops either step, and a failure of the runtime shows in the row with Download kept (`Failed`).
 
 - `Account` and `AccountSeverity` present account headings, rows, usage windows,
   reset times and reading timestamps. Account rows and usage windows use compiled XAML. A row keeps at least 12 px between label and value and trims a long value with an ellipsis and a tooltip. `Account.Governed`

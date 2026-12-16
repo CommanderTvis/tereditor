@@ -214,7 +214,7 @@ public sealed partial class OmpHost : PluginHostModule
     {
         var settings = () => context.Settings<OmpSettings>();
         var sessions = context.StateDirectory is { } state ? Path.Combine(state, "sessions") : Path.Combine(Path.GetTempPath(), "tereditor-omp-sessions");
-        var managed = new OmpManaged(OmpManaged.DefaultRoot(), (workspace, token) => context.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, token).AsTask());
+        var managed = new OmpManaged(OmpManaged.DefaultRoot(), (workspace, token) => ManagedDownloads.ResolveBunAsync(context, workspace, token));
         // Whether launches run the managed copy: set by every status read and settings change; the system command until the first one.
         var managedActive = false;
         string Command() => managedActive ? managed.ShimPath : settings().Command;

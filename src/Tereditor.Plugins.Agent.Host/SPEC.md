@@ -36,7 +36,7 @@ Every type is internal and opened to the three host halves and the checks.
   `bun --bun <entry> "$@"`. It is written atomically and only when its text changes. omp adds its settings and manager files and lines; Pi
   adds its switches against updates.
 - Nothing is downloaded without a user click. Only `EnsureAsync` downloads, and only `ManagedDownloads` calls it, for the
-  plugin's install request, which the UI sends from the Download button alone.
+  plugin's install request, which the UI sends from the Download button alone. The download's Bun comes from `ManagedDownloads.ResolveBunAsync`: a Bun that is there, else the pinned one from Runtimes downloaded at once; it never asks the Runtimes consent card.
 - `ManagedDownloads` serves a plugin's install, cancel and remove requests, each answering with the plugin's status, and deletes the
   download when the user turns the plugin off.
 - `AgentVersion` runs `<command> --version` with a 10 s bound and words the failures.

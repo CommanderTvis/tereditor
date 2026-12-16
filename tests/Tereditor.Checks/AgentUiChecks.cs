@@ -173,9 +173,18 @@ internal static class AgentUiChecks
             Require(Named<TextBlock>("ManagedLine").Text!.EndsWith("is pinned and not downloaded yet. Press Download to get it.", StringComparison.Ordinal),
                 prefix + ": the page says that only Download gets the pinned copy: " + Named<TextBlock>("ManagedLine").Text);
             Require(host.Asked.All(method => method == status), prefix + ": choosing the managed source downloads nothing.");
+            host.RuntimeProblem = "Bun could not be downloaded: offline.";
             Click(Named<Button>("ManagedDownload"));
             Pump();
-            Require(host.Asked.Count(method => method == install) == 1 && host.Asked.All(method => method == status || method == install), prefix + ": a click on Download asks for the download once.");
+            Require(host.Asked.Contains("runtime:bun") && !host.Asked.Contains(install), prefix + ": a click on Download gets Bun first, and a Bun that fails stops the download.");
+            Require(Named<TextBlock>("ManagedError").IsVisible && Named<TextBlock>("ManagedError").Text == host.RuntimeProblem && Named<Button>("ManagedDownload").IsVisible,
+                prefix + ": the page shows why Bun failed and keeps Download: " + Named<TextBlock>("ManagedError").Text);
+            host.RuntimeProblem = "";
+            Click(Named<Button>("ManagedDownload"));
+            Pump();
+            Require(host.Asked.Count(method => method == install) == 1 && host.Asked.Count(method => method == "runtime:bun") == 2
+                && host.Asked.IndexOf(install) > host.Asked.LastIndexOf("runtime:bun") && host.Asked.All(method => method == status || method == install || method == "runtime:bun"),
+                prefix + ": a click on Download gets Bun, then asks for the agent once.");
         }
         finally { window.Close(); }
     }
@@ -366,6 +375,9 @@ internal static class AgentUiChecks
                         Saved++;
                         Settings = (TSettings)args![0]!;
                         return ValueTask.CompletedTask;
+                    case nameof(IPluginUIContext.TurnOnRuntimeAsync):
+                        lock (Asked) Asked.Add("runtime:" + (string)args![0]!);
+                        return ValueTask.FromResult(RuntimeProblem);
                     case nameof(IPluginUIContext.RequestAsync):
                         var name = ((PluginMethodSpec)args![0]!).Name;
                         lock (Asked) Asked.Add(name);
@@ -384,6 +396,9 @@ internal static class AgentUiChecks
         internal TSettings Settings { get; private set; }
         internal List<string> Asked { get; } = [];
         internal int Saved { get; private set; }
+
+        /// <summary>What turning on a runtime answers: empty when it is ready, else the sentence that says what went wrong.</summary>
+        internal string RuntimeProblem { get; set; } = "";
 
         /// <summary>The host's settings changed, as another client or the saved choice would report it.</summary>
         internal void Change(TSettings settings)

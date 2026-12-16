@@ -7,6 +7,25 @@ namespace Tereditor.Plugins.Agent.Host;
 internal static class ManagedDownloads
 {
     /// <summary>
+    /// Bun for a pinned agent's download, which the user asked for with a click on Download: a Bun that is there, else the pinned copy from Runtimes,
+    /// downloaded now without asking again. It never raises the consent card, which sits outside Settings where it cannot be clicked.
+    /// A failure comes back as an unavailable answer with a sentence.
+    /// </summary>
+    public static async Task<RuntimeResolution> ResolveBunAsync(IPluginHostContext context, string workspace, CancellationToken token)
+    {
+        try
+        {
+            var present = (await context.RuntimeStatusAsync(token)).Any(status => status.Kind == RuntimeKind.Bun && status.Source is not null);
+            if (!present) await context.DownloadRuntimeAsync(RuntimeKind.Bun, token);
+        }
+        catch (Exception error) when (error is IOException or HttpRequestException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return RuntimeResolution.Unavailable(RuntimeKind.Bun, "Bun could not be downloaded: " + error.Message);
+        }
+        return await context.ResolveRuntimeAsync(RuntimeKind.Bun, workspace, token);
+    }
+
+    /// <summary>
     /// Serves the three requests, each answering with <paramref name="status"/>, and deletes the download when the user turns the plugin off.
     /// <paramref name="install"/> is the only request that downloads; <paramref name="installed"/> runs after it, whether it worked or not.
     /// </summary>

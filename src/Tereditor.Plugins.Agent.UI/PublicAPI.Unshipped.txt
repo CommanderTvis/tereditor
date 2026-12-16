@@ -497,3 +497,6 @@ Tereditor.Plugins.Agent.UI.TereditorToolsView
 Tereditor.Plugins.Agent.UI.TereditorToolsView.Requested.get -> bool
 Tereditor.Plugins.Agent.UI.TereditorToolsView.TereditorToolsView(Tereditor.Plugins.Api.UI.IPluginUIContext! context, System.Func<string?>! workspaceId, Tereditor.Plugins.Agent.UI.TereditorToolsState state, string! reason = "", string! agentName = "") -> void
 Tereditor.Plugins.Agent.UI.TereditorToolsView.Refresh() -> void
+virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.RuntimeFirst.get -> string?
+virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.RuntimeName.get -> string!
+virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.Failed(TStatus? state, string! error) -> TStatus!
