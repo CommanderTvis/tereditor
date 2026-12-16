@@ -174,7 +174,7 @@ internal sealed partial class ChatView
         }
         foreach (var round in new Button[] { stop, send })
         {
-            round.Width = SendSize; round.MinWidth = 0; round.Padding = new Thickness(0); round.CornerRadius = new CornerRadius(SendSize / 2); round.BorderThickness = new Thickness(0);
+            round.Width = SendSize; round.MinWidth = 0; round.Padding = new Thickness(0, 2); round.Padding = new Thickness(0); round.CornerRadius = new CornerRadius(SendSize / 2); round.BorderThickness = new Thickness(0);
         }
         stop.Background = Ui.Hover;
         foreach (var plain in new Button[] { sendMore }) { plain.Background = Brushes.Transparent; plain.BorderThickness = new Thickness(0); plain.CornerRadius = new CornerRadius(SendSize / 2); }
@@ -238,8 +238,8 @@ internal sealed partial class ChatView
         });
         // Below the box, outside it: plain controls with only a hover wash. The "+" and the context pie at the left, a quiet usage line between,
         // and the model, effort and mode as plain text at the right.
-        hint = new TextBlock { Name = "ChatHint", FontSize = 11, Foreground = Ui.Hint, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, Margin = new Thickness(Space.Gap, 0) };
-        var leftGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.Gap, VerticalAlignment = VerticalAlignment.Top };
+        hint = new TextBlock { Name = "ChatHint", FontSize = 11, Foreground = Ui.Hint, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1 }; // the footer panel keeps the gaps around it
+        var leftGroup = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.Gap, VerticalAlignment = VerticalAlignment.Center };
         leftGroup.Children.Add(plus);
         leftGroup.Children.Add(pie);
         chips.VerticalAlignment = VerticalAlignment.Top;
@@ -254,7 +254,7 @@ internal sealed partial class ChatView
         footerRight = chips;
         footer.Styles.Add(new Style(x => x.OfType<Button>().Class("plain"))
         {
-            Setters = { new Setter(Button.BackgroundProperty, Brushes.Transparent), new Setter(Button.BorderThicknessProperty, new Thickness(0)), new Setter(Button.PaddingProperty, new Thickness(6, 3)) }
+            Setters = { new Setter(Button.BackgroundProperty, Brushes.Transparent), new Setter(Button.BorderThicknessProperty, new Thickness(0)), new Setter(Button.PaddingProperty, new Thickness(0, 2)) }
         });
         footer.Styles.Add(new Style(x => x.OfType<Button>().Class("plain").Class(":pointerover").Template().OfType<ContentPresenter>())
         {
@@ -263,7 +263,8 @@ internal sealed partial class ChatView
         plus.Classes.Add("plain");
         pie.Classes.Add("plain");
         plus.Background = pie.Background = Brushes.Transparent;
-        foreach (var round in new Button[] { plus, pie }) { round.CornerRadius = new CornerRadius(Space.ControlHeight / 2); round.MinWidth = Space.ControlHeight; round.Height = Space.ControlHeight; round.HorizontalContentAlignment = HorizontalAlignment.Center; round.VerticalContentAlignment = VerticalAlignment.Center; }
+        // Same height and padding rhythm as a chip, so the icons pack with the usual gap and center on the first chip row. The glyph is the button's left edge, which is the edge continuation rows start at.
+        foreach (var round in new Button[] { plus, pie }) { round.CornerRadius = new CornerRadius(4); round.MinWidth = 0; round.Padding = new Thickness(0, 2); round.HorizontalContentAlignment = HorizontalAlignment.Center; round.VerticalContentAlignment = VerticalAlignment.Center; }
         var root = new StackPanel { Name = "ChatComposer", Margin = new Thickness(12, 4, 12, 10), Spacing = Space.Inset };
         root.Children.Add(queue);
         root.Children.Add(shell);

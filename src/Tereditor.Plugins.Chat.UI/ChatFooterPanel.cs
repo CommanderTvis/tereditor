@@ -25,6 +25,9 @@ internal sealed class ChatChipFlow : WrapPanel
     /// <summary>How many rows the chips take (at least one).</summary>
     internal int Rows { get; private set; } = 1;
 
+    /// <summary>The height of the first row, which the "+" and pie group is centered in.</summary>
+    internal double FirstRowHeight => rowHeights.Count > 0 ? rowHeights[0] : 0;
+
     private readonly List<(Control Chip, int Row, double X)> placed = [];
     private readonly List<double> rowHeights = [];
     private readonly List<double> rowWidths = [];
@@ -91,7 +94,7 @@ internal sealed class ChatChipFlow : WrapPanel
         var y = 0d;
         foreach (var height in rowHeights) { tops.Add(y); y += height + LineSpacing; }
         foreach (var (chip, rowIndex, x) in placed)
-            chip.Arrange(new Rect(x, tops[rowIndex], Math.Min(chip.DesiredSize.Width, final.Width), chip.DesiredSize.Height));
+            chip.Arrange(new Rect(x, tops[rowIndex] + Math.Max(0, (rowHeights[rowIndex] - chip.DesiredSize.Height) / 2), Math.Min(chip.DesiredSize.Width, final.Width), chip.DesiredSize.Height));
         return final;
     }
 }
@@ -161,19 +164,21 @@ internal sealed class ChatFooterPanel : Panel
     {
         if (Parts() is not var (left, hint, chips)) return final;
         var gap = ChatView.Space.Gap;
-        left.Arrange(new Rect(0, 0, Math.Min(left.DesiredSize.Width, final.Width), left.DesiredSize.Height));
+        var rowHeight = !wrapped && !below && chips.FirstRowStart == 0 ? final.Height : Math.Max(chips.FirstRowHeight, left.DesiredSize.Height);
+        var leftTop = Math.Max(0, (rowHeight - left.DesiredSize.Height) / 2);
+        left.Arrange(new Rect(0, leftTop, Math.Min(left.DesiredSize.Width, final.Width), left.DesiredSize.Height));
         var hintX = left.DesiredSize.Width + gap;
         if (!wrapped && !below && chips.FirstRowStart == 0)
         {
             var chipsWidth = Math.Min(chips.DesiredSize.Width, final.Width);
             var chipsX = Math.Max(0, final.Width - chipsWidth);
             hint.Arrange(new Rect(hintX, 0, Math.Max(0, Math.Min(hint.DesiredSize.Width, chipsX - hintX - gap)), Math.Max(final.Height, 0)));
-            chips.Arrange(new Rect(chipsX, 0, chipsWidth, chips.DesiredSize.Height));
+            chips.Arrange(new Rect(chipsX, Math.Max(0, (final.Height - chips.DesiredSize.Height) / 2), chipsWidth, chips.DesiredSize.Height));
             return final;
         }
         chips.Arrange(new Rect(0, 0, final.Width, final.Height));
         var x = below ? hintX : chips.FirstRowStart + FirstRowChipsEnd(chips) + gap;
-        hint.Arrange(new Rect(x, 0, Math.Max(0, Math.Min(hint.DesiredSize.Width, final.Width - x)), left.DesiredSize.Height));
+        hint.Arrange(new Rect(x, 0, Math.Max(0, Math.Min(hint.DesiredSize.Width, final.Width - x)), rowHeight));
         return final;
     }
 }

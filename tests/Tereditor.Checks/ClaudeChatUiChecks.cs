@@ -847,6 +847,28 @@ internal static partial class ClaudeChatUiChecks
                                 var overlap = controls[a].Box.Intersect(controls[b].Box);
                                 Require(overlap.Width <= 0.5 || overlap.Height <= 0.5, $"{controls[a].Name} and {controls[b].Name} do not overlap {where}.");
                             }
+                        // A tidy strip: "+" and the pie packed with the chip gap, the first chip one gap after them, both centered on the first chip row,
+                        // and the "+" starting at the footer's left edge, which is where every continuation row starts.
+                        {
+                            var plusBox = controls[0].Box;
+                            var gap = ChatView.Space.Gap;
+                            Require(Math.Abs(plusBox.Left - footerBox.Left) <= 0.5, $"The + starts at the footer's left edge {where} ({plusBox.Left:0.#} vs {footerBox.Left:0.#}).");
+                            var icons = controls.Where(control => control.Name is "ChatPlus" or "ChatContextPie").Select(control => control.Box).ToList();
+                            if (icons.Count == 2) Require(Math.Abs(icons[1].Left - icons[0].Right - gap) <= 0.5, $"The + and the pie sit one gap apart {where} ({icons[1].Left - icons[0].Right:0.#}).");
+                            var iconsRight = icons.Max(box => box.Right);
+                            var chipBoxes = chipsPanel.Children.Where(child => child.IsEffectivelyVisible).Select(Box).ToList();
+                            var rowChips = chipBoxes.Where(box => box.Top < plusBox.Bottom - 0.5 && box.Bottom > plusBox.Top + 0.5).ToList();
+                            if (rowChips.Count > 0)
+                            {
+                                var first = rowChips.OrderBy(box => box.Left).First();
+                                Require(Math.Abs(first.Left - iconsRight - gap) <= 0.5 || !footer.Wrapped && first.Left - iconsRight >= gap - 0.5, $"The first chip follows the icons by one gap {where} ({first.Left - iconsRight:0.#}).");
+                                var rowCenter = (rowChips.Min(box => box.Top) + rowChips.Max(box => box.Bottom)) / 2;
+                                foreach (var icon in icons) Require(Math.Abs(icon.Top + icon.Height / 2 - rowCenter) <= 1, $"An icon is vertically centered on the first chip row {where} ({icon.Top + icon.Height / 2:0.#} vs {rowCenter:0.#}).");
+                                foreach (var chip in rowChips) Require(Math.Abs(chip.Top + chip.Height / 2 - rowCenter) <= 1, $"Chips on the first row share one center {where}.");
+                            }
+                            var below = chipBoxes.Where(box => box.Top >= plusBox.Bottom - 0.5).ToList();
+                            if (below.Count > 0) Require(Math.Abs(below.Min(box => box.Left) - plusBox.Left) <= 0.5, $"Row 2 starts at the + button's left edge {where} ({below.Min(box => box.Left):0.#} vs {plusBox.Left:0.#}).");
+                        }
                         // Only some chips fit beside the icons: those stay on the first row to the right of the "+" and the pie, and the rest
                         // continue on rows that start at the footer's left edge, under the "+".
                         if (footer.Wrapped && !footer.ChipsBelow)
