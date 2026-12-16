@@ -54,11 +54,33 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         internal Section? Owner;
     }
 
+    // A section's frame. It styles as a Border and counts its measures, which the checks read to prove that a mode
+    // switch does not lay out every file.
+    private sealed class FrameBorder : Border
+    {
+        protected override Type StyleKeyOverride => typeof(Border);
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            Interlocked.Increment(ref frameMeasures);
+            return base.MeasureOverride(availableSize);
+        }
+    }
+
+    private static int frameMeasures;
+    /// <summary>How many times any section frame was measured. Internal counter for the checks.</summary>
+    internal static int FrameMeasures => Volatile.Read(ref frameMeasures);
+
+    /// <summary>How many times the section list was built from scratch, and how many card chromes were created. Internal counters for the checks.</summary>
+    internal int BuildCount { get; private set; }
+    internal int CardCount { get; private set; }
+
     private sealed class Section(GitChange change, Border frame, bool collapsed)
     {
         internal GitChange Change = change;
         internal readonly Border Frame = frame;
-        internal readonly bool BuiltCollapsed = collapsed;
+        internal bool BuiltCollapsed = collapsed;
+        /// <summary>The frame's height in Stacked mode, kept while One file mode hides the frame.</summary>
+        internal double StackedHeight;
         internal Card? Card;
         internal DiffView? View;
         internal bool Loading;
@@ -90,6 +112,10 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     private readonly Grid sticky = new() { Name = "ReviewStickyHeader", VerticalAlignment = VerticalAlignment.Top, IsVisible = false };
     private Section? pinned;
     private StackPanel? rows;
+    private Border? end;
+    private bool laidOutSingle;
+    private string? stackedActive;
+    private EventHandler? restoreOffset;
     private readonly Stack<Card> pool = new();
     private (Control Target, double Y)? scrollAnchor;
     private CancellationTokenSource? reading;
@@ -184,7 +210,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        if (scroll is not null) state.Offset = scroll.Offset.Y;
+        if (scroll is not null && !laidOutSingle) state.Offset = scroll.Offset.Y;
         reading?.Cancel();
         base.OnDetachedFromVisualTree(e);
     }
@@ -263,62 +289,149 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
 
     private void Build()
     {
-        if (scroll is not null) state.Offset = scroll.Offset.Y;
+        BuildCount++;
+        if (scroll is not null && !laidOutSingle) state.Offset = scroll.Offset.Y;
         ClearSections(); body.Children.Clear();
         scrollAnchor = null;
         var rows = this.rows = new StackPanel { Classes = { "review-sections" } };
-        foreach (var file in files.Values.Where(file => !single() || file.Path == state.ActivePath))
+        // Every file keeps its frame in both modes; One file mode only changes which frames are attached.
+        foreach (var file in files.Values)
         {
-            var frame = new Border { Name = "ReviewSection", Tag = file.Path, BorderBrush = Ui.BorderBrush, Classes = { "review-section" } };
-            var section = new Section(file, frame, IsCollapsed(file));
+            var frame = new FrameBorder { Name = "ReviewSection", Tag = file.Path, BorderBrush = Ui.BorderBrush, Classes = { "review-section" } };
+            var section = new Section(file, frame, IsCollapsed(file) && !single());
             sections[file.Path] = section;
-            if (single()) { frame.VerticalAlignment = VerticalAlignment.Stretch; Realize(section); }
-            else { frame.Height = Estimate(section); rows.Children.Add(frame); }
+            frame.Height = Estimate(section);
+            rows.Children.Add(frame);
         }
-        if (single())
+        end = new Border { Name = "ReviewEnd", Classes = { "review-end" }, Child = Ui.Text($"End of changes · {Units.Count(files.Count, "file")}", Ui.Hint, 12) };
+        rows.Children.Add(end);
+        laidOutSingle = false;
+        var viewer = this.scroll = new ScrollViewer { Name = "ReviewScroll", Content = rows };
+        viewer.AddHandler(PointerWheelChangedEvent, (_, e) =>
         {
-            scroll = null;
-            if (sections.Values.FirstOrDefault() is { } section) body.Children.Add(section.Frame);
+            if (single() || e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.Delta.Y == 0) return;
+            // A bounded section scrolls its own viewport.
+            if (e.Source is Visual source && source.FindAncestorOfType<DiffView>(includeSelf: true) is { IsBounded: true }) return;
+            viewer.Offset = new Vector(viewer.Offset.X, viewer.Offset.Y - e.Delta.Y * 50);
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        viewer.AddHandler(ScrollGestureEvent, (_, e) =>
+        {
+            if (single() || e.Delta.Y == 0) return;
+            viewer.Offset = new Vector(viewer.Offset.X, viewer.Offset.Y + e.Delta.Y);
+            e.Handled = true;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // Keyboard scrolling ends an explicit navigation like the wheel does, so the outline follows the file in view again.
+        viewer.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key is Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Up or Key.Down or Key.Space) { reveal = null; anchored = null; }
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        var offset = state.Offset;
+        viewer.ScrollChanged += (_, e) =>
+        {
+            if (single()) return;
+            state.Offset = viewer.Offset.Y;
+            // A moved offset re-anchors at once, before deferred realization changes heights above it.
+            if (e.OffsetDelta.Y != 0) RecordAnchor();
+            QueueVisible();
+        };
+        viewer.SizeChanged += (_, _) => { FitSingle(); QueueVisible(); };
+        rows.SizeChanged += (_, _) => QueueVisible();
+        body.Children.Add(viewer);
+        body.Children.Add(sticky);
+        if (single()) ApplyLayout(fromBuild: true);
+        else Dispatcher.UIThread.Post(() => { if (!disposed && this.scroll is not null && !single()) { this.scroll.Offset = new Vector(0, offset); QueueVisible(); } }, DispatcherPriority.Loaded);
+        UpdateProgress(); QueueVisible();
+    }
+
+    // Switches the existing frames between Stacked and One file. Controls, loaded diffs and the scroll viewer stay; One
+    // file detaches the other frames (their cards and views return to the pool) and gives the shown file the viewport.
+    private void ApplyLayout(bool fromBuild = false)
+    {
+        if (scroll is null || rows is null || end is null) return;
+        var one = single();
+        var children = rows.Children;
+        if (one)
+        {
+            if (!laidOutSingle && !fromBuild) { state.Offset = scroll.Offset.Y; stackedActive = state.ActivePath; }
+            var shown = state.ActivePath is { } path ? sections.GetValueOrDefault(path) : null;
+            foreach (var section in sections.Values)
+            {
+                if (ReferenceEquals(section, shown)) continue;
+                if (!ReferenceEquals(section.Frame.Parent, rows)) continue;
+                var height = section.Frame.Bounds.Height;
+                Unmount(section); Release(section);
+                section.SourcePresentation = false;
+                if (!laidOutSingle && !fromBuild && !section.BuiltCollapsed && height > 40) section.StackedHeight = height;
+                children.Remove(section.Frame);
+            }
+            children.Remove(end);
+            Pin(null);
+            if (shown is not null)
+            {
+                if (!laidOutSingle && !fromBuild) shown.StackedHeight = Math.Max(shown.StackedHeight, shown.Frame.Bounds.Height);
+                shown.BuiltCollapsed = false;
+                if (!ReferenceEquals(shown.Frame.Parent, rows)) children.Add(shown.Frame);
+                if (shown.Card is null) Realize(shown);
+                shown.Card!.Body.MinHeight = 0;
+                shown.View?.SetNaturalHeight(false);
+            }
+            rows.Margin = new Thickness(0);
+            scroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+            scroll.Offset = default;
+            laidOutSingle = true;
+            FitSingle();
         }
         else
         {
-            var end = new Border { Name = "ReviewEnd", Classes = { "review-end" }, Child = Ui.Text($"End of changes · {Units.Count(files.Count, "file")}", Ui.Hint, 12) };
-            rows.Children.Add(end);
-            scroll = new ScrollViewer { Name = "ReviewScroll", Content = rows };
-            scroll.AddHandler(PointerWheelChangedEvent, (_, e) =>
+            var wasSingle = laidOutSingle;
+            laidOutSingle = false;
+            rows.ClearValue(MarginProperty);
+            scroll.ClearValue(ScrollViewer.VerticalScrollBarVisibilityProperty);
+            var shown = state.ActivePath is { } path ? sections.GetValueOrDefault(path) : null;
+            var index = 0;
+            foreach (var section in sections.Values)
             {
-                if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || e.Delta.Y == 0) return;
-                // A bounded section scrolls its own viewport.
-                if (e.Source is Visual source && source.FindAncestorOfType<DiffView>(includeSelf: true) is { IsBounded: true }) return;
-                scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y - e.Delta.Y * 50);
-                e.Handled = true;
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            scroll.AddHandler(ScrollGestureEvent, (_, e) =>
-            {
-                if (e.Delta.Y == 0) return;
-                scroll.Offset = new Vector(scroll.Offset.X, scroll.Offset.Y + e.Delta.Y);
-                e.Handled = true;
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            // Keyboard scrolling ends an explicit navigation like the wheel does, so the outline follows the file in view again.
-            scroll.AddHandler(KeyDownEvent, (_, e) =>
-            {
-                if (e.Key is Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Up or Key.Down or Key.Space) { reveal = null; anchored = null; }
-            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-            var offset = state.Offset;
-            scroll.ScrollChanged += (_, e) =>
-            {
-                state.Offset = scroll.Offset.Y;
-                // A moved offset re-anchors at once, before deferred realization changes heights above it.
-                if (e.OffsetDelta.Y != 0) RecordAnchor();
-                QueueVisible();
-            };
-            scroll.SizeChanged += (_, _) => QueueVisible();
-            rows.SizeChanged += (_, _) => QueueVisible();
-            body.Children.Add(scroll);
-            body.Children.Add(sticky);
-            Dispatcher.UIThread.Post(() => { if (!disposed && scroll is not null) { scroll.Offset = new Vector(0, offset); QueueVisible(); } }, DispatcherPriority.Loaded);
+                section.BuiltCollapsed = IsCollapsed(section.Change);
+                var isShown = ReferenceEquals(section, shown) && section.Card is not null;
+                if (isShown)
+                {
+                    section.Frame.Height = double.NaN;
+                    section.Card!.Body.MinHeight = 0;
+                    section.View?.SetNaturalHeight(true);
+                }
+                else section.Frame.Height = !section.BuiltCollapsed && section.StackedHeight > 0 ? section.StackedHeight : Estimate(section);
+                if (!ReferenceEquals(section.Frame.Parent, rows)) children.Insert(index, section.Frame);
+                index++;
+            }
+            if (!ReferenceEquals(end.Parent, rows)) children.Add(end);
+            if (wasSingle) RestoreStackedOffset();
         }
-        UpdateProgress(); QueueVisible();
+    }
+
+    // The offset returns inside the layout pass that follows the switch, so no frame shows the list at the top.
+    private void RestoreStackedOffset()
+    {
+        if (scroll is not { } view) return;
+        if (restoreOffset is not null) view.LayoutUpdated -= restoreOffset;
+        var target = state.Offset;
+        restoreOffset = (_, _) =>
+        {
+            if (single() || view.Viewport.Height <= 0) return;
+            view.LayoutUpdated -= restoreOffset; restoreOffset = null;
+            view.Offset = new Vector(0, Math.Min(target, Math.Max(0, view.Extent.Height - view.Viewport.Height)));
+            QueueVisible();
+        };
+        view.LayoutUpdated += restoreOffset;
+    }
+
+    // In One file mode the shown file's frame is as tall as the viewport.
+    private void FitSingle()
+    {
+        if (!laidOutSingle || scroll is null || state.ActivePath is not { } path || sections.GetValueOrDefault(path) is not { } section) return;
+        var height = scroll.Bounds.Height;
+        var next = height > 0 ? height : double.NaN;
+        if (!(section.Frame.Height.Equals(next))) section.Frame.Height = next;
     }
 
     private static readonly string[] GeneratedSuffixes = [".lock", ".min.js", ".min.css", ".snap", ".map"];
@@ -348,15 +461,17 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         var revealing = reveal is not null;
         Section? pin = null;
         List<(Section Section, double Distance)>? wanted = null;
+        var one = single();
         foreach (var section in sections.Values)
         {
-            var top = scroll is null ? 0 : section.Frame.TranslatePoint(default, scroll)?.Y ?? double.MaxValue;
+            if (one && section.Change.Path != state.ActivePath) continue;
+            var top = one || scroll is null ? 0 : section.Frame.TranslatePoint(default, scroll)?.Y ?? double.MaxValue;
             if (top <= 32) active = section.Change.Path;
-            if (scroll is not null && top < 0 && top + section.Frame.Bounds.Height > 32) pin = section;
+            if (!one && scroll is not null && top < 0 && top + section.Frame.Bounds.Height > 32) pin = section;
             var height = section.Frame.Bounds.Height;
-            var visible = !IsCollapsed(section.Change) && (scroll is null ||
+            var visible = !IsCollapsed(section.Change) && (one || scroll is null ||
                 top < scroll.Bounds.Height * 3 && top + height > -scroll.Bounds.Height);
-            var near = scroll is null || top < scroll.Bounds.Height * 3 && top + height > -scroll.Bounds.Height * 2;
+            var near = one || scroll is null || top < scroll.Bounds.Height * 3 && top + height > -scroll.Bounds.Height * 2;
             if (near && section.Card is null) Realize(section);
             if (visible && (section.View is null || section.Stale) && !section.Loading && !section.Failed)
                 (wanted ??= []).Add((section, top < 0 ? -(top + height) : top));
@@ -407,6 +522,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             section.Stale = false;
             section.View = view;
             view.TextSize = textZoom.Size;
+            view.SetNaturalHeight(!single());
             if (!ReferenceEquals(view, retained))
             {
                 view.ViewChanged += () =>
@@ -457,7 +573,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         foreach (var section in sections.Values)
             if (section.View is { } view) view.CanRevert = value;
     }
-    internal void UpdateMode() { Build(); Reveal(state.ActivePath ?? ""); }
+    internal void UpdateMode() => ApplyMode();
     private void Unmount(Section section)
     {
         section.View?.Dispose(); section.View = null;
@@ -512,6 +628,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             if (viewed.IsChecked == true) state.Viewed.Add(owner.Change.Path); else state.Viewed.Remove(owner.Change.Path);
             ProgressChanged();
         };
+        CardCount++;
         Ui.Place(header, title); Ui.Place(header, kept, 0, 1); Ui.Place(header, open, 0, 2); Ui.Place(header, viewed, 0, 3);
         var content = new Grid();
         var container = new Grid { RowDefinitions = new RowDefinitions("32,*") };
@@ -564,7 +681,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     private void RecordAnchor()
     {
         scrollAnchor = null;
-        if (scroll is null || rows is null || reveal is not null || scroll.Offset.Y <= 0) return;
+        if (scroll is null || rows is null || reveal is not null || single() || scroll.Offset.Y <= 0) return;
         var top = scroll.Offset.Y;
         foreach (var section in sections.Values)
         {
@@ -580,7 +697,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
 
     private void KeepAnchor()
     {
-        if (scrollAnchor is not var (target, y) || scroll is null || rows is null || reveal is not null) return;
+        if (scrollAnchor is not var (target, y) || scroll is null || rows is null || reveal is not null || single()) return;
         if (target.TranslatePoint(default, rows) is not { } point) { scrollAnchor = null; return; }
         var delta = point.Y - y;
         if (Math.Abs(delta) <= .5) return;
@@ -614,7 +731,8 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         if (!files.ContainsKey(path)) return;
         state.ActivePath = path; state.Collapsed[path] = false;
         SyncOutline();
-        if (single() || !sections.TryGetValue(path, out var section) || section.BuiltCollapsed) Build();
+        if (!sections.TryGetValue(path, out var section) || !single() && section.BuiltCollapsed) Build();
+        else if (single()) ApplyLayout();
         Dispatcher.UIThread.Post(() =>
         {
             if (disposed || reveal != path) return;
@@ -708,7 +826,16 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         overflowQueued = true;
         Dispatcher.UIThread.Post(() => { overflowQueued = false; if (!disposed) UpdateOverflow(); }, DispatcherPriority.Loaded);
     }
-    private void Mode(bool value) { setSingle(value); Build(); Reveal(state.ActivePath ?? ""); }
+    private void Mode(bool value) { setSingle(value); ApplyMode(); }
+    private void ApplyMode()
+    {
+        if (single() == laidOutSingle) return;
+        if (sections.Count == 0 || scroll is null) { UpdateProgress(); return; }
+        ApplyLayout();
+        UpdateProgress();
+        if (single() || stackedActive != state.ActivePath) Reveal(state.ActivePath ?? "");
+        else QueueVisible();
+    }
     private void Presentation(bool split, bool whitespace)
     {
         state.Split = split; state.IgnoreWhitespace = whitespace;

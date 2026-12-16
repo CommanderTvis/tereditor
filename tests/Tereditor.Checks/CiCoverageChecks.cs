@@ -226,6 +226,7 @@ internal static partial class CiCoverageChecks
         ["--rendering-bench"] = new Exempt("Benchmark (RenderingBenchmarks), prints timings and asserts nothing about behavior"),
         ["--results-selftest"] = Cases("results"),
         ["--review"] = Cases("ReviewChecks"),
+        ["--review-mode"] = Cases("review-mode"),
         ["--review-plugin"] = Cases("review-plugin", "review-plugin-ui", "layout", "gitless-panes", "StartupChecks"),
         ["--review-presentation"] = Cases("ChangesReviewChecks"),
         ["--review-retention"] = Cases("ChangesReviewChecks"),

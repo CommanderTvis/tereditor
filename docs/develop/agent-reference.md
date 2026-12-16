@@ -330,6 +330,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--mermaid-stroke` | A Mermaid class or style stroke stays on the node shape; labels keep only their color. |
 | `--pdf-preview` | Core PDF preview: engine, page geometry, selection, zoom, live revisions, tab switches, restore and binary fallback. |
 | `--diff-virtualization` | The expensive-diff guard, bounded stacked sections, per-hunk realization and file-card virtualization, and the continuous Changes review. |
+| `--review-mode` | Switching Stacked, One file, Split and Inline reuses the review's controls and diff views: no rebuild, kept file, offset and Viewed marks, no layout of every file. |
 | `--review-presentation`, `--review-retention` | Parts of the continuous Changes review: presentation switches; tab retention through hidden and visible refreshes. |
 | `--terminal-links` | Terminal file and web links: lookup, Skia underlines and OSC 8 hyperlinks, failed-command badges, workbench navigation; the native renderers on macOS. |
 | `--terminal-badges` | Skia failed-command badges follow their line, skip the alternate screen and go with erased lines. |

@@ -52,7 +52,7 @@ internal sealed partial class DiffView : Grid, IDisposable
     private bool singleSided;
     private string text;
     private readonly DiffTriage? triage;
-    private readonly bool naturalHeight;
+    private bool naturalHeight;
     private readonly bool embedded;
     private bool softWrap;
     private double? textSize;
@@ -139,10 +139,10 @@ internal sealed partial class DiffView : Grid, IDisposable
 
     // Draws the same diff in the other layout and keeps the reader's place: each hunk keeps its host (the review's
     // scroll anchor), and a diff that scrolls itself returns to the file line at its top.
-    private void Relayout()
+    private void Relayout((int? Old, int? New)? anchor = null)
     {
         if (disposed) return;
-        pendingAnchor = TopLine();
+        pendingAnchor = anchor ?? TopLine();
         reusable = slots.Count > 0 ? slots.Select(slot => slot.Host).ToList() : null;
         relaying = true;
         try { Render(); }
@@ -293,6 +293,23 @@ internal sealed partial class DiffView : Grid, IDisposable
         if (split.IsChecked == sideBySide && whitespace.IsChecked == ignoreWhitespace) return;
         split.IsChecked = sideBySide; whitespace.IsChecked = ignoreWhitespace;
         if (!IsRendered) Relayout();
+    }
+
+    /// <summary>How many times the body was drawn again. Checks use it to prove a switch reuses the view.</summary>
+    internal int RenderCount { get; private set; }
+    internal bool IsDisposed => disposed;
+
+    /// <summary>
+    /// Switches between growing with its content (Stacked review) and filling the room it is given (One file) without
+    /// a new view: the loaded diff stays, and only the body draws again, keeping the reader's place.
+    /// </summary>
+    internal void SetNaturalHeight(bool value)
+    {
+        if (naturalHeight == value || disposed) return;
+        var anchor = TopLine();
+        naturalHeight = value;
+        if (pending) return;
+        Relayout(anchor);
     }
 
     /// <summary>The code text size of this diff alone, null for the shared editor size; it never changes another editor.</summary>
@@ -565,7 +582,7 @@ internal sealed partial class DiffView : Grid, IDisposable
     private void ShowBody(Control content, bool grows = false)
     {
         DropMerged();
-        if (naturalHeight) body.Height = grows || !IsRendered ? double.NaN : 480;
+        body.Height = naturalHeight && !grows && IsRendered ? 480 : double.NaN;
         Ui.Place(body, content);
     }
 
@@ -621,6 +638,7 @@ internal sealed partial class DiffView : Grid, IDisposable
 
     private void Render()
     {
+        RenderCount++;
         if (!relaying) { reusable = null; pendingAnchor = null; }
         Check();
         UpdateNarrow();
@@ -636,7 +654,7 @@ internal sealed partial class DiffView : Grid, IDisposable
         if (IsRendered) { StartMerge(keepCurrent: false); return; }
         merge?.Cancel(); merge?.Dispose(); merge = null;
         DropMerged();
-        if (naturalHeight) body.Height = double.NaN;
+        body.Height = double.NaN;
         if (text.Length > ViewerLimits.Scintilla) { Ui.Place(body, ViewerLimits.TooLarge("diff", text.Length)); return; }
         RenderSource();
     }

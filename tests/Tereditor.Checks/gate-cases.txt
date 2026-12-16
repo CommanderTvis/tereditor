@@ -337,3 +337,4 @@ gitea
 chat-commands
 chat-find
 freehand
+review-mode

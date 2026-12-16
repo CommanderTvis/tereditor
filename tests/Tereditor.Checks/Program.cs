@@ -946,6 +946,13 @@ internal static class Program
             DiffWidthChecks.Renders(args.Length > 1 ? args[1] : "diff-width");
             return;
         }
+        if (args.SequenceEqual(["--review-mode"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ChangesReviewModeChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--review-retention"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2270,6 +2277,7 @@ internal static class Program
         Gate.Case("chat-commands", () => Task.Run(ChatCommandChecks.Run).GetAwaiter().GetResult());
         Gate.Case("chat-find", () => { ClaudeChatUiChecks.FindInChat(); ClaudeChatUiChecks.FindInLongChat(); });
         Gate.Case("freehand", () => Task.Run(() => FreehandChecks.Run(Path.Combine(root, "freehand"))).GetAwaiter().GetResult());
+        Gate.Case("review-mode", ChangesReviewModeChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -480,7 +480,13 @@ at a different height the offset moves by the same amount, except during explici
 multi-hunk sections follow the bounded and per-hunk contract in [Rendering/SPEC.md](Rendering/SPEC.md#diffs). Generated and large files start collapsed. One file mode
 fills the pane with the active file and offers Previous/Next; switching modes retains viewed marks,
 kept keys, active path and collapse overrides. The layout preference belongs to the app profile and is
-shared by its windows. Scope snapshots and diff reads run in the background and reject superseded
+shared by its windows. Switching Stacked and One file builds nothing: the toolbar, scroll viewer, section frames and
+the shown file's diff view stay, the other frames detach and return their cards and views to the pool, and the
+shown frame takes the viewport (a diff view only changes between growing with its content and filling its room, and
+draws its body once, keeping its place). The stacked scroll offset and the current file come back with Stacked; a file
+chosen in One file is revealed instead. Cached diff text is reused, so a switch reads no Git data, and the window
+around the viewport does not preload more than scrolling does. Split and Inline reuse the views the same way.
+`--review-mode` counts builds, card chromes, frame measures and view draws to hold this. Scope snapshots and diff reads run in the background and reject superseded
 workspace, target and generation results. Switching tabs retains loaded bodies; file changes while hidden invalidate the review for its next attachment. Errors offer Retry, while a missing historical commit drops
 the list and offers Review all changes without repointing that tab.
 
