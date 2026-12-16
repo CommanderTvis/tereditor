@@ -146,6 +146,54 @@ public sealed record ChatToolItem(string Id, long Seq, string Name, JsonElement 
     public IReadOnlyList<ChatWorkflowAgent>? WorkflowAgents { get; init; }
     /// <summary>A2UI 1.0 messages in the call's result (an <c>application/a2ui+json</c> resource, or output that is only A2UI messages), as JSON Lines; drawn under the card.</summary>
     public string? A2ui { get; init; }
+    /// <summary>How the card draws: an ordinary tool card, a script card, or a quiet wait row. The agent's plugin sets it; a client that does not know it draws a tool card.</summary>
+    public ChatToolDisplay Display { get; init; }
+    /// <summary>For a script card: its output read into parts. Null until a result arrives or when the result had no shape the plugin knows.</summary>
+    public ChatScriptOutput? Script { get; init; }
+    /// <summary>For a wait row: the events its result delivered, in order.</summary>
+    public IReadOnlyList<ChatScriptEvent>? Events { get; init; }
+}
+
+/// <summary>How a tool call is drawn. <see cref="Script"/> is a call that runs code the agent wrote (Claude Code's code mode REPL); <see cref="Wait"/> is a call that only waits for events (its Poll).</summary>
+public enum ChatToolDisplay { Card, Script, Wait }
+
+/// <summary>
+/// What a script printed and returned, read out of the agent's own wrapper by its plugin. Every text is decoded for display. A script still running
+/// after its call returned has <see cref="Dispatched"/> set and gets its parts once its result arrives as an event.
+/// </summary>
+public sealed record ChatScriptOutput
+{
+    /// <summary>The agent's number for this run of a script ("#3"), when it gave one.</summary>
+    public int? Eval { get; init; }
+    /// <summary>The call returned a receipt while the script kept running.</summary>
+    public bool Dispatched { get; init; }
+    /// <summary>A dispatched script's result has arrived; <see cref="SettledIn"/> names the row that delivered it.</summary>
+    public bool Settled { get; init; }
+    public string? SettledIn { get; init; }
+    /// <summary>The lines the script logged, joined by newlines.</summary>
+    public string? Logs { get; init; }
+    /// <summary>The returned value as text; JSON is indented when <see cref="ValueIsJson"/> is set.</summary>
+    public string? Value { get; init; }
+    public bool ValueIsJson { get; init; }
+    /// <summary>The error the script threw, its first line first; the stack trace apart.</summary>
+    public string? Error { get; init; }
+    public string? Stack { get; init; }
+    /// <summary>The tools the script called, by name, when the agent listed them.</summary>
+    public IReadOnlyList<string>? Tools { get; init; }
+    /// <summary>Anything else the result said (notes on refused calls, late output), as plain text.</summary>
+    public string? Notes { get; init; }
+}
+
+/// <summary>One event a wait delivered: its kind as the agent names it, a short label for the row's one-line summary, and its text.</summary>
+public sealed record ChatScriptEvent(string Kind, string Label)
+{
+    public string? Text { get; init; }
+    /// <summary>For a script's result: the run's number, its parts and the call that started it, when that call is in the conversation.</summary>
+    public int? Eval { get; init; }
+    public ChatScriptOutput? Output { get; init; }
+    public string? CallId { get; init; }
+    /// <summary>The event carries a message the user sent, which is drawn as the user's and never as the assistant's.</summary>
+    public bool FromUser { get; init; }
 }
 
 public enum ChatAgentState { Queued, Running, Done, Failed }
@@ -795,7 +843,7 @@ public static class ChatContract
     public static IJsonTypeInfoResolver Json => ChatJson.Default;
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ChatStatus>), typeof(PluginJson.EnumConverter<ChatToolState>), typeof(PluginJson.EnumConverter<ChatNoticeLevel>), typeof(PluginJson.EnumConverter<ChatTaskKind>), typeof(PluginJson.EnumConverter<ChatTaskStatus>), typeof(PluginJson.EnumConverter<ChatPermissionDecision>), typeof(PluginJson.EnumConverter<ChatAgentState>), typeof(PluginJson.EnumConverter<ChatDebugDirection>), typeof(PluginJson.EnumConverter<ChatActivity>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ChatStatus>), typeof(PluginJson.EnumConverter<ChatToolState>), typeof(PluginJson.EnumConverter<ChatNoticeLevel>), typeof(PluginJson.EnumConverter<ChatTaskKind>), typeof(PluginJson.EnumConverter<ChatTaskStatus>), typeof(PluginJson.EnumConverter<ChatPermissionDecision>), typeof(PluginJson.EnumConverter<ChatAgentState>), typeof(PluginJson.EnumConverter<ChatDebugDirection>), typeof(PluginJson.EnumConverter<ChatActivity>), typeof(PluginJson.EnumConverter<ChatToolDisplay>)])]
 [JsonSerializable(typeof(ChatOpenParams))]
 [JsonSerializable(typeof(ChatHeader))]
 [JsonSerializable(typeof(ChatKey))]

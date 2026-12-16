@@ -141,7 +141,9 @@ internal sealed partial class ChatFolder
         var idBase = uuid ?? (sequence + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (synthetic)
         {
-            // An injected row survives only when it is a peer message; every other CLI injection is dropped.
+            // An injected row survives only when it is a peer message or a script's late result; every other CLI injection is dropped.
+            for (var index = 0; index < cleaned.Count; index++)
+                if (CodeModeOutput.IsEventText(cleaned[index])) PutScriptEvents($"m:{idBase}:{index}", cleaned[index].Trim());
             if (cleaned.Count == 1 && origin is not { Kind: "human" } && ParseTeammates(cleaned[0]) is { } mates) PutTeammates($"m:{idBase}", mates);
             else if (cleaned.Count == 1 && ParsePeer(cleaned[0], origin, agentSender) is { } peer) PutPeer($"m:{idBase}", peer);
             return;
@@ -156,6 +158,7 @@ internal sealed partial class ChatFolder
             var trimmed = text.Trim();
             var id = $"m:{idBase}:{index}";
             if (trimmed.StartsWith("<system-reminder>", StringComparison.Ordinal)) continue;
+            if (CodeModeOutput.IsEventText(trimmed)) { PutScriptEvents(id, trimmed); emitted++; continue; }
             if (trimmed.StartsWith("<ide_selection>", StringComparison.Ordinal) || trimmed.StartsWith("<ide_opened_file>", StringComparison.Ordinal))
             {
                 if (IdeChip(trimmed) is { } chip) attachments.Add(chip);

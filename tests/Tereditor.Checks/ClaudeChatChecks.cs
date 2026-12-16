@@ -215,6 +215,7 @@ internal static class ClaudeChatChecks
     public static async Task Run(string root)
     {
         ClaudeChatSemanticsChecks.Run();
+        ClaudeChatCodeModeChecks.Run();
         if (OperatingSystem.IsWindows()) return;
         var directory = Path.Combine(root, "claude-chat");
         var previous = new Dictionary<string, string?>();

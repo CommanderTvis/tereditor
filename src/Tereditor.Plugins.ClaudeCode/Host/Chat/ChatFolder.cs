@@ -45,7 +45,7 @@ internal sealed partial class ChatFolder
 
     public void Clear()
     {
-        items.Clear(); order.Clear(); dirty.Clear(); fullText.Clear(); started.Clear(); completed.Clear(); streamMessage.Clear(); toolOfRequest.Clear(); tasks.Clear(); removed.Clear(); questionInput.Clear();
+        items.Clear(); order.Clear(); dirty.Clear(); fullText.Clear(); started.Clear(); completed.Clear(); streamMessage.Clear(); toolOfRequest.Clear(); tasks.Clear(); removed.Clear(); questionInput.Clear(); scriptCalls.Clear(); lateScripts.Clear();
         Header = Header with { Tasks = [] };
         headerDirty = true;
     }
@@ -626,7 +626,10 @@ internal sealed partial class ChatFolder
             TaskSummary = existing?.TaskSummary ?? task?.Summary,
             TaskResult = existing?.TaskResult,
             WorkflowPhases = existing?.WorkflowPhases ?? (task is null ? null : workflows.GetValueOrDefault(task.TaskId).Phases),
-            WorkflowAgents = existing?.WorkflowAgents ?? (task is null ? null : workflows.GetValueOrDefault(task.TaskId).Agents)
+            WorkflowAgents = existing?.WorkflowAgents ?? (task is null ? null : workflows.GetValueOrDefault(task.TaskId).Agents),
+            Display = CodeModeOutput.DisplayOf(name),
+            Script = existing?.Script,
+            Events = existing?.Events
         });
     }
 
@@ -676,7 +679,11 @@ internal sealed partial class ChatFolder
         if (cut) fullText[id] = all; else fullText.Remove(id);
         var failed = Flag(block, "is_error");
         SettleQuestion(id, all);
-        Put(tool with { Output = shown, OutputTruncated = cut, A2ui = a2ui, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done });
+        var done = tool with { Output = shown, OutputTruncated = cut, A2ui = a2ui, State = tool.State == ChatToolState.Denied ? ChatToolState.Denied : failed ? ChatToolState.Failed : ChatToolState.Done };
+        // Code mode: the whole text is read before it is cut, so a long result keeps its closing tags.
+        if (tool.Display == ChatToolDisplay.Script) done = done with { Script = ScriptResult(id, CodeModeOutput.Script(all, failed)) };
+        else if (tool.Display == ChatToolDisplay.Wait) done = done with { Events = SettleScripts(id, CodeModeOutput.Events(all)) };
+        Put(done);
     }
 
     private Folded Result(JsonElement message)
@@ -785,6 +792,7 @@ internal sealed partial class ChatFolder
             "WebFetch" => ["url"],
             "WebSearch" => ["query"],
             "Task" or "Agent" => ["description", "prompt"],
+            "REPL" => ["description", "code"],
             _ => []
         };
         foreach (var key in keys)
