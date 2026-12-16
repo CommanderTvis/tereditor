@@ -903,3 +903,10 @@ Tereditor.Plugins.UI.Kit.PathText.PathText() -> void
 Tereditor.Plugins.UI.Kit.PathText.Prefix.get -> string!
 Tereditor.Plugins.UI.Kit.PathText.Prefix.set -> void
 Tereditor.Plugins.UI.Kit.PathText.Shown.get -> string?
+Tereditor.Plugins.UI.Kit.SegmentToggle
+Tereditor.Plugins.UI.Kit.SegmentToggle.Choose() -> void
+Tereditor.Plugins.UI.Kit.SegmentToggle.Exclusive.get -> bool
+Tereditor.Plugins.UI.Kit.SegmentToggle.Exclusive.set -> void
+Tereditor.Plugins.UI.Kit.SegmentToggle.SegmentToggle() -> void
+Tereditor.Plugins.UI.Kit.SegmentToggleExtensions
+static Tereditor.Plugins.UI.Kit.SegmentToggleExtensions.Standalone(this Avalonia.Controls.Primitives.ToggleButton! segment) -> Avalonia.Controls.Primitives.ToggleButton!

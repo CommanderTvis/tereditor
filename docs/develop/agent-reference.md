@@ -271,6 +271,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--unified-chrome` | The window without a top bar: the fixed Projects rail and its header, the right bar's footer, zoom widths and the layout migration. |
 | `--gitless-panes` | A workspace without Git: Git-only panes are absent from the catalog and rail, saved Git selections survive without showing, and a gitless project's chevron opens it. |
 | `--dialog-overlay` | Shared host dialogs live in the workbench window like Settings: no owned window, Escape closes, focus returns, a dialog never outgrows the window. |
+| `--segmented` | Segmented switches (List \| Tree, Stacked \| One file, Split \| Inline) keep one option selected: click, Space and Enter on it do nothing; arrow keys move the selection. |
 | `--button-centering` | Fixed-height buttons center their content vertically under the app's real styles. |
 | `--number-box-centering` | Number boxes center and inset their value like a text box; fields with attached buttons keep their rounded outline. |
 | `--section-headers` | Collapsible section headers start at their content's left edge. |

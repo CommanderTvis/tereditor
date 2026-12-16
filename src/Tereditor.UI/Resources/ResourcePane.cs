@@ -186,7 +186,7 @@ internal sealed class ResourcePane : Grid, IDisposable
 
     internal static ToggleButton Segment(string name, string label)
     {
-        var button = new ToggleButton
+        var button = new SegmentToggle
         {
             Name = name,
             Content = label,

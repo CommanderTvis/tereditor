@@ -280,7 +280,7 @@ public sealed partial class WorkbenchWindow
     private ToggleButton ChangesViewToggle(string label, bool tree)
     {
         var selected = changeTree == tree;
-        var button = new ToggleButton
+        var button = new SegmentToggle
         {
             Name = "Changes" + label,
             Content = Ui.Text(label, selected ? Ui.TextBrush : Ui.Muted, 12),

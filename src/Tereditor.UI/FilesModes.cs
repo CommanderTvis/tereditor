@@ -121,7 +121,7 @@ public sealed partial class WorkbenchWindow
 
     private ToggleButton FilesModeToggle(string label, bool changed)
     {
-        var button = new ToggleButton
+        var button = new SegmentToggle
         {
             Name = "FilesMode" + label,
             Content = Ui.Text(label, Ui.Muted, 12),

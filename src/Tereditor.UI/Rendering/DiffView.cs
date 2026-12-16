@@ -34,7 +34,7 @@ internal sealed partial class DiffView : Grid, IDisposable
     private readonly StackPanel segments = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly Dictionary<string, ToggleButton> toggles = [];
     private readonly Button copy;
-    private readonly ToggleButton outline = Ui.Segment("DiffOutline", "Outline");
+    private readonly ToggleButton outline = Ui.Segment("DiffOutline", "Outline").Standalone();
     private readonly double wrapWidth;
     private readonly Action<string>? selectedChanged;
     private IReadOnlyList<DiffChoice> choices;

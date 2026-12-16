@@ -47,6 +47,7 @@ internal static partial class CiCoverageChecks
         ["--branches"] = Cases("BranchListE2E"),
         ["--browser"] = Cases("browser-transport", "websocket-flow"),
         ["--button-centering"] = Cases("button-centering"),
+        ["--segmented"] = Cases("segmented"),
         ["--host-launch"] = Cases("host-launch"),
         ["--change-actions"] = Cases("ChangeActionChecks"),
         ["--changes"] = Cases("changes", "ChangesE2E", "ChangesScopeE2E"),

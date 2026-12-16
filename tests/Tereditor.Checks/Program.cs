@@ -1971,6 +1971,13 @@ internal static class Program
             HostLaunchChecks.RunUi();
             return;
         }
+        if (args.SequenceEqual(["--segmented"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            SegmentedChecks.RunUi();
+            return;
+        }
         if (args.SequenceEqual(["--button-centering"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
@@ -2278,6 +2285,7 @@ internal static class Program
         Gate.Case("chat-find", () => { ClaudeChatUiChecks.FindInChat(); ClaudeChatUiChecks.FindInLongChat(); });
         Gate.Case("freehand", () => Task.Run(() => FreehandChecks.Run(Path.Combine(root, "freehand"))).GetAwaiter().GetResult());
         Gate.Case("review-mode", ChangesReviewModeChecks.Run);
+        Gate.Case("segmented", SegmentedChecks.RunUi);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

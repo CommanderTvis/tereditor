@@ -211,9 +211,9 @@
             <Border Classes="review-divider" />
             <Border Classes="review-segments">
               <StackPanel Orientation="Horizontal">
-                <ToggleButton x:Name="ReviewStacked" Classes="review-segment" Content="Stacked"
+                <rendering:SegmentToggle x:Name="ReviewStacked" Classes="review-segment" Content="Stacked"
                               ToolTip.Tip="Show every file in one scrolling list" />
-                <ToggleButton x:Name="ReviewSingle" Classes="review-segment" Content="One file"
+                <rendering:SegmentToggle x:Name="ReviewSingle" Classes="review-segment" Content="One file"
                               ToolTip.Tip="Show one file at a time" />
               </StackPanel>
             </Border>
@@ -222,9 +222,9 @@
             <Border Classes="review-divider" />
             <Border Classes="review-segments">
               <StackPanel Orientation="Horizontal">
-                <ToggleButton x:Name="ReviewSplit" Classes="review-segment" Content="Split"
+                <rendering:SegmentToggle x:Name="ReviewSplit" Classes="review-segment" Content="Split"
                               ToolTip.Tip="Show old and new code side by side" />
-                <ToggleButton x:Name="ReviewInline" Classes="review-segment" Content="Inline"
+                <rendering:SegmentToggle x:Name="ReviewInline" Classes="review-segment" Content="Inline"
                               ToolTip.Tip="Show old and new code in one column" />
               </StackPanel>
             </Border>
@@ -261,8 +261,8 @@
         <Grid RowDefinitions="Auto,*">
         <Border Classes="review-segments" Margin="8,8,8,4" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal">
-            <ToggleButton x:Name="ReviewOutlineAsList" Classes="review-segment" Content="List" ToolTip.Tip="Show the files as a list" />
-            <ToggleButton x:Name="ReviewOutlineAsTree" Classes="review-segment" Content="Tree" ToolTip.Tip="Show the files in folders" />
+            <rendering:SegmentToggle x:Name="ReviewOutlineAsList" Classes="review-segment" Content="List" ToolTip.Tip="Show the files as a list" />
+            <rendering:SegmentToggle x:Name="ReviewOutlineAsTree" Classes="review-segment" Content="Tree" ToolTip.Tip="Show the files in folders" />
           </StackPanel>
         </Border>
         <TreeView x:Name="ReviewOutlineTree" Grid.Row="1" Classes="review-outline-list" SelectionMode="Single" IsVisible="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled"

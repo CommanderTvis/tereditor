@@ -117,6 +117,17 @@ template panel (a `Grid` or plain `Panel`); it applies only where the first pain
 presenter is one opaque solid color, keeps the mask elsewhere, and takes the new color after a theme change.
 `--memory-switches` checks that both draw the same pixels over a solid background.
 
+## SegmentToggle
+
+`SegmentToggle` is one option of a segmented switch (`Ui.Segment` builds it; the Files and Changes toggles, the review
+pane's Stacked | One file, Split | Inline and List | Tree, and the resource views' switches use it). A group of mutually
+exclusive options always has one selected: a click, Space or Enter on the selected option runs nothing (no `Click`, no
+saved setting), and Left/Up and Right/Down choose the previous or next enabled option of the same parent panel, focus it
+and run its click handlers; the ends do not wrap. It is styled as a plain `ToggleButton`. `Standalone()` turns an option
+into an on/off toggle that looks like a segment (the diff's Outline). Do not hand-roll a `ToggleButton` group.
+`--segmented` checks click, Space, Enter and arrow keys on the shared control, the review pane's three switches and that
+no setting is written when the selected option is activated.
+
 ## Switch
 
 The fork's shared `Switch` is Avalonia's `ToggleSwitch` with a label and controlled checked state,

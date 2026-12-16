@@ -408,7 +408,7 @@ public static partial class Ui
     /// <summary>One option of a segmented toggle: shared hover feedback and an accent outline when selected.</summary>
     public static ToggleButton Segment(string name, string label)
     {
-        var button = new ToggleButton
+        var button = new SegmentToggle
         {
             Name = name,
             Content = label,

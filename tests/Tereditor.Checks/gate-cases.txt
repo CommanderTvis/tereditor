@@ -338,3 +338,4 @@ chat-commands
 chat-find
 freehand
 review-mode
+segmented
