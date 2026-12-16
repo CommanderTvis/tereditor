@@ -490,6 +490,12 @@ internal static class ShellChecks
         Require(WorkbenchWindow.TitleBarActionFor(null) == TitleBarAction.Zoom && WorkbenchWindow.TitleBarActionFor("Maximize") == TitleBarAction.Zoom &&
             WorkbenchWindow.TitleBarActionFor("Fill") == TitleBarAction.Zoom && WorkbenchWindow.TitleBarActionFor("Minimize") == TitleBarAction.Minimize &&
             WorkbenchWindow.TitleBarActionFor("None") == TitleBarAction.None, "The double-click preference maps to zoom, minimize or nothing.");
+        var work = new Avalonia.PixelRect(0, 0, 1920, 1040);
+        Require(WorkbenchWindow.ClampToWorkArea(new(-300, -40, 1440, 920), work) == new Avalonia.PixelRect(0, 0, 1440, 920) &&
+            WorkbenchWindow.ClampToWorkArea(new(1800, 1000, 1440, 920), work) == new Avalonia.PixelRect(480, 120, 1440, 920) &&
+            WorkbenchWindow.ClampToWorkArea(new(10, 10, 2400, 1300), work) == work &&
+            WorkbenchWindow.ClampToWorkArea(new(100, 100, 800, 600), work) == new Avalonia.PixelRect(100, 100, 800, 600),
+            "A window that spawns off screen, under the taskbar or larger than the screen is moved into the work area.");
         window.TitleBarDoubleClick("None");
         Require(window.WindowState == WindowState.Normal, "A None preference leaves the window alone.");
         window.TitleBarDoubleClick("Fill");

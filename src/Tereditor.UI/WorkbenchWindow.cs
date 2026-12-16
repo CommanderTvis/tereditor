@@ -160,7 +160,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         WirePlugins();
         ApplyAppearance(); appearanceFontSize = Preferences.FontSize;
         ActualThemeVariantChanged += (_, _) => ApplyTheme();
-        Opened += async (_, _) => { StartupPhases.Mark("window-opened"); MacWindowChrome.Apply(this); MacDockIcon.Apply(); await StartAsync(); };
+        Opened += async (_, _) => { StartupPhases.Mark("window-opened"); KeepOnScreen(); MacWindowChrome.Apply(this); MacDockIcon.Apply(); await StartAsync(); };
         Activated += (_, _) => { if (WorkspaceMounted) { RefreshProjectWorkspaces(); MarkShownWorkspaceRead(); VerifyRepository(); } };
         Closed += (_, _) =>
         {
@@ -350,6 +350,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             ExtendClientAreaToDecorationsHint = false;
             if (settings.Parent is Panel linuxHost) WireLinuxChrome(linuxHost);
         }
+        WireOverlayTitleDrag();
         var frame = this.FindControl<Border>("WindowTitleBar")!;
         frame.PointerPressed += (_, e) =>
         {
