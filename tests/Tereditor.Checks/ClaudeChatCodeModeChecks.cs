@@ -1,7 +1,9 @@
 using System.Text.Json;
 
 using Tereditor.Plugins.Chat;
+using Tereditor.Plugins.Chat.UI;
 using Tereditor.Plugins.ClaudeCode.Host.Chat;
+using Tereditor.Plugins.UI.Kit.Editor;
 
 namespace Tereditor.Checks;
 
@@ -79,5 +81,77 @@ internal static class ClaudeChatCodeModeChecks
         Require(CodeModeOutput.Events("<event kind=\"repl-eval\" eval=\"9\"><result>[1,2]</result></event>") is [{ Eval: 9, Output: { ValueIsJson: true } }], "An event without a nonce closes at the plain tag.");
         Require(CodeModeOutput.Events("") is [] && CodeModeOutput.Events("nothing new") is [{ Kind: "note", Text: "nothing new" }], "A Poll with no events keeps its words.");
         Require(CodeModeOutput.DisplayOf("Bash") == ChatToolDisplay.Card && CodeModeOutput.DisplayOf("Workflow") == ChatToolDisplay.Card, "Other tools keep their cards.");
+    }
+
+    /// <summary>The rows these items draw, headless: script cards and wait rows read well, fit a narrow pane, and their text is searchable and copied.</summary>
+    internal static void Layout()
+    {
+        var items = Folded();
+        ChatToolItem Tool(string id) => items.OfType<ChatToolItem>().Single(item => item.Id == id);
+        ChatRowLayout Build(ChatItem item, bool open, double width = 600) => ChatRowLayout.Build(new ChatRow(item, 0, 1, open, null), width, true);
+
+        var json = Tool("toolu_repl_json");
+        Require(ToolCards.Header(json) is { Name: "Count the C# sources", Secondary: "#1 \u00B7 timeout 2m 00s" } && ToolCards.Secondary(json) == "Returned 7 lines, logged 2 lines"
+            && ToolCards.StatusOf(json) == ToolCards.Dot.Success && ToolCards.Rows(json) == (false, false), $"A script card's title is its description; the line says what it returned (got {ToolCards.Header(json)} / {ToolCards.Secondary(json)}).");
+        Require(ToolCards.Header(Tool("toolu_repl_cut")) is { Name: "// Show the page head", Secondary: "#3" }, "Without a description the first code line is the title, and no timeout shows when none was set.");
+        var error = Tool("toolu_repl_error");
+        Require(ToolCards.Secondary(error) == "Failed: TypeError: Cannot read properties of undefined (reading 'split')" && ToolCards.StatusOf(error) == ToolCards.Dot.Failure, "A failed script says why, with a red dot.");
+        var background = Tool("toolu_repl_bg");
+        Require(ToolCards.Secondary(background) == "Finished later. Returned built, logged 1 line" && ToolCards.StatusOf(background) == ToolCards.Dot.Success, $"A settled dispatched script reads as finished (got {ToolCards.Secondary(background)}).");
+        var running = background with { Script = new ChatScriptOutput { Eval = 4, Dispatched = true } };
+        Require(ToolCards.Secondary(running) == "Running in the background as #4" && ToolCards.StatusOf(running) == ToolCards.Dot.Progress, "A dispatched script keeps the progress dot until its result comes.");
+
+        using (var closed = Build(json, false))
+        using (var open = Build(json, true))
+        {
+            var text = open.SelectableText();
+            Require(open.Height > closed.Height + 80 && text.Contains("filenames.slice(0, 2)", StringComparison.Ordinal) && text.Contains("first src/a.cs", StringComparison.Ordinal) && text.Contains("\"sample\": [", StringComparison.Ordinal),
+                "An open script card shows its code, its logs and its indented JSON, all as searchable text.");
+            var copies = open.OwnHits.Where(hit => hit.Kind == ChatHitKind.CopyCode).Select(hit => hit.Arg).ToList();
+            Require(copies.Contains(ToolCards.ScriptCode(json)) && copies.Contains(json.Script!.Value) && copies.Contains(json.Script.Logs), "The code, the logs and the result each have a copy button that copies them whole.");
+            Require(!closed.SelectableText().Contains("filenames.slice", StringComparison.Ordinal), "A closed card keeps its code folded away.");
+        }
+        using (var open = Build(error, true))
+            Require(open.SelectableText().Contains("at async run (repl-tool-code.js:1:1)", StringComparison.Ordinal), "An error shows its short stack.");
+        var deep = error with { Script = error.Script! with { Stack = string.Join("\n", Enumerable.Range(0, 9).Select(i => "    at frame" + i)) } };
+        using (var open = Build(deep, true))
+            Require(open.SelectableText().Contains("6 more stack lines", StringComparison.Ordinal) && !open.SelectableText().Contains("frame8", StringComparison.Ordinal), "A long stack is folded after three lines.");
+        using (var open = Build(Tool("toolu_repl_cut"), true))
+            Require(open.SelectableText().Contains("<title>A &amp; B</title> ... [4000 chars elided] ...", StringComparison.Ordinal) && open.SelectableText().Contains("1 tool call: Bash", StringComparison.Ordinal),
+                "Decoded text and the cut marker show plainly, with the tools line.");
+        using (var open = Build(background, true))
+            Require(open.OwnHits.Any(hit => hit.Kind == ChatHitKind.Jump && hit.Arg == "toolu_poll"), "A settled card links to the wait that brought its result.");
+        var longCode = json with { Input = JsonSerializer.SerializeToElement(new { code = string.Join("\n", Enumerable.Range(0, 500).Select(i => "step" + i + "()")), description = "Many steps" }) };
+        using (var open = Build(longCode, true))
+            Require(open.OwnHits.Any(hit => hit.Kind == ChatHitKind.OpenText && hit.Arg == "in") && !open.SelectableText().Contains("step499()", StringComparison.Ordinal), "A very long script shows its head and opens in full.");
+
+        var poll = Tool("toolu_poll");
+        Require(ToolCards.WaitLine(poll) == "Script #4 finished, status, task finished, user message" && ToolCards.WaitLine(poll with { State = ChatToolState.Running, Events = null }) == "Waiting for events\u2026"
+            && ToolCards.WaitLine(poll with { Events = [] }) == "No new events", $"A wait row says what came, or that it waits (got {ToolCards.WaitLine(poll)}).");
+        using (var closed = Build(poll, false))
+        using (var open = Build(poll, true))
+        {
+            Require(closed.Height < 34 && !closed.OwnHits.Any(hit => hit.Kind == ChatHitKind.CopyCode), $"A closed wait row is one quiet line ({closed.Height}).");
+            var text = open.SelectableText();
+            Require(text.Contains("You: Also check the README", StringComparison.Ordinal) && text.Contains("Background tests passed", StringComparison.Ordinal) && text.Contains("#6 still running", StringComparison.Ordinal),
+                "An open wait row lists its events, the user's message labeled as theirs.");
+            Require(open.OwnHits.Any(hit => hit.Kind == ChatHitKind.Jump && hit.Arg == "toolu_repl_bg"), "A script's result links to the card that dispatched it.");
+        }
+        foreach (var width in new[] { 220.0, 320.0 })
+            foreach (var item in new[] { json, error, background, poll, longCode })
+            {
+                using var narrow = Build(item, true, width);
+                Require(narrow.OwnHits.All(hit => hit.Bounds.Right <= width + 0.5 && hit.Bounds.Left >= -0.5), $"{item.Id} keeps its targets inside a {width} pixel pane.");
+            }
+
+        // Highlighting is worked out off the UI thread; the editor's grammar colors the script and the JSON.
+        var runs = SyntaxRuns.Of(ToolCards.ScriptCode(json), "x.js");
+        Require(runs.Any(run => run.Role == "keyword") && runs.Any(run => run.Role == "string"), "The script is highlighted as JavaScript.");
+        Require(SyntaxRuns.Of(json.Script!.Value!, "x.json").Any(run => run.Role == "string"), "The result is highlighted as JSON.");
+        Require(ChatSyntax.Runs(ToolCards.ScriptCode(json), "js") is null || ChatSyntax.Has(ToolCards.ScriptCode(json), "js"), "The first ask for runs returns at once.");
+        Require(SpinWait.SpinUntil(() => ChatSyntax.Has(ToolCards.ScriptCode(json), "js"), 30_000), "The runs arrive from the thread pool.");
+
+        // Every other tool draws as before.
+        Require(ToolCards.Header(new ChatToolItem("b", 1, "Bash", JsonSerializer.SerializeToElement(new { command = "ls", description = "List" }), ChatToolState.Done)) is { Name: "Bash", Secondary: "List" }, "An ordinary card is unchanged.");
     }
 }

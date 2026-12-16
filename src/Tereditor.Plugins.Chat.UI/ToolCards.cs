@@ -42,6 +42,8 @@ internal static class ToolCards
 
     internal static Head Header(ChatToolItem tool)
     {
+        if (tool.Display == ChatToolDisplay.Script) return ScriptHead(tool);
+        if (tool.Display == ChatToolDisplay.Wait) return new(WaitLine(tool), "");
         var input = tool.Input;
         var summary = tool.Summary ?? "";
         switch (tool.Name)
@@ -277,9 +279,55 @@ internal static class ToolCards
         _ => "Stopped"
     };
 
+    // ---- code mode: a script card and a quiet wait row.
+
+    /// <summary>A script's code: its <c>code</c> input.</summary>
+    internal static string ScriptCode(ChatToolItem tool) => Str(tool.Input, "code");
+
+    /// <summary>A script card's header: its description, else its first code line; the run's number and a timeout the call set.</summary>
+    internal static Head ScriptHead(ChatToolItem tool)
+    {
+        var title = Str(tool.Input, "description") is { Length: > 0 } description ? Words(description)
+            : ScriptCode(tool).Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0) is { } first ? Cut(first, 120)
+            : tool.Summary is { Length: > 0 } summary ? Words(summary) : "Script";
+        var parts = new List<string>();
+        if (tool.Script?.Eval is { } eval) parts.Add("#" + eval);
+        if (Number(tool.Input, "timeout") is { } timeout and > 0) parts.Add("timeout " + ChatDuration.Format((long)Math.Max(1, Math.Round(timeout / 1000.0))));
+        return new(title, string.Join(" \u00B7 ", parts));
+    }
+
+    /// <summary>What a script did, in one line: still running, dispatched, failed, or what it returned and logged; null while the call runs.</summary>
+    internal static string? ScriptLine(ChatToolItem tool)
+    {
+        if (tool.Script is not { } output) return tool.State == ChatToolState.Denied ? "Not run" : null;
+        if (output.Dispatched && !output.Settled) return "Running in the background" + (output.Eval is { } n ? $" as #{n}" : "");
+        static string? Line(string? text) => text?.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0);
+        if (output.Error is { } error) return "Failed: " + Cut(Line(error) ?? "error", 160);
+        var parts = new List<string>();
+        if (output.Value is { Length: > 0 } value) parts.Add(Lines(value) > 1 ? $"Returned {Plural(Lines(value))}" : "Returned " + Cut(value.Trim(), 80));
+        if (output.Logs is { Length: > 0 } logs) parts.Add("logged " + Plural(Lines(logs)));
+        if (output.Tools is { Count: > 0 } tools) parts.Add(tools.Count == 1 ? "1 tool" : $"{tools.Count} tools");
+        if (parts.Count == 0) return output.Settled ? "Finished" : "Finished, no result";
+        var line = string.Join(", ", parts);
+        return (output.Settled ? "Finished later. " : "") + char.ToUpperInvariant(line[0]) + line[1..];
+    }
+
+    /// <summary>A wait row's one line: waiting while the call runs, then the events it brought ("Script #3 finished, user message").</summary>
+    internal static string WaitLine(ChatToolItem tool)
+    {
+        if (tool.State is ChatToolState.Pending or ChatToolState.Running) return "Waiting for events\u2026";
+        var labels = (tool.Events ?? []).Where(item => item.Label.Length > 0).Select(item => item.Label).ToList();
+        if (labels.Count == 0)
+            return (tool.Events ?? []).FirstOrDefault(item => item.Text is { Length: > 0 })?.Text is { } note ? Cut(Words(note), 120) : tool.State == ChatToolState.Failed ? "Waiting failed" : "No new events";
+        var line = string.Join(", ", labels);
+        return char.ToUpperInvariant(line[0]) + line[1..];
+    }
+
     /// <summary>The line under the header that says what the call did, or null when the tool has none (or it has not happened yet).</summary>
     internal static string? Secondary(ChatToolItem tool)
     {
+        if (tool.Display == ChatToolDisplay.Script) return ScriptLine(tool);
+        if (tool.Display == ChatToolDisplay.Wait) return null;
         var input = tool.Input;
         switch (tool.Name)
         {
@@ -336,7 +384,9 @@ internal static class ToolCards
             ? [.. list.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString() ?? "")] : [];
 
     /// <summary>The status dot: blinking while the call is pending, failure for an error or an interrupted call, success otherwise.</summary>
-    internal static Dot StatusOf(ChatToolItem tool) => Background(tool.Name) && tool.State is ChatToolState.Done or ChatToolState.Running && tool.TaskStatus is { } task
+    internal static Dot StatusOf(ChatToolItem tool) => tool.Display == ChatToolDisplay.Script && tool.Script is { } script && tool.State is ChatToolState.Done or ChatToolState.Failed
+        ? script.Dispatched && !script.Settled ? Dot.Progress : script.Error is not null ? Dot.Failure : Dot.Success
+        : Background(tool.Name) && tool.State is ChatToolState.Done or ChatToolState.Running && tool.TaskStatus is { } task
         ? task switch { ChatTaskStatus.Running => Dot.Progress, ChatTaskStatus.Done => Dot.Success, ChatTaskStatus.Failed => Dot.Failure, _ => Dot.Denied }
         : tool.State switch
         {
@@ -347,7 +397,7 @@ internal static class ToolCards
         };
 
     /// <summary>Whether a card shows an IN row, an OUT row, both or neither, by tool.</summary>
-    internal static (bool In, bool Out) Rows(ChatToolItem tool) => tool.Name switch
+    internal static (bool In, bool Out) Rows(ChatToolItem tool) => tool.Display != ChatToolDisplay.Card ? (false, false) : tool.Name switch
     {
         "Read" or "Skill" or "TodoWrite" or "ExitPlanMode" or "Edit" or "Write" or "NotebookEdit" or "Grep" or "Glob" or "Search" or "WebFetch" or "WebSearch" or "Artifact" or "SendUserFile" => (false, false),
         "Task" or "Agent" => (true, true),
@@ -356,7 +406,9 @@ internal static class ToolCards
     };
 
     /// <summary>The IN row: a command as it is, anything else as indented JSON.</summary>
-    internal static string InText(ChatToolItem tool) => tool.Name is "Bash" or "PowerShell" && Str(tool.Input, "command") is { Length: > 0 } command ? command
+    internal static string InText(ChatToolItem tool) => tool.Display == ChatToolDisplay.Script ? ScriptCode(tool)
+        : tool.Display == ChatToolDisplay.Wait ? ""
+        : tool.Name is "Bash" or "PowerShell" && Str(tool.Input, "command") is { Length: > 0 } command ? command
         : tool.Name is "Task" or "Agent" ? Str(tool.Input, "prompt")
         : tool.Name == "Workflow" ? (Str(tool.Input, "script") is { Length: > 0 } script ? script : Str(tool.Input, "scriptPath"))
         : tool.Name == "Monitor" && Str(tool.Input, "command") is { Length: > 0 } watch ? watch

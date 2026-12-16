@@ -10,7 +10,7 @@ using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.Chat.UI;
 
-internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, Tip, DismissSide, NoticeAction, NoticeRequest }
+internal enum ChatHitKind { Toggle, Allow, Deny, Always, Rewind, Fork, OpenDiff, LoadFull, Link, EditInput, OpenThread, OpenText, Pick, OtherText, Submit, CancelAsk, Retry, StopShell, CopyCode, Tip, DismissSide, NoticeAction, NoticeRequest, Jump }
 
 // Group ties the per-line rectangles of one wrapped link together; 0 means the hit is a single rectangle.
 internal readonly record struct ChatHit(Rect Bounds, ChatHitKind Kind, string? Arg = null, int Group = 0);
@@ -20,7 +20,7 @@ internal readonly record struct ChatHit(Rect Bounds, ChatHitKind Kind, string? A
 /// It exists only while a realized row draws; the row's height is remembered apart from it, so scrolling a row back
 /// into view measures nothing.
 /// </summary>
-internal sealed class ChatRowLayout : IDisposable
+internal sealed partial class ChatRowLayout : IDisposable
 {
     internal const double Pad = 12, Indent = 18, Gap = 6;
     /// <summary>Space above the first row and below the last, added to the rows' own 4 so the transcript's edges equal its side inset <see cref="Pad"/>.</summary>
@@ -896,6 +896,7 @@ internal sealed class ChatRowLayout : IDisposable
 
     private void Tool(ChatToolItem tool, ChatRow row, bool expandable)
     {
+        if (tool.Display == ChatToolDisplay.Wait) { Wait(tool, row.Expanded); return; }
         var review = ReviewVerdict(tool.Name, tool.Output);
         var checklist = tool.Name == "TodoWrite";
         var plan = tool.Name == "ExitPlanMode";
@@ -939,6 +940,7 @@ internal sealed class ChatRowLayout : IDisposable
             y += 2;
         }
         if (!open) return;
+        if (tool.Display == ChatToolDisplay.Script) { ScriptBody(tool); return; }
         var input = tool.Input;
         switch (tool.Name)
         {

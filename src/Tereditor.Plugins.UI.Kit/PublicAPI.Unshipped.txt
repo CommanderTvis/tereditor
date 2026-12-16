@@ -910,3 +910,21 @@ Tereditor.Plugins.UI.Kit.SegmentToggle.Exclusive.set -> void
 Tereditor.Plugins.UI.Kit.SegmentToggle.SegmentToggle() -> void
 Tereditor.Plugins.UI.Kit.SegmentToggleExtensions
 static Tereditor.Plugins.UI.Kit.SegmentToggleExtensions.Standalone(this Avalonia.Controls.Primitives.ToggleButton! segment) -> Avalonia.Controls.Primitives.ToggleButton!
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Deconstruct(out int Start, out int Length, out string! Role) -> void
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Equals(Tereditor.Plugins.UI.Kit.Editor.SyntaxRun other) -> bool
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Length.get -> int
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Length.init -> void
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Role.get -> string!
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Role.init -> void
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Start.get -> int
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Start.init -> void
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.SyntaxRun() -> void
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.SyntaxRun(int Start, int Length, string! Role) -> void
+Tereditor.Plugins.UI.Kit.Editor.SyntaxRuns
+override Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.GetHashCode() -> int
+static Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.operator !=(Tereditor.Plugins.UI.Kit.Editor.SyntaxRun left, Tereditor.Plugins.UI.Kit.Editor.SyntaxRun right) -> bool
+static Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.operator ==(Tereditor.Plugins.UI.Kit.Editor.SyntaxRun left, Tereditor.Plugins.UI.Kit.Editor.SyntaxRun right) -> bool
+static Tereditor.Plugins.UI.Kit.Editor.SyntaxRuns.Of(string! text, string! path, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.Editor.SyntaxRun>!
+~override Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Equals(object obj) -> bool
+~override Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.ToString() -> string

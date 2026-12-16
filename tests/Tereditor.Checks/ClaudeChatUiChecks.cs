@@ -354,6 +354,7 @@ internal static partial class ClaudeChatUiChecks
     {
         T(nameof(QuestionPreview), QuestionPreview);
         T(nameof(ToolCardsText), ToolCardsText);
+        T("CodeModeRows", ClaudeChatCodeModeChecks.Layout);
         T(nameof(Selection), Selection);
         T(nameof(TextCursors), TextCursors);
         T(nameof(CopiesLinks), CopiesLinks);

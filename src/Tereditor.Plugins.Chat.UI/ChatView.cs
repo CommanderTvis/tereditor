@@ -879,6 +879,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         switch (kind)
         {
             case ChatHitKind.Toggle: transcript.Toggle(row.Id); break;
+            case ChatHitKind.Jump when arg is not null && transcript.RowFor(arg) is { } target: list.ScrollToRow(target); break;
             case ChatHitKind.Allow or ChatHitKind.Deny or ChatHitKind.Always when row.Item is ChatPermissionItem permission:
                 _ = Answer(permission, kind); break;
             case ChatHitKind.OpenDiff: _ = OpenDiff(row.Item); break;

@@ -1060,11 +1060,13 @@ internal sealed partial class ChatList : ScrollViewer
         {
             base.OnAttachedToVisualTree(e);
             Ui.ThemeChanged += Retheme;
+            ChatSyntax.Ready += Retheme;
         }
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
         {
             Ui.ThemeChanged -= Retheme;
+            ChatSyntax.Ready -= Retheme;
             base.OnDetachedFromVisualTree(e);
         }
 
