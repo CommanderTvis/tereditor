@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-17 — Sixteen cloud commits landed
+
+Chat: composer footer, stop buttons glued to task chips, agent-team rows, Code Mode (REPL and Poll) rendering. Changes: no flicker on view switches, resizable file tree. Agents: compact add actions, segmented switches keep one choice, "Measured" line gone. Download Pi fetches Bun first; Windows Pi config path fixed; onboarding window draggable. Checked in the cloud only; none seen live.
+
 ## 2026-12-14 — Junie icon is colored
 
 Registry icons are monochrome; `AcpBrandIcons` gives Junie an approximated green (#21D789) in Colored mode. `--acp` covers it. Not verified: rendering; the official brand color.
