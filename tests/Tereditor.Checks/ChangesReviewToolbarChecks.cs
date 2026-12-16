@@ -282,7 +282,7 @@ internal static class ChangesReviewToolbarChecks
             _ => { }, () => { }, () => { }, () => true, () => single, value => single = value, null, null,
             () => open, value => open = value, null, null,
             () => store.Current.Settings.ChangesOutlineWidth,
-            value => { changes++; _ = store.ChangeAsync([HostStateChange.Setting("changes-outline-width", value.ToString(System.Globalization.CultureInfo.InvariantCulture))]).AsTask().GetAwaiter().GetResult(); pane.UpdateOutlineWidth(); });
+            value => { changes++; StateWrites.Wait(() => store.ChangeAsync([HostStateChange.Setting("changes-outline-width", value.ToString(System.Globalization.CultureInfo.InvariantCulture))])); pane.UpdateOutlineWidth(); });
         var window = new Window { Width = 1200, Height = 700, Content = pane };
         window.Show();
         try
@@ -344,7 +344,7 @@ internal static class ChangesReviewToolbarChecks
                 $"A double click restores the default width and stores 0 (tree {pane.OutlineActualWidth}).");
 
             // Another window's change arrives by broadcast.
-            store.ChangeAsync([HostStateChange.Setting("changes-outline-width", "420")]).AsTask().GetAwaiter().GetResult();
+            StateWrites.Wait(() => store.ChangeAsync([HostStateChange.Setting("changes-outline-width", "420")]));
             pane.UpdateOutlineWidth(); Settle(150);
             Require(Math.Abs(pane.OutlineActualWidth - 420) < 2, "A width set elsewhere shows in this pane.");
 
