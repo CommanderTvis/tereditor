@@ -154,6 +154,9 @@
       <Setter Property="BorderBrush" Value="{x:Static rendering:Ui.BorderBrush}" />
       <Setter Property="BorderThickness" Value="0,0,1,0" />
     </Style>
+    <Style Selector="GridSplitter#ReviewOutlineSplitter:pointerover, GridSplitter#ReviewOutlineSplitter:focus-visible, GridSplitter#ReviewOutlineSplitter:pressed">
+      <Setter Property="Background" Value="{x:Static rendering:Ui.Accent}" />
+    </Style>
     <Style Selector="Border.review-outline.drawer">
       <Setter Property="BorderThickness" Value="0,0,1,1" />
       <Setter Property="BoxShadow" Value="4 4 16 0 #40000000" />
@@ -248,8 +251,8 @@
                 AutomationProperties.Name="More view options" ToolTip.Tip="More view options" />
       </Grid>
     </Border>
-    <Grid x:Name="ReviewMain" Grid.Row="1" ColumnDefinitions="Auto,*">
-      <DockPanel Grid.Column="1">
+    <Grid x:Name="ReviewMain" Grid.Row="1" ColumnDefinitions="0,Auto,*">
+      <DockPanel Grid.Column="2">
         <WrapPanel x:Name="ReviewScaleNotice" DockPanel.Dock="Top" Margin="12,4" IsVisible="False">
           <TextBlock Text="This scope has many files." VerticalAlignment="Center" Foreground="{x:Static rendering:Ui.Hint}" />
           <Button x:Name="ReviewScaleSingle" Classes="review-action" Content="Use One file" />
@@ -257,7 +260,11 @@
         </WrapPanel>
         <Grid x:Name="ReviewBody" />
       </DockPanel>
-      <Border x:Name="ReviewOutline" Classes="review-outline" Width="260" IsVisible="False" ZIndex="1">
+      <!-- The grip between the file tree and the review: drag it, or focus it and press Left and Right; a double click restores the default width. -->
+      <GridSplitter x:Name="ReviewOutlineSplitter" Grid.Column="1" Width="5" IsVisible="False" ZIndex="2" ResizeDirection="Columns"
+                    Background="Transparent" Cursor="SizeWestEast" Focusable="True" KeyboardIncrement="16"
+                    AutomationProperties.Name="Resize file list" ToolTip.Tip="Drag to resize the file list. Double-click to reset." />
+      <Border x:Name="ReviewOutline" Classes="review-outline" IsVisible="False" ZIndex="1">
         <Grid RowDefinitions="Auto,*">
         <Border Classes="review-segments" Margin="8,8,8,4" HorizontalAlignment="Left">
           <StackPanel Orientation="Horizontal">

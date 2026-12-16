@@ -91,6 +91,8 @@ public sealed class SettingsMessage
     [ProtoMember(46)] public bool OnboardingDone { get; set; }
     /// <summary>Empty, from a host that predates the setting (protocol 29), is no default agent.</summary>
     [ProtoMember(47)] public string DefaultAgent { get; set; } = "";
+    /// <summary>Zero, the default, from a host that predates the setting (protocol 30).</summary>
+    [ProtoMember(48)] public int ChangesOutlineWidth { get; set; }
 }
 
 [ProtoContract]

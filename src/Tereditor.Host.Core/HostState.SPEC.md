@@ -244,7 +244,7 @@ The keys:
 - Other. `notifications` (default on) is the master toggle for clients' away notifications. `serve-on-start`
   (default off) makes an app with an embedded host start serving it at launch (see the Remote module).
   `onboarding-done` (default off; a store the checks' harness opens without a state file starts with it on,
-  `HostStateStore.FreshOnboardingDone`). `default-agent` is empty or a plugin id (`PluginIdentity.IsPluginId`; a
+  `HostStateStore.FreshOnboardingDone`). `changes-outline-width` is 0 (default) or whole pixels 160–1200, the Changes review's file tree width (loaded values outside it fall back to 0), `default-agent` is empty or a plugin id (`PluginIdentity.IsPluginId`; a
   loaded value that is neither reads as empty). `keymap` selects a preset (below).
 
 ## Keymaps

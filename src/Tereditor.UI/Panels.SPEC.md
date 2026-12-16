@@ -529,6 +529,17 @@ window and does not save it, so the two do not share a setting. Previous/Next fi
 review's own file order. `review-toolbar` checks counts, collapse, click, keyboard order, the remembered choice and the
 indent cap, and renders list and tree in both themes, wide and narrow.
 
+A `GridSplitter` (`ReviewOutlineSplitter`, 5 px, resize cursor, accent on hover, focus and press) sits on the outline column's
+edge, as the terminal's companion splitter does. Drag it, or focus it and press Left and Right (16 px a step). The tree keeps
+at least 200 px and the review at least 320 px, so the largest tree is the pane width minus 325 px; a stored width wider than
+that is shown clamped and kept. A double click restores the default, 260 px. The width is the host setting
+`changes-outline-width` (`HostSettings.ChangesOutlineWidth`, protocol 30, whole pixels 160–1200, 0 is the default), written
+when a drag or key press ends, so it follows the user to every window and client and stays out of project directories; a pane
+shows its own commit at once while the broadcast arrives (`HostSync` calls `UpdateOutlineWidth` on the others). A host
+below protocol 30 keeps the width for the session only. It works in Stacked and One file modes and when the tree is hidden
+and shown again. Narrow panes (below 720 px) open the outline as a drawer at a fixed width with no splitter. `review-toolbar`
+drags, clamps, uses the keyboard, resets, round-trips the setting through a `HostStateStore` and checks narrow and hidden.
+
 Sections reuse the resource registry and existing host-confirmed Revert/Undo path. The review toolbar
 applies Split/Inline and whitespace settings across sections. Source editors grow with their display
 lines in Stacked mode without wrapping; horizontal gestures scroll code while vertical wheel and touch

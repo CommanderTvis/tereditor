@@ -111,6 +111,7 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
             ServeOnStart = reply.Settings.ServeOnStart,
             AgentIconsColored = reply.Settings.AgentIconsColored,
             OnboardingDone = reply.Settings.OnboardingDone,
+            ChangesOutlineWidth = HostSettings.ValidChangesOutlineWidth(reply.Settings.ChangesOutlineWidth) ? reply.Settings.ChangesOutlineWidth : 0,
             DefaultAgent = HostSettings.ValidDefaultAgent(reply.Settings.DefaultAgent ?? "") ? reply.Settings.DefaultAgent ?? "" : "",
             BellFeatures = HostSettings.NormalizeBellFeatures(reply.Settings.BellFeatures) is { } bell && reply.Settings.BellFeatures.Length > 0 ? bell : HostSettings.DefaultBellFeatures,
             CustomHighlighting = reply.Settings.CustomHighlighting,

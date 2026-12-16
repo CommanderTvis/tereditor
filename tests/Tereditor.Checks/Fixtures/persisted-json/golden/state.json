@@ -21,6 +21,7 @@
     "AgentIconsColored": false,
     "OnboardingDone": false,
     "DefaultAgent": "",
+    "ChangesOutlineWidth": 0,
     "BellFeatures": "system,title",
     "LspEnabled": true,
     "JavaKotlinProvider": "standard",

@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 29;
+    public const int Current = 30;
+
+    /// <summary>The <c>changes-outline-width</c> setting: the width of the Changes review's file tree. A host below it rejects the key, so a client keeps the width for this session only.</summary>
+    public const int ChangesOutlineWidth = 30;
 
     /// <summary>The <c>onboarding-done</c> and <c>default-agent</c> settings: the first-run guide's flag and the agent the user picked. A host below it rejects the keys, so a client offers no guide there.</summary>
     public const int Onboarding = 29;

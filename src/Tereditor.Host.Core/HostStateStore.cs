@@ -718,6 +718,7 @@ public sealed partial class HostStateStore : IHostStateService
                 CustomHighlighting = ValidHighlighting(value.Settings.CustomHighlighting) ? value.Settings.CustomHighlighting : "",
                 WindowDecorations = value.Settings.WindowDecorations is "client" or "system" ? value.Settings.WindowDecorations : "",
                 DefaultAgent = HostSettings.ValidDefaultAgent(value.Settings.DefaultAgent ?? "") ? value.Settings.DefaultAgent ?? "" : "",
+                ChangesOutlineWidth = HostSettings.ValidChangesOutlineWidth(value.Settings.ChangesOutlineWidth) ? value.Settings.ChangesOutlineWidth : 0,
                 ActiveKeymap = value.KeymapPresets.Any(preset => preset is not null && preset.Name == value.Settings.ActiveKeymap) ? value.Settings.ActiveKeymap : ""
             },
             KeymapPresets = value.KeymapPresets.Where(preset => preset is not null && Keymaps.ValidateName(preset.Name, []) is null && KeymapBindings.IsValid(preset.Bindings))
@@ -868,6 +869,7 @@ public sealed partial class HostStateStore : IHostStateService
                     "terminal-notifications" when bool.TryParse(value, out var programs) => settings with { TerminalNotificationsEnabled = programs },
                     "agent-icons-colored" when bool.TryParse(value, out var coloredAgents) => settings with { AgentIconsColored = coloredAgents },
                     "onboarding-done" when bool.TryParse(value, out var onboarded) => settings with { OnboardingDone = onboarded },
+                    "changes-outline-width" when int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var outlineWidth) && HostSettings.ValidChangesOutlineWidth(outlineWidth) => settings with { ChangesOutlineWidth = outlineWidth },
                     "default-agent" when HostSettings.ValidDefaultAgent(value) => settings with { DefaultAgent = value },
                     "serve-on-start" when bool.TryParse(value, out var serve) => settings with { ServeOnStart = serve },
                     "terminal-option-as-alt" when bool.TryParse(value, out var optionAsAlt) => settings with { TerminalOptionAsAlt = optionAsAlt },

@@ -136,8 +136,10 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         Action<GitChange> openFile, Action changed, Action allChanges, Func<bool> ownsKeyboard,
         Func<bool> single, Action<bool> setSingle, Func<bool>? softWrap = null, Action<bool>? setSoftWrap = null,
         Func<bool>? outlineOpen = null, Action<bool>? setOutlineOpen = null,
-        Func<bool>? outlineTreeChoice = null, Action<bool>? setOutlineTreeChoice = null)
+        Func<bool>? outlineTreeChoice = null, Action<bool>? setOutlineTreeChoice = null,
+        Func<int>? outlineWidth = null, Action<int>? setOutlineWidth = null)
     {
+        this.outlineWidth = outlineWidth; this.setOutlineWidth = setOutlineWidth;
         this.outlineTreeMode = outlineTreeChoice; this.setOutlineTreeMode = setOutlineTreeChoice;
         this.softWrap = softWrap; this.setSoftWrap = setSoftWrap;
         this.outlineOpen = outlineOpen; this.setOutlineOpen = setOutlineOpen;
@@ -155,6 +157,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         Background = Ui.Surface;
         this.FindControl<Border>("ReviewToolbarFrame")!.Background = Ui.Surface;
         outline = this.FindControl<Border>("ReviewOutline")!;
+        outlineSplitter = this.FindControl<GridSplitter>("ReviewOutlineSplitter")!;
         outlineList = this.FindControl<ListBox>("ReviewOutlineList")!;
         outlineToggle = this.FindControl<ToggleButton>("ReviewOutlineToggle")!;
         outlineTree = this.FindControl<TreeView>("ReviewOutlineTree")!;

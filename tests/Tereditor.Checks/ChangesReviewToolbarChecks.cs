@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 
 using Tereditor.Host.Abstractions;
+using Tereditor.Host.Core;
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI;
 using Tereditor.UI.Rendering;
@@ -264,6 +265,107 @@ internal static class ChangesReviewToolbarChecks
         pane.GetLogicalDescendants().OfType<Border>().Single(frame => frame.Name == "ReviewSection" && Equals(frame.Tag, path));
 
     /// <summary>The outline lists every file, jumps to cards the virtualized review has not realized, follows scrolling and works from the keyboard.</summary>
+    /// <summary>The file tree's splitter: drag, keyboard, limits, double-click reset, host-state round trip, both modes, narrow and hidden.</summary>
+    internal static void OutlineResize()
+    {
+        var files = ManyFiles(40);
+        var single = false;
+        var directory = Path.Combine(CheckRoot.Create("outline-resize"), "state");
+        Directory.CreateDirectory(directory);
+        var store = new HostStateStore(directory);
+        var open = true;
+        var changes = 0;
+        ChangesReviewPane pane = null!;
+        pane = new ChangesReviewPane("Changes", new ChangesReviewState { ActivePath = files[0].Path }, true,
+            _ => Task.FromResult(new GitSnapshot(true, "main", files, [], [])),
+            (file, natural, triage, _) => Task.FromResult(new DiffView(Patch(file), file.Path, 800, naturalHeight: natural, embedded: true, triage: triage)),
+            _ => { }, () => { }, () => { }, () => true, () => single, value => single = value, null, null,
+            () => open, value => open = value, null, null,
+            () => store.Current.Settings.ChangesOutlineWidth,
+            value => { changes++; _ = store.ChangeAsync([HostStateChange.Setting("changes-outline-width", value.ToString(System.Globalization.CultureInfo.InvariantCulture))]).AsTask().GetAwaiter().GetResult(); pane.UpdateOutlineWidth(); });
+        var window = new Window { Width = 1200, Height = 700, Content = pane };
+        window.Show();
+        try
+        {
+            var splitter = pane.OutlineSplitter;
+            var outline = Named<Border>(pane, "ReviewOutline");
+            Until(() => outline.IsEffectivelyVisible && splitter.IsEffectivelyVisible && pane.OutlineReviewWidth > 0);
+            Require(splitter.Cursor is { } && splitter.Bounds.Width >= 4 && splitter.ResizeDirection == GridResizeDirection.Columns, "The file tree has a visible splitter with a resize cursor.");
+            Require(Math.Abs(pane.OutlineActualWidth - ChangesReviewPane.OutlineDefaultWidth) < 1, "The file tree starts at its default width.");
+            var tree = ChangesReviewPane.OutlineDefaultWidth;
+
+            void Drag(double dx)
+            {
+                var start = splitter.TranslatePoint(new Point(splitter.Bounds.Width / 2, 100), window)!.Value;
+                window.MouseDown(start, MouseButton.Left);
+                window.MouseMove(start + new Vector(dx / 2, 0));
+                window.MouseMove(start + new Vector(dx, 0));
+                window.MouseUp(start + new Vector(dx, 0), MouseButton.Left);
+                Settle(150);
+            }
+            Drag(100);
+            Require(Math.Abs(pane.OutlineActualWidth - (tree + 100)) < 3 && store.Current.Settings.ChangesOutlineWidth == (int)Math.Round(pane.OutlineActualWidth),
+                $"Dragging the splitter widens the tree and stores the width in host state (tree {pane.OutlineActualWidth}, stored {store.Current.Settings.ChangesOutlineWidth}).");
+            Drag(-2000);
+            Require(Math.Abs(pane.OutlineActualWidth - ChangesReviewPane.OutlineMinimumWidth) < 1 && pane.OutlineActualWidth > 0, "The tree never narrows below its minimum.");
+            Drag(5000);
+            var maximum = ChangesReviewPane.OutlineMaximumWidth(pane.Bounds.Width);
+            Require(Math.Abs(pane.OutlineActualWidth - maximum) < 2 && pane.OutlineReviewWidth >= ChangesReviewPane.OutlineReviewMinimum - 1,
+                $"The review keeps its minimum width when the tree grows (tree {pane.OutlineActualWidth}, review {pane.OutlineReviewWidth}).");
+            Drag(-(pane.OutlineActualWidth - 300));
+
+            var width = pane.OutlineActualWidth;
+            splitter.Focus(NavigationMethod.Tab);
+            Settle(100);
+            Key(window, Avalonia.Input.Key.Right);
+            Require(pane.OutlineActualWidth > width + 1 && store.Current.Settings.ChangesOutlineWidth == (int)Math.Round(pane.OutlineActualWidth), "Right widens the tree from the keyboard and stores it.");
+            var keyed = pane.OutlineActualWidth;
+            Key(window, Avalonia.Input.Key.Left); Key(window, Avalonia.Input.Key.Left);
+            Require(pane.OutlineActualWidth < keyed - 1, "Left narrows the tree from the keyboard.");
+
+            // The width is the user's, in host state: a second host over the same directory and a new pane restore it.
+            var stored = store.Current.Settings.ChangesOutlineWidth;
+            Require(new HostStateStore(directory).Current.Settings.ChangesOutlineWidth == stored && stored > 0, "The width persists in the host's state file.");
+
+            single = true; pane.UpdateMode(); Settle(200);
+            Require(Math.Abs(pane.OutlineActualWidth - stored) < 2, "One file mode keeps the tree's width.");
+            Drag(40);
+            Require(store.Current.Settings.ChangesOutlineWidth == (int)Math.Round(pane.OutlineActualWidth) && pane.OutlineActualWidth > stored + 30, "The splitter also resizes in One file mode.");
+            single = false; pane.UpdateMode(); Settle(200);
+
+            var before = changes;
+            // Headless pointer input counts every press as a first click, so the second press of a double click is raised with its count.
+            var point = splitter.TranslatePoint(new Point(splitter.Bounds.Width / 2, 100), window)!.Value;
+            var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+            var properties = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+            splitter.RaiseEvent(new PointerPressedEventArgs(splitter, pointer, window, point, (ulong)Environment.TickCount64, properties, KeyModifiers.None, 2));
+            Settle(200);
+            Require(Math.Abs(pane.OutlineActualWidth - ChangesReviewPane.OutlineDefaultWidth) < 1 && store.Current.Settings.ChangesOutlineWidth == 0 && changes > before,
+                $"A double click restores the default width and stores 0 (tree {pane.OutlineActualWidth}).");
+
+            // Another window's change arrives by broadcast.
+            store.ChangeAsync([HostStateChange.Setting("changes-outline-width", "420")]).AsTask().GetAwaiter().GetResult();
+            pane.UpdateOutlineWidth(); Settle(150);
+            Require(Math.Abs(pane.OutlineActualWidth - 420) < 2, "A width set elsewhere shows in this pane.");
+
+            // Hidden and shown again.
+            Click(window, Named<ToggleButton>(pane, "ReviewOutlineToggle"));
+            Require(!outline.IsVisible && !splitter.IsVisible, "A hidden tree has no splitter.");
+            Click(window, Named<ToggleButton>(pane, "ReviewOutlineToggle"));
+            Until(() => outline.IsVisible && splitter.IsVisible);
+            Require(Math.Abs(pane.OutlineActualWidth - 420) < 2, "Showing the tree again restores its width.");
+
+            // A narrow pane gives the tree no column: the drawer has no splitter and the review keeps the whole width.
+            window.Width = 600; Settle(300);
+            Require(pane.OutlineNarrow && !splitter.IsVisible && pane.OutlineReviewWidth >= 590, "A narrow pane has no splitter.");
+            window.Width = 760; Settle(300);
+            Require(!pane.OutlineNarrow && splitter.IsVisible && pane.OutlineActualWidth <= ChangesReviewPane.OutlineMaximumWidth(pane.Bounds.Width) + 1 &&
+                pane.OutlineReviewWidth >= ChangesReviewPane.OutlineReviewMinimum - 1, "A pane just wide enough clamps the stored width so the review keeps its minimum.");
+            Console.WriteLine("PASS review file tree splitter: drag, keyboard, limits, reset, host state, modes, hidden and narrow");
+        }
+        finally { window.Close(); }
+    }
+
     internal static void Outline()
     {
         var files = ManyFiles(300);

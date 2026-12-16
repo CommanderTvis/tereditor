@@ -140,7 +140,9 @@ public sealed partial class WorkbenchWindow
                 SaveProfile();
                 foreach (var window in workbench.Windows)
                     foreach (var other in window.documentContent.Values.OfType<ChangesReviewPane>().Where(other => !ReferenceEquals(other, pane))) other.UpdateOutline();
-            });
+            },
+            () => state.Current.Settings.ChangesOutlineWidth,
+            value => { if (state.Supports(HostProtocol.ChangesOutlineWidth)) _ = ShareAsync(HostStateChange.Setting("changes-outline-width", value.ToString(System.Globalization.CultureInfo.InvariantCulture))); });
         return pane;
     }
 

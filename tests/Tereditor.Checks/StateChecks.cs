@@ -166,7 +166,7 @@ internal static class StateChecks
             HostStateChange.Setting("vertical-tabs", "true"), HostStateChange.Setting("tabs-in-projects", "false"),
             HostStateChange.Setting("editor-indent-tabs", "true"), HostStateChange.Setting("editor-detect-indent", "false"), HostStateChange.Setting("editor-zoom-gestures", "false"),
             HostStateChange.Setting("editor-soft-wrap", "true"), HostStateChange.Setting("diff-soft-wrap", "true"),
-            HostStateChange.Setting("onboarding-done", "true"), HostStateChange.Setting("default-agent", "codex"),
+            HostStateChange.Setting("onboarding-done", "true"), HostStateChange.Setting("default-agent", "codex"), HostStateChange.Setting("changes-outline-width", "340"),
             HostStateChange.Setting("editor-font-family", " Fira Code "), HostStateChange.Setting("editor-line-height", "15"),
             HostStateChange.Setting("custom-highlighting", """[{"Name":"Example","Scope":"source.example","Patterns":["*.example"],"Grammar":"{\"scopeName\":\"source.example\",\"patterns\":[]}"}]"""),
             HostStateChange.OpenProject(project), HostStateChange.OpenProject(other), HostStateChange.CloseProject(other),
@@ -213,7 +213,7 @@ internal static class StateChecks
                     throw new InvalidOperationException($"The {name} host accepted the accent {bad}.");
                 }
                 catch (Exception error) when (error is ArgumentException or Tereditor.Host.Protocol.RpcException) { }
-            foreach (var (key, bad) in new[] { ("editor-line-height", "9"), ("editor-line-height", "21"), ("editor-line-height", "1.5"), ("editor-font-family", "Mono\nFont"), ("editor-indent-tabs", "yes"), ("editor-zoom-gestures", "yes"), ("group-workspaces-under-creator", "yes"), ("agent-icons-colored", "yes") })
+            foreach (var (key, bad) in new[] { ("editor-line-height", "9"), ("editor-line-height", "21"), ("editor-line-height", "1.5"), ("editor-font-family", "Mono\nFont"), ("editor-indent-tabs", "yes"), ("editor-zoom-gestures", "yes"), ("group-workspaces-under-creator", "yes"), ("agent-icons-colored", "yes"), ("changes-outline-width", "159"), ("changes-outline-width", "1201"), ("changes-outline-width", "-5"), ("changes-outline-width", "wide"), ("changes-outline-width", "1.5") })
                 try
                 {
                     await service.ChangeAsync([HostStateChange.Setting(key, bad)]);
@@ -260,7 +260,7 @@ internal static class StateChecks
         Require(state.Settings is
         {
             Theme: "light", ThemeMode: "system", SystemDark: "high-contrast-dark", Accent: "#3b82f6", MarkdownLineWidth: 80, FileLineWidthBounded: false, NotificationsEnabled: false, FileTypeIconsEnabled: false, FileTypeIconStyle: "material", WindowDecorations: "client", TerminalNotificationsEnabled: false, BellFeatures: "system,title",
-            EditorIndentWithTabs: true, EditorDetectIndent: false, EditorZoomGestures: false, EditorSoftWrap: true, DiffSoftWrap: true, EditorFontFamily: "Fira Code", EditorLineHeight: 15, TerminalHiddenChips: "env/env-mise,model", GroupWorkspacesUnderCreator: true, AgentIconsColored: true, OnboardingDone: true, DefaultAgent: "codex"
+            EditorIndentWithTabs: true, EditorDetectIndent: false, EditorZoomGestures: false, EditorSoftWrap: true, DiffSoftWrap: true, EditorFontFamily: "Fira Code", EditorLineHeight: 15, TerminalHiddenChips: "env/env-mise,model", GroupWorkspacesUnderCreator: true, AgentIconsColored: true, OnboardingDone: true, DefaultAgent: "codex", ChangesOutlineWidth: 340
         } &&
             state.Projects.SequenceEqual([project]) && state.RecentProjects.SequenceEqual([other]),
             "Changes apply in order: closing moves a project to the recents.");
@@ -268,6 +268,8 @@ internal static class StateChecks
             "The hidden terminal chips persist as distinct ids in order, and a fresh host hides none.");
         Require(new HostStateStore(localDirectory).Current.Settings.AgentIconsColored && (await remote.GetStateAsync()).Settings.AgentIconsColored && !new HostSettings().AgentIconsColored,
             "Colored agent icons persist and reach a remote client; a fresh host draws them plain.");
+        Require(new HostStateStore(localDirectory).Current.Settings.ChangesOutlineWidth == 340 && (await remote.GetStateAsync()).Settings.ChangesOutlineWidth == 340 && new HostSettings().ChangesOutlineWidth == 0,
+            "The Changes file tree's width persists and reaches a remote client; a fresh host serves 0, the default.");
         Require(new HostStateStore(localDirectory).Current.Settings is { OnboardingDone: true, DefaultAgent: "codex" } && (await remote.GetStateAsync()).Settings is { OnboardingDone: true, DefaultAgent: "codex" } &&
             new HostSettings() is { OnboardingDone: false, DefaultAgent: "" },
             "The first-run guide's flag and the default agent persist and reach a remote client; a fresh host has neither.");

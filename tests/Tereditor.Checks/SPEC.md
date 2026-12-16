@@ -510,6 +510,7 @@ scrolling moves the selection and Down continues from it, the outline's own scro
 work from the keyboard, viewed marks and the remembered toggle, One file
 mode, and the narrow drawer. The mode alone also saves renders of 60 files (wide, wide with both options on, wide One file, 900 px, 560 px and the
 560 px drawer, dark and light) as `RENDER` paths; `--review-toolbar <label>` saves only the renders.
+It also drags the file tree's splitter (limits, keyboard, double-click reset, host-state round trip, One file, hidden and narrow).
 `--diff-virtualization` covers the expensive-diff thresholds (2000 changed lines inclusive, one-sided
 exemption, budget timeout), the background count and stale-result drop, Show diff anyway memory and Open
 file, bounded sections over 1000 source lines with their own wheel scrolling, per-hunk realization with

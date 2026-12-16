@@ -200,7 +200,11 @@ public sealed partial class WorkbenchWindow
         if (next.Settings != previous.Settings)
         {
             // The shared chip set only shows or hides chips in place (HostStateChanged); it must not rebuild the panes.
-            if (next.Settings with { FileTypeIconsEnabled = previous.Settings.FileTypeIconsEnabled, FileTypeIconStyle = previous.Settings.FileTypeIconStyle, AgentIconsColored = previous.Settings.AgentIconsColored, WindowDecorations = previous.Settings.WindowDecorations, EditorSoftWrap = previous.Settings.EditorSoftWrap, DiffSoftWrap = previous.Settings.DiffSoftWrap, TerminalHiddenChips = previous.Settings.TerminalHiddenChips, OnboardingDone = previous.Settings.OnboardingDone, DefaultAgent = previous.Settings.DefaultAgent } != previous.Settings) RefreshAppearance();
+            if (next.Settings with { FileTypeIconsEnabled = previous.Settings.FileTypeIconsEnabled, FileTypeIconStyle = previous.Settings.FileTypeIconStyle, AgentIconsColored = previous.Settings.AgentIconsColored, WindowDecorations = previous.Settings.WindowDecorations, EditorSoftWrap = previous.Settings.EditorSoftWrap, DiffSoftWrap = previous.Settings.DiffSoftWrap, TerminalHiddenChips = previous.Settings.TerminalHiddenChips, OnboardingDone = previous.Settings.OnboardingDone, DefaultAgent = previous.Settings.DefaultAgent, ChangesOutlineWidth = previous.Settings.ChangesOutlineWidth } != previous.Settings) RefreshAppearance();
+            // The file tree's width moves only the Changes panes' splitter.
+            if (next.Settings.ChangesOutlineWidth != previous.Settings.ChangesOutlineWidth)
+                foreach (var window in workbench.Windows)
+                    foreach (var review in window.documentContent.Values.OfType<ChangesReviewPane>()) review.UpdateOutlineWidth();
             // A new default agent only reorders the Agent pane's chips.
             if (next.Settings.DefaultAgent != previous.Settings.DefaultAgent) SyncAgentPane();
             // Open agent icons redraw themselves on this event; no view is rebuilt.

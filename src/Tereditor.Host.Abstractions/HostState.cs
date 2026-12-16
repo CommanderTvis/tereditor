@@ -41,6 +41,8 @@ public sealed record HostSettings
     public bool OnboardingDone { get; set; }
     /// <summary>The plugin id of the agent the user picked as their default (<c>claude-code</c>, <c>codex</c>...); empty is none. Clients list it first and start it where they would otherwise guess. Protocol 29.</summary>
     public string DefaultAgent { get; set; } = "";
+    /// <summary>The width in pixels the user gave the Changes review's file tree; 0 is the default. Shared by every window of the user. Protocol 30.</summary>
+    public int ChangesOutlineWidth { get; set; }
     /// <summary>
     /// What a terminal bell does, like Ghostty's bell-features: a comma-separated subset of <c>system</c> (the system alert
     /// sound), <c>attention</c> (request attention while the app is unfocused) and <c>title</c> (a bell on the tab until it is
@@ -103,6 +105,11 @@ public sealed record HostSettings
     public bool? GroupWorkspacesUnderCreator { get; init; }
 
     /// <summary>Whether <paramref name="value"/> can be a default agent: empty, or a well-formed plugin id.</summary>
+    public const int MinChangesOutlineWidth = 160, MaxChangesOutlineWidth = 1200;
+
+    /// <summary>Whether <paramref name="value"/> can be a file tree width: 0 (the default) or a whole number of pixels in range.</summary>
+    public static bool ValidChangesOutlineWidth(int value) => value == 0 || value is >= MinChangesOutlineWidth and <= MaxChangesOutlineWidth;
+
     public static bool ValidDefaultAgent(string value) => value.Length == 0 || PluginIdentity.IsPluginId(value);
 
     public const int DefaultEditorTabWidth = 4, MinEditorTabWidth = 1, MaxEditorTabWidth = 8;
