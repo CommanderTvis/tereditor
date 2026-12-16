@@ -1285,6 +1285,13 @@ internal static class ClaudeCodeChecks
             // This workbench's terminals carry no plugin variables; where the shim directory is set, its tmux comes first.
             (!terminalsMode || ShimLine(teamsEnvironment) is not { Length: > 0 } shimDirectory || teamsEnvironment.Contains("\ntmux=" + Path.Combine(shimDirectory, "tmux") + "\n", StringComparison.Ordinal)),
             "The menu's agent teams run sets the variable, the teammate mode and, for terminals, our tmux first on PATH: " + string.Join(" ", teamsRun) + " | " + teamsEnvironment);
+        // Claude Code starts no teammates in a headless (stream-json) session, so in Chat mode the teams run still opens a terminal, never a chat.
+        Settings(new { enabled = true, command = fake, disableAgentView = false, appendSystemPrompt = false, permissionMode = "", mode = "Chat" });
+        var chatModeTeams = Launch("agent-teams");
+        Require(chatModeTeams[^2..].SequenceEqual(["--teammate-mode", terminalsMode ? "tmux" : "in-process"]) && File.ReadAllText(log + ".teams").StartsWith("teams=1\n", StringComparison.Ordinal),
+            "In Chat mode the agent teams run opens a terminal with teams on: " + string.Join(" ", chatModeTeams));
+        // Settings merge member by member, so the mode is set back by name.
+        Settings(new { enabled = true, command = fake, disableAgentView = false, appendSystemPrompt = false, permissionMode = "", mode = "Terminal" });
         Require(ClaudeTerminalAccessory.Facts(new ClaudeSessionState(ClaudeCodeStatus.Idle), "claude --chrome").Any(fact => fact is { Kind: "chrome", Label: "chrome" }),
             "A run started with --chrome shows a lowercase chrome chip.");
         var modelFacts = ClaudeTerminalAccessory.Facts(new ClaudeSessionState(ClaudeCodeStatus.Idle) { Model = "claude-sonnet-5-5-20260101", Effort = "low" });
@@ -1384,6 +1391,7 @@ internal static class ClaudeCodeChecks
             "Teammates in the lead terminal set the variable on the launch line, keeping the user's own value: " + GenericLaunch());
         var teamsNote = window.GetLogicalDescendants().OfType<TextBlock>().Single(control => control.Name == "ClaudeAgentTeamsNote");
         E2eWorkspace.Until(() => teamsNote.Text?.Contains("agent teams", StringComparison.OrdinalIgnoreCase) == true);
+        Require(teamsNote.Text!.Contains("does not start teammates in a chat", StringComparison.Ordinal), "The note says a chat cannot run a team: " + teamsNote.Text);
         teamsPicker.SelectedItem = teamsPicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, "Off"));
         E2eWorkspace.Until(() => !GenericLaunch().Contains("--teammate-mode", StringComparison.Ordinal));
         // Further changes made before the app has the broadcast of the one before: the host's has it, the section does not.

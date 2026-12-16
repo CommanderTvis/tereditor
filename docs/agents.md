@@ -105,6 +105,10 @@ Optional semantic search runs through [JetBrains Air Context](https://www.jetbra
 Claude Code can run a team: a lead session that starts teammates. Turn it on in Settings › Claude Code › Agent teams, or
 right-click the Claude Code button and choose With agent teams for one run.
 
+Teams run only in terminals. Claude Code does not start teammates in a chat, so With agent teams opens a terminal even when
+Claude Code is set to Chat. A chat can open a team lead's past conversation: each teammate message is a row that names the
+teammate, for example "@scout is idle" with its report.
+
 - Teammates in the lead terminal keeps every teammate inside the lead, as Claude Code does by default.
 - Teammates as terminals gives each teammate a terminal of its own. It shows beside the lead, in the same pane as a
   visualization. Choose a teammate from the list at the top; each one shows whether it is running, waiting for input or done.

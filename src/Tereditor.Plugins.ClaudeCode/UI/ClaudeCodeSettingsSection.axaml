@@ -51,7 +51,7 @@
         <ComboBoxItem Tag="Terminals" Content="Teammates as terminals" />
       </ComboBox>
       <TextBlock x:Name="ClaudeAgentTeamsNote" TextWrapping="Wrap"
-                 Text="Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams." />
+                 Text="Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams. Teams run only in terminals: Claude Code does not start teammates in a chat, so With agent teams opens a terminal even in Chat mode." />
     </StackPanel>
     <CheckBox x:Name="ClaudeChrome">
       <StackPanel Spacing="2">

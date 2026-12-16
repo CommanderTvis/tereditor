@@ -148,7 +148,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         applying = false;
     }
 
-    private const string AgentTeamsText = "Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams.";
+    private const string AgentTeamsText = "Agent teams are experimental in Claude Code. When on, tereditor turns them on for the sessions it starts. As terminals, each teammate opens beside the lead. The launcher's right-click menu can start one session with agent teams. Teams run only in terminals: Claude Code does not start teammates in a chat, so With agent teams opens a terminal even in Chat mode.";
 
     // What the user already set outside tereditor is named, and a host that cannot open teammates as terminals says so.
     private void ShowAgentTeamsNote(AgentTeamsProbe? probe)
