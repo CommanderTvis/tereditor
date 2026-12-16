@@ -291,6 +291,8 @@ A row's hover-only controls show while the pointer is over it. A selected prompt
 
 Keyboard focus on a link (a code span that names a file, or a web link) is a background wash, never an outline: a link that wraps is one Tab stop, and the wash covers each of its lines inside that line's box, so it never crosses the selection frame or the text beside it. Hover washes a link without growing past its line box. Other targets (buttons, copy) keep their accent outline. Check: `WrappedCodeLinkFocus`.
 
+The background-task strip above the transcript (`ChatTasks`) holds only running tasks. Each task is one unit (`ChatTaskUnit_<id>`): its chip, then its stop button 2px to the right, centered on the chip. The strip wraps whole units (12px between units, 4px between rows), so a stop button never starts a line without its chip. Every agent chat shares this view. Check: `--claude-chat-ui` case `StopButtonsStayWithChips` (many chips at four widths). A chip label is at most 160px, so one unit always fits a 380px strip.
+
 Text starts at the same x in every kind of row. A prompt's bubble sits `Pad` (12px) from the edge and pads its text by `BubblePad` (12px); every other row (reply text, lists, code blocks, thoughts, tools, errors, attachments, notices, streaming) insets its column to `TextStart` (`Pad` + `BubblePad`, 24px) and mirrors that on the right, so the scrollbar side stays balanced. A check measures this from 900px down to 200px (`TextStartsAlign`).
 
 Search history is a row of the composer's "+" menu, not a button in the prompt box; it opens the same prompt and conversation search. It has no keyboard shortcut.

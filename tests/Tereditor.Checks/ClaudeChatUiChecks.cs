@@ -340,6 +340,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(TaskNoticeBounded), TaskNoticeBounded);
         T(nameof(DurationFormat), DurationFormat);
         T(nameof(OnlyRunningChips), OnlyRunningChips);
+        T(nameof(StopButtonsStayWithChips), StopButtonsStayWithChips);
         T(nameof(RunningFooter), RunningFooter);
         T(nameof(NarrowComposer), NarrowComposer);
         T(nameof(FooterChipEdges), FooterChipEdges);
@@ -1346,6 +1347,46 @@ internal static partial class ClaudeChatUiChecks
         }
         catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
         finally { window.Close(); }
+    }
+
+    // Each task chip and its stop button wrap as one unit: at every width the button sits right of its own chip, on the same row and center.
+    private static void StopButtonsStayWithChips()
+    {
+        var tasksList = Enumerable.Range(0, 14).Select(i => new ChatTask("t" + i, i % 2 == 0 ? ChatTaskKind.Shell : ChatTaskKind.Subagent, new string('x', 6 + i * 3) + " task " + i, ChatTaskStatus.Running)).ToList();
+        var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) { Tasks = tasksList } };
+        chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, chat.Header));
+        foreach (var width in new[] { 380.0, 520, 700, 1000 })
+        {
+            var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+            var window = new Window { Width = width, Height = 500, Content = view, Background = Ui.Surface };
+            window.Show();
+            try
+            {
+                Frame(window); Frame(window);
+                var strip = view.GetVisualDescendants().OfType<WrapPanel>().First(panel => panel.Name == "ChatTasks");
+                Require(strip.Children.Count == tasksList.Count, $"Width {width}: one unit per task ({strip.Children.Count}).");
+                var rows = new List<double>();
+                foreach (var unit in strip.Children.OfType<StackPanel>())
+                {
+                    var id = unit.Name!["ChatTaskUnit_".Length..];
+                    Require(unit.Children.Count == 2 && unit.Children[0].Name == "ChatTask_" + id && unit.Children[1].Name == "ChatTaskStop_" + id, $"Width {width}: unit {id} holds its chip then its stop.");
+                    var chip = (Control)unit.Children[0]; var stop = (Control)unit.Children[1];
+                    var chipBox = chip.TranslatePoint(default, strip)!.Value; var stopBox = stop.TranslatePoint(default, strip)!.Value;
+                    var chipMid = chipBox.Y + chip.Bounds.Height / 2; var stopMid = stopBox.Y + stop.Bounds.Height / 2;
+                    Require(Math.Abs(chipMid - stopMid) < 1, $"Width {width}: {id} stop shares its chip's vertical center ({chipMid} vs {stopMid}).");
+                    var gap = stopBox.X - (chipBox.X + chip.Bounds.Width);
+                    Require(gap >= 0 && gap <= 4, $"Width {width}: {id} stop sits right of its chip ({gap}px).");
+                    Require(stopBox.X + stop.Bounds.Width <= strip.Bounds.Width + 0.5, $"Width {width}: {id} stays inside the strip.");
+                    rows.Add(Math.Round(unit.TranslatePoint(default, strip)!.Value.Y));
+                }
+                var rowYs = rows.Distinct().Order().ToList();
+                if (width <= 520) Require(rowYs.Count > 1, $"Width {width}: the strip wraps ({rowYs.Count} rows).");
+                var steps = rowYs.Zip(rowYs.Skip(1), (a, b) => b - a).ToList();
+                Require(steps.Count == 0 || steps.Max() - steps.Min() < 1.5, $"Width {width}: rows are evenly spaced.");
+            }
+            catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
+            finally { window.Close(); }
+        }
     }
 
     // The input history state machine alone (no window): gating, the one-press guard, the stash and its restore.

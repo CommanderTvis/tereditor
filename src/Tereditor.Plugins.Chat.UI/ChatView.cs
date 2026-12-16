@@ -131,7 +131,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private readonly ChatList list;
     // Every chip and icon button lives in the composer's footer, in one flow: pickers, then the facts, then the buttons.
     private readonly ChatChipFlow chips = new() { Name = "ChatChips", Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ItemSpacing = Space.Gap, LineSpacing = Space.Gap };
-    private readonly WrapPanel tasks = new() { Name = "ChatTasks", Orientation = Orientation.Horizontal };
+    private readonly WrapPanel tasks = new() { Name = "ChatTasks", Orientation = Orientation.Horizontal, ItemSpacing = 12, LineSpacing = 4 };
     private readonly TextBlock title = new() { Name = "ChatTitle", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border banner = new() { Name = "ChatBanner", IsVisible = false, Padding = new Thickness(12, 6) };
     private readonly TextBlock bannerText = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -809,7 +809,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         return mention + (selection.Quote is null ? " " : "\n\n") + text;
     }
 
-    private const double TaskLabelWidth = 320;
+    private const double TaskLabelWidth = 160;
 
     private void RebuildTasks(ChatHeader header)
     {
@@ -841,15 +841,18 @@ internal sealed partial class ChatView : Grid, IChatRowActions
                 row.Children.Add(tool);
             }
             var chip = TerminalFacts.ChipButton("ChatTask_" + task.TaskId, row, task.Summary is { Length: > 0 } summary ? summary : task.Description.Length > 600 ? task.Description[..600] + "…" : task.Description, () => RevealTask(task));
-            chip.Margin = new Thickness(0, 0, 4, 4);
-            tasks.Children.Add(chip);
+            // The chip and its stop button are one unit, so the row wraps them together and the button never lands alone on a line.
+            var unit = new StackPanel { Name = "ChatTaskUnit_" + task.TaskId, Orientation = Orientation.Horizontal, Spacing = 2 };
+            chip.VerticalAlignment = VerticalAlignment.Center;
+            unit.Children.Add(chip);
             if (task.Status == ChatTaskStatus.Running)
             {
                 var stop = Ui.IconButton("close", "Stop " + OneLine(task.Description), () => _ = StopTask(task));
                 stop.Name = "ChatTaskStop_" + task.TaskId;
-                stop.Margin = new Thickness(0, 0, 8, 4);
-                tasks.Children.Add(stop);
+                stop.VerticalAlignment = VerticalAlignment.Center;
+                unit.Children.Add(stop);
             }
+            tasks.Children.Add(unit);
         }
     }
 
