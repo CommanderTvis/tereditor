@@ -69,7 +69,14 @@ internal static class ToolCards
                     if (Str(input, "type") is { Length: > 0 } type) options.Add("type: " + type);
                     return new("Grep", $"\"{Str(input, "pattern")}\"" + (options.Count > 0 ? $" ({string.Join(", ", options)})" : ""));
                 }
-            case "Task" or "Agent": return new("Agent:", Str(input, "description"));
+            // A named agent is an agent-team teammate (or a subagent Claude can message later): its name leads.
+            case "Task" or "Agent":
+                return new("Agent:", Str(input, "name") is { Length: > 0 } named ? "@" + named + (Str(input, "description") is { Length: > 0 } about ? " \u00B7 " + about : "") : Str(input, "description"));
+            case "SendMessage": return new(Str(input, "to") is { Length: > 0 } to ? "Message to " + (to == "*" ? "everyone" : "@" + to) : "Message", Words(MessageGist(input)));
+            case "TaskCreate": return new("Create Task", Words(Str(input, "subject")));
+            case "TaskUpdate": return new("Update Task", TaskChange(input));
+            case "TaskGet": return new("Read Task", Str(input, "taskId") is { Length: > 0 } got ? "#" + got : "");
+            case "TaskList": return new("List Tasks", "");
             case "Workflow": return new("Workflow", WorkflowName(tool));
             case "Monitor": return new("Monitor", Words(Str(input, "description") is { Length: > 0 } watched ? watched : Str(input, "command") is { Length: > 0 } watch ? watch : summary));
             case "Skill": return new(Str(input, "skill").TrimStart('/') + " skill", "");
@@ -84,6 +91,26 @@ internal static class ToolCards
             case var name when name.StartsWith("mcp__", StringComparison.Ordinal): return Mcp(name, input);
             default: return new(tool.Name, summary);
         }
+    }
+
+    // SendMessage: its summary, else the message's first words; a protocol message (an object) reads as its type, "shutdown request".
+    private static string MessageGist(JsonElement input)
+    {
+        if (Str(input, "summary") is { Length: > 0 } summary) return summary;
+        if (input.ValueKind == JsonValueKind.Object && input.TryGetProperty("message", out var message) && message.ValueKind == JsonValueKind.Object)
+            return Str(message, "type").Replace('_', ' ');
+        return Str(input, "message");
+    }
+
+    // TaskUpdate: "#3 · completed · owner @scout", from the fields the call sets.
+    private static string TaskChange(JsonElement input)
+    {
+        var parts = new List<string>();
+        if (Str(input, "taskId") is { Length: > 0 } id) parts.Add("#" + id);
+        if (Str(input, "status") is { Length: > 0 } status) parts.Add(status.Replace('_', ' '));
+        if (Str(input, "owner") is { Length: > 0 } owner) parts.Add("owner @" + owner);
+        if (Str(input, "subject") is { Length: > 0 } subject) parts.Add(Words(subject));
+        return string.Join(" \u00B7 ", parts);
     }
 
     private static IEnumerable<string> Files(JsonElement input)

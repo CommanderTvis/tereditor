@@ -27,7 +27,6 @@ internal sealed partial class ChatFolder
 
     private static readonly Dictionary<string, string> WrappedLabels = new()
     {
-        ["teammate-message"] = "Teammate message",
         ["bash-stdout"] = "Terminal command output",
         ["bash-stderr"] = "Terminal command error output",
         ["tick"] = "Autonomous prompt",
@@ -143,7 +142,8 @@ internal sealed partial class ChatFolder
         if (synthetic)
         {
             // An injected row survives only when it is a peer message; every other CLI injection is dropped.
-            if (cleaned.Count == 1 && ParsePeer(cleaned[0], origin, agentSender) is { } peer) PutPeer($"m:{idBase}", peer);
+            if (cleaned.Count == 1 && origin is not { Kind: "human" } && ParseTeammates(cleaned[0]) is { } mates) PutTeammates($"m:{idBase}", mates);
+            else if (cleaned.Count == 1 && ParsePeer(cleaned[0], origin, agentSender) is { } peer) PutPeer($"m:{idBase}", peer);
             return;
         }
 
@@ -166,6 +166,8 @@ internal sealed partial class ChatFolder
             if (trimmed == "[Request interrupted by user]") { interruptPending = true; PutNotice(id, ChatNoticeLevel.Info, "Interrupted", ChatNoticeKinds.Interrupt); emitted++; continue; }
             if (trimmed == "[Request interrupted by user for tool use]") { PutNotice(id, ChatNoticeLevel.Info, "Tool interrupted", ChatNoticeKinds.Interrupt); emitted++; continue; }
             if (trimmed.StartsWith("<task-notification>", StringComparison.Ordinal) && TaskNotification(id, trimmed, origin)) { emitted++; continue; }
+            // Agent-team mail (a team lead's transcript from a terminal session); a person's own text that only looks like it stays a prompt.
+            if (origin is not { Kind: "human" } && ParseTeammates(trimmed) is { } mates) { PutTeammates(id, mates); emitted++; continue; }
             if (ParsePeer(trimmed, origin, agentSender) is { } peer) { PutPeer(id, peer); emitted++; continue; }
             if (origin is null && Wrapped(id, trimmed)) { emitted++; continue; }
             if (trimmed.StartsWith("<local-command-stdout>", StringComparison.Ordinal) || trimmed.StartsWith("<local-command-stderr>", StringComparison.Ordinal)) { CommandResult(id, ForkedSkill().Replace(trimmed, "").Trim()); emitted++; continue; }
