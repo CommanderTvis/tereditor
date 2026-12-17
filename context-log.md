@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-18 — Remove for MCP servers
+
+The MCP row menu has Remove… for servers the user owns (user, project and local scopes); plugin, connector and managed servers cannot be removed and say why. Checked in the cloud only.
+
 ## 2026-12-18 — Pi queue, chat outline, Windows layout
 
 Pi chat drops queued rows Pi already took; the stray cyan outline over transcript rows is fixed; Windows uses the macOS window layout. Checked in the cloud only; none seen live.
