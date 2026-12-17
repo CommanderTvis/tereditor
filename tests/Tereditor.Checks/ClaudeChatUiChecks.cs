@@ -49,6 +49,9 @@ internal static partial class ClaudeChatUiChecks
         public List<ChatRewindParams> Rewinds { get; } = [];
         public List<ChatAnswerQuestionParams> QuestionAnswers { get; } = [];
         public bool FailQueue { get; set; }
+
+        /// <summary>The host answers a removal without pushing a removal (the message was already taken up).</summary>
+        public bool TakenQueue { get; set; }
         public List<string> Calls { get; } = [];
         public List<string> Sends { get; } = [];
         public List<ChatSendParams> SendParams { get; } = [];
@@ -145,6 +148,7 @@ internal static partial class ClaudeChatUiChecks
         private Ack Queued(ChatQueuedParams queued, string? replacement)
         {
             if (FailQueue) throw new PluginCallException(PluginCallError.Failed, "cancelled:false");
+            if (TakenQueue) return new Ack();
             Dispatcher.UIThread.Post(() =>
             {
                 Handler?.Invoke(new ChatRemovePush(Workspace, Chat, queued.ItemId));
@@ -5186,6 +5190,15 @@ internal static partial class ClaudeChatUiChecks
             Require(transcript.Item("queued") is not null && view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "ChatQueueNote" && text.Text!.Contains("already took this message up", StringComparison.Ordinal)),
                 "A message the CLI already took up cannot be removed: it stays, and the strip says why.");
             chat.FailQueue = false;
+            // A row the host reports as taken up drops on X, without a note.
+            chat.TakenQueue = true;
+            chat.Push(Item(new ChatUserItem("taken", 41, "already running") { Queued = true }));
+            Frame(window);
+            Await(view.Dequeue((ChatUserItem)transcript.Item("taken")!));
+            Frame(window);
+            chat.TakenQueue = false;
+            Require(transcript.Item("taken") is null && !view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("already running", StringComparison.Ordinal) == true),
+                "X on a row the host already took up drops the row and shows no stuck note.");
             Await(view.EditQueued((ChatUserItem)transcript.Item("queued")!, "do that next"));
             E2eWorkspace.Until(() => transcript.Item("queued") is null && transcript.Item("queued-edited") is ChatUserItem { Text: "do that next", Queued: true });
             Frame(window);

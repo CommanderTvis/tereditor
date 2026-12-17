@@ -744,9 +744,13 @@ internal sealed partial class ChatView
         {
             await env.Client.RequestAsync(ChatContract.Dequeue, new ChatQueuedParams(workspaceId, chatId, message.Id));
             queueNotes.Remove(message.Id);
+            // The host answered: the message is gone from its queue, whether it was cancelled or already taken up. Drop the row either way.
+            if (transcript.Item(message.Id) is ChatUserItem { Queued: true }) transcript.Remove(message.Id);
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
+            // The row was released or removed while the request ran: nothing is left to cancel.
+            if (transcript.Item(message.Id) is not ChatUserItem { Queued: true }) { queueNotes.Remove(message.Id); ShowQueue(); return; }
             queueNotes[message.Id] = $"{env.Agent.Name} already took this message up, so it can no longer be removed.";
             env.Notify(PluginNotificationKind.Error, "The message is already running", ChatErrors.Text(error));
         }

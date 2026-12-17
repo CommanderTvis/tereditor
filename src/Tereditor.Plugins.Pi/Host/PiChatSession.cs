@@ -509,6 +509,17 @@ internal sealed partial class PiChatSession : IAsyncDisposable
         }
     }
 
+    /// <summary>Settles a queued row the user removes. Pi cannot take a message back, so a row Pi already took is dropped (its removal is pushed again) and one it still holds fails.</summary>
+    public void Dequeue(string itemId)
+    {
+        lock (gate)
+        {
+            if (folder.IsQueued(itemId)) throw new NotSupportedException("Pi does not take back a queued message.");
+            if (!folder.Drop(itemId)) Push(new ChatRemovePush(workspaceId, chatId, itemId));
+            FlushNow();
+        }
+    }
+
     public async Task InterruptAsync() => await TrySendAsync(new JsonObject { ["type"] = "abort" });
 
     public async Task<ChatHeader> SetModelAsync(string value)

@@ -133,7 +133,7 @@ internal sealed class PiChatHost(IPluginHostContext context, Func<string>? sessi
         context.Method(ChatContract.Answer, async (p, _, _) => { await Session(p.WorkspaceId, p.ChatId).AnswerAsync(p.RequestId, p.OptionId); return new Ack(); });
         context.Method(ChatContract.AnswerQuestion, async (p, _, _) => { await Session(p.WorkspaceId, p.ChatId).AnswerQuestionAsync(p.RequestId, p.Answers, p.Cancelled == true); return new Ack(); });
         context.Method(ChatContract.SetDraft, (p, _, _) => ValueTask.FromResult(Session(p.WorkspaceId, p.ChatId).SetDraft(p.Text, p.ClientId)));
-        context.Method(ChatContract.Dequeue, (_, _, _) => throw Unsupported("Pi does not take back a queued message."));
+        context.Method(ChatContract.Dequeue, (p, _, _) => { Session(p.WorkspaceId, p.ChatId).Dequeue(p.ItemId); return ValueTask.FromResult(new Ack()); });
         context.Method(ChatContract.EditQueued, (_, _, _) => throw Unsupported("Pi does not change a queued message."));
         context.Method(ChatContract.SendQueuedNow, (_, _, _) => throw Unsupported("Pi does not send a queued message early."));
         context.Method(ChatContract.Rewind, (_, _, _) => throw Unsupported("Pi cannot rewind here yet."));

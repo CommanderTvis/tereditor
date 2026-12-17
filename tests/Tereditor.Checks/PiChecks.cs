@@ -118,6 +118,33 @@ internal static class PiChecks
         queued.Apply(Line("""{"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"also tests"}]}}"""));
         Require(queued.Items.OfType<ChatUserItem>().Single() is { Queued: false } released && released.Id == waiting.Id, "Pi's echo of a queued message releases that row instead of adding another.");
 
+        // A queue_update that no longer lists a row it listed means Pi took the message up: the row goes, and Pi's echo adds the message once.
+        var taken = new PiFolder();
+        var held = taken.AddQueued("first");
+        var other = taken.AddQueued("second");
+        taken.Apply(Line("""{"type":"queue_update","steering":["first","second"],"followUp":[]}"""));
+        taken.Apply(Line("""{"type":"queue_update","steering":["second"],"followUp":[]}"""));
+        var gone = taken.Drain();
+        Require(taken.Items.OfType<ChatUserItem>().Single() is { Queued: true } left && left.Id == other.Id && gone.Removed.SequenceEqual([held.Id]),
+            "A message Pi no longer lists as queued loses its row; the other stays.");
+        Require(!taken.IsQueued(held.Id) && taken.Drop(other.Id) && !taken.Drop(other.Id), "Dropping a taken row is harmless, and dropping it twice is too.");
+        var echoed = new PiFolder();
+        echoed.AddQueued("with file");
+        echoed.Apply(Line("""{"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"with file\n\nAttached: /a/b"}]}}"""));
+        Require(echoed.Items.OfType<ChatUserItem>().Single() is { Queued: false }, "Pi's echo with appended attachments still releases the queued row.");
+        var ended = new PiFolder();
+        ended.AddQueued("stale");
+        ended.AddQueued("kept");
+        ended.Apply(Line("""{"type":"queue_update","steering":["kept"],"followUp":[]}"""));
+        ended.Apply(Line("""{"type":"agent_end"}"""));
+        Require(ended.Items.OfType<ChatUserItem>().Select(item => item.Text).SequenceEqual(["kept"]), "When a run ends, queued rows Pi no longer holds go.");
+        ended.SetStatus(ChatStatus.Exited);
+        Require(ended.Items.Count == 0, "When the session ends, no queued row is left.");
+        var cleared = new PiFolder();
+        cleared.AddQueued("x");
+        cleared.Clear();
+        Require(cleared.Items.Count == 0, "A reset or resume clears the queued rows.");
+
         var replay = new PiFolder();
         replay.Replay([
             Line("""{"role":"user","content":"hi"}"""),

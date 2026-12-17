@@ -21,6 +21,8 @@ internal sealed class PiFolder
     private int messages;
     private int queued;
     private bool reset;
+    private readonly HashSet<string> listed = [];
+    private List<string> pendingTexts = [];
     private bool headerChanged;
 
     public ChatHeader Header { get; private set; } = new(ChatStatus.Starting);
@@ -48,10 +50,24 @@ internal sealed class PiFolder
         headerChanged = true;
     }
 
-    public void SetStatus(ChatStatus status, string? error = null) => Update(header => header with { Status = status, Error = error ?? (status is ChatStatus.Failed or ChatStatus.Exited ? header.Error : null) });
+    public void SetStatus(ChatStatus status, string? error = null)
+    {
+        if (status is ChatStatus.Failed or ChatStatus.Exited) DropStaleQueued(all: true);
+        Update(header => header with { Status = status, Error = error ?? (status is ChatStatus.Failed or ChatStatus.Exited ? header.Error : null) });
+    }
+
+    // A run ended: a queued row Pi's last queue_update does not list is stale. When the session ended, none can still run.
+    private void DropStaleQueued(bool all = false)
+    {
+        foreach (var row in items.OfType<ChatUserItem>().Where(item => item.Queued).ToList())
+            if (all || !Holds(pendingTexts, row.Text)) Drop(row.Id);
+        if (all) pendingTexts = [];
+    }
 
     public void Clear()
     {
+        listed.Clear();
+        pendingTexts = [];
         items.Clear();
         index.Clear();
         full.Clear();
@@ -81,6 +97,39 @@ internal sealed class PiFolder
         var item = new ChatUserItem("q" + ++queued, Next(), text) { Queued = true, Attachments = attachments is { Count: > 0 } ? attachments : null };
         Put(item);
         return item;
+    }
+
+    /// <summary>Drops an item for good (a queued row Pi no longer holds); true when it was there.</summary>
+    public bool Drop(string id)
+    {
+        if (!index.TryGetValue(id, out var at)) return false;
+        items.RemoveAt(at);
+        index.Remove(id);
+        full.Remove(id);
+        changed.Remove(id);
+        for (var move = at; move < items.Count; move++) index[items[move].Id] = move;
+        removed.Add(id);
+        return true;
+    }
+
+    /// <summary>Whether the id is a message still waiting in the queue.</summary>
+    public bool IsQueued(string id) => Get<ChatUserItem>(id) is { Queued: true };
+
+    private static bool Holds(IEnumerable<string> texts, string text) => texts.Any(entry => entry == text || entry.StartsWith(text + "\n", StringComparison.Ordinal));
+
+    // Pi's queue_update lists the messages it still holds. A row it listed before and no longer lists was taken up: the row goes, and Pi's echo adds the message to the conversation.
+    private void Reconcile(JsonElement line)
+    {
+        List<string> texts = [];
+        foreach (var name in new[] { "steering", "followUp" })
+            if (line.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array)
+                texts.AddRange(list.EnumerateArray().Where(entry => entry.ValueKind == JsonValueKind.String).Select(entry => entry.GetString()!));
+        pendingTexts = texts;
+        foreach (var row in items.OfType<ChatUserItem>().Where(item => item.Queued).ToList())
+        {
+            if (Holds(texts, row.Text)) listed.Add(row.Id);
+            else if (listed.Remove(row.Id)) Drop(row.Id);
+        }
     }
 
     // Pi took the message up: it moves after everything that arrived while it waited, so a reload shows it where Pi took it.
@@ -116,6 +165,7 @@ internal sealed class PiFolder
                 return true;
             case "agent_end":
                 CloseStreaming();
+                DropStaleQueued();
                 SetStatus(ChatStatus.Idle);
                 return true;
             case "message_start" when line.TryGetProperty("message", out var started):
@@ -149,7 +199,10 @@ internal sealed class PiFolder
             case "auto_retry_end" when !Bool(line, "success"):
                 Notice(ChatNoticeLevel.Error, "Gave up after retrying: " + Str(line, "finalError"));
                 return true;
-            case "auto_retry_end" or "queue_update" or "turn_start" or "turn_end":
+            case "queue_update":
+                Reconcile(line);
+                return true;
+            case "auto_retry_end" or "turn_start" or "turn_end":
                 return true;
             case "extension_error":
                 Notice(ChatNoticeLevel.Warning, $"An extension failed ({Str(line, "event")}): {Str(line, "error")}");
@@ -178,8 +231,8 @@ internal sealed class PiFolder
             case "user":
                 var text = UserText(message);
                 // Pi echoes a prompt the host already showed as queued: that row is released instead of a second one added.
-                var waiting = items.OfType<ChatUserItem>().FirstOrDefault(item => item.Queued && item.Text == text);
-                if (waiting is not null) Release(waiting);
+                var waiting = items.OfType<ChatUserItem>().FirstOrDefault(item => item.Queued && (item.Text == text || text.StartsWith(item.Text + "\n", StringComparison.Ordinal)));
+                if (waiting is not null) { listed.Remove(waiting.Id); Release(waiting); }
                 else Put(new ChatUserItem("u" + Next(), seq, text));
                 break;
             case "assistant":
