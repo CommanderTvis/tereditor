@@ -28,6 +28,7 @@ internal static class UnifiedChromeChecks
         ZoomedColumns(Path.Combine(root, "unified-zoom"));
         Window(Path.Combine(root, "unified-chrome"));
         foreach (var atLeft in new[] { true, false }) FirstRow(Path.Combine(root, atLeft ? "unified-row-left" : "unified-row-right"), atLeft);
+        WindowsCaption(Path.Combine(root, "unified-windows-caption"));
         Classic(Path.Combine(root, "classic-chrome"));
         SharedChrome(Path.Combine(root, "shared-chrome"));
     }
@@ -346,6 +347,70 @@ internal static class UnifiedChromeChecks
         Console.WriteLine("PASS unified chrome: at every zoom the rail stays, the main column keeps 320 where it can and the right side shrinks first, neither side reaching zero");
     }
 
+    /// <summary>
+    /// Windows wears the Mac's layout with its own caption buttons at the top right: they share the rail header's first row, sit above every
+    /// overlay and name their roles for the system's hit test (so the maximize button opens Snap Layouts). Hit-tested the way Avalonia's
+    /// backends do, the blank title row and an overlay's scrim move the window, while buttons and everything below the row keep their input.
+    /// </summary>
+    private static void WindowsCaption(string directory)
+    {
+        UnifiedChrome.Override = true; UnifiedChrome.ControlsAtLeftOverride = false; UnifiedChrome.CaptionButtonsOverride = true;
+        try
+        {
+            using var app = OpenFixtureProject(directory);
+            var window = app.Window;
+            window.Width = 1440; window.Height = 920;
+            Settle(); window.UpdateLayout();
+            Require(window.HasUnifiedChrome && !app.Find<Border>("WindowTitleBar").IsVisible && app.Find<DockSurface>("WorkspaceWorkbench").Bounds.Top == 0,
+                "Windows has no top bar: the workbench starts at the top of the window, as on a Mac.");
+            var caption = app.Find<StackPanel>("CaptionButtons");
+            var origin = caption.TranslatePoint(default, window)!.Value;
+            Require(origin.Y == 0 && Math.Abs(origin.X + caption.Bounds.Width - window.Bounds.Width) <= 1 && caption.Bounds.Width == WorkbenchWindow.CaptionButtonsWidth,
+                $"The caption buttons sit at the window's top right ({origin.X},{origin.Y} {caption.Bounds.Width} wide in {window.Bounds.Width}).");
+            var roles = caption.Children.OfType<Button>().Select(Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole).ToArray();
+            Require(roles.SequenceEqual([Avalonia.Input.WindowDecorationsElementRole.MinimizeButton, Avalonia.Input.WindowDecorationsElementRole.MaximizeButton,
+                Avalonia.Input.WindowDecorationsElementRole.CloseButton]), $"Minimize, maximize and close name their roles for the system, not {string.Join(", ", roles)}.");
+            var surface = app.Find<DockSurface>("WorkspaceWorkbench");
+            Require(surface.TopRightReserve == (40, WorkbenchWindow.CaptionButtonsWidth) && (surface.TopRightStrip is not { } strip || strip.Padding.Right >= WorkbenchWindow.CaptionButtonsWidth),
+                "The strip at the top right keeps clear of the caption buttons.");
+            var lights = app.Find<Grid>("RailLightsRow");
+            var add = app.Find<Button>("AddProjectMenu");
+            Require(lights.Bounds.Height == 40 && lights.TranslatePoint(default, window)!.Value.Y == 0 && add.TranslatePoint(default, window)!.Value.X < 8,
+                "The rail header's first row is the 40 high title row at the window's top, with + and the gear at its left.");
+
+            Visual? At(Point point) => window.GetVisualAt(point, visual => visual is not Avalonia.Input.IInputElement element || element.IsHitTestVisible && element.IsEffectivelyVisible);
+            Avalonia.Input.WindowDecorationsElementRole Role(Point point)
+            {
+                for (var node = At(point); node is not null; node = node.GetVisualParent())
+                    if (Avalonia.Controls.Chrome.WindowDecorationProperties.GetElementRole(node) is var role && role != Avalonia.Input.WindowDecorationsElementRole.None) return role;
+                return Avalonia.Input.WindowDecorationsElementRole.None;
+            }
+            bool Moves(Point point) => At(point) is Control control && window.StartsTitleRowMove(control, point);
+            Point Middle(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+            var gear = app.Find<Button>("RailSettingsButton");
+            var blank = new Point(gear.TranslatePoint(new Point(gear.Bounds.Width, 0), window)!.Value.X + 24, 20);
+            Require(blank.X < lights.Bounds.Width && Moves(blank), $"A press on the title row's blank space ({blank}, on {At(blank)?.GetType().Name}) moves the window.");
+            Require(!Moves(Middle(add)) && !Moves(Middle(gear)), "A press on + or the gear keeps the button's click.");
+            var project = app.Find<Button>("ScopeProject");
+            var below = new Point(blank.X, lights.Bounds.Height + 4);
+            Require(!Moves(below) && !Moves(Middle(project)), "Below the title row the header does not move the window.");
+            Require(Role(Middle(caption.Children[1])) == Avalonia.Input.WindowDecorationsElementRole.MaximizeButton &&
+                Role(Middle(caption.Children[2])) == Avalonia.Input.WindowDecorationsElementRole.CloseButton && !Moves(Middle(caption.Children[2])),
+                "The system's hit test finds the maximize and close buttons, and they keep their clicks.");
+
+            window.ShowOnboarding();
+            Settle(); window.UpdateLayout();
+            try
+            {
+                Require(At(blank) is Control { Name: "OverlayScrim" } && Moves(blank), $"With the guide open the title row still moves the window (hit {At(blank)?.GetType().Name} {(At(blank) as Control)?.Name}).");
+                Require(Role(Middle(caption.Children[2])) == Avalonia.Input.WindowDecorationsElementRole.CloseButton, "The caption buttons stay above the guide.");
+            }
+            finally { window.OpenOnboarding?.SetUpLater(); Settle(); }
+            Console.WriteLine("PASS unified chrome: Windows wears the Mac layout with its caption buttons at the top right, a draggable title row and Snap Layouts roles");
+        }
+        finally { UnifiedChrome.Override = false; UnifiedChrome.ControlsAtLeftOverride = null; UnifiedChrome.CaptionButtonsOverride = null; }
+    }
+
     private static void Classic(string directory)
     {
         UnifiedChrome.Override = false;
@@ -499,7 +564,7 @@ internal static class UnifiedChromeChecks
             Layout(app, header);
             HostBlock(app, header);
             // Without a title row for traffic lights (the browser), the header keeps its own inset from the window's top edge.
-            Require(OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid() || app.Find<Border>("ProjectSegment").TranslatePoint(default, app.Window)!.Value.Y >= WorkbenchWindow.RailTopInset,
+            Require(WorkbenchWindow.HasTitleRow || app.Find<Border>("ProjectSegment").TranslatePoint(default, app.Window)!.Value.Y >= WorkbenchWindow.RailTopInset,
                 "The rail header does not touch the window's top edge.");
             ViewMenu(app, unified: true);
             HeaderPopups(app);

@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -342,7 +343,11 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         SyncSettingsTip();
         ActiveKeymap.Changed += SyncSettingsTip;
         Closed += (_, _) => ActiveKeymap.Changed -= SyncSettingsTip;
-        if (!unified && OperatingSystem.IsWindows() && settings.Parent is Panel captionHost) AddCaptionButtons(captionHost);
+        if (!unified && OperatingSystem.IsWindows() && settings.Parent is Panel captionHost)
+        {
+            captionHost.Children.Add(new Border { Width = 8 });
+            captionHost.Children.Add(NewCaptionButtons());
+        }
         // Linux window managers differ on client-side decorations: the header is the title bar only where LinuxWindowChrome trusts the
         // desktop or the host setting asks for it; elsewhere the system title bar stays and the header sits below it.
         if (!unified && LinuxWindowChrome.Available)
@@ -361,18 +366,25 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         };
     }
 
+    /// <summary>The width of the window's own caption buttons (minimize, maximize, close), in layout units.</summary>
+    internal const double CaptionButtonsWidth = 3 * CaptionButtonWidth;
+
+    private const double CaptionButtonWidth = 46;
+
     /// <summary>
     /// Windows draws no system title bar over the extended client area (<see cref="WindowDecorations.BorderOnly"/>
-    /// keeps the resize border), so the header carries its own minimize, maximize and close buttons.
+    /// keeps the resize border), so the window carries its own minimize, maximize and close buttons. Each names its role
+    /// for the system's hit test, so the maximize button is the system's maximize button: hovering it opens Snap Layouts.
     /// </summary>
-    private void AddCaptionButtons(Panel host)
+    private StackPanel NewCaptionButtons()
     {
         WindowDecorations = WindowDecorations.BorderOnly;
-        Button Caption(string glyph, string name, Action action, bool close = false)
+        Button Caption(string glyph, string name, Action action, WindowDecorationsElementRole role, bool close = false)
         {
             var button = new Button
             {
-                Width = 46,
+                Name = "Caption" + name,
+                Width = CaptionButtonWidth,
                 Height = LayoutRoles.TopbarRow,
                 Padding = new Thickness(0),
                 CornerRadius = new CornerRadius(0),
@@ -384,6 +396,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             };
             ToolTip.SetTip(button, name);
             AutomationProperties.SetName(button, name);
+            WindowDecorationProperties.SetElementRole(button, role);
             button.Click += (_, _) => action();
             if (close)
             {
@@ -392,18 +405,26 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             }
             return button;
         }
-        var maximize = Caption("", "Maximize", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized);
+        var maximize = Caption("\uE922", "Maximize", () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized,
+            WindowDecorationsElementRole.MaximizeButton);
         PropertyChanged += (_, e) =>
         {
             if (e.Property != WindowStateProperty) return;
             var maximized = WindowState == WindowState.Maximized;
-            ((TextBlock)maximize.Content!).Text = maximized ? "" : "";
+            ((TextBlock)maximize.Content!).Text = maximized ? "\uE923" : "\uE922";
             ToolTip.SetTip(maximize, maximized ? "Restore" : "Maximize");
         };
-        host.Children.Add(new Border { Width = 8 });
-        host.Children.Add(Caption("", "Minimize", () => WindowState = WindowState.Minimized));
-        host.Children.Add(maximize);
-        host.Children.Add(Caption("", "Close", Close, close: true));
+        return new StackPanel
+        {
+            Name = "CaptionButtons",
+            Orientation = Orientation.Horizontal,
+            Children =
+            {
+                Caption("\uE921", "Minimize", () => WindowState = WindowState.Minimized, WindowDecorationsElementRole.MinimizeButton),
+                maximize,
+                Caption("\uE8BB", "Close", Close, WindowDecorationsElementRole.CloseButton, close: true)
+            }
+        };
     }
 
     /// <summary>A right-click on a button inside <paramref name="header"/> opens nothing, unless that control carries a menu of its own.</summary>

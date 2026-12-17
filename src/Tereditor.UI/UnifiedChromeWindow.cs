@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
 
 using Tereditor.Plugins.UI.Kit;
 using Tereditor.UI.Panels;
@@ -18,6 +19,13 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     private Grid? railLightsRow;
+    private StackPanel? captionButtons;
+
+    /// <summary>
+    /// Whether the rail header's first row is a title row the window's own controls share: a Mac's traffic lights, an Android desktop
+    /// window's caption, or the Windows caption buttons. Only the browser has none.
+    /// </summary>
+    internal static bool HasTitleRow => OperatingSystem.IsMacOS() || OperatingSystem.IsAndroid() || UnifiedChrome.CaptionButtons;
 
     /// <summary>The room above the rail's header where there is no title row for the window's buttons.</summary>
     internal const double RailTopInset = 8;
@@ -59,7 +67,7 @@ public sealed partial class WorkbenchWindow
         Ui.Place(railLightsRow, actions, 0, controlsAtLeft ? 1 : 0);
         header.Children.Add(railLightsRow);
         // Without a title row for the window's controls (the browser), the header keeps its own inset from the page edge.
-        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsAndroid()) header.Margin = new Thickness(0, RailTopInset, 0, 8);
+        if (!HasTitleRow) header.Margin = new Thickness(0, RailTopInset, 0, 8);
 
         var project = this.FindControl<Border>("ProjectSegment")!;
         var branch = this.FindControl<Border>("BranchSegment")!;
@@ -149,6 +157,9 @@ public sealed partial class WorkbenchWindow
 #endif
         viewMenu = header.ContextMenu;
         surface.LeftHeader = header;
+#if !ANDROID && !BROWSER
+        if (UnifiedChrome.CaptionButtons) WireCaptionButtons();
+#endif
         // The strip at the top right shares the caption's row with the system's controls; its buttons take their touches there too.
         surface.LayoutUpdated += (_, _) => ReportCaption();
         ApplyChromeZoom();
@@ -170,6 +181,15 @@ public sealed partial class WorkbenchWindow
             if (surface is { } dock) dock.TopRightReserve = captionBar is { } controls ? (controls.Height / zoom, controls.Right / zoom) : default;
             return;
         }
+        if (captionButtons is not null && railLightsRow is not null)
+        {
+            // The Windows caption buttons are the app's own and zoom with it, so the row and the room they take stay in layout units.
+            railLightsRow.Margin = default;
+            railLightsRow.Height = LayoutRoles.TopbarRow;
+            ExtendClientAreaTitleBarHeightHint = LayoutRoles.TopbarRow * zoom;
+            if (surface is { } dock) dock.TopRightReserve = (LayoutRoles.TopbarRow, CaptionButtonsWidth);
+            return;
+        }
         if (surface is { } plain) plain.TopRightReserve = default;
         if (!OperatingSystem.IsMacOS()) return;
         if (railLightsRow is not null) railLightsRow.Margin = default;
@@ -177,4 +197,44 @@ public sealed partial class WorkbenchWindow
         ExtendClientAreaTitleBarHeightHint = height * zoom;
         if (railLightsRow is not null) railLightsRow.Height = height;
     }
+
+#if !ANDROID && !BROWSER
+    /// <summary>
+    /// Puts the window's own caption buttons at its top right, above every overlay (Settings, dialogs, the guide), so the window can be
+    /// minimized, maximized and closed whatever is open; the strip at the top right keeps clear of them. A press in the title row's blank
+    /// space moves the window, and a double-click there zooms it, the way the system's title bar does.
+    /// </summary>
+    private void WireCaptionButtons()
+    {
+        captionButtons = NewCaptionButtons();
+        captionButtons.HorizontalAlignment = HorizontalAlignment.Right;
+        captionButtons.VerticalAlignment = VerticalAlignment.Top;
+        captionButtons.ZIndex = 1000;
+        Grid.SetRow(captionButtons, 1);
+        root.Children.Add(captionButtons);
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.Source is not Control source || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !StartsTitleRowMove(source, e.GetPosition(this))) return;
+            e.Handled = true;
+            if (e.ClickCount == 2) TitleBarDoubleClicked();
+            else BeginMoveDrag(e);
+        });
+    }
+
+    /// <summary>
+    /// Whether a press on <paramref name="source"/> at <paramref name="point"/> (window coordinates) moves the window: only where the window
+    /// draws its own caption buttons, inside the title row (as tall as the rail header's first row), on blank space rather than a button
+    /// or text box, and on the window's own chrome there: the rail header, a tab strip, the room kept free beside the caption buttons,
+    /// or the scrim of an open overlay, so the window still moves while Settings, a dialog or the guide is open.
+    /// </summary>
+    internal bool StartsTitleRowMove(Control source, Point point)
+    {
+        if (!unified || captionButtons is null || railLightsRow is null || !LinuxWindowChrome.StartsMove(source)) return false;
+        if (railLightsRow.TranslatePoint(new Point(0, railLightsRow.Bounds.Height), this) is not { } bottom || point.Y < 0 || point.Y >= bottom.Y) return false;
+        if (source.Name == "OverlayScrim" || ReferenceEquals(source, surface) || ReferenceEquals(source, root) || ReferenceEquals(source, captionButtons)) return true;
+        for (Visual? node = source; node is not null && node != this; node = node.GetVisualParent())
+            if (ReferenceEquals(node, surface.LeftHeader) || node is Border { Name: { } name } && name.StartsWith("TabStrip_", StringComparison.Ordinal)) return true;
+        return false;
+    }
+#endif
 }
