@@ -313,6 +313,9 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         var actions = new List<ClaudeCapabilityAction>();
         if (ToggleFor(item) is { } toggle) actions.Add(new("ClaudeCapabilityToggle", item.Enabled ? "Turn off…" : "Turn on…", () => pane.Review(toggle)));
         var writable = WritableScope(item);
+        // Only a server a file of the user's or the project's declares can go; a plugin's, a connector's or a managed one has no entry here.
+        if (item.Kind == ClaudeCapabilityKind.Mcp && item.Origin.Path is not null && writable is { } home)
+            actions.Add(new("ClaudeMcpRemove", "Remove…", () => pane.Review(new(new McpRemoveEdit(item.Name), $"Remove \"{item.Name}\" from {home.Name()} scope") { Scope = home })));
         if (item.Kind == ClaudeCapabilityKind.Marketplace && writable is { } ownScope)
         {
             actions.Add(new("ClaudeMarketplaceUpdate", "Update from source…", () => pane.Marketplace(new UpdateMarketplace(item.Name))));

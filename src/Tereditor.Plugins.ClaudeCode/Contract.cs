@@ -207,6 +207,7 @@ public sealed record DirectoryMarketplaceSource(string Path) : ClaudeMarketplace
 [JsonDerivedType(typeof(SettingEdit), "setting")]
 [JsonDerivedType(typeof(McpEdit), "mcp")]
 [JsonDerivedType(typeof(McpAddEdit), "mcp-add")]
+[JsonDerivedType(typeof(McpRemoveEdit), "mcp-remove")]
 [JsonDerivedType(typeof(PluginEdit), "plugin")]
 [JsonDerivedType(typeof(PluginAddEdit), "plugin-add")]
 [JsonDerivedType(typeof(HookEdit), "hook")]
@@ -219,6 +220,8 @@ public abstract record ClaudeEdit;
 public sealed record SettingEdit(string Key, JsonElement? Value = null) : ClaudeEdit;
 public sealed record McpEdit(string Server, bool Allowed) : ClaudeEdit;
 public sealed record McpAddEdit(string Server, ClaudeMcpServerDraft Draft) : ClaudeEdit;
+/// <summary>Deletes a server the scope's own file declares (<c>.mcp.json</c> or <c>~/.claude.json</c>); a plugin's or a connector's is refused.</summary>
+public sealed record McpRemoveEdit(string Server) : ClaudeEdit;
 public sealed record PluginEdit(string Name, bool Enabled) : ClaudeEdit;
 public sealed record PluginAddEdit(string Marketplace, ClaudeMarketplaceSource Source, string Plugin) : ClaudeEdit;
 public sealed record HookEdit(ClaudeHookEvent Event, string Matcher, string Command) : ClaudeEdit;

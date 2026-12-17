@@ -1008,6 +1008,12 @@ internal static class ClaudeContextChecks
         Require(localChips.Length == 1 && (localChips[0].Child as TextBlock)?.Text == "LOCAL \u00B7 this project only" &&
             !localRow.GetLogicalDescendants().OfType<TextBlock>().Any(block => block.Text == "this project only"),
             "A local server row has one scope chip carrying the scope and its meaning, and no separate meaning line.");
+        var removeSurface = new ClaudeCapabilitiesSurface(host, [localServer, .. servers]);
+        var removeItem = removeSurface.Actions(localServer).SingleOrDefault(action => action.Name == "ClaudeMcpRemove");
+        host.Calls.Clear();
+        removeItem?.Run();
+        Require(removeItem is { Label: "Remove…" } && host.Calls.SequenceEqual(["review"]) && removeSurface.Actions(servers[0]).All(action => action.Name != "ClaudeMcpRemove"),
+            "A server a file declares has \"Remove…\" in its menu, which opens the review; a connector or plugin server has none.");
         Require(McpList.Capabilities(McpList.Parse("claude.ai Gmail: https://gmail.mcp.claude.com/mcp - ✔ Connected\n"), new HashSet<string>(), "/p").Single() is { Status: ClaudeMcpStatus.Connected, Detail: "https://gmail.mcp.claude.com/mcp" },
             "The detail line keeps only the target; the status travels apart.");
         Console.WriteLine("PASS Claude Code capabilities: marketplaces and their plugins form one tree with the Instructions connectors, fold, and keep their menus");

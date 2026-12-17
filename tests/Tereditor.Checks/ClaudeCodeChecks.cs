@@ -2622,6 +2622,33 @@ internal static class ClaudeCodeChecks
         await DeniedEntries(Call, Apply, Read, project);
         await EntryDeletes(runtime, project, directory);
 
+        // Removing a server: from each scope's own file, with the list following; refused where no file declares it.
+        foreach (var scope in new[] { ClaudeWritableScope.Project, ClaudeWritableScope.User, ClaudeWritableScope.Local })
+        {
+            var keep = new McpAddEdit("keeper", new(ClaudeMcpTransport.Stdio) { Command = "keeper-mcp" });
+            var drop = new McpAddEdit("dropped", new(ClaudeMcpTransport.Stdio) { Command = "dropped-mcp" });
+            await Apply(scope, keep);
+            await Apply(scope, drop);
+            var before = (await Call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project))).Capabilities.Where(item => item.Kind == ClaudeCapabilityKind.Mcp).Select(item => item.Name).ToArray();
+            Require(before.Contains("dropped", StringComparer.Ordinal), $"The {scope.Name()} server is listed before it is removed.");
+            var plan = await Apply(scope, new McpRemoveEdit("dropped"));
+            Require(Diff(plan).Contains("dropped-mcp", StringComparison.Ordinal) && plan.Summary.Contains("dropped", StringComparison.Ordinal) && plan.Summary.Contains(scope.Name(), StringComparison.Ordinal),
+                $"The {scope.Name()} removal names the server and the scope.");
+            var after = (await Call(ClaudeCodeContract.ConfigGet, new WorkspaceParams(project))).Capabilities.Where(item => item.Kind == ClaudeCapabilityKind.Mcp).Select(item => item.Name).ToArray();
+            Require(!after.Contains("dropped", StringComparer.Ordinal) && after.Contains("keeper", StringComparer.Ordinal),
+                $"After a {scope.Name()} removal the list drops that server and keeps the other.");
+            var refused = false;
+            try { await Apply(scope, new McpRemoveEdit("dropped")); }
+            catch (Exception) { refused = true; }
+            Require(refused, $"Removing a server the {scope.Name()} file does not declare is refused.");
+            await Apply(scope, new McpRemoveEdit("keeper"));
+        }
+        var connectorRefused = false;
+        try { await Apply(ClaudeWritableScope.User, new McpRemoveEdit("claude.ai Gmail")); }
+        catch (Exception) { connectorRefused = true; }
+        Require(connectorRefused, "A claude.ai connector or plugin server has no file entry, so removing it is refused.");
+        Console.WriteLine("PASS claude-code: an MCP server is removed from the project, user and local scope, and a server no file declares is refused");
+
         Require(Diff(await Apply(ClaudeWritableScope.Project, new SkillCreateEdit("Reviewing A Migration", "Use when a change moves data between schema versions.")))
             .Contains("reviewing-a-migration", StringComparison.Ordinal) &&
             File.ReadAllText(Path.Combine(project, ".claude", "skills", "reviewing-a-migration", "SKILL.md")).Contains("name: reviewing-a-migration", StringComparison.Ordinal),

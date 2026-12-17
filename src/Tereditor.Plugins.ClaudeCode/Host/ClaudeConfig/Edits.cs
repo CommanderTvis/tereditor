@@ -40,7 +40,7 @@ internal static partial class ClaudeEdits
     {
         FileEdit file => Template(file.Template, root).File,
         // A server is never declared in settings.json: project servers live in .mcp.json, the rest in ~/.claude.json.
-        McpAddEdit => scope == ClaudeWritableScope.Project ? Path.Combine(root, ".mcp.json") : ClaudePaths.ClaudeStatePath(),
+        McpAddEdit or McpRemoveEdit => scope == ClaudeWritableScope.Project ? Path.Combine(root, ".mcp.json") : ClaudePaths.ClaudeStatePath(),
         SkillCreateEdit skill => Path.Combine(scope == ClaudeWritableScope.User ? ClaudePaths.ClaudeHome() : Path.Combine(root, ".claude"),
             "skills", SkillDirectoryName(skill.Name), "SKILL.md"),
         _ => SettingsPathFor(root, scope)
@@ -165,6 +165,9 @@ internal static partial class ClaudeEdits
     private static JsonObject ServerHome(JsonObject root, ClaudeWritableScope scope, string projectRoot) =>
         scope == ClaudeWritableScope.Local ? Branch(Branch(Branch(root, "projects"), projectRoot), "mcpServers") : Branch(root, "mcpServers");
 
+    private static JsonObject? FindServers(JsonObject root, ClaudeWritableScope scope, string projectRoot) =>
+        (scope == ClaudeWritableScope.Local ? root["projects"]?[projectRoot] as JsonObject : root)?["mcpServers"] as JsonObject;
+
     private static string NextContent(string existing, ClaudeEdit edit, ClaudeWritableScope scope, string root)
     {
         if (edit is FileEdit file) return existing.Length == 0 ? Template(file.Template, root).Body : existing;
@@ -189,6 +192,12 @@ internal static partial class ClaudeEdits
             case McpAddEdit add:
                 if (add.Server.Trim().Length == 0) throw new InvalidOperationException("A server needs a name");
                 ServerHome(document, scope, root)[add.Server] = ServerEntry(add.Draft);
+                break;
+            case McpRemoveEdit remove:
+                if (FindServers(document, scope, root) is not { } servers || !servers.ContainsKey(remove.Server))
+                    throw new InvalidOperationException($"No MCP server called \"{remove.Server}\" is declared in {scope.Name()} scope. A server from a plugin, a claude.ai connector or managed settings is removed where it comes from.");
+                servers.Remove(remove.Server);
+                if (servers.Count == 0) (scope == ClaudeWritableScope.Local ? document["projects"]?[root] as JsonObject : document)?.Remove("mcpServers");
                 break;
             case PluginEdit plugin:
                 Branch(document, PluginsKey)[plugin.Name] = plugin.Enabled;
@@ -230,6 +239,7 @@ internal static partial class ClaudeEdits
         return edit switch
         {
             McpEdit mcp => mcp.Allowed ? $"Stop denying the MCP server \"{mcp.Server}\". It affects {who}." : $"Deny the MCP server \"{mcp.Server}\". It affects {who}.",
+            McpRemoveEdit remove => $"Remove the MCP server \"{remove.Server}\" from {scope.Name()} scope. It affects {who}.",
             McpAddEdit add => $"Add the MCP server \"{add.Server}\". It affects {who}.",
             PluginEdit plugin => plugin.Enabled ? $"Turn on the plugin \"{plugin.Name}\". It affects {who}." : $"Turn off the plugin \"{plugin.Name}\". It affects {who}.",
             PluginAddEdit add => $"Add the plugin \"{add.Plugin}\" from \"{add.Marketplace}\". It affects {who}.",
@@ -300,11 +310,13 @@ internal static partial class ClaudeEdits
         // approved is not the change that would land.
         if (TextFile.ContentHash(existing) != baseHash) throw new InvalidOperationException("That file changed since the diff was shown. Review it again");
         var updated = NextContent(existing, edit, scope, root);
+        // Planned before the write: after it a removal has nothing left to remove and would be refused.
+        var plan = Plan(workspaceId, scope, edit, root);
         if (updated != existing)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, updated);
         }
-        return Plan(workspaceId, scope, edit, root);
+        return plan;
     }
 }
