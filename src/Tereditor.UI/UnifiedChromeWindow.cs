@@ -19,7 +19,9 @@ namespace Tereditor.UI;
 public sealed partial class WorkbenchWindow
 {
     private Grid? railLightsRow;
+#if !ANDROID && !BROWSER
     private StackPanel? captionButtons;
+#endif
 
     /// <summary>
     /// Whether the rail header's first row is a title row the window's own controls share: a Mac's traffic lights, an Android desktop
@@ -181,6 +183,7 @@ public sealed partial class WorkbenchWindow
             if (surface is { } dock) dock.TopRightReserve = captionBar is { } controls ? (controls.Height / zoom, controls.Right / zoom) : default;
             return;
         }
+#if !ANDROID && !BROWSER
         if (captionButtons is not null && railLightsRow is not null)
         {
             // The Windows caption buttons are the app's own and zoom with it, so the row and the room they take stay in layout units.
@@ -190,6 +193,7 @@ public sealed partial class WorkbenchWindow
             if (surface is { } dock) dock.TopRightReserve = (LayoutRoles.TopbarRow, CaptionButtonsWidth);
             return;
         }
+#endif
         if (surface is { } plain) plain.TopRightReserve = default;
         if (!OperatingSystem.IsMacOS()) return;
         if (railLightsRow is not null) railLightsRow.Margin = default;
@@ -222,16 +226,25 @@ public sealed partial class WorkbenchWindow
     }
 
     /// <summary>
+    /// The room a dialog keeps free above and below it, together: where the window draws its own caption buttons, the title row at the
+    /// top and as much at the bottom, so a centered dialog never covers the row that moves the window.
+    /// </summary>
+    internal double DialogClearance => captionButtons is not null ? 2 * LayoutRoles.TopbarRow : 16;
+
+    /// <summary>
     /// Whether a press on <paramref name="source"/> at <paramref name="point"/> (window coordinates) moves the window: only where the window
     /// draws its own caption buttons, inside the title row (as tall as the rail header's first row), on blank space rather than a button
     /// or text box, and on the window's own chrome there: the rail header, a tab strip, the room kept free beside the caption buttons,
-    /// or the scrim of an open overlay, so the window still moves while Settings, a dialog or the guide is open.
+    /// or the scrim of an open overlay, so the window still moves while Settings, a dialog or the guide is open. Content that reaches the
+    /// top of the main column (a document without a tab strip) keeps its input.
     /// </summary>
     internal bool StartsTitleRowMove(Control source, Point point)
     {
         if (!unified || captionButtons is null || railLightsRow is null || !LinuxWindowChrome.StartsMove(source)) return false;
         if (railLightsRow.TranslatePoint(new Point(0, railLightsRow.Bounds.Height), this) is not { } bottom || point.Y < 0 || point.Y >= bottom.Y) return false;
-        if (source.Name == "OverlayScrim" || ReferenceEquals(source, surface) || ReferenceEquals(source, root) || ReferenceEquals(source, captionButtons)) return true;
+        // The window's own background shows in the room kept free above the main column while the right side is hidden.
+        if (source.Name == "OverlayScrim" || ReferenceEquals(source, surface) || ReferenceEquals(source, root) || ReferenceEquals(source, captionButtons) ||
+            !root.IsVisualAncestorOf(source)) return true;
         for (Visual? node = source; node is not null && node != this; node = node.GetVisualParent())
             if (ReferenceEquals(node, surface.LeftHeader) || node is Border { Name: { } name } && name.StartsWith("TabStrip_", StringComparison.Ordinal)) return true;
         return false;

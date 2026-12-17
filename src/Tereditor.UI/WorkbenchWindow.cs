@@ -1180,7 +1180,11 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         dialogsOpen++;
         host.Show(card, dismiss, size =>
         {
+#if !ANDROID && !BROWSER
+            card.MaxHeight = Math.Max(0, size.Height - DialogClearance);
+#else
             card.MaxHeight = Math.Max(0, size.Height - 16);
+#endif
             return new(sheet ? size.Width : Math.Min(width, Math.Max(0, size.Width - 16)), height);
         }, vertical: sheet ? Avalonia.Layout.VerticalAlignment.Bottom : null);
         return () => { host.Hide(); root.Children.Remove(host); dialogsOpen--; };

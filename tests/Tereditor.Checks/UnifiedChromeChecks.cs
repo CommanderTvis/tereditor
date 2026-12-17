@@ -398,6 +398,29 @@ internal static class UnifiedChromeChecks
                 Role(Middle(caption.Children[2])) == Avalonia.Input.WindowDecorationsElementRole.CloseButton && !Moves(Middle(caption.Children[2])),
                 "The system's hit test finds the maximize and close buttons, and they keep their clicks.");
 
+            void Probe(string where)
+            {
+                var top = surface.TopRightStrip;
+                var center = surface.GetVisualDescendants().OfType<Border>().FirstOrDefault(border => border.Name?.StartsWith("TabStrip_", StringComparison.Ordinal) == true &&
+                    border.IsEffectivelyVisible && border.Bounds.Width > 12 && !ReferenceEquals(border, top) && border.TranslatePoint(default, window)!.Value is { Y: < 1 } at &&
+                    at.X > lights.Bounds.Width && at.X + border.Bounds.Width <= window.Bounds.Width - WorkbenchWindow.CaptionButtonsWidth);
+                var points = new List<(string, Point)> { ("beside the caption buttons", new Point(window.Bounds.Width - WorkbenchWindow.CaptionButtonsWidth - 6, 20)) };
+                if (center is not null) points.Add(("center strip end", center.TranslatePoint(new Point(center.Bounds.Width - 6, 20), window)!.Value));
+                foreach (var (name, point) in points)
+                {
+                    var hit = At(point);
+                    Console.WriteLine($"{where}: {name} {point} hits {hit?.GetType().Name} {(hit as Control)?.Name}");
+                    Require(hit is null || Moves(point), $"{where}: a press on {name} ({point}, {hit?.GetType().Name} {(hit as Control)?.Name}) moves the window.");
+                }
+            }
+            Probe("right side shown");
+            var content = new Point(lights.Bounds.Width + 40, 20);
+            Require(At(content) is not Control inCenter || inCenter.FindAncestorOfType<Border>(true) is { Name: { } edge } && edge.StartsWith("TabStrip_", StringComparison.Ordinal) || !Moves(content),
+                $"Content at the top of the main column ({At(content)?.GetType().Name}) keeps its input.");
+            window.Layout.Visible("right", false); Settle(); window.UpdateLayout();
+            Probe("right side hidden");
+            window.Layout.Visible("right", true); Settle(); window.UpdateLayout();
+
             window.ShowOnboarding();
             Settle(); window.UpdateLayout();
             try
@@ -406,6 +429,17 @@ internal static class UnifiedChromeChecks
                 Require(Role(Middle(caption.Children[2])) == Avalonia.Input.WindowDecorationsElementRole.CloseButton, "The caption buttons stay above the guide.");
             }
             finally { window.OpenOnboarding?.SetUpLater(); Settle(); }
+            // A short window: the guide shrinks to keep clear of the title row, so it still moves the window.
+            window.Height = 600; Settle(); window.UpdateLayout();
+            window.ShowOnboarding();
+            Settle(); window.UpdateLayout();
+            try
+            {
+                var card = window.OpenOnboarding!;
+                var cardTop = card.TranslatePoint(default, window)!.Value.Y;
+                Require(cardTop >= 40 && At(blank) is Control { Name: "OverlayScrim" } && Moves(blank), $"In a short window the guide (top {cardTop}) keeps clear of the title row, which still moves the window.");
+            }
+            finally { window.OpenOnboarding?.SetUpLater(); Settle(); window.Height = 920; Settle(); }
             Console.WriteLine("PASS unified chrome: Windows wears the Mac layout with its caption buttons at the top right, a draggable title row and Snap Layouts roles");
         }
         finally { UnifiedChrome.Override = false; UnifiedChrome.ControlsAtLeftOverride = null; UnifiedChrome.CaptionButtonsOverride = null; }
