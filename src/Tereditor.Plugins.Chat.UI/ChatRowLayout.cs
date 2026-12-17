@@ -267,6 +267,20 @@ internal sealed partial class ChatRowLayout : IDisposable
             .Where(hit => hit.Group == 0 || seen.Add((hit.Arg, hit.Group, PlanOf(hit))))];
     }
 
+    /// <summary>The target now laid out where <paramref name="old"/> was (same kind, argument and group, nearest to its old place), in the row's coordinates; null once the row no longer has it. A stored target goes stale when the row folds, streams or reflows.</summary>
+    internal ChatHit? Rebound(ChatHit old)
+    {
+        ChatHit? best = null;
+        var gap = double.MaxValue;
+        foreach (var hit in AllHits())
+        {
+            if (hit.Kind != old.Kind || hit.Arg != old.Arg || hit.Group != old.Group) continue;
+            var d = Math.Abs(hit.Bounds.Y - old.Bounds.Y) + Math.Abs(hit.Bounds.X - old.Bounds.X);
+            if (d < gap) { gap = d; best = hit; }
+        }
+        return best;
+    }
+
     private IEnumerable<ChatHit> AllHits()
     {
         foreach (var hit in hits) yield return hit;

@@ -339,3 +339,4 @@ chat-find
 freehand
 review-mode
 segmented
+chat-outline

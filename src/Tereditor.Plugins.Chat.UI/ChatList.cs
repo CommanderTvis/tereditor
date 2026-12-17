@@ -71,6 +71,7 @@ internal sealed partial class ChatList : ScrollViewer
 
     private (string RowId, ChatHit Hit)? hoverHit;
     private ChatHit? focusStop;
+    private string? focusRowId;
     private static readonly Cursor Hand = new(StandardCursorType.Hand);
     private static readonly Cursor TextCursor = new(StandardCursorType.Ibeam);
     private string? selectedId;
@@ -479,6 +480,7 @@ internal sealed partial class ChatList : ScrollViewer
         programmatic = true;
         Offset = new Vector(Offset.X, Math.Clamp(tops[index] - Inset + Inset, 0, Math.Max(0, Extent.Height - ViewportHeight)));
         Dispatcher.UIThread.Post(() => programmatic = false, DispatcherPriority.Background);
+        if (selectedId != row.Id) ClearFocusStop();
         selectedId = row.Id;
         SchedulePass();
     }
@@ -555,6 +557,7 @@ internal sealed partial class ChatList : ScrollViewer
             if (Math.Abs(layout.Height - current[i]) > 0.5) { current[i] = layout.Height; changed = true; }
             used.Add(key);
             visible.Add((row, i));
+            RebindTargets(row, layout);
             using (context.PushTransform(Matrix.CreateTranslation(0, tops[i])))
             {
                 // A folded row's whole line is its Toggle target; once the row wears the selection ring that line is not washed as well, so a selected row is the ring alone.
@@ -572,6 +575,9 @@ internal sealed partial class ChatList : ScrollViewer
                     context.DrawRectangle(null, new Pen(Ui.Accent, 1), frame, ChatRowLayout.CardRadius, ChatRowLayout.CardRadius);
             }
         }
+        // A hover or focus target whose row is not drawn (scrolled away, removed) must not wait to reappear at old bounds.
+        if (hoverHit is { } gone && !visible.Any(v => v.Row.Id == gone.RowId)) { hoverHit = null; surface.Cursor = null; }
+        if (focusStop is not null && !visible.Any(v => v.Row.Id == focusRowId)) ClearFocusStop();
         Trim(used);
         FoundMarksDrawn = marksDrawn;
         if (changed) { Corrections++; topsDirty = true; SchedulePass(); }
@@ -594,6 +600,24 @@ internal sealed partial class ChatList : ScrollViewer
     // ---- hover: the hit under the pointer gets a wash (drawn under the row's text by the layout) and an underline, and the pointer a hand; only the previous and the current hit are touched
 
     internal int HoverPaints { get; private set; }
+
+    private void ClearFocusStop() { focusStop = null; focusRowId = null; }
+
+    // Hover and keyboard focus keep a target and its bounds from the layout they were found in. Each frame they are matched to the row's current layout: moved to where the target is now, or dropped when it is gone (row folded, reflowed or no longer selected), so one outline exists and it fits its row.
+    private void RebindTargets(ChatRow row, ChatRowLayout layout)
+    {
+        if (hoverHit is { } over && over.RowId == row.Id)
+        {
+            if (layout.Rebound(over.Hit) is { } now) { if (now != over.Hit) hoverHit = (row.Id, now); }
+            else { hoverHit = null; surface.Cursor = null; }
+        }
+        if (focusStop is { } stop && focusRowId == row.Id)
+        {
+            if (row.Id != selectedId) ClearFocusStop();
+            else if (layout.Rebound(stop) is { } now) focusStop = now;
+            else ClearFocusStop();
+        }
+    }
 
     /// <summary>The click target under the pointer, if any: its row, kind and bounds in the row's coordinates.</summary>
     internal (string RowId, ChatHitKind Kind, Rect Bounds)? HoveredHit => hoverHit is { } over ? (over.RowId, over.Hit.Kind, over.Hit.Bounds) : null;
@@ -670,6 +694,7 @@ internal sealed partial class ChatList : ScrollViewer
         var index = RowAt(point.Y);
         if (index < 0 || point.Y > tops[^1]) { ClearSelection(); return; }
         var row = rows[index];
+        if (selectedId != row.Id) ClearFocusStop();
         selectedId = row.Id;
         var layout = LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(width)));
         var local = new Point(point.X, point.Y - tops[index]);
@@ -983,8 +1008,8 @@ internal sealed partial class ChatList : ScrollViewer
             var stops = LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(width))).TabStops(ActionsShown(index));
             var at = focusStop is { } current ? stops.ToList().FindIndex(stop => stop == current) : -1;
             var next = e.KeyModifiers == KeyModifiers.Shift ? (at < 0 ? stops.Count - 1 : at - 1) : at + 1;
-            if (next >= 0 && next < stops.Count) { focusStop = stops[next]; surface.Redraw(); e.Handled = true; return; }
-            focusStop = null;
+            if (next >= 0 && next < stops.Count) { focusStop = stops[next]; focusRowId = rows[index].Id; surface.Redraw(); e.Handled = true; return; }
+            ClearFocusStop();
             surface.Redraw();
             return;
         }
@@ -999,7 +1024,7 @@ internal sealed partial class ChatList : ScrollViewer
             case Avalonia.Input.Key.Down: Select(Math.Min(rows.Count - 1, index + 1)); break;
             case Avalonia.Input.Key.Up: Select(Math.Max(0, index < 0 ? rows.Count - 1 : index - 1)); break;
             case Avalonia.Input.Key.Home: Select(0); break;
-            case Avalonia.Input.Key.End: JumpToLatest(); selectedId = rows[^1].Id; surface.Redraw(); break;
+            case Avalonia.Input.Key.End: JumpToLatest(); ClearFocusStop(); selectedId = rows[^1].Id; surface.Redraw(); break;
             case Avalonia.Input.Key.PageDown: Offset = new Vector(Offset.X, Offset.Y + ViewportHeight * 0.9); break;
             case Avalonia.Input.Key.PageUp: Offset = new Vector(Offset.X, Math.Max(0, Offset.Y - ViewportHeight * 0.9)); break;
             case Avalonia.Input.Key.Enter or Avalonia.Input.Key.Space when index >= 0: actions.Activate(rows[index], ChatHitKind.Toggle); break;
@@ -1011,7 +1036,7 @@ internal sealed partial class ChatList : ScrollViewer
     private void Select(int index)
     {
         if (index < 0 || index >= rows.Count) return;
-        focusStop = null;
+        ClearFocusStop();
         selectedId = rows[index].Id;
         EnsureTops();
         // Keep the selected row inside the viewport.

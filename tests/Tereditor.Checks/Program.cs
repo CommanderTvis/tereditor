@@ -1362,6 +1362,14 @@ internal static class Program
             Console.WriteLine("PASS Chat copy whole conversation checks");
             return;
         }
+        if (args.SequenceEqual(["--chat-outline"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ClaudeChatUiChecks.StaleOutline();
+            Console.WriteLine("PASS Chat outline checks");
+            return;
+        }
         if (args.SequenceEqual(["--chat-find"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2287,6 +2295,7 @@ internal static class Program
         Gate.Case("freehand", () => Task.Run(() => FreehandChecks.Run(Path.Combine(root, "freehand"))).GetAwaiter().GetResult());
         Gate.Case("review-mode", ChangesReviewModeChecks.Run);
         Gate.Case("segmented", SegmentedChecks.RunUi);
+        Gate.Case("chat-outline", ClaudeChatUiChecks.StaleOutline);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

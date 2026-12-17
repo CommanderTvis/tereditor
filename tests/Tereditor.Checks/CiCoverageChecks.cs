@@ -120,6 +120,7 @@ internal static partial class CiCoverageChecks
         ["--gitea"] = Cases("gitea"),
         ["--chat-commands"] = Cases("chat-commands"),
         ["--chat-find"] = Cases("chat-find"),
+        ["--chat-outline"] = Cases("chat-outline"),
         ["--github-tab-close"] = Cases("GitHubTabCloseE2E"),
         ["--gitless-panes"] = Cases("gitless-panes"),
         ["--headless"] = Cases("headless"),
