@@ -220,7 +220,13 @@ which `App.cs`, `RemoteServer.Create` and headless tereditor's `Program.cs` set 
   activation ends it, and release ends it after the drain, also on shutdown, where every runner is ended before
   the runtime's disposal completes.
 - A runner that exits on its own records why on its activation and schedules a pass, which fails the plugin with
-  "The plugin's process exited with code N." and releases the activation; retry starts a new process. An exit the
+  the reason and releases the activation. The reason is the host's own when it stopped the process ("The plugin used
+  more than N MiB of memory and was stopped.", "The plugin did not respond for N seconds and was stopped.", or that it
+  broke the plugin protocol, with the violation), else the plugin's unhandled exception as the .NET runtime reported it
+  ("The plugin crashed: …"), else "The plugin's process exited with code N.". The host watches each process
+  (`PluginIsolation.WatchInterval`, 1 s): its working set past `MemoryLimit` (2 GiB) stops it, and so does a UI thread
+  that has not answered a ping (`plugin.ping`, answered on that thread) for `UnresponsiveLimit` (15 s). A host half
+  that does not describe itself and activate within `ActivateTimeout` (30 s) fails the plugin; retry starts a new process. An exit the
   host asked for is never a crash, and a late exit of a superseded activation is ignored. `RetryAsync` on a running
   external plugin is Restart: it ends the process and the next pass starts a new one.
 - What the runner writes to its standard output and error, and what the runtime logs about a plugin, go to the

@@ -102,7 +102,8 @@ Developer Mode runs plugins from folders on your computer, such as a plugin you 
 3. Your plugin appears in the list, off. Turn it on.
 
 Each plugin runs in its own process. If it crashes or hangs, only that plugin stops: its card says why, and Retry
-starts it again. A method that does not answer within 60 seconds fails for its caller, and the plugin keeps running.
+starts it again. tereditor stops a plugin that uses more than 2 GB of memory, or whose window part stops responding
+for 15 seconds. A method that does not answer within 60 seconds fails for its caller, and the plugin keeps running.
 On a running plugin's card, Restart starts a new process and Log shows what the plugin wrote lately. Reload, at the top
 of the page, reads the folders again and restarts each plugin whose files changed, so after a rebuild you click Reload.
 Removing a folder unloads its plugins. Turning Developer Mode off stops them all.
@@ -115,6 +116,8 @@ Plugins from `~/.tereditor/plugins/<id>/` are listed too and follow the same swi
 ### Write your own plugin
 
 A plugin is a folder with a manifest, `tereditor-plugin.json`, and the .NET assemblies it names. The
+[Stress sample](../samples/plugins/stress) shows many kinds of controls and has buttons that make it misbehave on
+purpose (lag, freeze, hang, loop, crash, exit, use all memory, flood), so you can see how tereditor copes. The
 [Hello sample](../samples/plugins/hello) is a complete one: an agent tool, a method, a counter it remembers in a state
 file and pushes on a channel, and a side tool that shows the counter and adds to it.
 
@@ -185,7 +188,9 @@ A plugin's own methods, channels, MCP tools, settings, state files, assets and l
 tools, settings sections, file viewers, header items, notifications and calls to its own host half. The rest of the
 host API (terminals, workspaces and their files, Git, language servers, environments, agent launch, prompts and HTTP
 routes) and the rest of the UI API (menus, commands, terminals, prompts) are not available to external plugins yet:
-calling them throws `NotSupportedException` with a message that names the member.
+calling them throws `NotSupportedException` with a message that names the member. Text copied in a plugin goes to your
+clipboard; paste into a plugin with the paste shortcut. You can drop text and files from tereditor onto a plugin's
+view; a plugin gets the files as their paths. Dragging out of a plugin does not work yet.
 
 A plugin's settings are stored as JSON. tereditor does not check them; the plugin reads them with its own types.
 

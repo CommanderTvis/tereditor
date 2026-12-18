@@ -91,7 +91,10 @@ UI context's). `PeerRuntime` connects the proxies to the channel and keeps the m
 implements `IPluginUIContextLocal` (id, logger, settings observers, assets, and `RequestAsync` and `Subscribe`, which
 reach the host half in the same process as the context's client, a state channel's snapshot first and pushes on the
 UI thread; `OnReconnect` never fires, since the process never reconnects) except `WatchHost`, which throws until the
-host projection is mirrored. A plugin with no UI half answers a UI activation with no registrations.
+host projection is mirrored. A plugin with no UI half answers a UI activation with no registrations. `RemoteClipboard`
+is the process's clipboard, text only: a copy goes to the client whose surface last had input, a paste reads the text
+that client pushed with its paste shortcut. Drag input from a client is raised as Avalonia drag events
+(`RemoteTopLevel.Drag`) carrying text.
 
 ## Boundary
 

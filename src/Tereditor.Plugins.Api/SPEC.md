@@ -1166,16 +1166,26 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
   once on Unix, under `/dev/shm` on Linux; deleted on close on Windows), and lends its descriptor with the answer, so the
   runner never sends one. The runner draws the frame into the next slot and sends a frame message naming the slot, with
   its damage as tiles that carry no bytes and no moves. The host holds it to the same caps, checks the slot and the size
-  against a buffer it made, reads the damage out of the slot into raw tiles (4 bytes a pixel) in messages under the
-  client's caps, and passes them on; the frame's ack, as before, lets the runner draw the next one, so one frame is in
-  flight and a slot is written only after the frame that used it was taken. A resize makes a new buffer, the one before
+  against a buffer it made, and hands the client the frame with the buffer (`SurfaceSharedFrame`), holding the mapping
+  for it (`SharedFrameBuffer.Acquire`); the client copies each damaged tile straight out of the slot into the frame's
+  pixels and lets go, and a mapping goes only when the host and every reader let go, so a resize or an ended session
+  never unmaps memory a client is reading. The frame's ack, as before, lets the runner draw the next one, so one frame
+  is in flight and a slot is written only after the frame that used it was taken. A resize makes a new buffer, the one before
   is kept while a frame of its size may be in flight, and a closed popup, a closed surface or an ended session releases
   its buffers. A host that offers no buffer (a remote client's session) refuses, and the runner sends tiles; so does a
   runner that is still waiting for its buffer. The buffer's kind (`SharedFrameBuffer.CpuBgra`) is the seam for a GPU
-  texture shared across processes later (an IOSurface, a D3D11 shared handle, a dmabuf). Pending: the client draws from
-  the raw tiles the host copied, not from the mapping itself; frames are paced by the runner's 16 ms render timer and the
-  ack, not by the client's display; the plugin draws through Avalonia, with no plain SkiaSharp surface API yet;
-  clipboard and drag and drop do not cross yet.
+  texture shared across processes later (an IOSurface, a D3D11 shared handle, a dmabuf). Pending: the client keeps
+  its own copy of the pixels and copies the whole frame into the bitmap it draws, since a bitmap's lock is not promised
+  to hold the last present (copying only the damage there left stale popup pixels); frames are paced by the runner's
+  16 ms render timer and the ack, not by the client's display, and rendering sooner (after input or each ack) makes the
+  flyout and dialog steps of `--plugin-surface` fail now and then, a popup race still to find; no GPU texture kind
+  exists; the plugin draws through Avalonia, with no plain SkiaSharp surface API yet.
+- Clipboard and drops. Text the plugin copies goes to the client whose surface last had input
+  (`surface.clipboard`, held to 1 MiB), which puts it on its clipboard only shortly after input to that surface, as with
+  popups. The plugin never reads the app's clipboard: the client pushes its text (`SurfaceInputKind.Clipboard`) with
+  the paste shortcut, just before the keys, so a paste from the plugin's own menu pastes what the plugin copied last. A
+  drag from the app over a surface arrives as drag input (`DragEnter`, `DragOver`, `DragLeave`, `Drop`) carrying text
+  or local file paths, one per line, always as a copy. Dragging out of a plugin, and anything but text, is pending.
 - The host's relay (`UiSessionRelay`) numbers each surface and holds every frame message to the caps before the
   client sees it: a surface up to 8,192 pixels a side and 16 Mi pixels, tiles of 1 to 256 pixels inside it, at most
   4,096 tiles and 1 MiB of tile bytes a message, a known codec, a QOI tile of at most 5 bytes a pixel (so one tile
@@ -1233,8 +1243,7 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
   one that does not offer the action.
 - Pending: the backend keeps a popup inside a 1,920×1,280-pixel screen of its own, so near the bottom of a tall
   surface at scale 2 a menu may open flipped or slid; a popup opened from inside a dialog (a combo box's list) does
-  not show, and a dialog cannot be moved or resized; the plugin's process has no clipboard until the broker carries
-  it; the terminal delay behind surface traffic is bounded by construction and not measured; one process holds one
+  not show, and a dialog cannot be moved or resized; the clipboard carries text only (above); the terminal delay behind surface traffic is bounded by construction and not measured; one process holds one
   kit theme, the last a client pushed, because the kit's brushes are process-wide; wheel events stay with the
   surface; keys with Control, Alt or Meta, and Escape while no popup is open, reach the plugin but also the app's
   shortcuts; app styles outside the kit (such as the app's `Switch` theme) are absent; `Host()`, `WatchHost` and

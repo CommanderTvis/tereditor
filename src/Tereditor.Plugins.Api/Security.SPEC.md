@@ -28,9 +28,10 @@ host runs external plugins today. It is for the user's own plugins, such as one 
 in Settings › Plugins, which says in plain words that these plugins run with their full trust, and points tereditor at
 folders on the host (`HostState.PluginPaths`).
 
-- Protection is process isolation and nothing more. Each plugin runs in its own runner process, so a crash, a hang
-  or a runaway allocation ends or stalls that process, never the host or the app: the host fails the plugin with the
-  reason, a method that does not answer in 60 seconds fails its caller, and Restart starts a new process.
+- Protection is process isolation and supervision, nothing more. Each plugin runs in its own runner process, so a
+  crash, a hang or a runaway allocation ends or stalls that process, never the host or the app: the host fails the
+  plugin with the reason, stops a process past its memory limit or whose UI thread stopped answering, fails a method
+  call that does not answer in 60 seconds, and Restart starts a new process (`--plugin-stress`).
 - There is no sandbox, no signature, no grant and no prompt. The runner process runs as the user, reads and writes
   what the user can and starts programs. Its environment is the scrubbed one the channel spec describes, with the
   host's `PATH` added so the plugin finds the user's tools; its home and temporary directories are its own.
