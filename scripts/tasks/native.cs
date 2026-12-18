@@ -43,7 +43,7 @@ return Guard(() =>
     // Instrumented: keep the symbol table (the default strips it on macOS, where only a dSYM would stay) and link the EventPipe runtime
     // (EventSourceSupport), which the diagnostics socket needs. Nothing else changes, so the code is the one the user runs.
     string[] instrumentation = instrumented ? ["-p:StripSymbols=false", "-p:EventSourceSupport=true"] : [];
-    string[] publish = ["publish", "src/Tereditor.UI", "-c", "Release", "-r", rid, "--no-restore", "-p:IlcInstructionSet=native", "-p:OptimizationPreference=Speed", .. instrumentation, $"-p:TereditorBuildStamp={(print ? "<stamp>" : BuildStamp())}", "-o", output];
+    string[] publish = ["publish", "src/Tereditor.UI", "-c", "Release", "-r", rid, "--no-restore", "-p:IlcInstructionSet=native", "-p:OptimizationPreference=Speed", "-p:TereditorPluginRunner=true", .. instrumentation, $"-p:TereditorBuildStamp={(print ? "<stamp>" : BuildStamp())}", "-o", output];
     Console.WriteLine("The NativeAOT compile uses several GB of memory and bypasses the agent compile queue (queue-heavy).");
     if (print)
     {

@@ -74,6 +74,8 @@ static class Tasks
         foreach (var item in Directory.EnumerateFileSystemEntries(published).Where(path => !Path.GetFileName(path).StartsWith('.') && !path.EndsWith(".app", StringComparison.Ordinal)))
         {
             var name = Path.GetFileName(item);
+            // The plugin runner (a JIT program with its own libraries) stays beside the bundle, out of its signature; the host looks there.
+            if (name == "plugin-runner") continue;
             if (name is "terminfo" or "plugins")
             {
                 Copy(item, Path.Combine(resources, name));
