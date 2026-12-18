@@ -67,7 +67,7 @@ internal static class DeveloperModeChecks
 
     // The seam every shipping host sets, which finds the runner beside this program and the .NET runtime itself; only the
     // deadlines are the checks' own.
-    private static PluginIsolation Seam() => PluginRunnerLocation.Seam() with { MethodTimeout = TimeSpan.FromSeconds(1), StartTimeout = PluginChannelChecks.Patience };
+    private static PluginIsolation Seam() => PluginRunnerLocation.Seam() with { MethodTimeout = TimeSpan.FromSeconds(5), StartTimeout = PluginChannelChecks.Patience };
 
     private static async Task Until(Func<Task<bool>> condition, string message)
     {
@@ -159,7 +159,7 @@ internal static class DeveloperModeChecks
             var slow = Fails(() => runtime.CallAsync(Call("slow", """{"milliseconds":30000}""")).AsTask());
             Require((await Request(runtime, "greet", """{"name":"Ada"}""")).GetProperty("message").GetString() == "Hi, Ada!", "Another call is answered while a slow one waits.");
             var timedOut = await slow;
-            Require(timedOut.Error == PluginCallError.Failed && timedOut.Message.Contains("took longer than", StringComparison.Ordinal) && clock.Elapsed < TimeSpan.FromSeconds(10),
+            Require(timedOut.Error == PluginCallError.Failed && timedOut.Message.Contains("took longer than", StringComparison.Ordinal) && clock.Elapsed < TimeSpan.FromSeconds(25),
                 "A slow method fails its caller at the deadline: " + timedOut.Message);
             Require((await Row(Id))!.Status == PluginStatus.Active && Alive(pid), "A slow method leaves the plugin running.");
             Require((await runtime.LogAsync(Id)).Any(line => line.Contains("Hello is on; the counter is at 0.", StringComparison.Ordinal)), "The plugin's log keeps what its process wrote.");

@@ -24,7 +24,7 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     internal const string ExternalUnsupported = "External plugins are not supported in this version.";
 
     /// <summary>Why an enabled external plugin does not run while Developer Mode is off.</summary>
-    internal const string DeveloperModeOff = "Turn on Developer Mode above to run external plugins.";
+    internal const string DeveloperModeOff = "Turn on Developer Mode in Settings › Plugins to run external plugins.";
 
     private sealed record Subscriber(string PluginId, string Channel, JsonElement? Key, string ClientKey, Channel<object?> Queue);
 
@@ -72,6 +72,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             terminals.SessionClosed = OnSessionClosed;
         }
         Seams.State.ResumeAnswered += OnResumeAnswered;
+        // The runner's .NET runtime is looked for once, here, rather than in the first pass under the runtime's lock.
+        if (Seams.Isolation is { } isolation) _ = Task.Run(isolation.Runtime);
         // Nothing is ended at start-up: strays an earlier instance left are only logged, and offered when their session is resumed.
         _ = Task.Run(() =>
         {

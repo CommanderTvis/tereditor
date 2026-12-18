@@ -64,11 +64,14 @@ public static class PluginRunnerLocation
         yield return "/usr/share/dotnet";
         yield return "/usr/lib/dotnet";
         yield return "/usr/lib64/dotnet";
-        // The SDK that mise installs for a source checkout.
+        // The SDK that mise installs for a source checkout (this repository pins it as http-dotnet).
         var mise = Environment.GetEnvironmentVariable("MISE_DATA_DIR") is { Length: > 0 } data ? data : Path.Combine(home, ".local", "share", "mise");
-        var installs = Path.Combine(mise, "installs", "dotnet");
-        if (Directory.Exists(installs))
-            foreach (var install in Directory.EnumerateDirectories(installs).Order(StringComparer.Ordinal).Reverse()) yield return install;
+        foreach (var tool in new[] { "http-dotnet", "dotnet" })
+        {
+            var installs = Path.Combine(mise, "installs", tool);
+            if (Directory.Exists(installs))
+                foreach (var install in Directory.EnumerateDirectories(installs).Order(StringComparer.Ordinal).Reverse()) yield return install;
+        }
     }
 
     // NativeAOT has no assembly file; a JIT host's runtime directory is shared/Microsoft.NETCore.App/<version> under the root.
