@@ -130,8 +130,11 @@ internal static class PluginSharedFramesChecks
         Process.GetProcessById(pid).Kill();
         E2eWorkspace.Until(() => board.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "PluginSurfaceFailure") || TopLevel.GetTopLevel(board) is null);
         E2eWorkspace.Until(() => held.BuffersHeld == 0);
-        Require(runtime.ListAsync().AsTask().GetAwaiter().GetResult().Single(entry => entry.Id == Id).Status == Tereditor.Plugins.Api.PluginStatus.Failed,
-            "A killed process fails only its plugin.");
+        // The view ends when the channel closes; the plugin fails when the host sees the process exit and its next pass runs.
+        // The two are independent, so the roster is waited for rather than read at once.
+        E2eWorkspace.Until(() => app.Workbench.State.Current.Plugins.Single(entry => entry.Id == Id).Status == Tereditor.Plugins.Api.PluginStatus.Failed);
+        Require(app.Workbench.State.Current.Plugins.Single(entry => entry.Id == Id).Reason?.StartsWith("The plugin", StringComparison.Ordinal) == true,
+            "A killed process fails only its plugin, with the reason.");
         var retried = Task.Run(async () => await runtime.RetryAsync(Id));
         E2eWorkspace.Until(() => retried.IsCompleted && loader.Registry.Active.Contains(Id) && runtime.RunnerPid(Id) is { } fresh && fresh != pid);
         app.ShowTool("plugin:" + Id + ":board");
