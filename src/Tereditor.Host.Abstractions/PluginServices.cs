@@ -19,7 +19,7 @@ public interface IPluginService
     ValueTask<IReadOnlyList<PluginRosterEntry>> ListAsync(CancellationToken cancellationToken = default);
     /// <summary>Re-reads the plugin roots, reconciles, and returns the new roster.</summary>
     ValueTask<IReadOnlyList<PluginRosterEntry>> RescanAsync(CancellationToken cancellationToken = default);
-    /// <summary>Moves a failed plugin back to disabled, reconciles, and returns the new roster.</summary>
+    /// <summary>Moves a failed plugin back to disabled, or ends a running external plugin's process, reconciles (which starts a new one), and returns the new roster.</summary>
     ValueTask<IReadOnlyList<PluginRosterEntry>> RetryAsync(string id, CancellationToken cancellationToken = default);
     /// <summary>Calls a plugin method; failures are <see cref="PluginCallException"/>s.</summary>
     ValueTask<object?> CallAsync(PluginCallRequest request, CancellationToken cancellationToken = default);
@@ -27,4 +27,6 @@ public interface IPluginService
     IAsyncEnumerable<object?> SubscribeAsync(PluginSubscription subscription, CancellationToken cancellationToken = default);
     /// <summary>Reads a builtin plugin's staged file, or a file in an external plugin's assets directory, contained in it. Null when missing.</summary>
     ValueTask<byte[]?> ReadFileAsync(string id, string path, CancellationToken cancellationToken = default);
+    /// <summary>The plugin's latest log lines, oldest first: what its process wrote and what the host said about it (protocol 31). Empty from a host that keeps none.</summary>
+    ValueTask<IReadOnlyList<string>> LogAsync(string id, CancellationToken cancellationToken = default) => ValueTask.FromResult<IReadOnlyList<string>>([]);
 }

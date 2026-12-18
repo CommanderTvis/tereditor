@@ -45,6 +45,8 @@ internal static class RpcCodec
         RpcMessage<PluginChannelMessage>.Read = static (ref ProtoReader reader) => ReadPluginChannelMessage(ref reader, null);
         RpcMessage<PluginRosterMessage>.Write = WritePluginRosterMessage;
         RpcMessage<PluginRosterMessage>.Read = static (ref ProtoReader reader) => ReadPluginRosterMessage(ref reader, null);
+        RpcMessage<PluginLogReply>.Write = WritePluginLogReply;
+        RpcMessage<PluginLogReply>.Read = static (ref ProtoReader reader) => ReadPluginLogReply(ref reader, null);
         RpcMessage<PluginRosterReply>.Write = WritePluginRosterReply;
         RpcMessage<PluginRosterReply>.Read = static (ref ProtoReader reader) => ReadPluginRosterReply(ref reader, null);
         RpcMessage<PluginCallMessage>.Write = WritePluginCallMessage;
@@ -1102,6 +1104,26 @@ internal static class RpcCodec
                 case 17: value.Support = reader.String(); break;
                 case 18: value.AgentRouting = reader.String(); break;
                 case 19: value.ManagedDownload = reader.Bool(); break;
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WritePluginLogReply(ProtoWriter writer, PluginLogReply value)
+    {
+        if (value.Lines is { } field1)
+            foreach (var item in field1) writer.String(1, item ?? throw new ArgumentNullException(nameof(value), "A repeated RPC string is null."));
+    }
+
+    private static PluginLogReply ReadPluginLogReply(ref ProtoReader reader, PluginLogReply? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: (value.Lines ??= new()).Add(reader.String()); break;
                 default: reader.Skip(); break;
             }
         }

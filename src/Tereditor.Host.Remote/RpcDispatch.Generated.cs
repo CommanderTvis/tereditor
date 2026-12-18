@@ -346,6 +346,13 @@ internal static class RpcDispatch
                 await stream.Send(await service.ReadFileAsync(request, context));
                 break;
             }
+            case "IPluginRpc/LogAsync":
+            {
+                var service = ActivatorUtilities.CreateInstance<PluginRpc>(services);
+                var request = await ReadOne<PluginRetryRequest>(stream);
+                await stream.Send(await service.LogAsync(request, context));
+                break;
+            }
             case "IPluginRpc/SurfaceAsync":
             {
                 var service = ActivatorUtilities.CreateInstance<PluginRpc>(services);
@@ -551,6 +558,7 @@ internal static class RpcDispatch
         "IPluginRpc/RetryAsync",
         "IPluginRpc/CallAsync",
         "IPluginRpc/ReadFileAsync",
+        "IPluginRpc/LogAsync",
         "IStateRpc/HandshakeAsync",
         "IStateRpc/GetStateAsync",
         "IStateRpc/ChangeAsync",

@@ -630,3 +630,7 @@
 {"type":"WorkspaceSizeReply","case":"rich","sample":{"Known":true,"Bytes":1099511627778},"bytes":"080110828080808020"}
 {"type":"WorkspaceSizeReply","case":"zero","sample":{"Known":false,"Bytes":0},"bytes":""}
 {"type":"WorkspaceSizeReply","case":"negative-null","sample":{"Known":false,"Bytes":-9223372036854775808},"bytes":"1080808080808080808001"}
+{"type":"PluginLogReply","case":"default","sample":{"Lines":[]},"bytes":""}
+{"type":"PluginLogReply","case":"rich","sample":{"Lines":["first","","\u00FC"]},"bytes":"0a0566697273740a000a02c3bc"}
+{"type":"PluginLogReply","case":"zero","sample":{"Lines":[]},"bytes":""}
+{"type":"PluginLogReply","case":"negative-null","sample":{"Lines":null},"bytes":"","decoded":{"Lines":[]}}

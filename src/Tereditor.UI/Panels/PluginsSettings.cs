@@ -49,7 +49,8 @@ public sealed class PluginsSettings : StackPanel
             Classes = { "settings-description" }
         });
         Ui.Place(header, intro);
-        var rescan = Ui.Button("Rescan", () => _ = Run("Couldn't rescan plugin directories", async () => { if (service is not null) await service.RescanAsync(); }), "refresh");
+        // Reload reads the plugin folders again and restarts each running external plugin whose files changed.
+        var rescan = Ui.Button("Reload", () => _ = Run("Couldn't reload the plugin folders", async () => { if (service is not null) await service.RescanAsync(); }), "refresh");
         rescan.Name = "PluginsRescan";
         rescan.VerticalAlignment = VerticalAlignment.Top;
         rescan.IsEnabled = service is not null;
@@ -63,7 +64,8 @@ public sealed class PluginsSettings : StackPanel
         // A long roster (one plugin per language server) realizes only the cards near the viewport and recycles them.
         rows = new PluginCardList(() => new PluginCard(
             entry => _ = Run($"Couldn't retry {entry.Label}", async () => { if (this.service is not null) await this.service.RetryAsync(entry.Id); }),
-            entry => _ = Toggle(entry)))
+            entry => _ = Toggle(entry),
+            async entry => this.service is null ? [] : await this.service.LogAsync(entry.Id)))
         {
             Name = "PluginRows",
             ItemsSource = cards,

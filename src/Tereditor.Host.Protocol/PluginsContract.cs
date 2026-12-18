@@ -63,6 +63,12 @@ public sealed class PluginRosterMessage
 }
 
 [ProtoContract]
+public sealed class PluginLogReply
+{
+    [ProtoMember(1)] public List<string> Lines { get; set; } = [];
+}
+
+[ProtoContract]
 public sealed class PluginRosterReply
 {
     [ProtoMember(1)] public List<PluginRosterMessage> Plugins { get; set; } = [];
@@ -338,6 +344,8 @@ public interface IPluginRpc
     /// <summary>Server streaming: every later publish that reaches the subscriber; never a replay.</summary>
     IAsyncEnumerable<PluginPushMessage> SubscribeAsync(PluginSubscribeMessage request, CallContext context = default);
     ValueTask<PluginFileReply> ReadFileAsync(PluginFileRequest request, CallContext context = default);
+    /// <summary>A plugin's latest log lines (protocol 31); a host below it answers Unimplemented.</summary>
+    ValueTask<PluginLogReply> LogAsync(PluginRetryRequest request, CallContext context = default);
     /// <summary>Duplex: one client's session with an external plugin's process and its surfaces (protocol 19).</summary>
     IAsyncEnumerable<PluginSurfaceDown> SurfaceAsync(IAsyncEnumerable<PluginSurfaceUp> up, CallContext context = default);
 }

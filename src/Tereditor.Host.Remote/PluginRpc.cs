@@ -20,6 +20,9 @@ public sealed class PluginRpc(PluginRuntime plugins, PluginSurfaceSessions sessi
     public async ValueTask<PluginRosterReply> RetryAsync(PluginRetryRequest request, CallContext context = default) =>
         new() { Plugins = PluginWire.Map(await plugins.RetryAsync(request.Id, context.CancellationToken)) };
 
+    public async ValueTask<PluginLogReply> LogAsync(PluginRetryRequest request, CallContext context = default) =>
+        new() { Lines = [.. await plugins.LogAsync(request.Id, context.CancellationToken)] };
+
     public async ValueTask<PluginCallReply> CallAsync(PluginCallMessage request, CallContext context = default)
     {
         JsonElement parameters;

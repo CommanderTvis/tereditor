@@ -16,6 +16,7 @@ public sealed class LocalPluginAdapter(IPluginService host) : IPluginService
     public ValueTask<object?> CallAsync(PluginCallRequest request, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.CallAsync(request, cancellationToken));
     public IAsyncEnumerable<object?> SubscribeAsync(PluginSubscription subscription, CancellationToken cancellationToken = default) => host.SubscribeAsync(subscription, cancellationToken);
     public ValueTask<byte[]?> ReadFileAsync(string id, string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ReadFileAsync(id, path, cancellationToken));
+    public ValueTask<IReadOnlyList<string>> LogAsync(string id, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.LogAsync(id, cancellationToken));
 }
 
 /// <summary>
@@ -48,6 +49,12 @@ public sealed class RemotePluginAdapter : IPluginService, IDisposable
 
     public async ValueTask<IReadOnlyList<PluginRosterEntry>> RetryAsync(string id, CancellationToken cancellationToken = default) =>
         PluginWire.Map((await service.RetryAsync(new() { Id = id }, Context(cancellationToken))).Plugins);
+
+    public async ValueTask<IReadOnlyList<string>> LogAsync(string id, CancellationToken cancellationToken = default)
+    {
+        try { return (await service.LogAsync(new() { Id = id }, Context(cancellationToken))).Lines; }
+        catch (RpcException error) when (error.StatusCode == StatusCode.Unimplemented) { return []; }
+    }
 
     public async ValueTask<object?> CallAsync(PluginCallRequest request, CancellationToken cancellationToken = default)
     {

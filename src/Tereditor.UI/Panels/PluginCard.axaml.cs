@@ -24,6 +24,8 @@ internal sealed class PluginCardModel(PluginRosterEntry entry, IReadOnlyList<str
     internal string? Locked { get; private set; } = locked;
     /// <summary>Whether the host state still has this refused plugin switched on.</summary>
     internal bool SwitchedOn { get; private set; } = switchedOn;
+    /// <summary>Whether the card shows the plugin's latest log lines.</summary>
+    internal bool LogShown { get; set; }
     internal event Action? Changed;
 
     internal void Update(PluginRosterEntry next, IReadOnlyList<string> nextDependents, string nextSignature, string? nextHeading, string? nextLocked = null, bool nextSwitchedOn = false)
@@ -44,12 +46,16 @@ internal sealed partial class PluginCard : Border
     private readonly TextBlock label, version, originText, supportText, status, description, contributions, reason, dependents, category;
     private readonly Border support;
     private readonly ContentControl icon;
-    private readonly Button retry;
+    private readonly Button retry, restart, log;
+    private readonly ScrollViewer logView;
+    private readonly SelectableTextBlock logText;
+    private readonly Func<PluginRosterEntry, Task<IReadOnlyList<string>>> readLog;
     private readonly Switch toggle;
     private string? iconKey, drawn;
 
-    internal PluginCard(Action<PluginRosterEntry> retryPlugin, Action<PluginRosterEntry> togglePlugin)
+    internal PluginCard(Action<PluginRosterEntry> retryPlugin, Action<PluginRosterEntry> togglePlugin, Func<PluginRosterEntry, Task<IReadOnlyList<string>>> readLog)
     {
+        this.readLog = readLog;
         AvaloniaXamlLoader.Load(this);
         T Part<T>(string name) where T : Control => this.FindControl<T>(name)!;
         label = Part<TextBlock>("PluginLabel"); version = Part<TextBlock>("PluginVersion"); originText = Part<TextBlock>("PluginOriginText");
@@ -61,7 +67,16 @@ internal sealed partial class PluginCard : Border
         label.FontSize = Ui.FontSize;
         retry = Ui.Button("Retry", () => { if (Model is { } model) retryPlugin(model.Entry); });
         retry.Name = "PluginRetry";
-        Part<ContentControl>("PluginRetrySlot").Content = retry;
+        // An external plugin runs in a process of its own: Restart starts a new one, Log shows what it wrote lately.
+        restart = Ui.Button("Restart", () => { if (Model is { } model) retryPlugin(model.Entry); });
+        restart.Name = "PluginRestart";
+        log = Ui.Button("Log", () => _ = ToggleLog());
+        log.Name = "PluginLogToggle";
+        logView = Part<ScrollViewer>("PluginLogView");
+        logText = Part<SelectableTextBlock>("PluginLog");
+        var buttons = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(retry); buttons.Children.Add(restart); buttons.Children.Add(log);
+        Part<ContentControl>("PluginRetrySlot").Content = buttons;
         // The switch only asks; the host's snapshot moves it.
         toggle.CheckedChange += next =>
         {
@@ -109,6 +124,11 @@ internal sealed partial class PluginCard : Border
         Text(reason, troubled ? entry.Reason ?? entry.Status.ToString().ToLowerInvariant() : entry.Status == Status.Disabled && entry.Reason is { Length: > 0 } why ? why : model.Locked);
         Text(dependents, model.Dependents.Count > 0 ? $"Also used by {string.Join(", ", model.Dependents)}. Disabling turns them off too." : null);
         retry.IsVisible = entry.Status == Status.Failed;
+        restart.IsVisible = entry is { Origin: Origin.External, Status: Status.Active };
+        log.IsVisible = entry.Origin == Origin.External;
+        log.Content = model.LogShown ? "Hide log" : "Log";
+        logView.IsVisible = model.LogShown && entry.Origin == Origin.External;
+        if (logView.IsVisible) _ = ShowLog(model);
         toggle.Label = entry.Label + " enabled";
         // A refused or failed plugin cannot run here: its switch shows off and stays disabled (a failed one keeps Retry).
         // A refused plugin still switched on in host state shows on, so the user can turn it off.
@@ -116,6 +136,26 @@ internal sealed partial class PluginCard : Border
         toggle.IsChecked = entry.Status != Status.Disabled && !refused;
         toggle.IsEnabled = model.Locked is null && !refused;
         ToolTip.SetTip(toggle, refused ? entry.Reason : model.Locked);
+    }
+
+    private async Task ToggleLog()
+    {
+        if (Model is not { } model) return;
+        model.LogShown = !model.LogShown;
+        log.Content = model.LogShown ? "Hide log" : "Log";
+        logView.IsVisible = model.LogShown;
+        if (model.LogShown) await ShowLog(model);
+    }
+
+    // The host reads the log off this thread; the lines land only while the card still shows the same plugin.
+    private async Task ShowLog(PluginCardModel model)
+    {
+        IReadOnlyList<string> lines;
+        try { lines = await readLog(model.Entry); }
+        catch (Exception error) when (error is not OperationCanceledException) { lines = ["Couldn't read the log: " + error.Message]; }
+        if (!ReferenceEquals(Model, model) || !model.LogShown) return;
+        logText.Text = lines.Count == 0 ? "Nothing logged yet." : string.Join("\n", lines);
+        logView.ScrollToEnd();
     }
 
     private static void Text(TextBlock block, string? value)
