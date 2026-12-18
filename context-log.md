@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-18 — Tester fixes batch
+
+Images draw in the viewer and image diffs read as cards; Git Graph rows start at the top with a commit hover card; Model providers and Settings scroll and size fixed (dialog uses most of the window, nav shows parents); tunnel settings follow the Tailscale plugin; Memory guard is off by default with a limit per terminal; tools are found on the login-shell PATH on macOS (Settings › Host shows it). The plugin-shared-frames check awaits the failure. Checked in the cloud only; none seen live.
+
 ## 2026-12-18 — Developer Mode and isolated plugins
 
 Developer Mode runs external plugins from user folders, each in its own process (host half and Skia UI half, frames through shared memory). Settings › Plugins has the switch, folders, Retry, Restart, Log and Reload. Sample plugin, SDK props and docs in docs/plugins.md. Checked on Linux only (--developer-mode, --plugin-shared-frames); not on macOS, Windows or NativeAOT. Marketplace is a non-goal.
