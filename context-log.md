@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-18 — Developer Mode and isolated plugins
+
+Developer Mode runs external plugins from user folders, each in its own process (host half and Skia UI half, frames through shared memory). Settings › Plugins has the switch, folders, Retry, Restart, Log and Reload. Sample plugin, SDK props and docs in docs/plugins.md. Checked on Linux only (--developer-mode, --plugin-shared-frames); not on macOS, Windows or NativeAOT. Marketplace is a non-goal.
+
 ## 2026-12-18 — Remove for MCP servers
 
 The MCP row menu has Remove… for servers the user owns (user, project and local scopes); plugin, connector and managed servers cannot be removed and say why. Checked in the cloud only.
