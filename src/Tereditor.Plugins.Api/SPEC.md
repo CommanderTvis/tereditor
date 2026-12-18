@@ -50,7 +50,7 @@ shared state and the workbench. What an isolated plugin may reach is in the
 | assembly | holds |
 | --- | --- |
 | `Tereditor.Plugins.Api` | identity and names (`PluginIdentity.cs`, `PluginApi.Generation`), the manifest and categories (`PluginManifest.cs`, `PluginCategories.cs`), roster and agent records (`PluginRoster.cs`), contracts and JSON (`PluginContract.cs`, `PluginJson.cs`), tools (`PluginTool.cs`), crossing attributes (`PluginCrossing.cs`, `isolation-pending.txt`), the shared tool-list call every agent contract merges (`AgentTools.cs`: `AgentToolsContract.Tools`, `ListedTools`), agent launch, install probe and routing (`AgentLaunch.cs`, `AgentInstall.cs`, `AgentRouting.cs`), instruction section values (`InstructionSections.cs`) |
-| `Tereditor.Plugins.Api.Host` | `IPluginHostContext` and `PluginHostModule` (`PluginHostContext.cs`), host value types (`PluginHostTypes.cs`), language servers (`LanguageServerTypes.cs`), repo hosting (`RepoHost.cs`), runtimes (`RuntimeTypes.cs`), processes (`ProcessHost.cs`), workspace environment (`WorkspaceEnvironmentEdit.cs`), the known agent executables (`AgentExecutables.cs`) and the generated-instructions file rules (`GeneratedInstructions.cs`) |
+| `Tereditor.Plugins.Api.Host` | `IPluginHostContext` and `PluginHostModule` (`PluginHostContext.cs`), host value types (`PluginHostTypes.cs`), language servers (`LanguageServerTypes.cs`), repo hosting (`RepoHost.cs`), runtimes (`RuntimeTypes.cs`), processes (`ProcessHost.cs`), workspace environment (`WorkspaceEnvironmentEdit.cs`), the known agent executables (`AgentExecutables.cs`), the host's one executable lookup (`ExecutableSearch.cs`) and the generated-instructions file rules (`GeneratedInstructions.cs`) |
 | `Tereditor.Plugins.Api.UI` | `IPluginUIContext` and `PluginUIModule` (`PluginUIContext.cs`), registrations and slot/page ids (`PluginUIRegistrations.cs`), UI value types (`PluginUITypes.cs`), the Agent pane (`AgentPane.cs`), the agent roster (`AgentRoster.cs`), repo hosting UI (`RepoHostUI.cs`), and the selection kept for plugin documents (`PluginDocumentSelection.cs`) |
 
 ### When something should be a plugin
@@ -1571,6 +1571,12 @@ undecided. It reads files, so a plugin calls it from its host half; `AgentInstal
 a launcher that is not installed. An undecided probe leaves the launcher available. `AgentArgument.Valid` is the rule
 for a word an agent pane passes to its tool as one argument without a shell: not empty, within a length, no
 surrounding blanks or control characters, and not an option.
+
+`ExecutableSearch` (Plugins.Api.Host) is the host's `which`. `SearchPath` is the process `PATH`, which the host sets to
+the login shell's merged `PATH` once it has read it ([Host core](../Tereditor.Host.Core/SPEC.md)). `Find(name, path?)`
+skips empty and relative entries, needs the executable bit on POSIX and tries `PATHEXT` on Windows. `FindAsync` and
+`WhenResolvedAsync` wait for the host's first resolution (seconds at most) before a miss is final, so a host half
+that caches "not installed" calls one of them first; the agent install probes do.
 
 ### Agent roster
 

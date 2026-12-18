@@ -573,7 +573,9 @@ signals. `MemoryTerminalCatalog` has no shells and reports `NotSupportedExceptio
   `OperationCanceledException`.
 - The environment is read at each spawn with the caller's overrides applied (null removes a variable),
   and the program is resolved against that `PATH`, so an environment repaired after startup reaches every
-  later child. A program that is missing or cannot start throws `Win32Exception`.
+  later child. A bare name is found with `ExecutableSearch` (absolute entries only); one missing while the host is still
+  resolving the login shell's `PATH` waits for that first ([Host core](SPEC.md)). A program that is missing or cannot
+  start throws `Win32Exception`.
 - Standard output is returned as bytes and decoded as UTF-8 on request; standard error is text.
 - Windows has no session to detach from: the same contract runs over `System.Diagnostics.Process`, with
   the process tree standing in for the group.

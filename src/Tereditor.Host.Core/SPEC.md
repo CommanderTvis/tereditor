@@ -108,6 +108,28 @@ Invalid input is rejected atomically; Core never tokenizes text.
   [Terminals.SPEC.md](Terminals.SPEC.md)): an explicit working directory, its own session, closed input,
   captured output, a wall-clock budget and, for Git, `LC_ALL=C` so diagnostics are parseable. Expiry and
   cancellation kill the child's whole process group. Launching an editor is the one unbounded spawn.
+- Tools run with the login shell's `PATH` (`ToolPath.cs`). An app started from the Dock, Finder, a desktop launcher or
+  the Start menu inherits a minimal `PATH`, so composition roots (desktop app, headless, remote server) call
+  `HostStateStore.StartToolPath` once; the checks turn `ToolPath.AutoStart` off and drive fake shells (`--tool-path`).
+  In the background it applies the login shell's `PATH` cached from the last start (`tool-path.json` in the state
+  directory, same shell only), then runs `$SHELL -l -i -c` once from the home folder, with closed input, no terminal,
+  `TERM=dumb`, `TEREDITOR_RESOLVING_ENVIRONMENT=1`, the launch `PATH` and no `TEREDITOR_TOKEN` or shell-integration
+  variables, and reads `printenv PATH` between two random markers, so start-up noise, a nonzero exit and logout
+  output do not matter. A failed or hung interactive run (5 s budget, group kill) gets one `-l -c` try; csh and tcsh
+  get `-i -c`, then `-c`. Windows reads the registry's machine then user `PATH` instead, expanded.
+- The merged `PATH` is: the launch `PATH`'s entries the shell lacks (an activated virtualenv keeps precedence), the
+  shell's, the `extra-path` folders, then the usual tool folders that exist (Homebrew, `/usr/local`, `~/.local/bin`,
+  `~/go/bin`, `~/.cargo/bin`, mise, asdf, Volta, Bun, Deno, pyenv, rbenv, pnpm, Nix, snap, SDKMAN's and nvm's
+  newest; WinGet, Scoop, npm, Git and GitHub CLI on Windows). Only absolute entries count, each once. It becomes the
+  process's `PATH`, so every child and every lookup inherits it, and host state shows it (`HostState.ToolPath`). On
+  failure the problem is shown and the launch `PATH` plus those folders stay in use.
+- Every `which` in the host is `ExecutableSearch` (Plugins.Api.Host, public): absolute entries only, executable bits on
+  POSIX, `PATHEXT` on Windows. `ChildProcess.RunAsync` and `ExecutableSearch.FindAsync` that miss while the first
+  resolution runs wait for it, the language service waits before probing tools and keys its probe cache by `PATH`, and
+  agent install and version probes wait too, so no "not found" is remembered from before. A final miss through
+  `FindAsync` re-resolves when the start-up files' sizes and times changed (at most every 5 s); Settings › Host's
+  Read again re-resolves at once (`tool-path-refresh`). The language servers' rule against workspace executables still
+  filters what `PATH` finds.
 - User shells receive the host environment minus `TEREDITOR_TOKEN`, with `TERM=xterm-256color`,
   `COLORTERM=truecolor` and a UTF-8 locale when none is configured (without one, line editing is
   byte-oriented and a backspace over a multi-byte character corrupts the line).
@@ -119,18 +141,14 @@ Invalid input is rejected atomically; Core never tokenizes text.
 
 ## Not built
 
-- Login-shell `PATH` and `SSH_AUTH_SOCK` repair for a host launched from Finder, launchd or a service
-  manager. On Unix, always probe the login shell once with an OS-base `PATH`, rather than guessing
-  completeness from user-directory markers; prepend inherited entries absent from the login result so
-  activated environments retain precedence. Use a bounded probe with a non-interactive retry and leave
-  the inherited `PATH` untouched on failure.
+- `SSH_AUTH_SOCK` repair for a host launched from Finder, launchd or a service manager (`PATH` is repaired, see Get right).
 - Import the remaining login-shell environment once at startup for GUI-launched hosts without `TERM`, and only for
   a launcher that opts in. An
   embedder or test that does not opt in keeps the environment it was given: with the import on by default a
   test process copied the developer's login environment, provider API keys included, and later suites spent
   real tokens. tereditor's launchers would opt in the same way, and the host should read `${VAR}` references in
   configuration the user copies from vendor docs from the imported environment.
-  Reuse the `PATH` probe: a marker-delimited, NUL-separated environment ignores shell startup chatter,
+  Reuse the `PATH` probe (`ToolPath.cs`, which prints only `PATH`): a marker-delimited, NUL-separated environment ignores shell startup chatter,
   with interactive login first and a login-only retry. Existing process variables win; exclude `PATH`,
   `PWD`, `OLDPWD`, `SHLVL`, `_` and tereditor's own `TEREDITOR_*` controls. Imported exports become
   available to the host and its children, including secrets the user's shell exports.

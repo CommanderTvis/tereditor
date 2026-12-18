@@ -245,6 +245,10 @@ The keys:
   (default off) makes an app with an embedded host start serving it at launch (see the Remote module).
   `developer-mode` (default off, protocol 31) lets the host run the external plugins the user turned on, each in a
   plugin process of its own ([Plugins](Plugins.SPEC.md#no-external-code)); a change schedules a reconcile.
+  `extra-path` (default empty, protocol 32) lists folders the host searches for tools after the login shell's `PATH`,
+  one absolute path per line, at most 32 of at most 1024 characters, trimmed and distinct; a relative or control-bearing
+  folder rejects the batch. A change reaches the tool `PATH` at once ([Host core](SPEC.md)). The `tool-path-refresh`
+  change (protocol 32) leaves state as it is and makes the host ask the login shell again.
   `onboarding-done` (default off; a store the checks' harness opens without a state file starts with it on,
   `HostStateStore.FreshOnboardingDone`). `changes-outline-width` is 0 (default) or whole pixels 160–1200, the Changes review's file tree width (loaded values outside it fall back to 0), `default-agent` is empty or a plugin id (`PluginIdentity.IsPluginId`; a
   loaded value that is neither reads as empty). `keymap` selects a preset (below).
@@ -307,6 +311,9 @@ fields (an older profile) has no presets and IntelliJ active. The rules and the 
 - `Platform` and `HomeDirectory` (the host's own user home, `Environment.SpecialFolder.UserProfile`) are set at
   snapshot time and never persisted. `HomeDirectory` rides as additive `StateReply` member 34 (empty is null): an older
   host sends none and a client then abbreviates no path. Clients show exactly that folder as `~` (see the UI Kit SPEC).
+- `ToolPath` (protocol 32, `StateReply` member 36, never persisted) is the `PATH` the host runs tools with, where its
+  first part came from (`shell`, `cache`, `registry` or `process`), the shell asked and why it gave nothing. Settings ›
+  Host shows it with the `extra-path` box and Read again; an older host sends none and the page says it is too old.
 - `ConnectedThroughTailscale` is per connection, not shared state: whether the receiving client reached the host over
   Tailscale.
 

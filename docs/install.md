@@ -53,6 +53,15 @@ differs from macOS.
 Install the APK from the releases page. The app is a client for a tereditor host on another machine, so set up
 a host first. See [Android client](android.md) and [Pair over Tailscale](tailscale.md).
 
+## Tools not found
+
+An app started from the Dock, Finder, a desktop launcher or the Start menu does not get your shell's PATH. So at start
+tereditor asks your login shell for its PATH in the background (on Windows it reads the system and user PATH), and
+finds `gh`, `git`, `go`, language servers and agent CLIs there. Settings › Host › Tool PATH shows the PATH in use and
+where it came from. If a tool is still not found, add its folder under Extra folders, or fix your shell start-up files
+and choose Read again. The host sets `TEREDITOR_RESOLVING_ENVIRONMENT=1` while it asks, so a slow start-up file can
+skip work then.
+
 ## First run
 
 Open a project with **+** in Projects or ⌘O, then create a workspace with ⌘N. [Using tereditor](using.md) covers the
