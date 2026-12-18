@@ -35,10 +35,10 @@ internal static class Pictures
         }
     };
 
-    /// <summary>Raster bytes as a bitmap, or null when the side is absent, too large to preview or not decodable.</summary>
+    /// <summary>Raster bytes as a bitmap, or null when the side is absent, over the file size limit or not decodable.</summary>
     internal static async Task<Bitmap?> RasterAsync(ResourceContent content, CancellationToken token)
     {
-        if (content is not ResourceContent.Bytes { ByteLength: <= FileLimits.PreviewBytes } bytes) return null;
+        if (content is not ResourceContent.Bytes { ByteLength: <= FileLimits.EditableBytes } bytes) return null;
         var data = await bytes.Load(token);
         return await Task.Run(() =>
         {
@@ -95,7 +95,11 @@ internal sealed class ImageView : Grid, IResourceBody, IDisposable
     private readonly TextBlock details = Ui.Text("", Ui.Muted, 12);
     private readonly Image image = new() { Name = "ImagePicture" };
     private readonly Border checker = new() { Background = Pictures.Checkerboard(), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly ScrollViewer scroll = new();
+    // Fit draws the picture straight in the pane. A scroll viewer around a picture wider or taller than the pane arranged it at
+    // zero size, so only a picture at natural size or zoom is scrolled.
+    private readonly ScrollViewer scroll = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly Grid area = new() { ClipToBounds = true };
+    private bool? hosted;
     private Bitmap? bitmap;
     private ImageViewState state;
     private long byteLength;
@@ -115,9 +119,8 @@ internal sealed class ImageView : Grid, IResourceBody, IDisposable
         fit.Click += (_, _) => Apply(state with { Fit = true });
         natural.Click += (_, _) => Apply(new(false, 1));
         checker.Child = image;
-        scroll.Content = checker;
         Ui.Place(this, bar);
-        Ui.Place(this, scroll, 1);
+        Ui.Place(this, area, 1);
         _ = LoadAsync(view.Content);
     }
 
@@ -162,16 +165,25 @@ internal sealed class ImageView : Grid, IResourceBody, IDisposable
         {
             image.Width = image.Height = double.NaN;
             image.Stretch = Stretch.Uniform; image.StretchDirection = StretchDirection.DownOnly;
-            scroll.HorizontalScrollBarVisibility = scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            Host(checker, scrolled: false);
         }
         else
         {
             image.Width = size.Width * state.Zoom; image.Height = size.Height * state.Zoom;
             image.Stretch = Stretch.Fill; image.StretchDirection = StretchDirection.Both;
-            scroll.HorizontalScrollBarVisibility = scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            Host(checker, scrolled: true);
         }
         var zoom = state.Fit ? "fit" : (state.Zoom * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
         details.Text = $"{size.Width} × {size.Height} · {ResourceCards.Bytes(byteLength)} · {zoom}";
+    }
+
+    private void Host(Border picture, bool scrolled)
+    {
+        if (hosted is { } current && current == scrolled) return;
+        hosted = scrolled;
+        scroll.Content = null; area.Children.Clear();
+        if (scrolled) { scroll.Content = picture; area.Children.Add(scroll); }
+        else area.Children.Add(picture);
     }
 
     public void Dispose()

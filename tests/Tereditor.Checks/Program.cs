@@ -875,6 +875,12 @@ internal static class Program
             ResourceChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--images"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            ImageChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--documents"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
