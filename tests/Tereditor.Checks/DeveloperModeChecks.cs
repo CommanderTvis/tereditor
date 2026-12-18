@@ -65,7 +65,9 @@ internal static class DeveloperModeChecks
         File.WriteAllText(Path.Combine(folder, PluginManifest.FileName), manifest.ToJsonString());
     }
 
-    private static PluginIsolation Seam(PluginChannelChecks.RunnerLaunch runner) => PluginIsolatedUIChecks.Seam(runner) with { MethodTimeout = TimeSpan.FromSeconds(1) };
+    // The seam every shipping host sets, which finds the runner beside this program and the .NET runtime itself; only the
+    // deadlines are the checks' own.
+    private static PluginIsolation Seam() => PluginRunnerLocation.Seam() with { MethodTimeout = TimeSpan.FromSeconds(1), StartTimeout = PluginChannelChecks.Patience };
 
     private static async Task Until(Func<Task<bool>> condition, string message)
     {
@@ -97,7 +99,9 @@ internal static class DeveloperModeChecks
         File.WriteAllText(Path.Combine(more, "broken", PluginManifest.FileName), "{ \"id\": \"broken\", ");
         Install(Path.Combine(more, "no-host"), manifest => { manifest["id"] = "no-host"; manifest["host"] = "Missing.dll"; });
         var stateDirectory = Path.Combine(root, "state");
-        var seam = Seam(runner);
+        var seam = Seam();
+        Require(seam.Runner == Path.Combine(AppContext.BaseDirectory, "plugin-runner", OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner") &&
+            PluginRunnerLocation.FindDotnetRoot() == runner.DotnetRoot, "A shipping host finds the runner beside it and the .NET runtime this process runs on.");
         var state = new HostStateStore(stateDirectory);
         var runtime = new PluginRuntime(new PluginHostSeams { StateDirectory = stateDirectory, State = state, Builtins = [], Isolation = seam, Log = (_, _, _) => { } });
         int pid;
@@ -114,7 +118,7 @@ internal static class DeveloperModeChecks
                 AppDomain.CurrentDomain.GetAssemblies().All(assembly => assembly.GetName().Name != "Tereditor.Samples.Hello"), "No plugin code loads into the host, on or off.");
             var broken = (await runtime.ListAsync()).Single(entry => entry.Id.StartsWith("__refused:", StringComparison.Ordinal));
             Require(broken is { Status: PluginStatus.Refused } && broken.Reason!.StartsWith("invalid manifest", StringComparison.Ordinal), "A broken manifest is listed with its reason: " + broken.Reason);
-            Console.WriteLine("PASS developer mode off: a plugin in a folder the user added is listed and refused with how to turn Developer Mode on, no process starts and no plugin code loads; a broken manifest is listed with its reason");
+            Console.WriteLine("PASS developer mode off: with the shipping seam, which finds the runner and the .NET runtime itself, a plugin in a folder the user added is listed and refused with how to turn Developer Mode on, no process starts and no plugin code loads; a broken manifest is listed with its reason");
 
             // On: the plugin's process starts, and the plugin runs its host half there.
             await state.ChangeAsync([HostStateChange.Setting("developer-mode", "true")]);
