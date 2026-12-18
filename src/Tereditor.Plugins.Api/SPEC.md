@@ -78,7 +78,7 @@ a capability restricted to builtin plugins would be unavailable to almost every 
 
 External plugins run only in Developer Mode, the user's switch for their own trusted plugins
 ([Developer Mode](Security.SPEC.md#developer-mode)). The host discovers them and lists them in the roster; while
-Developer Mode is off it refuses one that is enabled, with the reason "Turn on Developer Mode above to run external
+Developer Mode is off it refuses one that is enabled, with the reason "Turn on Developer Mode in Settings › Plugins to run external
 plugins." On, each runs in its own runner process ([Isolated runtime](#isolated-runtime)). Neither the host nor the
 app loads an external assembly, so both are free of dynamic code loading and can be published as NativeAOT.
 
@@ -999,9 +999,10 @@ loading by path live only in the plugin runner.
 The plugin runner is the only JIT process. It is meant to ship with a self-contained .NET runtime beside
 tereditor's binaries, with the shared assemblies (the API, Avalonia, SkiaSharp, the kit, and the shared chat
 contract and view, `Tereditor.Plugins.Chat` and `Tereditor.Plugins.Chat.UI`, so an external agent plugin can offer
-the shared chat mode) precompiled with ReadyToRun. Today it is framework-dependent: a build of the desktop app stages
-it at `plugin-runner/` beside the app, a publish does so with `TereditorPluginRunner=true` (the `native` task passes
-it), and the host starts it on the .NET runtime it finds (`PluginRunnerLocation`: `DOTNET_ROOT`, this process's
+the shared chat mode) precompiled with ReadyToRun. Today it is framework-dependent: a build of the desktop app, the remote host
+or headless tereditor stages it at `plugin-runner/` beside the program (`Tereditor.Plugins.Runner/Stage.targets`), a
+publish does so with `TereditorPluginRunner=true` (the `native` task passes it; on macOS it stays beside the bundle,
+outside its signature), and the host starts it on the .NET runtime it finds (`PluginRunnerLocation`: `DOTNET_ROOT`, this process's
 runtime when it is not NativeAOT, then the usual install locations; `TEREDITOR_PLUGIN_RUNNER` names another runner).
 Packages do not ship it yet.
 
@@ -1105,7 +1106,9 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
 - The host starts one runner in `plugin` mode for the plugin. The runner loads both halves into one
   `AssemblyLoadContext` before it answers `Ready` (both may be the same assembly): the assemblies the runner ships
   (the framework, the API, the kit, the chat contract, Avalonia) are shared, and everything else comes from the
-  plugin's directory. An assembly it cannot load fails the plugin with that reason.
+  plugin's directory, copied without its assets into the plugin's temporary directory first, so a rebuild of a running
+  plugin never meets a locked or mapped file and a restart loads the files as they are then. An assembly it cannot
+  load fails the plugin with that reason.
 - The host half. The host asks the runner for the contract as names (`DescribeHost`: wire version, methods, and each
   channel's kind, snapshot and key) and builds a stand-in contract over JSON (`IsolatedHostModule`), so dispatch,
   the roster's channels and contract intake work as for a builtin. It then activates the half (`ActivateHost`, with

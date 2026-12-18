@@ -96,7 +96,7 @@ dependency's desiredness is resolved before its dependent reads it. External plu
 enabled external plugin is desired only behind the isolation seam (`PluginHostSeams.Isolation`, below) and with
 Developer Mode on: after the dependency check, which gives its reason first, the pass marks it `Refused` with "External
 plugins are not supported in this version." when the seam is null (a browser's host, and the checks' bare runtimes),
-with "Turn on Developer Mode above to run external plugins." while `HostSettings.DeveloperMode` is off, and with the
+with "Turn on Developer Mode in Settings › Plugins to run external plugins." while `HostSettings.DeveloperMode` is off, and with the
 seam's own reason otherwise. Like a dependency refusal, this one is decided again on every pass, so turning the plugin
 off returns it to `Disabled`; a change of Developer Mode schedules a pass, and a running plugin that pass refuses is
 stopped and shows the reason. Activation refuses an external entry the same way, so no path reaches its code. Changing a builtin's
@@ -172,7 +172,9 @@ An external directory whose manifest claims a builtin plugin's id is refused rat
 Discovery lists only the roots it is handed (`<stateDir>/plugins` and `HostState.PluginPaths`); it never walks a
 project tree, and a root that does not exist is skipped, not thrown. A root that holds a `tereditor-plugin.json`
 itself is one plugin, not a list of them, and its id need not match its folder's name, since the user named that
-folder (a plugin's build output, such as `bin/Release/net11.0`). It keeps no memory: every directory under
+folder (a plugin's build output, such as `bin/Release/net11.0`). When two folders hold the same id (a plugin's Debug
+and Release outputs both added), the first found runs and the other is refused with "plugin <id> is already loaded
+from <folder>"; roots are read in order, `<stateDir>/plugins` first. It keeps no memory: every directory under
 every root is read fresh, and an unreadable or invalid `tereditor-plugin.json` becomes a refused entry rather
 than being dropped, so a mistyped manifest is visible in the roster. Each entry is checked with its link target
 unresolved: a symbolic link is refused outright, naming the entry, rather than followed, because the one
@@ -196,9 +198,9 @@ which `App.cs`, `RemoteServer.Create` and headless tereditor's `Program.cs` set 
 
 - The seam names the runner, what its environment adds (the host's `PATH`), how its .NET runtime is found, whether a
   sandbox is required (no), the start timeout and the method timeout. `PluginRunnerLocation` finds the runner at
-  `plugin-runner/` beside the host's own files (`TEREDITOR_PLUGIN_RUNNER` names another) and the runtime in
-  `DOTNET_ROOT`, this process's runtime when it is not NativeAOT, the usual install locations or mise's, once and off
-  the UI thread. An enabled external plugin is refused with "This build has no plugin runner." when the runner is
+  `plugin-runner/` beside the host's own files, or beside the app bundle when the host runs from a macOS bundle
+(`TEREDITOR_PLUGIN_RUNNER` names another), and the runtime in
+  `DOTNET_ROOT`, this process's runtime when it is not NativeAOT, the usual install locations or mise's, once, on the thread pool when the runtime starts. An enabled external plugin is refused with "This build has no plugin runner." when the runner is
   missing, "The plugin runner needs the .NET N runtime, which was not found. …" without a runtime, "This host
   cannot sandbox external plugins yet." when the seam requires a sandbox (none is applied yet), "This external plugin
   has neither a host half nor a UI half to run." for a manifest with neither, and "This host keeps no plugin files."
@@ -210,7 +212,8 @@ which `App.cs`, `RemoteServer.Create` and headless tereditor's `Program.cs` set 
   (`ActivateHostHalfAsync`): the process's contract becomes an `IsolatedHostModule` on the entry, whose methods,
   channels and tools the runtime routes as JSON through an ordinary `PluginHostContext` (a tool's schema is the one
   the process made, `ActivationTables.ToolSchemas`), its publishes are published as the plugin's, and its settings
-  changes reach the process. An activation that does not finish in 30 seconds fails the plugin. A method call that
+  changes reach the process, where stored settings its type cannot read fall back to its defaults. An activation
+  that does not finish in 30 seconds fails the plugin. A method call that
   does not answer within `PluginIsolation.MethodTimeout` (60 seconds) fails its caller with the reason; the plugin
   keeps running. Release runs the host half's disposer in the process, bounded by the dispose timeout, before it
   ends the process. The activation owns the process from spawn: a superseded

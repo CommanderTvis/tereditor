@@ -19,11 +19,14 @@ nothing it starts holds it.
 - `plugin`: one external plugin's process. `Init` names the plugin's directory, its UI and host assemblies (either
   may be absent, and both may be one assembly), its assets and its state directories; one `PluginLoadContext` loads
   both halves, sharing every assembly the runner ships (its trusted platform list) and taking the rest from the
-  plugin's directory only, and the runner answers `Ready`, or `Ready` with the reason it could not. The host half
+  plugin's directory only (from a copy of it, without its assets, in the plugin's temporary directory, which the host
+  empties before each start: `PluginLoadContext.ShadowCopy`), and the runner answers `Ready`, or `Ready` with the reason it could not. The host half
   (`HostHalf`) runs on the thread pool through the generated `IsolatedPluginHostContext`: it implements the plugin's
   own slice itself (`IPluginHostContextLocal`: id, log, directories, state files, settings and their observers,
   methods, channels and tools), keeps the typed handlers, makes each tool's schema from its parameters' type, and
-  answers `RunnerPlugin`'s host members; a publish goes to the host and to the UI half's subscriptions in the process. Each client context the host lends gets its own activation through the generated proxy: one-ways
+  answers `RunnerPlugin`'s host members; a publish goes to the host and to the UI half's subscriptions in the process.
+  Stored settings the plugin's type cannot read (a field renamed or retyped) read as its defaults, with a warning in the
+  log, since the host stores an external plugin's settings unchecked. Each client context the host lends gets its own activation through the generated proxy: one-ways
   `Activate` makes on it are kept and answered in the activation's reply, settings arrive as mirrors and reach
   `OnSettings` observers, `ReadAssetAsync` reads inside the assets directory, and the log goes to standard error.
   The plugin's code runs on the Avalonia UI thread of `RunnerPlatform`: tereditor's remote platform backend
