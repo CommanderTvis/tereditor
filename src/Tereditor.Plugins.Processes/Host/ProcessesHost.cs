@@ -44,7 +44,7 @@ public sealed class ProcessesHost : PluginHostModule
                     : new PluginToolResult(processes.ReleaseOwned(terminal, arguments.Pid) ? $"Released pid {arguments.Pid}." : $"This terminal had not reported pid {arguments.Pid}; nothing changed."))));
             // Read-only: the guard's own state and events, never a process listing; the report names terminals tereditor started and no command lines.
             context.Tool(new PluginTool<ProcessesStatusParams>(ProcessesPlugin.StatusTool, "Why a terminal program was stopped",
-                "Read-only. Answers, as compact JSON, whether tereditor's terminal memory guard is on and its limits (per terminal, total, grace seconds, protected programs, physical memory), each terminal of this host with its memory against its limit, the guard state (Ok, Warned, Terminating, Killing) and its largest program, and the guard's recent events (kind, time, terminal, text; newest last, up to 50; kept in ~/.tereditor/logs/memory-guard.log, so they survive a restart and a closed terminal). Call it when a build, test run or server in a terminal died with exit code 143 (SIGTERM) or 137 (SIGKILL), or csc or dotnet vanished: a Stopped or Killed event naming the program, its pid and size, in your workspace and near that time, means the guard ended it. Lists only terminals tereditor started; no command lines, no environment, no other processes.",
+                "Read-only. Answers, as compact JSON, whether tereditor's terminal memory guard is on and its limits (default per terminal, total or none, grace seconds, protected programs, physical memory), each terminal of this host with its memory against its limit (its own, set by the user for that terminal, or the default; \"no limit\" when none), the guard state (Ok, Warned, Terminating, Killing) and its largest program, and the guard's recent events (kind, time, terminal, text; newest last, up to 50; kept in ~/.tereditor/logs/memory-guard.log, so they survive a restart and a closed terminal). Call it when a build, test run or server in a terminal died with exit code 143 (SIGTERM) or 137 (SIGKILL), or csc or dotnet vanished: a Stopped or Killed event naming the program, its pid and size, in your workspace and near that time, means the guard ended it. Lists only terminals tereditor started; no command lines, no environment, no other processes.",
                 async (_, call, token) => new PluginToolResult(await Task.Run(() => processes.MemoryGuardReport(call.WorkspaceId), token))));
             context.Prompt(new PromptContribution
             {
@@ -62,7 +62,7 @@ public sealed class ProcessesHost : PluginHostModule
         processes.ManageOwned(true);
         // The guard reads the settings at every sample, so the switch and the limits apply at once; disabling the plugin withdraws it.
         processes.ManageMemoryGuard(() => context.Settings<ProcessesSettings>() is { MemoryGuard: true } settings
-            ? (settings.PerTerminalMb, settings.TotalMb, settings.GraceSeconds, settings.Protect) : null);
+            ? (settings.PerTerminalMb, settings.TotalMb, settings.GraceSeconds, settings.Protect, TerminalLimits(settings)) : null);
         // Disabling forgets the records without stopping the processes: the user opted out of having them managed.
         return ValueTask.FromResult<PluginDisposer?>(() =>
         {
@@ -70,6 +70,13 @@ public sealed class ProcessesHost : PluginHostModule
             processes.ManageOwned(false);
             return ValueTask.CompletedTask;
         });
+    }
+
+    private static Dictionary<TerminalRef, int> TerminalLimits(ProcessesSettings settings)
+    {
+        var limits = new Dictionary<TerminalRef, int>();
+        foreach (var item in settings.TerminalLimits) limits[new(item.WorkspaceId, item.TabKey)] = item.Mb;
+        return limits;
     }
 
     private sealed class HostSource(IPluginHostContext context, IProcessHost processes) : IProcessSource
@@ -95,7 +102,8 @@ public sealed class ProcessesHost : PluginHostModule
         {
             if (processes.TerminalMemory(terminal) is not { } memory) return null;
             static string Gb(long bytes) => (bytes / (double)(1L << 30)).ToString(bytes >= 10L << 30 ? "0" : "0.#", System.Globalization.CultureInfo.InvariantCulture);
-            return $"memory {Gb(memory.Bytes)} of {Gb(memory.Limit)}\u00A0GB" + (memory.State == "Ok" ? "" : " (" + memory.State.ToLowerInvariant() + ")");
+            var used = memory.Limit == long.MaxValue ? $"memory {Gb(memory.Bytes)}\u00A0GB, no limit" : $"memory {Gb(memory.Bytes)} of {Gb(memory.Limit)}\u00A0GB";
+            return used + (memory.State == "Ok" ? "" : " (" + memory.State.ToLowerInvariant() + ")");
         }
 
         public (TimeSpan Cpu, long MemoryBytes)? Usage(int pid) => processes.Usage(pid);

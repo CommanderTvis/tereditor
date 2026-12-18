@@ -1,5 +1,6 @@
 using System.Globalization;
 
+using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 
 namespace Tereditor.Host.Core;
@@ -49,8 +50,8 @@ internal sealed record GuardEvent(string Session, GuardEventKind Kind, string Te
 /// <summary>Why a terminal is over: as it stands now, for the notice, and as it stood, for the banner that outlives the moment.</summary>
 internal readonly record struct GuardReason(string Now, string Then);
 
-/// <summary>A terminal the guard watches: its session, the name shown in notices and its shell's pid.</summary>
-internal readonly record struct GuardTarget(string Session, string Name, int ShellPid);
+/// <summary>A terminal the guard watches: its session, the name shown in notices, its shell's pid and its tab (whose own limit, if any, replaces the default).</summary>
+internal readonly record struct GuardTarget(string Session, string Name, int ShellPid, TerminalRef? Terminal = null);
 
 /// <summary>A terminal's memory against its limit, as the last tick saw it.</summary>
 internal readonly record struct GuardUsage(long Bytes, long Limit, GuardState State, string Largest);
@@ -128,6 +129,8 @@ internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller ki
     // An agent is named as the user knows it, not by its version-numbered binary.
     private static string Shown(GuardedProcess process) => AgentOf(process) ?? process.Name;
 
+    internal static string Limit(long bytes) => bytes == TerminalMemoryLimits.NoLimitBytes ? "no limit" : Size(bytes);
+
     internal static string Size(long bytes) => (bytes / (double)(1L << 30)).ToString(bytes >= 10L << 30 ? "0" : "0.#", CultureInfo.InvariantCulture) + " GB";
 
     internal void Tick(IReadOnlyList<GuardTarget> targets)
@@ -155,11 +158,12 @@ internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller ki
         sampler.Refresh();
         var physical = sampler.PhysicalBytes;
         var perTerminal = setting.PerTerminalBytes(physical);
+        var limitsOf = targets.Select(target => setting.LimitFor(target.Terminal, physical)).ToArray();
         var trees = targets.Select(target => (Target: target, Tree: sampler.Tree(target.ShellPid).Where(process => process.Pid != target.ShellPid && process.Pid != OwnPid).ToArray())).ToArray();
         var sums = trees.Select(item => item.Tree.Sum(process => process.Bytes)).ToArray();
         // The host-wide limit and system memory pressure both single out the biggest terminal rather than everyone.
         var biggest = sums.Length == 0 ? -1 : Array.IndexOf(sums, sums.Max());
-        var overTotal = sums.Sum() > setting.TotalBytes(physical);
+        var overTotal = setting.TotalMb != TerminalMemoryLimits.NoLimit && sums.Sum() > setting.TotalBytes(physical);
         // Pressure counts only when it is critical and has lasted several samples in a row, so a brief spike during a build ends nothing.
         pressureSamples = sampler.UnderPressure() ? pressureSamples + 1 : 0;
         var pressure = biggest >= 0 && sums[biggest] > 0 && sums[biggest] >= perTerminal / 2 && pressureSamples >= PressureSamples;
@@ -169,13 +173,14 @@ internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller ki
             {
                 var (target, tree) = trees[i];
                 GuardReason? reason = null;
-                if (sums[i] > perTerminal)
-                    reason = new($"this terminal uses {Size(sums[i])}, over its limit of {Size(perTerminal)}", $"this terminal used {Size(sums[i])}, over its limit of {Size(perTerminal)}");
+                var limit = limitsOf[i];
+                if (sums[i] > limit)
+                    reason = new($"this terminal uses {Size(sums[i])}, over its limit of {Size(limit)}", $"this terminal used {Size(sums[i])}, over its limit of {Size(limit)}");
                 else if (i == biggest && overTotal)
                     reason = new($"all terminals use {Size(sums.Sum())}, over their total limit of {Size(setting.TotalBytes(physical))}",
                         $"all terminals used {Size(sums.Sum())}, over their total limit of {Size(setting.TotalBytes(physical))}");
                 else if (i == biggest && pressure) reason = new($"the system is nearly out of memory ({detail})", $"the system was nearly out of memory ({detail})");
-                Step(target, tree, sums[i], perTerminal, reason, setting);
+                Step(target, tree, sums[i], limit, reason, setting);
             }
     }
 
@@ -186,6 +191,7 @@ internal sealed class TerminalMemoryGuard(IGuardSampler sampler, IGuardKiller ki
         var over = why is not null;
         var (reason, then) = why ?? default;
         var largest = tree.Length == 0 ? "" : Shown(tree.MaxBy(process => process.Bytes));
+        // A terminal without a limit never warns or crosses; it only reports its use.
         watch.Usage = new(bytes, limit, watch.State, largest);
         // A compile is spared by the per-terminal limit until it runs away: far over the limit, or over it for a long time.
         if (bytes > limit) watch.OverSince ??= now; else watch.OverSince = null;

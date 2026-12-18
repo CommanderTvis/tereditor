@@ -31,7 +31,9 @@ internal sealed class ProcessesPanel : UserControl
     private readonly ScrollViewer scroll;
     private readonly TextBlock message = Ui.Text("Reading processes…", Ui.Muted);
     private readonly TextBlock total = Ui.Text("", Ui.TextBrush);
-    private readonly Button stopSelected, stopGroup;
+    private readonly Button stopSelected, stopGroup, memoryLimit;
+    private readonly Func<ProcessesSettings>? settings;
+    private readonly Func<Func<ProcessesSettings, ProcessesSettings>, Task>? change;
     private readonly DispatcherTimer timer = new() { Interval = Interval };
     // The trend column goes when the whole pane is narrow, for every row at once: a row narrower only by its indent would shift its numbers off the columns.
     private const double NarrowWidth = 320;
@@ -65,7 +67,8 @@ internal sealed class ProcessesPanel : UserControl
     internal ProcessesPanel(IPluginUIContext context, string workspace, ProcessesView view)
         : this(() => context.RequestAsync(ProcessesContract.Snapshot, new ProcessSnapshotParams()).AsTask(),
             id => context.RequestAsync(ProcessesContract.Stop, new ProcessStopParams(id)).AsTask(), message => context.Log.Warn(message),
-            scope: () => ProjectWorkspaces(context.Host(), workspace), view: view)
+            scope: () => ProjectWorkspaces(context.Host(), workspace), view: view,
+            settings: () => context.Settings<ProcessesSettings>(), change: async edit => await context.UpdateSettingsAsync(edit(context.Settings<ProcessesSettings>())))
     { }
 
     // The ids of every workspace of the project the pane's workspace belongs to, from the in-memory host projection.
@@ -82,10 +85,13 @@ internal sealed class ProcessesPanel : UserControl
     /// <param name="visible">Whether the pane is on screen; the default is the control's own effective visibility.</param>
     /// <param name="scope">The workspace ids of the pane's own project; null shows every row.</param>
     /// <param name="view">The shared view choice (all projects or the own one); a fresh one by default.</param>
+    /// <param name="settings">Reads the plugin's settings; with <paramref name="change"/> it gives the pane its "Memory limit for this terminal…" button.</param>
+    /// <param name="change">Saves the plugin's settings with an edit applied to the current ones.</param>
     internal ProcessesPanel(Func<Task<ProcessSnapshot>> read, Func<string, Task> stop, Action<string> warn, Func<bool>? visible = null,
-        Func<IReadOnlySet<string>?>? scope = null, ProcessesView? view = null)
+        Func<IReadOnlySet<string>?>? scope = null, ProcessesView? view = null, Func<ProcessesSettings>? settings = null, Func<Func<ProcessesSettings, ProcessesSettings>, Task>? change = null)
     {
         this.read = read; this.stop = stop; this.warn = warn;
+        this.settings = settings; this.change = change;
         this.scope = scope ?? (() => null);
         this.view = view ?? new ProcessesView();
         allProjects.IsChecked = this.view.AllProjects;
@@ -108,6 +114,12 @@ internal sealed class ProcessesPanel : UserControl
         var actions = new WrapPanel { Orientation = Orientation.Horizontal, ItemSpacing = 8, LineSpacing = 8, HorizontalAlignment = HorizontalAlignment.Left };
         actions.Children.Add(stopSelected);
         actions.Children.Add(stopGroup);
+        memoryLimit = Ui.Button("Memory limit for this terminal…", () => { });
+        memoryLimit.Name = "ProcessesMemoryLimit";
+        memoryLimit.IsVisible = settings is not null && change is not null;
+        memoryLimit.Flyout = new MenuFlyout();
+        ((MenuFlyout)memoryLimit.Flyout).Opening += (_, _) => FillLimitMenu((MenuFlyout)memoryLimit.Flyout);
+        actions.Children.Add(memoryLimit);
         footer.Children.Add(total);
         footer.Children.Add(actions);
         var body = new Grid { RowDefinitions = new("Auto,*,Auto") };
@@ -243,6 +255,57 @@ internal sealed class ProcessesPanel : UserControl
         var node = selected is null || snapshot is null ? null : Find(snapshot.Groups, selected);
         stopSelected.IsEnabled = node?.CanStop == true;
         stopGroup.IsEnabled = GroupOf(selected) is { } group && Find(snapshot!.Groups, group)?.CanStop == true;
+        memoryLimit.IsEnabled = TerminalOf(selected) is not null;
+    }
+
+    /// <summary>The terminal the selected row belongs to: the row of a terminal (an agent, or the parent of its spawned processes) or a row below one; null for a chat, a language server or no row.</summary>
+    internal TerminalRef? TerminalOf(string? id)
+    {
+        if (id is null || snapshot is null) return null;
+        string? found = null;
+        bool Walk(ProcessNode node, string? terminal)
+        {
+            var own = node.Id.StartsWith("agent:", StringComparison.Ordinal) || node.Id.StartsWith("parent:", StringComparison.Ordinal) ? node.Id : terminal;
+            if (node.Id == id) { found = own; return true; }
+            return node.Children.Any(child => Walk(child, own));
+        }
+        if (!snapshot.Groups.Any(group => Walk(group, null)) || found is null) return null;
+        var parts = found[(found.IndexOf(':') + 1)..].Split('\0');
+        return parts.Length == 2 && !parts[1].StartsWith("chat:", StringComparison.Ordinal) ? new TerminalRef(parts[0], parts[1]) : null;
+    }
+
+    private static readonly int[] LimitGigabytes = [2, 4, 8, 16, 32, 64];
+
+    // The choices as items: Automatic (follow the Settings value), sizes, and No limit; the current one is marked. Read from the settings at the moment the menu opens.
+    private void FillLimitMenu(MenuFlyout menu)
+    {
+        menu.Items.Clear();
+        if (settings is null || TerminalOf(selected) is not { } terminal) return;
+        var current = settings().TerminalLimitOf(terminal);
+        void Add(string label, int megabytes) => menu.Items.Add(new MenuItem
+        {
+            Header = label,
+            ToggleType = MenuItemToggleType.Radio,
+            IsChecked = current == megabytes,
+            Command = new RelayCommand(() => _ = SetLimitAsync(terminal, megabytes))
+        });
+        Add("Automatic (the limit from Settings)", 0);
+        foreach (var gigabytes in LimitGigabytes) Add(gigabytes + " GB", gigabytes * 1024);
+        Add("No limit", TerminalLimit.NoLimit);
+    }
+
+    internal async Task SetLimitAsync(TerminalRef terminal, int megabytes)
+    {
+        if (change is null) return;
+        try { await change(current => current.WithTerminalLimit(terminal, megabytes)); }
+        catch (Exception) { warn("Couldn't save the memory limit for this terminal."); }
+    }
+
+    private sealed class RelayCommand(Action run) : System.Windows.Input.ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => true;
+        public void Execute(object? parameter) => run();
     }
 
     private void Render()

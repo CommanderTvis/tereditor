@@ -50,6 +50,12 @@ public sealed record MemoryLimitsResult(AutomaticMemoryLimits? Automatic);
 /// <summary>The status tool takes no arguments.</summary>
 public sealed record ProcessesStatusParams;
 
+/// <summary>One terminal's own memory limit. <see cref="Mb"/> is a size in MiB, or <see cref="NoLimit"/>; a terminal with no entry follows the Settings value.</summary>
+public sealed record TerminalLimit(string WorkspaceId, string TabKey, int Mb)
+{
+    public const int NoLimit = -1;
+}
+
 /// <summary>The plugin's settings (Settings › Processes).</summary>
 public sealed record ProcessesSettings
 {
@@ -59,14 +65,24 @@ public sealed record ProcessesSettings
     /// <summary>The pane's "All projects" check box as the user left it, kept across restarts; false shows only the pane's own project.</summary>
     public bool ShowAllProjects { get; init; }
 
-    /// <summary>Whether the memory guard watches the terminals' processes and stops the ones that use too much memory. Disabling the plugin turns it off too.</summary>
-    public bool MemoryGuard { get; set; } = true;
+    /// <summary>Whether the memory guard watches the terminals' processes and stops the ones that use too much memory. Off until the user turns it on; disabling the plugin turns it off too.</summary>
+    public bool MemoryGuard { get; set; }
 
     /// <summary>The memory guard's limit for one terminal's processes in MiB; 0 derives it from physical memory.</summary>
     public int PerTerminalMb { get; set; }
 
-    /// <summary>The memory guard's limit for all terminals together in MiB; 0 derives it from physical memory.</summary>
+    /// <summary>The memory guard's limit for all terminals together in MiB; 0 derives it from physical memory, <see cref="TerminalLimit.NoLimit"/> turns it off.</summary>
     public int TotalMb { get; set; }
+
+    /// <summary>The limits the user set for single terminals; a terminal not listed follows <see cref="PerTerminalMb"/>. Kept with the settings, so they survive a restart.</summary>
+    public TerminalLimit[] TerminalLimits { get; set; } = [];
+
+    /// <summary>These settings with <paramref name="terminal"/>'s own limit: 0 removes it (the terminal follows <see cref="PerTerminalMb"/> again), <see cref="TerminalLimit.NoLimit"/> or MiB sets it.</summary>
+    public ProcessesSettings WithTerminalLimit(TerminalRef terminal, int megabytes) =>
+        this with { TerminalLimits = [.. TerminalLimits.Where(item => item.WorkspaceId != terminal.WorkspaceId || item.TabKey != terminal.TabKey), .. megabytes == 0 ? [] : new[] { new TerminalLimit(terminal.WorkspaceId, terminal.TabKey, megabytes) }] };
+
+    /// <summary>The own limit of <paramref name="terminal"/> in MiB, <see cref="TerminalLimit.NoLimit"/>, or 0 when it follows the default.</summary>
+    public int TerminalLimitOf(TerminalRef terminal) => TerminalLimits.FirstOrDefault(item => item.WorkspaceId == terminal.WorkspaceId && item.TabKey == terminal.TabKey)?.Mb ?? 0;
 
     /// <summary>Seconds a process gets to end after the guard asked it to stop, before it is killed.</summary>
     public int GraceSeconds { get; set; } = 10;
@@ -122,5 +138,6 @@ public static class ProcessesPlugin
 [JsonSerializable(typeof(OwnedProcessReleaseParams))]
 [JsonSerializable(typeof(ProcessesStatusParams))]
 [JsonSerializable(typeof(MemoryLimitsParams))]
+[JsonSerializable(typeof(TerminalLimit[]))]
 [JsonSerializable(typeof(MemoryLimitsResult))]
 internal sealed partial class ProcessesJson : JsonSerializerContext;

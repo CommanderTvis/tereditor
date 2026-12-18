@@ -263,10 +263,17 @@ the host, so a headless host and a remote host protect their terminals exactly a
 
 Who owns it. The guard belongs to the Processes plugin (Settings › Plugins). The plugin's settings hold its switch and limits, and the plugin gives
 the host its limits through `IProcessHost.ManageMemoryGuard` while it is enabled. The sampler, the escalation and the notices still run in this module,
-because they need the host's process table, signals and terminal sessions, which no plugin entry offers yet. Plugin disabled, or its Memory guard switch off: the
+because they need the host's process table, signals and terminal sessions, which no plugin entry offers yet. The switch is off until the user turns it on (a new profile, or settings that never named it). Plugin disabled, or its Memory guard switch off: the
 guard samples nothing, ends nothing, shows no banner and no notification, and the Processes pane has no memory-against-limit line and no Memory guard group;
 whatever banners and events it had are cleared at the next sample. `PtyTerminalService.SetGuardPolicy` takes the limits (a function read at every sample, so a
 change applies at once); without one the guard is off.
+
+Limits per terminal. The Settings per-terminal limit is the default. A terminal can have its own (Processes pane: "Memory limit for this terminal…" with Automatic, 2 to 64 GB or No limit),
+stored with the plugin's settings in host state (`TerminalLimits`, keyed by the tab's workspace and tab key), so it survives a restart and every client sees it. Automatic removes the entry: the terminal
+follows the Settings value live. The policy carries the entries as `TerminalRef → MiB` (-1 for none); `GuardTarget.Terminal` selects one, and `TerminalMemoryLimits.LimitFor` gives the bytes
+(an own value below 64 MB or above 1 TiB is ignored and the default applies). A terminal with no limit never warns or crosses its limit and shows "no limit" (pane, `processes_status`), but the total
+limit and system memory pressure still apply to it; the pressure rule compares against half of the default limit. The total limit can be off too (`TotalMb` -1, "Off"); it stays optional and automatic (60% of memory) by default.
+The master switch off stops everything, whatever own limits are set. Entries of closed tabs stay in the settings (a tab key is not reused), and are harmless.
 
 What it watches. Every few seconds (3 s) the host measures each live terminal's process tree: every process below the terminal's
 shell, plus every process that kept the shell's session or controlling terminal after its parent exited (a build server is reparented

@@ -78,7 +78,7 @@ internal static class ProcessesSettingsUiChecks
             "The per-terminal choices name the host's real numbers: " + string.Join(" | ", perTerminalLabels));
         E2eWorkspace.Until(() => Labels(settings, "ProcessesMemoryTotal")[0] != "Automatic");
         var totalLabels = Labels(settings, "ProcessesMemoryTotal");
-        Require(totalLabels is ["Automatic: 4.2 GB (60% of 7 GB)", "8 GB (more than this host's 7 GB)", "16 GB (more than this host's 7 GB)", "32 GB (more than this host's 7 GB)", "64 GB (more than this host's 7 GB)", "128 GB (more than this host's 7 GB)"],
+        Require(totalLabels is ["Automatic: 4.2 GB (60% of 7 GB)", "8 GB (more than this host's 7 GB)", "16 GB (more than this host's 7 GB)", "32 GB (more than this host's 7 GB)", "64 GB (more than this host's 7 GB)", "128 GB (more than this host's 7 GB)", "Off"],
             "The total choices name the host's real numbers: " + string.Join(" | ", totalLabels));
         Require(Find<ComboBox>(settings, "ProcessesMemoryPerTerminal").SelectedIndex == 0 && Find<ComboBox>(settings, "ProcessesMemoryTotal").SelectedIndex == 0
             && !(Stored(state) is { ValueKind: JsonValueKind.Object } stored && (stored.TryGetProperty("perTerminalMb", out _) || stored.TryGetProperty("totalMb", out _))),
@@ -86,9 +86,12 @@ internal static class ProcessesSettingsUiChecks
 
         var guard = Find<Switch>(settings, "ProcessesMemoryGuard");
         var limits = Find<StackPanel>(settings, "ProcessesMemoryLimits");
-        Require(guard.IsChecked == true && limits.IsEffectivelyVisible, "The memory guard is on by default, with its limits shown.");
+        Require(guard.IsChecked != true && !limits.IsVisible, "The memory guard is off by default, with its limits hidden.");
+        guard.Request(true);
+        E2eWorkspace.Until(() => Stored(state) is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("memoryGuard", out var on) && on.GetBoolean());
+        E2eWorkspace.Until(() => limits.IsVisible);
         guard.Request(false);
-        E2eWorkspace.Until(() => Stored(state) is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("memoryGuard", out var on) && !on.GetBoolean());
+        E2eWorkspace.Until(() => Stored(state) is { ValueKind: JsonValueKind.Object } value && value.TryGetProperty("memoryGuard", out var off) && !off.GetBoolean());
         E2eWorkspace.Until(() => !limits.IsVisible);
         guard.Request(true);
         E2eWorkspace.Until(() => limits.IsVisible);

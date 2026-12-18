@@ -49,6 +49,9 @@ internal static class TerminalMemoryGuardChecks
 
     internal static async Task Run(string root)
     {
+        Defaults();
+        PerTerminal();
+        await Persisted(Path.Combine(root, "terminal-memory-limits"));
         LimitCalculation();
         AutomaticWording();
         Parsing();
@@ -59,6 +62,65 @@ internal static class TerminalMemoryGuardChecks
         StatusReport(Path.Combine(root, "terminal-memory-status"));
         await RealProcess();
         await RealTerminal();
+    }
+
+    // The guard is off until the user turns it on, in a fresh profile and for a plugin whose settings never named it.
+    private static void Defaults()
+    {
+        Require(!new Tereditor.Plugins.Processes.ProcessesSettings().MemoryGuard, "The memory guard is off by default.");
+        var parsed = System.Text.Json.JsonSerializer.Deserialize<Tereditor.Plugins.Processes.ProcessesSettings>("{}", new System.Text.Json.JsonSerializerOptions { TypeInfoResolver = Tereditor.Plugins.Processes.ProcessesContract.Contract.Json[0] });
+        Require(parsed is { MemoryGuard: false }, "Settings stored without a memory guard value read as off.");
+    }
+
+    // A terminal's own limit replaces the Settings value for that terminal only: a smaller one stops sooner, a larger one later, "no limit" never.
+    private static void PerTerminal()
+    {
+        var a = new Tereditor.Plugins.Api.TerminalRef("/w", "a"); var b = new Tereditor.Plugins.Api.TerminalRef("/w", "b");
+        var c = new Tereditor.Plugins.Api.TerminalRef("/w", "c"); var d = new Tereditor.Plugins.Api.TerminalRef("/w", "d");
+        var own = new Dictionary<Tereditor.Plugins.Api.TerminalRef, int> { [a] = 2048, [b] = TerminalMemoryLimits.NoLimit, [d] = 16384 };
+        var (guard, fake, events, _, _) = Make(Limits() with { Terminals = own });
+        GuardTarget[] targets = [new("a", "A", 10, a), new("b", "B", 20, b), new("c", "C", 30, c), new("d", "D", 40, d)];
+        fake.Set(10, P(11, "node", 3));
+        fake.Set(20, P(21, "node", 20));
+        fake.Set(30, P(31, "node", 3));
+        fake.Set(40, P(41, "node", 12));
+        guard.Tick(targets);
+        Require(fake.Signals.SequenceEqual(["TERM 11"]), "Only the terminal over its own 2 GB limit is stopped; the unlimited one, the one under the 8 GB default and the one under its larger own limit are not: " + string.Join(",", fake.Signals));
+        Require(guard.UsageOf("a")!.Value.Limit == 2 * Gb && guard.UsageOf("b")!.Value.Limit == TerminalMemoryLimits.NoLimitBytes && guard.UsageOf("c")!.Value.Limit == 8 * Gb && guard.UsageOf("d")!.Value.Limit == 16 * Gb,
+            "Each terminal's reading shows its own limit, or the default.");
+        Require(events.Count == 1 && events[0].Text.Contains("over its limit of 2 GB", StringComparison.Ordinal), "The notice names the terminal's own limit: " + string.Join("|", events.Select(e => e.Text)));
+        Require(TerminalMemoryGuard.Limit(TerminalMemoryLimits.NoLimitBytes) == "no limit" && TerminalMemoryGuard.Limit(8 * Gb) == "8 GB", "An unlimited terminal reads as no limit, never as a huge number.");
+        fake.Set(30, P(31, "node", 9));
+        guard.Tick(targets);
+        Require(fake.Signals.SequenceEqual(["TERM 11", "TERM 31"]), "A terminal without its own limit follows the default: " + string.Join(",", fake.Signals));
+
+        // A limit that is out of range is dropped, so the terminal follows the default again; the total limit can be off, and is not for an unlimited terminal otherwise.
+        var parsed = TerminalMemoryLimits.From(0, TerminalMemoryLimits.NoLimit, 10, [], new Dictionary<Tereditor.Plugins.Api.TerminalRef, int> { [a] = 10, [b] = TerminalMemoryLimits.NoLimit });
+        Require(parsed.TotalMb == TerminalMemoryLimits.NoLimit && parsed.TotalBytes(32 * Gb) == TerminalMemoryLimits.NoLimitBytes, "The total limit can be turned off.");
+        Require(parsed.LimitFor(a, 32 * Gb) == parsed.PerTerminalBytes(32 * Gb) && parsed.LimitFor(b, 32 * Gb) == TerminalMemoryLimits.NoLimitBytes && parsed.LimitFor(null, 32 * Gb) == parsed.PerTerminalBytes(32 * Gb), "An own limit below the minimum falls back to the default.");
+        foreach (var total in new[] { 0, TerminalMemoryLimits.NoLimit })
+        {
+            var (all, fakeAll, _, _, _) = Make(new(true, 8192, total, 10, [], new Dictionary<Tereditor.Plugins.Api.TerminalRef, int> { [b] = TerminalMemoryLimits.NoLimit }));
+            fakeAll.Set(20, P(21, "node", 25));
+            all.Tick([new("b", "B", 20, b)]);
+            Require(fakeAll.Signals.Count == (total == 0 ? 1 : 0), $"The total limit (60% of 32 GB) still applies to a terminal without its own limit unless the user turned it off (total {total}): " + string.Join(",", fakeAll.Signals));
+        }
+    }
+
+    // The limits live in the plugin's settings, which the host keeps: a terminal's own limit survives a restart and Automatic removes it.
+    private static async Task Persisted(string directory)
+    {
+        var tab = new Tereditor.Plugins.Api.TerminalRef("/w", "tab-1");
+        var settings = new Tereditor.Plugins.Processes.ProcessesSettings { MemoryGuard = true, PerTerminalMb = 4096 }.WithTerminalLimit(tab, TerminalMemoryLimits.NoLimit)
+            .WithTerminalLimit(new("/w", "tab-2"), 2048);
+        var options = new System.Text.Json.JsonSerializerOptions { TypeInfoResolver = Tereditor.Plugins.Processes.ProcessesContract.Contract.Json[0], PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase };
+        var state = new HostStateStore(directory);
+        await state.ChangeAsync([HostStateChange.PluginSettings("processes", System.Text.Json.JsonSerializer.Serialize(settings, options))]);
+        var restored = System.Text.Json.JsonSerializer.Deserialize<Tereditor.Plugins.Processes.ProcessesSettings>(new HostStateStore(directory).Current.PluginSettings["processes"].GetRawText(), options)!;
+        Require(restored.TerminalLimitOf(tab) == TerminalMemoryLimits.NoLimit && restored.TerminalLimitOf(new("/w", "tab-2")) == 2048 && restored.TerminalLimitOf(new("/w", "other")) == 0 && restored.MemoryGuard,
+            "A terminal's own limit, 'no limit' included, is kept by the host across a restart: " + System.Text.Json.JsonSerializer.Serialize(restored, options));
+        var cleared = restored.WithTerminalLimit(tab, 0);
+        Require(cleared.TerminalLimitOf(tab) == 0 && cleared.TerminalLimits.Length == 1, "Automatic removes the terminal's own limit and keeps the others.");
     }
 
     // Settings and the status tool name the automatic limits in this machine's real numbers, from the code that enforces them; a bound that applies
@@ -552,7 +614,7 @@ internal static class TerminalMemoryGuardChecks
             await using var pty = new PtyTerminalService("/bin/sh") { GuardInterval = TimeSpan.FromMilliseconds(200) };
             // Off at first, as when the plugin's switch is off: a runaway under the limit's reach is left alone, nothing is read, no banner shows.
             var on = false;
-            pty.SetGuardPolicy(() => on ? (100, 0, 1, []) : null);
+            pty.SetGuardPolicy(() => on ? (100, 0, 1, [], new Dictionary<Tereditor.Plugins.Api.TerminalRef, int>()) : null);
             var state = new HostStateStore(Path.Combine(directory, "state")) { Terminals = pty };
             var tab = new Tereditor.Plugins.Api.TerminalRef(directory, "guard-tab");
             var attached = await pty.AttachAsync(new(PtyTerminalService.SessionFor(tab), directory, "client", 100, 30) { TabKey = tab.TabKey });

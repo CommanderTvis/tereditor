@@ -38,10 +38,10 @@ internal sealed partial class ProcessesSettingsView : StackPanel
         // The host's automatic limits, once it has told them; until then the automatic choice is a neutral "Automatic".
         AutomaticMemoryLimits? known = null;
         // A limit is automatic (0) or a fixed size in GB, shown as one choice list.
-        Action<ProcessesSettings> Limit(string name, Func<AutomaticMemoryLimits, string> automaticText, int[] gigabytes, Func<ProcessesSettings, int> read, Func<ProcessesSettings, int, ProcessesSettings> write)
+        Action<ProcessesSettings> Limit(string name, Func<AutomaticMemoryLimits, string> automaticText, int[] gigabytes, Func<ProcessesSettings, int> read, Func<ProcessesSettings, int, ProcessesSettings> write, bool canBeOff = false)
         {
             var box = this.FindControl<ComboBox>(name)!;
-            var sizes = new[] { 0 }.Concat(gigabytes.Select(gb => gb * 1024)).ToArray();
+            var sizes = new[] { 0 }.Concat(gigabytes.Select(gb => gb * 1024)).Concat(canBeOff ? [TerminalLimit.NoLimit] : []).ToArray();
             string[]? shown = null;
             box.SelectionChanged += (_, _) =>
             {
@@ -52,13 +52,13 @@ internal sealed partial class ProcessesSettingsView : StackPanel
             // Called while syncing, so replacing the labels never saves a choice the user did not make.
             return settings =>
             {
-                var labels = Choices(known is null ? null : automaticText(known), gigabytes, known?.PhysicalBytes ?? 0);
+                var labels = Choices(known is null ? null : automaticText(known), gigabytes, known?.PhysicalBytes ?? 0, canBeOff);
                 if (shown is null || !labels.SequenceEqual(shown)) box.ItemsSource = shown = labels;
                 box.SelectedIndex = Math.Max(0, Array.IndexOf(sizes, read(settings)));
             };
         }
         var showPerTerminal = Limit("ProcessesMemoryPerTerminal", facts => facts.PerTerminal, [2, 4, 8, 16, 32, 64], settings => settings.PerTerminalMb, (settings, size) => settings with { PerTerminalMb = size });
-        var showTotal = Limit("ProcessesMemoryTotal", facts => facts.Total, [8, 16, 32, 64, 128], settings => settings.TotalMb, (settings, size) => settings with { TotalMb = size });
+        var showTotal = Limit("ProcessesMemoryTotal", facts => facts.Total, [8, 16, 32, 64, 128], settings => settings.TotalMb, (settings, size) => settings with { TotalMb = size }, canBeOff: true);
         var protect = this.FindControl<TextBox>("ProcessesMemoryProtect")!;
         string Names(ProcessesSettings settings) => string.Join(", ", settings.Protect);
         void Commit()
@@ -124,10 +124,12 @@ internal sealed partial class ProcessesSettingsView : StackPanel
     /// </summary>
     /// <param name="automatic">The host's automatic limit in words, or null while unknown.</param>
     /// <param name="gigabytes">The fixed sizes.</param>
+    /// <param name="canBeOff">Whether the list ends with "Off" (no limit at all).</param>
     /// <param name="physical">The host's physical memory in bytes, 0 while unknown.</param>
-    internal static string[] Choices(string? automatic, int[] gigabytes, long physical) =>
+    internal static string[] Choices(string? automatic, int[] gigabytes, long physical, bool canBeOff = false) =>
         [automatic is null ? "Automatic" : "Automatic: " + automatic,
-            .. gigabytes.Select(gb => physical > 0 && (long)gb << 30 > physical ? $"{gb} GB (more than this host's {Gb(physical)})" : gb + " GB")];
+            .. gigabytes.Select(gb => physical > 0 && (long)gb << 30 > physical ? $"{gb} GB (more than this host's {Gb(physical)})" : gb + " GB"),
+            .. canBeOff ? new[] { "Off" } : []];
 
     // As the automatic labels name the host's memory: GiB with one decimal ("15.5 GB").
     private static string Gb(long bytes) => (bytes / (double)(1L << 30)).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " GB";

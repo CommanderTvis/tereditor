@@ -116,7 +116,7 @@ internal static class TerminalMemoryReport
             if (on)
             {
                 writer.WriteString("perTerminalLimit", TerminalMemoryGuard.Size(limits.PerTerminalBytes(physical)));
-                writer.WriteString("totalLimit", TerminalMemoryGuard.Size(limits.TotalBytes(physical)));
+                writer.WriteString("totalLimit", TerminalMemoryGuard.Limit(limits.TotalBytes(physical)));
                 // An automatic limit says how this machine's memory gave it; a fixed one has no such field.
                 if (limits.PerTerminalMb == 0 && TerminalMemoryLimits.DescribeAutomaticPerTerminal(physical) is { } perTerminal) writer.WriteString("perTerminalAutomatic", perTerminal);
                 if (limits.TotalMb == 0 && TerminalMemoryLimits.DescribeAutomaticTotal(physical) is { } total) writer.WriteString("totalAutomatic", total);
@@ -139,7 +139,7 @@ internal static class TerminalMemoryReport
                     if (usage is { } reading)
                     {
                         writer.WriteString("used", TerminalMemoryGuard.Size(reading.Bytes));
-                        writer.WriteString("limit", TerminalMemoryGuard.Size(reading.Limit));
+                        writer.WriteString("limit", TerminalMemoryGuard.Limit(reading.Limit));
                         writer.WriteString("state", reading.State.ToString());
                         if (reading.Largest.Length > 0) writer.WriteString("largest", reading.Largest);
                     }

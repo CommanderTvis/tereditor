@@ -79,5 +79,5 @@ internal sealed class ProcessHostSeam(HostStateStore state) : IProcessHost
 
     public void ManageOwned(bool enabled) => Owned?.SetEnabled(enabled);
 
-    public void ManageMemoryGuard(Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect)?>? limits) => state.Terminals?.SetGuardPolicy(limits);
+    public void ManageMemoryGuard(Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect, IReadOnlyDictionary<TerminalRef, int> Terminals)?>? limits) => state.Terminals?.SetGuardPolicy(limits);
 }

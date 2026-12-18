@@ -345,6 +345,7 @@ internal static class ProcessesChecks
             panel.Apply(Pane(8, "spawn:7"));
             Require(panel.RowOf("lang:a") is not null && ReferenceEquals(first["spawn:3"], panel.RowOf("spawn:3")), "A returning node keeps its place.");
             ScopeChecks(window);
+            LimitChecks(window);
             Console.WriteLine("PASS processes pane: polls reconcile rows in place, keeping controls, scroll, selection and collapse, dropping vanished rows, skipping equal snapshots; a hidden pane asks for nothing");
         }
         finally { window.Close(); SynchronizationContext.SetSynchronizationContext(previous); }
@@ -409,6 +410,30 @@ internal static class ProcessesChecks
         Require(panel.RowCount == 0 && panel.Snapshot!.TotalCpu == 0, "A project with nothing running shows no rows (and the message).");
     }
 
+    /// <summary>"Memory limit for this terminal…": the pane finds the terminal of a row (a terminal's row or one below it, never a chat) and saves its own limit in the plugin's settings; Automatic removes it.</summary>
+    private static void LimitChecks(Window window)
+    {
+        var terminal = new TerminalRef("/p/a", "tab1");
+        var agent = Owned("agent:/p/a\0tab1", "/p/a", 5) with { Kind = "agent", Children = [Owned("spawn:9", "/p/a", 1)] };
+        var chat = Owned("agent:/p/a\0chat:7", "/p/a", 1) with { Kind = "agent" };
+        var snapshot = new ProcessSnapshot(1, [new(ProcessModel.AgentGroup, "group", "AI agents and daemons", "", null, 6, 3_000_000, [6], [agent, chat], true)], 6, 3_000_000);
+        var current = new ProcessesSettings();
+        var panel = new ProcessesPanel(() => Task.FromResult(snapshot), _ => Task.CompletedTask, message => throw new InvalidOperationException(message), () => true, null, null,
+            () => current, edit => { current = edit(current); return Task.CompletedTask; });
+        window.Content = panel;
+        panel.Apply(snapshot);
+        Require(panel.TerminalOf(agent.Id) == terminal && panel.TerminalOf("spawn:9") == terminal, "A terminal's row and the rows below it belong to that terminal.");
+        Require(panel.TerminalOf(chat.Id) is null && panel.TerminalOf(ProcessModel.AgentGroup) is null && panel.TerminalOf("nothing") is null, "A chat, a group and an unknown row have no terminal limit.");
+        Require(current.TerminalLimitOf(terminal) == 0, "A terminal follows the Settings value until the user sets its own.");
+        panel.SetLimitAsync(terminal, TerminalLimit.NoLimit).GetAwaiter().GetResult();
+        Require(current.TerminalLimitOf(terminal) == TerminalLimit.NoLimit && current.TerminalLimits.Length == 1, "No limit is saved for this terminal only.");
+        panel.SetLimitAsync(terminal, 4096).GetAwaiter().GetResult();
+        Require(current.TerminalLimitOf(terminal) == 4096 && current.TerminalLimits.Length == 1, "A new value replaces the old one.");
+        Require(current.TerminalLimitOf(new TerminalRef("/p/a", "tab2")) == 0, "Another terminal is untouched.");
+        panel.SetLimitAsync(terminal, 0).GetAwaiter().GetResult();
+        Require(current.TerminalLimits.Length == 0, "Automatic removes the terminal's own limit.");
+    }
+
     private static async Task PluginSwitch(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -441,7 +466,9 @@ internal static class ProcessesChecks
         service.PhysicalBytes = () => 0;
         Require(await runtime.CallAsync(new(ProcessesPlugin.Id, ProcessesContract.Limits.Name, new MemoryLimitsParams(), "check")) is MemoryLimitsResult { Automatic: null },
             "A host that does not know its memory gives no numbers rather than a guess.");
-        Require(service.GuardOn && new ProcessHostSeam(state).MemoryGuardEvents().Count == 0, "Enabled (the default), the plugin gives the memory guard its limits, on.");
+        Require(!service.GuardOn && new ProcessHostSeam(state).MemoryGuardEvents().Count == 0, "Enabled, the plugin still leaves the memory guard off until the user switches it on.");
+        await state.ChangeAsync([HostStateChange.PluginSettings(ProcessesPlugin.Id, """{"memoryGuard":true}""")]);
+        Require(service.GuardOn, "Switched on, the plugin gives the memory guard its limits.");
         Require(service.Owned.Enabled && HasTools() && HasPrompt(), "Enabled (the default), the plugin owns the report and release tools, the prompt section and the registry switch.");
         using var survivor = Process.Start(new ProcessStartInfo("sleep", "600") { UseShellExecute = false }) ?? throw new InvalidOperationException("sleep did not start.");
         try

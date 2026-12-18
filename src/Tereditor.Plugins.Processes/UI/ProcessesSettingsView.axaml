@@ -25,7 +25,7 @@
   </CheckBox>
   <StackPanel Spacing="4">
     <TextBlock Text="Memory guard" FontSize="15" FontWeight="SemiBold" />
-    <TextBlock Classes="detail" Text="Stops programs in terminals that use too much memory. The shell stays. Shared by every client of this host. Off when the Processes plugin is off." />
+    <TextBlock Classes="detail" Text="When a terminal uses more memory than its limit, tereditor asks its biggest program to stop. After the grace period it kills the program. It never stops the shell. It also acts when the whole system is nearly out of memory. This is off until you turn it on. Every client of this host shares it." />
   </StackPanel>
   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
     <TextBlock Text="Stop programs that use too much memory" VerticalAlignment="Center" />
@@ -33,16 +33,18 @@
   </Grid>
   <StackPanel x:Name="ProcessesMemoryLimits" Spacing="16">
     <StackPanel Spacing="4">
-      <TextBlock Text="Limit per terminal" />
+      <TextBlock Text="Default limit per terminal" />
+      <TextBlock Classes="detail" Text="Used by every terminal that has no limit of its own. To set one terminal, select it in the Processes pane and choose Memory limit for this terminal…." />
       <ComboBox x:Name="ProcessesMemoryPerTerminal" HorizontalAlignment="Stretch" AutomationProperties.Name="Memory limit per terminal" />
     </StackPanel>
     <StackPanel Spacing="4">
       <TextBlock Text="Limit for all terminals together" />
+      <TextBlock Classes="detail" Text="When all terminals use more than this, tereditor stops a program in the biggest one. Choose Off for no total limit." />
       <ComboBox x:Name="ProcessesMemoryTotal" HorizontalAlignment="Stretch" AutomationProperties.Name="Memory limit for all terminals together" />
     </StackPanel>
     <StackPanel Spacing="4">
       <TextBlock Text="Protected processes" />
-      <TextBlock Classes="detail" Text="Programs the guard never stops. Separate names with commas. Compilers and build tools are protected already." />
+      <TextBlock Classes="detail" Text="Programs the guard never stops. Separate names with commas. Compilers and build tools are spared until they run away." />
       <TextBox x:Name="ProcessesMemoryProtect" PlaceholderText="for example postgres, my-database" AutomationProperties.Name="Programs the memory guard never stops" />
     </StackPanel>
   </StackPanel>

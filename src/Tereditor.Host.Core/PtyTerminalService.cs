@@ -72,7 +72,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     }
     private CancellationTokenSource? guardLoop;
     private TerminalMemoryGuard? memoryGuard;
-    private Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect)?>? guardPolicy;
+    private Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect, IReadOnlyDictionary<TerminalRef, int> Terminals)?>? guardPolicy;
     private bool guardShown;
     private bool disposed;
 
@@ -635,7 +635,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     /// Hands the guard its limits, read at every sample (the Processes plugin does this while it is enabled). With none, or while the function
     /// answers null, the guard samples nothing and shows nothing.
     /// </summary>
-    internal void SetGuardPolicy(Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect)?>? policy)
+    internal void SetGuardPolicy(Func<(int PerTerminalMb, int TotalMb, int GraceSeconds, IReadOnlyList<string> Protect, IReadOnlyDictionary<TerminalRef, int> Terminals)?>? policy)
     {
         guardPolicy = policy;
         if (policy is null) ClearGuard();
@@ -669,7 +669,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
     }
 
     private TerminalMemoryLimits MemoryLimits() =>
-        guardPolicy?.Invoke() is { } limits ? TerminalMemoryLimits.From(limits.PerTerminalMb, limits.TotalMb, limits.GraceSeconds, limits.Protect) : TerminalMemoryLimits.Default with { Enabled = false };
+        guardPolicy?.Invoke() is { } limits ? TerminalMemoryLimits.From(limits.PerTerminalMb, limits.TotalMb, limits.GraceSeconds, limits.Protect, limits.Terminals) : TerminalMemoryLimits.Default with { Enabled = false };
 
     // What the guard said leaves with it: its events, readings and every tab's banner.
     private void ClearGuard()
@@ -715,7 +715,7 @@ public sealed class PtyTerminalService : ITerminalService, ITerminalCatalogServi
         GuardTarget[] targets;
         lock (gate)
             targets = [.. sessions.Where(entry => !entry.Value.Process.Exit.IsCompleted)
-                .Select(entry => new GuardTarget(entry.Key, TerminalName(entry.Key), entry.Value.Process.Pid))];
+                .Select(entry => new GuardTarget(entry.Key, TerminalName(entry.Key), entry.Value.Process.Pid, terminals.GetValueOrDefault(entry.Key)))];
         memoryGuard.Tick(targets);
     }
 
