@@ -181,11 +181,23 @@ internal sealed class HostHalf(IsolationPeer peer, IIsolatedRuntime runtime, Run
         return json;
     }
 
-    public T Settings<T>() where T : class => PluginJson.Deserialize<T>(Volatile.Read(ref settings)) ?? PluginJson.Deserialize<T>("{}")!;
+    public T Settings<T>() where T : class => Read<T>(Volatile.Read(ref settings));
+
+    // The host keeps an external plugin's settings unchecked, so stored ones the plugin's type no longer reads (a field
+    // renamed or retyped) fall back to its defaults, with a warning, rather than throwing at every read.
+    private T Read<T>(string json) where T : class
+    {
+        try { return PluginJson.Deserialize<T>(json) ?? PluginJson.Deserialize<T>("{}")!; }
+        catch (JsonException error)
+        {
+            Log.Warn($"The stored settings do not fit {typeof(T).Name}, so the defaults are used: {error.Message}");
+            return PluginJson.Deserialize<T>("{}")!;
+        }
+    }
 
     public void OnSettings<T>(Action<T> handler) where T : class
     {
-        Action<string> observer = json => handler(PluginJson.Deserialize<T>(json) ?? PluginJson.Deserialize<T>("{}")!);
+        Action<string> observer = json => handler(Read<T>(json));
         lock (settingsObservers) settingsObservers.Add(observer);
     }
 
