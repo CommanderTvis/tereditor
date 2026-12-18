@@ -474,6 +474,13 @@ pictures, dropped script, closed and open disclosures), and diffs of each: pictu
 cards only, table, JSON and notebook diffs, a Markdown diff's rendered and source views with the choice
 kept across a refresh, collapsed unchanged runs with kept list numbers and an expansion surviving a
 refresh, an oversized Markdown diff falling back to source, and an LFS pointer diff.
+
+`--images` (`ImageChecks`) drives a real headless window: JPEG, PNG, GIF, WebP and SVG open in the Files viewer
+with a sized picture inside the pane and visible pixels in the captured frame, and again at 100%; a picture over
+the old 8 MiB limit still draws. A commit that adds, deletes and changes pictures opens in the stacked review and
+in One file: added and deleted cards show one picture no taller than 480 px and no mode switch or placeholder,
+a changed card shows both sides and every mode, headers say Added, Deleted or Modified instead of +0 −0, a text
+file keeps its counts, and a long path keeps its file name. `TEREDITOR_IMAGE_CAPTURE=<file>` saves frames.
 `-- --documents` also runs the upstream translations that open file and diff bodies (preview tabs,
 Markdown links, alerts and Mermaid, the editor, and with `TEREDITOR_TEST_GIT_SOURCE` the Changes diff,
 rendered diff and live refresh suites).

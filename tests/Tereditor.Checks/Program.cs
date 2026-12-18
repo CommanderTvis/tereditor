@@ -2326,6 +2326,7 @@ internal static class Program
         Gate.Case("developer-mode", () => DeveloperModeChecks.Run(root));
         Gate.Case("plugin-shared-frames", () => PluginSharedFramesChecks.Run(root));
         Gate.Case("plugin-stress", () => PluginStressChecks.Run(root));
+        Gate.Case("image-checks", () => ImageChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

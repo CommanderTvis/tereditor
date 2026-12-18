@@ -80,6 +80,7 @@ internal static partial class CiCoverageChecks
         ["--create-project"] = Cases("CreateProjectChecks"),
         ["--design"] = Cases("design", "design-roles", "ThemeE2E"),
         ["--dialog-overlay"] = Cases("dialog-overlay"),
+        ["--images"] = Cases("image-checks"),
         ["--diff-virtualization"] = Cases("DiffVirtualizationChecks", "ChangesReviewChecks"),
         ["--diff-width"] = Cases("diff-width"),
         ["--diff-lsp"] = Cases("diff-lsp"),

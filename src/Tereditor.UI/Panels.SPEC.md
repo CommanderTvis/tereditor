@@ -567,10 +567,15 @@ AI turn receipts, review guides and agent send actions are not offered.
 - Format views are chosen by the host's content metadata through the resource registry
   ([SPEC.md](SPEC.md)), each with Source one toggle away where the file is text:
   - Pictures (`image/*` bytes: PNG, JPEG, GIF, WebP, BMP, ICO) on a transparency checkerboard, fitted to the
-    pane, at natural size or zoomed in steps between 10% and 1600%, with pixel dimensions and byte size. A
-    picture over the preview limit or one that does not decode says so. A picture diff is 2-up, a swipe
-    line, an onion-skin blend or the per-channel absolute difference on a canvas that holds both pictures
-    (a side-only pixel differs by its alpha); overlays need both sides.
+    pane, at natural size or zoomed in steps between 10% and 1600%, with pixel dimensions and byte size.
+    Fit draws the picture in the pane itself; only natural size and zoom sit in a scroll viewer (a scroll
+    viewer around a picture larger than the pane arranged it at zero size). A picture over the file limit
+    (64 MiB) or one that does not decode says so. A picture diff of an added or deleted file shows that one
+    picture, fit to the card and at most 480 px tall without a pane height to fit; a changed picture is 2-up
+    with Before and After captions, and only it offers swipe, onion skin and the per-channel absolute
+    difference on a canvas that holds both pictures (a side-only pixel differs by its alpha). A side that
+    cannot be drawn leaves the byte card. In the Changes review the picture card has no view switch and
+    its header says Added, Deleted or Modified with the size instead of line counts.
   - SVG drawn inert (`VectorPictures`): the document is parsed without DTD or external entities, then
     scripts, event attributes, foreign content, animation, external `href`s, external `url()` references,
     `@import` styles and `xml:base` are removed before it is rasterised at up to twice its size. It then
