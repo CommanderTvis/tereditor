@@ -10,6 +10,7 @@ public sealed partial class SettingsView
     private Control ServingSettings()
     {
         var page = Page("HostPage");
+        ToolPathSettings(page);
         PageControl<Border>(page, "HostConnectSection").IsVisible = false;
         PageControl<TextBlock>(page, "HostShareHeading").Text = "Connected host";
         var controls = PageControl<StackPanel>(page, "HostControls");
