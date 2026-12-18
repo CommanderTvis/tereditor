@@ -350,7 +350,8 @@ public sealed partial class SettingsView : UserControl
     private void SharedChanged(HostState previous, HostState next)
     {
         // Terminal activity and other clients' workspace updates must not replace the open page.
-        if (previous.Settings == next.Settings && previous.KeymapPresets.SequenceEqual(next.KeymapPresets) && previous.Projects.SequenceEqual(next.Projects)) return;
+        if (previous.Settings == next.Settings && previous.KeymapPresets.SequenceEqual(next.KeymapPresets) && previous.Projects.SequenceEqual(next.Projects) &&
+            previous.ToolPath == next.ToolPath) return;
         if (section is "Editor" or "Host") foreach (var refresh in refreshers) refresh();
         // A project joining the recents list (the window's own open lands after it mounts) leaves the other pages alone.
         else if (section == "Keymap") { EndKeymapRecording(); RefreshSection(); }

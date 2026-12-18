@@ -1,8 +1,12 @@
 using System.Diagnostics;
 
+using Avalonia.Controls;
+using Avalonia.LogicalTree;
+
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
 using Tereditor.Plugins.Api.Host;
+using Tereditor.UI.Panels;
 
 namespace Tereditor.Checks;
 
@@ -91,6 +95,42 @@ internal static class ToolPathChecks
             Environment.SetEnvironmentVariable("TEREDITOR_TOKEN", previousToken);
         }
         Console.WriteLine("PASS tool path: login shell PATH with noise, merge order, cache, timeout, missing shell, terminal start, registry, host state, early lookups");
+    }
+
+    /// <summary>Settings › Host shows the PATH and where it came from, refuses a relative folder, saves added folders to the host and asks the shell again.</summary>
+    internal static void Ui(string root)
+    {
+        if (OperatingSystem.IsWindows()) { Console.WriteLine("SKIP tool path settings: the fake login shell is a POSIX script"); return; }
+        var directory = Path.Combine(root, "tool-path-ui");
+        if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        var tools = Directory.CreateDirectory(Path.Combine(directory, "tools")).FullName;
+        var log = Path.Combine(directory, "shell.log");
+        var shell = Path.Combine(directory, "login-shell");
+        Executable(shell, $"#!/bin/sh\necho run >> '{log}'\nPATH='{tools}:/usr/bin:/bin'; export PATH\nshift 3\n/bin/sh -c \"$1\"\n");
+        var resolver = new ToolPath(Options(shell, directory, null, []));
+        Task.Run(() => resolver.StartAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        using var app = new E2E.E2eWorkspace(Path.Combine(directory, "workspace"), openFiles: false);
+        app.State!.AttachToolPath(resolver);
+        var settings = new SettingsView(app.Window, () => { });
+        app.Window.ShowInOverlay(settings);
+        settings.ShowSection("Host");
+        try
+        {
+            T Named<T>(string name) where T : Control => settings.GetLogicalDescendants().OfType<T>().Single(control => control.Name == name);
+            string Shown() => Named<TextBox>("HostToolsPath").Text ?? "";
+            E2E.E2eWorkspace.Until(() => Shown().Split('\n')[0] == tools && Named<TextBlock>("HostToolsSource").Text == "From your login shell (login-shell), then your extra folders and the usual tool folders.");
+            Named<TextBox>("HostToolsExtra").Text = "/opt/one\nrelative/bin";
+            app.Click(Named<Button>("HostToolsSave"));
+            E2E.E2eWorkspace.Until(() => Named<TextBlock>("HostToolsHint").Text == "“relative/bin” is not a full folder path.");
+            Require(app.State.Current.Settings.ExtraPath.Length == 0, "A relative folder is not sent to the host.");
+            Named<TextBox>("HostToolsExtra").Text = "/opt/one\n  /opt/two \n";
+            app.Click(Named<Button>("HostToolsSave"));
+            E2E.E2eWorkspace.Until(() => app.State.Current.Settings.ExtraPath == "/opt/one\n/opt/two" && Shown().Contains("/bin\n/opt/one\n/opt/two", StringComparison.Ordinal));
+            app.Click(Named<Button>("HostToolsRefresh"));
+            E2E.E2eWorkspace.Until(() => File.ReadAllLines(log).Length == 2);
+        }
+        finally { settings.Close(); }
+        Console.WriteLine("PASS tool path settings: Settings › Host shows the PATH and its source, refuses a relative folder, saves added folders and reads the shell again");
     }
 
     private static ToolPath.Options Options(string shell, string home, string? cache, IReadOnlyList<string> wellKnown, Action<string>? apply = null, TimeSpan? timeout = null) => new()

@@ -257,6 +257,9 @@ internal static class Program
         if (args.SequenceEqual(["--tool-path"]))
         {
             ToolPathChecks.Run(root).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            ToolPathChecks.Ui(root);
             return;
         }
         if (args.SequenceEqual(["--owned-processes"]))
@@ -2335,6 +2338,7 @@ internal static class Program
         Gate.Case("plugin-stress", () => PluginStressChecks.Run(root));
         Gate.Case("image-checks", () => ImageChecks.Run(root));
         Gate.Case("tool-path", () => Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult());
+        Gate.Case("tool-path", () => { Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult(); ToolPathChecks.Ui(root); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

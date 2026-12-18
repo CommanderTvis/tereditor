@@ -53,6 +53,22 @@
     </DataTemplate>
     <DataTemplate x:Key="HostPage">
       <StackPanel Spacing="24">
+        <Border x:Name="HostToolsSection" Padding="16" CornerRadius="4" BorderThickness="1" BorderBrush="{x:Static rendering:Ui.BorderBrush}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="Tool PATH" Classes="settings-heading" />
+            <TextBlock Text="The host finds gh, git, language servers and agent CLIs on this PATH. It reads it from your login shell when it starts." Classes="settings-description" />
+            <TextBlock x:Name="HostToolsSource" TextWrapping="Wrap" />
+            <TextBox x:Name="HostToolsPath" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" MaxHeight="200" FontFamily="{x:Static rendering:Ui.CodeFont}" AutomationProperties.Name="Tool PATH" />
+            <Button x:Name="HostToolsRefresh" Content="Read again" HorizontalAlignment="Left" ToolTip.Tip="Ask your login shell for its PATH again" />
+            <TextBlock Text="Extra folders" Classes="settings-label" Margin="0,8,0,0" />
+            <TextBlock Text="Folders to search after your shell’s PATH. Enter one full path per line." Classes="settings-description" />
+            <TextBox x:Name="HostToolsExtra" AcceptsReturn="True" Height="80" FontFamily="{x:Static rendering:Ui.CodeFont}" PlaceholderText="/opt/tools/bin" AutomationProperties.Name="Extra folders" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button x:Name="HostToolsSave" Content="Save folders" />
+              <TextBlock x:Name="HostToolsHint" VerticalAlignment="Center" TextWrapping="Wrap" Classes="settings-description" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
         <Border x:Name="HostConnectSection" Padding="16" CornerRadius="4" BorderThickness="1" BorderBrush="{x:Static rendering:Ui.BorderBrush}">
           <StackPanel Spacing="8">
             <TextBlock Text="Connect to another host" Classes="settings-heading" />
