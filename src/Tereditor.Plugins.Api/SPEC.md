@@ -15,7 +15,8 @@ Plugins add features to tereditor without building them into every host and wind
 provide host operations, terminal integrations, settings and UI surfaces. It has a manifest plus
 a host half, a UI half, or both. Builtin plugins are compiled into the app and the remote host, and
 each can be enabled or disabled without restarting. Separately installed plugins are discovered and
-listed, but refused until they can run isolated from tereditor's processes.
+listed; in Developer Mode, each runs in a plugin process of its own as the user's trusted code
+([Developer Mode](Security.SPEC.md#developer-mode)), and otherwise it is refused.
 
 ```mermaid
 flowchart TB
@@ -75,11 +76,11 @@ guaranteed to match, and what the user is told they are trusting.
 Capability parity is deliberate. Most of the features this contract is measured against are external work, so
 a capability restricted to builtin plugins would be unavailable to almost every consumer it has.
 
-External plugins do not run in shipping builds. The host discovers them, lists them in the roster, and refuses
-one that is enabled, with the reason "External plugins are not supported in this version." Neither the host nor
-the app loads an external assembly, so both are free of dynamic code loading and can be published as
-NativeAOT. External plugins come back once they can run isolated from tereditor's processes
-([Isolated runtime](#isolated-runtime)); the checks already run one with only a UI half that way.
+External plugins run only in Developer Mode, the user's switch for their own trusted plugins
+([Developer Mode](Security.SPEC.md#developer-mode)). The host discovers them and lists them in the roster; while
+Developer Mode is off it refuses one that is enabled, with the reason "Turn on Developer Mode above to run external
+plugins." On, each runs in its own runner process ([Isolated runtime](#isolated-runtime)). Neither the host nor the
+app loads an external assembly, so both are free of dynamic code loading and can be published as NativeAOT.
 
 ## Stability
 
@@ -264,7 +265,7 @@ flowchart LR
         B2["referenced by Tereditor.UI, listed in its builtin array"]
     end
     subgraph i["external · installed by the user"]
-        I1["manifest read and listed; refused when enabled"]
+        I1["manifest read and listed; in Developer Mode run in its own process, else refused"]
     end
     MAN --> B1
     MAN --> I1
@@ -276,7 +277,9 @@ Both paths hand the halves the same contexts. A builtin plugin is a set of proje
 half) under `src/`, with its own `SPEC.md`; its host half may not reference `Tereditor.Host.*`, and its UI half
 may not reference `Tereditor.UI`, which project references make checkable rather than conventional. An external
 plugin is a directory holding the manifest, the built assemblies with their own dependencies, and any assets.
-tereditor reads its manifest and its assets, and never loads its assemblies into the host or the app.
+tereditor reads its manifest and its assets, and never loads its assemblies into the host or the app: its plugin
+runner process does. The SDK (`sdk/plugins/Tereditor.Plugin.props`) and the sample (`samples/plugins/hello`, both
+halves in one assembly) show how such a directory is built (docs/plugins.md).
 
 ### The shared UI runtime
 
@@ -298,19 +301,21 @@ documented in the kit's own spec.
 
 ### Trust
 
-Discovery reads one directory, `<stateDir>/plugins`, plus any extra roots in `HostState.PluginPaths`. Projects,
-worktrees, and repository checkouts are never scanned, so a cloned repository cannot place executable code in a
-host. A builtin plugin is code in the host process and in the app; an external plugin's code runs in neither.
+Discovery reads one directory, `<stateDir>/plugins`, plus the plugin folders the user added (`HostState.PluginPaths`).
+Projects, worktrees, and repository checkouts are never scanned, so a cloned repository cannot place executable code
+in a host. A builtin plugin is code in the host process and in the app; an external plugin's code runs in neither,
+only in its own runner process.
 
 A discovered plugin is listed in Settings › Plugins as installed and off, with its label, version, any manifest
-problems, and its declared contributions. Enabling it refuses it with its reason, and nothing loads. Nothing
-enables an external plugin automatically, including a project, a settings change from another client, or an
-upgrade.
+problems, and its declared contributions. Enabling it with Developer Mode off refuses it with its reason, and nothing
+loads. Nothing enables an external plugin automatically, including a project, a settings change from another
+client, or an upgrade; nothing turns Developer Mode on but the user.
 
-There is no sandbox yet. A host half runs in the host process with its privileges and without crash isolation,
-and a UI half runs in the app, so a fault can take down the host or the app. A builtin plugin is trusted as
-part of the build. An external plugin is not run until it can run isolated, under the
-[plugin security spec](Security.SPEC.md).
+There is no sandbox yet. A builtin plugin's host half runs in the host process with its privileges and without crash
+isolation, and its UI half runs in the app, so a fault can take down the host or the app; it is trusted as part of
+the build. An external plugin in Developer Mode is the user's own trusted code: its process runs with the user's
+rights, and only a crash or hang is contained, in that process. A plugin the user does not trust is not run until it
+can run sandboxed, under the [plugin security spec](Security.SPEC.md).
 
 ### Depending on another plugin
 
@@ -376,7 +381,8 @@ UI context alone, which is what allows it to live outside this repository.
 2. The public-API listings and `GenerateDocumentationFile` (see [API validation](#api-validation)) fail the build
    on an unlisted or undocumented public symbol.
 3. The checks pin `PluginApi.Generation`, and assert that an external plugin in a temporary plugin root is
-   listed, refused when enabled with its reason, and loads no code.
+   listed, refused when enabled with its reason while Developer Mode is off, and loads no code into the host or the
+   app; with it on, the sample runs in its own process (`--developer-mode`).
 4. Plugin checks live in `tests/Tereditor.Checks` beside the other host and UI checks. The fixture plugin's
    projects live under `tests/`, and the checks compose them as a check-only builtin on both sides, so every
    capability path runs as it does for a shipped plugin. The fixture never ships in the app.
@@ -391,14 +397,15 @@ Builtin plugins are composed statically in both runtimes: a literal array of hos
 `Tereditor.Host.Core/Plugins/BuiltinPlugins.cs`, and a literal array of manifest plus UI half in
 `Tereditor.UI/Plugins/BuiltinPlugins.cs`. Both begin with the spec dialect plugin.
 
-External plugins are discovered and refused. When the host starts, it lists `<stateDir>/plugins` and every root
-in `HostState.PluginPaths`, reads each manifest, and refuses a manifest that does not parse, an id that does not
-match its directory, or an API generation that differs. A valid external plugin arrives disabled. Enabling it
-refuses it: a missing or refused dependency gives that reason first, and otherwise the reason is "External
-plugins are not supported in this version." Its switch in Settings › Plugins stays on, and turning it off returns
-it to disabled. No external assembly loads, and the plugin file read serves only the external plugin's assets.
-Behind the isolation seam, which only the checks set, an external plugin with only a UI half runs in its own
-process instead ([where the isolated runtime stands](#where-the-isolated-runtime-stands)).
+External plugins are discovered, and run only in Developer Mode. When the host starts, and whenever the plugin
+folders change or the user reloads, it lists `<stateDir>/plugins` and every root in `HostState.PluginPaths`
+(a root that holds a manifest itself is one plugin, whose id need not match the folder's name), reads each manifest,
+and refuses a manifest that does not parse, an id that does not match its directory, or an API generation that
+differs. A valid external plugin arrives disabled. Enabling it with Developer Mode off refuses it: a missing or
+refused dependency gives that reason first, and otherwise the reason is "Turn on Developer Mode above to run
+external plugins." Its switch in Settings › Plugins stays on, and turning it off returns it to disabled. With
+Developer Mode on, it runs in its own runner process ([where the isolated runtime stands](#where-the-isolated-runtime-stands)).
+No external assembly loads into the host or the app, and the plugin file read serves only the external plugin's assets.
 
 Extra roots are host state rather than a separate file, so they are validated, broadcast, and editable from
 Settings like anything else, and a plugin found in one still arrives disabled.
@@ -437,7 +444,10 @@ flowchart TB
     gen -->|yes| dep{"dependencies present, enabled, same wire version?"}
     dep -->|no| refused
     dep -->|yes| ext{"builtin?"}
-    ext -->|no, external| refused
+    ext -->|no, external| dev{"Developer Mode on?"}
+    dev -->|no| refused
+    dev -->|yes| proc["start its runner process · load both halves there"]
+    proc --> act
     ext -->|yes| act["activate, dependencies first"]
     act -->|returned| active["roster: active"]
     act -->|threw| failed["roster: failed · dependents refused"]
@@ -553,8 +563,10 @@ runtime treats as expected during teardown rather than surfacing it as a failure
 
 ### What is hot, and what is not
 
-Enabling and disabling are hot for every builtin plugin. Installing, updating or removing an external plugin
-shows in the roster after a rescan; it stays refused when enabled.
+Enabling and disabling are hot for every plugin. Installing, updating or removing an external plugin shows in the
+roster after Reload (a rescan), or at once when its folder is added to or removed from the plugin folders. Reload
+also restarts a running external plugin whose files changed, so a rebuilt plugin runs its new code; Restart on its
+card starts a new process whatever changed. An external plugin's process is a real unload, which builtin plugins never have.
 
 Two things are deliberately not hot. A running shell keeps the environment it was given at start, since there is
 no way to restamp a live process, so a plugin's environment contribution reaches only shells started after it.
@@ -987,8 +999,11 @@ loading by path live only in the plugin runner.
 The plugin runner is the only JIT process. It is meant to ship with a self-contained .NET runtime beside
 tereditor's binaries, with the shared assemblies (the API, Avalonia, SkiaSharp, the kit, and the shared chat
 contract and view, `Tereditor.Plugins.Chat` and `Tereditor.Plugins.Chat.UI`, so an external agent plugin can offer
-the shared chat mode) precompiled with ReadyToRun. Packages do not ship it yet; the checks run a
-framework-dependent build.
+the shared chat mode) precompiled with ReadyToRun. Today it is framework-dependent: a build of the desktop app stages
+it at `plugin-runner/` beside the app, a publish does so with `TereditorPluginRunner=true` (the `native` task passes
+it), and the host starts it on the .NET runtime it finds (`PluginRunnerLocation`: `DOTNET_ROOT`, this process's
+runtime when it is not NativeAOT, then the usual install locations; `TEREDITOR_PLUGIN_RUNNER` names another runner).
+Packages do not ship it yet.
 
 What AOT asks of code that crosses the boundary or is serialized:
 
@@ -1018,8 +1033,10 @@ install. Headless tereditor has no client, so an external plugin there runs its 
 
 ### The channel and the runner process
 
-`Tereditor.Plugins.Isolation` implements these rules and `Tereditor.PluginRunner` is the process; only the checks
-run an external plugin through them ([below](#where-the-isolated-runtime-stands)), and no sandbox is applied yet.
+`Tereditor.Plugins.Isolation` implements these rules and `Tereditor.PluginRunner` is the process; shipping hosts run
+external plugins through them in Developer Mode ([below](#where-the-isolated-runtime-stands)), and no sandbox is
+applied yet. The channel protocol is versioned (`IsoProtocol.Version`, 2 since the host half crossed); a runner that
+speaks another version, or was generated from other member tables, is refused.
 
 - The channel is a Unix stream socket pair, the runner's end placed at descriptor 3, or on Windows one named pipe
   with a random name, one instance and an access list for the current user, which the host creates and connects
@@ -1077,19 +1094,32 @@ none yet on macOS).
 
 ### Where the isolated runtime stands
 
-An external plugin with a UI half and no host half runs isolated in the checks (`--plugin-isolated-ui`, with the
-outsider fixture installed from disk). Shipping compositions do not run it: the host's seam
-(`PluginHostSeams.Isolation`) and the app's (`Workbench.IsolatedPlugins`) are unset in `App.cs`,
-`RemoteServer.Create` and headless tereditor's `Program.cs`; only the checks set them.
+An external plugin runs isolated in Developer Mode, with a host half, a UI half or both (`--developer-mode` with the
+sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shipping composition sets the host's seam
+(`PluginHostSeams.Isolation`, from `PluginRunnerLocation.Seam()`, which requires no sandbox) in `App.cs`,
+`RemoteServer.Create` and headless tereditor's `Program.cs`, and the app's (`Workbench.IsolatedPlugins`) in `App.cs`.
 
-- With the seam, an enabled external plugin with only a UI half is not refused. Refusals remain, each with its
-  reason: no seam, no runner, a seam that requires a sandbox (none is applied yet, so only the checks' seam, which
-  requires none, runs plugins), a host half ("External plugins with a host half are not supported in this
-  version."), and a host that keeps no files.
-- The host starts one runner in `plugin` mode for the plugin. The runner loads the UI half in its own
-  `AssemblyLoadContext` before it answers `Ready`: the assemblies the runner ships (the framework, the API, the
-  kit, the chat contract, Avalonia) are shared, and everything else comes from the plugin's directory. An assembly
-  it cannot load fails the plugin with that reason.
+- With Developer Mode on, an enabled external plugin is not refused. Refusals remain, each with its reason:
+  Developer Mode off, no seam (the browser's host), no runner, no .NET runtime for it, a seam that requires a
+  sandbox (none is applied yet), a manifest with neither half, and a host that keeps no files.
+- The host starts one runner in `plugin` mode for the plugin. The runner loads both halves into one
+  `AssemblyLoadContext` before it answers `Ready` (both may be the same assembly): the assemblies the runner ships
+  (the framework, the API, the kit, the chat contract, Avalonia) are shared, and everything else comes from the
+  plugin's directory. An assembly it cannot load fails the plugin with that reason.
+- The host half. The host asks the runner for the contract as names (`DescribeHost`: wire version, methods, and each
+  channel's kind, snapshot and key) and builds a stand-in contract over JSON (`IsolatedHostModule`), so dispatch,
+  the roster's channels and contract intake work as for a builtin. It then activates the half (`ActivateHost`, with
+  the settings), which answers the method handlers and tools it registered; later registrations arrive as one-ways.
+  A call reaches the handler in the process (`CallMethod`) with a deadline of 60 seconds (`PluginIsolation.MethodTimeout`),
+  past which the caller gets an error and the plugin goes on; the plugin's own types validate the params there, and
+  their refusal answers `InvalidParams`. A tool's schema is made in the process from its parameters' type and its runs
+  go there (`RunTool`). A publish is a one-way the host publishes as the plugin's own (`Publish`). Settings changes
+  reach the process (`HostSettings`) and its observers; the host stores the namespace unvalidated, since it has no
+  type for it. State files, the directories, the id and the log are the process's own (`LocalInRunner`). On
+  disable, restart or shutdown the host runs the half's disposer in the process, bounded, then ends the process.
+- The UI half's `RequestAsync` and `Subscribe` reach its own host half in the same process, as the client whose
+  context it runs on; a state channel's snapshot comes first, and pushes arrive on the UI thread. A plugin with only a
+  host half registers nothing in a client.
 - Each client context is a handle the host lends the runner. Activating the UI half on it answers what `Activate`
   registered, in order, in the reply, so the client replays the registrations at once with its activation guard
   open. The client records them in its registry as it does a builtin's. A factory the client calls answers a remote
@@ -1218,7 +1248,8 @@ and the generator reads it:
 - `isolation-pending.txt` beside this spec lists, by documentation-comment id, the members the isolated runtime does
   not implement yet. The plugin process gets a `NotSupportedException` saying the member is not available to
   isolated plugins yet. A new member is never pending by default: it is generated, or listed on purpose. The list
-  must be empty before external plugins run isolated in a shipping build.
+  must be empty before a plugin the user does not trust runs in a shipping build; Developer Mode runs the user's own
+  plugins with it as it is.
 
 `Tereditor.Plugins.Isolation.Generator` turns this into code. In the plugin process: a proxy per root context that
 implements every member explicitly, default members included; an object for each interface a `LocalInRunner` member
@@ -1247,11 +1278,15 @@ The build fails on:
 | SRI005 | a class implementing a reached interface, the generated proxies included, inherits a default interface member instead of implementing it, so it would answer with the silent default |
 | SRI006 | a tuple element in a reached signature has no name |
 
-The UI half comes first, because the first plugin to run isolated has only a UI half. What a UI-only plugin needs
+The UI half came first, because the first plugin to run isolated had only a UI half. What a UI-only plugin needs
 from `IPluginUIContext` is generated: `Id`, `Log`, `Settings`, `OnSettings`, `UpdateSettingsAsync`, `Preference`,
 `ReadAssetAsync`, `Host`, `WatchHost`, `SideTool`, `AgentPane`, `SettingsSection`, `FileViewer`, `HeaderItem`,
-`Notify`, `Invalidate`, `OnReconnect`, and the `Func<..., Control>` factories as surface handles. Every member of
-`IPluginHostContext` and the rest of `IPluginUIContext` is classified and pending, and so are the callbacks of
+`Notify`, `Invalidate`, `OnReconnect`, and the `Func<..., Control>` factories as surface handles; `RequestAsync` and
+`Subscribe` are `LocalInRunner`, reaching the host half in the same process. Of `IPluginHostContext`, the plugin's
+own slice is `LocalInRunner`: `Id`, `Log`, `AssetsDirectory`, `StateDirectory`, `Method`, `Publish`, `Tool`,
+`Settings`, `OnSettings`, `ReadState` and `WriteState` (the runner keeps the typed handlers and tells the host names,
+JSON and schemas). Every other member of `IPluginHostContext` and the rest of `IPluginUIContext` is classified and
+pending, and so are the callbacks of
 `SideToolRegistration` and `AgentPaneRegistration` that take the control (`Retarget`, `Owns`, `ShowTab`, `Focus`
 and the like). A settings section's `Create` and `CreateForWorkspace` factories are both surface handles; the
 second is called with the root of the workspace the Settings window belongs to.

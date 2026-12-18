@@ -16,10 +16,14 @@ The `Tereditor.PluginRunner` executable. The host starts it with its channel (de
 on Windows) and it exits when the channel ends. It marks the channel close-on-exec (or not inheritable) first, so
 nothing it starts holds it.
 
-- `plugin`: one external plugin's process. `Init` names the plugin's directory, its UI assembly and its assets;
-  `PluginLoadContext` loads the assembly, sharing every assembly the runner ships (its trusted platform list) and
-  taking the rest from the plugin's directory only, and the runner answers `Ready`, or `Ready` with the reason it
-  could not. Each client context the host lends gets its own activation through the generated proxy: one-ways
+- `plugin`: one external plugin's process. `Init` names the plugin's directory, its UI and host assemblies (either
+  may be absent, and both may be one assembly), its assets and its state directories; one `PluginLoadContext` loads
+  both halves, sharing every assembly the runner ships (its trusted platform list) and taking the rest from the
+  plugin's directory only, and the runner answers `Ready`, or `Ready` with the reason it could not. The host half
+  (`HostHalf`) runs on the thread pool through the generated `IsolatedPluginHostContext`: it implements the plugin's
+  own slice itself (`IPluginHostContextLocal`: id, log, directories, state files, settings and their observers,
+  methods, channels and tools), keeps the typed handlers, makes each tool's schema from its parameters' type, and
+  answers `RunnerPlugin`'s host members; a publish goes to the host and to the UI half's subscriptions in the process. Each client context the host lends gets its own activation through the generated proxy: one-ways
   `Activate` makes on it are kept and answered in the activation's reply, settings arrive as mirrors and reach
   `OnSettings` observers, `ReadAssetAsync` reads inside the assets directory, and the log goes to standard error.
   The plugin's code runs on the Avalonia UI thread of `RunnerPlatform`: tereditor's remote platform backend
@@ -79,8 +83,10 @@ The probe modes load no plugin:
 The isolation generator (`TereditorIsolation` = `runner`) writes both contexts' member tables, proxies and callback
 invokers into the runner, and `Hello` carries the tables' hashes (`RunnerTables.Hash`: the host context's, a dot, the
 UI context's). `PeerRuntime` connects the proxies to the channel and keeps the mirrored values. `plugin` mode
-implements `IPluginUIContextLocal` (id, logger, settings observers, assets; `OnReconnect` never fires, since the
-process never reconnects) except `WatchHost`, which throws until the host projection is mirrored.
+implements `IPluginUIContextLocal` (id, logger, settings observers, assets, and `RequestAsync` and `Subscribe`, which
+reach the host half in the same process as the context's client, a state channel's snapshot first and pushes on the
+UI thread; `OnReconnect` never fires, since the process never reconnects) except `WatchHost`, which throws until the
+host projection is mirrored. A plugin with no UI half answers a UI activation with no registrations.
 
 ## Boundary
 

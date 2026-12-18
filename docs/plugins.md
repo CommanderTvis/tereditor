@@ -92,6 +92,112 @@ stay when you turn the plugin off, and they work again when you turn it on.
 Examples: Open Processes (Ctrl/Cmd+Alt+Shift+P), the Claude Code and Codex configuration panes, and the GitHub and Air
 Gateway settings pages.
 
-## External plugins
+## Your own plugins (Developer Mode)
 
-External plugins are not supported yet. tereditor lists the ones it finds in Settings › Plugins, but it cannot turn them on.
+Developer Mode runs plugins from folders on your computer, such as a plugin you are writing. It is off by default.
+
+1. Open Settings › Plugins and turn on Developer Mode.
+2. Under Plugin folders, add a folder. It can be one plugin (a folder with a `tereditor-plugin.json`, such as your
+   plugin's build output), or a folder that holds plugins, one per subfolder named after the plugin's id.
+3. Your plugin appears in the list, off. Turn it on.
+
+Each plugin runs in its own process. If it crashes or hangs, only that plugin stops: its card says why, and Retry
+starts it again. A method that does not answer within 60 seconds fails for its caller, and the plugin keeps running.
+On a running plugin's card, Restart starts a new process and Log shows what the plugin wrote lately. Reload, at the top
+of the page, reads the folders again and restarts each plugin whose files changed, so after a rebuild you click Reload.
+Removing a folder unloads its plugins. Turning Developer Mode off stops them all.
+
+These plugins run with your full trust. There is no sandbox, no signature check and no permission prompt: a plugin can
+read your files and run programs, as any program you start can. Only add folders with code you trust.
+
+Plugins from `~/.tereditor/plugins/<id>/` are listed too and follow the same switch.
+
+### Write your own plugin
+
+A plugin is a folder with a manifest, `tereditor-plugin.json`, and the .NET assemblies it names. The
+[Hello sample](../samples/plugins/hello) is a complete one: an agent tool, a method, a counter it remembers in a state
+file and pushes on a channel, and a side tool that shows the counter and adds to it.
+
+A plugin has two halves, and either may be left out:
+
+- The host half (`PluginHostModule`) runs next to the project's files. It answers methods (`context.Method`), pushes
+  on channels (`context.Publish`), offers agents MCP tools (`context.Tool`), and keeps settings (`context.Settings`,
+  `context.OnSettings`) and state files (`context.ReadState`, `context.WriteState`).
+- The UI half (`PluginUIModule`) adds side tools, settings sections, file viewers and header items. It calls its own
+  host half with `context.RequestAsync` and listens to its channels with `context.Subscribe`. It is drawn in the
+  plugin's process and shown in tereditor, so use the UI kit's controls and brushes (`Ui`) to follow the theme.
+
+The two halves share a contract (`PluginContract`): the method and channel names, the settings type and a wire
+version. Both may live in one assembly, as in the sample.
+
+The manifest names the halves and what the plugin contributes:
+
+```json
+{
+  "id": "hello",
+  "label": "Hello",
+  "icon": "puzzle-2-line",
+  "version": "1.0.0",
+  "apiGeneration": 3,
+  "wireVersion": 1,
+  "host": "Tereditor.Samples.Hello.dll",
+  "ui": "Tereditor.Samples.Hello.dll",
+  "assets": "assets",
+  "contributes": { "sideTools": [{ "tool": "hello", "label": "Hello", "icon": "puzzle-2-line", "defaultSide": "right" }], "fileViewers": [] }
+}
+```
+
+`apiGeneration` must equal the generation of the tereditor you run; when it changes, rebuild your plugin. The plugin
+API carries no compatibility promise yet, so a new tereditor may need changes to your plugin.
+
+### Build it
+
+The SDK is `sdk/plugins/Tereditor.Plugin.props` in a tereditor checkout. It references the plugin API, the UI kit and
+Avalonia from tereditor's own build without copying them, so your build output is exactly the plugin folder.
+
+1. Build tereditor once: `scripts/mise run build`.
+2. Make a class library that imports the SDK:
+
+   ```xml
+   <Project Sdk="Microsoft.NET.Sdk">
+     <PropertyGroup>
+       <TereditorRoot>/path/to/tereditor</TereditorRoot>
+     </PropertyGroup>
+     <Import Project="$(TereditorRoot)/sdk/plugins/Tereditor.Plugin.props" />
+   </Project>
+   ```
+
+3. Put `tereditor-plugin.json` (and an `assets` folder, if you have one) next to the project file. Build with
+   `dotnet build -c Release`.
+4. Add `bin/Release/net11.0` to Plugin folders, and turn the plugin on. After each rebuild, click Reload.
+
+To build the sample: `scripts/mise x -- dotnet build samples/plugins/hello -c Release`, then add
+`samples/plugins/hello/bin/Release/net11.0` as a plugin folder.
+
+Compiled XAML (`.axaml`) needs Avalonia's build tasks: add the `Avalonia` package at the version tereditor pins in
+`Directory.Packages.props`. Build your UI in code, as the sample does, to avoid that.
+
+### What a plugin can use today
+
+A plugin's own methods, channels, MCP tools, settings, state files, assets and log work, and so do its UI half's side
+tools, settings sections, file viewers, header items, notifications and calls to its own host half. The rest of the
+host API (terminals, workspaces and their files, Git, language servers, environments, agent launch, prompts and HTTP
+routes) and the rest of the UI API (menus, commands, terminals, prompts) are not available to external plugins yet:
+calling them throws `NotSupportedException` with a message that names the member.
+
+A plugin's settings are stored as JSON. tereditor does not check them; the plugin reads them with its own types.
+
+### Where it works
+
+| Where tereditor runs | External plugins |
+| --- | --- |
+| The desktop app, built from source (`scripts/mise run build`, `mise run dev`) | Yes. The plugin runner is built beside the app. |
+| The desktop app as an optimized build (`scripts/mise run native`) | Yes. The runner is published beside the app. It needs the .NET 11 runtime installed (or `DOTNET_ROOT` set). |
+| The packaged app (`.dmg`, Linux and Windows packages) | Not yet: the packages do not include the plugin runner. Set `TEREDITOR_PLUGIN_RUNNER` to a runner you built to try one. |
+| A remote host | Yes, when its runner and the .NET runtime are found as above. Every connected client shows the plugin. |
+| Headless tereditor | Only plugins whose manifest says `"headless": "yes"`, and only their host half. |
+| The browser Playground | No. It has no plugin runner. |
+| The browser and Android apps connected to a host | The host runs the plugin's host half, but these apps do not show its UI half yet. |
+
+The plugin runner is a separate program that runs on the .NET 11 runtime. tereditor looks for it in `DOTNET_ROOT`,
+then in the usual install locations. If it is missing, the plugin's card says so.

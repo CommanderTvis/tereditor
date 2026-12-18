@@ -43,15 +43,16 @@ implemented here and never redeclared.
 | `BuiltinPlugins.cs` | Builtin plugin manifests and their optional host modules; PDF preview and file icons are core functionality |
 | `PluginHostContext.Language.cs` | the language settings and service calls the Code Intelligence page makes through its host half |
 | `PluginSuspension.cs` | the `suspendedBy` mark a dependency cascade leaves in a dependent's settings ([Settings namespaces](#settings-namespaces)) |
-| `PluginRuntime.Isolation.cs`, `Isolation/` | external UI-only plugins in a runner process and the relay of their surfaces ([No external code](#no-external-code)) |
+| `PluginRuntime.Isolation.cs`, `Isolation/` | external plugins in a runner process (Developer Mode): its start, the host half's stand-in contract (`IsolatedHostModule.cs`), the runner and runtime it is found on (`PluginRunnerLocation.cs`), the files stamp Reload compares (`PluginFiles.cs`) and the relay of their surfaces ([No external code](#no-external-code)) |
 | `WorkspaceEnvironments.cs` | the workspace environment pipeline ([H22, H23](#workspace-environment-pipeline-h22-h23)) |
 | `AgentSessionOwnership.cs` | who has an agent session open on this machine, for the revive gate ([Terminals](#terminals)) |
 | `CorePrompt.cs`, `ProjectInstructionsFile.cs` | the host's own instruction sections and the project's `.tereditor/instructions.toml` ([Agent instruction sections](#agent-instruction-sections)) |
 | `ProcessHostSeam.cs` | the Web Worker usage a browser host lends the Processes plugin where there is no process table |
 
 The runtime runs where the host runs: in the app's process for its own host, inside `Tereditor.Host.Remote` for a
-remote host, and inside `tereditor-headless` (`Tereditor.Host.Headless`) for headless tereditor. A remote client never runs a host half. Only builtin host halves run: an external plugin is listed
-and refused, and nothing here loads an assembly at runtime, which keeps the host publishable as NativeAOT.
+remote host, and inside `tereditor-headless` (`Tereditor.Host.Headless`) for headless tereditor. A remote client never runs a host half. Only builtin host halves run in the host's process: an external
+plugin's run in its own runner process, in Developer Mode, and nothing here loads an assembly at runtime, which keeps
+the host publishable as NativeAOT.
 
 ## Shared chat contract
 
@@ -92,11 +93,13 @@ The reconciler computes, per plugin, `desired = explicit PluginSettings[id].enab
 manifest.EnabledByDefault : false)`, ANDed with every dependency being known, not failed or refused, at the
 declared wire version, and itself desired, computed dependency-first over the registry's topological order so a
 dependency's desiredness is resolved before its dependent reads it. External plugins never auto-enable. An
-enabled external plugin is desired only behind the isolation seam (`PluginHostSeams.Isolation`, below): after the
-dependency check, which gives its reason first, the pass marks it `Refused` with "External plugins are not supported
-in this version." when the seam is null, which it is in `App.cs`, `RemoteServer.Create` and headless tereditor's `Program.cs`. Like a dependency
-refusal, this one is decided again on every pass, so turning the plugin off returns it to `Disabled`. Activation
-refuses an external entry the same way, so no path reaches its code. Changing a builtin's
+enabled external plugin is desired only behind the isolation seam (`PluginHostSeams.Isolation`, below) and with
+Developer Mode on: after the dependency check, which gives its reason first, the pass marks it `Refused` with "External
+plugins are not supported in this version." when the seam is null (a browser's host, and the checks' bare runtimes),
+with "Turn on Developer Mode above to run external plugins." while `HostSettings.DeveloperMode` is off, and with the
+seam's own reason otherwise. Like a dependency refusal, this one is decided again on every pass, so turning the plugin
+off returns it to `Disabled`; a change of Developer Mode schedules a pass, and a running plugin that pass refuses is
+stopped and shows the reason. Activation refuses an external entry the same way, so no path reaches its code. Changing a builtin's
 `EnabledByDefault` needs no migration: profiles with an explicit stored `enabled` keep it, profiles without one
 follow the new default. Renaming a builtin's id moves its stored namespace in `HostStateStore` once at load (Air Governance's `air-governance` became `air-gateway`; see HostState.SPEC.md); plugin RPC routes are keyed by the id, so old and new ids never share a route.
 A plugin whose manifest lists the host's kind (`PluginHostSeams.Kind`, default
@@ -167,13 +170,18 @@ sides (`--runtimes`).
 An external directory whose manifest claims a builtin plugin's id is refused rather than replacing the builtin.
 
 Discovery lists only the roots it is handed (`<stateDir>/plugins` and `HostState.PluginPaths`); it never walks a
-project tree, and a root that does not exist is skipped, not thrown. It keeps no memory: every directory under
+project tree, and a root that does not exist is skipped, not thrown. A root that holds a `tereditor-plugin.json`
+itself is one plugin, not a list of them, and its id need not match its folder's name, since the user named that
+folder (a plugin's build output, such as `bin/Release/net11.0`). It keeps no memory: every directory under
 every root is read fresh, and an unreadable or invalid `tereditor-plugin.json` becomes a refused entry rather
 than being dropped, so a mistyped manifest is visible in the roster. Each entry is checked with its link target
 unresolved: a symbolic link is refused outright, naming the entry, rather than followed, because the one
 scanned directory would otherwise be one `ln -s` away from placing an arbitrary directory (a project checkout
-included) under it. `RescanAsync` is the only thing that re-runs discovery after the host starts; host start
-runs it once before the first reconcile.
+included) under it. `RescanAsync` (Reload in Settings) re-runs discovery after the host starts, and so does a change
+of `HostState.PluginPaths`, so a folder the user adds is read at once and one they remove unloads its plugins; host
+start runs discovery once before the first reconcile. A rescan also restarts each running external plugin whose files
+changed since its process started (`PluginFiles.Stamp`: the count, total size and latest write time of the files
+under its folder), so a rebuilt plugin runs its new code; one whose files did not change keeps its process.
 
 Manifest intake refuses, each with a reason naming the plugin: JSON that does not deserialize strictly into
 `PluginManifest` (the reason names the path), an id that is not a plugin id or differs from the directory name,
@@ -182,24 +190,39 @@ and an `ApiGeneration` other than `PluginApi.Generation` (naming the declared an
 ## No external code
 
 The host never loads an external assembly, and the app never receives one: both stay free of dynamic code loading
-so they can be published as NativeAOT. An external plugin runs only in its own runner process
-([Security.SPEC.md](../Tereditor.Plugins.Api/Security.SPEC.md)), behind `PluginHostSeams.Isolation`, which only the
-checks set until external plugins are switched on:
+so they can be published as NativeAOT. An external plugin runs only in its own runner process, in Developer Mode
+([Security.SPEC.md](../Tereditor.Plugins.Api/Security.SPEC.md#developer-mode)), behind `PluginHostSeams.Isolation`,
+which `App.cs`, `RemoteServer.Create` and headless tereditor's `Program.cs` set from `PluginRunnerLocation.Seam()`:
 
-- The seam names the runner, what its environment adds, whether a sandbox is required and the start timeout. An
-  enabled external plugin is refused with "This build has no plugin runner." when the runner is missing, "This host
-  cannot sandbox external plugins yet." when the seam requires a sandbox (none is applied yet), "External plugins
-  with a host half are not supported in this version." for a manifest with a host half, and "This host keeps no
-  plugin files." without a state directory.
-- Activating a UI-only external plugin starts one runner process in `plugin` mode
+- The seam names the runner, what its environment adds (the host's `PATH`), how its .NET runtime is found, whether a
+  sandbox is required (no), the start timeout and the method timeout. `PluginRunnerLocation` finds the runner at
+  `plugin-runner/` beside the host's own files (`TEREDITOR_PLUGIN_RUNNER` names another) and the runtime in
+  `DOTNET_ROOT`, this process's runtime when it is not NativeAOT, the usual install locations or mise's, once and off
+  the UI thread. An enabled external plugin is refused with "This build has no plugin runner." when the runner is
+  missing, "The plugin runner needs the .NET N runtime, which was not found. …" without a runtime, "This host
+  cannot sandbox external plugins yet." when the seam requires a sandbox (none is applied yet), "This external plugin
+  has neither a host half nor a UI half to run." for a manifest with neither, and "This host keeps no plugin files."
+  without a state directory.
+- Activating an external plugin starts one runner process in `plugin` mode
   (`Plugins/Isolation/IsolatedPlugin.cs`), with `plugin-state/<id>/files` as its home and `plugin-state/<id>/temp`,
-  emptied, as its temporary directory. The runner loads the UI half before it is ready, so an assembly it cannot
-  load fails the plugin with the runner's reason. The activation owns the process from spawn: a superseded
+  emptied, as its temporary directory. The runner loads both halves before it is ready, so an assembly it cannot
+  load fails the plugin with the runner's reason. A host half is then described and activated in the process
+  (`ActivateHostHalfAsync`): the process's contract becomes an `IsolatedHostModule` on the entry, whose methods,
+  channels and tools the runtime routes as JSON through an ordinary `PluginHostContext` (a tool's schema is the one
+  the process made, `ActivationTables.ToolSchemas`), its publishes are published as the plugin's, and its settings
+  changes reach the process. An activation that does not finish in 30 seconds fails the plugin. A method call that
+  does not answer within `PluginIsolation.MethodTimeout` (60 seconds) fails its caller with the reason; the plugin
+  keeps running. Release runs the host half's disposer in the process, bounded by the dispose timeout, before it
+  ends the process. The activation owns the process from spawn: a superseded
   activation ends it, and release ends it after the drain, also on shutdown, where every runner is ended before
   the runtime's disposal completes.
 - A runner that exits on its own records why on its activation and schedules a pass, which fails the plugin with
   "The plugin's process exited with code N." and releases the activation; retry starts a new process. An exit the
-  host asked for is never a crash, and a late exit of a superseded activation is ignored.
+  host asked for is never a crash, and a late exit of a superseded activation is ignored. `RetryAsync` on a running
+  external plugin is Restart: it ends the process and the next pass starts a new one.
+- What the runner writes to its standard output and error, and what the runtime logs about a plugin, go to the
+  host's log and to the plugin's last 200 lines, which `LogAsync` (`IPluginService`, protocol 31) answers for
+  Settings › Plugins.
 - `PluginRuntime` is the host's `IIsolatedUIHost`: `OpenAsync(pluginId, clientKey)` activates the UI half on a new
   context in that process, with the stored settings (without `enabled`) mirrored first, and answers a session with
   what the activation registered (at most 1,024 registrations). Later calls on the context queue in arrival order

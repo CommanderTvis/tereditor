@@ -276,8 +276,13 @@ and roster registration still precede reconciliation, preserving dormant tools a
 `Panels/PluginsSettings.cs` is the core Settings section that manages the roster: one row per roster entry,
 with icon, label, version (external plugins only; a builtin's version is the app's), origin, status, a reason
 line for failed and refused rows, a contribution summary, a switch, Retry on failed rows
-(`IPluginService.RetryAsync`), a Rescan button (`RescanAsync`), and an editor for the extra plugin roots (add
-and remove, each change a `plugin-paths` host change). The chip row above the list has one chip per heading, each with its category's icon (`PluginCategories.Icons`, monochrome, following the chip's text color; the letter languages C & C++, C#, CSS, Go, JavaScript & TypeScript, PHP and R have none). Rows sit under one heading per manifest
+(`IPluginService.RetryAsync`), a Reload button (`RescanAsync`: reads the plugin folders again and restarts each running
+external plugin whose files changed), the Developer Mode switch (the `developer-mode` host setting, with a plain line
+saying these plugins run with the user's full trust; disabled on a host below protocol 31) and an editor for the plugin
+folders (add and remove, each change a `plugin-paths` host change; a folder holds plugins or is one). An external
+plugin's row also offers Restart while it runs (`RetryAsync`, which ends its process and starts a new one) and Log,
+which shows its last 200 log lines (`IPluginService.LogAsync`, read off the UI thread when shown and again on each roster
+change while shown, and dropped if the row has moved on to another plugin). The chip row above the list has one chip per heading, each with its category's icon (`PluginCategories.Icons`, monochrome, following the chip's text color; the letter languages C & C++, C#, CSS, Go, JavaScript & TypeScript, PHP and R have none). Rows sit under one heading per manifest
 category (`PluginCategories.Order` first: the languages alphabetically, then the tool groups; other names alphabetically;
 `Other` for plugins without one, last), by label inside a group, so a language's server and its environment plugin are
 neighbors. Each row is its

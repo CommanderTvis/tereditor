@@ -15,6 +15,9 @@ Work that is still open. The linked specs hold the details.
 - Runtime async is off, because .NET 11.0.0 has defects in it: a possible heap corruption, memory leaks and a lost
   local. Turn it back on after .NET 11.0.1, once that release's notes show the fixes.
   [Building](docs/develop/building.md#runtime-async)
+- External plugins run only in Developer Mode, unsandboxed. They cannot use most of the host API yet (terminals,
+  workspaces, Git, language servers, routes), the packages do not ship the plugin runner, and the browser and Android
+  apps do not show an external plugin's UI half. [Plugin API spec](src/Tereditor.Plugins.Api/SPEC.md#where-the-isolated-runtime-stands)
 
 ## Missing tests
 

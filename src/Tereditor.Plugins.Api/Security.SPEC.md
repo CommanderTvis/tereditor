@@ -15,10 +15,35 @@ A builtin plugin is code in the host process and in the app, with the user's ful
 contract; what changes is where an untrusted plugin runs and what it can reach from there.
 
 Status. Built: the classification of every root-context member (`[PluginAmbient]`, `[PluginPermission]`,
-`[PluginCrossing]`), the generator and its rules, the channel, the runner and the UI protocol
-([Isolated runtime](SPEC.md#isolated-runtime)), all run by the checks only. Not built: the sandboxes and
-`tereditor-confine`, the broker, grants and their prompts, the manifest's `permissions` field and the audit log.
-Until they exist no shipping host runs an external plugin. The rest of this spec is the design they follow.
+`[PluginCrossing]`), the generator and its rules, the channel, the runner, the UI protocol and a host half's own
+methods, channels, tools, settings and state ([Isolated runtime](SPEC.md#isolated-runtime)). Shipping hosts run
+external plugins only in [Developer Mode](#developer-mode), as the user's own trusted code, with no sandbox. Not built:
+the sandboxes and `tereditor-confine`, the broker, grants and their prompts, the manifest's `permissions` field and the
+audit log. Until they exist no host runs a plugin the user does not trust. The rest of this spec is the design they follow.
+
+## Developer Mode
+
+Developer Mode (`HostSettings.DeveloperMode`, the `developer-mode` setting, off by default) is the one way a shipping
+host runs external plugins today. It is for the user's own plugins, such as one they are writing: the user turns it on
+in Settings › Plugins, which says in plain words that these plugins run with their full trust, and points tereditor at
+folders on the host (`HostState.PluginPaths`).
+
+- Protection is process isolation and nothing more. Each plugin runs in its own runner process, so a crash, a hang
+  or a runaway allocation ends or stalls that process, never the host or the app: the host fails the plugin with the
+  reason, a method that does not answer in 60 seconds fails its caller, and Restart starts a new process.
+- There is no sandbox, no signature, no grant and no prompt. The runner process runs as the user, reads and writes
+  what the user can and starts programs. Its environment is the scrubbed one the channel spec describes, with the
+  host's `PATH` added so the plugin finds the user's tools; its home and temporary directories are its own.
+- The protocol is the same as for a future untrusted plugin. Members the isolated runtime does not carry yet are
+  pending (`isolation-pending.txt`) and throw `NotSupportedException` in the plugin, so a plugin written now keeps
+  working, member by member, when grants arrive; only the trust changes.
+- Off, nothing changes from before: external plugins are listed and refused with how to turn Developer Mode on, and
+  no runner starts. Turning it off stops every running external plugin.
+
+What a marketplace would need beyond this: the sandboxes and the broker below, the manifest's `permissions` and the
+grant prompts, signature checks on what is installed (who published it, and that it was not changed), an installer
+and updater that write only into `<stateDir>/plugins`, the audit log, the empty pending list, and the runner shipped
+in the packages with its runtime.
 
 ## The two invariants
 
@@ -73,9 +98,9 @@ one workspace and has no client: no window, no app and no remote client. Its ima
 - It is published as NativeAOT, like the other two ([Headless host](../Tereditor.Host.Headless/SPEC.md)).
 - It runs as `HostKind.Headless`. A builtin plugin runs there only when its manifest says `Headless = Yes`, and a
   plugin that depends on a refused one is refused too ([Plugins](../Tereditor.Host.Core/Plugins.SPEC.md)).
-- External plugins in `<stateDir>/plugins` are found and listed, and refused for now: the isolation seam is null there.
-  Once the isolated host half exists, an external plugin runs there only when its manifest says `Headless = Yes`. A
-  manifest that says nothing counts as `No`. Such a plugin is isolated exactly as on other hosts: one sandboxed process,
+- External plugins in `<stateDir>/plugins` and the plugin folders are found and listed. In Developer Mode one runs
+  there only when its manifest says `Headless = Yes` (a manifest that says nothing counts as `No`), in its own runner
+  process, unsandboxed, as on the other hosts; the runner is found as `PluginRunnerLocation` says. Once sandboxes exist, such a plugin is isolated exactly as on other hosts: one sandboxed process,
   the same broker, protected set and audit log. Only its host half runs. There is no client, so no UI half activates
   and no surface opens.
 - No app draws a prompt. A plugin's grants come only from a grants file the user writes in the headless state
