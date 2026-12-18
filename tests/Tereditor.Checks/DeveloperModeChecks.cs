@@ -272,6 +272,10 @@ internal static class DeveloperModeChecks
         var counted = Task.Run(async () => await app.Workbench.Plugins!.CallAsync(Call("current", "{}")));
         E2eWorkspace.Until(() => counted.IsCompleted);
         Require(PluginJson.ToElement(counted.Result).GetProperty("value").GetInt32() == 1, "The click reached the host half, which counted it.");
-        Console.WriteLine("PASS developer mode side tool: the plugin's side tool shows its counter from the channel's snapshot, and its button calls the plugin's own host half, whose push redraws the counter");
+        // The sketch draws itself in the plugin's process: a click on it leaves a dot the app then shows.
+        shown = PluginSurfaceChecks.Settle(view, "the hello side tool before drawing");
+        PluginSurfaceChecks.Click(window, view, shown.Bounds["HelloSketch"]);
+        PluginSurfaceChecks.Settle(view, "the hello side tool after drawing", changedFrom: shown.Pixels);
+        Console.WriteLine("PASS developer mode side tool: the plugin's side tool shows its counter from the channel's snapshot, and its button calls the plugin's own host half, whose push redraws the counter; a click on its own drawn sketch redraws it");
     }
 }

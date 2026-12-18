@@ -1,6 +1,9 @@
 using System.Text;
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
@@ -32,6 +35,8 @@ public sealed class HelloUI : PluginUIModule
         panel.Children.Add(note);
         panel.Children.Add(counter);
         panel.Children.Add(add);
+        panel.Children.Add(Ui.Text("Click to draw:", Ui.Muted));
+        panel.Children.Add(new Sketch { Name = "HelloSketch", Height = 120 });
         var subscription = context.Subscribe(HelloContract.Counter, count => counter.Text = $"Counter: {count.Value}");
         panel.DetachedFromVisualTree += (_, _) => subscription.Dispose();
         _ = ReadNote(context, note);
@@ -49,5 +54,31 @@ public sealed class HelloUI : PluginUIModule
     {
         try { note.Text = Encoding.UTF8.GetString(await context.ReadAssetAsync("note.txt")).Trim(); }
         catch (Exception error) { context.Log.Warn("The note could not be read: " + error.Message); }
+    }
+}
+/// <summary>
+/// A control that draws itself: each click leaves a dot, and the newest is ringed. The plugin's process renders it with
+/// Skia, and tereditor shows the pixels; the clicks reach it from tereditor's window.
+/// </summary>
+public sealed class Sketch : Control
+{
+    private readonly List<Point> dots = [];
+
+    public Sketch() => Cursor = new Cursor(StandardCursorType.Cross);
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        dots.Add(e.GetPosition(this));
+        if (dots.Count > 200) dots.RemoveAt(0);
+        InvalidateVisual();
+        e.Handled = true;
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        context.DrawRectangle(Ui.Elevated, new Pen(Ui.BorderBrush, 1), new Rect(Bounds.Size), 4, 4);
+        foreach (var dot in dots) context.DrawEllipse(Ui.TextBrush, null, dot, 3, 3);
+        if (dots.Count > 0) context.DrawEllipse(null, new Pen(Ui.Accent, 2), dots[^1], 8, 8);
     }
 }
