@@ -209,6 +209,7 @@ internal static partial class CiCoverageChecks
         ["--plugin-shared-frames"] = Cases("plugin-shared-frames"),
         ["--plugin-stress"] = Cases("plugin-stress"),
         ["--tool-path"] = Cases("tool-path"),
+        ["--tailscale-settings"] = Cases("tailscale-settings"),
         ["--plugin-json"] = Cases("plugin-json"),
         ["--plugin-lock-order"] = Cases("plugin-host"),
         ["--plugin-surface"] = Cases("plugin-surface"),

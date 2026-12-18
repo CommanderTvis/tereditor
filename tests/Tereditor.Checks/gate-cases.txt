@@ -345,3 +345,4 @@ plugin-shared-frames
 plugin-stress
 image-checks
 tool-path
+tailscale-settings

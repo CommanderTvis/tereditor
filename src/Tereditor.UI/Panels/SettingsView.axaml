@@ -74,6 +74,8 @@
             <TextBlock Text="Connect to another host" Classes="settings-heading" />
             <TextBlock Text="Use another computer’s projects and terminals by connecting to its tereditor host over Tailscale." Classes="settings-description" />
             <Button x:Name="HostTailscaleConnect" Content="Connect to a Tailscale host" HorizontalAlignment="Left" />
+            <TextBlock x:Name="HostTailscaleOffNote" Text="Turn on the Tailscale plugin to use this." Classes="settings-description" IsVisible="False" />
+            <Button x:Name="HostTailscaleOpenPlugins" Content="Open Plugins" HorizontalAlignment="Left" IsVisible="False" />
           </StackPanel>
         </Border>
         <Border x:Name="HostShareSection" Padding="16" CornerRadius="4" BorderThickness="1" BorderBrush="{x:Static rendering:Ui.BorderBrush}">

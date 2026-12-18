@@ -309,6 +309,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--local-browser-fixture` | A host for the Playwright browser suite to approve against; run by `slow.yml`'s browser check. |
 | `--host-launch` | The browser's host commands: system detection, option order, release asset names, Copy buttons and the local-access notice. |
 | `--tailscale` | Tailscale pairing (identity, approval, expiry, persistence, revocation, local and remote authentication), browser Tailscale, and the pairing UI. |
+| `--tailscale-settings` | Settings follows the Tailscale plugin: off, Settings › Host shows one line and an Open Plugins button instead of the connect action, and the plugin's own page is not listed; on, both are back. Gate case `tailscale-settings`. |
 | `--loopback-terminals` | The app's loopback terminal wiring forwards every `ITerminalService` member and stores a pasted clipboard image on the host. |
 | `--workspace-clone` | Copy-on-write warm start of a created workspace: what is cloned, what is never touched, and the silent fallbacks. |
 | `--tereditor-exclude` | Excluding `.tereditor` through `.git/info/exclude` (status, append, per-project keep) locally and over RPC, and the prompt that offers it. |

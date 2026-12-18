@@ -6,6 +6,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Threading;
 
 using Tereditor.Host.Abstractions;
+using Tereditor.Plugins.Api;
 
 namespace Tereditor.UI.Panels;
 
@@ -36,12 +37,28 @@ public sealed partial class SettingsView
         }
     });
 
+    /// <summary>Whether the Tailscale plugin is on: its Settings rows and menu item show only then.</summary>
+    internal static bool TailscaleOn(HostState current) =>
+        current.Plugins.Any(entry => entry.Id == TailscaleDependence.PluginId && entry.Status == PluginStatus.Active);
+
     private Control ServingSettings()
     {
         var page = Page("HostPage");
         ToolPathSettings(page);
-        PageControl<Button>(page, "HostTailscaleConnect").Click += (_, _) =>
+        var connect = PageControl<Button>(page, "HostTailscaleConnect");
+        var connectOff = PageControl<TextBlock>(page, "HostTailscaleOffNote");
+        var openPlugins = PageControl<Button>(page, "HostTailscaleOpenPlugins");
+        connect.Click += (_, _) =>
             ConnectTailscale(message => { error.Text = message; error.IsVisible = true; });
+        openPlugins.Click += (_, _) => ShowSection("Plugins");
+        void RefreshTailscale()
+        {
+            var on = TailscaleOn(state.Current);
+            connect.IsVisible = on;
+            connectOff.IsVisible = openPlugins.IsVisible = !on;
+        }
+        refreshers.Add(RefreshTailscale);
+        RefreshTailscale();
         if (window.Workbench.Listener is not { } listener)
         {
             PageControl<StackPanel>(page, "HostControls").IsVisible = false;

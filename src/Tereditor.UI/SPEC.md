@@ -298,7 +298,7 @@ A workbench window gets:
   Last, where the terminal supports it, the Secure Keyboard Entry check item ([Terminals](Terminal/SPEC.md)).
 - View: Zoom In ⌘+, Zoom Out ⌘−, Actual Size ⌘0 (the zoom chords' commands).
 - Window: Minimize, Zoom, Host Settings… (Settings › Host), Connect to a Tailscale Host… (the same client launch as
-  Settings › Host's button; a failure shows as a toast), Bring All to Front.
+  Settings › Host's button; a failure shows as a toast; with the Tailscale plugin off it opens Settings › Plugins instead), Bring All to Front.
 - Help: Set Up tereditor… (opens the first-run guide again, see [Panels](Panels/SPEC.md#first-run-guide)), Report an Issue… (Settings › About's Report an issue link, opening the repository's new-issue page).
 
 A chord-backed item runs the window's own chord table entry only when that entry is enabled. Any other window,

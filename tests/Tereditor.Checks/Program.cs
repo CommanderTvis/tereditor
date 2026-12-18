@@ -152,6 +152,13 @@ internal static class Program
             PluginIsolatedUIChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--tailscale-settings"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            TailscaleSettingsChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--plugin-stress"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2339,6 +2346,7 @@ internal static class Program
         Gate.Case("image-checks", () => ImageChecks.Run(root));
         Gate.Case("tool-path", () => Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("tool-path", () => { Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult(); ToolPathChecks.Ui(root); });
+        Gate.Case("tailscale-settings", () => TailscaleSettingsChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

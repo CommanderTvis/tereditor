@@ -318,6 +318,9 @@ could not save this change: …” inline and re-renders from host state.
 - Host separates “Connect to another host” from “Share this app as a host”. Connect to a Tailscale host starts a
   separate app instance as a Tailscale client (`--tailscale`), keeping this one's local host; the plugin-owned Settings ›
   Tailscale shows verified pairing requests and remembered-device revocation ([Tailscale](../../Tereditor.Plugins.Tailscale/SPEC.md)).
+  The connect card follows the Tailscale plugin: with it off, the button gives way to “Turn on the Tailscale plugin to
+  use this.” and an “Open Plugins” button (Settings › Plugins), and the plugin's own Settings page and pairing listener
+  are gone with it (`--tailscale-settings` pins both states).
   Listener fields, status and actions belong only to the sharing card. Client-only Android/browser
   views instead head their current-host details and Disconnect action “Connected host”, and a desktop app connected to a
   remote host explains that serving must be started at the app running the embedded host.

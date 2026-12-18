@@ -134,7 +134,12 @@ public static class ApplicationMenu
             new NativeMenuItemSeparator(),
             Item("Host Settings…", Key.None, KeyModifiers.None, () => window.ShowSettings("Host")),
 #if !ANDROID && !BROWSER
-            Item("Connect to a Tailscale Host…", Key.None, KeyModifiers.None, () => Panels.SettingsView.ConnectTailscale(window.ShowNotification)),
+            Item("Connect to a Tailscale Host…", Key.None, KeyModifiers.None, () =>
+            {
+                // With the plugin off the item leads to where it is turned on, as Settings › Host does.
+                if (Panels.SettingsView.TailscaleOn(window.Workbench.State.Current)) Panels.SettingsView.ConnectTailscale(window.ShowNotification);
+                else window.ShowSettings("Plugins");
+            }),
 #endif
             new NativeMenuItemSeparator(),
             Item("Bring All to Front", Key.None, KeyModifiers.None, () => BringAllToFront(window)),
