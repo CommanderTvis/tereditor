@@ -47,15 +47,18 @@ internal static class ChildProcess
         var variables = LiveEnvironment(environment);
         if (Locate(file, variables.GetValueOrDefault("PATH") ?? "") is { } program) return Start(file, program, workingDirectory, arguments, variables, budget, ct);
         // Before the host has the login shell's PATH, a program found there looks missing: wait for it, then look again.
-        if (Tereditor.Plugins.Api.Host.ExecutableSearch.Resolving) return LocateLaterAsync(file, workingDirectory, arguments, budget, ct, environment);
+        if (Tereditor.Plugins.Api.Host.ExecutableSearch.Resolving) return LocateLaterAsync(file, workingDirectory, arguments, budget, ct, environment, resolving: true);
+        // A final miss lets the host notice changed shell start-up files (a tool just installed) and look once more.
+        if (Tereditor.Plugins.Api.Host.ExecutableSearch.RefreshesOnMiss) return LocateLaterAsync(file, workingDirectory, arguments, budget, ct, environment, resolving: false);
         throw new Win32Exception(2, $"{file} was not found on PATH.");
     }
 
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private static async Task<Result> LocateLaterAsync(string file, string workingDirectory, string[] arguments, TimeSpan budget, CancellationToken ct,
-        IReadOnlyDictionary<string, string?>? environment)
+        IReadOnlyDictionary<string, string?>? environment, bool resolving)
     {
-        await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(ct).ConfigureAwait(false);
+        if (resolving) await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(ct).ConfigureAwait(false);
+        else await Tereditor.Plugins.Api.Host.ExecutableSearch.AfterMissAsync(ct).ConfigureAwait(false);
         var variables = LiveEnvironment(environment);
         var program = Locate(file, variables.GetValueOrDefault("PATH") ?? "") ?? throw new Win32Exception(2, $"{file} was not found on PATH.");
         return await Start(file, program, workingDirectory, arguments, variables, budget, ct).ConfigureAwait(false);

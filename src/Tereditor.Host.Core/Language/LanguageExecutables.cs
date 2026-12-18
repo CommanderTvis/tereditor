@@ -84,6 +84,8 @@ internal static class LanguageExecutables
                 return candidate;
             }
         }
+        // The next probe sees a tool installed since: the host reads the PATH again if the shell's start-up files changed.
+        if (path is null && Tereditor.Plugins.Api.Host.ExecutableSearch.RefreshesOnMiss) _ = Task.Run(() => Tereditor.Plugins.Api.Host.ExecutableSearch.AfterMissAsync(CancellationToken.None));
         return null;
     }
 }

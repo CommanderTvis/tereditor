@@ -16,8 +16,9 @@ public static class PluginRunnerLocation
     public static PluginIsolation Seam() => new()
     {
         Runner = Runner(),
-        // A plugin the user trusts finds the tools they installed: the runner keeps the host's PATH.
-        RunnerEnvironment = Environment.GetEnvironmentVariable("PATH") is { Length: > 0 } path ? new Dictionary<string, string> { ["PATH"] = path } : new Dictionary<string, string>(),
+        // A plugin the user trusts finds the tools they installed: the runner keeps the host's PATH, read at each start, so a
+        // runner started after the host resolved the login shell's PATH gets that one.
+        RunnerEnvironment = new LivePath(),
         RequireSandbox = false,
         DotnetRoot = FindDotnetRoot,
     };
@@ -91,4 +92,29 @@ public static class PluginRunnerLocation
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
     }
+}
+
+/// <summary>The host's <c>PATH</c> as it is when read, as a one-entry environment; empty while there is none.</summary>
+internal sealed class LivePath : IReadOnlyDictionary<string, string>
+{
+    private static string? Current => Environment.GetEnvironmentVariable("PATH") is { Length: > 0 } path ? path : null;
+
+    public string this[string key] => TryGetValue(key, out var value) ? value : throw new KeyNotFoundException(key);
+    public IEnumerable<string> Keys => this.Select(entry => entry.Key);
+    public IEnumerable<string> Values => this.Select(entry => entry.Value);
+    public int Count => Current is null ? 0 : 1;
+    public bool ContainsKey(string key) => TryGetValue(key, out _);
+
+    public bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out string value)
+    {
+        value = key == "PATH" ? Current : null;
+        return value is not null;
+    }
+
+    public IEnumerator<KeyValuePair<string, string>> GetEnumerator()
+    {
+        if (Current is { } path) yield return new("PATH", path);
+    }
+
+    System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }

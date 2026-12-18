@@ -1575,7 +1575,7 @@ surrounding blanks or control characters, and not an option.
 `ExecutableSearch` (Plugins.Api.Host) is the host's `which`. `SearchPath` is the process `PATH`, which the host sets to
 the login shell's merged `PATH` once it has read it ([Host core](../Tereditor.Host.Core/SPEC.md)). `Find(name, path?)`
 skips empty and relative entries, needs the executable bit on POSIX and tries `PATHEXT` on Windows. `FindAsync` and
-`WhenResolvedAsync` wait for the host's first resolution (seconds at most) before a miss is final, so a host half
+`WhenResolvedAsync` wait for the host's first resolution (at once with a cached PATH; on a first start at most two 5 s shell runs) before a miss is final, so a host half
 that caches "not installed" calls one of them first; the agent install probes do.
 
 ### Agent roster

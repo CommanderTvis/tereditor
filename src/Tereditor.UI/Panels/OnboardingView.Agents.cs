@@ -67,6 +67,8 @@ internal sealed partial class OnboardingView
             var wanted = AgentKinds.Where(kind => kind.Command.Length > 0 && !found.ContainsKey(kind.PluginId)).ToArray();
             try
             {
+                // The app's own host may still be reading the login shell's PATH; an agent found there must not read as missing.
+                await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(lifetime.Token);
                 var probed = await Task.Run(() => wanted.Select(kind => (kind.PluginId, AgentExecutable.Probe(kind.Command).Installed)).ToArray(), lifetime.Token);
                 foreach (var (plugin, installed) in probed) if (installed is { } known) found[plugin] = known;
             }

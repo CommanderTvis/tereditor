@@ -126,9 +126,11 @@ Invalid input is rejected atomically; Core never tokenizes text.
 - Every `which` in the host is `ExecutableSearch` (Plugins.Api.Host, public): absolute entries only, executable bits on
   POSIX, `PATHEXT` on Windows. `ChildProcess.RunAsync` and `ExecutableSearch.FindAsync` that miss while the first
   resolution runs wait for it, the language service waits before probing tools and keys its probe cache by `PATH`, and
-  agent install and version probes wait too, so no "not found" is remembered from before. A final miss through
-  `FindAsync` re-resolves when the start-up files' sizes and times changed (at most every 5 s); Settings › Host's
-  Read again re-resolves at once (`tool-path-refresh`). The language servers' rule against workspace executables still
+  agent install and version probes and the first-run guide wait too, so no "not found" is remembered from before. The
+  wait is short with a cached `PATH` and at most two shell budgets on a first start. A final miss (`ChildProcess`,
+  `FindAsync`, a language tool probe) re-resolves when the start-up files' sizes and times changed (looked at most every
+  5 s), so a tool installed since is found without a restart; Settings › Host's Read again re-resolves at once
+  (`tool-path-refresh`). External plugin runners get the `PATH` current when they start. The language servers' rule against workspace executables still
   filters what `PATH` finds.
 - User shells receive the host environment minus `TEREDITOR_TOKEN`, with `TERM=xterm-256color`,
   `COLORTERM=truecolor` and a UTF-8 locale when none is configured (without one, line editing is

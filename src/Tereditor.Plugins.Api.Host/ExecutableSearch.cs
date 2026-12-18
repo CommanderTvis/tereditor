@@ -49,8 +49,8 @@ public static class ExecutableSearch
     }
 
     /// <summary>
-    /// <see cref="Find"/> on the host's PATH, but a miss while the host is still resolving the user's PATH waits for it (a few seconds
-    /// at most) and looks again, and a final miss lets the host notice a changed shell configuration for the next lookup.
+    /// <see cref="Find"/> on the host's PATH, but a miss while the host is still resolving the user's PATH waits for it (on a first start
+    /// without a cached PATH, at most two shell budgets of 5 s) and looks again, and a final miss lets the host notice a changed shell configuration for the next lookup.
     /// </summary>
     /// <param name="name">A program name such as <c>gh</c>, or a path.</param>
     /// <param name="cancellationToken">Stops the wait.</param>
@@ -58,10 +58,16 @@ public static class ExecutableSearch
     {
         await WhenResolvedAsync(cancellationToken).ConfigureAwait(false);
         if (await Task.Run(() => Find(name), cancellationToken).ConfigureAwait(false) is { } found) return found;
-        if (Volatile.Read(ref missed) is not { } refresh) return null;
-        await refresh(cancellationToken).ConfigureAwait(false);
+        if (!RefreshesOnMiss) return null;
+        await AfterMissAsync(cancellationToken).ConfigureAwait(false);
         return await Task.Run(() => Find(name), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Whether a final miss can make the host read the PATH again.</summary>
+    internal static bool RefreshesOnMiss => Volatile.Read(ref missed) is not null;
+
+    /// <summary>After a final miss: the host reads the PATH again when the shell's start-up files changed since it last did; at once otherwise.</summary>
+    internal static Task AfterMissAsync(CancellationToken cancellationToken) => Volatile.Read(ref missed) is { } refresh ? refresh(cancellationToken) : Task.CompletedTask;
 
     /// <summary>Completes once the host has resolved the user's PATH, or failed to; at once when it is not resolving.</summary>
     /// <param name="cancellationToken">Stops the wait, not the resolution.</param>

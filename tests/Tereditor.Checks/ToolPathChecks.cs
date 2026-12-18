@@ -89,12 +89,13 @@ internal static class ToolPathChecks
             await Registry();
             await State(shell, home, log);
             await EarlyLookup(tools);
+            await ChangedStartupFiles(directory, home);
         }
         finally
         {
             Environment.SetEnvironmentVariable("TEREDITOR_TOKEN", previousToken);
         }
-        Console.WriteLine("PASS tool path: login shell PATH with noise, merge order, cache, timeout, missing shell, login-only retry, inherited entries first, registry, host state, early lookups");
+        Console.WriteLine("PASS tool path: login shell PATH with noise, merge order, cache, timeout, missing shell, login-only retry, inherited entries first, registry, host state, early lookups, changed start-up files");
     }
 
     /// <summary>Settings › Host shows the PATH and where it came from, refuses a relative folder, saves added folders to the host and asks the shell again.</summary>
@@ -271,6 +272,37 @@ internal static class ToolPathChecks
         try { await ChildProcess.RunAsync("fake-gh-missing", tools, [], TimeSpan.FromSeconds(10), CancellationToken.None); }
         catch (System.ComponentModel.Win32Exception) { threw = true; }
         Require(threw, "Once resolved, a missing program fails at once.");
+    }
+
+    // A tool installed after start, with its folder added in a start-up file, is found by the next run that misses it: the host notices the
+    // changed file and asks the shell again. Unchanged files cost no shell run.
+    private static async Task ChangedStartupFiles(string directory, string home)
+    {
+        var rc = Path.Combine(home, ".zshrc");
+        var installed = Directory.CreateDirectory(Path.Combine(directory, "installed later")).FullName;
+        var runs = Path.Combine(directory, "rc-shell.log");
+        var shell = Path.Combine(directory, "rc-shell");
+        Executable(shell, $"#!/bin/sh\necho run >> '{runs}'\nPATH=/usr/bin:/bin\n. '{rc}'\nexport PATH\nshift 3\n/bin/sh -c \"$1\"\n");
+        File.WriteAllText(rc, "# nothing yet\n");
+        File.SetLastWriteTimeUtc(rc, DateTime.UtcNow.AddMinutes(-10));
+        var previous = Environment.GetEnvironmentVariable("PATH");
+        var resolver = new ToolPath(Options(shell, home, null, []) with { ConfigFiles = [rc], StaleCheckInterval = TimeSpan.Zero, Apply = path => Environment.SetEnvironmentVariable("PATH", path) });
+        try
+        {
+            await resolver.StartAsync(CancellationToken.None);
+            ExecutableSearch.OnMiss(resolver.RefreshIfChangedAsync);
+            await resolver.RefreshIfChangedAsync(CancellationToken.None);
+            Require(File.ReadAllLines(runs).Length == 1, "Unchanged start-up files do not run the shell again.");
+            Executable(Path.Combine(installed, "fake-new"), "#!/bin/sh\necho fake-new-ran\n");
+            File.WriteAllText(rc, $"PATH='{installed}':$PATH\n");
+            var result = await ChildProcess.RunAsync("fake-new", directory, [], TimeSpan.FromSeconds(10), CancellationToken.None);
+            Require(result.Output.Trim() == "fake-new-ran" && File.ReadAllLines(runs).Length == 2, "A run that misses a newly installed tool reads the changed start-up file's PATH and starts it.");
+        }
+        finally
+        {
+            ExecutableSearch.OnMiss(null);
+            Environment.SetEnvironmentVariable("PATH", previous);
+        }
     }
 
     private static async Task<bool> Eventually(Func<bool> condition)

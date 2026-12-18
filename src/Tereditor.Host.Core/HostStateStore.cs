@@ -124,7 +124,8 @@ public sealed partial class HostStateStore : IHostStateService
     internal void AttachToolPath(ToolPath resolver)
     {
         toolPath = resolver;
-        resolver.Changed += status => Mutate(current => current.ToolPath == status ? current : current with { ToolPath = status }, persist: false);
+        // Publications run outside the resolver's lock, so each reads the latest status rather than trusting its own argument.
+        resolver.Changed += _ => Mutate(current => current.ToolPath == resolver.Status ? current : current with { ToolPath = resolver.Status }, persist: false);
         var extra = ToolPath.SplitExtra(Snapshot.Settings.ExtraPath);
         _ = Task.Run(() => resolver.SetExtra(extra), CancellationToken.None);
         Mutate(current => current.ToolPath == resolver.Status ? current : current with { ToolPath = resolver.Status }, persist: false);
