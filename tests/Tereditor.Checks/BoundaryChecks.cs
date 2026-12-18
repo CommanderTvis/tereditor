@@ -39,8 +39,9 @@ internal static class BoundaryChecks
         [Remote] = [Abstractions, Protocol, Core, Api, ApiHost, Isolation, "Tereditor.Plugins.Tailscale"],
         [Scintilla] = [],
         [Ghostty] = [],
-        // The UI draws an external plugin's surfaces (Plugin API spec, UI halves) from the channel's surface protocol.
-        [UI] = [Abstractions, Core, Client, Remote, Scintilla, Ghostty, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
+        // The UI draws an external plugin's surfaces (Plugin API spec, UI halves) from the channel's surface protocol, and the
+        // app opens them through the isolated runtime's client side (Developer Mode).
+        [UI] = [Abstractions, Core, Client, Remote, Scintilla, Ghostty, Api, ApiUi, Kit, Isolation, IsolationUi, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         // The Android client compiles the UI's sources and reaches what they do, except the serving half.
         [Android] = [Abstractions, Core, Client, Scintilla, Ghostty, UI, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],
         [Browser] = [Abstractions, Core, Client, Scintilla, Ghostty, UI, Api, ApiUi, Kit, Isolation, "Tereditor.Plugins.ClaudeCode", "Tereditor.Plugins.Codex"],

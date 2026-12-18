@@ -44,7 +44,8 @@
     "EditorLineHeight": 0,
     "Accent": "",
     "TerminalHiddenChips": "",
-    "GroupWorkspacesUnderCreator": true
+    "GroupWorkspacesUnderCreator": true,
+    "DeveloperMode": false
   },
   "KeymapPresets": [],
   "Projects": [

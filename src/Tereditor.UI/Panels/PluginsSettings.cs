@@ -86,6 +86,8 @@ public sealed class PluginsSettings : StackPanel
     {
         // Terminal activity and other unrelated broadcasts leave the roster and the roots as they were.
         developerMode.IsChecked = next.Settings.DeveloperMode;
+        // A remote host's handshake can arrive after the page was built.
+        developerMode.IsEnabled = service is not null && state.Supports(HostProtocol.DeveloperMode);
         if (previous.Plugins.SequenceEqual(next.Plugins) && previous.PluginPaths.SequenceEqual(next.PluginPaths)
             && previous.ConnectedThroughTailscale == next.ConnectedThroughTailscale
             && previous.Plugins.Select(entry => SwitchedOn(previous, entry)).SequenceEqual(next.Plugins.Select(entry => SwitchedOn(next, entry)))) return;

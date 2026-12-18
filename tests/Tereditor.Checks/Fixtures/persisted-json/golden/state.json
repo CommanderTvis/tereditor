@@ -45,6 +45,7 @@
     "Accent": "",
     "TerminalHiddenChips": "",
     "GroupWorkspacesUnderCreator": false,
+    "DeveloperMode": false,
     "SettleIdleDays": 14,
     "FutureSetting": {
       "nested": [
