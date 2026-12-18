@@ -898,6 +898,13 @@
           "Tereditor.Wire": "[1.0.0, )"
         }
       },
+      "tereditor.plugins.isolation.ui": {
+        "type": "Project",
+        "dependencies": {
+          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Isolation": "[1.0.0, )"
+        }
+      },
       "tereditor.plugins.lsp.clangd": {
         "type": "Project",
         "dependencies": {

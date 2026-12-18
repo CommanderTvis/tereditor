@@ -31,10 +31,23 @@ public sealed record PluginIsolation
     /// <summary>How long a runner may take to start and load its plugin.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// Finds the .NET runtime the framework-dependent runner starts on, passed to it as <c>DOTNET_ROOT</c>; null when the
+    /// seam's <see cref="RunnerEnvironment"/> names it already. The answer is asked for once, off the UI thread.
+    /// </summary>
+    public Func<string?>? DotnetRoot { get; init; }
+
+    private Lazy<string?>? root;
+
+    /// <summary>The runner's <c>DOTNET_ROOT</c>, found once; null when <see cref="DotnetRoot"/> finds none.</summary>
+    internal string? Runtime() => DotnetRoot is null ? null : (root ??= new(DotnetRoot)).Value;
+
     /// <summary>Why this seam refuses an external plugin that is otherwise runnable, or null when it runs it.</summary>
     internal string? Refusal(PluginManifest manifest)
     {
         if (Runner is null || !File.Exists(Runner)) return "This build has no plugin runner.";
+        if (DotnetRoot is not null && Runtime() is null)
+            return $"The plugin runner needs the .NET {Environment.Version.Major} runtime, which was not found. Install it, or set DOTNET_ROOT to where it is.";
         if (RequireSandbox) return "This host cannot sandbox external plugins yet.";
         if (manifest.Host is not null) return "External plugins with a host half are not supported in this version.";
         if (manifest.Ui is null) return "This external plugin has no UI half to run.";
@@ -81,6 +94,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         Directory.CreateDirectory(temp);
         var environment = RunnerProcess.RunnerEnvironment(home, temp);
         foreach (var (name, value) in seam.RunnerEnvironment) environment[name] = value;
+        if (seam.Runtime() is { } dotnet) environment["DOTNET_ROOT"] = dotnet;
         var start = new ChildProcessStart { Program = seam.Runner!, Arguments = [RunnerPlugin.Mode], Environment = environment, WorkingDirectory = home, Log = log };
         var options = new IsolationPeerOptions
         {

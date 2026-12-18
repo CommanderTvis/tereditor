@@ -27,13 +27,30 @@ public static class PluginDiscovery
 
     /// <summary>
     /// Lists every directory under each root. A missing root is skipped; a symbolic link is refused rather
-    /// than followed; an unreadable or invalid manifest is a refused entry rather than a silent skip.
+    /// than followed; an unreadable or invalid manifest is a refused entry rather than a silent skip. A root that holds a
+    /// manifest itself is one plugin (a folder the user added, such as a plugin's build output), and its id need not match
+    /// the folder's name, since the user named that folder.
     /// </summary>
     public static IReadOnlyList<DiscoveredPlugin> Discover(IEnumerable<string> roots)
     {
         var found = new List<DiscoveredPlugin>();
         foreach (var root in roots.Distinct())
         {
+            var own = Path.Combine(root, PluginManifest.FileName);
+            if (File.Exists(own))
+            {
+                var directory = Path.GetFullPath(root);
+                try
+                {
+                    var (manifest, refused) = ReadManifest(File.ReadAllText(own), null);
+                    found.Add(new(directory, manifest, refused));
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    found.Add(new(directory, null, $"cannot read {PluginManifest.FileName}: {error.Message}"));
+                }
+                continue;
+            }
             FileSystemInfo[] entries;
             try { entries = new DirectoryInfo(root).GetFileSystemInfos(); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { continue; }

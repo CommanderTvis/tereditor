@@ -12,6 +12,7 @@
     <ProjectReference Include="../Tereditor.Plugins.Tailscale/UI/Tereditor.Plugins.Tailscale.UI.csproj" />
     <ProjectReference Include="../Tereditor.Host.Core/Tereditor.Host.Core.csproj" />
     <ProjectReference Include="../Tereditor.Host.Client/Tereditor.Host.Client.csproj" />
+    <ProjectReference Include="../Tereditor.Plugins.Isolation.UI/Tereditor.Plugins.Isolation.UI.csproj" />
     <ProjectReference Include="../Tereditor.Host.Remote/Tereditor.Host.Remote.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../Tereditor.Scintilla/Tereditor.Scintilla.csproj" />
@@ -78,6 +79,37 @@
   <ItemGroup Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(TereditorLinuxRid)' == ''">
     <Content Include="$(NotificationsLibrary)" Link="libTereditorNotifications.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!--
+    The plugin runner, framework-dependent: Developer Mode runs each external plugin in one, found at plugin-runner/ beside the
+    app (Tereditor.Host.Core/Plugins/Isolation/PluginRunnerLocation.cs). A build always stages it; a publish only with
+    TereditorPluginRunner=true (the native task), so packages are unchanged.
+  -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == ''">
+    <ProjectReference Include="../Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" OutputItemType="PluginRunnerOutput" />
+  </ItemGroup>
+  <Target Name="CopyPluginRunner" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == '' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <PluginRunnerDirectory>@(PluginRunnerOutput->'%(RootDir)%(Directory)')</PluginRunnerDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginRunnerFile Include="$(PluginRunnerDirectory)**" />
+    </ItemGroup>
+    <Error Condition="'$(PluginRunnerDirectory)' == ''" Text="The plugin runner reference produced no output." />
+    <Copy SourceFiles="@(PluginRunnerFile)" DestinationFiles="@(PluginRunnerFile->'$(OutDir)plugin-runner/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishPluginRunner" AfterTargets="Publish" Condition="'$(TereditorPluginRunner)' == 'true'">
+    <MSBuild Projects="../Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" Targets="Build" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishAot;PublishReadyToRun;PublishTrimmed;IlcInstructionSet;OptimizationPreference;_IsPublishing">
+      <Output TaskParameter="TargetOutputs" ItemName="PublishedPluginRunner" />
+    </MSBuild>
+    <PropertyGroup>
+      <PublishedPluginRunnerDirectory>@(PublishedPluginRunner->'%(RootDir)%(Directory)')</PublishedPluginRunnerDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <PublishedPluginRunnerFile Include="$(PublishedPluginRunnerDirectory)**" />
+    </ItemGroup>
+    <RemoveDir Directories="$(PublishDir)plugin-runner" />
+    <Copy SourceFiles="@(PublishedPluginRunnerFile)" DestinationFiles="@(PublishedPluginRunnerFile->'$(PublishDir)plugin-runner/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
   <!-- Native libraries are MSBuild targets: they rebuild when an input is newer than the output, and only then. -->
   <Target Name="BuildMermaid" BeforeTargets="PrepareForBuild;GetCopyToOutputDirectoryItems;GetCopyToPublishDirectoryItems" Condition="'$(MermaidTarget)' != '' and '$(DesignTimeBuild)' != 'true'"
           Inputs="$(MSBuildProjectDirectory)/../../scripts/build-merman.cs;$(MSBuildProjectDirectory)/../../scripts/lib/Native.cs;$(MSBuildProjectDirectory)/../../scripts/lib/Tasks.cs;$(MSBuildProjectDirectory)/../../mise.toml;$(MSBuildProjectDirectory)/../../mise.lock" Outputs="$(MermaidLibrary)">

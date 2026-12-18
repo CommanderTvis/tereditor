@@ -1796,6 +1796,8 @@ Tereditor.Host.Abstractions.HostSettings.TerminalOptionAsAlt.get -> bool
 Tereditor.Host.Abstractions.HostSettings.TerminalOptionAsAlt.init -> void
 Tereditor.Host.Abstractions.HostSettings.ServeOnStart.get -> bool
 Tereditor.Host.Abstractions.HostSettings.ServeOnStart.init -> void
+Tereditor.Host.Abstractions.HostSettings.DeveloperMode.get -> bool
+Tereditor.Host.Abstractions.HostSettings.DeveloperMode.init -> void
 Tereditor.Host.Abstractions.ITerminalCatalogService.WatchSignalsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IAsyncEnumerable<Tereditor.Host.Abstractions.TerminalSignal!>!
 Tereditor.Host.Abstractions.TerminalProgressState
 Tereditor.Host.Abstractions.TerminalProgressState.Error = 2 -> Tereditor.Host.Abstractions.TerminalProgressState
@@ -2196,7 +2198,8 @@ Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.get -> string!
 Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.set -> void
 Tereditor.Host.Abstractions.HostState.KeymapPresets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.KeymapPreset!>!
 Tereditor.Host.Abstractions.HostState.KeymapPresets.init -> void
-const Tereditor.Host.Abstractions.HostProtocol.Current = 30 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 31 -> int
+const Tereditor.Host.Abstractions.HostProtocol.DeveloperMode = 31 -> int
 const Tereditor.Host.Abstractions.HostProtocol.ChangesOutlineWidth = 30 -> int
 const Tereditor.Host.Abstractions.HostProtocol.Onboarding = 29 -> int
 const Tereditor.Host.Abstractions.HostProtocol.LayoutPresetsRemoved = 28 -> int

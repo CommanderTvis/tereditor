@@ -79,7 +79,7 @@ internal static class PluginIsolatedUIChecks
 
     private static async Task Refusals(string directory, PluginChannelChecks.RunnerLaunch runner)
     {
-        async Task<PluginRosterEntry> Enabled(string name, PluginIsolation? seam, string id)
+        async Task<PluginRosterEntry> Enabled(string name, PluginIsolation? seam, string id, bool developer = true)
         {
             var root = Path.Combine(directory, name);
             var plugins = Path.Combine(root, "plugins");
@@ -89,7 +89,7 @@ internal static class PluginIsolatedUIChecks
             var state = new HostStateStore(root);
             await using var runtime = new PluginRuntime(new PluginHostSeams { StateDirectory = root, State = state, Builtins = [], Isolation = seam, Log = (_, _, _) => { } });
             await runtime.Start();
-            await state.ChangeAsync([HostStateChange.PluginEnabled(id, true)]);
+            await state.ChangeAsync([HostStateChange.Setting("developer-mode", developer ? "true" : "false"), HostStateChange.PluginEnabled(id, true)]);
             await runtime.Schedule();
             Require(runtime.RunnerPid(id) is null, $"{name}: a refused or failed external plugin keeps no runner.");
             return (await runtime.ListAsync()).Single(entry => entry.Id == id);
@@ -97,6 +97,8 @@ internal static class PluginIsolatedUIChecks
 
         Require(await Enabled("no-seam", null, Id) is { Status: PluginStatus.Refused, Reason: PluginHostChecks.ExternalRefusal },
             "Without the isolation seam an enabled external plugin is refused as before.");
+        Require(await Enabled("developer-off", Seam(runner), Id, developer: false) is { Status: PluginStatus.Refused, Reason: PluginRuntime.DeveloperModeOff },
+            "With Developer Mode off an enabled external plugin is refused, saying how to turn it on.");
         Require(await Enabled("no-runner", Seam(runner) with { Runner = null }, Id) is { Status: PluginStatus.Refused, Reason: "This build has no plugin runner." },
             "A seam without a runner refuses external plugins, saying so.");
         Require(await Enabled("sandbox", Seam(runner) with { RequireSandbox = true }, Id) is { Status: PluginStatus.Refused, Reason: "This host cannot sandbox external plugins yet." },
@@ -132,6 +134,7 @@ internal static class PluginIsolatedUIChecks
                 return runtime.RunnerPid(Id)!.Value;
             }
 
+            Change(app, E2eWorkspace.DeveloperMode);
             Change(app, HostStateChange.PluginEnabled(Id, true));
             pid = Activate(1);
             Require(Alive(pid), "The outsider runs in its own process.");

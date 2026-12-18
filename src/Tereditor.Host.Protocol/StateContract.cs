@@ -93,6 +93,8 @@ public sealed class SettingsMessage
     [ProtoMember(47)] public string DefaultAgent { get; set; } = "";
     /// <summary>Zero, the default, from a host that predates the setting (protocol 30).</summary>
     [ProtoMember(48)] public int ChangesOutlineWidth { get; set; }
+    /// <summary>False, the default, from a host that predates the setting (protocol 31).</summary>
+    [ProtoMember(49)] public bool DeveloperMode { get; set; }
 }
 
 [ProtoContract]

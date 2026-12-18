@@ -32,6 +32,7 @@ public sealed class PluginsSettings : StackPanel
     private readonly TextBlock error = new() { Name = "PluginsError", IsVisible = false, TextWrapping = TextWrapping.Wrap, Foreground = Ui.Danger, FontSize = 12 };
     private readonly WrapPanel outline = new() { Name = "PluginOutline", Orientation = Orientation.Horizontal, IsVisible = false };
     private string pathsSignature = "\0";
+    private readonly Switch developerMode;
 
     public PluginsSettings(SharedState state, IPluginService? service, Window owner)
     {
@@ -54,6 +55,10 @@ public sealed class PluginsSettings : StackPanel
         rescan.IsEnabled = service is not null;
         Ui.Place(header, rescan, 0, 1);
         Children.Add(header);
+        developerMode = new Switch("Developer Mode", state.Current.Settings.DeveloperMode,
+            on => _ = Run("Couldn't change Developer Mode", () => state.ChangeAsync(HostStateChange.Setting("developer-mode", on ? "true" : "false"))))
+        { Name = "PluginsDeveloperMode", IsEnabled = service is not null && state.Supports(HostProtocol.DeveloperMode) };
+        Children.Add(DeveloperModeEditor());
         Children.Add(outline);
         // A long roster (one plugin per language server) realizes only the cards near the viewport and recycles them.
         rows = new PluginCardList(() => new PluginCard(
@@ -78,6 +83,7 @@ public sealed class PluginsSettings : StackPanel
     private void Changed(HostState previous, HostState next)
     {
         // Terminal activity and other unrelated broadcasts leave the roster and the roots as they were.
+        developerMode.IsChecked = next.Settings.DeveloperMode;
         if (previous.Plugins.SequenceEqual(next.Plugins) && previous.PluginPaths.SequenceEqual(next.PluginPaths)
             && previous.ConnectedThroughTailscale == next.ConnectedThroughTailscale
             && previous.Plugins.Select(entry => SwitchedOn(previous, entry)).SequenceEqual(next.Plugins.Select(entry => SwitchedOn(next, entry)))) return;
@@ -214,10 +220,38 @@ public sealed class PluginsSettings : StackPanel
         error.IsVisible = problem is not null;
     }
 
+    // The switch and what it means: external plugins are the user's own code and run with their full trust.
+    private Control DeveloperModeEditor()
+    {
+        var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        var text = new StackPanel { Spacing = 4 };
+        text.Children.Add(new TextBlock { Text = "Developer Mode", Classes = { "settings-label" } });
+        text.Children.Add(new TextBlock
+        {
+            Name = "PluginsDeveloperModeHint",
+            Text = !state.Supports(HostProtocol.DeveloperMode)
+                ? "This host is too old to run external plugins."
+                : "Run plugins from folders on this host, such as plugins you are writing. Each runs in its own process, which you can restart. " +
+                  "They run with your full trust: they can read your files and run programs. Only add folders with code you trust.",
+            Classes = { "settings-description" },
+            TextWrapping = TextWrapping.Wrap
+        });
+        Ui.Place(line, text);
+        developerMode.VerticalAlignment = VerticalAlignment.Center;
+        Ui.Place(line, developerMode, 0, 1);
+        return line;
+    }
+
     private Control PathsEditor()
     {
         var panel = new StackPanel { Spacing = 8 };
-        panel.Children.Add(new TextBlock { Text = "External plugin directories", Classes = { "settings-label" } });
+        panel.Children.Add(new TextBlock { Text = "Plugin folders", Classes = { "settings-label" } });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Each folder holds plugins, one per subfolder with a tereditor-plugin.json, or is one plugin itself. Rescan picks up changes.",
+            Classes = { "settings-description" },
+            TextWrapping = TextWrapping.Wrap
+        });
         panel.Children.Add(paths);
         var draft = new TextBox { Name = "PluginPathInput", PlaceholderText = "/absolute/path/to/plugins", Width = 360, FontFamily = Ui.CodeFont };
         var add = Ui.Button("Add", () => { }, "add");

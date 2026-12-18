@@ -294,7 +294,7 @@ internal static class PluginSurfaceChecks
             var window = app.Window;
             var loader = app.Workbench.PluginLoader;
             E2eWorkspace.Until(() => loader.Registry.Roster.Any(entry => entry.Id == Id));
-            var enabled = app.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled(Id, true));
+            var enabled = app.Workbench.State.ChangeAsync(E2eWorkspace.DeveloperMode, HostStateChange.PluginEnabled(Id, true));
             E2eWorkspace.Until(() => enabled.IsCompleted && loader.Registry.Active.Contains(Id) && Clicks(app) is not null);
 
             window.Layout.RestoreTool("plugin:" + Id + ":board");

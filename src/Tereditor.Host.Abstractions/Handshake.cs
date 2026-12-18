@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 30;
+    public const int Current = 31;
+
+    /// <summary>The <c>developer-mode</c> setting: external plugins run, each in a plugin process of its own. A host below it rejects the key and runs no external plugin, so a client offers no switch there.</summary>
+    public const int DeveloperMode = 31;
 
     /// <summary>The <c>changes-outline-width</c> setting: the width of the Changes review's file tree. A host below it rejects the key, so a client keeps the width for this session only.</summary>
     public const int ChangesOutlineWidth = 30;

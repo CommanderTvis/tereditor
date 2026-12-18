@@ -212,6 +212,9 @@ internal sealed class E2eWorkspace : IDisposable
         if (changes.Count > 0) await state.ChangeAsync(changes);
     }).GetAwaiter().GetResult();
 
+    /// <summary>The change that turns Developer Mode on, which an external plugin needs to run.</summary>
+    internal static HostStateChange DeveloperMode { get; } = HostStateChange.Setting("developer-mode", "true");
+
     internal static void Require(bool value, string message)
     {
         if (!value) throw new InvalidOperationException(message);

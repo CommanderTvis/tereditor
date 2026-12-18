@@ -23,6 +23,9 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     /// <summary>Why an external plugin is refused when enabled: no external plugin code runs in the host.</summary>
     internal const string ExternalUnsupported = "External plugins are not supported in this version.";
 
+    /// <summary>Why an enabled external plugin does not run while Developer Mode is off.</summary>
+    internal const string DeveloperModeOff = "Turn on Developer Mode above to run external plugins.";
+
     private sealed record Subscriber(string PluginId, string Channel, JsonElement? Key, string ClientKey, Channel<object?> Queue);
 
     private readonly Lock gate = new();
@@ -439,6 +442,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                 if (entry.State == PluginStatus.Disabled && Enabled(entry, settings, Seams.Kind) &&
                     entry.Manifest.DependsOn.Select(dependency => Blocker(dependency, desired)).FirstOrDefault(reason => reason is not null) is { } blocker)
                     (entry.State, entry.Reason, entry.PassRefused) = (PluginStatus.Refused, blocker, true);
+                else if (entry is { State: PluginStatus.Disabled, Origin: PluginOrigin.External } && Enabled(entry, settings, Seams.Kind) && ExternalRefusal(entry) is { } refusal)
+                    (entry.State, entry.Reason, entry.PassRefused) = (PluginStatus.Refused, refusal, true);
             Publish();
         }
         Publish();
@@ -702,6 +707,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                         }
                         _ = Schedule();
                     }
+                    // Developer Mode decides whether external plugins run at all, so turning it on or off is a pass of its own.
+                    if (previous.Settings.DeveloperMode != state.Settings.DeveloperMode) _ = Schedule();
                     if (PluginHostContext.LanguageSettingsOf(previous.Settings) != PluginHostContext.LanguageSettingsOf(state.Settings)) NotifyLanguage(catalog: false);
                     await WorkspaceEventsAsync(previous, state);
                 }

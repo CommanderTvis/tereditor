@@ -3610,6 +3610,7 @@ internal static class RpcCodec
         if (value.OnboardingDone) writer.Bool(46, value.OnboardingDone);
         if (value.DefaultAgent is { } field47) writer.String(47, field47);
         if (value.ChangesOutlineWidth != 0) writer.Int32(48, value.ChangesOutlineWidth);
+        if (value.DeveloperMode) writer.Bool(49, value.DeveloperMode);
     }
 
     private static SettingsMessage ReadSettingsMessage(ref ProtoReader reader, SettingsMessage? value)
@@ -3664,6 +3665,7 @@ internal static class RpcCodec
                 case 46: value.OnboardingDone = reader.Bool(); break;
                 case 47: value.DefaultAgent = reader.String(); break;
                 case 48: value.ChangesOutlineWidth = reader.Int32(); break;
+                case 49: value.DeveloperMode = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }

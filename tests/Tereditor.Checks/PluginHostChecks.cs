@@ -839,7 +839,7 @@ internal static partial class PluginHostChecks
             [Fixture(), (Manifest("leaning", false, new PluginDependency("outsider", 1)), Answering("leaning"))],
             seams => seams with { PublicBaseUrl = () => loopback.BaseUrl });
         loopback.Plugins = composed.Runtime;
-        await Refusal("local", new LocalPluginAdapter(composed.Runtime), new LocalStateAdapter(composed.State));
+        await Refusal("local", new LocalPluginAdapter(composed.Runtime), new LocalStateAdapter(composed.State), ExternalRefusal);
         Require((await composed.Row("__refused:fixture")) is { Status: PluginStatus.Refused, Reason: "plugin fixture is already a builtin plugin" },
             "An external directory claiming a builtin's id is refused.");
         await Exercise("local", new LocalPluginAdapter(composed.Runtime), new LocalStateAdapter(composed.State));
@@ -906,7 +906,8 @@ internal static partial class PluginHostChecks
             var address = new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
             using var remotePlugins = new RemotePluginAdapter(address, "plugin-token");
             using var remoteState2 = new RemoteStateAdapter(address, "plugin-token");
-            await Refusal("remote", remotePlugins, remoteState2);
+            // A shipping host runs external plugins only in Developer Mode, which is off.
+            await Refusal("remote", remotePlugins, remoteState2, PluginRuntime.DeveloperModeOff);
             await Exercise("remote", remotePlugins, remoteState2);
             using var stranger = new RemotePluginAdapter(address, "wrong-token");
             try
@@ -922,14 +923,14 @@ internal static partial class PluginHostChecks
 
     // An external plugin arrives disabled, is refused when enabled without loading any code, serves only its assets,
     // and turning it off returns it to disabled.
-    private static async Task Refusal(string mode, IPluginService plugins, IHostStateService state)
+    private static async Task Refusal(string mode, IPluginService plugins, IHostStateService state, string reason)
     {
         await Until(async () => (await plugins.ListAsync()).Any(entry => entry.Id == "outsider"), mode + " discovery");
         Require((await plugins.ListAsync()).Single(entry => entry.Id == "outsider") is { Status: PluginStatus.Disabled, Origin: PluginOrigin.External, Version: "1.0.0", Assets: "assets" },
             $"{mode}: an installed external plugin arrives disabled with its manifest.");
         await state.ChangeAsync([HostStateChange.PluginEnabled("outsider", true)]);
         await Until(async () => (await plugins.ListAsync()).Single(entry => entry.Id == "outsider").Status == PluginStatus.Refused, mode + " refusal");
-        Require((await plugins.ListAsync()).Single(entry => entry.Id == "outsider").Reason == ExternalRefusal, $"{mode}: an enabled external plugin is refused with a plain reason.");
+        Require((await plugins.ListAsync()).Single(entry => entry.Id == "outsider").Reason == reason, $"{mode}: an enabled external plugin is refused with a plain reason.");
         Require((await Fails(() => plugins.CallAsync(new("outsider", "echo", Wire(new { text = "x" }), "client")).AsTask(), "A refused plugin must fail.")).Error == PluginCallError.Disabled,
             $"{mode}: a refused external plugin answers Disabled.");
         Require(await plugins.ReadFileAsync("outsider", "assets/icon.svg") is { Length: > 0 }, $"{mode}: an external plugin's assets are readable.");

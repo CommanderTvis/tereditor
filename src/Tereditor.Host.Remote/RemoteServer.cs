@@ -34,7 +34,7 @@ public static class RemoteServer
         else builder.Services.AddSingleton(terminals);
         var loopback = new LoopbackServer(pty, state);
         var tailscale = new TailscaleServing();
-        var seams = new PluginHostSeams { StateDirectory = stateDirectory, State = state, PublicBaseUrl = () => loopback.BaseUrl, Terminals = pty, Builtins = BuiltinPlugins.Create(tailscale) };
+        var seams = new PluginHostSeams { StateDirectory = stateDirectory, State = state, PublicBaseUrl = () => loopback.BaseUrl, Terminals = pty, Builtins = BuiltinPlugins.Create(tailscale), Isolation = Tereditor.Host.Core.Plugins.Isolation.PluginRunnerLocation.Seam() };
         var runtime = new PluginRuntime(plugins?.Invoke(seams) ?? seams);
         loopback.Plugins = runtime;
         builder.Services.AddSingleton(runtime);

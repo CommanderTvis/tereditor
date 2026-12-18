@@ -200,7 +200,7 @@ public sealed partial class WorkbenchWindow
         if (next.Settings != previous.Settings)
         {
             // The shared chip set only shows or hides chips in place (HostStateChanged); it must not rebuild the panes.
-            if (next.Settings with { FileTypeIconsEnabled = previous.Settings.FileTypeIconsEnabled, FileTypeIconStyle = previous.Settings.FileTypeIconStyle, AgentIconsColored = previous.Settings.AgentIconsColored, WindowDecorations = previous.Settings.WindowDecorations, EditorSoftWrap = previous.Settings.EditorSoftWrap, DiffSoftWrap = previous.Settings.DiffSoftWrap, TerminalHiddenChips = previous.Settings.TerminalHiddenChips, OnboardingDone = previous.Settings.OnboardingDone, DefaultAgent = previous.Settings.DefaultAgent, ChangesOutlineWidth = previous.Settings.ChangesOutlineWidth } != previous.Settings) RefreshAppearance();
+            if (next.Settings with { FileTypeIconsEnabled = previous.Settings.FileTypeIconsEnabled, FileTypeIconStyle = previous.Settings.FileTypeIconStyle, AgentIconsColored = previous.Settings.AgentIconsColored, WindowDecorations = previous.Settings.WindowDecorations, EditorSoftWrap = previous.Settings.EditorSoftWrap, DiffSoftWrap = previous.Settings.DiffSoftWrap, TerminalHiddenChips = previous.Settings.TerminalHiddenChips, OnboardingDone = previous.Settings.OnboardingDone, DefaultAgent = previous.Settings.DefaultAgent, ChangesOutlineWidth = previous.Settings.ChangesOutlineWidth, DeveloperMode = previous.Settings.DeveloperMode } != previous.Settings) RefreshAppearance();
             // The file tree's width moves only the Changes panes' splitter.
             if (next.Settings.ChangesOutlineWidth != previous.Settings.ChangesOutlineWidth)
                 foreach (var window in workbench.Windows)

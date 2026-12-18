@@ -103,6 +103,11 @@ public sealed record HostSettings
     /// first load, which seeds it from the profile of the machine running the host; a host below protocol 25 serves none.
     /// </summary>
     public bool? GroupWorkspacesUnderCreator { get; init; }
+    /// <summary>
+    /// Whether this host runs the external plugins the user turned on, each in a plugin process of its own. Off by default; while off,
+    /// external plugins are listed but nothing of theirs runs. They run with the user's full trust: no sandbox, no signature. Protocol 31.
+    /// </summary>
+    public bool DeveloperMode { get; init; }
 
     /// <summary>Whether <paramref name="value"/> can be a default agent: empty, or a well-formed plugin id.</summary>
     public const int MinChangesOutlineWidth = 160, MaxChangesOutlineWidth = 1200;

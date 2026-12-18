@@ -12,6 +12,7 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
     private string? ExternalRefusal(PluginEntry entry)
     {
         if (Seams.Isolation is not { } isolation) return ExternalUnsupported;
+        if (!Seams.State.Current.Settings.DeveloperMode) return DeveloperModeOff;
         if (isolation.Refusal(entry.Manifest) is { } refusal) return refusal;
         return Seams.StateDirectory is null || entry.Directory is null ? "This host keeps no plugin files." : null;
     }

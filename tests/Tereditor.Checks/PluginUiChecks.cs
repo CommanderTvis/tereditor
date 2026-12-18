@@ -470,7 +470,9 @@ internal static partial class PluginUiChecks
 
         // Enabling an external plugin refuses it with a plain reason and loads nothing; its switch stays on so it can be turned off.
         Find<Switch>(Page().Card("removable")!, "PluginToggle").Request(true);
-        E2eWorkspace.Until(() => Page().Card("removable") is { } refused && Texts(refused).Contains(PluginHostChecks.ExternalRefusal, StringComparison.Ordinal));
+        // The in-process host has no runner seam; a remote host has one and refuses while Developer Mode is off.
+        static bool Refused(string text) => text.Contains(PluginHostChecks.ExternalRefusal, StringComparison.Ordinal) || text.Contains(Tereditor.Host.Core.Plugins.PluginRuntime.DeveloperModeOff, StringComparison.Ordinal);
+        E2eWorkspace.Until(() => Page().Card("removable") is { } refused && Refused(Texts(refused)));
         var refusedToggle = Find<Switch>(Page().Card("removable")!, "PluginToggle");
         Require(refusedToggle is { IsChecked: true, IsEnabled: true } && !loader.Registry.Active.Contains("removable"),
             "A refused external plugin that is switched on keeps a usable switch, and nothing mounts.");
@@ -478,7 +480,7 @@ internal static partial class PluginUiChecks
         E2eWorkspace.Until(() => app.Workbench.State.Current.Plugins.Single(entry => entry.Id == "removable").Status == PluginStatus.Disabled &&
             app.Workbench.State.Current.PluginSettings["removable"].GetProperty("enabled").ValueKind == JsonValueKind.False);
         E2eWorkspace.Until(() => Find<Switch>(Page().Card("removable")!, "PluginToggle") is { IsChecked: false, IsEnabled: true } &&
-            !Texts(Page().Card("removable")!).Contains(PluginHostChecks.ExternalRefusal, StringComparison.Ordinal));
+            !Refused(Texts(Page().Card("removable")!)));
         settings.Close();
 
         // A tool of a disabled plugin has no tab, strip entry or placeholder until the plugin is on.

@@ -137,7 +137,7 @@ internal static class PluginSurfaceRemoteChecks
 
             a = new E2eWorkspace(relayA.Endpoint, Token, workspace, Path.Combine(root, "profile-a"), workspace, isolated: hostA);
             E2eWorkspace.Until(() => a.Window.WorkspaceMounted && a.Workbench.PluginLoader.Registry.Roster.Any(entry => entry.Id == Id));
-            var enabled = a.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled(Id, true));
+            var enabled = a.Workbench.State.ChangeAsync(E2eWorkspace.DeveloperMode, HostStateChange.PluginEnabled(Id, true));
             E2eWorkspace.Until(() => enabled.IsCompleted && a.Workbench.PluginLoader.Registry.Active.Contains(Id) && PluginSurfaceChecks.Clicks(a) is not null);
             var pid = runtime.RunnerPid(Id);
             a.Window.Layout.RestoreTool("plugin:" + Id + ":board");

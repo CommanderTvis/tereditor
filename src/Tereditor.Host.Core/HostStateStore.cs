@@ -872,6 +872,7 @@ public sealed partial class HostStateStore : IHostStateService
                     "changes-outline-width" when int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var outlineWidth) && HostSettings.ValidChangesOutlineWidth(outlineWidth) => settings with { ChangesOutlineWidth = outlineWidth },
                     "default-agent" when HostSettings.ValidDefaultAgent(value) => settings with { DefaultAgent = value },
                     "serve-on-start" when bool.TryParse(value, out var serve) => settings with { ServeOnStart = serve },
+                    "developer-mode" when bool.TryParse(value, out var developer) => settings with { DeveloperMode = developer },
                     "terminal-option-as-alt" when bool.TryParse(value, out var optionAsAlt) => settings with { TerminalOptionAsAlt = optionAsAlt },
                     "bell-features" when HostSettings.NormalizeBellFeatures(value) is { } bell => settings with { BellFeatures = bell },
                     _ when key.StartsWith("language-server:", StringComparison.Ordinal) => settings with { LanguageServers = SetLanguageServer(settings.LanguageServers, key[16..], value) },

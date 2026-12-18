@@ -1,0 +1,81 @@
+using System.Diagnostics.CodeAnalysis;
+
+namespace Tereditor.Host.Core.Plugins.Isolation;
+
+/// <summary>
+/// Where a shipping host finds the plugin runner and the .NET runtime it starts on (Developer Mode, docs/plugins.md). The
+/// runner is a framework-dependent JIT program, staged as <c>plugin-runner/</c> beside the host's own files; the host
+/// itself may be NativeAOT, so the runtime is looked for rather than taken from this process.
+/// </summary>
+public static class PluginRunnerLocation
+{
+    /// <summary>Names the runner executable instead of the staged one.</summary>
+    public const string RunnerVariable = "TEREDITOR_PLUGIN_RUNNER";
+
+    /// <summary>The seam every shipping composition sets: external plugins run when Developer Mode is on, with no sandbox.</summary>
+    public static PluginIsolation Seam() => new()
+    {
+        Runner = Runner(),
+        // A plugin the user trusts finds the tools they installed: the runner keeps the host's PATH.
+        RunnerEnvironment = Environment.GetEnvironmentVariable("PATH") is { Length: > 0 } path ? new Dictionary<string, string> { ["PATH"] = path } : new Dictionary<string, string>(),
+        RequireSandbox = false,
+        DotnetRoot = FindDotnetRoot,
+    };
+
+    /// <summary>The runner executable: <see cref="RunnerVariable"/>, else <c>plugin-runner/</c> under this program's directory.</summary>
+    public static string Runner() =>
+        Environment.GetEnvironmentVariable(RunnerVariable) is { Length: > 0 } named ? named
+            : Path.Combine(AppContext.BaseDirectory, "plugin-runner", OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner");
+
+    /// <summary>
+    /// A .NET installation holding this major version's shared runtime: <c>DOTNET_ROOT</c>, the runtime this process runs on
+    /// when it is not NativeAOT, then the usual install locations. Null when none has it.
+    /// </summary>
+    public static string? FindDotnetRoot()
+    {
+        foreach (var candidate in Candidates())
+            if (candidate is { Length: > 0 } && Has(candidate)) return candidate;
+        return null;
+    }
+
+    private static IEnumerable<string?> Candidates()
+    {
+        yield return Environment.GetEnvironmentVariable("DOTNET_ROOT");
+        yield return CurrentRuntime();
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        yield return Path.Combine(home, ".dotnet");
+        if (OperatingSystem.IsWindows())
+        {
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet");
+            yield break;
+        }
+        yield return "/usr/local/share/dotnet";
+        yield return "/opt/homebrew/opt/dotnet/libexec";
+        yield return "/usr/share/dotnet";
+        yield return "/usr/lib/dotnet";
+        yield return "/usr/lib64/dotnet";
+        // The SDK that mise installs for a source checkout.
+        var mise = Environment.GetEnvironmentVariable("MISE_DATA_DIR") is { Length: > 0 } data ? data : Path.Combine(home, ".local", "share", "mise");
+        var installs = Path.Combine(mise, "installs", "dotnet");
+        if (Directory.Exists(installs))
+            foreach (var install in Directory.EnumerateDirectories(installs).Order(StringComparer.Ordinal).Reverse()) yield return install;
+    }
+
+    // NativeAOT has no assembly file; a JIT host's runtime directory is shared/Microsoft.NETCore.App/<version> under the root.
+    [UnconditionalSuppressMessage("SingleFile", "IL3000", Justification = "An empty location (NativeAOT, single file) is handled: the other candidates are tried.")]
+    private static string? CurrentRuntime()
+    {
+        var location = typeof(object).Assembly.Location;
+        return location.Length == 0 ? null : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(location)!, "..", "..", ".."));
+    }
+
+    private static bool Has(string root)
+    {
+        try
+        {
+            var shared = Path.Combine(root, "shared", "Microsoft.NETCore.App");
+            return Directory.Exists(shared) && Directory.EnumerateDirectories(shared, Environment.Version.Major + ".*").Any();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+    }
+}

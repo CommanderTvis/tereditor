@@ -364,7 +364,9 @@ public sealed partial class App : Application
             State = local,
             PublicBaseUrl = () => loopback.BaseUrl,
             Terminals = localTerminals,
-            Builtins = Tereditor.Host.Core.Plugins.BuiltinPlugins.Create(tailscale)
+            Builtins = Tereditor.Host.Core.Plugins.BuiltinPlugins.Create(tailscale),
+            // External plugins run in plugin processes of their own while Developer Mode is on.
+            Isolation = Tereditor.Host.Core.Plugins.Isolation.PluginRunnerLocation.Seam()
         });
         if (loopback is not null) loopback.Plugins = runtime;
         var listener = runtime is null ? null : new Tereditor.Host.Remote.HostListener(initialRoot, local, localTerminals, runtime);
@@ -382,6 +384,10 @@ public sealed partial class App : Application
         return new(endpoint, token, initialRoot, profile, local, remote, connection, stateService, remoteTerminals, localTerminals, loopback, runtime, listener, remotePlugins, plugins, sessions, remoteCatalog, catalog);
     }
 
+    private static Func<Tereditor.Plugins.Api.PluginRosterEntry, string, Action, CancellationToken, Task<Tereditor.Plugins.Api.UI.PluginUIModule>> IsolatedPlugins(Tereditor.Plugins.Isolation.IIsolatedUIHost host) =>
+        async (entry, client, ended, token) => await Tereditor.Plugins.Isolation.UI.RemotePluginUIModule.OpenAsync(host, entry.Id, client, ended,
+            open => new Plugins.RemoteSurface(open, entry.Label), Plugins.RemoteSurface.ThemeJson, token);
+
     private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop, TailscaleConnection? chosen)
     {
 #pragma warning disable RS0030 // Startup: the window cannot be built before the preparation, which started in parallel, ends.
@@ -398,6 +404,8 @@ public sealed partial class App : Application
         {
             Endpoint = remote ? endpoint! : "local",
             Listener = listener,
+            // An external plugin's UI half runs in its plugin process on the host; this client shows its surfaces.
+            IsolatedPlugins = IsolatedPlugins(remote ? new Tereditor.Host.Client.RemoteIsolatedUIHost(new Uri(endpoint!), token) : runtime!),
             Notifier = OperatingSystem.IsMacOS() ? Notifications.MacNotifier.Create() : OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() ? new Notifications.LinuxNotifier() : null
         };
         StartupPhases.Mark("app-services-created");

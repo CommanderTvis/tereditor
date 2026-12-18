@@ -1379,6 +1379,7 @@
           "Tereditor.Plugins.Freehand.UI": "[1.0.0, )",
           "Tereditor.Plugins.GitHub.UI": "[1.0.0, )",
           "Tereditor.Plugins.Gitea.UI": "[1.0.0, )",
+          "Tereditor.Plugins.Isolation.UI": "[1.0.0, )",
           "Tereditor.Plugins.Omp.UI": "[1.0.0, )",
           "Tereditor.Plugins.OpenAi.UI": "[1.0.0, )",
           "Tereditor.Plugins.Pi.UI": "[1.0.0, )",
