@@ -10,6 +10,8 @@
   -->
   <PropertyGroup>
     <TereditorRoot Condition="'$(TereditorRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</TereditorRoot>
+    <!-- The configuration tereditor was built in: this build's own, so a Debug or Release build of the repository finds its runner. -->
+    <TereditorConfiguration Condition="'$(TereditorConfiguration)' == '' and '$(Configuration)' != ''">$(Configuration)</TereditorConfiguration>
     <TereditorConfiguration Condition="'$(TereditorConfiguration)' == ''">Release</TereditorConfiguration>
     <TereditorRunnerDirectory Condition="'$(TereditorRunnerDirectory)' == ''">$(TereditorRoot)/src/Tereditor.Plugins.Runner/bin/$(TereditorConfiguration)/net11.0/</TereditorRunnerDirectory>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net11.0</TargetFramework>

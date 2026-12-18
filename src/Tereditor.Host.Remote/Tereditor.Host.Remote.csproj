@@ -6,4 +6,5 @@
     <ProjectReference Include="../Tereditor.Host.Protocol/Tereditor.Host.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup><InternalsVisibleTo Include="Tereditor.Checks" /></ItemGroup>
+  <Import Project="../Tereditor.Plugins.Runner/Stage.targets" />
 </Project>

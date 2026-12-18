@@ -122,9 +122,11 @@ This is the third host composition, beside the app's own host and the remote hos
 
 - It is published as NativeAOT and loads no plugin code of its own: builtin plugins are compiled in. The container
   image and the release archives come from that publish (above).
-- External plugins in `<stateDir>/plugins` are listed and refused: the isolation seam is null here. Once the isolated host half
-  exists, only those whose manifest says `Headless = Yes` run, isolated as on other hosts, host half only. No UI half activates
-  and no surface opens.
+- External plugins in `<stateDir>/plugins` and the plugin folders are listed. With Developer Mode on (the `developer-mode`
+  setting in the state directory's host state), those whose manifest says `Headless = Yes` run in their own runner process,
+  as on other hosts, host half only; the rest are refused. No UI half activates and no surface opens. A build stages the
+  runner beside `tereditor-headless`; the published image has none, so there they are refused with "This build has no
+  plugin runner."
 - No prompt can show here. Grants come only from a grants file the user writes in the state directory. An ungranted
   permissioned call is denied and written to the audit log. Neither the file nor the log exists yet.
 

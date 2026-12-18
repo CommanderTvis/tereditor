@@ -1,0 +1,34 @@
+<Project>
+  <!--
+    Stages the plugin runner, framework-dependent, at plugin-runner/ beside a host's own files: Developer Mode runs each
+    external plugin in one (Tereditor.Host.Core/Plugins/Isolation/PluginRunnerLocation.cs). Imported by the desktop app,
+    the remote host and headless tereditor. A build always stages it; a publish only with TereditorPluginRunner=true (the
+    native task), so packages are unchanged.
+  -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == ''">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" OutputItemType="PluginRunnerOutput" />
+  </ItemGroup>
+  <Target Name="CopyPluginRunner" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == '' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <PluginRunnerDirectory>@(PluginRunnerOutput->'%(RootDir)%(Directory)')</PluginRunnerDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <PluginRunnerFile Include="$(PluginRunnerDirectory)**" />
+    </ItemGroup>
+    <Error Condition="'$(PluginRunnerDirectory)' == ''" Text="The plugin runner reference produced no output." />
+    <Copy SourceFiles="@(PluginRunnerFile)" DestinationFiles="@(PluginRunnerFile->'$(OutDir)plugin-runner/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishPluginRunner" AfterTargets="Publish" Condition="'$(TereditorPluginRunner)' == 'true'">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)Tereditor.Plugins.Runner.csproj" Targets="Build" Properties="Configuration=$(Configuration)" RemoveProperties="RuntimeIdentifier;SelfContained;PublishAot;PublishReadyToRun;PublishTrimmed;IlcInstructionSet;OptimizationPreference;_IsPublishing">
+      <Output TaskParameter="TargetOutputs" ItemName="PublishedPluginRunner" />
+    </MSBuild>
+    <PropertyGroup>
+      <PublishedPluginRunnerDirectory>@(PublishedPluginRunner->'%(RootDir)%(Directory)')</PublishedPluginRunnerDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <PublishedPluginRunnerFile Include="$(PublishedPluginRunnerDirectory)**" />
+    </ItemGroup>
+    <RemoveDir Directories="$(PublishDir)plugin-runner" />
+    <Copy SourceFiles="@(PublishedPluginRunnerFile)" DestinationFiles="@(PublishedPluginRunnerFile->'$(PublishDir)plugin-runner/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+</Project>

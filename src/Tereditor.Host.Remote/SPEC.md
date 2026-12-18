@@ -151,7 +151,7 @@ the Tailscale plugin or what it depends on from such a call (`TailscaleDependenc
 ## Plugins
 
 - `RemoteServer.Create` composes a `PluginRuntime` from the state directory (external plugins under
-  `<stateDir>/plugins` are listed and refused), the state store, the host's `PtyTerminalService`, the loopback server
+  `<stateDir>/plugins` and the plugin folders are listed, and run in their own runner processes in Developer Mode), the state store, the host's `PtyTerminalService`, the loopback server
   and the Tailscale serving bridge, starts it before the first client can call, and disposes it first when the host
   stops, before the loopback server, the language servers and the terminals. `PluginRpc` maps `IPluginRpc` onto it; a
   `PluginCallException` becomes the status code the contract names, and subscription streams end on application
@@ -166,8 +166,9 @@ the Tailscale plugin or what it depends on from such a call (`TailscaleDependenc
   applied in order on the call's reader; calls into the plugin run beside it. Each frame message the relay checked
   is split into surface messages under 1 MiB (`HostedSurfaceSession.Split`); frames are dropped while no call
   carries the session. A popup's or dialog's opening, moves and closing, and cursor, caret and accessibility tree
-  changes, are numbered messages, so a resumed client hears them. The shipping compositions leave the isolation seam
-  null, so a client hears that the plugin is not running isolated.
+  changes, are numbered messages, so a resumed client hears them. The shipping compositions set the isolation seam
+  (`PluginRunnerLocation.Seam()`), so in Developer Mode every client of a remote host shows an external plugin's
+  surfaces; a build of the remote host stages the runner beside it (`Tereditor.Plugins.Runner/Stage.targets`).
 - The host serves plugin assets a client asks for through `ReadFileAsync`, contained in the plugin's
   directory (for an external plugin, its assets directory only), so a remote host's plugin icons reach the
   local app.

@@ -10,4 +10,5 @@
   <ItemGroup>
     <ProjectReference Include="../Tereditor.Host.Core/Tereditor.Host.Core.csproj" />
   </ItemGroup>
+  <Import Project="../Tereditor.Plugins.Runner/Stage.targets" />
 </Project>

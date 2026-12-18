@@ -22,10 +22,20 @@ public static class PluginRunnerLocation
         DotnetRoot = FindDotnetRoot,
     };
 
-    /// <summary>The runner executable: <see cref="RunnerVariable"/>, else <c>plugin-runner/</c> under this program's directory.</summary>
-    public static string Runner() =>
-        Environment.GetEnvironmentVariable(RunnerVariable) is { Length: > 0 } named ? named
-            : Path.Combine(AppContext.BaseDirectory, "plugin-runner", OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner");
+    /// <summary>
+    /// The runner executable: <see cref="RunnerVariable"/>, else <c>plugin-runner/</c> under this program's directory, or
+    /// beside the app bundle when this program runs from one (a macOS bundle keeps the runner out of its signature).
+    /// Only the path is worked out here; whether it exists is asked off the UI thread.
+    /// </summary>
+    public static string Runner()
+    {
+        if (Environment.GetEnvironmentVariable(RunnerVariable) is { Length: > 0 } named) return named;
+        var directory = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var program = OperatingSystem.IsWindows() ? "Tereditor.PluginRunner.exe" : "Tereditor.PluginRunner";
+        if (OperatingSystem.IsMacOS() && directory.EndsWith(".app/Contents/MacOS", StringComparison.Ordinal))
+            return Path.GetFullPath(Path.Combine(directory, "..", "..", "..", "plugin-runner", program));
+        return Path.Combine(directory, "plugin-runner", program);
+    }
 
     /// <summary>
     /// A .NET installation holding this major version's shared runtime: <c>DOTNET_ROOT</c>, the runtime this process runs on
