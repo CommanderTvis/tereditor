@@ -55,6 +55,28 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
         }
     }
 
+    /// <summary>
+    /// Copies the plugin's folder, without its assets, into <paramref name="temporary"/> and answers the copy, which the
+    /// plugin's code then loads from: the folder is often a build output, and loading from it in place would lock its
+    /// files (Windows) or map files a rebuild then overwrites (Unix). The host empties the temporary directory before each
+    /// start, so a restart loads the files as they are then.
+    /// </summary>
+    public static string ShadowCopy(string directory, string? assets, string temporary)
+    {
+        var source = Path.GetFullPath(directory);
+        var skip = assets is { Length: > 0 } ? Path.GetFullPath(Path.Combine(source, assets)) + Path.DirectorySeparatorChar : null;
+        var copy = Path.Combine(temporary, "code");
+        foreach (var file in Directory.EnumerateFiles(source, "*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        {
+            if (skip is not null && file.StartsWith(skip, StringComparison.Ordinal)) continue;
+            var target = Path.Combine(copy, Path.GetRelativePath(source, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
+        Directory.CreateDirectory(copy);
+        return copy;
+    }
+
     /// <summary>Loads the UI half (<see cref="Load{TModule}"/>) into a context of its own.</summary>
     public static PluginUIModule LoadUI(string directory, string entry) => new PluginLoadContext(Path.GetFullPath(directory)).Load<PluginUIModule>(entry, "UI");
 }

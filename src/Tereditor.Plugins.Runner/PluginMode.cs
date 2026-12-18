@@ -56,7 +56,8 @@ internal static class PluginMode
         try
         {
             var runtime = new PeerRuntime(peer);
-            var load = new PluginLoadContext(Path.GetFullPath(started.Directory));
+            var code = started.TempDirectory.Length > 0 ? PluginLoadContext.ShadowCopy(started.Directory, started.Assets, started.TempDirectory) : started.Directory;
+            var load = new PluginLoadContext(Path.GetFullPath(code));
             var host = started.HostEntry.Length == 0 ? null : new HostHalf(peer, runtime, started, load.Load<PluginHostModule>(started.HostEntry, "host"));
             plugin = await Dispatcher.UIThread.InvokeAsync(() =>
                 new Plugin(peer, runtime, started, started.Entry.Length == 0 ? null : load.Load<PluginUIModule>(started.Entry, "UI"), host));
