@@ -74,6 +74,19 @@ public static class PluginDiscovery
                 found.Add(new(directory, manifest, refused));
             }
         }
+        return Unique(found);
+    }
+
+    // Two folders with one id (a plugin's Debug and Release outputs both added): the first found runs, the other is refused.
+    private static List<DiscoveredPlugin> Unique(List<DiscoveredPlugin> found)
+    {
+        var first = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (var index = 0; index < found.Count; index++)
+        {
+            if (found[index].Manifest is not { } manifest) continue;
+            if (first.TryAdd(manifest.Id, found[index].Directory)) continue;
+            found[index] = new(found[index].Directory, null, $"plugin {manifest.Id} is already loaded from {first[manifest.Id]}");
+        }
         return found;
     }
 }
