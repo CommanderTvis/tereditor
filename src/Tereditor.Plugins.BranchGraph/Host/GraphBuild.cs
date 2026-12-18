@@ -25,13 +25,14 @@ internal static class GraphBuild
         "--end-of-options", "--"
     ];
 
-    // Text a commit's author wrote, minus the control and invisible characters that could disguise it.
-    private static string PlainText(string raw)
+    // Text a commit's author wrote, minus the control and invisible characters that could disguise it; a message keeps its line breaks and tabs.
+    private static string PlainText(string raw, bool multiline = false)
     {
         var text = new StringBuilder(raw.Length);
         foreach (var rune in raw.EnumerateRunes())
         {
             var code = rune.Value;
+            if (multiline && code is '\n' or '\t') { text.Append(rune.ToString()); continue; }
             if (code < 0x20 || code == 0x7f || code is >= 0x80 and <= 0x9f || code is >= 0x200b and <= 0x200f || code is >= 0x202a and <= 0x202e ||
                 code is >= 0x2066 and <= 0x2069 || code is 0x061c or 0xfeff or 0x00ad) continue;
             text.Append(rune.ToString());
@@ -67,6 +68,43 @@ internal static class GraphBuild
         }
         var hasMore = commits.Count > rows;
         return (hasMore ? commits[..rows] : commits, hasMore);
+    }
+
+    // The longest message the hover card carries; a longer one is cut where it ends with an ellipsis.
+    public const int MostBody = 4000;
+
+    public static bool IsObjectName(string sha) => sha.Length is >= 4 and <= 64 && sha.All(Uri.IsHexDigit);
+
+    public static IReadOnlyList<string> DetailsArgs(string sha) =>
+        ["show", "-s", "--no-show-signature", "--format=%H%x00%P%x00%an%x00%ae%x00%aI%x00%cn%x00%ce%x00%cI%x00%B", "--end-of-options", sha];
+
+    public static GitCommitDetails? ParseDetails(string output)
+    {
+        var parts = output.Split(Separator, 9);
+        if (parts.Length < 9 || parts[0].Trim().Length == 0) return null;
+        var message = PlainText(parts[8].Trim(), multiline: true).Replace("\r", "");
+        var (subject, body) = message.Contains('\n') ? (message[..message.IndexOf('\n')].Trim(), message[(message.IndexOf('\n') + 1)..].Trim()) : (message, "");
+        if (body.Length > MostBody) body = body[..MostBody].TrimEnd() + "…";
+        return new(parts[0].Trim(), parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries), subject, body, PlainText(parts[2]), PlainText(parts[3]),
+            parts[4], PlainText(parts[5]), PlainText(parts[6]), parts[7]);
+    }
+
+    // Against the first parent, so a merge shows what it brought in; a root commit against nothing.
+    public static IReadOnlyList<string> StatsArgs(string sha) => ["show", "--first-parent", "--numstat", "--format=", "--no-renames", "--end-of-options", sha];
+
+    public static GitCommitStats ParseStats(string sha, string output)
+    {
+        int files = 0, added = 0, removed = 0;
+        foreach (var line in output.Split('\n'))
+        {
+            var parts = line.Split('\t', 3);
+            if (parts.Length < 3) continue;
+            files++;
+            // A binary file reports "-" for both counts.
+            if (int.TryParse(parts[0], out var plus)) added += plus;
+            if (int.TryParse(parts[1], out var minus)) removed += minus;
+        }
+        return new(sha, files, added, removed);
     }
 
     /// <summary>macOS hands out <c>/var/...</c> for a <c>/private/var/...</c> worktree, so paths are matched after resolution.</summary>

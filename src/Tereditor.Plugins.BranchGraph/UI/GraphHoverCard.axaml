@@ -1,0 +1,26 @@
+<Border xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+        x:Class="Tereditor.Plugins.BranchGraph.UI.GraphHoverCard"
+        x:ClassModifier="internal" Name="GraphHover"
+        Width="360" Padding="12" CornerRadius="6" BorderThickness="1" IsHitTestVisible="False"
+        Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}">
+  <StackPanel Spacing="6">
+    <TextBlock x:Name="HoverSubject" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.TextBrush}" />
+    <TextBlock x:Name="HoverBody" TextWrapping="Wrap" MaxHeight="150" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
+    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="2">
+      <TextBlock Text="Author" FontSize="11" Foreground="{x:Static kit:Ui.Hint}" />
+      <TextBlock x:Name="HoverAuthor" Grid.Column="1" FontSize="11" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.TextBrush}" />
+      <TextBlock Text="Committer" Grid.Row="1" FontSize="11" Foreground="{x:Static kit:Ui.Hint}" />
+      <TextBlock x:Name="HoverCommitter" Grid.Row="1" Grid.Column="1" FontSize="11" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.TextBrush}" />
+      <TextBlock Text="Commit" Grid.Row="2" FontSize="11" Foreground="{x:Static kit:Ui.Hint}" />
+      <TextBlock x:Name="HoverHash" Grid.Row="2" Grid.Column="1" FontSize="11" TextWrapping="Wrap" FontFamily="{x:Static kit:Ui.CodeFont}" Foreground="{x:Static kit:Ui.TextBrush}" />
+      <TextBlock Text="Parents" Grid.Row="3" FontSize="11" Foreground="{x:Static kit:Ui.Hint}" />
+      <TextBlock x:Name="HoverParents" Grid.Row="3" Grid.Column="1" FontSize="11" TextWrapping="Wrap" FontFamily="{x:Static kit:Ui.CodeFont}" Foreground="{x:Static kit:Ui.TextBrush}" />
+      <TextBlock Text="Refs" Grid.Row="4" FontSize="11" Foreground="{x:Static kit:Ui.Hint}" />
+      <TextBlock x:Name="HoverRefs" Grid.Row="4" Grid.Column="1" FontSize="11" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Accent}" />
+      <TextBlock Text="Changes" Grid.Row="5" FontSize="11" Foreground="{x:Static kit:Ui.Hint}" />
+      <TextBlock x:Name="HoverChanges" Grid.Row="5" Grid.Column="1" FontSize="11" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.TextBrush}" />
+    </Grid>
+  </StackPanel>
+</Border>

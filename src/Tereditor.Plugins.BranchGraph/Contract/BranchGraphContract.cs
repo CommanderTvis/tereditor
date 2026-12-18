@@ -31,12 +31,23 @@ public sealed record GitGraphCheck(string Sha, string State, int Passed, int Tot
 /// <summary>The checks of the commits that have any; empty when the repository has no supported host, or it is off, signed out or limited.</summary>
 public sealed record GitGraphChecks(IReadOnlyList<GitGraphCheck> Commits);
 
+public sealed record GitCommitParams(string ProjectId, string Sha);
+
+/// <summary>What the hover card shows beyond a graph row: the whole message, who wrote and committed it, and when (ISO 8601).</summary>
+public sealed record GitCommitDetails(string Sha, IReadOnlyList<string> Parents, string Subject, string Body, string AuthorName, string AuthorEmail,
+    string AuthoredAt, string CommitterName, string CommitterEmail, string CommittedAt);
+
+/// <summary>The files a commit changed against its first parent, with the lines added and removed; a binary file counts as a file only.</summary>
+public sealed record GitCommitStats(string Sha, int Files, int Insertions, int Deletions);
+
 public static class BranchGraphContract
 {
     public static readonly PluginMethod<GitGraphParams, GitGraph> Graph = new("graph");
     public static readonly PluginMethod<GitPatchParams, GitPatch> Patch = new("patch");
     public static readonly PluginMethod<GitGraphChecksParams, GitGraphChecks> Checks = new("checks");
-    public static readonly PluginContract Contract = PluginContract.Create(BranchGraphPlugin.Id, 1, [Graph, Patch, Checks], [], BranchGraphJson.Default);
+    public static readonly PluginMethod<GitCommitParams, GitCommitDetails> Details = new("details");
+    public static readonly PluginMethod<GitCommitParams, GitCommitStats> Stats = new("stats");
+    public static readonly PluginContract Contract = PluginContract.Create(BranchGraphPlugin.Id, 1, [Graph, Patch, Checks, Details, Stats], [], BranchGraphJson.Default);
 }
 
 public static class BranchGraphPlugin
@@ -65,4 +76,7 @@ public static class BranchGraphPlugin
 [JsonSerializable(typeof(GitPatch))]
 [JsonSerializable(typeof(GitGraphChecksParams))]
 [JsonSerializable(typeof(GitGraphChecks))]
+[JsonSerializable(typeof(GitCommitParams))]
+[JsonSerializable(typeof(GitCommitDetails))]
+[JsonSerializable(typeof(GitCommitStats))]
 internal sealed partial class BranchGraphJson : JsonSerializerContext;

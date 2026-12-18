@@ -31,6 +31,24 @@ public sealed class BranchGraphHost : PluginHostModule
             if (patch.Failure is not null || !patch.Ok) throw new InvalidOperationException("Could not generate patch: " + (patch.Err.Length > 0 ? patch.Err : "git failed"));
             return new GitPatch(patch.Out);
         });
+        // The hover card's two reads: the message and people first, the file counts apart, since a large commit makes them slow.
+        context.Method(BranchGraphContract.Details, async (parameters, _, cancellationToken) =>
+        {
+            var project = Project(parameters.ProjectId);
+            if (!GraphBuild.IsObjectName(parameters.Sha)) throw new InvalidOperationException("Not a commit name.");
+            var shown = await context.GitAsync(project.Path, GraphBuild.DetailsArgs(parameters.Sha), cancellationToken: cancellationToken);
+            if (shown.Failure is not null || !shown.Ok || GraphBuild.ParseDetails(shown.Out) is not { } details)
+                throw new InvalidOperationException("Could not read the commit: " + (shown.Err.Length > 0 ? shown.Err : "git failed"));
+            return details;
+        });
+        context.Method(BranchGraphContract.Stats, async (parameters, _, cancellationToken) =>
+        {
+            var project = Project(parameters.ProjectId);
+            if (!GraphBuild.IsObjectName(parameters.Sha)) throw new InvalidOperationException("Not a commit name.");
+            var shown = await context.GitAsync(project.Path, GraphBuild.StatsArgs(parameters.Sha), cancellationToken: cancellationToken);
+            if (shown.Failure is not null || !shown.Ok) throw new InvalidOperationException("Could not read the changes: " + (shown.Err.Length > 0 ? shown.Err : "git failed"));
+            return GraphBuild.ParseStats(parameters.Sha, shown.Out);
+        });
         // The checks come from whichever repo host owns origin (GitHub, when it is on); none is a normal answer, never an error.
         context.Method(BranchGraphContract.Checks, async (parameters, _, cancellationToken) =>
         {

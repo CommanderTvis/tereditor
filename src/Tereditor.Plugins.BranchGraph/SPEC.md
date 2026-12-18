@@ -23,6 +23,10 @@ The host and UI assemblies reference only their plugin API entry and shared cont
   shortSha, parents, refs, subject, author and committedAt. Worktrees carry sha, name and optional workspaceId.
 - `patch({ projectId, sha })` returns `{ patch }` from `git format-patch -1 -m <sha> --stdout`.
   Git revision expressions are accepted. Nothing in this plugin mutates a repository.
+- `details({ projectId, sha })` returns the full message (subject and body, at most 4,000 characters), author and committer name,
+  email and ISO date, and every parent, from one `git show -s`. `stats({ projectId, sha })` returns `{ files, insertions, deletions }`
+  against the first parent (`git show --first-parent --numstat`; a binary file counts as a file only). They are two calls so a large
+  commit's counts never hold up its message. The sha must be hexadecimal; anything else is refused before Git runs.
 - Project lookup uses the host's project list; an unknown project fails with its id.
   `graph` uses the project's path, the generic host Git runner and the project's workspaces.
 - Log arguments: branches, date order, nonnegative skip, 401 commits and fixed NUL-separated
@@ -35,6 +39,10 @@ The host and UI assemblies reference only their plugin API entry and shared cont
   An unsuccessful worktree listing contributes no marks.
 
 ## UI
+
+The list is top-aligned in the pane whatever the commit count (the fixed-height body does not stretch, so 1 or 5 commits sit at the
+top, not the middle). A row's lanes and text take their geometry from the row's actual height: the dot and each line are centered on it,
+and the two text lines need at least 32 px.
 
 Commit subjects, metadata, refs and worktree labels are drawn together in one row surface.
 Text layouts are cached at the current width and released when the row leaves the visual
@@ -111,6 +119,15 @@ icon opens the commit's workflow run in the repo host's own tab (GitHub's Action
   opens a run link as its `run:N` tab. With no provider on, or a link it does not know (a commit's checks page, when no workflow run exists), the answer
   is false and the click opens the https link in the browser.
 
+## Hover card
+
+Resting the pointer on a row for 500 ms, arriving on it by Tab or the arrow keys, or pressing Ctrl+I on it opens one card beside the
+pane (`GraphHover`, `GraphHoverCard.axaml`). It shows at once what the row holds (subject, author, committer date, hash, parents,
+refs) and fills in the whole message, author and committer with email, relative and exact dates, and the file summary
+("3 files changed, +10 −2") as the host answers. Both host reads start on open, run off the UI thread and are canceled when the card
+closes. Leaving the row, a press, a context menu, focus leaving, Escape, any scroll, a new history read or detaching the panel closes
+it. Ctrl+I again closes it. The card takes no pointer input, so moving toward it never keeps it open.
+
 ## Checks and remaining gates
 
 `tests/Tereditor.Checks/BranchGraphChecks.cs` runs through `--branch-graph`, `--plugins` and the full runner.
@@ -119,6 +136,7 @@ straight/branched/merged/orphan histories, lane caps and carried pages.
 
 Set `TEREDITOR_TEST_GIT_SOURCE` to a local clone of this repository for real Git checks. These fetch its `HEAD`
 history (at least 451 commits) and create refs/worktrees in an isolated fixture; they create no commits and never alter signing configuration.
+The UI checks also cover the list starting at the top and each dot centered on its row for 1, 5 and 5,000 commits and at several row heights, and the hover card (delay, full details, lazy file counts, leave, scroll, Ctrl+I, Escape).
 Local and WebSocket RPC host checks cover pagination, refs, worktrees, patches and errors. UI checks cover windowing,
 shared gutters, copying, Changes scope and paging through both host modes. Independent local and
 WebSocket RPC fixtures cover View changes for multi-file, root and empty commits, kept-tab reuse, committed

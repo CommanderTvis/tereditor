@@ -40,6 +40,8 @@ internal sealed partial class GraphPanel : UserControl
     private readonly DispatcherTimer settle = new() { Interval = TimeSpan.FromMilliseconds(300) };
     private readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(30) };
     private bool checksFailed;
+    private readonly GraphHover hover;
+    internal GraphHover Hover => hover;
 
     private sealed record History(IReadOnlyList<GraphRow> Rows, IReadOnlyList<string> Carry, IReadOnlyList<GitGraphWorktree> Worktrees, bool HasMore);
 
@@ -52,7 +54,8 @@ internal sealed partial class GraphPanel : UserControl
         scroll = this.FindControl<ScrollViewer>("GraphScroll")!;
         body = this.FindControl<Border>("GraphBody")!;
         window = this.FindControl<StackPanel>("GraphWindow")!;
-        scroll.ScrollChanged += (_, _) => { Window(); MaybePage(); };
+        hover = new(context, () => projectId);
+        scroll.ScrollChanged += (_, _) => { hover.Close(); Window(); MaybePage(); };
         settle.Tick += (_, _) => { settle.Stop(); _ = AskChecksAsync(refresh: false); };
         poll.Tick += (_, _) => _ = AskChecksAsync(refresh: true);
         AttachedToVisualTree += (_, _) =>
@@ -76,6 +79,7 @@ internal sealed partial class GraphPanel : UserControl
         DetachedFromVisualTree += (_, _) =>
         {
             generation++;
+            hover.Close();
             reading = refreshing = stale = false;
             settle.Stop();
             poll.Stop();
@@ -266,7 +270,12 @@ internal sealed partial class GraphPanel : UserControl
     private GraphCommitRow Row(GraphRow row)
     {
         var made = new GraphCommitRow(context, () => workspaceId, row, drawnLanes, shownLanes,
-            marks.GetValueOrDefault(row.Commit.Sha) ?? [], sha => _ = CopyHashAsync(sha), sha => _ = CopyPatchAsync(sha), Open);
+            marks.GetValueOrDefault(row.Commit.Sha) ?? [], sha => _ = CopyHashAsync(sha), sha => _ = CopyPatchAsync(sha), Open)
+        {
+            Hover = hover.Arm,
+            Unhover = item => { if (hover.Sha == item.Model.Commit.Sha) hover.Close(); },
+            Info = hover.Toggle
+        };
         made.SetChecks(checks.GetValueOrDefault(row.Commit.Sha));
         return made;
     }

@@ -17,6 +17,8 @@ internal sealed partial class GraphCommitRow : Button
     internal GraphRow Model { get; private set; }
     internal LaneArt Lanes { get; }
     internal string? BranchTarget => branchTarget;
+    /// <summary>The panel's hover card: a row says when it is hovered or focused, left, or asked for its card from the keyboard.</summary>
+    internal Action<GraphCommitRow>? Hover, Unhover, Info;
     internal string? LocalBranchAt(Avalonia.Point point) => labels.LocalBranchAt(point);
 
     internal GraphCommitRow(IPluginUIContext context, Func<string> workspace, GraphRow model, int drawn, int shown,
@@ -31,8 +33,20 @@ internal sealed partial class GraphCommitRow : Button
         badge.Update(null);
         Lanes = new(model, drawn, shown, marks.Count > 0);
         this.FindControl<ContentControl>("GraphLaneHost")!.Content = Lanes;
+        PointerEntered += (_, _) => Hover?.Invoke(this);
+        PointerExited += (_, _) => Unhover?.Invoke(this);
+        PointerPressed += (_, _) => Unhover?.Invoke(this);
+        // Arriving by Tab or the arrow keys opens the card like a hover does; a click or a program focus does not.
+        GotFocus += (_, e) => { if (e.NavigationMethod is Avalonia.Input.NavigationMethod.Tab or Avalonia.Input.NavigationMethod.Directional) Hover?.Invoke(this); };
+        LostFocus += (_, _) => Unhover?.Invoke(this);
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.I && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control) { Info?.Invoke(this); e.Handled = true; }
+            else if (e.Key == Avalonia.Input.Key.Escape && e.KeyModifiers == Avalonia.Input.KeyModifiers.None) Unhover?.Invoke(this);
+        };
         ContextRequested += (_, e) =>
         {
+            Unhover?.Invoke(this);
             if (ContextMenu is null)
             {
                 ContextMenu = (ContextMenu)((IDataTemplate)Resources["GraphMenuTemplate"]!).Build(null)!;

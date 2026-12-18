@@ -109,6 +109,7 @@ internal static class BranchGraphChecks
         CommitReviews(root, remote: true);
         Fixtures(root);
         LayoutChecks(root);
+        HoverChecks(root);
         var repo = Repository(root);
         if (!Directory.Exists(Path.Combine(repo, ".git"))) return;
         RunUi(root, remote: false);
@@ -534,6 +535,73 @@ internal static class BranchGraphChecks
         RowHeights();
     }
 
+
+    // Hovering a commit for a moment, or asking from the keyboard, opens a card with what the row cannot hold; leaving or scrolling closes it.
+    private static void HoverChecks(string root)
+    {
+        var directory = Path.Combine(root, "branch-graph", "hover");
+        using var isolated = new IsolatedGit(Path.Combine(directory, "git"));
+        var repo = History(Path.Combine(directory, "repo"), 60);
+        var before = Git(repo, "rev-parse", "HEAD");
+        File.WriteAllText(Path.Combine(repo, "a.txt"), "one\ntwo\nthree\n");
+        File.AppendAllText(Path.Combine(repo, "README.md"), "more\n");
+        Git(repo, "add", "-A");
+        Git(repo, "commit", "-q", "-m", "Add a.txt", "-m", "The body explains why.");
+        var sha = Git(repo, "rev-parse", "HEAD");
+        using var app = new E2eWorkspace(repo, profileRoot: Path.Combine(directory, "profile"));
+        E2eWorkspace.Until(() => app.Window.WorkspaceMounted && app.Workbench.PluginLoader.Registry.Active.Contains(BranchGraphPlugin.Id));
+        E2eWorkspace.Until(() => app.Window.Layout.Tool(Tool) is not null);
+        app.Window.Layout.RestoreTool(Tool);
+        E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<GraphPanel>().Any(panel => panel.IsEffectivelyVisible && panel.Rows == 61));
+        var panel = Panel(app);
+        var hover = panel.Hover;
+        var window = app.Window;
+        var scroll = panel.GetLogicalDescendants().OfType<ScrollViewer>().Single();
+        Point Middle(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        var top = Row(panel, "Add a.txt");
+
+        hover.Delay = TimeSpan.FromMilliseconds(400);
+        window.MouseMove(new Point(1, 1));
+        window.MouseMove(Middle(top));
+        Dispatcher.UIThread.RunJobs();
+        Require(!hover.IsOpen && hover.Reads == 0, "The card waits for the pointer to rest before it opens or asks the host anything.");
+        E2eWorkspace.Until(() => hover.IsOpen);
+        var card = hover.Card;
+        Require(card.Hash == sha && card.Parents.Contains(before, StringComparison.Ordinal), "The card names the full hash and each parent.");
+        E2eWorkspace.Until(() => card.Body == "The body explains why." && card.Changes == "2 files changed, +4 −0");
+        Require(card.Subject == "Add a.txt" && card.Author.Contains("tereditor Checks <checks@tereditor.invalid>", StringComparison.Ordinal) &&
+            card.Author.Contains(DateTimeOffset.Now.Year.ToString(), StringComparison.Ordinal) && (card.Committer.Contains("ago", StringComparison.Ordinal) || card.Committer.Contains("just now", StringComparison.Ordinal)),
+            $"The card shows the subject, body, author with email, both dates and the file summary ({card.Author} / {card.Committer}).");
+        Require(hover.Reads == 1, "One open reads the commit once.");
+        window.MouseMove(new Point(1, 1));
+        E2eWorkspace.Until(() => !hover.IsOpen);
+        Require(hover.Sha is null, "Leaving the row closes the card and drops what was loading for it.");
+        Console.WriteLine("PASS branch graph UI: hovering a commit shows its full details, loaded in the background");
+
+        // Scrolling closes it.
+        window.MouseMove(Middle(top));
+        E2eWorkspace.Until(() => hover.IsOpen);
+        scroll.Offset = new Vector(0, 200);
+        Dispatcher.UIThread.RunJobs();
+        Require(!hover.IsOpen, "Scrolling the list closes the card.");
+        scroll.Offset = default;
+        Dispatcher.UIThread.RunJobs();
+        window.MouseMove(new Point(1, 1));
+
+        // The keyboard shows the same card at once, and the same key or Escape closes it.
+        top = Row(panel, "Add a.txt");
+        top.Focus();
+        window.KeyPress(Avalonia.Input.Key.I, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.I, null);
+        Require(hover.IsOpen && hover.Card.Hash == sha, "Ctrl+I on a focused commit opens the card at once.");
+        E2eWorkspace.Until(() => hover.Card.Changes == "2 files changed, +4 −0");
+        window.KeyPress(Avalonia.Input.Key.I, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.I, null);
+        Require(!hover.IsOpen, "The shortcut again closes it.");
+        window.KeyPress(Avalonia.Input.Key.I, Avalonia.Input.RawInputModifiers.Control, Avalonia.Input.PhysicalKey.I, null);
+        window.KeyPress(Avalonia.Input.Key.Escape, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.Escape, null);
+        Require(!hover.IsOpen, "Escape closes it.");
+        Console.WriteLine("PASS branch graph UI: the keyboard opens and closes the same card");
+    }
+
     // One row at several heights: the dot and the two lines of text stay centered on it.
     private static void RowHeights()
     {
@@ -567,6 +635,23 @@ internal static class BranchGraphChecks
             [new HostWorkspace("w1", "p1", "main", "main", "/repo/main", true)]);
         Require(worktrees.SequenceEqual([new GitGraphWorktree("deadbeef", "main", "w1"), new GitGraphWorktree("c0ffee", "scratch")]),
             "Each worktree pairs with the workspace at its path, and the rest stay anonymous.");
+        var detail = GraphBuild.ParseDetails(string.Join('\0', "abc123", "p1 p2", "Ada", "ada@x.invalid", "2024-01-01T10:00:00+01:00", "Bob", "bob@x.invalid", "2024-01-02T10:00:00+01:00",
+            "Fix ‮the‬ thing\n\nFirst line.\n\tIndented.\r\nLast.\n"));
+        Require(detail is { Sha: "abc123", Subject: "Fix the thing", AuthorName: "Ada", AuthorEmail: "ada@x.invalid", CommitterName: "Bob", CommittedAt: "2024-01-02T10:00:00+01:00" } &&
+            detail.Parents.SequenceEqual(["p1", "p2"]) && detail.Body == "First line.\n\tIndented.\nLast." && GraphBuild.ParseDetails("") is null,
+            "The card's details read the whole message, both people and every parent, and strip deceptive text but keep line breaks.");
+        Require(GraphBuild.ParseDetails(string.Join('\0', "a", "", "n", "e", "d", "n", "e", "d", "s\n\n" + new string('x', GraphBuild.MostBody + 50)))!.Body.Length == GraphBuild.MostBody + 1,
+            "A very long message is cut with an ellipsis.");
+        Require(GraphBuild.ParseStats("a", "3\t1\tsrc/a.cs\n-\t-\timg.png\n2\t0\tb.txt\n") is { Files: 3, Insertions: 5, Deletions: 1 } && GraphBuild.ParseStats("a", "") is { Files: 0 },
+            "File counts add lines and count a binary file as a file only.");
+        Require(GraphBuild.IsObjectName("deadbeef") && !GraphBuild.IsObjectName("--output=x") && !GraphBuild.IsObjectName("HEAD~1") && !GraphBuild.IsObjectName("ab"),
+            "Only a hexadecimal commit name reaches Git from the card.");
+        var now = new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+        Require(GraphTime.Relative(now.AddSeconds(-5), now) == "just now" && GraphTime.Relative(now.AddMinutes(-1), now) == "1 minute ago" && GraphTime.Relative(now.AddHours(-5), now) == "5 hours ago" &&
+            GraphTime.Relative(now.AddDays(-3), now) == "3 days ago" && GraphTime.Relative(now.AddDays(-65), now) == "2 months ago" && GraphTime.Relative(now.AddDays(-800), now) == "2 years ago" &&
+            GraphTime.Both("2026-12-15T09:30:00+01:00", now) == "3 days ago, 2026-12-15 09:30 +01:00" && GraphTime.Both("nonsense", now) == "nonsense",
+            "Dates read as how long ago, then the exact time.");
+        Require(GraphHoverCard.Summary(new("a", 1, 2, 0)) == "1 file changed, +2 −0" && GraphHoverCard.Summary(new("a", 0, 0, 0)) == "No files changed", "The change summary names files, additions and removals.");
         Console.WriteLine("PASS branch graph log and worktree parsing");
     }
 
