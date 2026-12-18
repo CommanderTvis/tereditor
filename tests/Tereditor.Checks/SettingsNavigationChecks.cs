@@ -27,7 +27,7 @@ internal static class SettingsNavigationChecks
         Directory.CreateDirectory(directory);
         var host = new ProjectServices(directory);
         var window = new WorkbenchWindow(host, directory, new ProfileStore(directory + "-profile"), E2eTerminals.Plain);
-        window.Width = 1000; window.Height = 700; window.Show();
+        window.Width = 1400; window.Height = 1000; window.Show();
         Until(() => window.WorkspaceMounted);
         var settings = new SettingsView(window, () => { }) { Width = 832, Height = 560 };
         window.ShowInOverlay(settings);
@@ -41,6 +41,7 @@ internal static class SettingsNavigationChecks
             Require(buttons.Any(button => button.Name?.StartsWith("Settings_plugin_", StringComparison.Ordinal) == true) && buttons.Length >= 12,
                 $"The built-in sections must all be listed, found {buttons.Length}.");
 
+            Structure(window, settings, pane);
             var trimmed = Verify(settings, pane, "default");
             Require(trimmed.Count == 0, $"At the default navigation width no label may be trimmed, but these are: {string.Join(", ", trimmed)}.");
 
@@ -55,6 +56,42 @@ internal static class SettingsNavigationChecks
             settings.Close();
             window.Close();
         }
+    }
+
+    // The card uses most of the window; Plugins is a page with a visible chevron that folds its pages; the saved size wins and is kept inside the window.
+    private static void Structure(WorkbenchWindow window, SettingsView settings, Border pane)
+    {
+        var overlay = window.GetLogicalDescendants().OfType<OverlayHost>().Single(host => host.Name == "Overlay");
+        Require(settings.Bounds.Width >= overlay.Bounds.Width * .85 && settings.Bounds.Height >= overlay.Bounds.Height * .85,
+            $"Settings {settings.Bounds.Size} must fill most of the window {overlay.Bounds.Size}.");
+        var scroll = pane.GetLogicalDescendants().OfType<ScrollViewer>().First();
+        Require(scroll.Extent.Height <= scroll.Viewport.Height + .5 || scroll.AllowAutoHide == false && scroll.VerticalScrollBarVisibility == Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            "Navigation must fit its pane or show a scrollbar that does not hide.");
+        Require(scroll.Extent.Height <= scroll.Viewport.Height + .5, $"Every navigation item must be in reach without scrolling at this size ({scroll.Extent.Height} in {scroll.Viewport.Height}).");
+        var about = pane.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Settings_About");
+        Require(about.TranslatePoint(new Point(0, about.Bounds.Height), pane)!.Value.Y <= pane.Bounds.Height + .5, "About must be inside the navigation pane.");
+
+        var toggle = pane.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "SettingsPluginsToggle");
+        var plugins = pane.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Settings_Plugins");
+        var group = pane.GetLogicalDescendants().OfType<Grid>().Single(control => control.Name == "PluginSettingsNavigation");
+        Require(toggle.IsEffectivelyVisible && group.IsVisible && toggle.Bounds.Width > 0, "Plugins must show its chevron and its pages.");
+        var label = plugins.GetLogicalDescendants().OfType<TextBlock>().Single();
+        var labelRight = label.TranslatePoint(new Point(label.Bounds.Width, 0), pane)!.Value.X;
+        Require(toggle.TranslatePoint(default, pane)!.Value.X >= labelRight - .5, "The chevron must not cover the Plugins label.");
+        Require(label.FontWeight == FontWeight.SemiBold, "Plugins must read as a page and a group.");
+        toggle.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
+        Require(!group.IsVisible, "The chevron must fold the plugin pages.");
+        toggle.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Dispatcher.UIThread.RunJobs();
+        Require(group.IsVisible, "The chevron must unfold the plugin pages.");
+
+        var preferences = window.Workbench.Profile.Data.Preferences;
+        preferences.SettingsWidth = 700; preferences.SettingsHeight = 500; overlay.Refit(); settings.UpdateLayout();
+        Require(Math.Abs(settings.Bounds.Width - 700) < .5 && Math.Abs(settings.Bounds.Height - 500) < .5, $"The saved size must apply, got {settings.Bounds.Size}.");
+        preferences.SettingsWidth = 9000; preferences.SettingsHeight = 9000; overlay.Refit(); settings.UpdateLayout();
+        Require(settings.Bounds.Width <= overlay.Bounds.Width - 32 + .5 && settings.Bounds.Height <= overlay.Bounds.Height - 32 + .5, "A saved size must stay inside the window.");
+        var tiny = SettingsView.FitSize(new Size(480, 320), 700, 500);
+        Require(tiny.Width <= 480 && tiny.Height <= 320, "A saved size must yield to a small window.");
+        preferences.SettingsWidth = 0; preferences.SettingsHeight = 0; overlay.Refit(); settings.UpdateLayout();
     }
 
     // Choosing the open page again builds nothing and keeps its content; another page and back builds each; a forced refresh rebuilds.
@@ -84,7 +121,7 @@ internal static class SettingsNavigationChecks
     private static List<string> Verify(SettingsView settings, Border pane, string width)
     {
         var trimmed = new List<string>();
-        foreach (var button in pane.GetLogicalDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible))
+        foreach (var button in pane.GetLogicalDescendants().OfType<Button>().Where(button => button.IsEffectivelyVisible && button.Name != "SettingsPluginsToggle"))
         {
             var label = button.GetLogicalDescendants().OfType<TextBlock>().Single();
             var content = (Control)button.Content!;

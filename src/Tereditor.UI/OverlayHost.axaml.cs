@@ -100,6 +100,9 @@ public sealed partial class OverlayHost : UserControl
         e.Handled = true;
     }
 
+    /// <summary>Sizes the surface again, for a <c>fit</c> whose answer changed without the host resizing.</summary>
+    internal void Refit() => Fit();
+
     private void Fit()
     {
         if (content is null || fit is null) return;

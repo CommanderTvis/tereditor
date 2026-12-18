@@ -32,6 +32,9 @@ public sealed class Preferences
     public double Zoom { get; set; } = 1;
     /// <summary>The page zoom of the phone pages (a compact workbench), kept apart so a swap between the shells keeps each one's.</summary>
     public double CompactZoom { get; set; } = 1;
+    /// <summary>The size the user dragged the Settings card to on this device; 0 follows the window (90% of it, up to a maximum).</summary>
+    public double SettingsWidth { get; set; }
+    public double SettingsHeight { get; set; }
     public bool ChangesSingle { get; set; }
     /// <summary>Whether a changes review shows its file outline beside the files, when the pane is wide enough.</summary>
     public bool ChangesOutline { get; set; } = true;

@@ -534,7 +534,7 @@
       <Grid x:Name="SettingsColumns" Grid.Row="1" ColumnDefinitions="224,*">
         <Border x:Name="SettingsNavigationPane" Background="{x:Static rendering:Ui.Elevated}" BorderBrush="{x:Static rendering:Ui.BorderBrush}"
                 BorderThickness="0,0,1,0">
-          <ScrollViewer>
+          <ScrollViewer x:Name="SettingsNavigationScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
             <StackPanel x:Name="SettingsNavigation" Spacing="2" Margin="12">
               <TextBlock x:Name="SettingsGroup_Interface" Text="INTERFACE" Classes="settings-group" Margin="12,4,0,4" />
               <Button x:Name="Settings_Appearance" Classes="settings-navigation" />
@@ -547,7 +547,11 @@
               <TextBlock x:Name="SettingsGroup_System" Text="SYSTEM" Classes="settings-group" Margin="12,16,0,4" />
               <Button x:Name="Settings_Notifications" Classes="settings-navigation" />
               <Button x:Name="Settings_Host" Classes="settings-navigation" />
-              <Button x:Name="Settings_Plugins" Classes="settings-navigation" />
+              <Grid x:Name="SettingsPluginsRow">
+                <Button x:Name="Settings_Plugins" Classes="settings-navigation" />
+                <Button x:Name="SettingsPluginsToggle" HorizontalAlignment="Right" VerticalAlignment="Center" Width="28" Height="28" Margin="0,0,4,0" Padding="0"
+                        CornerRadius="4" Background="Transparent" BorderThickness="0" />
+              </Grid>
               <Button x:Name="Settings_About" Classes="settings-navigation" />
             </StackPanel>
           </ScrollViewer>
@@ -556,6 +560,10 @@
           <ContentControl x:Name="SettingsBody" />
         </ScrollViewer>
       </Grid>
+      <Border x:Name="SettingsResize" Grid.RowSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="18" Height="18" Background="Transparent"
+              Cursor="BottomRightCorner" ToolTip.Tip="Drag to resize; double-click to reset" AutomationProperties.Name="Resize settings">
+        <Path Data="M 15,6 L 6,15 M 15,10 L 10,15" Stroke="{x:Static rendering:Ui.Muted}" StrokeThickness="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,2,2" />
+      </Border>
     </Grid>
   </Border>
 </UserControl>

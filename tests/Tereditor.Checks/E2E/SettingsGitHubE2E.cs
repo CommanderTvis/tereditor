@@ -14,8 +14,10 @@ internal static class SettingsGitHubE2E
     internal static void Run(string root)
     {
         var large = SettingsView.FitSize(new Avalonia.Size(1920, 1056));
-        Require(large.Width == 832 && Math.Abs(large.Height - 844.8) < .001,
-            "Settings must size itself from the window it opens in.");
+        Require(large.Width == 1600 && Math.Abs(large.Height - 950.4) < .001,
+            "Settings must use 90% of a large window, up to its maximum.");
+        var medium = SettingsView.FitSize(new Avalonia.Size(1000, 700));
+        Require(Math.Abs(medium.Width - 900) < .001 && Math.Abs(medium.Height - 630) < .001, "Settings must use 90% of a medium window.");
         var small = SettingsView.FitSize(new Avalonia.Size(600, 300));
         Require(small == new Avalonia.Size(600, 300), "Settings minimum size must yield to a smaller window.");
         using var app = new E2eWorkspace(Path.Combine(root, "settings-github"), openFiles: false);

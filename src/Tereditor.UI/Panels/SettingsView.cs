@@ -12,6 +12,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api.UI;
@@ -87,6 +88,9 @@ public sealed partial class SettingsView : UserControl
         navigationList = this.FindControl<StackPanel>("SettingsNavigation")!;
         foreach (var item in new[] { ("Appearance", "palette"), ("Highlighting", "sparkling"), ("Editor", "pencil"), ("Layout", "layout"), ("Keymap", "code"), ("Projects", "folderTab"), ("Terminal", "terminal"), ("Notifications", "alertInfo"), ("Host", "server"), ("Plugins", "puzzle"), ("About", "alertInfo") })
             Navigation(this.FindControl<Button>("Settings_" + item.Item1.Replace(' ', '_'))!, item.Item1, NavigationRow(item.Item2.Length == 0 ? null : Ui.Icon(item.Item2), item.Item1, item.Item2.Length == 0 ? PluginsLabelColumn - 12 : 0));
+        // Plugins is a page and a group: its label is heavier and leaves room for the chevron that folds the group.
+        if (navigation["Plugins"].Content is Grid pluginsRow) { pluginsRow.Margin = new Thickness(pluginsRow.Margin.Left, 0, 24, 0); pluginsRow.Children.OfType<TextBlock>().First().FontWeight = FontWeight.SemiBold; }
+        WirePluginsToggle();
         SyncPluginSections();
         window.Workbench.PluginRegistry.Changed += PluginsChanged;
 #if !ANDROID && !BROWSER
@@ -95,6 +99,7 @@ public sealed partial class SettingsView : UserControl
         var frame = this.FindControl<Border>("SettingsFrame")!;
         // On Android Settings is a page over the whole screen, not a card.
         if (OperatingSystem.IsAndroid()) { frame.CornerRadius = default; frame.BorderThickness = default; }
+        WireResize(window.Workbench.Compact || OperatingSystem.IsAndroid());
         KeyDown += (_, e) => { if (e.Key == Key.Escape || AppCommands.IsClose(e)) { Close(); e.Handled = true; } };
         ShowSection(section);
         if (window.Workbench.Compact) WireSectionList();
@@ -102,9 +107,27 @@ public sealed partial class SettingsView : UserControl
 
     public string Section => section;
 
-    /// <summary>The card's size in a window of <paramref name="available"/> size: 832 wide, 80% tall (at least 440), never past the window.</summary>
-    internal static Size FitSize(Size available) =>
-        new(Math.Min(832, available.Width), Math.Min(Math.Max(440, available.Height * .8), available.Height));
+    private const double CardMaxWidth = 1600, CardMaxHeight = 1200, CardMinWidth = 560, CardMinHeight = 440, CardGap = 16;
+
+    /// <summary>The card's default size in a window of <paramref name="available"/> size: 90% of it up to 1600 by 1200, never under 832 by 440, never past the window.</summary>
+    internal static Size FitSize(Size available) => FitSize(available, 0, 0);
+
+    /// <summary>
+    /// The card's size in <paramref name="available"/>: the dragged size (0 for none) kept between 560 by 440 and the window less a
+    /// margin, else the default. A window too small for the minimum gives the card the whole window.
+    /// </summary>
+    internal static Size FitSize(Size available, double savedWidth, double savedHeight)
+    {
+        static double Axis(double room, double saved, double floor, double minimum, double maximum)
+        {
+            var most = Math.Max(Math.Min(minimum, room), room - 2 * CardGap);
+            var size = saved > 0 ? Math.Max(Math.Min(minimum, room), saved) : Math.Max(Math.Min(floor, room), Math.Min(room * .9, maximum));
+            return Math.Min(size, Math.Min(room, saved > 0 ? most : room));
+        }
+        return new(Axis(available.Width, savedWidth, 832, CardMinWidth, CardMaxWidth), Axis(available.Height, savedHeight, 440, CardMinHeight, CardMaxHeight));
+    }
+
+    internal Size Fit(Size available) => FitSize(available, profile.Data.Preferences.SettingsWidth, profile.Data.Preferences.SettingsHeight);
 
     public event EventHandler? Closed;
 
@@ -201,11 +224,12 @@ public sealed partial class SettingsView : UserControl
                 Background = Ui.BorderBrush
             });
             group.Children.Add(new StackPanel { Name = "PluginSettingsList", Spacing = 2, Margin = new Thickness(PluginsLabelColumn - 12, 0, 0, 0) });
-            navigationList.Children.Insert(navigationList.Children.IndexOf(navigation["Plugins"]) + 1, group);
+            navigationList.Children.Insert(navigationList.Children.IndexOf(this.FindControl<Grid>("SettingsPluginsRow")!) + 1, group);
         }
         var groupList = (StackPanel)group.Children[1];
         groupList.Children.Clear();
-        group.IsVisible = sections.Count > 0;
+        group.IsVisible = sections.Count > 0 && !pluginsCollapsed;
+        this.FindControl<Button>("SettingsPluginsToggle")!.IsVisible = sections.Count > 0;
         foreach (var row in sections)
         {
             var key = SectionKey(row);
@@ -216,6 +240,62 @@ public sealed partial class SettingsView : UserControl
         if (section.StartsWith("plugin:", StringComparison.Ordinal) && !navigation.ContainsKey(section)) ShowSection("Plugins");
         else PaintNavigation();
     }
+
+    // Plugins is both a page and a group: its row opens the overview, the chevron beside it folds the pages under it. Choosing one of them unfolds the group.
+    private bool pluginsCollapsed;
+
+    private void WirePluginsToggle()
+    {
+        var toggle = this.FindControl<Button>("SettingsPluginsToggle")!;
+        var chevron = Ui.Icon("arrowDown", Ui.Muted, 14);
+        toggle.Content = chevron;
+        void Paint()
+        {
+            chevron.RenderTransform = pluginsCollapsed ? new RotateTransform(-90) : null;
+            var tip = pluginsCollapsed ? "Show plugin pages" : "Hide plugin pages";
+            ToolTip.SetTip(toggle, tip); AutomationProperties.SetName(toggle, tip);
+            if (navigationList.Children.OfType<Grid>().FirstOrDefault(child => child.Name == "PluginSettingsNavigation") is { } group)
+                group.IsVisible = !pluginsCollapsed && ((StackPanel)group.Children[1]).Children.Count > 0;
+        }
+        toggle.Click += (_, _) => { pluginsCollapsed = !pluginsCollapsed; Paint(); };
+        expandPlugins = () => { if (pluginsCollapsed) { pluginsCollapsed = false; Paint(); } };
+        Paint();
+    }
+
+    private Action? expandPlugins;
+
+    // The corner grip drags the card's size; the card is centred, so each edge follows the pointer at half the change.
+    private void WireResize(bool fixedSize)
+    {
+        var grip = this.FindControl<Border>("SettingsResize")!;
+        grip.IsVisible = !fixedSize;
+        if (fixedSize) return;
+        (Point Start, Size Size)? drag = null;
+        var preferences = profile.Data.Preferences;
+        grip.PointerPressed += (_, e) =>
+        {
+            if (TopLevel.GetTopLevel(this) is not { } top || !e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2) { preferences.SettingsWidth = 0; preferences.SettingsHeight = 0; Refit(); profile.Save(); e.Handled = true; return; }
+            drag = (e.GetPosition(top), Bounds.Size); e.Pointer.Capture(grip); e.Handled = true;
+        };
+        grip.PointerMoved += (_, e) =>
+        {
+            if (drag is not { } start || TopLevel.GetTopLevel(this) is not { } top) return;
+            var moved = e.GetPosition(top) - start.Start;
+            preferences.SettingsWidth = start.Size.Width + 2 * moved.X; preferences.SettingsHeight = start.Size.Height + 2 * moved.Y;
+            Refit();
+        };
+        grip.PointerReleased += (_, e) =>
+        {
+            if (drag is null) return;
+            drag = null; e.Pointer.Capture(null);
+            // Keep what the card now shows, not the unclamped drag.
+            preferences.SettingsWidth = Math.Round(Bounds.Width); preferences.SettingsHeight = Math.Round(Bounds.Height);
+            profile.Save();
+        };
+    }
+
+    private void Refit() => this.FindAncestorOfType<OverlayHost>()?.Refit();
 
     private Control PluginSection(string key)
     {
@@ -290,6 +370,7 @@ public sealed partial class SettingsView : UserControl
         if (name == "Code Intelligence") name = Tereditor.Plugins.CodeIntelligence.UI.CodeIntelligenceUI.SectionKey;
         if (name.StartsWith("plugin:", StringComparison.Ordinal) && !navigation.ContainsKey(name)) name = "Plugins";
         section = name; refreshers.Clear();
+        if (name.StartsWith("plugin:", StringComparison.Ordinal)) expandPlugins?.Invoke();
         PaintNavigation();
         var page = name switch
         {

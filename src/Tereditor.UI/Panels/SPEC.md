@@ -179,8 +179,12 @@ pointer press (nothing behind is reachable), confines Tab to the surface, closes
 behind it, and returns focus to the control that had it. While Settings is open the workbench's commands (close tab and
 the other window chords) stay out of reach except the Settings chord, which only focuses the open overlay (and
 `ShowSettings(section)` switches section); interface zoom still applies, since Settings sits inside the zoomed layout.
-The card is 832 wide and 80% of the window's height (at least 440), clamped to the window and centered in
-it (`SettingsView.FitSize`); the close button, Escape and Mod+W dismiss, and `Closed` fires once. A compact workbench keeps its
+The card is 90% of the window in both directions (up to 1600 by 1200, never under 832 by 440, never past the window) and
+centered in it (`SettingsView.FitSize`). A grip in its bottom-right corner resizes it (the card is centered, so each edge
+follows the pointer at half the change); double-click resets. The dragged size is kept in the profile
+(`Preferences.SettingsWidth`/`SettingsHeight`, 0 for none), kept between 560 by 440 and the window less 16 px a side, and
+yields to a smaller window. The navigation scrollbar never auto-hides. Plugins is a page and a group: its label is semibold
+and a chevron beside it folds its pages (choosing one unfolds them); the close button, Escape and Mod+W dismiss, and `Closed` fires once. A compact workbench keeps its
 page: the overlay leaves the page bar uncovered, fills the rest with no scrim, shows the sections as a list with a one-line
 summary each, and the system Back returns from a section to the list and from the list closes Settings. On Android the
 card fills the screen.

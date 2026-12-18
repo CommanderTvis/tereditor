@@ -1221,6 +1221,6 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         settings.Closed += (_, _) => { settingsSection = settings.Section; overlay.Hide(); SettingsShown(null); };
         Grid.SetRowSpan(overlay, compact ? 3 : 4);
         SettingsShown(settings);
-        overlay.Show(settings, settings.Close, compact ? null : SettingsView.FitSize, dimmed: !compact);
+        overlay.Show(settings, settings.Close, compact ? null : settings.Fit, dimmed: !compact);
     }
 }
