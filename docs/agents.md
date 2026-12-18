@@ -60,7 +60,7 @@ The Processes pane (Ctrl/Cmd+Alt+Shift+P) lists language servers, AI agents and 
 with CPU and memory for each row. Select a row and choose Stop selected, or choose Stop group. The project's processes
 show by default; turn on All projects to see every project's.
 
-The memory guard protects your machine from runaway programs in terminals. macOS has no out-of-memory killer, and a
+The memory guard protects your machine from runaway programs in terminals. It is off until you turn it on in Settings > Processes. Each terminal can have its own limit: select it in the Processes pane and choose Memory limit for this terminal…. macOS has no out-of-memory killer, and a
 compiler or test run can take the whole machine down. The guard watches each terminal's programs.
 From 80% of the terminal's memory limit it warns. Over the limit it asks the biggest program to stop, and ends it if it
 does not. Compilers and other build tools (dotnet, csc, cargo, gradle and more) are only warned about unless they run
