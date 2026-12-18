@@ -43,7 +43,7 @@ internal static class PluginSurfaceChecks
 {
     private const string Id = "outsider-ui";
     private static readonly string[] Names = ["OutsiderClick", "OutsiderList", "OutsiderNote", "OutsiderFlood", "OutsiderMenuTarget", "OutsiderMore", "OutsiderTip",
-        "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes"];
+        "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes", "HelloAdd", "HelloCounter"];
 
     private static void Require(bool value, string message)
     {

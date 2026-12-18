@@ -139,6 +139,9 @@
     <Project Path="src/Tereditor.Scintilla/Tereditor.Scintilla.csproj" />
     <Project Path="src/Tereditor.UI/Tereditor.UI.csproj" />
   </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/plugins/hello/Hello.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tereditor.Checks/Tereditor.Checks.csproj" />
     <Project Path="tests/Tereditor.PluginFixture/Tereditor.PluginFixture.Host.csproj" />

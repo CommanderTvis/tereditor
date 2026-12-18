@@ -27,6 +27,8 @@
     <ProjectReference Include="../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" OutputItemType="PluginRunnerOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <!-- The outsider fixture, an external plugin the checks install from disk: plugin-fixture/outsider-ui/ of the build output only. -->
     <ProjectReference Include="../Tereditor.PluginFixture.Outsider/Tereditor.PluginFixture.Outsider.UI.csproj" ReferenceOutputAssembly="false" OutputItemType="OutsiderFixtureOutput" Condition="'$(RuntimeIdentifier)' == ''" />
+    <!-- The sample external plugin (samples/plugins/hello), which the Developer Mode checks load from a folder: plugin-fixture/hello/ of the build output only. -->
+    <ProjectReference Include="../../samples/plugins/hello/Hello.csproj" ReferenceOutputAssembly="false" OutputItemType="HelloSampleOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Avalonia.Headless" />
     <!-- The Android client builds only with the Android workload; its platform-free endpoint is checked here. -->
@@ -65,6 +67,17 @@
     <Error Condition="'$(OutsiderFixtureDirectory)' == ''" Text="The outsider fixture reference produced no output." />
     <RemoveDir Directories="$(OutDir)plugin-fixture/outsider-ui" />
     <Copy SourceFiles="@(OutsiderFixtureFile)" DestinationFiles="@(OutsiderFixtureFile->'$(OutDir)plugin-fixture/outsider-ui/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+  <Target Name="CopyHelloSample" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <PropertyGroup>
+      <HelloSampleDirectory>@(HelloSampleOutput->'%(RootDir)%(Directory)')</HelloSampleDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <HelloSampleFile Include="$(HelloSampleDirectory)**" Exclude="$(HelloSampleDirectory)**/*.pdb;$(HelloSampleDirectory)**/*.deps.json" />
+    </ItemGroup>
+    <Error Condition="'$(HelloSampleDirectory)' == ''" Text="The hello sample reference produced no output." />
+    <RemoveDir Directories="$(OutDir)plugin-fixture/hello" />
+    <Copy SourceFiles="@(HelloSampleFile)" DestinationFiles="@(HelloSampleFile->'$(OutDir)plugin-fixture/hello/%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
   <Target Name="BuildTerminalEvents" BeforeTargets="PrepareForBuild" Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(DesignTimeBuild)' != 'true'">
     <MakeDir Directories="$(IntermediateOutputPath)" />

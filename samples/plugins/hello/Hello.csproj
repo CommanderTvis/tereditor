@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The sample external plugin (docs/plugins.md): one assembly with a host half and a UI half. Its build output is a plugin
+    folder Developer Mode loads: the manifest, this assembly and its assets. Outside this repository, set TereditorRoot to
+    your tereditor checkout instead of the relative import's default.
+  -->
+  <Import Project="../../../sdk/plugins/Tereditor.Plugin.props" />
+  <PropertyGroup>
+    <AssemblyName>Tereditor.Samples.Hello</AssemblyName>
+    <RootNamespace>Tereditor.Samples.Hello</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Only in this repository: builds the runner, whose output the SDK references, before this project. -->
+    <ProjectReference Include="../../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+</Project>

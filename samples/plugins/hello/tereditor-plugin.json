@@ -1,0 +1,17 @@
+{
+  "id": "hello",
+  "label": "Hello",
+  "icon": "puzzle-2-line",
+  "version": "1.0.0",
+  "apiGeneration": 3,
+  "wireVersion": 1,
+  "description": "A sample plugin: a greeting method and agent tool, a counter it remembers, and a side tool that shows it.",
+  "category": "Samples",
+  "host": "Tereditor.Samples.Hello.dll",
+  "ui": "Tereditor.Samples.Hello.dll",
+  "assets": "assets",
+  "contributes": {
+    "sideTools": [{ "tool": "hello", "label": "Hello", "icon": "puzzle-2-line", "defaultSide": "right" }],
+    "fileViewers": []
+  }
+}
