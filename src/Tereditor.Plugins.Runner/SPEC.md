@@ -32,7 +32,9 @@ nothing it starts holds it.
   The plugin's code runs on the Avalonia UI thread of `RunnerPlatform`: tereditor's remote platform backend
   (`RemotePlatform`) with Skia's CPU raster, set up on the main thread, with Fluent, the kit's styles and the theme a client pushed. A factory runs
   only when the host opens a surface for it (`surface.open`); `SurfaceRenderer` shows its control in its own
-  top-level, renders it on a timer while the client has taken the last frame, diffs 64-pixel tiles, sends
+  top-level, renders it on a timer while the client has taken the last frame, diffs 64-pixel tiles (into a shared frame buffer
+  slot, with the changed tiles as damage, when the host lent one for the top-level's size; it asks once per size and
+  sends tiles while it waits or after a refusal), sends
   scrolling as moves (a `ScrollViewer.ScrollChanged` class handler) and applies the client's input, focus and size.
   A keyframe request (`surface.keyframe`, from a client that reconnected) stops waiting for the frame in flight and
   sends the next frame whole, from transparent, marked as a keyframe; the surface's popups do the same.

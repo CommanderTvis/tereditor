@@ -125,7 +125,9 @@ A plugin has two halves, and either may be left out:
   `context.OnSettings`) and state files (`context.ReadState`, `context.WriteState`).
 - The UI half (`PluginUIModule`) adds side tools, settings sections, file viewers and header items. It calls its own
   host half with `context.RequestAsync` and listens to its channels with `context.Subscribe`. It is drawn in the
-  plugin's process and shown in tereditor, so use the UI kit's controls and brushes (`Ui`) to follow the theme.
+  plugin's process with Skia, and tereditor shows the pixels: through shared memory when the plugin runs on your own
+  computer, and as compressed tiles from a remote host. Your input goes back to the plugin. Use the UI kit's controls
+  and brushes (`Ui`) to follow the theme, or draw your own control, as the sample's sketch does.
 
 The two halves share a contract (`PluginContract`): the method and channel names, the settings type and a wire
 version. Both may live in one assembly, as in the sample.

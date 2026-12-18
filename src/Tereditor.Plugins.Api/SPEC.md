@@ -1160,6 +1160,22 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
   surface's messages until the runner has shown it. Render timing and the backend are in the
   [runner spec](../Tereditor.Plugins.Runner/SPEC.md).
 - Tiles are lossless: one color is 4 bytes, anything else is QOI without its header.
+- Shared frames. A client in the host's own process (the app's own host; `PluginRuntime.Local`) takes frames through
+  shared memory instead (`--plugin-shared-frames`). For each top-level at each size the runner asks the host for a
+  buffer (`surface.buffer`); the host makes it, an unnamed file of three slots of one whole BGRA frame each (unlinked at
+  once on Unix, under `/dev/shm` on Linux; deleted on close on Windows), and lends its descriptor with the answer, so the
+  runner never sends one. The runner draws the frame into the next slot and sends a frame message naming the slot, with
+  its damage as tiles that carry no bytes and no moves. The host holds it to the same caps, checks the slot and the size
+  against a buffer it made, reads the damage out of the slot into raw tiles (4 bytes a pixel) in messages under the
+  client's caps, and passes them on; the frame's ack, as before, lets the runner draw the next one, so one frame is in
+  flight and a slot is written only after the frame that used it was taken. A resize makes a new buffer, the one before
+  is kept while a frame of its size may be in flight, and a closed popup, a closed surface or an ended session releases
+  its buffers. A host that offers no buffer (a remote client's session) refuses, and the runner sends tiles; so does a
+  runner that is still waiting for its buffer. The buffer's kind (`SharedFrameBuffer.CpuBgra`) is the seam for a GPU
+  texture shared across processes later (an IOSurface, a D3D11 shared handle, a dmabuf). Pending: the client draws from
+  the raw tiles the host copied, not from the mapping itself; frames are paced by the runner's 16 ms render timer and the
+  ack, not by the client's display; the plugin draws through Avalonia, with no plain SkiaSharp surface API yet;
+  clipboard and drag and drop do not cross yet.
 - The host's relay (`UiSessionRelay`) numbers each surface and holds every frame message to the caps before the
   client sees it: a surface up to 8,192 pixels a side and 16 Mi pixels, tiles of 1 to 256 pixels inside it, at most
   4,096 tiles and 1 MiB of tile bytes a message, a known codec, a QOI tile of at most 5 bytes a pixel (so one tile
