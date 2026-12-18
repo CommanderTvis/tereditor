@@ -530,6 +530,7 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
             {
                 view.ViewChanged += () =>
                 {
+                    if (section.Card is { } shown) shown.Title.Text = Heading(section);
                     section.SourcePresentation = view.HasSourcePresentation;
                     UpdatePresentationControls();
                 };
@@ -604,7 +605,8 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
     {
         Card? card = null;
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"), MinHeight = 32, Classes = { "review-header" } };
-        var text = new TextBlock { TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, FontSize = 12 };
+        // A long path loses its leading folders, not its file name or the counts after it.
+        var text = new TextBlock { TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis, FontSize = 12 };
         var title = Ui.Button("", () =>
         {
             if (card?.Owner is not { } owner) return;
@@ -639,13 +641,17 @@ internal sealed partial class ChangesReviewPane : UserControl, IDisposable
         return card = new Card(container, header, content, text, title, kept, viewed);
     }
 
+    // A byte file has no line counts to show; its diff says what happened to it instead.
+    private static string Heading(Section section) =>
+        section.Change.Path + "   " + (section.View?.Summary ?? $"+{section.Change.Added} −{section.Change.Removed}");
+
     // Binds a pooled (or new) card to the section and puts it in the frame.
     private void Realize(Section section)
     {
         var card = pool.TryPop(out var pooled) ? pooled : NewCard();
         var file = section.Change;
         card.Owner = section; section.Card = card;
-        card.Title.Text = file.Path + $"   +{file.Added} −{file.Removed}";
+        card.Title.Text = Heading(section);
         card.TitleButton.Tag = file.Path;
         ToolTip.SetTip(card.TitleButton, file.Path);
         card.Progress.Tag = file.Path;

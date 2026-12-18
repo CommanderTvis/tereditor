@@ -54,6 +54,7 @@ internal sealed partial class DiffView : Grid, IDisposable
     private readonly DiffTriage? triage;
     private bool naturalHeight;
     private readonly bool embedded;
+    private readonly Grid header;
     private bool softWrap;
     private double? textSize;
     private IReadOnlyDictionary<RevertTarget, string> contentKeys = new Dictionary<RevertTarget, string>();
@@ -256,7 +257,7 @@ internal sealed partial class DiffView : Grid, IDisposable
             controls.Children.Add(revertFile);
         }
         controls.Children.AddRange([outline, split, whitespace, copy, segments]);
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(12, 0, 0, 0) };
+        header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(12, 0, 0, 0) };
         Ui.Place(header, chip); Ui.Place(header, controls, 0, 1);
         Ui.Place(this, header);
         Ui.Place(this, body, 1);
@@ -348,9 +349,13 @@ internal sealed partial class DiffView : Grid, IDisposable
     /// <summary>Whether this diff is drawn from its sides' metadata, which it has or still waits for.</summary>
     internal bool DescribedBySides => pending || Identity is not null;
 
-    internal void SetChoices(IReadOnlyList<DiffChoice> next, string? selected, string? identity)
+    /// <summary>What a byte diff changed, such as "Added · 12 KB", for the card header that replaces the line counts; null for a text diff.</summary>
+    internal string? Summary { get; private set; }
+
+    internal void SetChoices(IReadOnlyList<DiffChoice> next, string? selected, string? identity, string? summary = null)
     {
         choices = next; pending = false; Identity = identity;
+        if (Summary != summary) { Summary = summary; ViewChanged?.Invoke(); }
         current = choices.FirstOrDefault(choice => choice.Id == selected) ?? choices[0];
         BuildSegments();
         Render();
@@ -538,7 +543,11 @@ internal sealed partial class DiffView : Grid, IDisposable
             if (ReferenceEquals(merge, cancellation)) { merge = null; cancellation.Dispose(); }
             if (result is null) { RenderedUnavailable(); return; }
             if (merged is MarkdownPreview previous && result is MarkdownPreview next) next.Offset = previous.Offset;
-            ShowBody(result is MarkdownPreview document ? WithOutline(document) : result, grows: result is MarkdownPreview);
+            // A card in the review shows a picture on its own: the card header says what changed, so the switch has nothing to add.
+            var picture = result is ImageDiffView;
+            ShowBody(result is MarkdownPreview document ? WithOutline(document) : result, grows: result is MarkdownPreview or ImageDiffView);
+            header.IsVisible = !(embedded && picture);
+            RowDefinitions[0].Height = new GridLength(header.IsVisible ? 32 : 0);
             merged = result;
         }
     }
@@ -646,10 +655,12 @@ internal sealed partial class DiffView : Grid, IDisposable
         split.IsVisible = !embedded && !IsRendered && ScintillaEditor.IsSupported;
         whitespace.IsVisible = !embedded && !IsRendered && ScintillaEditor.IsSupported;
         copy.IsVisible = choices.Any(choice => choice.Render is null);
-        outline.IsVisible = IsRendered;
+        outline.IsVisible = current.Id == ResourceRegistry.Markdown;
         ViewChanged?.Invoke();
         // Identical sides leave nothing to restore.
         if (revertFile is not null) revertFile.IsVisible = canRevert && !string.IsNullOrWhiteSpace(text);
+        header.IsVisible = true;
+        RowDefinitions[0].Height = new GridLength(32);
         if (pending) { ShowBody(Placeholder("DiffLoading", "Loading…", Ui.Muted)); return; }
         if (IsRendered) { StartMerge(keepCurrent: false); return; }
         merge?.Cancel(); merge?.Dispose(); merge = null;

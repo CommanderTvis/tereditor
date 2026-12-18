@@ -85,6 +85,16 @@ public sealed partial class WorkbenchWindow
     private static ResourceContent DiffSide(IProjectServices session, string path, ContentMetadata? info, string text, string? revision) =>
         ResourceContent.Of(info, text, token => ReadBytesAsync(session, path, revision, info?.Sha256, token));
 
+    // Bytes have no line counts: the card says what happened to the file and how big it is.
+    private static string? ByteSummary(ContentMetadata original, ContentMetadata modified)
+    {
+        if (original.IsText && modified.IsText) return null;
+        static string Size(ContentMetadata info) => ResourceCards.Bytes(info.ByteLength ?? 0);
+        return original.Sha256 is null ? "Added · " + Size(modified)
+            : modified.Sha256 is null ? "Deleted · " + Size(original)
+            : "Modified · " + (original.ByteLength == modified.ByteLength ? Size(modified) : Size(original) + " → " + Size(modified));
+    }
+
     private static string SidesIdentity(DiffSides sides) => sides.OriginalInfo?.Sha256 + ":" + sides.ModifiedInfo?.Sha256;
 
     private async Task DescribeDiffAsync(DiffView view, DockTab tab, string key)
@@ -135,7 +145,7 @@ public sealed partial class WorkbenchWindow
         var modified = sides.ModifiedInfo ?? new(null, null, true, null);
         var named = modified.Sha256 is null ? original : modified;
         var resource = ResourceRegistry.Describe(workspaceRoot, tab.Path, named) with { IsText = original.IsText && modified.IsText };
-        view.SetChoices(DiffChoices(tab, key, resource, sides), tabViews.GetValueOrDefault(key)?.RendererId, SidesIdentity(sides));
+        view.SetChoices(DiffChoices(tab, key, resource, sides), tabViews.GetValueOrDefault(key)?.RendererId, SidesIdentity(sides), ByteSummary(original, modified));
     }
 
     private async Task<Control?> RenderMergedAsync(ResourceDiff diff, CancellationToken token)

@@ -195,15 +195,20 @@ internal sealed class ImageView : Grid, IResourceBody, IDisposable
     }
 }
 
-/// <summary>Two pictures compared side by side, by a swipe line, blended, or as their per-pixel difference.</summary>
+/// <summary>
+/// An added or deleted picture alone, fit to the card; a changed one side by side, with swipe, onion skin and difference
+/// modes that need both sides. Without a height to fit it stops at <see cref="MaxNaturalHeight"/>, so a stacked card stays short.
+/// </summary>
 internal sealed class ImageDiffView : Grid, IDisposable
 {
     internal static readonly string[] Modes = ["2-up", "swipe", "onion", "difference"];
+    internal const double MaxNaturalHeight = 480;
     private static readonly string[] Labels = ["2-up", "Swipe", "Onion skin", "Difference"];
     private readonly Dictionary<string, ToggleButton> toggles = [];
     private readonly Slider slider = new() { Name = "ImageDiffPosition", Minimum = 0, Maximum = 1, Width = 160, VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid body = new();
     private readonly Bitmap? original, modified;
+    private readonly long originalBytes, modifiedBytes;
     private readonly Action<object?> save;
     private Bitmap? difference;
     private ImageDiffState state;
@@ -211,15 +216,15 @@ internal sealed class ImageDiffView : Grid, IDisposable
     internal ImageDiffView(ResourceDiff diff, Bitmap? original, Bitmap? modified)
     {
         this.original = original; this.modified = modified; save = diff.SaveViewState;
-        state = diff.ViewState as ImageDiffState is { } saved && Modes.Contains(saved.Mode) ? saved : new("2-up", 0.5);
+        originalBytes = Length(diff.Original); modifiedBytes = Length(diff.Modified);
+        var both = original is not null && modified is not null;
+        state = diff.ViewState as ImageDiffState is { } saved && Modes.Contains(saved.Mode) && (both || saved.Mode == "2-up") ? saved : new("2-up", 0.5);
         Name = "ImageDiff";
-        RowDefinitions = new RowDefinitions("28,*");
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center };
+        RowDefinitions = new RowDefinitions(both ? "28,*" : "0,*");
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center, IsVisible = both };
         foreach (var mode in Modes)
         {
             var toggle = ResourcePane.Segment("ImageDiffMode_" + mode.Replace("-", ""), Labels[Array.IndexOf(Modes, mode)]);
-            // Overlays need both pictures.
-            toggle.IsEnabled = mode == "2-up" || original is not null && modified is not null;
             toggle.Click += (_, _) => Show(state with { Mode = mode });
             toggles[mode] = toggle; bar.Children.Add(toggle);
         }
@@ -228,11 +233,21 @@ internal sealed class ImageDiffView : Grid, IDisposable
         slider.PropertyChanged += (_, change) => { if (change.Property == RangeBase.ValueProperty && slider.Value != state.Position) Show(state with { Position = slider.Value }); };
         Ui.Place(this, bar);
         Ui.Place(this, body, 1);
-        if (original is null || modified is null) state = state with { Mode = "2-up" };
         Show(state, report: false);
     }
 
     internal ImageDiffState State => state;
+
+    private static long Length(ResourceContent content) => content switch
+    {
+        ResourceContent.Bytes bytes => bytes.ByteLength,
+        ResourceContent.Text text => System.Text.Encoding.UTF8.GetByteCount(text.Value),
+        _ => 0
+    };
+
+    // A stacked card has no height to fit, so the picture gets a fixed ceiling instead of its full height.
+    protected override Size MeasureOverride(Size availableSize) =>
+        base.MeasureOverride(double.IsPositiveInfinity(availableSize.Height) ? new Size(availableSize.Width, MaxNaturalHeight + 28) : availableSize);
 
     private void Show(ImageDiffState next, bool report = true)
     {
@@ -242,14 +257,20 @@ internal sealed class ImageDiffView : Grid, IDisposable
         slider.IsVisible = state.Mode is "swipe" or "onion";
         body.Children.Clear();
         body.ColumnDefinitions = new ColumnDefinitions("*");
+        if (original is null || modified is null)
+        {
+            var only = original ?? modified!;
+            Ui.Place(body, Side(null, only, original is null ? modifiedBytes : originalBytes));
+            return;
+        }
         switch (state.Mode)
         {
             case "difference":
-                difference ??= Pictures.Difference(original!, modified!);
+                difference ??= Pictures.Difference(original, modified);
                 Ui.Place(body, difference is null ? Ui.Text("These pictures are too large to compare pixel by pixel.", Ui.Muted, 12) : Framed("ImageDiffDifference", Picture(difference), Ui.DifferenceBase));
                 break;
             case "swipe" or "onion":
-                int width = Math.Max(original!.PixelSize.Width, modified!.PixelSize.Width), height = Math.Max(original.PixelSize.Height, modified.PixelSize.Height);
+                int width = Math.Max(original.PixelSize.Width, modified.PixelSize.Width), height = Math.Max(original.PixelSize.Height, modified.PixelSize.Height);
                 var after = Picture(modified);
                 if (state.Mode == "onion") after.Opacity = state.Position;
                 else after.Clip = new RectangleGeometry(new Rect(width * state.Position, 0, width, height));
@@ -259,8 +280,8 @@ internal sealed class ImageDiffView : Grid, IDisposable
                 break;
             default:
                 body.ColumnDefinitions = new ColumnDefinitions("*,*");
-                Ui.Place(body, Side("Original", original));
-                Ui.Place(body, Side("Modified", modified), 0, 1);
+                Ui.Place(body, Side("Before", original, originalBytes));
+                Ui.Place(body, Side("After", modified, modifiedBytes), 0, 1);
                 break;
         }
     }
@@ -270,28 +291,32 @@ internal sealed class ImageDiffView : Grid, IDisposable
     private static Border Framed(string name, Control child, IBrush background) => new()
     {
         Name = name,
-        Margin = new Thickness(16),
+        Margin = new Thickness(12),
         Background = background,
         HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Top,
         Child = child
     };
 
-    private static Control Side(string title, Bitmap? bitmap)
+    private static string Describe(Bitmap bitmap, long bytes) => $"{bitmap.PixelSize.Width} × {bitmap.PixelSize.Height} · {ResourceCards.Bytes(bytes)}";
+
+    private static Border Fitted(Bitmap bitmap) => new()
     {
-        var panel = new DockPanel { Name = "ImageDiffSide_" + title, Margin = new Thickness(16) };
-        var caption = Ui.Text(bitmap is null ? title + " — no picture" : $"{title} — {bitmap.PixelSize.Width} × {bitmap.PixelSize.Height}", Ui.Muted, 12);
+        Background = Pictures.Checkerboard(),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Top,
+        Child = new Image { Source = bitmap, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }
+    };
+
+    // One side of a changed picture, or the only picture of an added or deleted file (no title): what it is, then the picture, fit to its space.
+    private static Control Side(string? title, Bitmap bitmap, long bytes)
+    {
+        var panel = new DockPanel { Name = "ImageDiffSide_" + (title ?? "Only"), Margin = new Thickness(12, 8, 12, 12) };
+        var caption = Ui.Text(title is null ? Describe(bitmap, bytes) : $"{title} · {Describe(bitmap, bytes)}", Ui.Muted, 12);
         DockPanel.SetDock(caption, Dock.Top);
-        caption.Margin = new Thickness(0, 0, 0, 8);
+        caption.Margin = new Thickness(0, 0, 0, 6);
         panel.Children.Add(caption);
-        if (bitmap is not null)
-            panel.Children.Add(new Border
-            {
-                Background = Pictures.Checkerboard(),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Top,
-                Child = new Image { Source = bitmap, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly }
-            });
+        panel.Children.Add(Fitted(bitmap));
         return panel;
     }
 
@@ -305,6 +330,12 @@ internal sealed class ImageDiffView : Grid, IDisposable
             modified = await decode(diff.Modified, token);
             token.ThrowIfCancellationRequested();
             if (original is null && modified is null) return null;
+            // A side that is present but cannot be drawn leaves nothing to compare; the byte card describes it.
+            if (original is null && diff.Original is not ResourceContent.Absent || modified is null && diff.Modified is not ResourceContent.Absent)
+            {
+                original?.Dispose(); modified?.Dispose();
+                return null;
+            }
             return new ImageDiffView(diff, original, modified);
         }
         catch { original?.Dispose(); modified?.Dispose(); throw; }
