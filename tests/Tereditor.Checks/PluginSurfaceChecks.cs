@@ -43,7 +43,9 @@ internal static class PluginSurfaceChecks
 {
     private const string Id = "outsider-ui";
     private static readonly string[] Names = ["OutsiderClick", "OutsiderList", "OutsiderNote", "OutsiderFlood", "OutsiderMenuTarget", "OutsiderMore", "OutsiderTip",
-        "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes", "HelloAdd", "HelloCounter", "HelloSketch"];
+        "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes", "HelloAdd", "HelloCounter", "HelloSketch",
+        "StressLag", "StressFreeze", "StressHang", "StressLoop", "StressThrow", "StressExit", "StressMemory", "StressHuge", "StressSpam", "StressText", "StressPaste", "StressCopy",
+        "StressCombo", "StressCheck", "StressSlider", "StressSliderValue", "StressDragThumb", "StressDrag", "StressDropped", "StressDrop", "StressAnimate", "StressFrames"];
 
     private static void Require(bool value, string message)
     {

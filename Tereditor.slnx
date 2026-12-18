@@ -141,6 +141,7 @@
   </Folder>
   <Folder Name="/samples/">
     <Project Path="samples/plugins/hello/Hello.csproj" />
+    <Project Path="samples/plugins/stress/Stress.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Tereditor.Checks/Tereditor.Checks.csproj" />

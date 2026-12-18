@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A sample external plugin that exercises the plugin runtime (docs/plugins.md): a panel with many kinds of controls,
+    and buttons that make the plugin misbehave on purpose, so you can see that tereditor stays usable and says what
+    happened. Build it and add its output folder in Developer Mode; never ship it.
+  -->
+  <Import Project="../../../sdk/plugins/Tereditor.Plugin.props" />
+  <PropertyGroup>
+    <AssemblyName>Tereditor.Samples.Stress</AssemblyName>
+    <RootNamespace>Tereditor.Samples.Stress</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Only in this repository: builds the runner, whose output the SDK references, before this project. -->
+    <ProjectReference Include="../../../src/Tereditor.Plugins.Runner/Tereditor.Plugins.Runner.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+</Project>

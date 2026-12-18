@@ -1,0 +1,16 @@
+{
+  "id": "stress",
+  "label": "Stress test",
+  "icon": "puzzle-2-line",
+  "version": "1.0.0",
+  "apiGeneration": 3,
+  "wireVersion": 1,
+  "description": "A sample that shows many controls and misbehaves on purpose: it lags, freezes, hangs, crashes, eats memory and floods.",
+  "category": "Samples",
+  "host": "Tereditor.Samples.Stress.dll",
+  "ui": "Tereditor.Samples.Stress.dll",
+  "contributes": {
+    "sideTools": [{ "tool": "stress", "label": "Stress test", "icon": "puzzle-2-line", "defaultSide": "left" }],
+    "fileViewers": []
+  }
+}

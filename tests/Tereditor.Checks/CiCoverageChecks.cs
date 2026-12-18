@@ -206,6 +206,7 @@ internal static partial class CiCoverageChecks
         ["--plugin-crossing"] = Cases("plugin-crossing"),
         ["--plugin-isolated-ui"] = Cases("plugin-isolated-ui"),
         ["--plugin-shared-frames"] = Cases("plugin-shared-frames"),
+        ["--plugin-stress"] = Cases("plugin-stress"),
         ["--plugin-json"] = Cases("plugin-json"),
         ["--plugin-lock-order"] = Cases("plugin-host"),
         ["--plugin-surface"] = Cases("plugin-surface"),

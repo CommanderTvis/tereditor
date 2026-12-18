@@ -29,6 +29,8 @@
     <ProjectReference Include="../Tereditor.PluginFixture.Outsider/Tereditor.PluginFixture.Outsider.UI.csproj" ReferenceOutputAssembly="false" OutputItemType="OutsiderFixtureOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <!-- The sample external plugin (samples/plugins/hello), which the Developer Mode checks load from a folder: plugin-fixture/hello/ of the build output only. -->
     <ProjectReference Include="../../samples/plugins/hello/Hello.csproj" ReferenceOutputAssembly="false" OutputItemType="HelloSampleOutput" Condition="'$(RuntimeIdentifier)' == ''" />
+    <!-- The stress sample (samples/plugins/stress), which the stress checks run: plugin-fixture/stress/ of the build output only. -->
+    <ProjectReference Include="../../samples/plugins/stress/Stress.csproj" ReferenceOutputAssembly="false" OutputItemType="StressSampleOutput" Condition="'$(RuntimeIdentifier)' == ''" />
     <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Avalonia.Headless" />
     <!-- The Android client builds only with the Android workload; its platform-free endpoint is checked here. -->
@@ -78,6 +80,17 @@
     <Error Condition="'$(HelloSampleDirectory)' == ''" Text="The hello sample reference produced no output." />
     <RemoveDir Directories="$(OutDir)plugin-fixture/hello" />
     <Copy SourceFiles="@(HelloSampleFile)" DestinationFiles="@(HelloSampleFile->'$(OutDir)plugin-fixture/hello/%(RecursiveDir)%(Filename)%(Extension)')" />
+  </Target>
+  <Target Name="CopyStressSample" AfterTargets="Build" Condition="'$(RuntimeIdentifier)' == ''">
+    <PropertyGroup>
+      <StressSampleDirectory>@(StressSampleOutput->'%(RootDir)%(Directory)')</StressSampleDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <StressSampleFile Include="$(StressSampleDirectory)**" Exclude="$(StressSampleDirectory)**/*.pdb;$(StressSampleDirectory)**/*.deps.json" />
+    </ItemGroup>
+    <Error Condition="'$(StressSampleDirectory)' == ''" Text="The stress sample reference produced no output." />
+    <RemoveDir Directories="$(OutDir)plugin-fixture/stress" />
+    <Copy SourceFiles="@(StressSampleFile)" DestinationFiles="@(StressSampleFile->'$(OutDir)plugin-fixture/stress/%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
   <Target Name="BuildTerminalEvents" BeforeTargets="PrepareForBuild" Condition="$([MSBuild]::IsOSPlatform('OSX')) and '$(DesignTimeBuild)' != 'true'">
     <MakeDir Directories="$(IntermediateOutputPath)" />
