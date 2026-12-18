@@ -145,8 +145,28 @@ public sealed record SurfaceClose(int Surface);
 /// surface's width, in device-independent pixels. Every message of a <see cref="Keyframe"/> says so: it repaints the
 /// whole surface from transparent, and answers <see cref="SurfaceKeyframe"/>. A popup's first frame is a keyframe.
 /// </summary>
+/// <remarks>
+/// With a <see cref="Slot"/> of 0 or more the frame's pixels are in that slot of the surface's shared frame buffer
+/// (<see cref="SurfaceBuffer"/>), whole, and its tiles are the damaged regions, each <see cref="TileCodecKind.Shared"/>
+/// with no bytes and no moves. The host reads the damage out of the slot and hands the client raw tiles.
+/// </remarks>
 public sealed record SurfaceFrameHeader(int Surface, long Sequence, int Width, int Height, double Scale, double DesiredWidth, double DesiredHeight,
-    bool Last, List<SurfaceMove> Moves, List<SurfaceTile> Tiles, bool Keyframe = false, int Popup = 0);
+    bool Last, List<SurfaceMove> Moves, List<SurfaceTile> Tiles, bool Keyframe = false, int Popup = 0, int Slot = -1);
+
+/// <summary>
+/// Runner to host: frames of the surface (or of its open <see cref="Popup"/>) at this size would go through shared
+/// memory. A host that offers it answers <see cref="SurfaceBuffer"/> with the buffer's descriptor; one that does not (a
+/// remote client's session) refuses, and the runner sends tiles.
+/// </summary>
+public sealed record SurfaceBufferRequest(int Surface, int Popup, int Width, int Height);
+
+/// <summary>
+/// A shared frame buffer the host made: <see cref="Slots"/> slots of <see cref="SlotBytes"/> each, one whole frame of
+/// premultiplied BGRA at 4 bytes a pixel, rows without padding. <see cref="Kind"/> names what a slot holds; only
+/// <see cref="SharedFrameBuffer.CpuBgra"/> exists. A GPU texture shared across processes (an IOSurface, a D3D11 shared
+/// handle, a dmabuf) would be another kind with its own handles.
+/// </summary>
+public sealed record SurfaceBuffer(int Slots, long SlotBytes, string Kind);
 
 /// <summary>
 /// The client lost what it held of the surface (it reconnected): the runner sends the next frame of the surface and of
@@ -250,6 +270,8 @@ public static class SurfaceProtocol
     public static readonly int Ime = IsoMember.Id("surface.ime");
     /// <summary>Runner to host, a one-way on the client's context: <see cref="SurfaceAutomation"/>.</summary>
     public static readonly int Automation = IsoMember.Id("surface.automation");
+    /// <summary>Runner to host, a call on the client's context: <see cref="SurfaceBufferRequest"/>, answered by <see cref="SurfaceBuffer"/> and its descriptor.</summary>
+    public static readonly int Buffer = IsoMember.Id("surface.buffer");
     /// <summary>
     /// Host to runner, answered only when the runner was started with <see cref="DiagnosticsVariable"/> set (the checks):
     /// a fresh render of a surface and the bounds of its named controls (<see cref="SurfaceCapture"/>).
@@ -285,6 +307,8 @@ public sealed record SurfaceCaptureRequest(int Surface, List<string> Names, int 
 
 [JsonSourceGenerationOptions(UseStringEnumConverter = true, RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 [JsonSerializable(typeof(SurfaceOpen))]
+[JsonSerializable(typeof(SurfaceBufferRequest))]
+[JsonSerializable(typeof(SurfaceBuffer))]
 [JsonSerializable(typeof(SurfaceResize))]
 [JsonSerializable(typeof(SurfaceInput))]
 [JsonSerializable(typeof(SurfaceAck))]
@@ -337,6 +361,8 @@ public static class SurfaceFrames
         if (header.Moves.Count > 0 && (header.Keyframe || header.Width != state.Width || header.Height != state.Height)) return "The plugin moved pixels of a frame of another size.";
         if (header.Moves.Any(move => !SurfacePixels.Fits(move, header.Width, header.Height))) return "The plugin sent a move outside its surface.";
         if (header.Tiles.Count > SurfaceLimits.MostTiles) return "The plugin sent too many tiles.";
+        if (header.Slot >= 0 && (header.Moves.Count > 0 || header.Tiles.Any(tile => tile.Codec != TileCodecKind.Shared)))
+            return "The plugin sent a shared frame with moves or tile bytes.";
         long length = 0, pixels = state.Open ? state.Pixels : 0;
         foreach (var tile in header.Tiles)
         {
@@ -348,6 +374,8 @@ public static class SurfaceFrames
                 TileCodecKind.Solid => tile.Length == 4,
                 // QOI writes at most 5 bytes a pixel, so one tile always fits in one message.
                 TileCodecKind.Qoi => tile.Length > 0 && tile.Length <= 5L * tile.Width * tile.Height,
+                TileCodecKind.Raw => tile.Length == 4L * tile.Width * tile.Height,
+                TileCodecKind.Shared => tile.Length == 0 && header.Slot >= 0,
                 _ => false,
             };
             if (!valid) return "The plugin sent a tile the client cannot read.";

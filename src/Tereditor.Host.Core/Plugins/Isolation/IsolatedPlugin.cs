@@ -196,10 +196,14 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     }
 
     /// <summary>Activates the UI half on a new context for a client, with <paramref name="settings"/> (the namespace without <c>enabled</c>) mirrored first.</summary>
-    public async Task<IIsolatedUISession> OpenAsync(string settings, string clientKey, CancellationToken cancellationToken)
+    /// <summary>
+    /// Activates the UI half on a new context for a client, with <paramref name="settings"/> mirrored first. With
+    /// <paramref name="sharedFrames"/> (a client in this process) the runner may send frames through shared memory.
+    /// </summary>
+    public async Task<IIsolatedUISession> OpenAsync(string settings, string clientKey, CancellationToken cancellationToken, bool sharedFrames = false)
     {
         var peer = runner!.Peer;
-        var session = new Session(this);
+        var session = new Session(this) { SharedFrames = sharedFrames };
         var context = peer.Handles.Mint(session);
         session.Context = context;
         session.Relay = new UiSessionRelay(peer, context, () => Interlocked.Increment(ref lastSurface));
@@ -275,8 +279,14 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         public IReadOnlyList<UIRegistration> Registrations { get; set; } = [];
         public ChannelReader<IsoUICall> Calls => calls.Reader;
 
+        /// <summary>Whether this client is in the host's process, so frames may come through shared memory.</summary>
+        public bool SharedFrames { get; init; }
+
         public async ValueTask<IsoResult> CallAsync(IsoCall call, CancellationToken cancellationToken)
         {
+            // A shared frame buffer is the host's to make; a client in another process gets tiles.
+            if (call.Member == SurfaceProtocol.Buffer)
+                return SharedFrames ? Relay.Buffer(call.Payload) : throw new IsoCallException(IsoError.Unknown, "This client takes frames as tiles.");
             var queued = Queue(call, answered: true);
             using var cancelled = cancellationToken.Register(queued.Abandon);
             return IsoResult.Of(await queued.Reply.ConfigureAwait(false));

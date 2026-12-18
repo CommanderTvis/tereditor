@@ -129,7 +129,7 @@ internal sealed class E2eWorkspace : IDisposable
         bool pluginTerminals = false, Func<IProjectServices, IProjectServices>? wrap = null,
         IReadOnlyList<(Tereditor.Plugins.Api.PluginManifest, Tereditor.Plugins.Api.Host.PluginHostModule?)>? hostPlugins = null,
         IReadOnlyList<(Tereditor.Plugins.Api.PluginManifest, Func<Tereditor.Plugins.Api.UI.PluginUIModule>)>? uiPlugins = null,
-        Tereditor.Host.Core.Plugins.Isolation.PluginIsolation? isolation = null, bool playground = false, bool defaultLayout = false)
+        Tereditor.Host.Core.Plugins.Isolation.PluginIsolation? isolation = null, bool playground = false, bool defaultLayout = false, bool sharedFrames = false)
     {
         Root = root;
         Directory.CreateDirectory(root);
@@ -184,9 +184,10 @@ internal sealed class E2eWorkspace : IDisposable
             // A workspace's own session is wrapped as the first is and obeys the rules a check sets on Host.
             WindowSessions = () => new E2eHost(Ruled(), Host),
             Listener = serving ? new HostListener(root, State, Terminals.HostService, pluginRuntime) : null,
-            // As the host's seam: an external plugin's UI half opens on the in-process host only when a check asks for it.
+            // As the host's seam: an external plugin's UI half opens on the in-process host only when a check asks for it, its frames
+            // as tiles unless the check asks for shared memory, as the app's own host uses.
             IsolatedPlugins = isolation is null ? null : async (entry, client, ended, token) =>
-                await Tereditor.Plugins.Isolation.UI.RemotePluginUIModule.OpenAsync(pluginRuntime, entry.Id, client, ended,
+                await Tereditor.Plugins.Isolation.UI.RemotePluginUIModule.OpenAsync(sharedFrames ? pluginRuntime.Local : pluginRuntime, entry.Id, client, ended,
                     open => new Tereditor.UI.Plugins.RemoteSurface(open, entry.Label), Tereditor.UI.Plugins.RemoteSurface.ThemeJson, token),
             PlaygroundGuide = playground,
             Notifier = notifier,

@@ -341,3 +341,4 @@ review-mode
 segmented
 chat-outline
 developer-mode
+plugin-shared-frames

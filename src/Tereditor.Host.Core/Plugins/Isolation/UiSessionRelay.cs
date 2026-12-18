@@ -33,6 +33,19 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
 
     internal RelaySurface? Find(int id) => surfaces.GetValueOrDefault(id);
 
+    /// <summary>
+    /// The runner asks for a shared frame buffer for a surface (or one of its popups) at a size: the host makes it and
+    /// lends its descriptor. A request for a surface this client does not hold, a popup that is not open or a size past
+    /// the caps is refused, and the runner keeps sending tiles.
+    /// </summary>
+    public IsoResult Buffer(string payload)
+    {
+        var request = SurfaceProtocol.Decode<SurfaceBufferRequest>(payload);
+        if (!surfaces.TryGetValue(request.Surface, out var surface)) throw new IsoCallException(IsoError.InvalidParams, "That surface is not open.");
+        var buffer = surface.Buffer(request) ?? throw new IsoCallException(IsoError.InvalidParams, "No shared frame buffer fits that request.");
+        return new IsoResult { Payload = SurfaceProtocol.Encode(buffer.Description), Descriptors = [buffer.Handle] };
+    }
+
     private void Theme(string json)
     {
         if (json == theme) return;
@@ -132,8 +145,80 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
         private readonly SurfaceState state = new();
         private readonly Lock gate = new();
         private List<(int Member, string Payload)>? waiting = [];
+        // Each top-level's shared frame buffers, newest last: the one before stays while a frame of its size may be in flight.
+        private readonly Dictionary<int, List<SharedFrameBuffer>> buffers = [];
         private bool failed;
         private int closed;
+
+        /// <summary>Frames that came through shared memory, for the checks.</summary>
+        internal int SharedFrames { get; private set; }
+
+        /// <summary>Shared frame buffers made for this surface so far, for the checks.</summary>
+        internal int BuffersMade { get; private set; }
+
+        /// <summary>Shared frame buffers this surface holds now, for the checks.</summary>
+        internal int BuffersHeld
+        {
+            get { lock (gate) return buffers.Values.Sum(list => list.Count); }
+        }
+
+        public SharedFrameBuffer? Buffer(SurfaceBufferRequest request)
+        {
+            lock (gate)
+            {
+                if (Volatile.Read(ref closed) != 0 || state.Frames(request.Popup) is null) return null;
+                if (request.Width is < 1 or > SurfaceLimits.MostSide || request.Height is < 1 or > SurfaceLimits.MostSide ||
+                    (long)request.Width * request.Height > SurfaceLimits.MostFramePixels) return null;
+                var buffer = SharedFrameBuffer.Create(request.Width, request.Height);
+                if (!buffers.TryGetValue(request.Popup, out var list)) buffers[request.Popup] = list = [];
+                list.Add(buffer);
+                while (list.Count > 2)
+                {
+                    list[0].Dispose();
+                    list.RemoveAt(0);
+                }
+                BuffersMade++;
+                return buffer;
+            }
+        }
+
+        // A shared frame becomes the raw tiles of its damage, read out of its slot here, in messages under the client's caps.
+        private string? Shared(SurfaceFrameHeader header)
+        {
+            if (!buffers.TryGetValue(header.Popup, out var list) || list.LastOrDefault(buffer => buffer.Width == header.Width && buffer.Height == header.Height) is not { } buffer)
+                return "The plugin sent a shared frame of a size it has no buffer for.";
+            if (header.Slot >= buffer.Slots) return "The plugin sent a shared frame in a slot its buffer does not have.";
+            var batch = new List<SurfaceTile>();
+            var bytes = new List<byte[]>();
+            long length = 0;
+            void Flush(bool last)
+            {
+                var data = new byte[length];
+                var at = 0;
+                foreach (var part in bytes)
+                {
+                    part.CopyTo(data, at);
+                    at += part.Length;
+                }
+                events.Writer.TryWrite(new SurfaceFrame(header with { Tiles = [.. batch], Slot = -1, Last = last }, data));
+                batch.Clear();
+                bytes.Clear();
+                length = 0;
+            }
+            foreach (var tile in header.Tiles)
+            {
+                var size = 4 * tile.Width * tile.Height;
+                if (batch.Count > 0 && (batch.Count == SurfaceLimits.MostTiles || length + size > SurfaceLimits.MessageBytes)) Flush(last: false);
+                var raw = new byte[size];
+                buffer.CopyTile(header.Slot, tile.X, tile.Y, tile.Width, tile.Height, raw);
+                batch.Add(tile with { Codec = TileCodecKind.Raw, Length = size });
+                bytes.Add(raw);
+                length += size;
+            }
+            Flush(header.Last);
+            SharedFrames++;
+            return null;
+        }
 
         public int Id { get; } = id;
         public int Number => Id;
@@ -186,6 +271,16 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
                     Break(violation);
                     return;
                 }
+                if (header.Slot >= 0)
+                {
+                    if (Shared(header) is { } refused)
+                    {
+                        Break(refused);
+                        return;
+                    }
+                    state.Frames(header.Popup)!.Accept(header);
+                    return;
+                }
                 state.Frames(header.Popup)!.Accept(header);
                 events.Writer.TryWrite(new SurfaceFrame(header, bytes));
             }
@@ -201,6 +296,9 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
                     Break(violation);
                     return;
                 }
+                // A closed popup's frames are over: its shared buffers go with it.
+                if (!popup.Open && buffers.Remove(popup.Popup, out var closedBuffers))
+                    foreach (var buffer in closedBuffers) buffer.Dispose();
                 events.Writer.TryWrite(new SurfacePopupChanged(popup));
             }
         }
@@ -266,6 +364,11 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
         {
             if (Interlocked.Exchange(ref closed, 1) != 0) return;
             events.Writer.TryComplete(reason);
+            lock (gate)
+            {
+                foreach (var buffer in buffers.Values.SelectMany(list => list)) buffer.Dispose();
+                buffers.Clear();
+            }
         }
 
         public ValueTask DisposeAsync()

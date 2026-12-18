@@ -451,6 +451,7 @@ internal sealed class SurfaceRenderer
             foreach (var (host, gone) in popups.Where(pair => !open.Any(item => item.Root == pair.Key)).ToArray())
             {
                 popups.Remove(host);
+                gone.Frames.Dispose();
                 if (gone.Placement is { } last) Place(last with { Open = false });
             }
             var origin = window.PointToScreen(default);
@@ -514,6 +515,8 @@ internal sealed class SurfaceRenderer
         public void Close()
         {
             closed = true;
+            main.Dispose();
+            foreach (var view in popups.Values) view.Frames.Dispose();
             foreach (var dialog in dialogs.ToArray()) dialog.Close();
             window.Close();
         }
@@ -545,6 +548,11 @@ internal sealed class SurfaceRenderer
             private long sequence;
             private SurfaceCursor? cursor;
             private SurfaceIme? ime;
+            // Shared memory for this top-level's frames, when the host offers it (a client in its own process): the slot
+            // drawn next, a request in flight, and whether the host said no, after which frames go as tiles.
+            private SharedFrameBuffer? shared;
+            private int slot;
+            private bool asking, refused, disposed;
 
             /// <summary>This top-level's accessibility tree.</summary>
             public SurfaceAutomationFeed Automation { get; } = new(top);
@@ -595,9 +603,17 @@ internal sealed class SurfaceRenderer
                     resized = true;
                 }
                 var stride = width * 4;
-                var sentMoves = moves?.Where(move => SurfacePixels.Fits(move, width, height)).ToList() ?? [];
+                if (shared is not { } current || current.Width != width || current.Height != height) Ask();
+                var sharing = shared is { } buffer && buffer.Width == width && buffer.Height == height;
+                // Shared frames carry the whole picture in their slot, so a scroll is damage like any other change.
+                var sentMoves = sharing ? [] : moves?.Where(move => SurfacePixels.Fits(move, width, height)).ToList() ?? [];
                 moves?.Clear();
                 foreach (var move in sentMoves) SurfacePixels.Move(held, stride, move);
+                if (sharing)
+                {
+                    TickShared(scale, desired, resized);
+                    return;
+                }
                 var output = new ArrayBufferWriter<byte>();
                 var tiles = new List<(SurfaceTile Tile, int Start)>();
                 for (var y = 0; y < height; y += SurfaceLimits.TileSide)
@@ -617,6 +633,99 @@ internal sealed class SurfaceRenderer
                 Send(scale, keyframe ? [] : sentMoves, tiles, output.WrittenSpan);
                 keyframe = false;
                 view.renderer.Heat();
+            }
+
+            // Draws the frame into the next slot and names its damage; the frame's ack, which the host passes on once the client
+            // took it, frees the slot again after two more frames, so a slot is never written while it is read.
+            private void TickShared(double scale, Size desired, bool resized)
+            {
+                var buffer = shared!;
+                var stride = width * 4;
+                var tiles = new List<SurfaceTile>();
+                for (var y = 0; y < height; y += SurfaceLimits.TileSide)
+                    for (var x = 0; x < width; x += SurfaceLimits.TileSide)
+                    {
+                        var (w, h) = (Math.Min(SurfaceLimits.TileSide, width - x), Math.Min(SurfaceLimits.TileSide, height - y));
+                        if (!Same(x, y, w, h, stride)) tiles.Add(new SurfaceTile(x, y, w, h, TileCodecKind.Shared, 0));
+                    }
+                if (!resized && !keyframe && tiles.Count == 0 && desired == wanted) return;
+                wanted = desired;
+                next.AsSpan(0, width * height * 4).CopyTo(buffer.Slot(slot));
+                (held, next) = (next, held);
+                sequence++;
+                inFlight = true;
+                var index = 0;
+                do
+                {
+                    var batch = tiles.Skip(index).Take(SurfaceLimits.MostTiles).ToList();
+                    index += batch.Count;
+                    view.Send(new SurfaceFrameHeader(view.Id, sequence, width, height, scale, wanted.Width, wanted.Height, index >= tiles.Count, [], batch, keyframe, popup, slot), []);
+                }
+                while (index < tiles.Count);
+                slot = (slot + 1) % buffer.Slots;
+                keyframe = false;
+                SharedSent++;
+                view.renderer.Heat();
+            }
+
+            /// <summary>Frames this top-level sent through shared memory.</summary>
+            public int SharedSent { get; private set; }
+
+            // Asks the host for a shared buffer at this size, once at a time; a host that says no gets tiles from then on.
+            private void Ask()
+            {
+                if (asking || refused || disposed) return;
+                asking = true;
+                var (askedWidth, askedHeight) = (width, height);
+                _ = AskAsync(askedWidth, askedHeight);
+            }
+
+            private async Task AskAsync(int askedWidth, int askedHeight)
+            {
+                SharedFrameBuffer? made = null;
+                var no = false;
+                try
+                {
+                    var reply = await view.renderer.peer.CallAsync(SurfaceProtocol.Buffer, SurfaceProtocol.Encode(new SurfaceBufferRequest(view.Id, popup, askedWidth, askedHeight)),
+                        view.Context, deadline: TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                    var descriptors = reply.Descriptors;
+                    if (descriptors is [Microsoft.Win32.SafeHandles.SafeFileHandle descriptor])
+                        made = SharedFrameBuffer.Open(descriptor, askedWidth, askedHeight, SurfaceProtocol.Decode<SurfaceBuffer>(reply.Payload));
+                    else
+                    {
+                        Console.Error.WriteLine($"[info] Frames go as tiles: the host lent {descriptors.Length} descriptors for a frame buffer.");
+                        foreach (var extra in descriptors) extra.Dispose();
+                        no = true;
+                    }
+                }
+                // A client in another process takes tiles, which the host says by refusing; that is no news for the log.
+                catch (IsoCallException error) when (error.Error == IsoError.Unknown) { no = true; }
+                catch (Exception error)
+                {
+                    // Frames go on as tiles; the plugin's log says why shared memory is not used.
+                    Console.Error.WriteLine($"[info] Frames go as tiles: {error.GetType().Name}: {error.Message}");
+                    no = true;
+                }
+                Dispatcher.UIThread.Post(() =>
+                {
+                    asking = false;
+                    if (no) refused = true;
+                    if (made is null) return;
+                    if (disposed || width != askedWidth || height != askedHeight)
+                    {
+                        made.Dispose();
+                        return;
+                    }
+                    shared?.Dispose();
+                    (shared, slot) = (made, 0);
+                });
+            }
+
+            public void Dispose()
+            {
+                disposed = true;
+                shared?.Dispose();
+                shared = null;
             }
 
             private bool Same(int x, int y, int w, int h, int stride)

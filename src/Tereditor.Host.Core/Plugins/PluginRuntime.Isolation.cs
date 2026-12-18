@@ -177,14 +177,31 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
         if (exited.Count > 0) Publish();
     }
 
-    public async ValueTask<IIsolatedUISession> OpenAsync(string pluginId, string clientKey, CancellationToken cancellationToken = default)
+    public ValueTask<IIsolatedUISession> OpenAsync(string pluginId, string clientKey, CancellationToken cancellationToken = default) =>
+        OpenAsync(pluginId, clientKey, sharedFrames: false, cancellationToken);
+
+    /// <summary>
+    /// The UI host for a client in this process (the app's own host): its surfaces' frames come through shared memory
+    /// rather than as tiles on the plugin's channel.
+    /// </summary>
+    public IIsolatedUIHost Local => localUI ??= new LocalUIHost(this);
+
+    private IIsolatedUIHost? localUI;
+
+    private sealed class LocalUIHost(PluginRuntime runtime) : IIsolatedUIHost
+    {
+        public ValueTask<IIsolatedUISession> OpenAsync(string pluginId, string clientKey, CancellationToken cancellationToken = default) =>
+            runtime.OpenAsync(pluginId, clientKey, sharedFrames: true, cancellationToken);
+    }
+
+    private async ValueTask<IIsolatedUISession> OpenAsync(string pluginId, string clientKey, bool sharedFrames, CancellationToken cancellationToken)
     {
         await started.WaitAsync(cancellationToken);
         IsolatedPlugin? runner;
         lock (gate) runner = registry.Get(pluginId) is { State: PluginStatus.Active, Activation.Runner: { } running } ? running : null;
         if (runner is null) throw new InvalidOperationException($"Plugin {pluginId} is not running in its own process.");
         var stored = Seams.State.Current.PluginSettings.TryGetValue(pluginId, out var space) ? space : (System.Text.Json.JsonElement?)null;
-        return await runner.OpenAsync(IsolatedPlugin.Settings(stored), clientKey, cancellationToken);
+        return await runner.OpenAsync(IsolatedPlugin.Settings(stored), clientKey, cancellationToken, sharedFrames);
     }
 
     /// <summary>A surface the host's relay holds for an external plugin, by the number it gave it, for the checks.</summary>

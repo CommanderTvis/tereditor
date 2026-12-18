@@ -150,6 +150,13 @@ internal static class Program
             PluginIsolatedUIChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--plugin-shared-frames"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            PluginSharedFramesChecks.Run(root);
+            return;
+        }
         if (args.SequenceEqual(["--developer-mode"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2304,6 +2311,7 @@ internal static class Program
         Gate.Case("segmented", SegmentedChecks.RunUi);
         Gate.Case("chat-outline", ClaudeChatUiChecks.StaleOutline);
         Gate.Case("developer-mode", () => DeveloperModeChecks.Run(root));
+        Gate.Case("plugin-shared-frames", () => PluginSharedFramesChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

@@ -404,8 +404,9 @@ public sealed partial class App : Application
         {
             Endpoint = remote ? endpoint! : "local",
             Listener = listener,
-            // An external plugin's UI half runs in its plugin process on the host; this client shows its surfaces.
-            IsolatedPlugins = IsolatedPlugins(remote ? new Tereditor.Host.Client.RemoteIsolatedUIHost(new Uri(endpoint!), token) : runtime!),
+            // An external plugin's UI half runs in its plugin process on the host; this client shows its surfaces, whose frames
+            // come through shared memory from the app's own host and as tiles from a remote one.
+            IsolatedPlugins = IsolatedPlugins(remote ? new Tereditor.Host.Client.RemoteIsolatedUIHost(new Uri(endpoint!), token) : runtime!.Local),
             Notifier = OperatingSystem.IsMacOS() ? Notifications.MacNotifier.Create() : OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() ? new Notifications.LinuxNotifier() : null
         };
         StartupPhases.Mark("app-services-created");

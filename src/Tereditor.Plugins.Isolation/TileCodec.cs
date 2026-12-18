@@ -3,8 +3,13 @@ using System.Buffers.Binary;
 
 namespace Tereditor.Plugins.Isolation;
 
-/// <summary>How one tile's bytes are written. Zero is never sent.</summary>
-public enum TileCodecKind { None, Solid, Qoi }
+/// <summary>
+/// How one tile's bytes are written. Zero is never sent. <see cref="Raw"/> is the tile's pixels as they are (4 bytes
+/// each, row by row), which only the host writes, from a frame in shared memory. <see cref="Shared"/> has no bytes: the
+/// pixels are in the shared frame buffer slot the frame names (<see cref="SurfaceFrameHeader.Slot"/>), and only the runner
+/// sends it, to the host.
+/// </summary>
+public enum TileCodecKind { None, Solid, Qoi, Raw, Shared }
 
 /// <summary>
 /// Lossless tile compression for plugin surfaces: premultiplied BGRA pixels, 4 bytes each, rows of a larger buffer. A
@@ -40,6 +45,11 @@ public static class TileCodec
                 return;
             case TileCodecKind.Qoi:
                 Qoi.Decode(data, pixels, stride, x, y, width, height);
+                return;
+            case TileCodecKind.Raw:
+                if (data.Length != width * height * 4) throw new InvalidDataException("A raw tile is 4 bytes a pixel.");
+                for (var row = 0; row < height; row++)
+                    data.Slice(row * width * 4, width * 4).CopyTo(pixels.Slice((y + row) * stride + x * 4, width * 4));
                 return;
             default:
                 throw new InvalidDataException($"Tile codec {(int)codec} is not known.");
