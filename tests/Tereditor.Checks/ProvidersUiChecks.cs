@@ -253,6 +253,8 @@ internal static class ProvidersUiChecks
             Require(!Names(Choice("omp")).Contains("JetBrains (Air Gateway)"), "omp is not offered JetBrains (Air Gateway)");
             service.Withdraw(new("air-gateway"));
 
+            ScrollLayout(registry, () => { Dispatcher.UIThread.RunJobs(); Dispatcher.UIThread.RunJobs(); });
+
             // Off again: the slot goes back to the hint alone, and the record of what was chosen stays in the plugin's own state.
             claude.SelectedIndex = 1;
             Settle();
@@ -278,6 +280,43 @@ internal static class ProvidersUiChecks
             var inputs = new[] { "<TextBox", "<ComboBox", "<CheckBox", "<AutoCompleteBox", "<Button" };
             Require(inputs.All(input => text.IndexOf(input, StringComparison.Ordinal) is var at && (at < 0 || at > host)), page + ": Model source comes before every other setting");
         }
+    }
+
+    // The page in a short settings body: one page, no outer scroll, a rail and a pane that scroll on their own under headers that stay visible, nothing cut at the top.
+    private static void ScrollLayout(PluginRegistry registry, Action settle)
+    {
+        var body = new ScrollViewer { Padding = new Thickness(24) };
+        var frame = new Window { Width = 900, Height = 480, Content = body };
+        frame.Show();
+        try
+        {
+            var page = registry.SettingsSections.Single().Value.Create();
+            body.Content = page;
+            frame.UpdateLayout();
+            settle();
+            frame.UpdateLayout();
+            settle();
+            var rail = Find<ListBox>(page, "ModelProvidersRail").Single();
+            Rect In(Control control) => new(control.TranslatePoint(default, frame) ?? default, control.Bounds.Size);
+            var viewport = new Rect(default, frame.ClientSize);
+            Require(body.Extent.Height <= body.Viewport.Height + 1, "the page fits the settings body, so there is no scroll bar around the rail and the pane: extent " + body.Extent.Height + ", viewport " + body.Viewport.Height);
+            var first = (Control)rail.ContainerFromIndex(1)!;
+            Require(In(first).Top >= In(rail).Top - 0.5 && In(first).Top >= 0, "the first provider row is not cut off at the top");
+            var add = page.GetLogicalDescendants().OfType<Button>().First(button => string.Concat(Texts(button)) == "Add a custom provider");
+            Require(viewport.Contains(In(add)), "the Add a custom provider button is inside the window without scrolling");
+            var railScroll = rail.GetVisualDescendants().OfType<ScrollViewer>().First();
+            Require(railScroll.Extent.Height > railScroll.Viewport.Height, "the rail scrolls on its own");
+            var detail = Find<ScrollViewer>(page, "ModelProvidersDetailScroll").Single();
+            Require(In(detail).Bottom <= frame.ClientSize.Height + 0.5 && detail.Viewport.Height > 100, "the pane has its own scroll area inside the window");
+            // Add a custom provider: the form's first field is reachable and not clipped.
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            settle();
+            frame.UpdateLayout();
+            var name = Find<TextBox>(page, "CustomProviderName").Single();
+            Require(In(name).Top >= In(detail).Top - 0.5 && viewport.Contains(In(name)), "the custom provider form's first field is not clipped");
+            Require(body.Extent.Height <= body.Viewport.Height + 1, "opening the form adds no scroll bar around the page");
+        }
+        finally { frame.Close(); }
     }
 
     private static List<T> Find<T>(Control root, string name) where T : Control => [.. root.GetLogicalDescendants().Prepend(root).OfType<T>().Where(control => control.Name == name)];

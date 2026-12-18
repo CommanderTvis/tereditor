@@ -928,3 +928,5 @@ static Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.operator ==(Tereditor.Plugins.U
 static Tereditor.Plugins.UI.Kit.Editor.SyntaxRuns.Of(string! text, string! path, System.Threading.CancellationToken token = default(System.Threading.CancellationToken)) -> System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.Editor.SyntaxRun>!
 ~override Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.Equals(object obj) -> bool
 ~override Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.ToString() -> string
+Tereditor.Plugins.UI.Kit.SettingsBody
+static Tereditor.Plugins.UI.Kit.SettingsBody.FillHeight(Avalonia.Controls.Control! page, double minHeight = 360) -> void

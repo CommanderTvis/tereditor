@@ -17,7 +17,7 @@ namespace Tereditor.Plugins.Providers.UI;
 /// provider's pane on the right: what it works with, the key buttons, and the blocks other plugins fill (OpenAI sign-in, JetBrains AI, Bedrock, Vertex) for the
 /// provider they name. An Add a custom provider button under the list opens the form in the pane. Keys are typed into masked fields, sent once and never shown again.
 /// </summary>
-internal sealed class ProvidersPage : StackPanel
+internal sealed class ProvidersPage : Grid
 {
     private readonly IPluginUIContext context;
     private readonly ModelSourceLaunch launch;
@@ -41,11 +41,13 @@ internal sealed class ProvidersPage : StackPanel
         this.context = context;
         this.launch = launch;
         Name = "SettingsModelProviders";
-        Spacing = 24;
+        RowDefinitions = new RowDefinitions("Auto,*");
         var intro = Ui.Text("Add the providers you use. Each agent's own settings page chooses which one it takes. An agent only sees a provider that speaks an API it accepts.", Ui.Muted, 12);
         intro.TextWrapping = TextWrapping.Wrap;
-        Children.Add(new StackPanel { Spacing = 4, Children = { Ui.Text("Model providers", Ui.TextBrush, 15), intro } });
+        Children.Add(new StackPanel { Spacing = 4, Margin = new Thickness(0, 0, 0, 24), Children = { Ui.Text("Model providers", Ui.TextBrush, 15), intro } });
+        SetRow(master, 1);
         Children.Add(master);
+        SettingsBody.FillHeight(this);
         master.Selected += id => { selectedId = id; custom = false; adding = null; RenderList(); };
         master.Detail.Content = new StackPanel { Spacing = 8, Children = { catalog, blockHost } };
         // The slot views live as long as the page, hidden inside the pane. A plugin fills or empties one while the page is open, which changes the list.

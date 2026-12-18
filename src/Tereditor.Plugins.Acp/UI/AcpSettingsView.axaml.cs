@@ -61,28 +61,17 @@ internal sealed partial class AcpSettingsView : Grid
         Avalonia.Automation.AutomationProperties.SetName(search, "search agents");
         search.TextChanged += (_, _) => RenderList(false);
         page = BuildPage();
+        SettingsBody.FillHeight(this);
         this.FindControl<Border>("AcpListHost")!.Child = page;
         DetachedFromVisualTree += (_, _) => { settingsWatch?.Dispose(); settingsWatch = null; };
         AttachedToVisualTree += (_, _) =>
         {
-            FillSettingsHeight();
             settingsWatch ??= context.OnSettings<AcpSettings>(_ => RenderAll(false));
             _ = RunAsync(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask(), agents => Apply(agents, true), "Couldn't list the agents");
             if (registry is null) LoadRegistry(false);
         };
         RenderAll(true);
     }
-
-    /// <summary>The settings body scrolls its page, so the page is given the body's height: only the agent list then scrolls.</summary>
-    private void FillSettingsHeight()
-    {
-        if (Avalonia.VisualTree.VisualExtensions.FindAncestorOfType<ScrollViewer>(this) is not { } scroller) return;
-        void Fit() => Height = Math.Max(MinPageHeight, scroller.Bounds.Height - scroller.Padding.Top - scroller.Padding.Bottom);
-        Fit();
-        scroller.GetObservable(BoundsProperty).Subscribe(new Avalonia.Reactive.AnonymousObserver<Rect>(_ => Fit()));
-    }
-
-    private const double MinPageHeight = 360;
 
     private async Task RunAsync<T>(Func<Task<T>> request, Action<T> apply, string failure, Action<string>? failed = null)
     {
