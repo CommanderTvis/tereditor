@@ -74,7 +74,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     private RunnerSession? runner;
     private int lastSurface;
     private int requested;
-    private Task? disposal;
+    private TaskCompletionSource? disposal;
 
     private IsolatedPlugin(string id, TimeSpan methodTimeout) => (Id, MethodDeadline) = (id, methodTimeout);
 
@@ -228,10 +228,24 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         foreach (var session in sessions.Values) session.End(reason);
     }
 
+    // Shutdown and an activation's release can both end the process: the first call starts it, and every call gets the same task.
     public ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref requested, 1) == 0) disposal = EndAsync();
-        return new(disposal!);
+        var mine = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (Interlocked.CompareExchange(ref disposal, mine, null) is { } started) return new(started.Task);
+        Volatile.Write(ref requested, 1);
+        _ = FinishAsync(mine);
+        return new(mine.Task);
+    }
+
+    private async Task FinishAsync(TaskCompletionSource done)
+    {
+        try
+        {
+            await EndAsync().ConfigureAwait(false);
+            done.SetResult();
+        }
+        catch (Exception error) { done.SetException(error); }
     }
 
     private async Task EndAsync()
