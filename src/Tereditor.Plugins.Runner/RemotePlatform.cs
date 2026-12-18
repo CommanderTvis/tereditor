@@ -66,6 +66,7 @@ internal static class RemotePlatform
         latest = new KeyboardDevice();
         AvaloniaLocator.CurrentMutable
             .Bind<ICursorFactory>().ToConstant(new RemoteCursorFactory())
+            .Bind<IClipboardImpl>().ToConstant(RemoteClipboard.Shared)
             .Bind<IPlatformSettings>().ToSingleton<DefaultPlatformSettings>()
             .Bind<IPlatformIconLoader>().ToConstant(new RemoteIconLoader())
             .Bind<IKeyboardDevice>().ToFunc(() => keyboard.Value ?? latest)
@@ -251,7 +252,8 @@ internal sealed class RemoteTopLevel : IWindowImpl, IPopupImpl, IFramebufferPlat
     }
 
     public object? TryGetFeature(Type featureType) =>
-        featureType == typeof(IScreenImpl) ? screen : featureType == typeof(ITextInputMethodImpl) ? inputMethod : null;
+        featureType == typeof(IScreenImpl) ? screen : featureType == typeof(ITextInputMethodImpl) ? inputMethod
+            : featureType == typeof(IClipboard) ? RemoteClipboard.Clipboard : featureType == typeof(IClipboardImpl) ? RemoteClipboard.Shared : null;
 
     /// <summary>Whether a text field that composes with an input method has focus here.</summary>
     public bool Composing => inputMethod.Client is { SupportsPreedit: true };
@@ -442,6 +444,15 @@ internal sealed class RemoteTopLevel : IWindowImpl, IPopupImpl, IFramebufferPlat
             inputMethod.Preedit("", 0);
         }
         Raise(new RawTextInputEventArgs(Keyboard, Timestamp, InputRoot!, text));
+    }
+
+    /// <summary>A drag from the client over this top-level, carrying <paramref name="text"/>.</summary>
+    public void Drag(RawDragEventType type, Point at, string text, RawInputModifiers modifiers)
+    {
+        if (InputRoot is not { } root) return;
+        var data = new DataTransfer();
+        if (text.Length > 0) data.Add(DataTransferItem.CreateText(text));
+        Raise(new RawDragEvent(DragDropDevice.Instance, type, root, at, data, DragDropEffects.Copy, modifiers));
     }
 
     /// <summary>The client's input method composes <paramref name="text"/> (empty when it stops) with its caret at <paramref name="caret"/>.</summary>

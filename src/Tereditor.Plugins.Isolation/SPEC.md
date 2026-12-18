@@ -29,7 +29,7 @@ lent across it, and the process at its other end. [the Plugin API spec](../Tered
   mirrored value; and for the host half, describe its contract as names, activate it with its settings, dispose it,
   call a method, run a tool and hand it new settings, with the runner's one-ways for a publish and for what the half
   registers after activation. `IsoProtocol.Version` is 2 since the host half's members and the UI activation's client
-  key were added.
+  key were added. `plugin.ping` is answered on the plugin's UI thread, so the host knows that thread still runs.
 - `IsolatedUI.cs`: `IIsolatedUIHost`, which the host implements, opens a client's `IIsolatedUISession` with an
   external plugin's process: what the activation registered, the later calls on the context in arrival order
   (`IsoUICall`, answered or one-way), the plugin's callbacks and the mirror.

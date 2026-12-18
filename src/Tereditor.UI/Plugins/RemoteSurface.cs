@@ -4,6 +4,7 @@ using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -70,6 +71,11 @@ internal sealed class RemoteSurface : Decorator
         AddHandler(TextInputMethodClientRequestedEvent, (_, e) => { if (Composing() is not null) e.Client = input; });
         Name = "PluginSurface";
         Focusable = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragEnterEvent, Dragged);
+        AddHandler(DragDrop.DragOverEvent, Dragged);
+        AddHandler(DragDrop.DragLeaveEvent, Dragged);
+        AddHandler(DragDrop.DropEvent, Dragged);
         ClipToBounds = true;
         RenderOptions.SetBitmapInterpolationMode(this, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
         closing = new DispatcherTimer(CloseGrace, DispatcherPriority.Background, (_, _) => Close());
@@ -176,6 +182,16 @@ internal sealed class RemoteSurface : Decorator
                     Dispatcher.UIThread.Post(() => { if (ReferenceEquals(mine, surface)) Leave(left.Backward); });
                     continue;
                 }
+                if (message is SurfaceClipboardChanged { Text: var copied })
+                {
+                    // Only a copy the user just asked for reaches the app's clipboard, as with popups.
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (ReferenceEquals(mine, surface) && !closed && Environment.TickCount64 <= Volatile.Read(ref popupsUntil))
+                            _ = CopyAsync(copied);
+                    });
+                    continue;
+                }
                 if (message is SurfaceCursorChanged { Cursor: var cursor })
                 {
                     Dispatcher.UIThread.Post(() => { if (ReferenceEquals(mine, surface) && !closed) Point(cursor); });
@@ -207,8 +223,23 @@ internal sealed class RemoteSurface : Decorator
                     Dispatcher.UIThread.Post(() => { if (ReferenceEquals(mine, surface) && !closed) Place(placement); });
                     continue;
                 }
-                var (header, data) = (SurfaceFrame)message;
-                if (!Apply(mine, header, data)) break;
+                SurfaceFrameHeader header;
+                byte[] data;
+                if (message is SurfaceSharedFrame shared)
+                {
+                    // Straight out of the shared slot into the frame's pixels; the buffer goes back to the host at once.
+                    header = shared.Header;
+                    data = [];
+                    bool kept;
+                    try { kept = ApplyShared(mine, shared); }
+                    finally { shared.Buffer.Release(); }
+                    if (!kept) break;
+                }
+                else
+                {
+                    (header, data) = (SurfaceFrame)message;
+                    if (!Apply(mine, header, data)) break;
+                }
                 bytes += data.Length;
                 moves += header.Moves.Count;
                 tiles += header.Tiles.Count;
@@ -216,6 +247,7 @@ internal sealed class RemoteSurface : Decorator
                 var (frameBytes, frameMoves, frameTiles) = (bytes, moves, tiles);
                 (bytes, moves, tiles) = (0, 0, 0);
                 if (!await Dispatcher.UIThread.InvokeAsync(() => Present(mine, header, frameBytes, frameMoves, frameTiles))) break;
+                // The frame was drawn into the bitmap the next render shows; only now may the plugin draw the next one.
                 mine.Acknowledge(header.Sequence, header.Popup);
             }
             failure = null;
@@ -230,12 +262,31 @@ internal sealed class RemoteSurface : Decorator
         {
             failure = error.Message;
         }
+        finally { Drain(mine); }
         Dispatcher.UIThread.Post(() =>
         {
             // A surface that closed while detached, or one a newer surface replaced, ends without a message.
             if (!ReferenceEquals(mine, surface) || closed) return;
             Fail(failure ?? "This view closed.");
         });
+    }
+
+    // Shared frames left unread when the pump stops still hold their buffers; letting go of them lets the mappings go.
+    private static void Drain(IPluginSurface mine)
+    {
+        while (mine.Events.TryRead(out var left))
+            if (left is SurfaceSharedFrame shared) shared.Buffer.Release();
+    }
+
+    private bool ApplyShared(IPluginSurface mine, SurfaceSharedFrame shared)
+    {
+        lock (gate)
+        {
+            if (!ReferenceEquals(mine, surface)) return false;
+            var image = shared.Header.Popup == 0 ? main : images.GetValueOrDefault(shared.Header.Popup);
+            if (image?.ApplyShared(shared.Header, shared.Buffer) == true && shared.Header.Popup == 0) Keyframes++;
+        }
+        return true;
     }
 
     // Moves first, then tiles, on the pump's thread; the UI thread copies the result once the frame's last message is in.
@@ -251,6 +302,14 @@ internal sealed class RemoteSurface : Decorator
         return true;
     }
 
+    /// <summary>Pixels the last frame of the surface copied into its bitmap.</summary>
+    internal long PresentedPixels { get; private set; }
+
+    /// <summary>Milliseconds between the surface's last presented frames, for the checks' timing numbers.</summary>
+    internal Queue<long> PresentGaps { get; } = new();
+
+    private long lastPresent;
+
     private bool Present(IPluginSurface mine, SurfaceFrameHeader header, int bytes, int moves, int tiles)
     {
         if (closed || !ReferenceEquals(mine, surface)) return false;
@@ -261,7 +320,18 @@ internal sealed class RemoteSurface : Decorator
             if (popups.TryGetValue(header.Popup, out var popup)) popup.InvalidateVisual();
             return true;
         }
-        lock (gate) main.Present(header.Scale);
+        lock (gate)
+        {
+            main.Present(header.Scale);
+            PresentedPixels = main.PresentedPixels;
+        }
+        var now = Environment.TickCount64;
+        if (lastPresent > 0)
+        {
+            if (PresentGaps.Count == 240) PresentGaps.Dequeue();
+            PresentGaps.Enqueue(now - lastPresent);
+        }
+        lastPresent = now;
         FrameScale = header.Scale;
         Frames++;
         Moves += moves;
@@ -532,7 +602,7 @@ internal sealed class RemoteSurface : Decorator
     {
         if (closed || Child is not null) return;
         // Escape answers a popup rather than asking for one.
-        if (kind != SurfaceInputKind.PointerLeave && key?.Key != Key.Escape) Volatile.Write(ref popupsUntil, Environment.TickCount64 + InputWindowMs);
+        if (kind is not (SurfaceInputKind.PointerLeave or SurfaceInputKind.Clipboard) && key?.Key != Key.Escape) Volatile.Write(ref popupsUntil, Environment.TickCount64 + InputWindowMs);
         surface.Input(new SurfaceInput(0, kind, at.X, at.Y, button, modifiers, delta.X, delta.Y, key is null ? 0 : (int)key.Key,
             key is null ? 0 : (int)key.PhysicalKey, key?.KeySymbol ?? text, popup, caret, node));
     }
@@ -692,15 +762,43 @@ internal sealed class RemoteSurface : Decorator
     {
         base.OnKeyDown(e);
         var newest = e.Key == Key.Escape ? Newest() : null;
+        if (Pastes(e))
+        {
+            // The paste shortcut reads the app's clipboard first, then hands the plugin the text and the keys, in that order.
+            pasting = true;
+            e.Handled = true;
+            _ = PasteAsync(new KeyEventArgs { Key = e.Key, KeyModifiers = e.KeyModifiers, PhysicalKey = e.PhysicalKey, KeySymbol = e.KeySymbol });
+            return;
+        }
         Send(SurfaceInputKind.KeyDown, modifiers: (int)e.KeyModifiers, key: e);
         e.Handled = Keeps(e);
         // The plugin closes the newest popup that takes input on Escape; the app hides it whether or not it does.
         if (e.Handled && newest is not null) Hide(newest.Number);
     }
 
+    private bool pasting;
+
+    private bool Pastes(KeyEventArgs e) =>
+        e.Key == Key.V && e.KeyModifiers == (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)
+        || e.Key == Key.Insert && e.KeyModifiers == KeyModifiers.Shift && !OperatingSystem.IsMacOS();
+
+    private async Task PasteAsync(KeyEventArgs key)
+    {
+        await PushClipboardAsync();
+        Send(SurfaceInputKind.KeyDown, modifiers: (int)key.KeyModifiers, key: key);
+        Send(SurfaceInputKind.KeyUp, modifiers: (int)key.KeyModifiers, key: key);
+        pasting = false;
+    }
+
     protected override void OnKeyUp(KeyEventArgs e)
     {
         base.OnKeyUp(e);
+        // The paste shortcut's own key up went with it.
+        if (pasting && Pastes(e))
+        {
+            e.Handled = true;
+            return;
+        }
         Send(SurfaceInputKind.KeyUp, modifiers: (int)e.KeyModifiers, key: e);
         e.Handled = Keeps(e);
     }
@@ -710,6 +808,51 @@ internal sealed class RemoteSurface : Decorator
         base.OnTextInput(e);
         input.Committed();
         if (e.Text is { Length: > 0 } text) Send(SurfaceInputKind.Text, text: text);
+        e.Handled = true;
+    }
+
+    /// <summary>The plugin's label, as the app names it in a dialog's frame.</summary>
+    internal string Plugin => plugin;
+
+    /// <summary>Text the plugin copied that reached the app's clipboard, for the checks.</summary>
+    internal string? Copied { get; private set; }
+
+    private async Task CopyAsync(string text)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        try
+        {
+            await clipboard.SetTextAsync(text);
+            Copied = text;
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { Console.Error.WriteLine("Plugin surface: the clipboard refused the copy: " + error.Message); }
+    }
+
+    // The app's clipboard text goes to the plugin only with the paste shortcut, just before the keys; the plugin never reads
+    // the app's clipboard on its own, so a paste from the plugin's own menu pastes what the plugin itself copied last.
+    private string clipboardText = "";
+
+    private async Task PushClipboardAsync()
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        string? text;
+        try { text = await clipboard.TryGetTextAsync(); }
+        catch (Exception error) when (error is not OperationCanceledException) { return; }
+        if (text is null || text.Length > SurfaceProtocol.MostClipboardText) return;
+        clipboardText = text;
+        Send(SurfaceInputKind.Clipboard, text: text);
+    }
+
+    // A drag from the app (text, or files as their local paths) goes to the plugin at the pointer; a drop is a copy.
+    private void Dragged(object? sender, DragEventArgs e)
+    {
+        var kind = e.RoutedEvent == DragDrop.DragEnterEvent ? SurfaceInputKind.DragEnter
+            : e.RoutedEvent == DragDrop.DragOverEvent ? SurfaceInputKind.DragOver
+            : e.RoutedEvent == DragDrop.DragLeaveEvent ? SurfaceInputKind.DragLeave : SurfaceInputKind.Drop;
+        var text = e.DataTransfer.TryGetText() ?? string.Join('\n', (e.DataTransfer.TryGetFiles() ?? []).Select(item => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(item)).OfType<string>());
+        if (text.Length > SurfaceProtocol.MostClipboardText) text = "";
+        Send(kind, e.GetPosition(this), modifiers: (int)e.KeyModifiers, text: kind == SurfaceInputKind.DragLeave ? "" : text);
+        e.DragEffects = text.Length > 0 ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -747,6 +890,9 @@ internal sealed class RemoteSurface : Decorator
         public int Width { get; private set; }
         public int Height { get; private set; }
 
+        /// <summary>Pixels the last present copied into the bitmap, for the checks.</summary>
+        public long PresentedPixels { get; private set; }
+
         public void Reset()
         {
             (Width, Height, Pixels) = (0, 0, []);
@@ -754,8 +900,8 @@ internal sealed class RemoteSurface : Decorator
             bitmap = null;
         }
 
-        /// <summary>Applies a frame message's moves and tiles; true when it started a keyframe.</summary>
-        public bool Apply(SurfaceFrameHeader header, byte[] data)
+        // A new size or a keyframe starts from transparent; true when a keyframe started here.
+        private bool Begin(SurfaceFrameHeader header)
         {
             if (header.Width != Width || header.Height != Height)
             {
@@ -769,6 +915,13 @@ internal sealed class RemoteSurface : Decorator
                 keyframe = header.Sequence;
                 Array.Clear(Pixels);
             }
+            return started;
+        }
+
+        /// <summary>Applies a frame message's moves and tiles; true when it started a keyframe.</summary>
+        public bool Apply(SurfaceFrameHeader header, byte[] data)
+        {
+            var started = Begin(header);
             var stride = Width * 4;
             foreach (var move in header.Moves) SurfacePixels.Move(Pixels, stride, move);
             var offset = 0;
@@ -776,6 +929,27 @@ internal sealed class RemoteSurface : Decorator
             {
                 TileCodec.Decode(tile.Codec, data.AsSpan(offset, tile.Length), Pixels, stride, tile.X, tile.Y, tile.Width, tile.Height);
                 offset += tile.Length;
+            }
+            return started;
+        }
+
+        /// <summary>
+        /// Applies a shared frame: each damaged tile straight from its slot, whose size the host checked against the
+        /// buffer; true when it started a keyframe.
+        /// </summary>
+        public bool ApplyShared(SurfaceFrameHeader header, SharedFrameBuffer buffer)
+        {
+            if (header.Width != buffer.Width || header.Height != buffer.Height) throw new InvalidDataException("A shared frame is not the size of its buffer.");
+            var started = Begin(header);
+            var stride = Width * 4;
+            var slot = buffer.Slot(header.Slot);
+            foreach (var tile in header.Tiles)
+            {
+                for (var row = 0; row < tile.Height; row++)
+                {
+                    var at = (tile.Y + row) * stride + tile.X * 4;
+                    slot.Slice(at, tile.Width * 4).CopyTo(Pixels.AsSpan(at, tile.Width * 4));
+                }
             }
             return started;
         }
@@ -794,9 +968,13 @@ internal sealed class RemoteSurface : Decorator
                 bitmap?.Dispose();
                 bitmap = new WriteableBitmap(new PixelSize(Width, Height), new Vector(96 * scale, 96 * scale), PixelFormat.Bgra8888, AlphaFormat.Premul);
             }
+            // The whole frame each time: a bitmap's lock is not promised to hold what the last present wrote, and copying only
+            // the damage into it left stale pixels in popups (--plugin-surface). The damage still decides what the plugin sends.
             using var target = bitmap.Lock();
             for (var row = 0; row < Height; row++)
                 System.Runtime.InteropServices.Marshal.Copy(Pixels, row * Width * 4, target.Address + row * target.RowBytes, Width * 4);
+            var copied = (long)Width * Height;
+            PresentedPixels = copied;
         }
 
         /// <summary>Draws the bitmap 1:1 at device pixels from the corner.</summary>

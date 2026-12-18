@@ -57,8 +57,18 @@ public static class SurfaceLimits
 public enum SurfaceInputKind
 {
     None, PointerMove, PointerDown, PointerUp, PointerLeave, Wheel, KeyDown, KeyUp, Text, Preedit, CloseDialog,
-    Invoke, SetFocus, SetValue, Expand, Collapse, Toggle
+    Invoke, SetFocus, SetValue, Expand, Collapse, Toggle,
+    /// <summary>The app's clipboard text (<see cref="SurfaceInput.Text"/>), pushed before a paste can need it.</summary>
+    Clipboard,
+    /// <summary>
+    /// A drag from the app over the surface, at the pointer: what it carries is <see cref="SurfaceInput.Text"/>, text or
+    /// local file paths one per line. Only text and paths cross; a drop is always a copy.
+    /// </summary>
+    DragEnter, DragOver, DragLeave, Drop
 }
+
+/// <summary>Runner to host: the plugin copied text, for the client of surface <see cref="Surface"/> to put on its clipboard.</summary>
+public sealed record SurfaceClipboard(int Surface, string Text);
 
 /// <summary>
 /// The host asks the runner to call a factory the plugin lent on a client's context and show its control as
@@ -186,6 +196,16 @@ public sealed record SurfaceFocusLeave(int Surface, bool Backward);
 /// <summary>What a client hears from one surface: frames, popups opening, moving and closing, and focus leaving it.</summary>
 public abstract record SurfaceEvent;
 
+/// <summary>
+/// A frame message whose pixels are in a slot of a shared frame buffer, for a client in the host's process: the client
+/// copies the damage (the header's tiles) straight out of the slot, then lets go of the buffer (<see cref="SharedFrameBuffer.Release"/>),
+/// which the host acquired for it. Remote clients never see one.
+/// </summary>
+public sealed record SurfaceSharedFrame(SurfaceFrameHeader Header, SharedFrameBuffer Buffer) : SurfaceEvent;
+
+/// <summary>The plugin copied text, which the client puts on its clipboard if the surface just had its input.</summary>
+public sealed record SurfaceClipboardChanged(string Text) : SurfaceEvent;
+
 /// <summary>A popup of the surface opened, moved or closed; its frames follow its opening and end with its closing.</summary>
 public sealed record SurfacePopupChanged(SurfacePopup Placement) : SurfaceEvent;
 
@@ -272,6 +292,10 @@ public static class SurfaceProtocol
     public static readonly int Automation = IsoMember.Id("surface.automation");
     /// <summary>Runner to host, a call on the client's context: <see cref="SurfaceBufferRequest"/>, answered by <see cref="SurfaceBuffer"/> and its descriptor.</summary>
     public static readonly int Buffer = IsoMember.Id("surface.buffer");
+    /// <summary>Runner to host, a one-way on the client's context: <see cref="SurfaceClipboard"/>.</summary>
+    public static readonly int Clipboard = IsoMember.Id("surface.clipboard");
+    /// <summary>Clipboard text a message may carry either way: 1 MiB of characters.</summary>
+    public const int MostClipboardText = 1024 * 1024;
     /// <summary>
     /// Host to runner, answered only when the runner was started with <see cref="DiagnosticsVariable"/> set (the checks):
     /// a fresh render of a surface and the bounds of its named controls (<see cref="SurfaceCapture"/>).
@@ -308,6 +332,7 @@ public sealed record SurfaceCaptureRequest(int Surface, List<string> Names, int 
 [JsonSourceGenerationOptions(UseStringEnumConverter = true, RespectRequiredConstructorParameters = true, RespectNullableAnnotations = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow)]
 [JsonSerializable(typeof(SurfaceOpen))]
 [JsonSerializable(typeof(SurfaceBufferRequest))]
+[JsonSerializable(typeof(SurfaceClipboard))]
 [JsonSerializable(typeof(SurfaceBuffer))]
 [JsonSerializable(typeof(SurfaceResize))]
 [JsonSerializable(typeof(SurfaceInput))]

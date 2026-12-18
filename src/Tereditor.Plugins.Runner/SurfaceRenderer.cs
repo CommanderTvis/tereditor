@@ -74,6 +74,12 @@ internal sealed class SurfaceRenderer
         this.peer = peer;
         timer = new DispatcherTimer(Idle, DispatcherPriority.Background, (_, _) => Tick());
         current = this;
+        // What the plugin copies goes to the client whose surface last had input.
+        RemoteClipboard.Shared.Copied = text =>
+        {
+            if (lastInput is { } view && views.ContainsValue(view))
+                peer.OneWay(SurfaceProtocol.Clipboard, SurfaceProtocol.Encode(new SurfaceClipboard(view.Id, text)), view.Context);
+        };
     }
 
     /// <summary>Shows a factory's control as surface <paramref name="id"/> of a client's context.</summary>
@@ -118,6 +124,8 @@ internal sealed class SurfaceRenderer
     }
 
     public void Resize(SurfaceResize resize) => On(resize.Surface, view => view.Resize(resize.Width, resize.Height, resize.Scale));
+    // Input and acks are rendered at the timer's next tick. Rendering sooner (right after input, or after each ack) makes
+    // the --plugin-surface flyout and dialog steps fail now and then: a race in popup handling that this timing hides; open.
     public void Input(SurfaceInput input) => On(input.Surface, view => view.Input(input), input: true);
     public void Acknowledge(SurfaceAck ack) => On(ack.Surface, view => view.Acknowledge(ack.Sequence, ack.Popup));
     public void Dismiss(SurfaceDismiss dismiss) => On(dismiss.Surface, view => view.Dismiss());
@@ -364,6 +372,19 @@ internal sealed class SurfaceRenderer
                 case SurfaceInputKind.KeyUp: keys.Key(false, KeyOf(input.Key), modifiers, PhysicalOf(input.PhysicalKey), Symbol(input.Text)); break;
                 case SurfaceInputKind.Text:
                     if (input.Text.Length is > 0 and <= 256) keys.Text(input.Text);
+                    break;
+                case SurfaceInputKind.Clipboard:
+                    RemoteClipboard.Shared.Pushed(input.Text);
+                    break;
+                case SurfaceInputKind.DragEnter or SurfaceInputKind.DragOver or SurfaceInputKind.DragLeave or SurfaceInputKind.Drop:
+                    if (input.Text.Length <= SurfaceProtocol.MostClipboardText)
+                        target.Drag(input.Kind switch
+                        {
+                            SurfaceInputKind.DragEnter => Avalonia.Input.Raw.RawDragEventType.DragEnter,
+                            SurfaceInputKind.DragOver => Avalonia.Input.Raw.RawDragEventType.DragOver,
+                            SurfaceInputKind.DragLeave => Avalonia.Input.Raw.RawDragEventType.DragLeave,
+                            _ => Avalonia.Input.Raw.RawDragEventType.Drop,
+                        }, point, input.Text, modifiers);
                     break;
                 // Composition goes to the top-level whose text field reported its caret: the surface, a popup or a dialog.
                 case SurfaceInputKind.Preedit:
@@ -698,8 +719,9 @@ internal sealed class SurfaceRenderer
                         no = true;
                     }
                 }
-                // A client in another process takes tiles, which the host says by refusing; that is no news for the log.
-                catch (IsoCallException error) when (error.Error == IsoError.Unknown) { no = true; }
+                // A client in another process takes tiles, which the host says by refusing; that is no news for the log, and
+                // neither is a popup the host has not been told is open yet, which then draws as tiles.
+                catch (IsoCallException error) when (error.Error is IsoError.Unknown || error.Error is IsoError.InvalidParams && popup != 0) { no = true; }
                 catch (Exception error)
                 {
                     // Frames go on as tiles; the plugin's log says why shared memory is not used.

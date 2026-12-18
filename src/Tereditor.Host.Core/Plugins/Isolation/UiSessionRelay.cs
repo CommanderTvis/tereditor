@@ -122,6 +122,14 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
         if (surfaces.TryGetValue(automation.Surface, out var surface)) surface.Report(state => state.Automation(automation), new SurfaceAutomationChanged(automation));
     }
 
+    /// <summary>Text the plugin copied, held to its cap, for the client of the surface it names.</summary>
+    public void Clipboard(string payload)
+    {
+        var copied = SurfaceProtocol.Decode<SurfaceClipboard>(payload);
+        if (surfaces.TryGetValue(copied.Surface, out var surface))
+            surface.Report(_ => copied.Text.Length > SurfaceProtocol.MostClipboardText ? "The plugin copied more text than the clipboard takes." : null, new SurfaceClipboardChanged(copied.Text));
+    }
+
     /// <summary>Ends every surface of this client, as the session does.</summary>
     public void End(Exception? reason)
     {
@@ -182,40 +190,14 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
             }
         }
 
-        // A shared frame becomes the raw tiles of its damage, read out of its slot here, in messages under the client's caps.
+        // A shared frame goes to the client with its buffer, which the client reads the damage out of and then lets go.
         private string? Shared(SurfaceFrameHeader header)
         {
             if (!buffers.TryGetValue(header.Popup, out var list) || list.LastOrDefault(buffer => buffer.Width == header.Width && buffer.Height == header.Height) is not { } buffer)
                 return "The plugin sent a shared frame of a size it has no buffer for.";
             if (header.Slot >= buffer.Slots) return "The plugin sent a shared frame in a slot its buffer does not have.";
-            var batch = new List<SurfaceTile>();
-            var bytes = new List<byte[]>();
-            long length = 0;
-            void Flush(bool last)
-            {
-                var data = new byte[length];
-                var at = 0;
-                foreach (var part in bytes)
-                {
-                    part.CopyTo(data, at);
-                    at += part.Length;
-                }
-                events.Writer.TryWrite(new SurfaceFrame(header with { Tiles = [.. batch], Slot = -1, Last = last }, data));
-                batch.Clear();
-                bytes.Clear();
-                length = 0;
-            }
-            foreach (var tile in header.Tiles)
-            {
-                var size = 4 * tile.Width * tile.Height;
-                if (batch.Count > 0 && (batch.Count == SurfaceLimits.MostTiles || length + size > SurfaceLimits.MessageBytes)) Flush(last: false);
-                var raw = new byte[size];
-                buffer.CopyTile(header.Slot, tile.X, tile.Y, tile.Width, tile.Height, raw);
-                batch.Add(tile with { Codec = TileCodecKind.Raw, Length = size });
-                bytes.Add(raw);
-                length += size;
-            }
-            Flush(header.Last);
+            if (!buffer.Acquire()) return "The plugin sent a shared frame for a buffer that is gone.";
+            if (!events.Writer.TryWrite(new SurfaceSharedFrame(header, buffer))) buffer.Release();
             SharedFrames++;
             return null;
         }

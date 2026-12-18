@@ -25,6 +25,9 @@ public sealed unsafe class SharedFrameBuffer : IDisposable
     private readonly MemoryMappedViewAccessor view;
     private byte* start;
     private int disposed;
+    // The owner's hold and every reader's: the mapping goes when the last lets go, so a client still copying a frame out
+    // of it never reads unmapped memory after the host replaced or dropped the buffer.
+    private int users = 1;
 
     private SharedFrameBuffer(FileStream file, int width, int height, int slots, long slotBytes)
     {
@@ -91,10 +94,32 @@ public sealed unsafe class SharedFrameBuffer : IDisposable
         }
     }
 
-    /// <summary>One slot's pixels.</summary>
+    /// <summary>Holds the mapping for a reader; false once it is gone. Each true is paired with <see cref="Release"/>.</summary>
+    public bool Acquire()
+    {
+        while (true)
+        {
+            var now = Volatile.Read(ref users);
+            if (now == 0) return false;
+            if (Interlocked.CompareExchange(ref users, now + 1, now) == now) return true;
+        }
+    }
+
+    /// <summary>A reader is done with the mapping.</summary>
+    public void Release()
+    {
+        if (Interlocked.Decrement(ref users) != 0) return;
+        start = null;
+        view.SafeMemoryMappedViewHandle.ReleasePointer();
+        view.Dispose();
+        map.Dispose();
+        file.Dispose();
+    }
+
+    /// <summary>One slot's pixels; only while the mapping is held (by its owner, or by a reader that acquired it).</summary>
     public Span<byte> Slot(int index)
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref disposed) != 0, this);
+        ObjectDisposedException.ThrowIf(start == null, this);
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Slots);
         return new Span<byte>(start + index * SlotBytes, (int)SlotBytes);
@@ -109,13 +134,10 @@ public sealed unsafe class SharedFrameBuffer : IDisposable
             slot.Slice((y + row) * stride + x * 4, width * 4).CopyTo(destination.Slice(row * width * 4, width * 4));
     }
 
+    /// <summary>The owner lets go; the mapping goes once no reader holds it.</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
-        start = null;
-        view.SafeMemoryMappedViewHandle.ReleasePointer();
-        view.Dispose();
-        map.Dispose();
-        file.Dispose();
+        Release();
     }
 }
