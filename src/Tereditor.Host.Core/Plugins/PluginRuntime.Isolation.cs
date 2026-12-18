@@ -89,20 +89,18 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
             lock (gate)
             {
                 if (!ReferenceEquals(entry.Activation, tables) || runner.Requested) return;
-                tables.Exit = exited.Result is { } code ? $"The plugin's process exited with code {code}." : "The plugin's process ended.";
+                tables.Exit = runner.Stopped ?? runner.Crashed ?? (exited.Result is { } code ? $"The plugin's process exited with code {code}." : "The plugin's process ended.");
             }
             _ = Schedule();
         }, TaskScheduler.Default);
     }
 
-    /// <summary>How long a host half's activation may take in its process.</summary>
-    private static readonly TimeSpan HostActivation = TimeSpan.FromSeconds(30);
 
     // The host half in its process: its contract arrives as names, so the host routes its methods, channels and tools as JSON
     // through an ordinary host context, while the typed handlers stay in the process.
     private async Task ActivateHostHalfAsync(PluginEntry entry, ActivationTables tables, IsolatedPlugin runner)
     {
-        var description = await runner.DescribeHostAsync(lifetime.Token).WaitAsync(HostActivation, lifetime.Token);
+        var description = await runner.DescribeHostAsync(lifetime.Token).WaitAsync(Seams.Isolation!.ActivateTimeout, lifetime.Token);
         var contract = IsolatedHostModule.Describe(entry.Id, description);
         if (PluginRegistry.ContractIntake(contract, entry.Id) is { } refused) throw new InvalidOperationException(refused);
         lock (gate) entry.Module = new IsolatedHostModule(contract);
@@ -152,7 +150,7 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
             catch (Exception error) when (error is IsoCallException or IOException or ObjectDisposedException) { Log(entry.Id, "warn", "its settings did not reach its process: " + error.Message, null); }
         }));
         var stored = Seams.State.Current.PluginSettings.TryGetValue(entry.Id, out var space) ? space : (JsonElement?)null;
-        Register(await runner.ActivateHostAsync(IsolatedPlugin.Settings(stored), HostActivation, lifetime.Token));
+        Register(await runner.ActivateHostAsync(IsolatedPlugin.Settings(stored), Seams.Isolation!.ActivateTimeout, lifetime.Token));
         runner.HostActive = true;
     }
 
@@ -210,6 +208,12 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
         IsolatedPlugin? runner;
         lock (gate) runner = registry.Get(pluginId)?.Activation?.Runner;
         return runner?.Surface(number);
+    }
+
+    /// <summary>The working set of an external plugin's runner as the host's watch last saw it, while it has one.</summary>
+    internal long? RunnerMemory(string pluginId)
+    {
+        lock (gate) return registry.Get(pluginId)?.Activation?.Runner?.WorkingSet;
     }
 
     /// <summary>The process id of an external plugin's runner, while it has one.</summary>

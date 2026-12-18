@@ -34,6 +34,18 @@ public sealed record PluginIsolation
     /// <summary>How long one of a plugin's methods may take before its caller gets an error; the plugin keeps running.</summary>
     public TimeSpan MethodTimeout { get; init; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>How long a host half may take to describe itself and activate.</summary>
+    public TimeSpan ActivateTimeout { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>The memory a plugin's process may use (its working set); past it the host stops the process and says why.</summary>
+    public long MemoryLimit { get; init; } = 2L * 1024 * 1024 * 1024;
+
+    /// <summary>How long a plugin's UI thread may not answer before the host stops the process and says why.</summary>
+    public TimeSpan UnresponsiveLimit { get; init; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>How often the host looks at a plugin process's memory and asks its UI thread for an answer.</summary>
+    public TimeSpan WatchInterval { get; init; } = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// Finds the .NET runtime the framework-dependent runner starts on, passed to it as <c>DOTNET_ROOT</c>; null when the
     /// seam's <see cref="RunnerEnvironment"/> names it already. The answer is asked for once, off the UI thread.
@@ -85,6 +97,61 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     public Task<int?> Exited => runner!.Process.Exited;
     /// <summary>Set before the host ends the process, so the exit is not a crash.</summary>
     public bool Requested => Volatile.Read(ref requested) != 0;
+
+    /// <summary>Why the host stopped the process itself (memory, or a UI thread that stopped answering); null until it did.</summary>
+    public string? Stopped => Volatile.Read(ref stopped)
+        ?? (runner?.Peer.Violation is { } violation ? "The plugin broke the plugin protocol and was stopped: " + violation : null);
+
+    private string? stopped, crashed;
+
+    /// <summary>The unhandled exception the process ended with, as the .NET runtime reported it; null unless it did.</summary>
+    public string? Crashed => Volatile.Read(ref crashed) is { } exception ? "The plugin crashed: " + (exception.Length > 300 ? exception[..300] + "…" : exception) : null;
+
+    /// <summary>The process's working set and its UI thread's last answer time, as the watch last saw them, for the checks.</summary>
+    public long WorkingSet { get; private set; }
+
+    // Watches the process until it exits: a working set past the limit, or a UI thread that has not answered a ping for
+    // the unresponsive limit, stops it with the reason, which the activation's failure then shows.
+    private async Task WatchAsync(PluginIsolation seam)
+    {
+        var answered = Environment.TickCount64;
+        var exited = runner!.Process.Exited;
+        using var process = System.Diagnostics.Process.GetProcessById(Pid);
+        while (!exited.IsCompleted && !Requested)
+        {
+            await Task.WhenAny(exited, Task.Delay(seam.WatchInterval)).ConfigureAwait(false);
+            if (exited.IsCompleted || Requested) return;
+            try
+            {
+                process.Refresh();
+                WorkingSet = process.WorkingSet64;
+            }
+            catch (InvalidOperationException) { return; }
+            if (WorkingSet > seam.MemoryLimit)
+            {
+                Stop($"The plugin used more than {seam.MemoryLimit / (1024 * 1024)} MiB of memory and was stopped.");
+                return;
+            }
+            try
+            {
+                await runner.Peer.CallAsync(RunnerPlugin.Ping, "", deadline: seam.WatchInterval * 2).ConfigureAwait(false);
+                answered = Environment.TickCount64;
+            }
+            catch (IsoCallException error) when (error.Error == IsoError.DeadlineExceeded) { }
+            catch (Exception error) when (error is IsoCallException or IOException or ObjectDisposedException) { return; }
+            if (Environment.TickCount64 - answered > seam.UnresponsiveLimit.TotalMilliseconds)
+            {
+                Stop($"The plugin did not respond for {seam.UnresponsiveLimit.TotalSeconds:0} seconds and was stopped.");
+                return;
+            }
+        }
+    }
+
+    private void Stop(string reason)
+    {
+        Interlocked.CompareExchange(ref stopped, reason, null);
+        runner!.Process.Kill();
+    }
 
     /// <summary>Whether the host half activated, so its disposer is to run before the process ends.</summary>
     public bool HostActive { get; set; }
@@ -164,6 +231,13 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         var environment = RunnerProcess.RunnerEnvironment(home, temp);
         foreach (var (name, value) in seam.RunnerEnvironment) environment[name] = value;
         if (seam.Runtime() is { } dotnet) environment["DOTNET_ROOT"] = dotnet;
+        var output = log;
+        // The .NET runtime writes an unhandled exception to standard error before the process ends: its first line is the crash's reason.
+        log = line =>
+        {
+            if (line.StartsWith("Unhandled exception. ", StringComparison.Ordinal)) Interlocked.CompareExchange(ref plugin.crashed, line["Unhandled exception. ".Length..].Trim(), null);
+            output(line);
+        };
         var start = new ChildProcessStart { Program = seam.Runner!, Arguments = [RunnerPlugin.Mode], Environment = environment, WorkingDirectory = home, Log = log };
         var options = new IsolationPeerOptions
         {
@@ -191,6 +265,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
             await plugin.DisposeAsync().ConfigureAwait(false);
             throw new InvalidOperationException(error);
         }
+        _ = Task.Run(() => plugin.WatchAsync(seam), CancellationToken.None);
         _ = plugin.runner.Peer.Completion.ContinueWith(_ => plugin.EndSessions(new IOException("The plugin's process ended.")), TaskScheduler.Default);
         return plugin;
     }
@@ -302,6 +377,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
                 else if (call.Member == SurfaceProtocol.Cursor) Relay.Cursor(call.Payload);
                 else if (call.Member == SurfaceProtocol.Ime) Relay.Ime(call.Payload);
                 else if (call.Member == SurfaceProtocol.Automation) Relay.Automation(call.Payload);
+                else if (call.Member == SurfaceProtocol.Clipboard) Relay.Clipboard(call.Payload);
                 else Queue(call, answered: false);
             }
             catch (IsoCallException) { }

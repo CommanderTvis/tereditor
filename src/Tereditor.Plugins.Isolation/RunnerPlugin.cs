@@ -45,6 +45,9 @@ public static class RunnerPlugin
     /// <summary>Runner to host, one-way: a method or tool registered after activation (<see cref="HostRegistrations"/>).</summary>
     public static readonly int Register = IsoMember.Id("plugin.register");
 
+    /// <summary>Host to runner: answered on the plugin's UI thread, so the host knows the thread still runs.</summary>
+    public static readonly int Ping = IsoMember.Id("plugin.ping");
+
     public static string Encode(HostDescription value) => JsonSerializer.Serialize(value, IsolationJsonContext.Default.HostDescription);
     public static string Encode(HostActivation value) => JsonSerializer.Serialize(value, IsolationJsonContext.Default.HostActivation);
     public static string Encode(HostRegistrations value) => JsonSerializer.Serialize(value, IsolationJsonContext.Default.HostRegistrations);

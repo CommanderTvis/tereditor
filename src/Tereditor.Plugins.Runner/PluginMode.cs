@@ -90,6 +90,11 @@ internal static class PluginMode
                 return IsoResult.Of(await Dispatcher.UIThread.InvokeAsync(() =>
                     PluginUIContextCallbacks.InvokeAsync(call.Member, lent, call.Payload, _ => throw new IsoCallException(IsoError.InvalidParams, "Not a factory."), token).AsTask()));
             }
+            if (call.Member == RunnerPlugin.Ping)
+            {
+                await Dispatcher.UIThread.InvokeAsync(() => { });
+                return IsoResult.Of("");
+            }
             if (call.Member == RunnerPlugin.DescribeHost) return IsoResult.Of(RunnerPlugin.Encode(Host().Describe()));
             if (call.Member == RunnerPlugin.ActivateHost)
                 return IsoResult.Of(RunnerPlugin.Encode(await Task.Run(() => Host().ActivateAsync(RunnerPlugin.DecodeHostActivation(call.Payload)), token)));
