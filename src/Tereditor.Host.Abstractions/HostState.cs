@@ -267,8 +267,8 @@ public sealed record HostState
 
 /// <summary>
 /// The PATH the host finds and runs tools with. <paramref name="Source"/> says where its first part came from: <c>shell</c> (the user's
-/// login shell), <c>cache</c> (the login shell's PATH from the last start, while the shell is asked again), <c>registry</c> (Windows'
-/// machine and user PATH), <c>terminal</c> (the app was started from a shell and keeps that shell's PATH first) or <c>process</c> (only the PATH the app started with, plus the usual tool folders). <paramref name="Shell"/>
+/// login shell; entries the app inherited that it lacks, such as an activated environment, still come first), <c>cache</c> (the login shell's PATH from the last start, while the shell is asked again), <c>registry</c> (Windows'
+/// machine and user PATH) or <c>process</c> (only the PATH the app started with, plus the usual tool folders). <paramref name="Shell"/>
 /// is the shell asked, empty on Windows; <paramref name="Problem"/> is why the shell gave nothing, empty when it did.
 /// </summary>
 public sealed record HostToolPath(string Path, string Source, string Shell, string Problem);

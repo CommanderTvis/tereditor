@@ -85,7 +85,7 @@ internal static class ToolPathChecks
 
             await Hanging(directory, home, cache, tools);
             await Failing(directory, home);
-            await Terminal(home, shell);
+            await Terminal(home, shell, tools);
             await Registry();
             await State(shell, home, log);
             await EarlyLookup(tools);
@@ -94,7 +94,7 @@ internal static class ToolPathChecks
         {
             Environment.SetEnvironmentVariable("TEREDITOR_TOKEN", previousToken);
         }
-        Console.WriteLine("PASS tool path: login shell PATH with noise, merge order, cache, timeout, missing shell, terminal start, registry, host state, early lookups");
+        Console.WriteLine("PASS tool path: login shell PATH with noise, merge order, cache, timeout, missing shell, login-only retry, inherited entries first, registry, host state, early lookups");
     }
 
     /// <summary>Settings › Host shows the PATH and where it came from, refuses a relative folder, saves added folders to the host and asks the shell again.</summary>
@@ -142,7 +142,6 @@ internal static class ToolPathChecks
         WellKnown = wellKnown,
         ConfigFiles = [],
         Apply = apply,
-        FromTerminal = false,
         Windows = false,
         Timeout = timeout ?? TimeSpan.FromSeconds(10),
     };
@@ -185,14 +184,21 @@ internal static class ToolPathChecks
         var quiet = new ToolPath(Options(silent, home, null, []));
         await quiet.StartAsync(CancellationToken.None);
         Require(quiet.Status.Problem.Contains("exited with code 1 without printing its PATH", StringComparison.Ordinal), $"A shell that prints no PATH is reported: {quiet.Status}.");
+        // An interactive start-up that fails without a terminal gets one login-only try.
+        var picky = Path.Combine(directory, "picky-shell");
+        Executable(picky, "#!/bin/sh\ncase \"$2\" in -i) echo 'no terminal' >&2; exit 1;; esac\nPATH='/picky/bin:/usr/bin:/bin'; export PATH\nshift 2\n/bin/sh -c \"$1\"\n");
+        var retried = new ToolPath(Options(picky, home, null, []));
+        await retried.StartAsync(CancellationToken.None);
+        Require(retried.Status is { Source: "shell", Problem: "" } && retried.Status.Path.StartsWith("/picky/bin:", StringComparison.Ordinal), $"A login-only retry reads the PATH: {retried.Status}.");
     }
 
-    // Started from a terminal, the app's PATH already is the user's, with whatever that terminal activated: it leads, and the shell is not run.
-    private static async Task Terminal(string home, string shell)
+    // Started from a terminal, the app's PATH may hold what that terminal activated (a virtualenv): entries the login shell lacks keep precedence.
+    private static async Task Terminal(string home, string shell, string tools)
     {
-        var resolver = new ToolPath(Options(shell, home, null, []) with { FromTerminal = true, LaunchPath = "/activated/venv/bin:/usr/bin" });
+        var resolver = new ToolPath(Options(shell, home, null, []) with { LaunchPath = "/activated/venv/bin:/usr/bin" });
         await resolver.StartAsync(CancellationToken.None);
-        Require(resolver.Status is { Source: "terminal", Path: "/activated/venv/bin:/usr/bin" }, $"A terminal start keeps its PATH first and does not ask the shell: {resolver.Status}.");
+        Require(resolver.Status is { Source: "shell" } && resolver.Status.Path == string.Join(':', "/activated/venv/bin", tools, "/usr/bin", "/bin"),
+            $"An inherited entry the login shell lacks stays first: {resolver.Status.Path}.");
     }
 
     // Windows reads the machine and then the user PATH from the registry: what a newly opened Explorer window would pass on.
@@ -208,8 +214,8 @@ internal static class ToolPathChecks
             ConfigFiles = [],
         });
         await resolver.StartAsync(CancellationToken.None);
-        Require(resolver.Status is { Source: "registry", Shell: "", Problem: "" } && resolver.Status.Path == @"C:\Windows\system32;C:\Program Files\GitHub CLI\;C:\Users\someone\go\bin;C:\Old\bin",
-            $"The registry's PATH leads, then the launch PATH without duplicates or relative entries: {resolver.Status.Path}.");
+        Require(resolver.Status is { Source: "registry", Shell: "", Problem: "" } && resolver.Status.Path == @"C:\Old\bin;C:\Windows\system32;C:\Program Files\GitHub CLI\;C:\Users\someone\go\bin",
+            $"The launch PATH's own entries, then the registry's PATH, without duplicates or relative entries: {resolver.Status.Path}.");
         Require(ToolPath.Merge([@"C:\Tools\"], [], [], [@"c:\tools"], windows: true) == @"C:\Tools\", "Windows entries compare without case and trailing separator.");
     }
 

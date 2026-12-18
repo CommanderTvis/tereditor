@@ -13,7 +13,8 @@ namespace Tereditor.Host.Core;
 /// menu inherits a minimal PATH, not the one the user's shell builds, so <c>gh</c>, <c>go</c>, language servers and agent CLIs look
 /// missing. In the background, never on the UI thread, this runs the user's shell as an interactive login shell once with a short
 /// budget and reads the PATH it exports between two markers (on Windows it reads the registry's machine and user PATH instead), then merges it
-/// with the folders the user added, the usual tool folders that exist and the PATH the app started with. The result becomes this
+/// with the PATH the app started with (its entries the shell lacks stay first), the folders the user added and the usual tool
+/// folders that exist. The result becomes this
 /// process's <c>PATH</c>, so every child and every lookup (<see cref="ExecutableSearch"/>) uses it. The shell's PATH is cached for
 /// the next start, and resolved again on request, or when a lookup misses and the shell's start-up files changed.
 /// </summary>
@@ -55,11 +56,6 @@ internal sealed class ToolPath
         public IReadOnlyList<string>? ConfigFiles { get; init; }
         /// <summary>Makes a merged PATH the process's; null applies nothing (checks).</summary>
         public Action<string>? Apply { get; init; }
-        /// <summary>
-        /// Whether the app was started from a shell (it inherited <c>SHLVL</c> or <c>TERM</c>), so its PATH already is the user's, with
-        /// whatever that terminal activated. Then that PATH leads and the login shell is asked only on request.
-        /// </summary>
-        public bool FromTerminal { get; init; } = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SHLVL")) || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TERM"));
         /// <summary>The shortest time between two looks at the start-up files after misses.</summary>
         public TimeSpan StaleCheckInterval { get; init; } = TimeSpan.FromSeconds(5);
     }
@@ -81,7 +77,6 @@ internal sealed class ToolPath
     {
         this.options = options;
         Shell = options.Windows ? "" : options.Shell ?? PtyTerminalService.LoginShell();
-        if (options.FromTerminal && !options.Windows) source = "terminal";
         status = new(options.LaunchPath, source, Shell, "");
     }
 
@@ -117,16 +112,11 @@ internal sealed class ToolPath
         }
     }
 
-    /// <summary>Applies the cached PATH at once when there is one, then resolves afresh; started from a terminal, only adds the usual folders.</summary>
+    /// <summary>Applies the cached PATH at once when there is one, then resolves afresh.</summary>
     internal async Task StartAsync(CancellationToken cancellationToken)
     {
         try
         {
-            if (options.FromTerminal && !options.Windows)
-            {
-                Publish();
-                return;
-            }
             if (!options.Windows && ReadCache() is { } cached)
             {
                 lock (gate) { if (source == "process") { shellPath = cached; source = "cache"; } }
@@ -162,7 +152,7 @@ internal sealed class ToolPath
             {
                 fingerprint = print;
                 problem = failure;
-                if (path is not null) { shellPath = path; if (source != "terminal") source = from; }
+                if (path is not null) { shellPath = path; source = from; }
             }
             if (path is not null && !options.Windows) WriteCache(path);
             Publish();
@@ -195,9 +185,7 @@ internal sealed class ToolPath
         string[] folders; string shell; string from; string failure; long sequence;
         lock (gate) { folders = extra; shell = shellPath; from = source; failure = problem; sequence = ++published; }
         var wellKnown = ExistingWellKnown();
-        var merged = from == "terminal"
-            ? Merge(Split(options.LaunchPath), Split(shell).Concat(folders), wellKnown, [], options.Windows)
-            : Merge(Split(shell), folders, wellKnown, Split(options.LaunchPath), options.Windows);
+        var merged = Merge(Split(shell), folders, wellKnown, Split(options.LaunchPath), options.Windows);
         var next = new HostToolPath(merged, from, Shell, failure);
         lock (gate)
         {
@@ -211,21 +199,26 @@ internal sealed class ToolPath
     }
 
     /// <summary>
-    /// The merged PATH: the shell's (or registry's) entries, the user's folders, the usual folders, then the launch PATH. Only absolute
-    /// entries without NUL survive, each once (case-insensitively on Windows, ignoring a trailing separator).
+    /// The merged PATH: the launch PATH's entries the shell (or registry) lacks, so whatever a terminal that started the app activated
+    /// keeps precedence; then the shell's entries, the user's folders and the usual folders. Only absolute entries without NUL survive,
+    /// each once (case-insensitively on Windows, ignoring a trailing separator).
     /// </summary>
     internal static string Merge(IEnumerable<string> shell, IEnumerable<string> extra, IEnumerable<string> wellKnown, IEnumerable<string> launch, bool windows)
     {
-        var seen = new HashSet<string>(windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        var entries = new List<string>();
-        foreach (var entry in shell.Concat(extra).Concat(wellKnown).Concat(launch))
+        var comparer = windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        string? Key(string entry)
         {
             var trimmed = entry.Trim();
-            if (trimmed.Length == 0 || trimmed.Contains('\0') || !Absolute(trimmed, windows)) continue;
-            var key = trimmed.Length > 1 ? trimmed.TrimEnd('/', windows ? '\\' : '/') : trimmed;
-            if (key.Length == 0) key = trimmed;
-            if (seen.Add(key)) entries.Add(trimmed);
+            if (trimmed.Length == 0 || trimmed.Contains('\0') || !Absolute(trimmed, windows)) return null;
+            var key = trimmed.TrimEnd('/', windows ? '\\' : '/');
+            return key.Length == 0 ? trimmed : key;
         }
+        var shellEntries = shell.ToArray();
+        var fromShell = shellEntries.Select(Key).OfType<string>().ToHashSet(comparer);
+        var seen = new HashSet<string>(comparer);
+        var entries = new List<string>();
+        foreach (var entry in launch.Where(entry => Key(entry) is { } key && !fromShell.Contains(key)).Concat(shellEntries).Concat(extra).Concat(wellKnown))
+            if (Key(entry) is { } key && seen.Add(key)) entries.Add(entry.Trim());
         return string.Join(windows ? ';' : ':', entries);
     }
 
@@ -260,8 +253,6 @@ internal sealed class ToolPath
         // printenv prints the exported PATH as children get it, joined by colons in every shell (fish's list included), so a
         // multi-line variable elsewhere in the environment cannot be mistaken for it.
         var command = $"command printf '%s' '{marker}'; command printenv PATH; command printf '%s' '{marker}'";
-        // csh and tcsh take -l only as their sole option; they read their rc files with -i anyway.
-        string[] arguments = name is "csh" or "tcsh" ? ["-i", "-c", command] : ["-l", "-i", "-c", command];
         var environment = new Dictionary<string, string?>(StringComparer.Ordinal)
         {
             ["PATH"] = options.LaunchPath,
@@ -276,19 +267,30 @@ internal sealed class ToolPath
                 key.StartsWith(ShellIntegration.VariablePrefix, StringComparison.Ordinal) || key == "TEREDITOR_USER_ZDOTDIR"))
                 environment[key] = null;
         var directory = Directory.Exists(options.Home) ? options.Home : "/";
-        ChildProcess.Result result;
-        try { result = await ChildProcess.RunAsync(Shell, directory, arguments, options.Timeout, cancellationToken, environment).ConfigureAwait(false); }
-        catch (ChildProcess.ExpiredException)
+        // Interactive login first, as a terminal starts it; a shell whose interactive start-up fails or hangs without a terminal gets
+        // one login-only try. csh and tcsh take -l only as their sole option and read their rc files anyway.
+        string[][] attempts = name is "csh" or "tcsh" ? [["-i", "-c", command], ["-c", command]] : [["-l", "-i", "-c", command], ["-l", "-c", command]];
+        string? first = null;
+        foreach (var arguments in attempts)
         {
-            return (null, "", $"Your login shell ({name}) did not finish within {options.Timeout.TotalSeconds:0} s, so tools are searched in the usual folders. Check your shell start-up files.");
+            string problem;
+            try
+            {
+                var result = await ChildProcess.RunAsync(Shell, directory, arguments, options.Timeout, cancellationToken, environment).ConfigureAwait(false);
+                if (Between(result.Output, marker) is { Length: > 0 } path) return (path, "shell", "");
+                problem = $"Your login shell ({name}) exited with code {result.ExitCode} without printing its PATH, so tools are searched in the usual folders.";
+            }
+            catch (ChildProcess.ExpiredException)
+            {
+                problem = $"Your login shell ({name}) did not finish within {options.Timeout.TotalSeconds:0} s, so tools are searched in the usual folders. Check your shell start-up files.";
+            }
+            catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException)
+            {
+                return (null, "", $"Your login shell ({name}) could not start: {error.Message}");
+            }
+            first ??= problem;
         }
-        catch (Exception error) when (error is Win32Exception or IOException or UnauthorizedAccessException)
-        {
-            return (null, "", $"Your login shell ({name}) could not start: {error.Message}");
-        }
-        if (Between(result.Output, marker) is not { Length: > 0 } path)
-            return (null, "", $"Your login shell ({name}) exited with code {result.ExitCode} without printing its PATH, so tools are searched in the usual folders.");
-        return (path, "shell", "");
+        return (null, "", first!);
     }
 
     /// <summary>What the shell printed between the first and the last <paramref name="marker"/>, without the final line break; null without both markers.</summary>

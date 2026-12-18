@@ -89,7 +89,6 @@ public sealed partial class SettingsView
             "shell" => $"From your login shell ({shell}), then your extra folders and the usual tool folders.",
             "cache" => $"From your login shell ({shell}) when the app last started.",
             "registry" => "From the Windows system and user PATH, then your extra folders and the usual tool folders.",
-            "terminal" => "From the terminal that started the app, then your extra folders and the usual tool folders.",
             _ => "From the app’s own start and the usual tool folders.",
         };
         return tools.Problem.Length == 0 ? origin : origin + " " + tools.Problem;
