@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Markup.Xaml;
@@ -24,6 +25,7 @@ internal sealed partial class GraphCommitRow : Button
         Model = model;
         badge = new(openChecks);
         AvaloniaXamlLoader.Load(this);
+        Height = LaneArt.RowHeight;
         this.FindControl<ContentControl>("GraphLabelsHost")!.Content = labels;
         this.FindControl<ContentControl>("GraphChecksHost")!.Content = badge;
         badge.Update(null);
@@ -71,6 +73,17 @@ internal sealed partial class GraphCommitRow : Button
         Avalonia.Automation.AutomationProperties.SetName(this, $"{model.Commit.Subject}, {model.Commit.ShortSha}, {model.Commit.Author}");
         Avalonia.Automation.AutomationProperties.SetHelpText(this, string.Join(", ", model.Commit.Refs.Concat(marks)));
         Lanes.Update(model, drawn, shown, marks.Count > 0);
+    }
+
+    /// <summary>The top and bottom of the row's two lines of text, measured from the top of the row, for the checks.</summary>
+    internal (double Top, double Bottom) TextSpan
+    {
+        get
+        {
+            var span = labels.TextSpan;
+            var offset = labels.TranslatePoint(default, this)?.Y ?? 0;
+            return (offset + span.Top, offset + span.Bottom);
+        }
     }
 
     internal GraphChecksBadge Checks => badge;

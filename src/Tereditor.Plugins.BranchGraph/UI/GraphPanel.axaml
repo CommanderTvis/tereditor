@@ -7,7 +7,7 @@
   <Grid>
     <TextBlock x:Name="GraphMessage" Margin="8" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" Text="Reading history…" />
     <ScrollViewer x:Name="GraphScroll" IsVisible="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <Border x:Name="GraphBody">
+      <Border x:Name="GraphBody" VerticalAlignment="Top">
         <StackPanel x:Name="GraphWindow" VerticalAlignment="Top" />
       </Border>
     </ScrollViewer>

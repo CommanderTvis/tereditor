@@ -12,7 +12,10 @@ internal sealed class GraphLabels : Control
     private GitGraphCommit? commit;
     private IReadOnlyList<string> worktrees = [];
     private readonly List<(TextLayout Text, Point At, Rect? Badge, string? Ref)> layouts = [];
-    private double layoutWidth = -1;
+    private double layoutWidth = -1, layoutHeight = -1, textTop, textBottom;
+
+    /// <summary>The top and bottom of the two lines of text, for the checks.</summary>
+    internal (double Top, double Bottom) TextSpan { get { Build(); return (textTop, textBottom); } }
 
     internal void Update(GitGraphCommit next, IReadOnlyList<string> marks)
     {
@@ -27,7 +30,7 @@ internal sealed class GraphLabels : Control
     {
         foreach (var (text, _, _, _) in layouts) text.Dispose();
         layouts.Clear();
-        layoutWidth = -1;
+        layoutWidth = layoutHeight = -1;
     }
 
     private void Retheme()
@@ -56,7 +59,7 @@ internal sealed class GraphLabels : Control
         return null;
     }
 
-    protected override Size MeasureOverride(Size availableSize) => new(0, LaneArt.RowHeight);
+    protected override Size MeasureOverride(Size availableSize) => new(0, 0);
 
     public override void Render(DrawingContext context)
     {
@@ -73,15 +76,16 @@ internal sealed class GraphLabels : Control
     private void Build()
     {
         if (commit is null || Bounds.Width <= 0) return;
-        if (layoutWidth != Bounds.Width)
+        if (layoutWidth != Bounds.Width || layoutHeight != Bounds.Height)
         {
             Clear();
-            layoutWidth = Bounds.Width;
+            (layoutWidth, layoutHeight) = (Bounds.Width, Bounds.Height);
             var face = new Typeface(Ui.InterfaceFont, FontStyle.Normal, Ui.InterfaceWeight);
             var subject = new TextLayout(commit.Subject, face, Ui.FontSize, Ui.TextBrush,
                 textTrimming: TextTrimming.CharacterEllipsis, maxWidth: Bounds.Width, maxLines: 1);
             var metadataHeight = 14d;
             var top = Math.Max(0, (Bounds.Height - subject.Height - metadataHeight) / 2);
+            (textTop, textBottom) = (top, top + subject.Height + metadataHeight);
             layouts.Add((subject, new(0, top), null, null));
             var x = 0d;
             var y = top + subject.Height;

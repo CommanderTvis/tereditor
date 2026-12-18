@@ -3,7 +3,7 @@
         xmlns:kit="using:Tereditor.Plugins.UI.Kit"
         x:Class="Tereditor.Plugins.BranchGraph.UI.GraphCommitRow"
         x:ClassModifier="internal" Name="GraphCommit"
-        Height="40" Padding="8,0" CornerRadius="0" BorderThickness="0" Background="Transparent"
+        Padding="8,0" CornerRadius="0" BorderThickness="0" Background="Transparent"
         HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
   <Button.Resources>
     <DataTemplate x:Key="GraphMenuTemplate">

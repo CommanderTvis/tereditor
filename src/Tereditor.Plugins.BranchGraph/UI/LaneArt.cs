@@ -17,7 +17,6 @@ internal sealed class LaneArt : Control
     public const double RowHeight = 40;
     // The radius every corner turns through, so one turn looks like every other.
     private const double Turn = LaneWidth / 2;
-    private const double Middle = RowHeight / 2;
     private GraphRow row;
     private int drawn;
     private bool marked;
@@ -26,7 +25,7 @@ internal sealed class LaneArt : Control
     {
         this.row = row; this.drawn = drawn; this.marked = marked;
         Name = "GraphLanes";
-        Height = RowHeight;
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch;
         Width = shown * LaneWidth;
         ClipToBounds = true;
         Transitions = [new DoubleTransition { Property = WidthProperty, Duration = TimeSpan.FromMilliseconds(120) }];
@@ -43,29 +42,32 @@ internal sealed class LaneArt : Control
         InvalidateVisual();
     }
 
+    /// <summary>Where the dot sits, measured down from the top of the art: the middle of whatever height the row has.</summary>
+    internal double DotY => Bounds.Height / 2;
+
     private static double Centre(int lane) => lane * LaneWidth + LaneWidth / 2;
 
     // Every turn is the same quarter of the same circle, whatever distance the line covers: a fan of merges reads
     // as one comb rather than a splay of different curvatures.
-    private static void Arriving(StreamGeometryContext path, int from, int to)
+    private static void Arriving(StreamGeometryContext path, int from, int to, double middle)
     {
         double x = Centre(from), y = Centre(to);
         var step = Math.Sign(y - x) * Math.Min(Turn, Math.Abs(y - x));
         path.BeginFigure(new Point(x, 0), false);
-        path.LineTo(new Point(x, Middle - Turn));
-        path.QuadraticBezierTo(new Point(x, Middle), new Point(x + step, Middle));
-        path.LineTo(new Point(y, Middle));
+        path.LineTo(new Point(x, middle - Turn));
+        path.QuadraticBezierTo(new Point(x, middle), new Point(x + step, middle));
+        path.LineTo(new Point(y, middle));
         path.EndFigure(false);
     }
 
-    private static void Leaving(StreamGeometryContext path, int from, int to)
+    private static void Leaving(StreamGeometryContext path, int from, int to, double middle, double height)
     {
         double x = Centre(from), y = Centre(to);
         var step = Math.Sign(y - x) * Math.Min(Turn, Math.Abs(y - x));
-        path.BeginFigure(new Point(x, Middle), false);
-        path.LineTo(new Point(y - step, Middle));
-        path.QuadraticBezierTo(new Point(y, Middle), new Point(y, Middle + Turn));
-        path.LineTo(new Point(y, RowHeight));
+        path.BeginFigure(new Point(x, middle), false);
+        path.LineTo(new Point(y - step, middle));
+        path.QuadraticBezierTo(new Point(y, middle), new Point(y, middle + Turn));
+        path.LineTo(new Point(y, height));
         path.EndFigure(false);
     }
 
@@ -81,22 +83,23 @@ internal sealed class LaneArt : Control
 
     public override void Render(DrawingContext context)
     {
+        double height = Bounds.Height, middle = height / 2;
         var geometry = new StreamGeometry();
         using (var path = geometry.Open())
         {
-            if (row.FromAbove) Line(path, Centre(row.Lane), 0, Middle);
-            if (row.ToBelow) Line(path, Centre(row.Lane), Middle, RowHeight);
-            foreach (var branch in row.Branches) Leaving(path, row.Lane, branch);
+            if (row.FromAbove) Line(path, Centre(row.Lane), 0, middle);
+            if (row.ToBelow) Line(path, Centre(row.Lane), middle, height);
+            foreach (var branch in row.Branches) Leaving(path, row.Lane, branch, middle, height);
             foreach (var edge in row.Edges)
             {
-                if (edge.Joins is { } joins) Arriving(path, edge.Lane, joins);
-                else Line(path, Centre(edge.Lane), 0, RowHeight);
+                if (edge.Joins is { } joins) Arriving(path, edge.Lane, joins, middle);
+                else Line(path, Centre(edge.Lane), 0, height);
             }
         }
-        using (context.PushClip(new Rect(0, 0, drawn * LaneWidth, RowHeight)))
+        using (context.PushClip(new Rect(0, 0, drawn * LaneWidth, height)))
         {
             context.DrawGeometry(null, new Pen(Ui.Hint, 1.5), geometry);
-            context.DrawEllipse(marked ? Ui.Accent : Ui.Hint, null, new Point(Centre(row.Lane), Middle), marked ? 4.5 : 3.5, marked ? 4.5 : 3.5);
+            context.DrawEllipse(marked ? Ui.Accent : Ui.Hint, null, new Point(Centre(row.Lane), middle), marked ? 4.5 : 3.5, marked ? 4.5 : 3.5);
         }
     }
 }

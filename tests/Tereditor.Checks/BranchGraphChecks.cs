@@ -108,6 +108,7 @@ internal static class BranchGraphChecks
         CommitReviews(root, remote: false);
         CommitReviews(root, remote: true);
         Fixtures(root);
+        LayoutChecks(root);
         var repo = Repository(root);
         if (!Directory.Exists(Path.Combine(repo, ".git"))) return;
         RunUi(root, remote: false);
@@ -460,6 +461,95 @@ internal static class BranchGraphChecks
         E2eWorkspace.Until(() => blank.MessageText == "No commits on any branch yet.");
         Require(blank.MessageText == "No commits on any branch yet.", "The next read after a failure recovers.");
         Console.WriteLine("PASS branch graph UI: project switch reset, empty history and failed read");
+    }
+
+
+    // A repository of this many empty commits, written in one fast-import so 5000 of them cost one process.
+    private static string History(string directory, int count)
+    {
+        var repo = IsolatedGit.Repository(directory);
+        if (count <= 1) return repo;
+        var seed = Git(repo, "rev-parse", "HEAD");
+        var stream = new System.Text.StringBuilder();
+        for (var index = 1; index < count; index++)
+        {
+            var message = $"commit {index}";
+            stream.Append("commit refs/heads/main\ncommitter c <c@x.invalid> ").Append(1_700_000_000 + index).Append(" +0000\ndata ").Append(message.Length).Append('\n').Append(message).Append('\n');
+            if (index == 1) stream.Append("from ").Append(seed).Append('\n');
+            stream.Append('\n');
+        }
+        var start = new System.Diagnostics.ProcessStartInfo("git", "fast-import --quiet") { WorkingDirectory = repo, RedirectStandardInput = true, RedirectStandardError = true };
+        using (var process = System.Diagnostics.Process.Start(start)!)
+        {
+            var error = process.StandardError.ReadToEndAsync();
+            process.StandardInput.Write(stream.ToString());
+            process.StandardInput.Close();
+            process.WaitForExit();
+            Require(process.ExitCode == 0, error.GetAwaiter().GetResult());
+        }
+        Git(repo, "reset", "-q", "--hard", "main");
+        return repo;
+    }
+
+    // The list starts at the top of the pane however few commits there are, and every dot and line is centered on its row.
+    private static void LayoutChecks(string root)
+    {
+        var directory = Path.Combine(root, "branch-graph", "layout");
+        using var isolated = new IsolatedGit(Path.Combine(directory, "git"));
+        foreach (var count in new[] { 1, 5, 5000 })
+        {
+            var repo = History(Path.Combine(directory, "commits-" + count), count);
+            using var app = new E2eWorkspace(repo, profileRoot: Path.Combine(directory, "profile-" + count));
+            E2eWorkspace.Until(() => app.Window.WorkspaceMounted && app.Workbench.PluginLoader.Registry.Active.Contains(BranchGraphPlugin.Id));
+            E2eWorkspace.Until(() => app.Window.Layout.Tool(Tool) is not null);
+            app.Window.Layout.RestoreTool(Tool);
+            E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<GraphPanel>().Any(panel => panel.IsEffectivelyVisible && panel.Rows > 0));
+            var panel = Panel(app);
+            Dispatcher.UIThread.RunJobs();
+            var scroll = panel.GetLogicalDescendants().OfType<ScrollViewer>().Single();
+            var rows = panel.GetLogicalDescendants().OfType<GraphCommitRow>().OrderBy(row => row.TranslatePoint(default, scroll)!.Value.Y).ToArray();
+            Require(rows.Length == Math.Min(count, rows.Length) && rows.Length > 0, $"{count} commits: rows are built.");
+            var top = rows[0].TranslatePoint(default, scroll)!.Value.Y;
+            Require(Math.Abs(top) < 0.5 && scroll.Offset.Y == 0, $"{count} commits: the list starts at the top of the pane (first row at {top}, viewport {scroll.Viewport.Height}).");
+            foreach (var row in rows.Take(8))
+            {
+                var at = row.TranslatePoint(default, scroll)!.Value.Y;
+                var dot = row.Lanes.TranslatePoint(new Point(0, row.Lanes.DotY), scroll)!.Value.Y;
+                Require(Math.Abs(dot - (at + row.Bounds.Height / 2)) < 0.5, $"{count} commits: the dot is centered on its row ({dot} against {at + row.Bounds.Height / 2}).");
+                Require(Math.Abs(row.Lanes.Bounds.Height - row.Bounds.Height) < 0.5, $"{count} commits: the lanes span the whole row.");
+            }
+            if (count == 5000)
+            {
+                Require(scroll.Extent.Height >= panel.Rows * LaneArt.RowHeight, "5000 commits: the scroller is as tall as the rows read.");
+                scroll.Offset = new Vector(0, 1234.5);
+                Dispatcher.UIThread.RunJobs();
+                foreach (var row in panel.GetLogicalDescendants().OfType<GraphCommitRow>())
+                {
+                    var content = row.TranslatePoint(default, scroll)!.Value.Y + scroll.Offset.Y;
+                    Require(Math.Abs(content / LaneArt.RowHeight - Math.Round(content / LaneArt.RowHeight)) < 0.01, $"5000 commits: a scrolled row sits on its slot ({content}).");
+                }
+            }
+            Console.WriteLine($"PASS branch graph UI: {count} commit(s) start at the top with each dot centered on its row");
+        }
+        RowHeights();
+    }
+
+    // One row at several heights: the dot and the two lines of text stay centered on it.
+    private static void RowHeights()
+    {
+        foreach (var height in new[] { 36d, 40d, 56d, 72d })
+        {
+            var row = new GraphCommitRow(null!, () => "w", GraphLanes.Layout([Commit("a")]).Rows[0], 1, 1, [], _ => { }, _ => { }, _ => { }) { Height = height, Width = 400 };
+            var host = new Window { Width = 400, Height = 200, Content = row };
+            host.Show();
+            Dispatcher.UIThread.RunJobs();
+            var lanes = row.Lanes;
+            Require(Math.Abs(lanes.Bounds.Height - height) < 0.5 && Math.Abs(lanes.DotY - height / 2) < 0.5, $"Row height {height}: the lanes span the row and the dot sits at its middle.");
+            var (textTop, textBottom) = row.TextSpan;
+            Require(Math.Abs((textTop + textBottom) / 2 - height / 2) < 1, $"Row height {height}: the two lines of text are centered on the row ({textTop}..{textBottom}).");
+            host.Close();
+        }
+        Console.WriteLine("PASS branch graph UI: dot and text stay centered at several row heights");
     }
 
     private static void Parsing()
