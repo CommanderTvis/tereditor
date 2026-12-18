@@ -129,11 +129,10 @@ internal sealed class ChatProcess
 
     internal static string ResolveUnixExecutable(string executable, string workingDirectory)
     {
-        var candidates = executable.Contains('/') ? new[] { Path.GetFullPath(executable, workingDirectory) }
-            : (Environment.GetEnvironmentVariable("PATH") ?? "/usr/bin:/bin").Split(':')
-                .Select(directory => Path.GetFullPath(Path.Combine(directory.Length == 0 ? workingDirectory : directory, executable), workingDirectory));
-        foreach (var candidate in candidates)
-            if (!Directory.Exists(candidate) && Access(candidate, 1) == 0) return candidate;
+        // A bare name is looked up on the host's PATH (the login shell's), never in relative entries such as the workspace.
+        if (!executable.Contains('/')) return Tereditor.Plugins.Api.Host.ExecutableSearch.Find(executable) ?? throw new System.ComponentModel.Win32Exception(2);
+        var candidate = Path.GetFullPath(executable, workingDirectory);
+        if (!Directory.Exists(candidate) && Access(candidate, 1) == 0) return candidate;
         throw new System.ComponentModel.Win32Exception(2);
     }
 

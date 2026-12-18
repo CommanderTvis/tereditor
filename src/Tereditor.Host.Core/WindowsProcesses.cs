@@ -6,11 +6,7 @@ internal static class WindowsProcesses
 {
     internal static string DefaultShell()
     {
-        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(directory.Trim('"'), "pwsh.exe");
-            if (File.Exists(candidate)) return Path.GetFullPath(candidate);
-        }
+        if (Tereditor.Plugins.Api.Host.ExecutableSearch.Find("pwsh.exe") is { } found) return Path.GetFullPath(found);
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "WindowsPowerShell", "v1.0", "powershell.exe");
     }
 

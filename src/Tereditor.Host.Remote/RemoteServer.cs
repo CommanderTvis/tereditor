@@ -24,6 +24,7 @@ public static class RemoteServer
         var builder = Builder(address, port);
         builder.Services.AddSingleton<IWorkspaceHost>(new WorkspaceHost(root));
         var state = new HostStateStore(stateDirectory);
+        state.StartToolPath();
         builder.Services.AddSingleton<IHostStateService>(state);
         // Sessions belong to the host: they outlive client connections and end when the host stops.
         var pty = terminals as PtyTerminalService ?? (terminals is null ? new PtyTerminalService(recordingsDirectory: stateDirectory is null ? null : Path.Combine(stateDirectory, "terminals"), replayBytes: () => state.Current.Settings.TerminalReplayKb * 1024, keepAfterExit: () => state.Current.Settings.TerminalKeepAfterExit,

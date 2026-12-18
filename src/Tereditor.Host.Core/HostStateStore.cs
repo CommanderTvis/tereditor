@@ -108,6 +108,28 @@ public sealed partial class HostStateStore : IHostStateService
     }
     private PtyTerminalService? terminals;
 
+    private ToolPath? toolPath;
+
+    /// <summary>
+    /// Starts the process's tool PATH resolution in the background (<see cref="ToolPath"/>) and follows it: the state shows the PATH in use and
+    /// the user's added folders reach it. Composition roots call it once; the checks turn <see cref="ToolPath.AutoStart"/> off.
+    /// </summary>
+    public void StartToolPath()
+    {
+        if (!ToolPath.AutoStart || OperatingSystem.IsBrowser() || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) return;
+        AttachToolPath(ToolPath.StartShared(path is null ? null : Path.GetDirectoryName(path)));
+    }
+
+    /// <summary>Follows <paramref name="resolver"/>: its status reaches the state, never persisted, and the added folders reach it.</summary>
+    internal void AttachToolPath(ToolPath resolver)
+    {
+        toolPath = resolver;
+        resolver.Changed += status => Mutate(current => current.ToolPath == status ? current : current with { ToolPath = status }, persist: false);
+        var extra = ToolPath.SplitExtra(Snapshot.Settings.ExtraPath);
+        _ = Task.Run(() => resolver.SetExtra(extra), CancellationToken.None);
+        Mutate(current => current.ToolPath == resolver.Status ? current : current with { ToolPath = resolver.Status }, persist: false);
+    }
+
     private void PublishOwnedProcesses()
     {
         Mutate(current =>
@@ -362,6 +384,11 @@ public sealed partial class HostStateStore : IHostStateService
                 if (JsonSerializer.Deserialize(answer.Key ?? "", HostJson.Default.TerminalRef) is { } answered) ResumeAnswered?.Invoke(answered, answer.Value);
             foreach (var answer in changes.Where(change => change.Kind == "terminal-emigration-answer"))
                 if (emigrationAnswers.TryRemove(answer.Key ?? "", out var waiting)) waiting.TrySetResult(answer.Value == "approve");
+            if (toolPath is { } tools)
+            {
+                if (previous.Settings.ExtraPath != next.Settings.ExtraPath) _ = Task.Run(() => tools.SetExtra(ToolPath.SplitExtra(next.Settings.ExtraPath)), CancellationToken.None);
+                if (changes.Any(change => change.Kind == "tool-path-refresh")) _ = Task.Run(() => tools.ResolveAsync(CancellationToken.None), CancellationToken.None);
+            }
             if (previous.Settings.LspEnabled && !next.Settings.LspEnabled && languages is { } languageService)
                 await languageService.SuspendAsync();
             if (previous.Settings.LanguageLimits != next.Settings.LanguageLimits && languages is { } limited)
@@ -811,6 +838,8 @@ public sealed partial class HostStateStore : IHostStateService
                 if (value is not ("resume" or "fresh" or "quit") || JsonSerializer.Deserialize(key, HostJson.Default.TerminalRef) is null)
                     throw new ArgumentException("A resume answer names a terminal and is resume, fresh or quit.");
                 return current;
+            case "tool-path-refresh":
+                return current;
             case "terminal-guard-dismiss":
                 var dismissed = JsonSerializer.Deserialize(key, HostJson.Default.TerminalRef) ?? throw new ArgumentException("A terminal is required.");
                 if (!long.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seen))
@@ -873,6 +902,7 @@ public sealed partial class HostStateStore : IHostStateService
                     "default-agent" when HostSettings.ValidDefaultAgent(value) => settings with { DefaultAgent = value },
                     "serve-on-start" when bool.TryParse(value, out var serve) => settings with { ServeOnStart = serve },
                     "developer-mode" when bool.TryParse(value, out var developer) => settings with { DeveloperMode = developer },
+                    "extra-path" when ToolPath.NormalizeExtra(ToolPath.SplitExtra(value)) is { } folders => settings with { ExtraPath = string.Join('\n', folders) },
                     "terminal-option-as-alt" when bool.TryParse(value, out var optionAsAlt) => settings with { TerminalOptionAsAlt = optionAsAlt },
                     "bell-features" when HostSettings.NormalizeBellFeatures(value) is { } bell => settings with { BellFeatures = bell },
                     _ when key.StartsWith("language-server:", StringComparison.Ordinal) => settings with { LanguageServers = SetLanguageServer(settings.LanguageServers, key[16..], value) },

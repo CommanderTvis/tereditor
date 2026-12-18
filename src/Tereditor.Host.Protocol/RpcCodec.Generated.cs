@@ -217,6 +217,8 @@ internal static class RpcCodec
         RpcMessage<ProjectRecordMessage>.Read = static (ref ProtoReader reader) => ReadProjectRecordMessage(ref reader, null);
         RpcMessage<StateReply>.Write = WriteStateReply;
         RpcMessage<StateReply>.Read = static (ref ProtoReader reader) => ReadStateReply(ref reader, null);
+        RpcMessage<ToolPathMessage>.Write = WriteToolPathMessage;
+        RpcMessage<ToolPathMessage>.Read = static (ref ProtoReader reader) => ReadToolPathMessage(ref reader, null);
         RpcMessage<TerminalGuardNoticeMessage>.Write = WriteTerminalGuardNoticeMessage;
         RpcMessage<TerminalGuardNoticeMessage>.Read = static (ref ProtoReader reader) => ReadTerminalGuardNoticeMessage(ref reader, null);
         RpcMessage<WorkspaceCreatorMessage>.Write = WriteWorkspaceCreatorMessage;
@@ -3633,6 +3635,7 @@ internal static class RpcCodec
         if (value.DefaultAgent is { } field47) writer.String(47, field47);
         if (value.ChangesOutlineWidth != 0) writer.Int32(48, value.ChangesOutlineWidth);
         if (value.DeveloperMode) writer.Bool(49, value.DeveloperMode);
+        if (value.ExtraPath is { } field50) writer.String(50, field50);
     }
 
     private static SettingsMessage ReadSettingsMessage(ref ProtoReader reader, SettingsMessage? value)
@@ -3688,6 +3691,7 @@ internal static class RpcCodec
                 case 47: value.DefaultAgent = reader.String(); break;
                 case 48: value.ChangesOutlineWidth = reader.Int32(); break;
                 case 49: value.DeveloperMode = reader.Bool(); break;
+                case 50: value.ExtraPath = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }
@@ -3963,6 +3967,12 @@ internal static class RpcCodec
                 if (item is not null) WriteTerminalGuardNoticeMessage(writer, item);
                 writer.EndMessage(start);
             }
+        if (value.ToolPath is { } field36)
+        {
+            var start = writer.BeginMessage(36);
+            WriteToolPathMessage(writer, field36);
+            writer.EndMessage(start);
+        }
     }
 
     private static StateReply ReadStateReply(ref ProtoReader reader, StateReply? value)
@@ -4148,6 +4158,38 @@ internal static class RpcCodec
                     reader.Leave(outer);
                     break;
                 }
+                case 36:
+                {
+                    var outer = reader.Enter();
+                    value.ToolPath = ReadToolPathMessage(ref reader, value.ToolPath);
+                    reader.Leave(outer);
+                    break;
+                }
+                default: reader.Skip(); break;
+            }
+        }
+        return value;
+    }
+
+    private static void WriteToolPathMessage(ProtoWriter writer, ToolPathMessage value)
+    {
+        if (value.Path is { } field1) writer.String(1, field1);
+        if (value.Source is { } field2) writer.String(2, field2);
+        if (value.Shell is { } field3) writer.String(3, field3);
+        if (value.Problem is { } field4) writer.String(4, field4);
+    }
+
+    private static ToolPathMessage ReadToolPathMessage(ref ProtoReader reader, ToolPathMessage? value)
+    {
+        value ??= new();
+        while (reader.Next())
+        {
+            switch (reader.Field)
+            {
+                case 1: value.Path = reader.String(); break;
+                case 2: value.Source = reader.String(); break;
+                case 3: value.Shell = reader.String(); break;
+                case 4: value.Problem = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }

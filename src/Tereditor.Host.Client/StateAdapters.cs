@@ -113,6 +113,7 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
             OnboardingDone = reply.Settings.OnboardingDone,
             ChangesOutlineWidth = HostSettings.ValidChangesOutlineWidth(reply.Settings.ChangesOutlineWidth) ? reply.Settings.ChangesOutlineWidth : 0,
             DeveloperMode = reply.Settings.DeveloperMode,
+            ExtraPath = reply.Settings.ExtraPath,
             DefaultAgent = HostSettings.ValidDefaultAgent(reply.Settings.DefaultAgent ?? "") ? reply.Settings.DefaultAgent ?? "" : "",
             BellFeatures = HostSettings.NormalizeBellFeatures(reply.Settings.BellFeatures) is { } bell && reply.Settings.BellFeatures.Length > 0 ? bell : HostSettings.DefaultBellFeatures,
             CustomHighlighting = reply.Settings.CustomHighlighting,
@@ -176,7 +177,8 @@ public sealed class RemoteStateAdapter : IHostStateService, IDisposable
         OwnedProcesses = reply.OwnedProcesses.Select(owned => new OwnedProcessInfo(new(owned.WorkspaceId, owned.TabKey), owned.Pid, owned.Description)).ToArray(),
         FailedEmigrations = reply.FailedEmigrations.Select(request => new TerminalEmigrationRequest(request.Id, new(request.WorkspaceId, request.TabKey), request.Target, request.Reason)).ToArray(),
         ResumeOffers = reply.ResumeOffers.Select(offer => new TerminalResumeOffer(new(offer.WorkspaceId, offer.TabKey), offer.Agent, offer.SessionId, offer.OpenElsewhere, offer.OwnerText, offer.QuitConfirmation, offer.Progress)).ToArray(),
-        GuardNotices = reply.GuardNotices.Select(notice => new TerminalGuardNotice(new(notice.WorkspaceId, notice.TabKey), notice.Text, notice.Lines.ToArray(), notice.Count, notice.Sequence)).ToArray()
+        GuardNotices = reply.GuardNotices.Select(notice => new TerminalGuardNotice(new(notice.WorkspaceId, notice.TabKey), notice.Text, notice.Lines.ToArray(), notice.Count, notice.Sequence)).ToArray(),
+        ToolPath = reply.ToolPath is { } tools ? new HostToolPath(tools.Path, tools.Source, tools.Shell, tools.Problem) : null
     };
 
     public void Dispose() => channel.Dispose();

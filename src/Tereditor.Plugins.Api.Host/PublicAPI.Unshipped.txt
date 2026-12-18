@@ -1170,3 +1170,9 @@ Tereditor.Plugins.Api.Host.RepoHostRemote.Url.get -> string!
 Tereditor.Plugins.Api.Host.RepoHostRemote.Url.init -> void
 Tereditor.Plugins.Api.Host.IPluginHostContext.StartTerminalAsync(Tereditor.Plugins.Api.TerminalRef! terminal, string! program, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Plugins.Api.Host.IPluginHostContext.CloseTerminalAsync(Tereditor.Plugins.Api.TerminalRef! terminal, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+Tereditor.Plugins.Api.Host.ExecutableSearch
+static Tereditor.Plugins.Api.Host.ExecutableSearch.Find(string! name, string? path = null) -> string?
+static Tereditor.Plugins.Api.Host.ExecutableSearch.FindAsync(string! name, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<string?>!
+static Tereditor.Plugins.Api.Host.ExecutableSearch.Resolving.get -> bool
+static Tereditor.Plugins.Api.Host.ExecutableSearch.SearchPath.get -> string!
+static Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!

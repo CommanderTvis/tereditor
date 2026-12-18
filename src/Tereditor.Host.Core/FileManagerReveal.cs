@@ -108,12 +108,6 @@ public static class FileManagerReveal
     private static string? Locate(string name)
     {
         if (OperatingSystem.IsWindows()) return null;
-        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(directory, name);
-            if (File.Exists(candidate) && (File.GetUnixFileMode(candidate) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
-                return candidate;
-        }
-        return null;
+        return Tereditor.Plugins.Api.Host.ExecutableSearch.Find(name);
     }
 }

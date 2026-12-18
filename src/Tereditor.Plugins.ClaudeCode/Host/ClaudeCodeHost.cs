@@ -151,7 +151,11 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             var id = p.SessionId ?? AgentResume.LatestSessionId(p.WorkspaceId);
             return new SessionModeResult(id, id is null ? null : AgentResume.SessionCodeMode(p.WorkspaceId, id));
         }, ct));
-        context.Method(ClaudeCodeContract.Installed, async (_, _, _) => await Task.Run(() => AgentExecutable.Probe(Command())));
+        context.Method(ClaudeCodeContract.Installed, async (_, _, token) =>
+        {
+            await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(token);
+            return await Task.Run(() => AgentExecutable.Probe(Command()), token);
+        });
         context.Method(ClaudeCodeContract.SystemPromptGet, (_, _, _) => Done(new SystemPromptFile(SystemPrompt.FilePath(), SystemPrompt.IgnoredEdits())));
         // The project's disable-list is the only way to shape the instructions; the generated files are never edited.
         InstructionSectionList WithEdits(InstructionSectionList list) => new()

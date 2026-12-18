@@ -46,6 +46,7 @@
     "TerminalHiddenChips": "",
     "GroupWorkspacesUnderCreator": false,
     "DeveloperMode": false,
+    "ExtraPath": "",
     "SettleIdleDays": 14,
     "FutureSetting": {
       "nested": [

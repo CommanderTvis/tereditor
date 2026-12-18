@@ -45,8 +45,25 @@ internal static class ChildProcess
         if (OperatingSystem.IsWindows()) return RunPortableAsync(file, workingDirectory, arguments, budget, ct, environment);
         Posix.EnsureSupported();
         var variables = LiveEnvironment(environment);
-        var program = Locate(file, variables.GetValueOrDefault("PATH") ?? "")
-            ?? throw new Win32Exception(2, $"{file} was not found on PATH.");
+        if (Locate(file, variables.GetValueOrDefault("PATH") ?? "") is { } program) return Start(file, program, workingDirectory, arguments, variables, budget, ct);
+        // Before the host has the login shell's PATH, a program found there looks missing: wait for it, then look again.
+        if (Tereditor.Plugins.Api.Host.ExecutableSearch.Resolving) return LocateLaterAsync(file, workingDirectory, arguments, budget, ct, environment);
+        throw new Win32Exception(2, $"{file} was not found on PATH.");
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task<Result> LocateLaterAsync(string file, string workingDirectory, string[] arguments, TimeSpan budget, CancellationToken ct,
+        IReadOnlyDictionary<string, string?>? environment)
+    {
+        await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(ct).ConfigureAwait(false);
+        var variables = LiveEnvironment(environment);
+        var program = Locate(file, variables.GetValueOrDefault("PATH") ?? "") ?? throw new Win32Exception(2, $"{file} was not found on PATH.");
+        return await Start(file, program, workingDirectory, arguments, variables, budget, ct).ConfigureAwait(false);
+    }
+
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static Task<Result> Start(string file, string program, string workingDirectory, string[] arguments, Dictionary<string, string> variables, TimeSpan budget, CancellationToken ct)
+    {
         var completion = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
         // One thread owns the child from spawn to reap, so its pipes are read from the first byte.
         new Thread(() =>
@@ -93,18 +110,7 @@ internal static class ChildProcess
 
     /// <summary>Resolves a bare program name against <paramref name="path"/>, as the child would see it.</summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
-    internal static string? Locate(string file, string path)
-    {
-        if (file.Contains('/')) return file;
-        foreach (var directory in path.Split(':', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(directory, file);
-            if (File.Exists(candidate) &&
-                (File.GetUnixFileMode(candidate) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
-                return candidate;
-        }
-        return null;
-    }
+    internal static string? Locate(string file, string path) => file.Contains('/') ? file : Tereditor.Plugins.Api.Host.ExecutableSearch.Find(file, path);
 
     private static Result Run(string file, string program, string workingDirectory, string[] args, Dictionary<string, string> variables,
         TimeSpan budget, CancellationToken ct)

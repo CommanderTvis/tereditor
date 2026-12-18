@@ -95,6 +95,8 @@ public sealed class SettingsMessage
     [ProtoMember(48)] public int ChangesOutlineWidth { get; set; }
     /// <summary>False, the default, from a host that predates the setting (protocol 31).</summary>
     [ProtoMember(49)] public bool DeveloperMode { get; set; }
+    /// <summary>Empty, the default, from a host that predates the setting (protocol 32).</summary>
+    [ProtoMember(50)] public string ExtraPath { get; set; } = "";
 }
 
 [ProtoContract]
@@ -169,6 +171,17 @@ public sealed class StateReply
     // Empty when the host does not report its home folder.
     [ProtoMember(34)] public string HomeDirectory { get; set; } = "";
     [ProtoMember(35)] public List<TerminalGuardNoticeMessage> GuardNotices { get; set; } = [];
+    // Null from a host that predates it (protocol 32).
+    [ProtoMember(36)] public ToolPathMessage? ToolPath { get; set; }
+}
+
+[ProtoContract]
+public sealed class ToolPathMessage
+{
+    [ProtoMember(1)] public string Path { get; set; } = "";
+    [ProtoMember(2)] public string Source { get; set; } = "";
+    [ProtoMember(3)] public string Shell { get; set; } = "";
+    [ProtoMember(4)] public string Problem { get; set; } = "";
 }
 
 [ProtoContract]

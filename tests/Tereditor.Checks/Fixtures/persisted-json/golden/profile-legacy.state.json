@@ -45,7 +45,8 @@
     "Accent": "",
     "TerminalHiddenChips": "",
     "GroupWorkspacesUnderCreator": true,
-    "DeveloperMode": false
+    "DeveloperMode": false,
+    "ExtraPath": ""
   },
   "KeymapPresets": [],
   "Projects": [

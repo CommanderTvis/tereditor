@@ -12,7 +12,7 @@ internal sealed record ToolProbe(string State, string Path, string Source, strin
 internal sealed partial class LanguageServers
 {
     private static readonly TimeSpan ProbeLifetime = TimeSpan.FromSeconds(30);
-    private readonly ConcurrentDictionary<(string Workspace, string Executable, string Home, string Override, ToolchainSource Source, int Minimum, bool Runtimes), (DateTime Time, ToolProbe Probe)> probes = new();
+    private readonly ConcurrentDictionary<(string Workspace, string Executable, string Home, string Override, ToolchainSource Source, int Minimum, bool Runtimes, string Path), (DateTime Time, ToolProbe Probe)> probes = new();
 
     /// <summary>The user's host-wide tool paths from host state, as a JSON object of executable name to absolute path.</summary>
     internal Func<string> ToolPaths { get; set; } = () => "";
@@ -60,7 +60,8 @@ internal sealed partial class LanguageServers
     {
         var chosen = ToolOverride(executable);
         var source = Toolchain;
-        var key = (workspace, executable, homeVariable, chosen, source, minimumMajor, RuntimesEnabled());
+        // The PATH is part of the key: once the host has the login shell's PATH (or the user adds a folder), no miss from before is kept.
+        var key = (workspace, executable, homeVariable, chosen, source, minimumMajor, RuntimesEnabled(), ExecutableSearch.SearchPath);
         if (!fresh && probes.TryGetValue(key, out var cached) && DateTime.UtcNow - cached.Time < ProbeLifetime) return cached.Probe;
         Interlocked.Increment(ref ProbeRuns);
         var probe = Probe(executable, workspace, homeVariable, chosen, source, minimumMajor);

@@ -166,6 +166,8 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
 
     private async Task<(string? Login, string Note)> RunGhAsync(CancellationToken cancellationToken)
     {
+        // The answer is cached, so it waits for the host's PATH rather than remember a miss from before it was resolved.
+        await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(cancellationToken);
         var program = FindOnPath("gh");
         if (program is null) return (null, "the GitHub CLI (gh) was not found");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -200,14 +202,7 @@ internal sealed partial class AcpSignIn(Func<string, string?> environment, strin
         catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { return (null, "the GitHub CLI (gh) could not be run"); }
     }
 
-    private string? FindOnPath(string name)
-    {
-        string[] names = OperatingSystem.IsWindows() ? [name + ".exe", name + ".cmd", name + ".bat"] : [name];
-        foreach (var directory in (environment("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            foreach (var candidate in names)
-                if (File.Exists(Path.Combine(directory, candidate))) return Path.Combine(directory, candidate);
-        return null;
-    }
+    private string? FindOnPath(string name) => Tereditor.Plugins.Api.Host.ExecutableSearch.Find(name, environment("PATH") ?? "");
 
     /// <summary>
     /// The exact line a terminal runs for a terminal login: the method's own program (a bare name that is the entry's program is the entry's launch command)

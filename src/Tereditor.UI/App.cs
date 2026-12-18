@@ -341,6 +341,10 @@ public sealed partial class App : Application
         var token = chosen?.Token ?? Environment.GetEnvironmentVariable("TEREDITOR_TOKEN") ?? "";
         // The local host's state always migrates, so a remote session never leaves pre-host fields behind.
         var local = profile.OpenState();
+#if !ANDROID && !BROWSER
+        // Tools the app looks for or starts run with the login shell's PATH, resolved in the background.
+        local.StartToolPath();
+#endif
         var remote = !string.IsNullOrEmpty(endpoint);
         // Every window's project session is the same client of the host as the state subscription.
         var connection = new HostConnection();

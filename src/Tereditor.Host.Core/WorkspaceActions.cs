@@ -95,17 +95,7 @@ public sealed partial class ProjectServices
         using var process = Process.Start(start) ?? throw new IOException("Failed to launch the requested application.");
     }
 
-    private static string? Which(string bin)
-    {
-        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            var candidate = Path.Combine(directory, bin);
-            if (!File.Exists(candidate)) continue;
-            if (OperatingSystem.IsWindows() || (File.GetUnixFileMode(candidate) & (UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute)) != 0)
-                return candidate;
-        }
-        return null;
-    }
+    private static string? Which(string bin) => Tereditor.Plugins.Api.Host.ExecutableSearch.Find(bin);
 
     private static async Task<string[]> RemotesAsync(string currentRoot, CancellationToken cancellationToken) =>
         (await GitRepository.RunAsync(currentRoot, cancellationToken, "remote")).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);

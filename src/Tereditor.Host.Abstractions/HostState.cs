@@ -108,6 +108,11 @@ public sealed record HostSettings
     /// external plugins are listed but nothing of theirs runs. They run with the user's full trust: no sandbox, no signature. Protocol 31.
     /// </summary>
     public bool DeveloperMode { get; init; }
+    /// <summary>
+    /// Folders the host searches for tools after the login shell's PATH, one absolute path per line; empty adds none. For tools the
+    /// shell's PATH does not reach, such as a folder set up only in a terminal profile. Protocol 32.
+    /// </summary>
+    public string ExtraPath { get; set; } = "";
 
     /// <summary>Whether <paramref name="value"/> can be a default agent: empty, or a well-formed plugin id.</summary>
     public const int MinChangesOutlineWidth = 160, MaxChangesOutlineWidth = 1200;
@@ -256,7 +261,17 @@ public sealed record HostState
     public string? HomeDirectory { get; init; }
     /// <summary>Whether this client's own connection to the host runs over Tailscale, as the host saw it; false for embedded and other transports.</summary>
     public bool ConnectedThroughTailscale { get; init; }
+    /// <summary>The PATH the host finds and runs tools with, and where it came from; null from a host that does not report it (below protocol 32). Never persisted.</summary>
+    public HostToolPath? ToolPath { get; init; }
 }
+
+/// <summary>
+/// The PATH the host finds and runs tools with. <paramref name="Source"/> says where its first part came from: <c>shell</c> (the user's
+/// login shell), <c>cache</c> (the login shell's PATH from the last start, while the shell is asked again), <c>registry</c> (Windows'
+/// machine and user PATH), <c>terminal</c> (the app was started from a shell and keeps that shell's PATH first) or <c>process</c> (only the PATH the app started with, plus the usual tool folders). <paramref name="Shell"/>
+/// is the shell asked, empty on Windows; <paramref name="Problem"/> is why the shell gave nothing, empty when it did.
+/// </summary>
+public sealed record HostToolPath(string Path, string Source, string Shell, string Problem);
 
 public sealed record TerminalAgent(TerminalRef Terminal, TerminalAgentRecord Record);
 
@@ -347,6 +362,8 @@ public sealed record HostStateChange(string Kind, string Key = "", string Value 
     public static HostStateChange QuitOwnerAndResume(TerminalRef terminal) => new("terminal-resume-answer", JsonSerializer.Serialize(terminal, HostAbstractionsJson.Default.TerminalRef), "quit");
     /// <summary>Dismisses a tab's memory guard banner for every client, up to the notice <paramref name="sequence"/> the client showed.</summary>
     public static HostStateChange DismissGuardNotice(TerminalRef terminal, long sequence) => new("terminal-guard-dismiss", JsonSerializer.Serialize(terminal, HostAbstractionsJson.Default.TerminalRef), sequence.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    /// <summary>Asks the host to read the login shell's PATH again (the registry's on Windows). Protocol 32.</summary>
+    public static HostStateChange RefreshToolPath() => new("tool-path-refresh");
     public static HostStateChange PluginPaths(IReadOnlyList<string> paths) => new("plugin-paths", Value: JsonSerializer.Serialize(paths, HostAbstractionsJson.Default.IReadOnlyListString));
 }
 

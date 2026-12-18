@@ -68,6 +68,7 @@ try
 {
     Directory.CreateDirectory(stateDirectory);
     state = new HostStateStore(stateDirectory);
+    state.StartToolPath();
 }
 catch (Exception error) when (error is IOException or UnauthorizedAccessException)
 {

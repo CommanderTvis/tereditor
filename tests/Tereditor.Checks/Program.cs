@@ -58,6 +58,8 @@ internal static class Program
         Tereditor.UI.UnifiedChrome.Override = false;
         // A fresh profile would open the first-run guide over the workbench; the harness marks it done, and OnboardingChecks clears this for its own stores.
         HostStateStore.FreshOnboardingDone = true;
+        // No check runs the developer's own login shell or rewrites this process's PATH; ToolPathChecks drives fake shells itself.
+        ToolPath.AutoStart = false;
         Directory.CreateDirectory(root);
         // The memory guard keeps its events in a file under the home folder; no check may write the developer's own.
         Tereditor.Host.Core.GuardEventLog.Path = Path.Combine(root, "logs", "memory-guard.log");
@@ -250,6 +252,11 @@ internal static class Program
         if (args.SequenceEqual(["--agent-session-ownership"]))
         {
             AgentSessionOwnershipChecks.Run(root).GetAwaiter().GetResult();
+            return;
+        }
+        if (args.SequenceEqual(["--tool-path"]))
+        {
+            ToolPathChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
         if (args.SequenceEqual(["--owned-processes"]))
@@ -2327,6 +2334,7 @@ internal static class Program
         Gate.Case("plugin-shared-frames", () => PluginSharedFramesChecks.Run(root));
         Gate.Case("plugin-stress", () => PluginStressChecks.Run(root));
         Gate.Case("image-checks", () => ImageChecks.Run(root));
+        Gate.Case("tool-path", () => Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

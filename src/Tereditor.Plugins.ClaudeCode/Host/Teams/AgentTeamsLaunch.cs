@@ -50,7 +50,5 @@ internal static class AgentTeamsLaunch
         return new AgentTeamsProbe(enabledBy) { TeammateTerminals = shimDirectory is not null && CurlOnPath() };
     }
 
-    private static bool CurlOnPath() =>
-        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
-            .Any(directory => Path.IsPathRooted(directory) && File.Exists(Path.Combine(directory, "curl")));
+    private static bool CurlOnPath() => Tereditor.Plugins.Api.Host.ExecutableSearch.Find("curl") is not null;
 }

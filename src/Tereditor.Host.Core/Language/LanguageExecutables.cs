@@ -73,7 +73,7 @@ internal static class LanguageExecutables
     internal static string? FindOnPath(string executable, string workspace, List<string>? rejected = null, string? path = null)
     {
         var extensions = OperatingSystem.IsWindows() ? new[] { ".exe", ".cmd", ".bat", "" } : [""];
-        foreach (var entry in (path ?? Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
+        foreach (var entry in (path ?? Tereditor.Plugins.Api.Host.ExecutableSearch.SearchPath).Split(Path.PathSeparator))
         {
             if (string.IsNullOrWhiteSpace(entry) || !Path.IsPathFullyQualified(entry)) continue;
             foreach (var extension in extensions)

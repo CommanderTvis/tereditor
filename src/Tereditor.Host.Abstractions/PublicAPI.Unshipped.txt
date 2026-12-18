@@ -2199,7 +2199,7 @@ Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.get -> string!
 Tereditor.Host.Abstractions.HostSettings.ActiveKeymap.set -> void
 Tereditor.Host.Abstractions.HostState.KeymapPresets.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.KeymapPreset!>!
 Tereditor.Host.Abstractions.HostState.KeymapPresets.init -> void
-const Tereditor.Host.Abstractions.HostProtocol.Current = 31 -> int
+const Tereditor.Host.Abstractions.HostProtocol.Current = 32 -> int
 const Tereditor.Host.Abstractions.HostProtocol.DeveloperMode = 31 -> int
 const Tereditor.Host.Abstractions.HostProtocol.ChangesOutlineWidth = 30 -> int
 const Tereditor.Host.Abstractions.HostProtocol.Onboarding = 29 -> int
@@ -2476,3 +2476,27 @@ Tereditor.Host.Abstractions.HostSettings.ChangesOutlineWidth.set -> void
 const Tereditor.Host.Abstractions.HostSettings.MinChangesOutlineWidth = 160 -> int
 const Tereditor.Host.Abstractions.HostSettings.MaxChangesOutlineWidth = 1200 -> int
 static Tereditor.Host.Abstractions.HostSettings.ValidChangesOutlineWidth(int value) -> bool
+const Tereditor.Host.Abstractions.HostProtocol.ToolPath = 32 -> int
+override Tereditor.Host.Abstractions.HostToolPath.Equals(object? obj) -> bool
+override Tereditor.Host.Abstractions.HostToolPath.GetHashCode() -> int
+override Tereditor.Host.Abstractions.HostToolPath.ToString() -> string!
+static Tereditor.Host.Abstractions.HostStateChange.RefreshToolPath() -> Tereditor.Host.Abstractions.HostStateChange!
+static Tereditor.Host.Abstractions.HostToolPath.operator !=(Tereditor.Host.Abstractions.HostToolPath? left, Tereditor.Host.Abstractions.HostToolPath? right) -> bool
+static Tereditor.Host.Abstractions.HostToolPath.operator ==(Tereditor.Host.Abstractions.HostToolPath? left, Tereditor.Host.Abstractions.HostToolPath? right) -> bool
+Tereditor.Host.Abstractions.HostSettings.ExtraPath.get -> string!
+Tereditor.Host.Abstractions.HostSettings.ExtraPath.set -> void
+Tereditor.Host.Abstractions.HostState.ToolPath.get -> Tereditor.Host.Abstractions.HostToolPath?
+Tereditor.Host.Abstractions.HostState.ToolPath.init -> void
+Tereditor.Host.Abstractions.HostToolPath
+Tereditor.Host.Abstractions.HostToolPath.<Clone>$() -> Tereditor.Host.Abstractions.HostToolPath!
+Tereditor.Host.Abstractions.HostToolPath.Deconstruct(out string! Path, out string! Source, out string! Shell, out string! Problem) -> void
+Tereditor.Host.Abstractions.HostToolPath.Equals(Tereditor.Host.Abstractions.HostToolPath? other) -> bool
+Tereditor.Host.Abstractions.HostToolPath.HostToolPath(string! Path, string! Source, string! Shell, string! Problem) -> void
+Tereditor.Host.Abstractions.HostToolPath.Path.get -> string!
+Tereditor.Host.Abstractions.HostToolPath.Path.init -> void
+Tereditor.Host.Abstractions.HostToolPath.Problem.get -> string!
+Tereditor.Host.Abstractions.HostToolPath.Problem.init -> void
+Tereditor.Host.Abstractions.HostToolPath.Shell.get -> string!
+Tereditor.Host.Abstractions.HostToolPath.Shell.init -> void
+Tereditor.Host.Abstractions.HostToolPath.Source.get -> string!
+Tereditor.Host.Abstractions.HostToolPath.Source.init -> void

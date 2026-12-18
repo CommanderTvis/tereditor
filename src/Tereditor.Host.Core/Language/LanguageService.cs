@@ -136,6 +136,8 @@ public sealed partial class LanguageService : IAsyncDisposable
         // A file no server of this host owns is answered before anything else looks at the workspace.
         if (OperatingSystem.IsBrowser() && request.Path.Length > 0 && request.Server.Length == 0 && !LanguageSession.IsVirtual(request.Path) && servers.Detect(request.Path) is null)
             return new("unsupported", "No language server is configured for this file type.", Version: request.Version) { Freshness = "unavailable" };
+        // Until the host has the login shell's PATH (a few seconds at most, at start), a tool there would look missing.
+        if (!OperatingSystem.IsBrowser()) await ExecutableSearch.WhenResolvedAsync(token);
         if (request.Operation == "catalog")
         {
             // Settings shows each server's host tools before anything starts; probing reads files and PATH only, never runs a tool.

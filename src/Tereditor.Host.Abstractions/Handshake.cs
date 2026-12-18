@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 31;
+    public const int Current = 32;
+
+    /// <summary>The <c>extra-path</c> setting, the <c>tool-path-refresh</c> change and the state's tool PATH: which PATH the host runs tools with. A host below it rejects both, so a client shows neither.</summary>
+    public const int ToolPath = 32;
 
     /// <summary>The <c>developer-mode</c> setting: external plugins run, each in a plugin process of its own. A host below it rejects the key and runs no external plugin, so a client offers no switch there.</summary>
     public const int DeveloperMode = 31;

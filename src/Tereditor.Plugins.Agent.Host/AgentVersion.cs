@@ -13,6 +13,8 @@ internal sealed record AgentVersion(bool Installed, string? Version, string? Det
     {
         var command = name.ToLowerInvariant();
         static AgentVersion Missing(string detail) => new(false, null, detail);
+        // Before the host has the login shell's PATH, a program it would find there looks missing.
+        await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync();
         try
         {
             using var process = Process.Start(new ProcessStartInfo(executable, ["--version"]) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true });

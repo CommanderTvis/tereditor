@@ -87,6 +87,7 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
             DefaultAgent = state.Settings.DefaultAgent,
             ChangesOutlineWidth = state.Settings.ChangesOutlineWidth,
             DeveloperMode = state.Settings.DeveloperMode,
+            ExtraPath = state.Settings.ExtraPath,
             BellFeatures = state.Settings.BellFeatures,
             CustomHighlighting = state.Settings.CustomHighlighting,
             VerticalCenterTabs = state.Settings.VerticalCenterTabs,
@@ -159,6 +160,7 @@ public sealed class StateRpc(IHostStateService host, IHostApplicationLifetime li
         ResumeOffers = state.ResumeOffers.Select(offer => new TerminalResumeOfferMessage
         { WorkspaceId = offer.Terminal.WorkspaceId, TabKey = offer.Terminal.TabKey, Agent = offer.Agent, SessionId = offer.SessionId, OpenElsewhere = offer.OpenElsewhere, OwnerText = offer.OwnerText, QuitConfirmation = offer.QuitConfirmation, Progress = offer.Progress }).ToList(),
         GuardNotices = state.GuardNotices.Select(notice => new TerminalGuardNoticeMessage
-        { WorkspaceId = notice.Terminal.WorkspaceId, TabKey = notice.Terminal.TabKey, Text = notice.Text, Lines = [.. notice.Lines], Count = notice.Count, Sequence = notice.Sequence }).ToList()
+        { WorkspaceId = notice.Terminal.WorkspaceId, TabKey = notice.Terminal.TabKey, Text = notice.Text, Lines = [.. notice.Lines], Count = notice.Count, Sequence = notice.Sequence }).ToList(),
+        ToolPath = state.ToolPath is { } tools ? new ToolPathMessage { Path = tools.Path, Source = tools.Source, Shell = tools.Shell, Problem = tools.Problem } : null
     };
 }

@@ -344,3 +344,4 @@ developer-mode
 plugin-shared-frames
 plugin-stress
 image-checks
+tool-path

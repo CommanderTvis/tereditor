@@ -127,9 +127,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         return transport;
     }
 
-    private static bool OnPath(string program) =>
-        (System.Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Where(directory => Path.IsPathFullyQualified(directory))
-            .Any(directory => File.Exists(Path.Combine(directory, program)) || OperatingSystem.IsWindows() && File.Exists(Path.Combine(directory, program + ".cmd")));
+    private static bool OnPath(string program) => ExecutableSearch.Find(program) is not null;
 
     /// <summary>What the plugin downloaded: installed agent programs, the registry copy with its icons and Bun's cache. The agent list and the user's sign-ins are not here.</summary>
     internal IEnumerable<string> Downloads => [Path.Combine(DataDirectory, "agents"), Path.Combine(DataDirectory, "registry"), Path.Combine(DataDirectory, "bun")];
