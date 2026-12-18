@@ -1,6 +1,7 @@
 namespace Tereditor.Plugins.Api.Host;
 
 /// <summary>The logger handed to a host half as <see cref="IPluginHostContext.Log"/>, one level per method.</summary>
+[PluginAmbient, PluginCrossing(PluginCrossing.LocalInRunner)]
 public interface IPluginLogger
 {
     /// <summary>Logs a debug message.</summary>

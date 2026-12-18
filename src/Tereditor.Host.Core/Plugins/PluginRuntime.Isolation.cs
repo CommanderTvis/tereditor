@@ -1,5 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 using Tereditor.Host.Core.Plugins.Isolation;
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Isolation;
 
 namespace Tereditor.Host.Core.Plugins;
@@ -26,11 +30,12 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
         }
         var tables = new ActivationTables(registry.NextActivationId());
         if (!Admit(entry, tables)) return;
+        var stamp = PluginFiles.Stamp(entry.Directory!);
         IsolatedPlugin runner;
         try
         {
             runner = await IsolatedPlugin.StartAsync(Seams.Isolation!, entry.Manifest, entry.Directory!, Seams.StateDirectory!,
-                line => Seams.Log(entry.Id, "info", line), lifetime.Token);
+                line => Log(entry.Id, "info", line, null), lifetime.Token);
         }
         catch (Exception error)
         {
@@ -39,17 +44,40 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
                 if (ReferenceEquals(entry.Activation, tables)) entry.Activation = null;
                 (entry.State, entry.Reason) = (PluginStatus.Failed, error.Message);
             }
+            Log(entry.Id, "error", "its process did not start: " + error.Message, null);
             return;
         }
         bool current;
         lock (gate)
         {
             current = ReferenceEquals(entry.Activation, tables);
-            if (current)
+            if (current) tables.Runner = runner;
+        }
+        if (!current)
+        {
+            await runner.DisposeAsync();
+            return;
+        }
+        if (entry.Manifest.Host is not null)
+        {
+            try { await ActivateHostHalfAsync(entry, tables, runner); }
+            catch (Exception error)
             {
-                tables.Runner = runner;
-                (entry.State, entry.Reason) = (PluginStatus.Active, null);
+                lock (gate)
+                {
+                    if (ReferenceEquals(entry.Activation, tables)) entry.Activation = null;
+                    (entry.State, entry.Reason) = (PluginStatus.Failed, error is TimeoutException or IsoCallException { Error: IsoError.DeadlineExceeded }
+                        ? "The plugin's host half did not finish activating in time." : error.Message);
+                }
+                Log(entry.Id, "error", "its host half did not activate: " + entry.Reason, null);
+                await runner.DisposeAsync();
+                return;
             }
+        }
+        lock (gate)
+        {
+            current = ReferenceEquals(entry.Activation, tables);
+            if (current) (entry.State, entry.Reason, entry.Stamp) = (PluginStatus.Active, null, stamp);
         }
         if (!current)
         {
@@ -65,6 +93,67 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
             }
             _ = Schedule();
         }, TaskScheduler.Default);
+    }
+
+    /// <summary>How long a host half's activation may take in its process.</summary>
+    private static readonly TimeSpan HostActivation = TimeSpan.FromSeconds(30);
+
+    // The host half in its process: its contract arrives as names, so the host routes its methods, channels and tools as JSON
+    // through an ordinary host context, while the typed handlers stay in the process.
+    private async Task ActivateHostHalfAsync(PluginEntry entry, ActivationTables tables, IsolatedPlugin runner)
+    {
+        var description = await runner.DescribeHostAsync(lifetime.Token).WaitAsync(HostActivation, lifetime.Token);
+        var contract = IsolatedHostModule.Describe(entry.Id, description);
+        if (PluginRegistry.ContractIntake(contract, entry.Id) is { } refused) throw new InvalidOperationException(refused);
+        lock (gate) entry.Module = new IsolatedHostModule(contract);
+        RecheckNamespace(entry.Id);
+        var context = new PluginHostContext(this, entry, contract, tables);
+        var channels = contract.Channels.ToDictionary(channel => channel.Name, channel => (PluginChannel<JsonElement>)channel, StringComparer.Ordinal);
+        void Register(HostRegistrations registered)
+        {
+            foreach (var name in registered.Methods)
+                context.Method(new PluginMethod<JsonElement, JsonElement>(name), async (parameters, call, cancellationToken) =>
+                    await runner.CallMethodAsync(name, parameters, call.ClientKey, cancellationToken));
+            foreach (var tool in registered.Tools)
+            {
+                var name = tool.Name;
+                JsonObject schema;
+                try { schema = JsonNode.Parse(tool.Schema) as JsonObject ?? throw new JsonException("not an object"); }
+                catch (JsonException error)
+                {
+                    Log(entry.Id, "warn", $"tool {name} was refused: its schema is not a JSON object ({error.Message})", null);
+                    continue;
+                }
+                lock (tables.Registration) tables.ToolSchemas = tables.ToolSchemas.SetItem(name, schema);
+                context.Tool(new PluginTool<JsonElement>(name, tool.Label, tool.Description, async (arguments, call, cancellationToken) =>
+                {
+                    var reply = await runner.RunToolAsync(new HostToolCall(name, arguments.GetRawText(), call.Cwd, call.WorkspaceId,
+                        call.Terminal is { } terminal ? PluginJson.Serialize(terminal) : null), cancellationToken);
+                    return new PluginToolResult(reply.Text) { IsError = reply.IsError };
+                }));
+            }
+        }
+        runner.Published = publish =>
+        {
+            if (!channels.TryGetValue(publish.Channel, out var channel))
+            {
+                Log(entry.Id, "warn", $"a publish on {publish.Channel} was dropped: its contract declares no such channel", null);
+                return;
+            }
+            JsonElement payload;
+            try { payload = JsonDocument.Parse(publish.Payload).RootElement.Clone(); }
+            catch (JsonException) { return; }
+            context.Publish(channel, payload, publish.ClientKey is { } client ? new PluginCall(client) : null);
+        };
+        runner.Registered = registered => Guard(entry.Id, () => Register(registered));
+        context.OnSettings<JsonObject>(settings => _ = Task.Run(async () =>
+        {
+            try { await runner.HostSettingsAsync(IsolatedPlugin.Settings(PluginJson.SerializeToElement(settings))); }
+            catch (Exception error) when (error is IsoCallException or IOException or ObjectDisposedException) { Log(entry.Id, "warn", "its settings did not reach its process: " + error.Message, null); }
+        }));
+        var stored = Seams.State.Current.PluginSettings.TryGetValue(entry.Id, out var space) ? space : (JsonElement?)null;
+        Register(await runner.ActivateHostAsync(IsolatedPlugin.Settings(stored), HostActivation, lifetime.Token));
+        runner.HostActive = true;
     }
 
     // A runner that exited on its own fails its plugin: the activation stops routing and is released, and the state
@@ -95,7 +184,7 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
         lock (gate) runner = registry.Get(pluginId) is { State: PluginStatus.Active, Activation.Runner: { } running } ? running : null;
         if (runner is null) throw new InvalidOperationException($"Plugin {pluginId} is not running in its own process.");
         var stored = Seams.State.Current.PluginSettings.TryGetValue(pluginId, out var space) ? space : (System.Text.Json.JsonElement?)null;
-        return await runner.OpenAsync(IsolatedPlugin.Settings(stored), cancellationToken);
+        return await runner.OpenAsync(IsolatedPlugin.Settings(stored), clientKey, cancellationToken);
     }
 
     /// <summary>A surface the host's relay holds for an external plugin, by the number it gave it, for the checks.</summary>

@@ -1,9 +1,11 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 
 using Avalonia.Controls;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Isolation;
 using Tereditor.Plugins.Isolation.UI;
@@ -11,10 +13,11 @@ using Tereditor.Plugins.Isolation.UI;
 namespace Tereditor.Plugins.Runner;
 
 /// <summary>
-/// <c>plugin</c>: one external plugin's process. It loads the UI half named in <c>Init</c> before it answers
-/// <c>Ready</c>, then activates it once per client context the host lends (<see cref="RunnerPlugin"/>). The plugin's
-/// code runs on the Avalonia UI thread of <see cref="RunnerPlatform"/>; a factory runs only when the host opens a
-/// surface for it, and its control is rendered by <see cref="SurfaceRenderer"/>.
+/// <c>plugin</c>: one external plugin's process. It loads the halves named in <c>Init</c>, both into one load context,
+/// before it answers <c>Ready</c>. The host half (<see cref="HostHalf"/>) is activated once and runs on the thread pool;
+/// the UI half is activated once per client context the host lends (<see cref="RunnerPlugin"/>), and its code runs on
+/// the Avalonia UI thread of <see cref="RunnerPlatform"/>; a factory runs only when the host opens a surface for it, and
+/// its control is rendered by <see cref="SurfaceRenderer"/>.
 /// </summary>
 internal static class PluginMode
 {
@@ -52,8 +55,11 @@ internal static class PluginMode
         var started = await init.Task;
         try
         {
+            var runtime = new PeerRuntime(peer);
+            var load = new PluginLoadContext(Path.GetFullPath(started.Directory));
+            var host = started.HostEntry.Length == 0 ? null : new HostHalf(peer, runtime, started, load.Load<PluginHostModule>(started.HostEntry, "host"));
             plugin = await Dispatcher.UIThread.InvokeAsync(() =>
-                new Plugin(peer, new PeerRuntime(peer), started, PluginLoadContext.LoadUI(started.Directory, started.Entry)));
+                new Plugin(peer, runtime, started, started.Entry.Length == 0 ? null : load.Load<PluginUIModule>(started.Entry, "UI"), host));
         }
         catch (Exception error)
         {
@@ -68,7 +74,7 @@ internal static class PluginMode
     }
 
     /// <summary>The loaded UI half, its activations (one per client context) and their surfaces.</summary>
-    private sealed class Plugin(IsolationPeer peer, PeerRuntime runtime, RunnerInit init, PluginUIModule module)
+    private sealed class Plugin(IsolationPeer peer, PeerRuntime runtime, RunnerInit init, PluginUIModule? module, HostHalf? host)
     {
         private static readonly bool Diagnostics = Environment.GetEnvironmentVariable(SurfaceProtocol.DiagnosticsVariable) == "1";
 
@@ -82,6 +88,35 @@ internal static class PluginMode
                 if (Factories.Contains(call.Member)) throw new IsoCallException(IsoError.InvalidParams, "A factory runs only for a surface.");
                 return IsoResult.Of(await Dispatcher.UIThread.InvokeAsync(() =>
                     PluginUIContextCallbacks.InvokeAsync(call.Member, lent, call.Payload, _ => throw new IsoCallException(IsoError.InvalidParams, "Not a factory."), token).AsTask()));
+            }
+            if (call.Member == RunnerPlugin.DescribeHost) return IsoResult.Of(RunnerPlugin.Encode(Host().Describe()));
+            if (call.Member == RunnerPlugin.ActivateHost)
+                return IsoResult.Of(RunnerPlugin.Encode(await Task.Run(() => Host().ActivateAsync(RunnerPlugin.DecodeHostActivation(call.Payload)), token)));
+            if (call.Member == RunnerPlugin.DisposeHost)
+            {
+                await Task.Run(Host().DisposeAsync, token);
+                return IsoResult.Of("");
+            }
+            if (call.Member == RunnerPlugin.HostSettings)
+            {
+                Host().SettingsChanged(call.Payload);
+                return IsoResult.Of("");
+            }
+            if (call.Member == RunnerPlugin.CallMethod)
+            {
+                var request = RunnerPlugin.DecodeMethodCall(call.Payload);
+                JsonElement parameters;
+                try { parameters = JsonDocument.Parse(request.Params).RootElement.Clone(); }
+                catch (JsonException error) { throw new IsoCallException(IsoError.InvalidParams, "Invalid params: " + error.Message); }
+                try { return IsoResult.Of((await Task.Run(() => Host().CallAsync(request.Method, parameters, request.ClientKey, token).AsTask(), token)).GetRawText()); }
+                catch (PluginCallException error) { throw new IsoCallException(error.Error switch { PluginCallError.Unknown => IsoError.Unknown, PluginCallError.InvalidParams => IsoError.InvalidParams, _ => IsoError.Failed }, error.Message); }
+                catch (Exception error) when (error is not (IsoCallException or OperationCanceledException)) { throw new IsoCallException(IsoError.Failed, error.Message); }
+            }
+            if (call.Member == RunnerPlugin.RunTool)
+            {
+                var request = RunnerPlugin.DecodeToolCall(call.Payload);
+                try { return IsoResult.Of(RunnerPlugin.Encode(await Task.Run(() => Host().RunToolAsync(request, token).AsTask(), token))); }
+                catch (Exception error) when (error is not (IsoCallException or OperationCanceledException)) { return IsoResult.Of(RunnerPlugin.Encode(new HostToolReply(error.Message, true))); }
             }
             if (call.Member == RunnerPlugin.ActivateUI)
             {
@@ -163,11 +198,15 @@ internal static class PluginMode
 
         private static Action Bind<T>(T value, Action<T> action) => () => action(value);
 
+        private HostHalf Host() => host ?? throw new IsoCallException(IsoError.Unknown, $"Plugin {init.PluginId} has no host half.");
+
         private string Activate(UIActivation request)
         {
+            // A plugin with only a host half registers nothing in a client.
+            if (module is null) return RunnerPlugin.Encode([]);
             if (activations.ContainsKey(request.Context)) throw new IsoCallException(IsoError.InvalidParams, "That context is already active.");
             runtime.Mirror(PluginUIContextMembers.PluginUIContext_Settings, request.Context, new IsoPayload().Finish(), request.Settings);
-            var activation = new Activation(init);
+            var activation = new Activation(init, host, request.Context, request.ClientKey);
             using var focus = RemotePlatform.Enter(request.Context);
             var buffered = new Registrations(runtime, request.Context);
             IPluginUIContext context = new IsolatedPluginUIContext(buffered, request.Context, activation);
@@ -213,11 +252,62 @@ internal static class PluginMode
     }
 
     /// <summary>What the runner implements itself for one client context, and that context's activation.</summary>
-    private sealed class Activation(RunnerInit init) : IPluginUIContextLocal, IDisposable
+    private sealed class Activation(RunnerInit init, HostHalf? host, long context, string clientKey) : IPluginUIContextLocal, IDisposable
     {
         private readonly List<Action<string>> settingsObservers = [];
+        private readonly List<IDisposable> subscriptions = [];
 
-        public PluginDisposer? Disposer { get; set; }
+        // The UI half's requests reach its own host half in this process, as this client.
+        public async ValueTask<TResult> RequestAsync<TParams, TResult>(PluginMethod<TParams, TResult> method, TParams parameters, CancellationToken cancellationToken = default)
+        {
+            var half = host ?? throw new PluginCallException(PluginCallError.Unknown, $"Plugin {Id} has no host half to call.");
+            var json = PluginJson.SerializeToElement(parameters);
+            var result = await Task.Run(() => half.CallAsync(method.Name, json, clientKey, cancellationToken).AsTask(), cancellationToken);
+            return PluginJson.Convert<TResult>(result);
+        }
+
+        // A subscription to its own host half's channel: a state channel's snapshot first, then every publish that reaches this
+        // client, each on the UI thread with this client's context current.
+        public IDisposable Subscribe<TPayload>(PluginChannel<TPayload> channel, Action<TPayload> handler, object? scope = null)
+        {
+            var half = host ?? throw new PluginCallException(PluginCallError.Unknown, $"Plugin {Id} has no host half to subscribe to.");
+            JsonElement? key = null;
+            if (scope is not null && channel.Key.Count > 0)
+            {
+                var whole = PluginJson.ToElement(scope);
+                var fields = new System.Text.Json.Nodes.JsonObject();
+                foreach (var name in channel.Key)
+                    if (whole.ValueKind == JsonValueKind.Object && whole.TryGetProperty(name, out var value)) fields[name] = System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText());
+                key = PluginJson.SerializeToElement(fields);
+            }
+            var live = true;
+            void Deliver(JsonElement payload) => Dispatcher.UIThread.Post(() =>
+            {
+                if (!Volatile.Read(ref live)) return;
+                using var focus = RemotePlatform.Enter(context);
+                try { handler(PluginJson.Convert<TPayload>(payload)); }
+                catch (Exception error) { Log.Error("A channel handler threw: " + error.Message); }
+            });
+            var subscription = half.Subscribe(new(channel.Name, key, clientKey, Deliver));
+            if (channel is { Kind: PluginChannelKind.State, Snapshot: { } snapshot })
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var current = await half.CallAsync(snapshot, key ?? PluginJson.SerializeToElement(new System.Text.Json.Nodes.JsonObject()), clientKey, CancellationToken.None);
+                        // A list snapshot hydrates one payload at a time.
+                        if (current.ValueKind == JsonValueKind.Array && !typeof(System.Collections.IEnumerable).IsAssignableFrom(channel.PayloadType))
+                            foreach (var item in current.EnumerateArray()) Deliver(item.Clone());
+                        else Deliver(current);
+                    }
+                    catch (Exception error) { Log.Warn($"The snapshot of {channel.Name} failed: {error.Message}"); }
+                });
+            var owned = new Subscription(() => { Volatile.Write(ref live, false); subscription.Dispose(); });
+            lock (subscriptions) subscriptions.Add(owned);
+            return owned;
+        }
+
+        public Tereditor.Plugins.Api.UI.PluginDisposer? Disposer { get; set; }
         public string Id => init.PluginId;
         public IPluginUILogger Log { get; } = new Logger();
 
@@ -257,6 +347,9 @@ internal static class PluginMode
         public void Dispose()
         {
             lock (settingsObservers) settingsObservers.Clear();
+            IDisposable[] ended;
+            lock (subscriptions) { ended = [.. subscriptions]; subscriptions.Clear(); }
+            foreach (var subscription in ended) subscription.Dispose();
             try { Disposer?.Invoke(); }
             catch (Exception error) { Log.Error("The disposer threw: " + error.Message); }
         }

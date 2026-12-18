@@ -78,7 +78,7 @@ public interface IPluginUIContext
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The result.</returns>
     /// <exception cref="PluginCallException">The plugin is disabled on the host, the method is unknown, the params are invalid or the handler failed.</exception>
-    [PluginAmbient]
+    [PluginAmbient, PluginCrossing(PluginCrossing.LocalInRunner)]
     ValueTask<TResult> RequestAsync<TParams, TResult>(PluginMethod<TParams, TResult> method, TParams parameters, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -91,7 +91,7 @@ public interface IPluginUIContext
     /// <param name="handler">Called on the UI thread with each payload.</param>
     /// <param name="scope">For a keyed state channel, an object whose JSON properties are the key fields' values.</param>
     /// <returns>Disposing it cancels the subscription.</returns>
-    [PluginAmbient]
+    [PluginAmbient, PluginCrossing(PluginCrossing.LocalInRunner)]
     IDisposable Subscribe<TPayload>(PluginChannel<TPayload> channel, Action<TPayload> handler, object? scope = null);
 
     /// <summary>Reads the plugin's settings namespace (W2).</summary>

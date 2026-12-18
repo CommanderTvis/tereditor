@@ -90,5 +90,7 @@ internal static class UIContextProbe
         public IDisposable OnSettings<T>(Action<T> handler) where T : class => throw new NotSupportedException("The probe has no mirror feed.");
         public ValueTask<byte[]> ReadAssetAsync(string path, CancellationToken cancellationToken = default) => throw new NotSupportedException("The probe has no assets.");
         public IDisposable WatchHost<T>(Func<PluginHostProjection, T> selector, Action<T, T> listener) => throw new NotSupportedException("The probe has no mirror feed.");
+        public ValueTask<TResult> RequestAsync<TParams, TResult>(PluginMethod<TParams, TResult> method, TParams parameters, CancellationToken cancellationToken = default) => throw new NotSupportedException("The probe has no host half.");
+        public IDisposable Subscribe<TPayload>(PluginChannel<TPayload> channel, Action<TPayload> handler, object? scope = null) => throw new NotSupportedException("The probe has no host half.");
     }
 }

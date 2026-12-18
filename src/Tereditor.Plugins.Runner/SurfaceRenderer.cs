@@ -503,6 +503,7 @@ internal sealed class SurfaceRenderer
             {
                 if (control.Name is not { } name || !names.Contains(name) || bounds.ContainsKey(name) || control.TranslatePoint(default, target) is not { } at) continue;
                 bounds[name] = [at.X, at.Y, control.Bounds.Width, control.Bounds.Height];
+                if (control is TextBlock block) texts[name] = block.Text ?? "";
                 if (control is not TextBox field) continue;
                 texts[name] = field.Text ?? "";
                 texts[name + ".preedit"] = field.GetVisualDescendants().OfType<TextPresenter>().FirstOrDefault()?.PreeditText ?? "";

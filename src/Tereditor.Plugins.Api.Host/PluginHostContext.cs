@@ -32,7 +32,7 @@ public interface IPluginHostContext
     /// <typeparam name="TResult">The method's result.</typeparam>
     /// <param name="method">The method, from this plugin's contract.</param>
     /// <param name="handler">Called with the validated params and the calling client.</param>
-    [PluginAmbient]
+    [PluginAmbient, PluginCrossing(PluginCrossing.LocalInRunner)]
     void Method<TParams, TResult>(PluginMethod<TParams, TResult> method, Func<TParams, PluginCall, CancellationToken, ValueTask<TResult>> handler);
 
     /// <summary>
@@ -44,7 +44,7 @@ public interface IPluginHostContext
     /// <param name="channel">The channel, from this plugin's contract.</param>
     /// <param name="payload">The payload.</param>
     /// <param name="target">Addresses the publish to the client that made this call.</param>
-    [PluginAmbient]
+    [PluginAmbient, PluginCrossing(PluginCrossing.LocalInRunner)]
     void Publish<TPayload>(PluginChannel<TPayload> channel, TPayload payload, PluginCall? target = null);
 
     /// <summary>
@@ -81,7 +81,7 @@ public interface IPluginHostContext
     /// registered context (<see cref="PluginHostModule.Json"/>); otherwise registering it throws.
     /// </summary>
     /// <param name="definition">The tool, usually a <see cref="PluginTool{TParams}"/>.</param>
-    [PluginPermission("agent.instructions")]
+    [PluginPermission("agent.instructions"), PluginCrossing(PluginCrossing.LocalInRunner)]
     void Tool(PluginToolDefinition definition);
 
     /// <summary>
@@ -257,7 +257,7 @@ public interface IPluginHostContext
     /// <summary>Reads the plugin's settings namespace, validated and with defaults filled (H13).</summary>
     /// <typeparam name="T">The contract's settings type.</typeparam>
     /// <returns>The current settings.</returns>
-    [PluginAmbient, PluginCrossing(PluginCrossing.Mirrored)]
+    [PluginAmbient, PluginCrossing(PluginCrossing.LocalInRunner)]
     T Settings<T>() where T : class;
 
     /// <summary>Observes the plugin's settings namespace (H13); not called for the value current at registration.</summary>

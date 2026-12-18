@@ -3,7 +3,8 @@
 # fails the build on an entry no non-pending member reaches. A new plugin-facing member is never pending by default:
 # it is generated, or added here on purpose. Security.SPEC.md, Calls across the boundary.
 
-# The host context: the host half runs isolated in a later slice.
+# The host context: an isolated host half has its own methods, channels, tools, settings, state and log (Developer Mode);
+# the rest of the host context follows.
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentLaunch(System.Func{System.String,Tereditor.Plugins.Api.AgentLaunchContribution})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentLaunchContributions(System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.AgentRecord(Tereditor.Plugins.Api.TerminalRef)
@@ -21,12 +22,10 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.LanguageServer(Tereditor.Plugins
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.LanguageSettingsAsync(System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.LanguageTermsAsync(System.String,System.String,System.Boolean,System.String,System.String,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String},System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ListAgentSessions
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.Method``2(Tereditor.Plugins.Api.PluginMethod{``0,``1},System.Func{``0,Tereditor.Plugins.Api.Host.PluginCall,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{``1}})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnBranchStatus(System.Action{Tereditor.Plugins.Api.Host.BranchStatusEvent})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnFilesChanged(System.Action{Tereditor.Plugins.Api.Host.WorkspaceFilesChanged})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnInstructionSectionsChanged(System.Action{System.String})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnLanguageChanged(System.Action{System.Boolean})
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnSettings``1(System.Action{``0})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnTerminal(System.Action{Tereditor.Plugins.Api.Host.TerminalEvent})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnUserDisabled(System.Func{System.Threading.Tasks.ValueTask})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnWorkspace(System.Action{Tereditor.Plugins.Api.Host.WorkspaceEvent})
@@ -36,12 +35,10 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.Prompt(Tereditor.Plugins.Api.Hos
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.PromptTexts(System.String,Tereditor.Plugins.Api.Host.PromptPlacement)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.PromptTexts(System.String,Tereditor.Plugins.Api.Host.PromptPlacement,System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.PublicBaseUrl
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.Publish``1(Tereditor.Plugins.Api.PluginChannel{``0},``0,Tereditor.Plugins.Api.Host.PluginCall)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.PurgeLanguageServerDownloadsAsync(System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.PurgeRuntimeDownloadsAsync(System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.SetRuntimeConsent(System.Func{Tereditor.Plugins.Api.Host.RuntimeOffer,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{System.Boolean}})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ReadOnlyExternalFiles(System.Func{System.String,System.Collections.Generic.IReadOnlyList{System.String}})
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.ReadState``1(System.String,``0)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.RemoveRuntimeDownloadAsync(Tereditor.Plugins.Api.Host.RuntimeKind,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.RepoHost(Tereditor.Plugins.Api.Host.RepoHostProvider)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ResolveRuntimeAsync(Tereditor.Plugins.Api.Host.RuntimeKind,System.String,System.Threading.CancellationToken)
@@ -52,14 +49,12 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.RuntimeStatusAsync(System.Thread
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.SetAgentRecord(Tereditor.Plugins.Api.TerminalRef,Tereditor.Plugins.Api.TerminalAgentRecord)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.SetLanguageSettingAsync(System.String,System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.SetInstructionSectionAsync(System.String,System.String,System.String,System.Boolean,System.Threading.CancellationToken)
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.Settings``1
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ShellEnvironmentAsync(Tereditor.Plugins.Api.TerminalRef,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.TerminalEnvironment(System.Func{Tereditor.Plugins.Api.TerminalRef,System.Collections.Generic.IReadOnlyDictionary{System.String,System.String}})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.TerminalForToken(System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.TerminalTitle(Tereditor.Plugins.Api.TerminalRef)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.TerminalToken(Tereditor.Plugins.Api.TerminalRef)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.Terminals
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.Tool(Tereditor.Plugins.Api.PluginToolDefinition)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ToolGuidance(System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ToolGuidanceSections
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.TrackRuntimeProcess(Tereditor.Plugins.Api.Host.RuntimeResolution,System.Int32)
@@ -69,15 +64,10 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspaceEnvironment(Tereditor.P
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspaceEnvironmentStep(System.String,System.Func{Tereditor.Plugins.Api.Host.IWorkspaceEnvironmentEdit,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspaceForProcess(System.Int32)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspacesAsync(System.String,System.Threading.CancellationToken)
-M:Tereditor.Plugins.Api.Host.IPluginHostContext.WriteState``1(System.String,``0)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WriteTerminal(Tereditor.Plugins.Api.TerminalRef,System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.StartTerminalAsync(Tereditor.Plugins.Api.TerminalRef,System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.CloseTerminalAsync(Tereditor.Plugins.Api.TerminalRef,System.Threading.CancellationToken)
-P:Tereditor.Plugins.Api.Host.IPluginHostContext.AssetsDirectory
-P:Tereditor.Plugins.Api.Host.IPluginHostContext.Id
-P:Tereditor.Plugins.Api.Host.IPluginHostContext.Log
 P:Tereditor.Plugins.Api.Host.IPluginHostContext.Processes
-P:Tereditor.Plugins.Api.Host.IPluginHostContext.StateDirectory
 
 # The UI context: what a UI-only plugin needs is generated; the rest follows.
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.AgentLaunch(System.Func{System.String,Tereditor.Plugins.Api.AgentLaunchContribution})
@@ -113,14 +103,12 @@ M:Tereditor.Plugins.Api.UI.IPluginUIContext.Prompt(Tereditor.Plugins.Api.UI.Plug
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.ReadFileAsync(System.String,System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RepoHostReviewSection
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RepoHostUI(Tereditor.Plugins.Api.UI.RepoHostUIRegistration)
-M:Tereditor.Plugins.Api.UI.IPluginUIContext.RequestAsync``2(Tereditor.Plugins.Api.PluginMethod{``0,``1},``0,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RevealAsync(System.String)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RevealLabel
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.RevealTool(System.String,System.String)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.SetDiffScope(System.String,Tereditor.Plugins.Api.UI.GitDiffScope)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.SlotSection(Tereditor.Plugins.Api.UI.SlotSectionRegistration)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.SlotView(System.String,System.String,System.String)
-M:Tereditor.Plugins.Api.UI.IPluginUIContext.Subscribe``1(Tereditor.Plugins.Api.PluginChannel{``0},System.Action{``0},System.Object)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.TabDecoration(System.Func{Tereditor.Plugins.Api.UI.TabRef,Tereditor.Plugins.Api.UI.TabDecoration})
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.TerminalAccessory(Tereditor.Plugins.Api.UI.TerminalAccessoryRegistration)
 M:Tereditor.Plugins.Api.UI.IPluginUIContext.TerminalTabAction(Tereditor.Plugins.Api.UI.TerminalTabActionRegistration)

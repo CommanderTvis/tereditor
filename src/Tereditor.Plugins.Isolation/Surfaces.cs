@@ -273,7 +273,8 @@ public static class SurfaceProtocol
 
 /// <summary>
 /// A surface's fresh render (premultiplied BGRA, base64), its named controls' bounds in device-independent pixels and,
-/// for a named text field, its text and (under its name with <c>.preedit</c>) the composition it shows; and the top-level's
+/// for a named text block its text, for a named text field its text and (under its name with <c>.preedit</c>) the
+/// composition it shows; and the top-level's
 /// accessibility tree as the runner reads it, one line per node.
 /// </summary>
 public sealed record SurfaceCapture(int Width, int Height, string Pixels, Dictionary<string, double[]> Bounds, Dictionary<string, string>? Texts = null,

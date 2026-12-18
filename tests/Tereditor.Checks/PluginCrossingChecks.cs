@@ -28,8 +28,8 @@ internal static class PluginCrossingChecks
 {
     // The member tables' hashes. A change to the plugin API's crossing surface (a member, its attributes, the pending
     // list) changes them; update the pin in the same change, after checking the change is meant.
-    private const string HostTable = "ac900b9dc3f6af8c";
-    private const string UITable = "a4c6a0dbc2b23b10";
+    private const string HostTable = "ba64a27009a424d8";
+    private const string UITable = "59cb9647fd48d4c9";
 
     private static void Require(bool value, string message)
     {
@@ -63,8 +63,21 @@ internal static class PluginCrossingChecks
             foreach (var member in table)
                 Require(member.Id == IsoMember.Id(member.DocId), $"{member.DocId}: the generated id must be FNV-1a 32 of the documentation-comment id.");
         }
-        Require(HostMembers.Table.Count > 0 && HostMembers.Table.All(member => member.Pending),
-            "Every host context member is pending until the host half runs isolated.");
+        // An isolated host half has its own methods, channels, tools, settings, state and log in its process; nothing else of the host context crosses yet.
+        string[] local =
+        [
+            "P:Tereditor.Plugins.Api.Host.IPluginHostContext.Id", "P:Tereditor.Plugins.Api.Host.IPluginHostContext.Log",
+            "P:Tereditor.Plugins.Api.Host.IPluginHostContext.AssetsDirectory", "P:Tereditor.Plugins.Api.Host.IPluginHostContext.StateDirectory",
+            "M:Tereditor.Plugins.Api.Host.IPluginHostContext.Method``2(Tereditor.Plugins.Api.PluginMethod{``0,``1},System.Func{``0,Tereditor.Plugins.Api.Host.PluginCall,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{``1}})",
+            "M:Tereditor.Plugins.Api.Host.IPluginHostContext.Publish``1(Tereditor.Plugins.Api.PluginChannel{``0},``0,Tereditor.Plugins.Api.Host.PluginCall)",
+            "M:Tereditor.Plugins.Api.Host.IPluginHostContext.Tool(Tereditor.Plugins.Api.PluginToolDefinition)",
+            "M:Tereditor.Plugins.Api.Host.IPluginHostContext.Settings``1", "M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnSettings``1(System.Action{``0})",
+            "M:Tereditor.Plugins.Api.Host.IPluginHostContext.ReadState``1(System.String,``0)", "M:Tereditor.Plugins.Api.Host.IPluginHostContext.WriteState``1(System.String,``0)",
+        ];
+        Require(HostMembers.Table.Where(member => !member.Pending).Select(member => member.DocId).Order(StringComparer.Ordinal).SequenceEqual(local.Order(StringComparer.Ordinal)) &&
+            HostMembers.Table.Where(member => !member.Pending).All(member => member.Crossing == "LocalInRunner"),
+            "The host context's members the plugin process implements itself are exactly the isolated host half's slice; every other one is pending: " +
+            string.Join(", ", HostMembers.Table.Where(member => !member.Pending).Select(member => member.DocId)));
         string[] generated =
         [
             "P:Tereditor.Plugins.Api.UI.IPluginUIContext.Id", "P:Tereditor.Plugins.Api.UI.IPluginUIContext.Log",
@@ -73,6 +86,8 @@ internal static class PluginCrossingChecks
             "M:Tereditor.Plugins.Api.UI.IPluginUIContext.FileViewer(Tereditor.Plugins.Api.UI.FileViewerRegistration)",
             "M:Tereditor.Plugins.Api.UI.IPluginUIContext.Notify(Tereditor.Plugins.Api.UI.PluginNotificationKind,System.String,System.String)",
             "M:Tereditor.Plugins.Api.UI.IPluginPreference.Set(System.String)", "P:Tereditor.Plugins.Api.UI.FileViewerRegistration.Matches",
+            "M:Tereditor.Plugins.Api.UI.IPluginUIContext.RequestAsync``2(Tereditor.Plugins.Api.PluginMethod{``0,``1},``0,System.Threading.CancellationToken)",
+            "M:Tereditor.Plugins.Api.UI.IPluginUIContext.Subscribe``1(Tereditor.Plugins.Api.PluginChannel{``0},System.Action{``0},System.Object)",
         ];
         foreach (var docId in generated)
             Require(UIMembers.Table.SingleOrDefault(member => member.DocId == docId) is { Pending: false }, docId + " must be generated, not pending.");

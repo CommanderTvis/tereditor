@@ -22,7 +22,11 @@ public enum PluginCrossing
     /// <summary>A synchronous call the plugin process blocks on with a short deadline; a miss throws <see cref="TimeoutException"/>.</summary>
     Blocking,
 
-    /// <summary>Implemented inside the plugin process, against what its sandbox already allows.</summary>
+    /// <summary>
+    /// Implemented inside the plugin process, against what its sandbox already allows. A plugin's own methods, channels,
+    /// tools and settings are kept there too: the process holds both halves, serializes the plugin's typed values itself and
+    /// tells the host only names, JSON and schemas.
+    /// </summary>
     LocalInRunner,
 
     /// <summary>Not offered to isolated plugins; <see cref="PluginCrossingAttribute.IsolatedShape"/> says what takes its place.</summary>

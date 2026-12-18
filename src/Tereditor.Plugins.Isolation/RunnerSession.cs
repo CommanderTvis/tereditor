@@ -6,8 +6,11 @@ namespace Tereditor.Plugins.Isolation;
 /// <summary>The channel's handshake: the runner's <c>Hello</c>, the host's <c>Init</c> and the runner's <c>Ready</c>.</summary>
 public static class IsoProtocol
 {
-    /// <summary>The channel protocol both sides speak; a runner that speaks another is refused.</summary>
-    public const int Version = 1;
+    /// <summary>
+    /// The channel protocol both sides speak; a runner that speaks another is refused. 2 added the host half's members
+    /// (<see cref="RunnerPlugin.DescribeHost"/> and the rest) and the UI activation's client key.
+    /// </summary>
+    public const int Version = 2;
 
     public static string Encode(RunnerHello hello) => JsonSerializer.Serialize(hello, IsolationJsonContext.Default.RunnerHello);
     public static string Encode(RunnerInit init) => JsonSerializer.Serialize(init, IsolationJsonContext.Default.RunnerInit);
@@ -28,10 +31,12 @@ public static class IsoProtocol
 public sealed record RunnerHello(int Protocol, int Pid, string Mode, string ApiTableHash = "", string Detail = "");
 
 /// <summary>
-/// What the host tells a runner it started. In <c>plugin</c> mode <see cref="Entry"/> is the UI half's assembly and
-/// <see cref="Assets"/> the assets directory, both relative to <see cref="Directory"/>, as the manifest names them.
+/// What the host tells a runner it started. In <c>plugin</c> mode <see cref="Entry"/> is the UI half's assembly,
+/// <see cref="HostEntry"/> the host half's and <see cref="Assets"/> the assets directory, each relative to
+/// <see cref="Directory"/> as the manifest names them and empty when it names none. <see cref="StateDirectory"/> is the
+/// plugin's files directory and <see cref="PluginStateDirectory"/> the one its JSON state files live in.
 /// </summary>
-public sealed record RunnerInit(string PluginId = "", string Directory = "", string StateDirectory = "", string TempDirectory = "", string Entry = "", string Assets = "");
+public sealed record RunnerInit(string PluginId = "", string Directory = "", string StateDirectory = "", string TempDirectory = "", string Entry = "", string Assets = "", string HostEntry = "", string PluginStateDirectory = "");
 
 /// <summary>The runner is ready to serve, or names why it cannot (<see cref="Error"/>), and then exits.</summary>
 public sealed record RunnerReady(string Detail = "", string Error = "");
@@ -42,6 +47,13 @@ public sealed record RunnerReady(string Detail = "", string Error = "");
 [JsonSerializable(typeof(UIActivation))]
 [JsonSerializable(typeof(UIMirror))]
 [JsonSerializable(typeof(List<UIRegistration>))]
+[JsonSerializable(typeof(HostDescription))]
+[JsonSerializable(typeof(HostActivation))]
+[JsonSerializable(typeof(HostRegistrations))]
+[JsonSerializable(typeof(HostMethodCall))]
+[JsonSerializable(typeof(HostToolCall))]
+[JsonSerializable(typeof(HostToolReply))]
+[JsonSerializable(typeof(HostPublish))]
 internal sealed partial class IsolationJsonContext : JsonSerializerContext;
 
 /// <summary>

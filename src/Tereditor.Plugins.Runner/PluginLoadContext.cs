@@ -16,6 +16,8 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
         ((AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") as string) ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(Path.GetFileNameWithoutExtension).OfType<string>(), StringComparer.OrdinalIgnoreCase);
 
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Assembly> loaded = new(StringComparer.Ordinal);
+
     protected override Assembly? Load(AssemblyName name)
     {
         if (name.Name is not { } simple || Shared.Contains(simple)) return null;
@@ -24,26 +26,35 @@ internal sealed class PluginLoadContext(string directory) : AssemblyLoadContext(
     }
 
     /// <summary>
-    /// Loads the UI half's entry assembly (relative to the plugin directory and inside it) and makes its single public
-    /// concrete <see cref="PluginUIModule"/>; anything else throws with a reason the roster shows.
+    /// Loads a half's entry assembly (relative to the plugin directory and inside it) into this context and makes its
+    /// single public concrete <typeparamref name="TModule"/>; anything else throws with a reason the roster shows. Both
+    /// halves load into the one context, so the types they share (the plugin's own contract) are the same types.
     /// </summary>
-    public static PluginUIModule LoadUI(string directory, string entry)
+    public TModule Load<TModule>(string entry, string half) where TModule : class
     {
         var root = Path.GetFullPath(directory);
         var path = Path.GetFullPath(Path.Combine(root, entry));
         if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new InvalidOperationException($"The UI assembly {entry} is outside the plugin directory.");
-        if (!File.Exists(path)) throw new FileNotFoundException($"The UI assembly {entry} does not exist.");
-        var assembly = new PluginLoadContext(root).LoadFromAssemblyPath(path);
+            throw new InvalidOperationException($"The {half} assembly {entry} is outside the plugin directory.");
+        if (!File.Exists(path)) throw new FileNotFoundException($"The {half} assembly {entry} does not exist.");
+        // A plugin may put both halves in one assembly; it loads once.
+        var assembly = loaded.GetOrAdd(path, LoadFromAssemblyPath);
         Type[] types;
         try { types = assembly.GetExportedTypes(); }
         catch (Exception error) when (error is ReflectionTypeLoadException or FileNotFoundException or FileLoadException or TypeLoadException)
         {
             throw new InvalidOperationException($"{entry} could not be inspected: {error.Message}");
         }
-        var modules = types.Where(type => type is { IsClass: true, IsAbstract: false } && typeof(PluginUIModule).IsAssignableFrom(type)).ToArray();
-        if (modules.Length != 1) throw new InvalidOperationException($"{entry} must expose exactly one public concrete PluginUIModule, found {modules.Length}.");
+        var modules = types.Where(type => type is { IsClass: true, IsAbstract: false } && typeof(TModule).IsAssignableFrom(type)).ToArray();
+        if (modules.Length != 1) throw new InvalidOperationException($"{entry} must expose exactly one public concrete {typeof(TModule).Name}, found {modules.Length}.");
         if (modules[0].GetConstructor(Type.EmptyTypes) is null) throw new InvalidOperationException($"{modules[0].FullName} has no public parameterless constructor.");
-        return (PluginUIModule)Activator.CreateInstance(modules[0])!;
+        try { return (TModule)Activator.CreateInstance(modules[0])!; }
+        catch (TargetInvocationException error) when (error.InnerException is { } inner)
+        {
+            throw new InvalidOperationException($"{modules[0].FullName} threw when it was made: {inner.Message}");
+        }
     }
+
+    /// <summary>Loads the UI half (<see cref="Load{TModule}"/>) into a context of its own.</summary>
+    public static PluginUIModule LoadUI(string directory, string entry) => new PluginLoadContext(Path.GetFullPath(directory)).Load<PluginUIModule>(entry, "UI");
 }

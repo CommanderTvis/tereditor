@@ -181,6 +181,27 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     {
         if (fields is not null) message += " " + PluginJson.Serialize(fields);
         Seams.Log(scope, level, message);
+        if (scope != "plugins") Remember(scope, $"{DateTime.Now:HH:mm:ss} [{level}] {message}");
+    }
+
+    // The latest lines of each plugin's log, which Settings › Plugins shows; the full log goes where Seams.Log writes.
+    private const int LogLines = 200;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Queue<string>> logs = new(StringComparer.Ordinal);
+
+    private void Remember(string id, string line)
+    {
+        var lines = logs.GetOrAdd(id, _ => new Queue<string>());
+        lock (lines)
+        {
+            lines.Enqueue(line.Length > 2000 ? line[..2000] + "…" : line);
+            while (lines.Count > LogLines) lines.Dequeue();
+        }
+    }
+
+    public ValueTask<IReadOnlyList<string>> LogAsync(string id, CancellationToken cancellationToken = default)
+    {
+        if (!logs.TryGetValue(id, out var lines)) return ValueTask.FromResult<IReadOnlyList<string>>([]);
+        lock (lines) return ValueTask.FromResult<IReadOnlyList<string>>([.. lines]);
     }
 
     // A plugin's callback never takes the host down with it; a throw is logged against the plugin.
@@ -288,6 +309,14 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                 }
                 else lock (gate) existing.Reason = found.Refused;
             }
+            // Reload: a running external plugin whose files changed (it was rebuilt) restarts with them.
+            List<PluginEntry> running;
+            lock (gate) running = [.. registry.All.Where(entry => entry is { Origin: PluginOrigin.External, State: PluginStatus.Active, Directory: not null, Stamp: not null })];
+            foreach (var entry in running.Where(entry => Isolation.PluginFiles.Stamp(entry.Directory!) != entry.Stamp))
+            {
+                Log(entry.Id, "info", "its files changed; restarting it", null);
+                await DeactivateAsync(entry);
+            }
         }
         finally { passes.Release(); }
         await Schedule();
@@ -332,8 +361,23 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     public async ValueTask<IReadOnlyList<PluginRosterEntry>> RetryAsync(string id, CancellationToken cancellationToken = default)
     {
         await started.WaitAsync(cancellationToken);
+        PluginEntry? restart;
         lock (gate)
+        {
             if (registry.Get(id) is { State: PluginStatus.Failed } entry) (entry.State, entry.Reason) = (PluginStatus.Disabled, null);
+            restart = registry.Get(id) is { Origin: PluginOrigin.External, State: PluginStatus.Active } running ? running : null;
+        }
+        // A running external plugin restarts: its process ends and a new one starts with its files as they are now.
+        if (restart is not null)
+        {
+            await passes.WaitAsync(cancellationToken);
+            try
+            {
+                Log(id, "info", "restarting it", null);
+                await DeactivateAsync(restart);
+            }
+            finally { passes.Release(); }
+        }
         await Schedule();
         Publish();
         return Roster();
@@ -571,7 +615,19 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             tables.WorkspaceWatches.Clear();
         }
         foreach (var resource in tables.Resources) Guard(id, resource.Dispose);
-        if (tables.Runner is { } runner) await runner.DisposeAsync();
+        if (tables.Runner is { } runner)
+        {
+            // The host half's disposer runs in its process, bounded, before the process ends; a crashed process has none to run.
+            if (dispose && runner.HostActive && runner.Exited is { IsCompleted: false })
+            {
+                try { await runner.DisposeHostAsync(Seams.DisposeTimeout); }
+                catch (Exception error) when (error is Tereditor.Plugins.Isolation.IsoCallException or IOException or ObjectDisposedException or TimeoutException)
+                {
+                    Log(id, "warn", "its host half's disposer did not finish: " + error.Message, null);
+                }
+            }
+            await runner.DisposeAsync();
+        }
         if (dispose && tables.Disposer is { } disposer) await RunDisposerAsync(id, disposer);
         if (!dispose || !userDisabled) return;
         foreach (var handler in tables.UserDisabled)
@@ -707,6 +763,13 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                         }
                         _ = Schedule();
                     }
+                    // A folder added or removed in Settings is read at once: its plugins join the roster, or leave it and stop.
+                    if (!previous.PluginPaths.SequenceEqual(state.PluginPaths)) _ = Task.Run(async () =>
+                    {
+                        try { await RescanAsync(lifetime.Token); }
+                        catch (OperationCanceledException) { }
+                        catch (Exception error) { Log("plugins", "error", "reading the plugin folders failed: " + error.Message, null); }
+                    });
                     // Developer Mode decides whether external plugins run at all, so turning it on or off is a pass of its own.
                     if (previous.Settings.DeveloperMode != state.Settings.DeveloperMode) _ = Schedule();
                     if (PluginHostContext.LanguageSettingsOf(previous.Settings) != PluginHostContext.LanguageSettingsOf(state.Settings)) NotifyLanguage(catalog: false);
@@ -1127,7 +1190,8 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
 
     /// <summary>The active plugins' tools for one terminal's MCP table, bound to its owner and workspace.</summary>
     public IReadOnlyList<McpServer.McpTool> McpTools(TerminalRef? owner, string cwd) =>
-        Active().SelectMany(active => active.Tables.Tools.Select(tool => new McpServer.McpTool(tool.Name, tool.Label, tool.Description, Schema(tool.ParametersType),
+        Active().SelectMany(active => active.Tables.Tools.Select(tool => new McpServer.McpTool(tool.Name, tool.Label, tool.Description,
+            active.Tables.ToolSchemas.TryGetValue(tool.Name, out var described) ? (JsonObject)described.DeepClone() : Schema(tool.ParametersType),
             async (arguments, cancellationToken) =>
             {
                 object parameters;

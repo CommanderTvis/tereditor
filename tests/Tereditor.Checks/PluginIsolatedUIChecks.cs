@@ -44,7 +44,7 @@ internal static class PluginIsolatedUIChecks
             return;
         }
         Task.Run(() => Refusals(Path.Combine(root, "isolated-refusals"), runner)).GetAwaiter().GetResult();
-        Console.WriteLine("PASS plugin isolated UI refusals: no seam, no runner, a seam that needs a sandbox and a plugin with a host half each refuse an enabled external plugin with a plain reason and start nothing; a UI half that cannot load fails with the runner's reason");
+        Console.WriteLine("PASS plugin isolated UI refusals: Developer Mode off, no seam, no runner and a seam that needs a sandbox each refuse an enabled external plugin with a plain reason and start nothing; a UI or host half that cannot load fails with the runner's reason");
         App(Path.Combine(root, "isolated-app"), runner);
         Console.WriteLine("PASS plugin isolated UI: installed from disk and enabled, its one runner process activates the UI half; the app's registry holds its side tool, settings section and file viewer, whose side tool shows frames from the process; its settings round-trip through the process across restarts; no plugin assembly or load context is in this process; disabling ends the process, a crash fails the plugin with a reason, retry starts a new process, a process replaced before the app looks opens a new session, and shutdown leaves none");
     }
@@ -103,8 +103,8 @@ internal static class PluginIsolatedUIChecks
             "A seam without a runner refuses external plugins, saying so.");
         Require(await Enabled("sandbox", Seam(runner) with { RequireSandbox = true }, Id) is { Status: PluginStatus.Refused, Reason: "This host cannot sandbox external plugins yet." },
             "A seam that needs a sandbox refuses external plugins until one exists.");
-        Require(await Enabled("host-half", Seam(runner), "outsider") is { Status: PluginStatus.Refused, Reason: "External plugins with a host half are not supported in this version." },
-            "An external plugin with a host half is refused.");
+        var host = await Enabled("host-half", Seam(runner), "outsider");
+        Require(host is { Status: PluginStatus.Failed, Reason.Length: > 0 }, "A host half the runner cannot load fails with the runner's reason: " + host.Reason);
         var broken = await Enabled("broken", Seam(runner), "broken-ui");
         Require(broken is { Status: PluginStatus.Failed, Reason: "The UI assembly Missing.dll does not exist." }, "A UI half the runner cannot load fails with its reason: " + broken.Reason);
     }

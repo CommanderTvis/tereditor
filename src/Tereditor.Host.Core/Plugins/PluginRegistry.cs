@@ -23,6 +23,8 @@ internal sealed class ActivationTables(long id)
     public ImmutableDictionary<string, MethodHandler> Methods { get; set; } = ImmutableDictionary<string, MethodHandler>.Empty;
     public Func<PluginHttpRequest, CancellationToken, ValueTask<PluginHttpResponse>>? Route { get; set; }
     public ImmutableList<PluginToolDefinition> Tools { get; set; } = [];
+    /// <summary>The parameters' schema of a tool whose types live in an external plugin's process, by tool name.</summary>
+    public ImmutableDictionary<string, System.Text.Json.Nodes.JsonObject> ToolSchemas { get; set; } = ImmutableDictionary<string, System.Text.Json.Nodes.JsonObject>.Empty;
     public ImmutableList<Func<TerminalRef, IReadOnlyDictionary<string, string>>> Environment { get; set; } = [];
     public ImmutableList<EnvironmentProvider> EnvironmentProviders { get; set; } = [];
     public IWorkspaceEnvironmentPolicy? EnvironmentPolicy { get; set; }
@@ -89,6 +91,8 @@ internal sealed class PluginEntry(PluginManifest manifest, PluginOrigin origin)
     // cycle: each pass decides again.
     public bool PassRefused { get; set; }
     public ActivationTables? Activation { get; set; }
+    /// <summary>An external plugin's files as its running process loaded them, so a reload restarts it only when they changed.</summary>
+    public string? Stamp { get; set; }
     public string Id => Manifest.Id;
     public int WireVersion => Module?.Contract.WireVersion ?? Manifest.WireVersion;
 

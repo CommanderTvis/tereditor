@@ -31,6 +31,9 @@ public sealed record PluginIsolation
     /// <summary>How long a runner may take to start and load its plugin.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>How long one of a plugin's methods may take before its caller gets an error; the plugin keeps running.</summary>
+    public TimeSpan MethodTimeout { get; init; } = TimeSpan.FromSeconds(60);
+
     /// <summary>
     /// Finds the .NET runtime the framework-dependent runner starts on, passed to it as <c>DOTNET_ROOT</c>; null when the
     /// seam's <see cref="RunnerEnvironment"/> names it already. The answer is asked for once, off the UI thread.
@@ -49,15 +52,14 @@ public sealed record PluginIsolation
         if (DotnetRoot is not null && Runtime() is null)
             return $"The plugin runner needs the .NET {Environment.Version.Major} runtime, which was not found. Install it, or set DOTNET_ROOT to where it is.";
         if (RequireSandbox) return "This host cannot sandbox external plugins yet.";
-        if (manifest.Host is not null) return "External plugins with a host half are not supported in this version.";
-        if (manifest.Ui is null) return "This external plugin has no UI half to run.";
+        if (manifest.Host is null && manifest.Ui is null) return "This external plugin has neither a host half nor a UI half to run.";
         return null;
     }
 }
 
 /// <summary>
-/// One activation of an external plugin: its runner process, from spawn to exit, and the UI sessions it serves, one
-/// per client context. Disposing it ends every session and the process.
+/// One activation of an external plugin: its runner process, from spawn to exit, its host half and the UI sessions it
+/// serves, one per client context. Disposing it ends every session and the process.
 /// </summary>
 internal sealed class IsolatedPlugin : IAsyncDisposable
 {
@@ -74,7 +76,9 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     private int requested;
     private Task? disposal;
 
-    private IsolatedPlugin(string id) => Id = id;
+    private IsolatedPlugin(string id, TimeSpan methodTimeout) => (Id, MethodDeadline) = (id, methodTimeout);
+
+    private TimeSpan MethodDeadline { get; }
 
     public string Id { get; }
     public int Pid => runner!.Process.Pid;
@@ -82,11 +86,76 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     /// <summary>Set before the host ends the process, so the exit is not a crash.</summary>
     public bool Requested => Volatile.Read(ref requested) != 0;
 
+    /// <summary>Whether the host half activated, so its disposer is to run before the process ends.</summary>
+    public bool HostActive { get; set; }
+
+    /// <summary>The host half's publishes, set by the runtime before it activates the host half.</summary>
+    public Action<HostPublish>? Published { get; set; }
+
+    /// <summary>What the host half registers after its activation answered, set by the runtime with <see cref="Published"/>.</summary>
+    public Action<HostRegistrations>? Registered { get; set; }
+
+    /// <summary>The host half's contract as names.</summary>
+    public async Task<HostDescription> DescribeHostAsync(CancellationToken cancellationToken) =>
+        RunnerPlugin.DecodeDescription((await runner!.Peer.CallAsync(RunnerPlugin.DescribeHost, "", cancellationToken: cancellationToken).ConfigureAwait(false)).Payload);
+
+    /// <summary>Activates the host half with its settings and answers what it registered.</summary>
+    public async Task<HostRegistrations> ActivateHostAsync(string settings, TimeSpan deadline, CancellationToken cancellationToken) =>
+        RunnerPlugin.DecodeHostRegistrations((await runner!.Peer.CallAsync(RunnerPlugin.ActivateHost, RunnerPlugin.Encode(new HostActivation(settings)),
+            deadline: deadline, cancellationToken: cancellationToken).ConfigureAwait(false)).Payload);
+
+    /// <summary>Runs the host half's disposer, bounded.</summary>
+    public async Task DisposeHostAsync(TimeSpan deadline) =>
+        await runner!.Peer.CallAsync(RunnerPlugin.DisposeHost, "", deadline: deadline).ConfigureAwait(false);
+
+    /// <summary>Hands the host half its settings namespace after a change.</summary>
+    public async Task HostSettingsAsync(string settings) =>
+        await runner!.Peer.CallAsync(RunnerPlugin.HostSettings, settings, deadline: MethodDeadline).ConfigureAwait(false);
+
+    /// <summary>Calls one of the host half's methods; its error comes back as the plugin call error it was.</summary>
+    public async Task<JsonElement> CallMethodAsync(string method, JsonElement parameters, string clientKey, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var reply = await runner!.Peer.CallAsync(RunnerPlugin.CallMethod, RunnerPlugin.Encode(new HostMethodCall(method, parameters.GetRawText(), clientKey)),
+                deadline: MethodDeadline, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return JsonDocument.Parse(reply.Payload).RootElement.Clone();
+        }
+        catch (IsoCallException error)
+        {
+            throw new PluginCallException(error.Error switch
+            {
+                IsoError.Unknown => PluginCallError.Unknown,
+                IsoError.InvalidParams => PluginCallError.InvalidParams,
+                IsoError.Disabled => PluginCallError.Disabled,
+                _ => PluginCallError.Failed,
+            }, error.Error == IsoError.DeadlineExceeded ? $"{PluginIdentity.MethodName(Id, method)} took longer than {MethodDeadline.TotalSeconds:0} seconds." : error.Message);
+        }
+        catch (Exception error) when (error is IOException or ObjectDisposedException)
+        {
+            throw new PluginCallException(PluginCallError.Disabled, $"Plugin {Id}'s process ended.");
+        }
+    }
+
+    /// <summary>Runs one of the host half's tools.</summary>
+    public async Task<HostToolReply> RunToolAsync(HostToolCall call, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var reply = await runner!.Peer.CallAsync(RunnerPlugin.RunTool, RunnerPlugin.Encode(call), cancellationToken: cancellationToken).ConfigureAwait(false);
+            return RunnerPlugin.DecodeToolReply(reply.Payload);
+        }
+        catch (Exception error) when (error is IsoCallException or IOException or ObjectDisposedException)
+        {
+            return new($"{call.Tool} failed: {error.Message}", true);
+        }
+    }
+
     /// <summary>Starts the runner for <paramref name="manifest"/>'s UI half and waits until it has loaded it, or throws with why.</summary>
     public static async Task<IsolatedPlugin> StartAsync(PluginIsolation seam, PluginManifest manifest, string directory, string stateDirectory,
         Action<string> log, CancellationToken cancellationToken)
     {
-        var plugin = new IsolatedPlugin(manifest.Id);
+        var plugin = new IsolatedPlugin(manifest.Id, seam.MethodTimeout);
         var home = Path.Combine(stateDirectory, "plugin-state", manifest.Id, "files");
         var temp = Path.Combine(stateDirectory, "plugin-state", manifest.Id, "temp");
         if (Directory.Exists(temp)) Directory.Delete(temp, recursive: true);
@@ -104,10 +173,13 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
             OneWays = call =>
             {
                 if (call.TargetObject is Session session) session.OneWay(call);
+                else if (call.Target == 0 && call.Member == RunnerPlugin.Publish) plugin.Published?.Invoke(RunnerPlugin.DecodePublish(call.Payload));
+                else if (call.Target == 0 && call.Member == RunnerPlugin.Register) plugin.Registered?.Invoke(RunnerPlugin.DecodeHostRegistrations(call.Payload));
             },
             Log = log,
         };
-        var init = new RunnerInit(manifest.Id, directory, home, temp, manifest.Ui!, manifest.Assets ?? "");
+        var init = new RunnerInit(manifest.Id, directory, home, temp, manifest.Ui ?? "", manifest.Assets ?? "", manifest.Host ?? "",
+            Path.Combine(stateDirectory, "plugin-state", manifest.Id));
         plugin.runner = await RunnerSession.StartAsync(start, options, init, seam.StartTimeout, cancellationToken).ConfigureAwait(false);
         if (plugin.runner.Hello.ApiTableHash.Split('.')[0] != PluginHostContextMembers.Hash)
         {
@@ -124,7 +196,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     }
 
     /// <summary>Activates the UI half on a new context for a client, with <paramref name="settings"/> (the namespace without <c>enabled</c>) mirrored first.</summary>
-    public async Task<IIsolatedUISession> OpenAsync(string settings, CancellationToken cancellationToken)
+    public async Task<IIsolatedUISession> OpenAsync(string settings, string clientKey, CancellationToken cancellationToken)
     {
         var peer = runner!.Peer;
         var session = new Session(this);
@@ -134,7 +206,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
         sessions[context] = session;
         try
         {
-            var reply = await peer.CallAsync(RunnerPlugin.ActivateUI, RunnerPlugin.Encode(new UIActivation(context, settings)), cancellationToken: cancellationToken).ConfigureAwait(false);
+            var reply = await peer.CallAsync(RunnerPlugin.ActivateUI, RunnerPlugin.Encode(new UIActivation(context, settings, clientKey)), cancellationToken: cancellationToken).ConfigureAwait(false);
             session.Registrations = RunnerPlugin.DecodeRegistrations(reply.Payload);
             if (session.Registrations.Count > MostRegistrations || session.Registrations.Any(registration => registration.Payload.Length > PayloadChars))
                 throw new IsoCallException(IsoError.InvalidParams, "The plugin registered more than a client takes.");
