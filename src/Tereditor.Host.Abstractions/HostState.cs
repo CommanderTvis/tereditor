@@ -61,6 +61,8 @@ public sealed record HostSettings
     public string LanguageLimits { get; set; } = "";
     /// <summary>Custom TextMate grammars and filename patterns, as a JSON array shared with clients.</summary>
     public string CustomHighlighting { get; set; } = "";
+    /// <summary>The syntax the user picked for single files, as a JSON object of absolute path to grammar scope (or <c>plain</c>); empty means none. At most 500 files. Protocol 33.</summary>
+    public string FileLanguages { get; set; } = "";
     /// <summary>Whether centre tabs use a vertical strip; null keeps an older client's preference.</summary>
     public bool? VerticalCenterTabs { get; init; }
     /// <summary>Whether the vertical strip lives in Projects; null keeps an older client's preference.</summary>

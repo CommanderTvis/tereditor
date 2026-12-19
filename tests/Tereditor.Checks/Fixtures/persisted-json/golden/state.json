@@ -29,6 +29,7 @@
     "LanguageTools": "{\u0022go\u0022:\u0022/usr/local/bin/go\u0022,\u0022node\u0022:\u0022/opt/n\u00F6de/bin/node\u0022}",
     "LanguageLimits": "{\u0022idleMinutes\u0022:15,\u0022memoryMb\u0022:4096}",
     "CustomHighlighting": "",
+    "FileLanguages": "",
     "VerticalCenterTabs": true,
     "VerticalTabsInProjects": false,
     "WindowDecorations": "client",

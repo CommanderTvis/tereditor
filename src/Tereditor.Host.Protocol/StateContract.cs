@@ -97,6 +97,8 @@ public sealed class SettingsMessage
     [ProtoMember(49)] public bool DeveloperMode { get; set; }
     /// <summary>Empty, the default, from a host that predates the setting (protocol 32).</summary>
     [ProtoMember(50)] public string ExtraPath { get; set; } = "";
+    /// <summary>Empty, the default, from a host that predates the setting (protocol 33).</summary>
+    [ProtoMember(51)] public string FileLanguages { get; set; } = "";
 }
 
 [ProtoContract]

@@ -7,6 +7,32 @@ namespace Tereditor.Host.Core;
 
 public sealed partial class HostStateStore
 {
+    private const int MaximumFileLanguages = 500;
+
+    // One entry per file the user gave a syntax; an empty value forgets the file. Past the cap the first entry in path order goes.
+    private static string SetFileLanguage(string current, string path, string value)
+    {
+        if (!ValidPath(path) || path.Length > 4096) throw new ArgumentException("Choose a file by its absolute path.");
+        if (value.Length > 200 || value.Any(char.IsControl)) throw new ArgumentException("Invalid syntax name.");
+        var files = ParseFileLanguages(current);
+        if (value.Length == 0) files.Remove(path); else files[path] = value;
+        while (files.Count > MaximumFileLanguages) files.Remove(files.Keys.First(key => key != path));
+        return files.Count == 0 ? "" : JsonSerializer.Serialize(files, HostJson.Default.SortedDictionaryStringString);
+    }
+
+    private static SortedDictionary<string, string> ParseFileLanguages(string json)
+    {
+        try
+        {
+            var parsed = string.IsNullOrWhiteSpace(json) ? null : JsonSerializer.Deserialize(json, HostJson.Default.DictionaryStringString);
+            return new(parsed ?? [], StringComparer.Ordinal);
+        }
+        catch (JsonException) { return new(StringComparer.Ordinal); }
+    }
+
+    private static bool ValidFileLanguages(string value) =>
+        value.Length == 0 || value.Length <= 2 * 1024 * 1024 && ParseFileLanguages(value) is { Count: > 0 and <= MaximumFileLanguages } files
+            && files.All(entry => entry.Key.Length <= 4096 && entry.Value.Length is > 0 and <= 200);
     private static string SetLanguageServer(string current, string id, string value)
     {
         if (LanguageServers.Known(id) is null) throw new ArgumentException("Unknown language server.");

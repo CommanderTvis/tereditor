@@ -98,7 +98,7 @@
         "DefaultProjectPanes": null,
         "ProjectPanes": {},
         "Center": {
-          "GroupId": "90ebf578bd8544a2baedbf7a123325d1",
+          "GroupId": "32c54c3e2e0747c3a3baaca0b3aa3e4e",
           "Axis": "horizontal",
           "Ratio": 0.5,
           "First": null,
@@ -107,14 +107,14 @@
         },
         "Groups": [
           {
-            "Id": "90ebf578bd8544a2baedbf7a123325d1",
+            "Id": "32c54c3e2e0747c3a3baaca0b3aa3e4e",
             "Region": "center",
             "Tools": [],
             "Folded": false,
             "Weight": 1
           },
           {
-            "Id": "e0f0ba9540134589a3e5396cc9b66a55",
+            "Id": "83b3625545b64f368d63977b5fed073c",
             "Region": "left",
             "Tools": [
               {
@@ -132,7 +132,7 @@
             "Weight": 1
           },
           {
-            "Id": "dd4256b294304e60ab40bc4dae81a93c",
+            "Id": "5855a3deeee44e868b3aeb8e16192ce7",
             "Region": "right",
             "Tools": [
               {

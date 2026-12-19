@@ -3636,6 +3636,7 @@ internal static class RpcCodec
         if (value.ChangesOutlineWidth != 0) writer.Int32(48, value.ChangesOutlineWidth);
         if (value.DeveloperMode) writer.Bool(49, value.DeveloperMode);
         if (value.ExtraPath is { } field50) writer.String(50, field50);
+        if (value.FileLanguages is { } field51) writer.String(51, field51);
     }
 
     private static SettingsMessage ReadSettingsMessage(ref ProtoReader reader, SettingsMessage? value)
@@ -3692,6 +3693,7 @@ internal static class RpcCodec
                 case 48: value.ChangesOutlineWidth = reader.Int32(); break;
                 case 49: value.DeveloperMode = reader.Bool(); break;
                 case 50: value.ExtraPath = reader.String(); break;
+                case 51: value.FileLanguages = reader.String(); break;
                 default: reader.Skip(); break;
             }
         }

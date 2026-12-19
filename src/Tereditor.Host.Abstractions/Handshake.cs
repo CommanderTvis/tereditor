@@ -9,7 +9,10 @@ namespace Tereditor.Host.Abstractions;
 /// </summary>
 public static class HostProtocol
 {
-    public const int Current = 32;
+    public const int Current = 33;
+
+    /// <summary>The <c>file-language:&lt;path&gt;</c> setting: the syntax the user picked for a file. A host below it rejects the key, so a client keeps the pick for the session only.</summary>
+    public const int FileLanguages = 33;
 
     /// <summary>The <c>extra-path</c> setting, the <c>tool-path-refresh</c> change and the state's tool PATH: which PATH the host runs tools with. A host below it rejects both, so a client shows neither.</summary>
     public const int ToolPath = 32;

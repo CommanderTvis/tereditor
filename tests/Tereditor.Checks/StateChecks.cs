@@ -255,6 +255,34 @@ internal static class StateChecks
                 throw new InvalidOperationException($"The {name} host accepted malformed custom highlighting.");
             }
             catch (Exception error) when (error is ArgumentException or Tereditor.Host.Protocol.RpcException) { }
+            // The syntax a user picked for one file: kept per absolute path, forgotten by an empty value, bounded.
+            var picked = Path.Combine(root, "picked.canvas");
+            var forgotten = Path.Combine(root, "forgotten.base");
+            await service.ChangeAsync([HostStateChange.Setting("file-language:" + picked, "source.yaml"), HostStateChange.Setting("file-language:" + forgotten, "plain")]);
+            await service.ChangeAsync([HostStateChange.Setting("file-language:" + forgotten, "")]);
+            var languages = (await service.GetStateAsync()).Settings.FileLanguages;
+            Require(languages.Contains("picked.canvas", StringComparison.Ordinal) && languages.Contains("source.yaml", StringComparison.Ordinal) && !languages.Contains("forgotten.base", StringComparison.Ordinal),
+                $"The {name} host did not keep one file's syntax and forget the other.");
+            foreach (var bad in new[] { "file-language:relative.txt", "file-language:" + picked + "\u0000" })
+            {
+                try
+                {
+                    await service.ChangeAsync([HostStateChange.Setting(bad, "source.json")]);
+                    throw new InvalidOperationException($"The {name} host accepted the file syntax key {bad}.");
+                }
+                catch (Exception error) when (error is ArgumentException or Tereditor.Host.Protocol.RpcException) { }
+            }
+            try
+            {
+                await service.ChangeAsync([HostStateChange.Setting("file-language:" + picked, new string('x', 201))]);
+                throw new InvalidOperationException($"The {name} host accepted an oversized syntax name.");
+            }
+            catch (Exception error) when (error is ArgumentException or Tereditor.Host.Protocol.RpcException) { }
+            await service.ChangeAsync(Enumerable.Range(0, 520).Select(index => HostStateChange.Setting("file-language:" + Path.Combine(root, $"many{index:D3}.txt"), "source.json")).ToArray());
+            var capped = (await service.GetStateAsync()).Settings.FileLanguages;
+            Require(System.Text.Json.JsonDocument.Parse(capped).RootElement.EnumerateObject().Count() == 500 && capped.Contains("many519.txt", StringComparison.Ordinal), $"The {name} host did not cap the per-file syntax list at 500.");
+            await service.ChangeAsync(System.Text.Json.JsonDocument.Parse(capped).RootElement.EnumerateObject().Select(entry => HostStateChange.Setting("file-language:" + entry.Name, "")).ToArray());
+            Require((await service.GetStateAsync()).Settings.FileLanguages.Length == 0, $"The {name} host kept per-file syntax after every entry was forgotten.");
         }
         var expected = Describe(await local.GetStateAsync());
         Require(expected == Describe(await remote.GetStateAsync()), "Local and remote hosts must apply the same changes identically.");

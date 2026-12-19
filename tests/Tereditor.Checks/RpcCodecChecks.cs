@@ -109,7 +109,7 @@ internal static class RpcCodecChecks
 
     /// <summary>A record whose JSON no longer matches its type's members was captured before the contract changed.</summary>
     private static bool Stale(Type type, JsonObject record) =>
-        record[record["sample"] is not null ? "sample" : "decoded"] is { } json && !JsonNode.DeepEquals(Json(type, JsonSerializer.Deserialize(json.ToJsonString(), type)!), json);
+        new[] { "sample", "decoded" }.Any(key => record[key] is { } json && !JsonNode.DeepEquals(Json(type, JsonSerializer.Deserialize(json.ToJsonString(), type)!), json));
 
     private static JsonObject Refresh(Type type, JsonObject record)
     {

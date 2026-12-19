@@ -29,6 +29,7 @@
     "LanguageTools": "",
     "LanguageLimits": "",
     "CustomHighlighting": "",
+    "FileLanguages": "",
     "VerticalCenterTabs": true,
     "VerticalTabsInProjects": true,
     "WindowDecorations": "",
@@ -58,16 +59,16 @@
   ],
   "ProjectRecords": [
     {
-      "Id": "4df66138-3b0c-4c5d-b2ae-3590553d3f01",
+      "Id": "01f037c8-a872-43a1-8478-e4fb2053186a",
       "Path": "$ROOT/project",
       "Slug": "project",
-      "LastOpened": 1796133050382
+      "LastOpened": 1797676889696
     },
     {
-      "Id": "5108e87a-7518-4361-8895-c4e336f9e55b",
+      "Id": "93c2e4eb-f92a-416d-97e8-c017e84d8945",
       "Path": "$ROOT/older",
       "Slug": "older",
-      "LastOpened": 1796133050382
+      "LastOpened": 1797676889696
     }
   ],
   "TereditorExcludeDeclined": [],
