@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-20 — Plugin graphics quality
+
+External plugin frames draw straight from the shared slot with no copy, paced to the renderer. A popup render-pass race is fixed (`--plugin-surface` 5/5). Buffer kinds are negotiated; drag-out and stress samples added. Checked on Linux only; GPU textures, resize and a live run of the demo are open. The `plugins:demo` command commit is held for approval.
+
 ## 2026-12-19 — Large files open fast
 
 A 1.6 MB HTML file opens with the text first; highlighting runs later in the background with a per-line budget and skips very long lines. Gate check with a time ceiling. Cloud only; not timed on a real Mac.
@@ -98,52 +102,3 @@ CLI, unrelated). Not checked: macOS menu bar, Android, real language servers, `-
 ## 2026-12-08 — ACP: tools popup and the user's MCP servers
 
 ACP Capabilities shows tereditor's tools as one counted line that opens a popup (only ACP listed them inline; Claude Code, Codex, Pi and omp list none). The user can add, edit, disable and remove MCP servers for one ACP agent or all of them; they are kept in plugin state under ~/.tereditor (removed with their agent) and passed in `session/new`/`session/load` (stdio always, HTTP/SSE only when declared), taking effect for chats started or reopened afterward. The form is shared with Claude Code's Add an MCP server dialog (`AgentMcpForm`). Checked on Linux: build, `--acp`, `--agent-pane`, format, full suite. Not checked: macOS, a real ACP agent connecting to a user's server.
-
-## 2026-12-08 — Fixes from the spec refresh
-
-`--specs`, `--changes` and `--files` were each matched twice in Program.cs; merged, and `ci-coverage` now fails on a mode matched
-twice. The newly running cases showed two worktree probes asking the Default checkout's host (fixed in the checks). Replay now covers
-branch actions, exclude, file imports and prompt images (`--reconnect` compares both lists). sdkman JDKs sort by version. Spec tool
-indexes leave with their workspace. Linux trash awaits `gio` off the caller's thread. The lifecycle stream no longer captures the
-caller's context. Removed: Pi's `-r` option, host `SpecAuthoring`, the old built-in Specs panel, `FileMessageBytes`. Checked on
-Linux: build, format, focused modes (Git fixtures on), full serial suite: `markdown-link-diffs` hung after 302 cases in
-theme apply (passes alone); base 81269682 hangs earlier on the same prefix (`design-roles`, same stack), so theme applies slow down
-in one long serial run. `agent-teams` fails on this image's Claude Code 2.1.339. Not checked: macOS, Windows, CI.
-
-## 2026-12-08 — Chat: Copy Whole Conversation
-
-Right-click in any chat copies the whole conversation as Markdown, images as "[image]". Checked on Linux: build, format, `--chat-copy`. Not checked: `--claude-chat-ui`, full suite, macOS.
-
-## 2026-12-08 — Chat: queue, stop line, A2UI presses, monospaced commands
-
-A queued message shows only above the composer. ACP Stop shows only "Interrupted". An A2UI press goes at once (steers Claude Code and Pi; stops the ACP turn). Long commands are monospaced and bounded. Checked on Linux: focused chat modes. Not checked: macOS, real CLIs, a real Antigravity cancel.
-
-## 2026-12-08 — Tabs: titles stay on one line
-
-Chat header titles, past-conversation titles, terminal titles and every dock tab title collapse whitespace and line breaks
-(`ChatTitles.OneLine`, `TabNames.OneLine`, `HostStateStore.SetTerminalTitle`, `LayoutSession.ToolTitle`); the tab label is
-single-line with an ellipsis. Checked: Release build, format, `--conformance` (tab-names). Not checked: the Avalonia UI run, macOS rendering.
-
-## 2026-12-08 — Specs: refreshed against the code
-
-All tracked specs, STATUS.md, ARCHITECTURE.md, the architecture group nodes and the check-mode table in
-`docs/develop/agent-reference.md` were read against the code (some only in part) and corrected: wrong names, defaults
-and modes fixed, built "Not built" items described, change-log prose cut, duplication replaced by links. The mode
-table now lists every mode `Program.cs` accepts. No repo check validates the real spec graph or links; a throwaway script found no missing
-targets, rings or broken relative links. Checks: build, `--specs`, `--conformance` (neither reads the repo's own specs).
-Not checked: `docs/develop/headless-design.md`; the A2UI specs were left to the A2UI job.
-
-## 2026-12-08 — Agent UI: tables, compact tabs, source view, selection to agents
-
-Text shows GFM tables in the Markdown preview's style (`MarkdownTables`); Tabs headers are 12 px in one scrolling row; the pane has
-Preview and Source buttons (`Ui.ModeButton`); text selected in the surface reaches agents as a selection of a host file (`transcript`).
-Checked on Linux: `--a2ui-render`, `--a2ui-plugin`, `--markdown-table-zoom`, `--markdown-chunks`. Not checked: macOS, Android and
-Browser builds, a real Claude Code session (the IDE bridge is covered by its own check); chats show no source toggle or selection.
-
-## 2026-12-07 — Pi and omp: Resume a session… from the start button
-
-Both buttons now list the workspace's earlier sessions (shared `ChatSessionPicker`, the Past conversations list) and open the chosen one: Pi in a chat or as `pi --session <file>`, omp as `-r <file>` (in its per-launch folder when it came from one). A session already open focuses its tab; omp sessions in omp's own store are not detected as open. Host reads are bounded and cancelable (`AgentSessionScan`). Codex already has Continue and Resume (its own picker, no ellipsis). Checks: `--agent-resume`, `--omp`, `--pi`, `--agent-consistency`. Not run: a real Pi or omp turn (no model key), macOS, Android, Browser.
-
-## 2026-12-07 — A2UI: right-click a link to copy it
-
-A2UI buttons that call `openUrl` offer "Copy link" and "Open link" on right click (the shared surface view, so pane and chats). Open link uses the same confirm bar as a click. `--a2ui-render` checks the menu in light and dark. Chat replies, Markdown preview and Visualize already had Copy link (`--markdown-copy-link`, `--claude-chat-ui`); only Chat's menu says "Copy link" without "Open link". Not verified: macOS, the running app, a real popup.
