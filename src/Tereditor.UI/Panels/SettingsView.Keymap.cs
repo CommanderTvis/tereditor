@@ -135,6 +135,7 @@ public sealed partial class SettingsView
         // Built-in groups by area, then one group per plugin action group under a Plugins heading.
         var builtin = everything.Where(action => !action.IsPlugin && (LanguageSupport.Available || action.Group != KeymapActions.LanguageGroup)).GroupBy(action => action.Group);
         foreach (var group in builtin) AddKeymapGroup(list, panel, group.Key, "KeymapGroup_" + group.Key.Replace(' ', '_'), group.ToArray(), null, bindings, source, supported, query);
+        AddFixedShortcuts(list, panel, query);
         var pluginGroups = everything.Where(action => action.IsPlugin).GroupBy(action => (action.Plugin, action.PluginName, action.Group)).ToArray();
         // A preset keeps the bindings of plugins that are off: listed, unbound from any live action, so people see why a chord is not doing anything.
         var absent = bindings.Ids.Where(id => id.Contains(':') && everything.All(action => action.Id != id) && bindings.Chords(id, KeymapPlatform).Count > 0).ToArray();
@@ -166,6 +167,49 @@ public sealed partial class SettingsView
         }
         if (list.Children.Count == 1 && query.Length > 0)
             list.Children.Add(Ui.Text("No action matches " + query + ".", Ui.Muted, 12));
+    }
+
+    /// <summary>
+    /// Shortcuts the app fixes: they follow the system's conventions, so no preset changes them. The page lists them beside the rebindable
+    /// ones so it names every shortcut. Editor and terminal keys (cursor movement, selection) belong to those views and are not listed.
+    /// </summary>
+    internal static IReadOnlyList<(string Id, string Title, KeyChord Chord)> FixedShortcuts(KeymapPlatform platform)
+    {
+        static KeyChord Chord(string key, KeyMods extra = KeyMods.None) => new(KeyMods.Mod | extra, key);
+        var list = new List<(string, string, KeyChord)>
+        {
+            ("Save", "Save", Chord("S")), ("Find", "Find in the editor, terminal or chat", Chord("F")),
+            ("Undo", "Undo", Chord("Z")), ("Redo", "Redo", Chord("Z", KeyMods.Shift)),
+            ("Cut", "Cut", Chord("X")), ("Copy", "Copy", Chord("C")), ("Paste", "Paste", Chord("V")), ("SelectAll", "Select all", Chord("A")),
+            ("CloseWindow", "Close window", Chord("W", KeyMods.Shift)),
+        };
+        if (AppCommands.QuitChordAvailable || platform == KeymapPlatform.Mac) list.Add(("Quit", "Quit (press twice or hold)", Chord("Q")));
+        if (platform == KeymapPlatform.Mac) list.Add(("Minimize", "Minimize", Chord("M")));
+        return list;
+    }
+
+    private void AddFixedShortcuts(StackPanel list, Control panel, string query)
+    {
+        const string Key = "fixed";
+        var visible = FixedShortcuts(KeymapPlatform).Where(item => query.Length == 0 || item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            "Fixed shortcuts".Contains(query, StringComparison.OrdinalIgnoreCase) || item.Chord.Display(KeymapPlatform).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (visible.Length == 0) return;
+        var expanded = query.Length > 0 || !keymapCollapsed.Contains(Key);
+        list.Children.Add(KeymapGroupHeader(panel, "Fixed shortcuts", Key, visible.Length, expanded, null, "KeymapGroup_Fixed", null));
+        if (!expanded) return;
+        foreach (var (id, title, chord) in visible)
+        {
+            var row = new Border { Name = "KeymapFixed_" + id, Padding = new Thickness(8, 4), Focusable = true };
+            AutomationProperties.SetName(row, $"{title}: {chord.Display(KeymapPlatform)} (fixed)");
+            var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+            line.Children.Add(Ui.Text(title, Ui.TextBrush));
+            var keys = Ui.Text(chord.Display(KeymapPlatform), Ui.Muted, 12);
+            keys.Name = "KeymapFixedChord_" + id; keys.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(keys, 1);
+            line.Children.Add(keys);
+            row.Child = line;
+            list.Children.Add(row);
+        }
     }
 
     private static string KeymapGroupKey(KeymapAction action) => action.IsPlugin ? action.Plugin + "/" + action.Group : action.Group;
