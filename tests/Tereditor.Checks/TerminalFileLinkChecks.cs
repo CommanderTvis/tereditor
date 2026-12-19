@@ -67,6 +67,7 @@ internal static class TerminalFileLinkChecks
             Require(TerminalFileLinks.Find("src/Main.cs README.md", directory, directory).Count == 2, "Multiple references merged.");
             Require(TerminalFileLinks.Find(new string('x', 16385), directory, directory).Count == 0, "Overlong line accepted.");
             await Mentioned(root, directory);
+            HardWrapped(directory, file);
             await using var host = new PtyTerminalService(shell: "/bin/sh");
             var state = new HostStateStore(null) { Terminals = host };
             await Exercise(new LocalTerminalAdapter(host), directory, "local", new LocalProjectAdapter(new ProjectServices(directory, state)));
@@ -83,6 +84,30 @@ internal static class TerminalFileLinkChecks
         }
         finally { Directory.Delete(directory, true); }
         Console.WriteLine("PASS terminal file parsing, existence, source positions, shell cwd and local/remote resolution");
+    }
+
+    // A program that wraps its own output (an agent's screen) breaks a path across rows with no wrap flag. The path is still one link,
+    // one segment per row; the folder in front of the break is not the link, and a name that merely follows is not joined.
+    private static void HardWrapped(string directory, string file)
+    {
+        foreach (var indent in new[] { "", "  ", "\t" })
+            for (var cut = 1; cut < file.Length; cut++)
+            {
+                var text = "see " + file[..cut] + new string(' ', cut % 3 * 4) + "\n" + indent + file[cut..] + new string(' ', cut % 2 * 5) + "\nnext";
+                var links = TerminalFileLinks.Find(text, directory, directory);
+                var where = $"cut {cut} of '{file}', indent '{indent.Replace("\t", "\\t")}': " + string.Join(", ", links);
+                Require(links.Count == 2 && links.All(link => link.Path == file && !link.IsDirectory), "A wrapped path was not one file link: " + where);
+                Require(text.Substring(links[0].Start, links[0].Length) + text.Substring(links[1].Start, links[1].Length) == file, "Wrapped segments did not cover the path: " + where);
+                Require(links[0].Start == 4 && links[1].Start == 4 + cut + cut % 3 * 4 + 1 + indent.Length, "Wrapped segments sit on the wrong cells: " + where);
+            }
+        var three = "go " + file[..10] + "\n  " + file[10..25] + "\n  " + file[25..] + ").";
+        Require(TerminalFileLinks.Find(three, directory, directory) is [{ } a, { } b, { } c] && a.Path == file && b.Path == file && c.Path == file &&
+            three.Substring(c.Start, c.Length) == file[25..], "A path over three rows was not one link.");
+        var relative = TerminalFileLinks.Find("open src/Ma\n   in.cs:7:2 now", directory, directory);
+        Require(relative is [{ Line: 7, Column: 2 } r, { } s] && r.Path == s.Path && s.Path.EndsWith("Main.cs", StringComparison.Ordinal), "A relative path over two rows lost its file or position: " + string.Join(", ", relative));
+        var parent = Path.GetDirectoryName(file)!;
+        Require(TerminalFileLinks.Find(parent + "\nzzz and more", directory, directory) is [{ IsDirectory: true }], "A folder followed by an unrelated name changed.");
+        Require(TerminalFileLinks.Find(file + "\nnot-a-continuation", directory, directory) is [{ IsDirectory: false, Length: var length }] && length == file.Length, "A whole path joined the next row.");
     }
 
     // Absolute paths anywhere on the host link, directories included, and bare names resolve in the absolute directory

@@ -26,6 +26,8 @@ internal static class TerminalFileLinks
             return result;
         }
         var mentioned = new List<string>();
+        // A link whose path goes on over the next rows, by its first row: the later rows' links, each in its own row.
+        var continued = new Dictionary<TerminalFileLink, List<TerminalFileLink>>(ReferenceEqualityComparer.Instance);
         string? baseDirectory = directory;
         string? Resolve(string candidate)
         {
@@ -92,6 +94,11 @@ internal static class TerminalFileLinks
                 links.Add(best);
                 if (absolute && best.IsDirectory) Mention(best.Path);
                 start += best.Length - 1;
+                if (continued.TryGetValue(best, out var rows))
+                {
+                    links.AddRange(rows);
+                    start = rows[^1].Start + rows[^1].Length - 1;
+                }
             }
             else { while (start + 1 < text.Length && !Boundary(text[start + 1])) start++; }
         }
@@ -136,11 +143,66 @@ internal static class TerminalFileLinks
                     }
                     if (text[end - 1] != '.' && !Boundary(text[end - 1])) break;
                 }
+                // The row's end is the line break, or blanks up to it: a screen pads its rows with blanks.
+                var rowEnd = scan;
+                while (c == ' ' && rowEnd < text.Length && text[rowEnd] == ' ') rowEnd++;
+                if ((c == '\n' || c == ' ' && rowEnd < text.Length && text[rowEnd] == '\n') && scan > start && !Boundary(text[scan - 1]) && Continue(start, scan, rowEnd) is { } wrapped)
+                {
+                    best = wrapped.First;
+                    continued[best] = wrapped.Later;
+                    return best;
+                }
                 if (!absolute || scan == text.Length || c is ':' or '\r' or '\n') break;
             }
             return best;
         }
+
+        // A program that wraps its own output (an agent's screen) ends a row in the middle of a path with no wrap flag. When the
+        // token on `start` runs to the end of its row, the same path may go on at the start of the next rows: it counts when the
+        // joined path exists, whatever the rows alone name. Each row gets its own link, so a row keeps it wherever the rest scrolls.
+        (TerminalFileLink First, List<TerminalFileLink> Later)? Continue(int start, int lineEnd, int newline)
+        {
+            var joined = text[start..lineEnd];
+            var rows = new List<(int Start, int Length)>();
+            var rowEnd = newline;
+            for (var hop = 0; hop < MaxContinuedRows && rowEnd < text.Length && text[rowEnd] == '\n'; hop++)
+            {
+                var next = rowEnd + 1;
+                while (next < text.Length && text[next] is ' ' or '\t') next++;
+                var end = next;
+                while (end < text.Length && !char.IsWhiteSpace(text[end]) && text[end] is not '<' and not '>' and not '`') end++;
+                if (end == next) return null;
+                var before = joined.Length;
+                joined += text[next..end];
+                // The token is cut at the first character a name ends at, as on one row.
+                var stop = before;
+                while (stop < joined.Length && !Boundary(joined[stop])) stop++;
+                var scan = stop;
+                for (var trim = 0; trim <= 3 && scan > before; trim++, scan--)
+                {
+                    if (Resolve(joined[..scan]) is { } path && Lookup(path) is { } isDirectory)
+                    {
+                        var position = Position(joined, stop);
+                        var linkEnd = position?.End ?? scan;
+                        if (position is not null && linkEnd < joined.Length && !Boundary(joined[linkEnd]) && joined[linkEnd] != '.') break;
+                        rows.Add((next, linkEnd - before));
+                        var first = new TerminalFileLink(start, lineEnd - start, path, position?.Line ?? 1, position?.Column ?? 1, isDirectory);
+                        return (first, [.. rows.Select(row => first with { Start = row.Start, Length = row.Length })]);
+                    }
+                    if (joined[scan - 1] != '.' && !Boundary(joined[scan - 1])) break;
+                }
+                // Only a token that runs to the end of its row can go on.
+                var after = end;
+                while (after < text.Length && text[after] == ' ') after++;
+                if (stop < joined.Length || after >= text.Length || text[after] != '\n') return null;
+                rows.Add((next, end - next));
+                rowEnd = after;
+            }
+            return null;
+        }
     }
+
+    private const int MaxContinuedRows = 4;
 
     private static (int Line, int Column, int End)? Position(string text, int offset)
     {

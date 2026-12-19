@@ -282,6 +282,7 @@ internal static partial class CiCoverageChecks
         ["--terminal-signals"] = Cases("terminal-hosts", "terminal-signals-ui"),
         ["--terminal-surfaces"] = Cases("GhosttySkiaChecks"),
         ["--terminal-watch-replay"] = Cases("terminal-hosts"),
+        ["--terminal-wrapped-links"] = Cases("terminal-links", "terminal-wrapped-links"),
         ["--terminals"] = new Matrix("terminals"),
         ["--texture-fallback"] = new Exempt("opens a real window and takes focus; the repo runs it on macOS by hand, never on a developer machine or in the gate (docs/develop/checks.md, .github/workflows/slow.yml)"),
         ["--transport"] = Cases("browser-transport", "websocket-flow"),

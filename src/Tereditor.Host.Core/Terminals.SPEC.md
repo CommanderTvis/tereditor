@@ -132,6 +132,13 @@ their MCP identities. The host waits for shell shutdown before completing the pr
   else in the workspace root, as Ghostty's window/tab/split-inherit-working-directory (default true) do; the session stays
   keyed to its workspace. Relative file links resolve in the reported directory first, then the shell process's, then the
   launch directory. Local and remote hosts alike: the attach field crosses the wire (`TerminalInput` member 13).
+- File links survive a path that a program wrapped itself. A screen that breaks its own output ends a row inside the path with
+  no wrap flag, so the text a client sends has the path's pieces on separate lines. When a name runs to the end of its row
+  (blanks that pad the row do not count), the scanner joins it with the first name on the next row, after that row's
+  indent, up to four rows. The join counts only when the joined path exists; then it wins over the folder in front of the
+  break. The result is one link per row, all with the same path, line and column, so each row keeps its link wherever the
+  rest scrolls. A name that merely follows on the next row is not joined. Soft wraps (the wrap flag) are joined by the client
+  instead, so one logical line arrives as one line.
 - The same model gives every client the shell's state (`ITerminalService.ShellStatusAsync`, RPC `ShellStatusAsync`):
   Prompt after OSC 133 A, Input after B, Running after C, Prompt again after D; the last exit code (`133;D;<code>`); the
   last 256 finished commands as host output positions (C to D) with their exit codes; the directory; and whether any mark

@@ -346,3 +346,4 @@ plugin-stress
 image-checks
 tool-path
 tailscale-settings
+terminal-wrapped-links
