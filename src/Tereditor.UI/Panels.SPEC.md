@@ -53,7 +53,7 @@ specified in [Panels/SPEC.md](Panels/SPEC.md); shared controls and document rend
   plain count of the project's workspaces other than Default, and, on the shown project, a Start work
   `+` in a fixed right-edge column, the same
   control shape as the header's Add project `+` so the glyphs line up. The Start work `+` tooltip names the
-  platform's `Mod+N` chord. Long names truncate before the count and action. There is no visible Close or
+  platform's New workspace chord (`Mod+Alt+N`). Long names truncate before the count and action. There is no visible Close or
   overflow icon.
 - The whole row is one rounded highlight: hover highlights it, and the selected project at Project Home stays
   highlighted.

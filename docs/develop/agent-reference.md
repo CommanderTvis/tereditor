@@ -266,11 +266,11 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--workspaces` | The workspace and project E2E suites (`UiChecks.RunWorkspaceSuites`); a CI matrix job. |
 | `--welcome` | The Welcome screen: a fresh install with no projects, Start building or Set up for a project, a plain folder landing on Project Home, deselecting the active workspace. |
 | `--specs-panel` | The spec-aware Welcome cards (Set up project until the project has a durable spec) and the Welcome cases. |
-| `--new-workspace` | The Create workspace dialog: Mod+N and exact chords, local and remote branches, names, prompts, a prefetched or missing base and the fallback to a local branch. |
+| `--new-workspace` | The Create workspace dialog: Mod+Alt+N and exact chords, local and remote branches, names, prompts, a prefetched or missing base and the fallback to a local branch. |
 | `--create-project` | Create project, locally and remotely: picker and path, traversal, an existing folder, retry and Project Home. |
 | `--settings` | Settings shows the local GitHub status block and degrades without `gh`; only macOS opens Settings with its Preferences chord. |
 | `--settings-touch` | Settings by touch: a drag over navigation, page buttons and text scrolls at once without a click; a tap and the mouse still activate. |
-| `--commands` | Quit confirmation against a fake clock, the platform command modifier, window chords, and Mod+W closing exactly the selected tab. |
+| `--commands` | Quit confirmation against a fake clock, the platform command modifier, window chords, Mod+W closing the selected tab (also with the keyboard in a tool pane), and `KeyboardShortcutChecks` on the macOS and the Windows key maps: Mod+N untitled tabs and Save As, Mod+W (dirty prompt, window close only on macOS), Mod+Shift+T, Mod+2..9, Ctrl+Tab and the second spellings with the keyboard in an editor, and the labels. |
 | `--bottom-panel` | No bottom docking zone: startup and explicit terminals stay in the main column's group; resizing a narrow side keeps only that side's width. |
 | `--branches` | The title-bar branch card: compact rows, the list takes the card's height, the card stays inside the window, rows reconcile by name. |
 | `--tab-overflow` | Terminal tab overflow: directional fades and keyboard reveal. |

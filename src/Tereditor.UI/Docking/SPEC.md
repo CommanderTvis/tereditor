@@ -373,9 +373,14 @@ last-focused center group; terminals in hidden side regions move there too. Othe
 choosing one opens its workspace and selects the terminal once reconciliation has placed it.
 
 A close request from the window (`LayoutSession.RequestClose`, driven by the app command owner) closes the
-selected (else first) tab of the keyboard-focused group, otherwise of the last-focused center group, through
-the normal close path including busy-terminal confirmation. A tool tab, folded group or hidden region yields
-no target and no further fallback. The tab button does not handle Mod+W itself; Delete closes it.
+selected (else first) tab of the keyboard-focused group through the normal close path, including the
+unsaved-changes and busy-terminal questions. When that group has no document tab to close (a tool pane such as the
+file tree, a folded group or a hidden region) the last-focused center group's selected tab closes instead, so Mod+W
+after opening a file from the tree closes the file; a tool is never closed this way. It reports whether it found a
+tab: with none open the app command owner closes the window on macOS only (Command-W) and does nothing elsewhere.
+`NavigableTabs`, `SelectNumbered` and `SelectAdjacent` give Mod+2..9, Ctrl+Tab and their second spellings the
+last-focused center group's document tabs in strip order (Next wraps; a number past the last tab does nothing),
+whichever pane holds the keyboard. The tab button does not handle Mod+W itself; Delete closes it.
 When a tab button holds keyboard focus, the close returns focus to the group's newly selected tab, as Delete
 does, so reordering and roving continue from the keyboard.
 

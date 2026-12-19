@@ -300,7 +300,7 @@ project the Welcome offers Open project. A missing restored workspace falls back
 its Project Home, a missing project to the Welcome. Project rows have a context menu
 (right-click, Shift+F10, Menu key) with Start work… and Close project…, which asks
 for confirmation and moves the project to Recents without touching
-the repository. Mod+N opens the Start work dialog: a new worktree
+the repository. Mod+Alt+N opens the Start work dialog (Mod+N is a new untitled file): a new worktree
 at `<project>-worktrees/workspace-N` from a searchable base branch grouped by Local
 and each remote, or the project folder itself. Opening it prefetches a stale or
 missing remote default; a failed fetch reports Git's error. Workspace rows have a
