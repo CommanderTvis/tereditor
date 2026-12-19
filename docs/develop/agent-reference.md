@@ -342,6 +342,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--review-mode` | Switching Stacked, One file, Split and Inline reuses the review's controls and diff views: no rebuild, kept file, offset and Viewed marks, no layout of every file. |
 | `--review-presentation`, `--review-retention` | Parts of the continuous Changes review: presentation switches; tab retention through hidden and visible refreshes. |
 | `--terminal-links` | Terminal file and web links: lookup, Skia underlines and OSC 8 hyperlinks, failed-command badges, workbench navigation; the native renderers on macOS. |
+| `--terminal-wrapped-links` | Wrapped file links: the host parser (a path a program wrapped itself, folder prefix not linked), a headless Skia view with soft-wrapped and hard-wrapped paths at every wrap position, wide characters, punctuation and width changes, and the open route to a host file outside the workspace (local and remote host, missing file toast). Gate case `terminal-wrapped-links`. |
 | `--terminal-badges` | Skia failed-command badges follow their line, skip the alternate screen and go with erased lines. |
 | `--file-link-position` | A file opened at `path:line[:col]` puts the caret there, including a `.json` file whose tab shows the tree. |
 | `--terminal-surfaces` | Hidden Skia terminals hold no surface after the grace period and repaint identically when shown. |

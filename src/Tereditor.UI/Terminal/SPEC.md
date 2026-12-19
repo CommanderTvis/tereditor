@@ -437,6 +437,13 @@ macOS. Native Metal libraries remain macOS-only.
 Terminal file links are made workspace-relative using the host's path syntax,
 without interpreting a remote Windows or POSIX path through the client's filesystem.
 
+A link to a file on the host opens through the host's file API on every client, the window of a remote host included
+(`OpenTerminalLinkAsync`); a file outside the workspace is readable because the host found it for a terminal. The client never reads
+the path itself. Only a link the host calls a folder opens the folder picker ("Open file from folder"); a path that a program
+wrapped across rows resolves as one file (see Terminals.SPEC.md in Host.Core), so its folder prefix is not mistaken for the link.
+A file that is gone shows the toast "Can't open the file" with the path. Skia joins soft-wrapped rows by their wrap flags
+before the text goes to the host. A path that starts above the viewport is seen from its first visible row only.
+
 Metal and Skia also resolve standalone hexadecimal commit ids (4–64 digits) against the terminal's
 workspace repository. Only a unique existing commit becomes a link; URLs and existing files take
 precedence, and missing, ambiguous, noncommit and gitless targets remain plain text. Lookup uses
@@ -604,6 +611,12 @@ and soft wraps back to cells. Hover results are cached for at most one second in
 changed text, pointer exit, modifier release and disposal reject pending results. Activation rechecks
 existence and the current directory. HTTP(S) links retain their browser action. The terminal library
 exposes resolver/navigation callbacks and has no host or application dependency.
+
+`--terminal-wrapped-links` runs the host parser cases and then, in a headless Skia view, a path at every wrap position (plain,
+in parentheses, before punctuation and `:line:column`, after wide characters), at two widths and through resizes, and a path
+that a program wrapped itself with and without indent: the underlined cells are the whole path and a click on the last row opens
+it. Then it opens a host file outside the workspace from a window of a local and of a remote host (a tab, no folder
+picker) and a file that is gone (the toast). Gate case `terminal-wrapped-links`.
 
 `--terminal-links` exercises parser boundaries, positions, existing/missing targets, working-directory
 changes through direct and WebSocket RPC adapters, Skia wrapped-path hover and click, and the

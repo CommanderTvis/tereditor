@@ -597,6 +597,7 @@ internal static class Program
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             TerminalWrappedLinkChecks.Run(root);
+            TerminalWrappedLinkChecks.RunRoute(root);
             return;
         }
         if (args.SequenceEqual(["--terminal-surfaces"]))
@@ -2355,7 +2356,7 @@ internal static class Program
         Gate.Case("image-checks", () => ImageChecks.Run(root));
         Gate.Case("tool-path", () => { Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult(); ToolPathChecks.Ui(root); });
         Gate.Case("tailscale-settings", () => TailscaleSettingsChecks.Run(root));
-        Gate.Case("terminal-wrapped-links", () => TerminalWrappedLinkChecks.Run(root));
+        Gate.Case("terminal-wrapped-links", () => { TerminalWrappedLinkChecks.Run(root); TerminalWrappedLinkChecks.RunRoute(root); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

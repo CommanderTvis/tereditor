@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 
 using Avalonia.Controls;
@@ -7,7 +8,13 @@ using Avalonia.Threading;
 
 using Ghostty.Avalonia;
 
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+
+using Tereditor.Checks.E2E;
 using Tereditor.Host.Core;
+using Tereditor.Host.Remote;
 
 namespace Tereditor.Checks;
 
@@ -42,6 +49,57 @@ internal static class TerminalWrappedLinkChecks
         try { RunView(file, folder); }
         finally { Directory.Delete(directory, true); }
         Console.WriteLine("PASS terminal wrapped file links: every wrap position, wide characters, parentheses, punctuation, width changes and clicks");
+    }
+
+    // A link to a file on the host opens through the host's file API on every client, a window of a remote host included:
+    // the file outside the workspace opens in a tab and no folder picker appears; a file that is gone says so.
+    internal static void RunRoute(string root)
+    {
+        foreach (var remote in new[] { false, true })
+        {
+            var workspace = Path.Combine(root, remote ? "route-remote" : "route-local", "workspace");
+            var outside = Path.Combine(root, remote ? "route-remote" : "route-local", "ecoscan.nmmRiefU");
+            Directory.CreateDirectory(workspace);
+            Directory.CreateDirectory(outside);
+            var picture = Path.Combine(outside, "idle390.png");
+            File.WriteAllBytes(picture, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="));
+            var host = new PtyTerminalService(shell: "/bin/sh");
+            var server = remote ? RemoteServer.Create(workspace, IPAddress.Loopback, 0, "route-token", terminals: host) : null;
+            try
+            {
+                if (server is not null) Task.Run(() => server.StartAsync()).GetAwaiter().GetResult();
+                using var app = server is null ? new E2eWorkspace(workspace, profileRoot: Path.Combine(root, "route-profile-local"), terminals: new E2eTerminals(host))
+                    : new E2eWorkspace(new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single()),
+                        "route-token", workspace, Path.Combine(root, "route-profile-remote"), workspace);
+                E2eWorkspace.Until(() => app.Window.WorkspaceMounted);
+                var mounted = app.Window.WorkspaceRoot;
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                // The host answers the terminal's lookup, which is what lets the window read the file.
+                Task.Run(() => host.AttachAsync(new("route", mounted, "route-client"), timeout.Token).AsTask(), timeout.Token).GetAwaiter().GetResult();
+                var found = Task.Run(() => host.FindFileLinksAsync("route", "see " + picture, timeout.Token).AsTask(), timeout.Token).GetAwaiter().GetResult();
+                Require(found is [{ IsDirectory: false }] && found[0].Path == picture, "the host did not find the file: " + string.Join(", ", found));
+                var link = new TerminalLink(0, picture.Length, picture, 1, 1, false);
+                var tabs = app.Tabs.Count(tab => tab.Path == picture);
+                var opening = app.Window.OpenTerminalLinkAsync(mounted, link);
+                E2eWorkspace.Until(() => opening.IsCompleted);
+                E2eWorkspace.Until(() => app.Tabs.Any(tab => tab.Path == picture));
+                // A folder picker would hold the call open until someone chose, so the call returning is part of the proof.
+                Require(!app.Window.Toasts.Items.Any(toast => toast.Title == "Can't open the file"),
+                    $"the file link of a {(remote ? "remote" : "local")} host failed.");
+                File.Delete(picture);
+                var missing = app.Window.OpenTerminalLinkAsync(mounted, link);
+                E2eWorkspace.Until(() => missing.IsCompleted);
+                E2eWorkspace.Until(() => app.Window.Toasts.Items.Any(toast => toast.Title == "Can't open the file"));
+                Require(app.Window.Toasts.Items.Any(toast => toast.Title == "Can't open the file" && toast.Message == picture + " is not on the host."), "the toast did not name the missing file: " +
+                    string.Join(" | ", app.Window.Toasts.Items.Select(toast => toast.Title + ": " + toast.Message)));
+            }
+            finally
+            {
+                if (server is not null) Task.Run(async () => { await server.StopAsync(); await server.DisposeAsync(); }).GetAwaiter().GetResult();
+                Task.Run(async () => await host.DisposeAsync()).GetAwaiter().GetResult();
+            }
+        }
+        Console.WriteLine("PASS terminal file link route: a host file outside the workspace opens through the host API, locally and remotely, and a missing file says so");
     }
 
     // The resolver the product wires, minus the transport: the host scanner on the joined text.

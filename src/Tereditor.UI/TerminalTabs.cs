@@ -3,6 +3,7 @@ using Avalonia.LogicalTree;
 using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api;
 using Tereditor.UI.Panels;
+using Tereditor.UI.State;
 using Tereditor.UI.Terminal;
 
 namespace Tereditor.UI;
@@ -108,7 +109,10 @@ public sealed partial class WorkbenchWindow
             return;
         }
         var path = HostPaths.Relative(workspace, link.Path);
-        await OpenDocumentAsync(path, true, line: link.Line, raw: true, column: link.Column);
+        // The host reads the file, whichever machine this window runs on. A file that is gone says so in a toast, not in the window's error.
+        await OpenDocumentAsync(path, true, line: link.Line, raw: true, column: link.Column, failed: error =>
+            Toasts.Push(ToastVariant.Error, error is FileNotFoundException or DirectoryNotFoundException ? link.Path + " is not on the host." : workbench.RedactError(error.Message),
+                "Can't open the file"));
     }
 
     /// <summary>Shows the Files pane and selects a workspace-relative file or folder in it ("" is the workspace root), listing its ancestors in the background first.</summary>

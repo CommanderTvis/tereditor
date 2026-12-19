@@ -881,7 +881,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         }
     }
 
-    public async Task OpenDocumentAsync(string path, bool keep = false, string? anchor = null, int line = 0, bool raw = false, int column = 0)
+    public async Task OpenDocumentAsync(string path, bool keep = false, string? anchor = null, int line = 0, bool raw = false, int column = 0, Action<Exception>? failed = null)
     {
         if (!WorkspaceMounted) return;
         if (atHome) await OpenWorkspaceAsync(projectRoot, false);
@@ -903,7 +903,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             if (anchor is not null) ScrollToAnchor(key, anchor);
             if (line > 0) RevealLine(workspace, key, line, column);
         }
-        catch (Exception error) when (error is not OperationCanceledException) { Report(error); }
+        catch (Exception error) when (error is not OperationCanceledException) { if (failed is not null) failed(error); else Report(error); }
     }
 
     // Lines to reveal in a tab whose content is not built yet (a document still loading); applied once it exists.
