@@ -23,22 +23,41 @@ internal sealed partial class EditView(LineShaper shaper)
         "DLE", "DC1", "DC2", "DC3", "DC4", "NAK", "SYN", "ETB", "CAN", "EM", "SUB", "ESC", "FS", "GS", "RS", "US",
     ];
 
-    /// <summary>A document line's text (EOL excluded), its wrap sub-lines and their shapes.</summary>
+    /// <summary>Lines longer than this many bytes are never shaped whole: they split into fixed-width rows that are shaped when painted.</summary>
+    internal const int LongLine = 10_000;
+
+    /// <summary>A document line's text (EOL excluded), its wrap sub-lines and their shapes, built when a row is first asked for.</summary>
     private sealed class LineLayout
     {
         public required byte[] Text;
         public required byte[] Styles;
-        public required ShapeItem[] Items;
         public required float WrapWidth;
         /// <summary>Sub-line start offsets, plus the text length as a final entry.</summary>
         public required int[] Starts;
-        public required LineShape[] Shapes;
-        public int Count => Shapes.Length;
+        public required Func<int, ShapeItem[]> BuildItems;
+        public required Func<int, ShapeItem[], LineShape> BuildShape;
+        private LineShape?[]? shapes;
+        private ShapeItem[]?[]? items;
+        public int Count => Starts.Length - 1;
+        /// <summary>Whether the line was too long to shape whole.</summary>
+        public bool Long => Text.Length > LongLine;
+        public LineShape Shape(int sub)
+        {
+            shapes ??= new LineShape?[Count];
+            return shapes[sub] ??= BuildShape(sub, Items(sub));
+        }
+        /// <summary>The items that fall in a row, in line offsets.</summary>
+        public ShapeItem[] Items(int sub)
+        {
+            this.items ??= new ShapeItem[Count][];
+            return this.items[sub] ??= BuildItems(sub);
+        }
+        /// <summary>The widest row shaped so far; a long line shapes only the rows that were painted.</summary>
+        public float BuiltWidth => shapes is null ? 0 : shapes.Max(shape => shape?.Width ?? 0);
         public int SubLineOf(int offset)
         {
-            for (var i = Count - 1; i > 0; i--)
-                if (offset >= Starts[i]) return i;
-            return 0;
+            var index = Array.BinarySearch(Starts, 0, Count, offset);
+            return Math.Max(0, index >= 0 ? index : ~index - 1);
         }
     }
 
@@ -46,9 +65,10 @@ internal sealed partial class EditView(LineShaper shaper)
 
     public LineShaper Shaper => shaper;
 
-    /// <summary>Drops cached layouts from <paramref name="line"/> on, after edits, style or width changes.</summary>
-    public void Invalidate(int line = 0)
+    /// <summary>Drops cached layouts from <paramref name="line"/> on, after edits, style or width changes; with <paramref name="only"/> just that line, for an edit that moved no line.</summary>
+    public void Invalidate(int line = 0, bool only = false)
     {
+        if (only && line >= 0) { layouts.Remove(line); return; }
         if (line <= 0) { layouts.Clear(); return; }
         foreach (var key in layouts.Keys.Where(k => k >= line).ToList()) layouts.Remove(key);
     }
@@ -61,7 +81,15 @@ internal sealed partial class EditView(LineShaper shaper)
     public int WrapLine(Document document, ViewStyle style, int line, float wrapWidth, bool cache = true)
     {
         if (layouts.TryGetValue(line, out var cached) && cached.WrapWidth.Equals(wrapWidth)) return cached.Count;
-        if (!float.IsFinite(wrapWidth) || FitsUnshaped(document, style, line, wrapWidth)) return 1;
+        if (!float.IsFinite(wrapWidth)) return 1;
+        if (document.LineEnd(line) - document.LineStart(line) > LongLine)
+        {
+            if (cache) return Layout(document, style, line, wrapWidth).Count;
+            var text = new byte[document.LineEnd(line) - document.LineStart(line)];
+            document.GetCharRange(text, document.LineStart(line), text.Length);
+            return FixedRows(text, Metrics(style), wrapWidth).Count - 1;
+        }
+        if (FitsUnshaped(document, style, line, wrapWidth)) return 1;
         return cache ? Layout(document, style, line, wrapWidth).Count : Break(document, style, line, wrapWidth).Starts.Count - 1;
     }
 
@@ -182,7 +210,8 @@ internal sealed partial class EditView(LineShaper shaper)
     {
         var layout = layouts.TryGetValue(line, out var cached) ? cached : Layout(document, style, line, float.PositiveInfinity);
         var width = 0f;
-        foreach (var shape in layout.Shapes) width = Math.Max(width, shape.Width);
+        if (layout.Long) return layout.BuiltWidth;
+        for (var sub = 0; sub < layout.Count; sub++) width = Math.Max(width, layout.Shape(sub).Width);
         return width;
     }
 
@@ -193,7 +222,7 @@ internal sealed partial class EditView(LineShaper shaper)
         var layout = Layout(document, style, line, wrapWidth);
         var offset = Math.Clamp(position - document.LineStart(line), 0, layout.Text.Length);
         var sub = layout.SubLineOf(offset);
-        return new(layout.Shapes[sub].XFromPosition(offset - layout.Starts[sub]), sub * Metrics(style).LineHeight);
+        return new(layout.Shape(sub).XFromPosition(offset - layout.Starts[sub]), sub * Metrics(style).LineHeight);
     }
 
     /// <summary>Position in a document line nearest x on a given sub-row; characterPosition picks the cluster start, not nearest edge.</summary>
@@ -201,10 +230,10 @@ internal sealed partial class EditView(LineShaper shaper)
     {
         var layout = Layout(document, style, line, wrapWidth);
         var sub = Math.Clamp(subLine, 0, layout.Count - 1);
-        var offset = layout.Starts[sub] + layout.Shapes[sub].PositionFromX(x, characterPosition);
+        var offset = layout.Starts[sub] + layout.Shape(sub).PositionFromX(x, characterPosition);
         // The wrap point belongs to the next row, so a hit past a wrapped row's end stays before its last character.
         if (sub < layout.Count - 1 && offset >= layout.Starts[sub + 1])
-            offset = layout.Starts[sub] + LastClusterStart(layout.Shapes[sub]);
+            offset = layout.Starts[sub] + LastClusterStart(layout.Shape(sub));
         return document.LineStart(line) + offset;
     }
 
@@ -233,17 +262,27 @@ internal sealed partial class EditView(LineShaper shaper)
         if (layouts.TryGetValue(line, out var cached) && cached.WrapWidth.Equals(wrapWidth)) return cached;
         var (text, styles, items, whole, starts) = Break(document, style, line, wrapWidth);
         var tab = TabPixels(style);
-        var shapes = new LineShape[starts.Count - 1];
-        for (var i = 0; i < shapes.Length; i++)
-            shapes[i] = shapes.Length == 1 ? whole
-                : shaper.Shape(text.AsSpan(starts[i], starts[i + 1] - starts[i]), Clip(items, starts[i], starts[i + 1]), tab);
-        var layout = new LineLayout { Text = text, Styles = styles, Items = items, WrapWidth = wrapWidth, Starts = [.. starts], Shapes = shapes };
+        var starting = starts.ToArray();
+        // A short line shapes its rows from the whole line's items; a long one reads each row's own bytes.
+        ShapeItem[] RowItems(int sub)
+        {
+            int a = starting[sub], b = starting[sub + 1];
+            if (items is not null) return Offset(Clip(items, a, b), a);
+            return Offset(Items(style, text[a..b], styles[a..b]), a);
+        }
+        LineShape RowShape(int sub, ShapeItem[] rowItems) =>
+            sub == 0 && whole is not null && starting.Length == 2 ? whole
+            : shaper.Shape(text.AsSpan(starting[sub], starting[sub + 1] - starting[sub]), Offset(rowItems, -starting[sub]), tab);
+        var layout = new LineLayout { Text = text, Styles = styles, WrapWidth = wrapWidth, Starts = starting, BuildItems = RowItems, BuildShape = RowShape };
         if (cache) layouts[line] = layout;
         return layout;
     }
 
-    /// <summary>Shapes a whole line once and finds its wrap points, without shaping the rows.</summary>
-    private (byte[] Text, byte[] Styles, ShapeItem[] Items, LineShape Whole, List<int> Starts) Break(Document document, ViewStyle style, int line, float wrapWidth)
+    private static ShapeItem[] Offset(ShapeItem[] items, int by) =>
+        by == 0 ? items : [.. items.Select(item => item with { Start = item.Start + by, End = item.End + by })];
+
+    /// <summary>Reads a line and finds its wrap points. A short line is shaped once whole; a long one is cut into fixed-width rows without shaping.</summary>
+    private (byte[] Text, byte[] Styles, ShapeItem[]? Items, LineShape? Whole, List<int> Starts) Break(Document document, ViewStyle style, int line, float wrapWidth)
     {
         var start = document.LineStart(line);
         var length = Math.Max(0, document.LineEnd(line) - start);
@@ -251,6 +290,7 @@ internal sealed partial class EditView(LineShaper shaper)
         var styles = new byte[length];
         document.GetCharRange(text, start, length);
         document.GetStyleRange(styles, start, length);
+        if (length > LongLine) return (text, styles, null, null, FixedRows(text, Metrics(style), wrapWidth));
         var items = Items(style, text, styles);
         var tab = TabPixels(style);
         var whole = shaper.Shape(text, items, tab);
@@ -259,6 +299,31 @@ internal sealed partial class EditView(LineShaper shaper)
             starts.AddRange(WrapPoints(text, whole, wrapWidth));
         starts.Add(length);
         return (text, styles, items, whole, starts);
+    }
+
+    /// <summary>
+    /// Row starts for a long line: as many characters as fit the width at the space width, preferring a break at a space or punctuation
+    /// in the last quarter. Nothing is shaped, so the cost is one pass over the bytes. Wide glyphs can overflow a row, which clips.
+    /// </summary>
+    private static List<int> FixedRows(byte[] text, ViewStyle style, float wrapWidth)
+    {
+        var columns = float.IsFinite(wrapWidth) && wrapWidth > 0 && style.SpaceWidth > 0 ? (int)(wrapWidth / style.SpaceWidth) : 1000;
+        columns = Math.Max(8, columns);
+        List<int> starts = [0];
+        var position = 0;
+        while (true)
+        {
+            var end = position;
+            for (var count = 0; end < text.Length && count < columns; count++)
+                do end++; while (end < text.Length && (text[end] & 0xC0) == 0x80);
+            if (end >= text.Length) break;
+            for (var back = end; back > end - columns / 4 && back > position; back--)
+                if ((text[back] & 0xC0) != 0x80 && IsBreak(text, back)) { end = back; break; }
+            starts.Add(end);
+            position = end;
+        }
+        starts.Add(text.Length);
+        return starts;
     }
 
     private static ShapeItem[] Clip(ShapeItem[] items, int start, int end)
@@ -318,9 +383,13 @@ internal sealed partial class EditView(LineShaper shaper)
 
     // Greedy wrap over clusters in logical order: break after the last space or punctuation boundary that
     // fits, else before the cluster that overflows, keeping at least one cluster on each sub-line.
+    // Linear in the line: cluster starts are looked up by flag and binary search, never by scanning every cluster.
     private static List<int> WrapPoints(byte[] text, LineShape whole, float wrapWidth)
     {
         var clusters = whole.Clusters.OrderBy(c => c.Start).ToArray();
+        var starts = new int[clusters.Length];
+        var isStart = new bool[text.Length + 1];
+        for (var i = 0; i < clusters.Length; i++) { starts[i] = clusters[i].Start; isStart[clusters[i].Start] = true; }
         var points = new List<int>();
         var subStart = 0;
         var width = 0f;
@@ -344,13 +413,15 @@ internal sealed partial class EditView(LineShaper shaper)
             {
                 point = c.Start;
                 for (var b = c.Start; b > subStart; b--)
-                    if (IsBreak(text, b) && Array.Exists(clusters, k => k.Start == b)) { point = b; break; }
+                    if (IsBreak(text, b) && isStart[b]) { point = b; break; }
             }
             points.Add(point);
             subStart = point;
             width = 0;
-            i = Array.FindIndex(clusters, k => k.Start >= point) - 1;
-            if (i < -1) break;
+            var next = Array.BinarySearch(starts, point);
+            if (next < 0) next = ~next;
+            if (next >= clusters.Length) break;
+            i = next - 1;
         }
         return points;
     }

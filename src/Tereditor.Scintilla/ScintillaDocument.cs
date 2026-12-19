@@ -92,6 +92,9 @@ internal sealed class ScintillaDocument : IDisposable
     /// <summary>Whether typed text takes its neighbour's style until the container restyles it.</summary>
     internal bool InheritInsertionStyle { set => Editor.Document.InheritInsertionStyle = value; }
 
+    /// <summary>Whether the editor wraps only because a line is very long.</summary>
+    internal bool WrapForced => Editor.WrapForced;
+
     internal nint Revision => (nint)Editor.Revision;
 
     /// <summary>Whether the editor invalidated anything since the flag was last cleared.</summary>

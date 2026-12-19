@@ -78,7 +78,13 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
 
     internal ViewStyle ViewStyle => vs;
 
-    private bool Wrapping => vs.WrapWord;
+    // A line over EditView.LongLine bytes wraps whatever the wrap setting says: one row of that length cannot be shaped, scrolled or edited in time.
+    private bool forcedWrap;
+
+    private bool Wrapping => vs.WrapWord || forcedWrap;
+
+    /// <summary>Whether the document wraps only because it holds a very long line.</summary>
+    internal bool WrapForced => forcedWrap && !vs.WrapWord;
 
     private SKRect TextRect => new(client.Left + vs.FixedColumnWidth, client.Top, client.Right - vs.RightMarginWidth, client.Bottom);
 
@@ -1230,7 +1236,9 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
                 if (lineOfPos <= docTop && change.Position < doc.LineStart(docTop))
                     topLine = Math.Clamp(cs.DisplayFromDoc(Math.Max(0, docTop + change.LinesAdded)), 0, MaxScrollPos);
             }
-            view.Invalidate(lineOfChange);
+            view.Invalidate(lineOfChange, only: change.LinesAdded == 0);
+            if (!forcedWrap && insertion) FindLongLine(lineOfChange, lineOfChange + Math.Max(0, change.LinesAdded));
+            else if (forcedWrap && doc.Length == 0) { forcedWrap = false; NeedWrapping(); }
             if (Wrapping) RewrapChanged(lineOfChange, lineOfChange + Math.Max(0, change.LinesAdded));
             topLine = Math.Clamp(topLine, 0, MaxScrollPos);
             revision++;
@@ -1242,6 +1250,17 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
             if (Wrapping) RewrapChanged(line, doc.LineFromPosition(change.Position + change.Length));
         }
         Redraw();
+    }
+
+    private void FindLongLine(int first, int last)
+    {
+        for (var line = first; line <= last && line < doc.LinesTotal; line++)
+        {
+            if (doc.LineEnd(line) - doc.LineStart(line) <= EditView.LongLine) continue;
+            forcedWrap = true;
+            if (!vs.WrapWord) { SetXOffset(0); NeedWrapping(); }
+            return;
+        }
     }
 
     void IDocumentWatcher.SavePointChanged(bool atSavePoint) => Redraw();

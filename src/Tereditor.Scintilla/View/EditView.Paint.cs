@@ -81,7 +81,9 @@ internal sealed partial class EditView
     {
         public LineLayout Layout => layout;
         public int Sub => sub;
-        public LineShape Shape => layout.Shapes[sub];
+        public LineShape Shape => layout.Shape(sub);
+        /// <summary>The fixed-width items of this row, in line offsets.</summary>
+        public ShapeItem[] Items => layout.Items(sub);
         public bool Last => sub == layout.Count - 1;
         /// <summary>Sub-line byte range within the line.</summary>
         public int Start => layout.Starts[sub];
@@ -166,7 +168,7 @@ internal sealed partial class EditView
     {
         if (start >= end) return;
         row.Shape.Draw(canvas, start - row.Start, end - row.Start, row.TextLeft, row.Baseline, fore);
-        foreach (var item in row.Layout.Items)
+        foreach (var item in row.Items)
         {
             if (item.Width <= 0 || item.Start < start || item.Start >= end) continue;
             foreach (var interval in row.Shape.RangeIntervals(item.Start - row.Start, item.End - row.Start))
