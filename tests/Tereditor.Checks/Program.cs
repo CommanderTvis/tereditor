@@ -2344,7 +2344,6 @@ internal static class Program
         Gate.Case("plugin-shared-frames", () => PluginSharedFramesChecks.Run(root));
         Gate.Case("plugin-stress", () => PluginStressChecks.Run(root));
         Gate.Case("image-checks", () => ImageChecks.Run(root));
-        Gate.Case("tool-path", () => Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult());
         Gate.Case("tool-path", () => { Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult(); ToolPathChecks.Ui(root); });
         Gate.Case("tailscale-settings", () => TailscaleSettingsChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
