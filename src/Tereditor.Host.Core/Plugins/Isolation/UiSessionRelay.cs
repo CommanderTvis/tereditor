@@ -185,6 +185,8 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
                 if (Volatile.Read(ref closed) != 0 || state.Frames(request.Popup) is null) return null;
                 if (request.Width is < 1 or > SurfaceLimits.MostSide || request.Height is < 1 or > SurfaceLimits.MostSide ||
                     (long)request.Width * request.Height > SurfaceLimits.MostFramePixels) return null;
+                // Only the CPU kind is made; a runner that cannot draw into it gets tiles.
+                if (request.Kinds is { Count: > 16 } || SharedFrameBuffer.Choose(request.Kinds) != SharedFrameBuffer.CpuBgra) return null;
                 var buffer = SharedFrameBuffer.Create(request.Width, request.Height);
                 if (!buffers.TryGetValue(request.Popup, out var list)) buffers[request.Popup] = list = [];
                 list.Add(buffer);

@@ -14,8 +14,18 @@ namespace Tereditor.Plugins.Isolation;
 /// </summary>
 public sealed unsafe class SharedFrameBuffer : IDisposable
 {
-    /// <summary>The one kind of slot so far: CPU raster pixels. A shared GPU texture would be another.</summary>
+    /// <summary>The one kind of slot made so far: CPU raster pixels, which every host and runner can use.</summary>
     public const string CpuBgra = "cpu-bgra";
+
+    /// <summary>Names reserved for shared GPU textures (a macOS IOSurface, a Windows D3D11 shared handle); none is made yet.</summary>
+    public const string IoSurface = "iosurface", D3D11Shared = "d3d11-shared";
+
+    /// <summary>
+    /// The kind of buffer a host makes for a runner that can draw into <paramref name="kinds"/> (its preference first, none
+    /// meaning the CPU kind): the first one this host can make, else null, and the runner sends tiles.
+    /// </summary>
+    public static string? Choose(IReadOnlyList<string>? kinds) =>
+        kinds is null || kinds.Count == 0 ? CpuBgra : kinds.FirstOrDefault(kind => kind == CpuBgra);
 
     /// <summary>Slots a buffer holds: the frame the client is reading, the one in flight and the one being drawn.</summary>
     public const int DefaultSlots = 3;

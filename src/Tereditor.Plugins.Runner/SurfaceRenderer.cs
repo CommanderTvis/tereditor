@@ -760,7 +760,7 @@ internal sealed class SurfaceRenderer
                 var no = false;
                 try
                 {
-                    var reply = await view.renderer.peer.CallAsync(SurfaceProtocol.Buffer, SurfaceProtocol.Encode(new SurfaceBufferRequest(view.Id, popup, askedWidth, askedHeight)),
+                    var reply = await view.renderer.peer.CallAsync(SurfaceProtocol.Buffer, SurfaceProtocol.Encode(new SurfaceBufferRequest(view.Id, popup, askedWidth, askedHeight, [SharedFrameBuffer.CpuBgra])),
                         view.Context, deadline: TimeSpan.FromSeconds(5)).ConfigureAwait(false);
                     var descriptors = reply.Descriptors;
                     if (descriptors is [Microsoft.Win32.SafeHandles.SafeFileHandle descriptor])

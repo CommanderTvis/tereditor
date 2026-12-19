@@ -32,7 +32,7 @@ internal static class PluginSharedFramesChecks
     internal static void Run(string root)
     {
         Rules();
-        Console.WriteLine("PASS plugin shared frames rules: a shared frame names a slot, has damage tiles without bytes and no moves; tile bytes, moves or shared tiles without a slot are refused, and raw tiles are 4 bytes a pixel");
+        Console.WriteLine("PASS plugin shared frames rules: a shared frame names a slot, has damage tiles without bytes and no moves; tile bytes, moves or shared tiles without a slot are refused, raw tiles are 4 bytes a pixel, and a buffer's kind falls back to CPU pixels");
         Buffers();
         Console.WriteLine("PASS plugin shared frames buffer: a buffer the host makes holds its slots of one frame each, and the other side's mapping of its descriptor sees what one side wrote");
         Sharp();
@@ -58,6 +58,9 @@ internal static class PluginSharedFramesChecks
         Require(SurfaceFrames.Violation(Header(0, [damage], [new SurfaceMove(0, 0, 64, 64, 0, 8)]), 0, state) is not null, "A shared frame with moves is refused.");
         Require(SurfaceFrames.Violation(Header(-1, [new SurfaceTile(0, 0, 64, 64, TileCodecKind.Raw, 64 * 64 * 4)]), 64 * 64 * 4, state) is null &&
             SurfaceFrames.Violation(Header(-1, [new SurfaceTile(0, 0, 64, 64, TileCodecKind.Raw, 100)]), 100, state) is not null, "A raw tile is exactly 4 bytes a pixel.");
+        Require(SharedFrameBuffer.Choose(null) == SharedFrameBuffer.CpuBgra && SharedFrameBuffer.Choose([]) == SharedFrameBuffer.CpuBgra &&
+            SharedFrameBuffer.Choose([SharedFrameBuffer.IoSurface, SharedFrameBuffer.CpuBgra]) == SharedFrameBuffer.CpuBgra &&
+            SharedFrameBuffer.Choose([SharedFrameBuffer.D3D11Shared]) is null, "A host makes the first kind of buffer it can, the CPU kind, and none when the runner takes none it can make.");
         var pixels = new byte[8 * 2 * 4];
         TileCodec.Decode(TileCodecKind.Raw, Enumerable.Range(0, 4 * 2 * 4).Select(value => (byte)value).ToArray(), pixels, 8 * 4, 4, 0, 4, 2);
         Require(pixels[16] == 0 && pixels[17] == 1 && pixels[48] == 16, "A raw tile lands row by row at its place.");

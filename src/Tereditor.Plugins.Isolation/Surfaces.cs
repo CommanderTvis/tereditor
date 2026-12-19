@@ -172,15 +172,18 @@ public sealed record SurfaceFrameHeader(int Surface, long Sequence, int Width, i
 /// <summary>
 /// Runner to host: frames of the surface (or of its open <see cref="Popup"/>) at this size would go through shared
 /// memory. A host that offers it answers <see cref="SurfaceBuffer"/> with the buffer's descriptor; one that does not (a
-/// remote client's session) refuses, and the runner sends tiles.
+/// remote client's session) refuses, and the runner sends tiles. <see cref="Kinds"/> are the kinds of buffer the runner
+/// can draw into, the one it prefers first; none means <see cref="SharedFrameBuffer.CpuBgra"/>. The host makes the first
+/// kind it can (<see cref="SharedFrameBuffer.Choose"/>), and refuses when it can make none of them.
 /// </summary>
-public sealed record SurfaceBufferRequest(int Surface, int Popup, int Width, int Height);
+public sealed record SurfaceBufferRequest(int Surface, int Popup, int Width, int Height, List<string>? Kinds = null);
 
 /// <summary>
 /// A shared frame buffer the host made: <see cref="Slots"/> slots of <see cref="SlotBytes"/> each, one whole frame of
 /// premultiplied BGRA at 4 bytes a pixel, rows without padding. <see cref="Kind"/> names what a slot holds; only
-/// <see cref="SharedFrameBuffer.CpuBgra"/> exists. A GPU texture shared across processes (an IOSurface, a D3D11 shared
-/// handle, a dmabuf) would be another kind with its own handles.
+/// <see cref="SharedFrameBuffer.CpuBgra"/> is made. A GPU texture shared across processes (<see cref="SharedFrameBuffer.IoSurface"/>,
+/// <see cref="SharedFrameBuffer.D3D11Shared"/>) would be another kind with its own handles, which a runner asks for first
+/// and a host that cannot make it answers with the CPU kind instead.
 /// </summary>
 public sealed record SurfaceBuffer(int Slots, long SlotBytes, string Kind);
 
