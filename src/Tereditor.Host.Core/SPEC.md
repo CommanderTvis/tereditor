@@ -123,6 +123,8 @@ Invalid input is rejected atomically; Core never tokenizes text.
   newest; WinGet, Scoop, npm, Git and GitHub CLI on Windows). Only absolute entries count, each once. It becomes the
   process's `PATH`, so every child and every lookup inherits it, and host state shows it (`HostState.ToolPath`). On
   failure the problem is shown and the launch `PATH` plus those folders stay in use.
+- The app's own views wait for that resolution through `ToolPathResolution.WhenResolvedAsync` (Core, public), never
+  `ExecutableSearch` directly: the UI may not reference Plugins.Api.Host (`--boundaries`).
 - Every `which` in the host is `ExecutableSearch` (Plugins.Api.Host, public): absolute entries only, executable bits on
   POSIX, `PATHEXT` on Windows. `ChildProcess.RunAsync` and `ExecutableSearch.FindAsync` that miss while the first
   resolution runs wait for it, the language service waits before probing tools and keys its probe cache by `PATH`, and
