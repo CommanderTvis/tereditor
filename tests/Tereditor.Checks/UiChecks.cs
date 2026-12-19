@@ -529,8 +529,15 @@ internal static class UiChecks
         Dispatcher.UIThread.RunJobs();
         Capture(window, "prototype-settings.png");
         var light = Find<Button>(settings, "Theme_light");
-        Require(light.Bounds.Width > 500 && Find<Button>(settings, "Settings_Appearance").Bounds.Width == 199,
-            "Settings rows did not fill their reference columns.");
+        // The navigation column is 224 less its 1 px border; a scroll bar that does not hide takes its width only while the list overflows.
+        var appearance = Find<Button>(settings, "Settings_Appearance");
+        var navigationScroll = Find<ScrollViewer>(settings, "SettingsNavigationScroll");
+        var navigationBar = navigationScroll.GetVisualDescendants().OfType<ScrollBar>().Single(bar => bar.Orientation == Orientation.Vertical);
+        var overflows = navigationScroll.Extent.Height > navigationScroll.Viewport.Height + .5;
+        Require(light.Bounds.Width > 500 && appearance.Bounds.Width == navigationScroll.Viewport.Width - 24 &&
+            navigationScroll.Viewport.Width + (overflows ? navigationBar.Bounds.Width : 0) == 223 && navigationBar.IsVisible == overflows,
+            $"Settings rows did not fill their reference columns: theme row {light.Bounds.Width}, navigation row {appearance.Bounds.Width}; " +
+            $"navigation viewport {navigationScroll.Viewport}, extent {navigationScroll.Extent}, scroll bar visible {navigationBar.IsVisible}, width {navigationBar.Bounds.Width}.");
         Click(settings, light);
         Pump(() => store.Data.Preferences.Theme == "light", "Settings theme did not save.");
         settings.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
