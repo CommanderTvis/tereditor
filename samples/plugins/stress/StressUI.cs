@@ -53,6 +53,10 @@ public sealed class StressUI : PluginUIModule
         Add("StressMemory", "Use all memory", Devour);
         Add("StressHuge", "Huge view", () => panel.Children.Add(new Border { Name = "StressHugeBox", Width = 8000, Height = 30000, Background = Ui.Accent }));
         Add("StressSpam", "Flood", () => _ = Flood(context));
+        Add("StressHugePopup", "Huge popup", () => HugePopup(panel));
+        Add("StressRepaint", "Repaint all", () => Repaint(panel));
+        Add("StressSlow", "Start slowly", () => _ = context.UpdateSettingsAsync(new StressSettings { StartDelayMilliseconds = 10_000 }));
+        Add("StressQuick", "Start quickly", () => _ = context.UpdateSettingsAsync(new StressSettings { StartDelayMilliseconds = 0 }));
         panel.Children.Add(buttons);
 
 
@@ -62,6 +66,8 @@ public sealed class StressUI : PluginUIModule
         copy.Name = "StressCopy";
         panel.Children.Add(Row(text, copy));
         panel.Children.Add(paste);
+        // Takes composed text from the app's input method (Japanese, Chinese, accents).
+        panel.Children.Add(new TextBox { Name = "StressIme", PlaceholderText = "Compose here", Width = 160, HorizontalAlignment = HorizontalAlignment.Left });
 
         var combo = new ComboBox { Name = "StressCombo", Width = 160, ItemsSource = Enumerable.Range(1, 20).Select(index => $"Choice {index}").ToArray(), SelectedIndex = 0 };
         var check = new CheckBox { Name = "StressCheck", Content = "Checked" };
@@ -73,12 +79,62 @@ public sealed class StressUI : PluginUIModule
         slider.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) value.Text = ((int)slider.Value).ToString(System.Globalization.CultureInfo.InvariantCulture); };
         panel.Children.Add(Row(slider, value));
 
+        var menu = new Button { Name = "StressMenu", Content = "Menu", Flyout = Menu() };
+        ToolTip.SetTip(menu, "A menu with a submenu");
+        var picked = Ui.Text("Nothing picked", Ui.Muted);
+        picked.Name = "StressPicked";
+        foreach (var item in ((MenuFlyout)menu.Flyout).Items.OfType<MenuItem>().SelectMany(item => item.Items.OfType<MenuItem>().Prepend(item)))
+            if (item.Items.Count == 0) item.Click += (_, _) => picked.Text = "Picked " + item.Header;
+        panel.Children.Add(Row(menu, picked));
+
         panel.Children.Add(new ListBox { Name = "StressList", Height = 90, ItemsSource = Enumerable.Range(1, 300).Select(index => $"Row {index}").ToArray() });
         panel.Children.Add(Draggable());
         panel.Children.Add(Dropped());
         panel.Children.Add(Spinner());
 
         return new ScrollViewer { Name = "StressScroll", Content = panel };
+    }
+
+    private static MenuFlyout Menu()
+    {
+        var flyout = new MenuFlyout();
+        flyout.Items.Add(new MenuItem { Name = "StressMenuFirst", Header = "First" });
+        var more = new MenuItem { Name = "StressMenuMore", Header = "More" };
+        more.Items.Add(new MenuItem { Name = "StressMenuDeep", Header = "Deep" });
+        flyout.Items.Add(more);
+        return flyout;
+    }
+
+    // A popup of 3,000 by 3,000 pixels, far larger than any slot: a frame of 9 million pixels each time it changes. A press
+    // closes it.
+    private static void HugePopup(Control anchor)
+    {
+        var content = new Border { Name = "StressHugePopupBox", Width = 3000, Height = 3000, Background = Ui.Elevated, Child = Ui.Text("A huge popup", Ui.TextBrush, 40) };
+        var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Pointer, IsLightDismissEnabled = true, Child = content };
+        content.PointerPressed += (_, _) => popup.IsOpen = false;
+        ((Panel)anchor).Children.Add(popup);
+        popup.Closed += (_, _) => ((Panel)anchor).Children.Remove(popup);
+        popup.IsOpen = true;
+    }
+
+    // Changes every pixel of the panel 60 times a second for 5 seconds: whole frames as fast as the app takes them.
+    private static void Repaint(Control panel)
+    {
+        var clock = Stopwatch.StartNew();
+        var timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+        var tint = (panel as Panel)?.Background;
+        timer.Tick += (_, _) =>
+        {
+            if (clock.ElapsedMilliseconds > 5000)
+            {
+                timer.Stop();
+                ((Panel)panel).Background = tint;
+                return;
+            }
+            var step = (byte)(clock.ElapsedMilliseconds / 16 % 64);
+            ((Panel)panel).Background = new SolidColorBrush(Color.FromRgb(step, (byte)(64 - step), 40));
+        };
+        timer.Start();
     }
 
     // Controls side by side, wrapping when the side tool is narrow.
