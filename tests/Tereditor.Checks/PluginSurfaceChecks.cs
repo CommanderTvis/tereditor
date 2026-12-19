@@ -948,7 +948,7 @@ internal static class PluginSurfaceChecks
     }
 
     /// <summary>The app's own rendered frame shows the surface's (or a popup's) opaque pixels where it sits.</summary>
-    private static void Drawn(TopLevel window, Visual surface, Shown shown)
+    internal static void Drawn(TopLevel window, Visual surface, Shown shown)
     {
         using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("The app's window rendered nothing.");
         using var locked = frame.Lock();

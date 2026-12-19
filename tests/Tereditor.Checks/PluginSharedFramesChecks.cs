@@ -35,6 +35,8 @@ internal static class PluginSharedFramesChecks
         Console.WriteLine("PASS plugin shared frames rules: a shared frame names a slot, has damage tiles without bytes and no moves; tile bytes, moves or shared tiles without a slot are refused, and raw tiles are 4 bytes a pixel");
         Buffers();
         Console.WriteLine("PASS plugin shared frames buffer: a buffer the host makes holds its slots of one frame each, and the other side's mapping of its descriptor sees what one side wrote");
+        Sharp();
+        Console.WriteLine("PASS plugin shared frames sharp: a slot drawn where the canvas puts it between device pixels lands on whole device pixels unfiltered, and a frame of another scale is scaled smoothly to its size");
         if (PluginChannelChecks.Runner() is not { } runner)
         {
             Console.WriteLine("SKIP plugin shared frames: these checks run self-contained, and the framework-dependent runner needs a shared .NET runtime");
@@ -78,6 +80,53 @@ internal static class PluginSharedFramesChecks
         Require(tile[1] == 42, "A tile copied out of a slot is its rows.");
     }
 
+    // The app's draw of a shared slot: at a canvas scale equal to the frame's, each frame pixel is one device pixel, even when
+    // the surface sits between device pixels (scale 1.5 at a fractional offset), so text stays sharp; at another scale (a
+    // frame of the scale before a change) the frame fills its size in the app.
+    private static void Sharp()
+    {
+        using var buffer = SharedFrameBuffer.Create(8, 4);
+        var slot = buffer.Slot(1);
+        for (var index = 0; index < 8 * 4; index++)
+        {
+            slot[index * 4] = (byte)(index * 7);
+            slot[index * 4 + 1] = (byte)(255 - index * 5);
+            slot[index * 4 + 2] = (byte)(index % 2 == 0 ? 255 : 0);
+            slot[index * 4 + 3] = 255;
+        }
+        var shared = RemoteSurface.SharedSlot.Take(buffer, 1) ?? throw new InvalidOperationException("The slot is held.");
+        shared.Scale = 1.5;
+        var info = new SkiaSharp.SKImageInfo(40, 20, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul);
+        using (var surface = SkiaSharp.SKSurface.Create(info))
+        {
+            surface.Canvas.Clear(SkiaSharp.SKColors.Transparent);
+            surface.Canvas.SetMatrix(SkiaSharp.SKMatrix.CreateScaleTranslation(1.5f, 1.5f, 3.3f, 2.6f));
+            shared.Draw(surface.Canvas);
+            using var pixels = surface.PeekPixels();
+            var drawn = pixels.GetPixelSpan();
+            for (var y = 0; y < 4; y++)
+                for (var x = 0; x < 8; x++)
+                {
+                    var at = ((3 + y) * 40 + 3 + x) * 4;
+                    var source = (y * 8 + x) * 4;
+                    Require(drawn.Slice(at, 4).SequenceEqual(slot.Slice(source, 4)), $"Frame pixel ({x},{y}) is device pixel ({3 + x},{3 + y}) unchanged.");
+                }
+            Require(drawn[(2 * 40 + 3) * 4 + 3] == 0 && drawn[(3 * 40 + 11) * 4 + 3] == 0, "Nothing is drawn outside the frame's pixels.");
+        }
+        using (var surface = SkiaSharp.SKSurface.Create(info))
+        {
+            // A frame of scale 1.5 on a canvas of scale 3: twice its pixels in each direction.
+            surface.Canvas.Clear(SkiaSharp.SKColors.Transparent);
+            surface.Canvas.SetMatrix(SkiaSharp.SKMatrix.CreateScale(3, 3));
+            shared.Draw(surface.Canvas);
+            using var pixels = surface.PeekPixels();
+            var drawn = pixels.GetPixelSpan();
+            Require(drawn[(7 * 40 + 15) * 4 + 3] == 255 && drawn[(8 * 40 + 16) * 4 + 3] == 0, "A frame of another scale fills its size in the app.");
+        }
+        Require(shared.Drawn.IsCompleted, "A drawn slot says so.");
+        shared.Release();
+    }
+
     private static void App(string root, PluginChannelChecks.RunnerLaunch runner)
     {
         var workspace = Path.Combine(root, "workspace");
@@ -115,6 +164,25 @@ internal static class PluginSharedFramesChecks
         shown = PluginSurfaceChecks.Settle(board, "the side tool after scrolling", changedFrom: before);
         Require(held.SharedFrames > frames, "The scrolled frame came through shared memory.");
         Console.WriteLine("PASS plugin shared frames scroll: a scrolled list arrives as damage in a shared frame and equals the plugin's render");
+
+        // Drawn straight from the slot: nothing is copied into a bitmap, the window shows the plugin's pixels exactly at every
+        // scale (a blurred or misplaced draw would differ), and each frame is acknowledged once the renderer drew it.
+        PluginSurfaceChecks.Drawn(window, board, shown);
+        Require(board.SharedShown && board.PresentedPixels == 0, "A shared frame is drawn from its slot without a copy into a bitmap.");
+        foreach (var scale in new[] { 1.25, 1.5, 1.75, 2, 1 })
+        {
+            window.SetRenderScaling(scale);
+            E2eWorkspace.Until(() => board.FrameScale == scale);
+            var scaled = PluginSurfaceChecks.Settle(board, $"the side tool at scale {scale}");
+            Require(Math.Abs(scaled.Width - board.Bounds.Width * scale) <= 1, $"At scale {scale} the frame has the surface's device pixels: {scaled.Width} for {board.Bounds.Width * scale:0.0}.");
+            PluginSurfaceChecks.Drawn(window, board, scaled);
+        }
+        shown = PluginSurfaceChecks.Settle(board, "the side tool back at scale 1");
+        long[] waits;
+        lock (board.DrawWaits) waits = [.. board.DrawWaits.Order()];
+        Require(board.DrawnAcks > 0 && board.DrawnAcks >= board.UndrawnAcks, $"Frames are acknowledged once the renderer drew them: {board.DrawnAcks} drawn, {board.UndrawnAcks} not.");
+        Console.WriteLine($"METRIC shared frames pacing: {board.DrawnAcks} frames acknowledged once drawn, {board.UndrawnAcks} after {RemoteSurface.DrawnPatience.TotalMilliseconds:0} ms undrawn; present to draw median {(waits.Length == 0 ? 0 : waits[waits.Length / 2])} ms, max {waits.LastOrDefault()} ms");
+        Console.WriteLine("PASS plugin shared frames zero copy: frames are drawn straight from the shared slot, equal in the window to the plugin's render at scales 1.25, 1.5, 1.75, 2 and 1, and acknowledged once drawn");
 
         var made = held.BuffersMade;
         var (width, height) = (shown.Width, shown.Height);

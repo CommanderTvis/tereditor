@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Rendering.SceneGraph;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -99,7 +100,7 @@ internal sealed class RemoteSurface : Decorator
     /// <summary>The decoded pixels (premultiplied BGRA) and their size, for the checks.</summary>
     internal (int Width, int Height, byte[] Pixels) Snapshot()
     {
-        lock (gate) return (main.Width, main.Height, [.. main.Pixels]);
+        lock (gate) return main.Snapshot();
     }
 
     /// <summary>The popups shown now, dialogs among them, for the checks.</summary>
@@ -117,7 +118,7 @@ internal sealed class RemoteSurface : Decorator
     /// <summary>A popup's decoded pixels and their size, for the checks; empty once it closed.</summary>
     internal (int Width, int Height, byte[] Pixels) Snapshot(int popup)
     {
-        lock (gate) return images.TryGetValue(popup, out var image) ? (image.Width, image.Height, [.. image.Pixels]) : (0, 0, []);
+        lock (gate) return images.TryGetValue(popup, out var image) ? image.Snapshot() : (0, 0, []);
     }
 
     /// <summary>The kit theme a plugin's surfaces render under, as JSON with colours as <c>#aarrggbb</c>.</summary>
@@ -157,7 +158,7 @@ internal sealed class RemoteSurface : Decorator
         {
             surface = opened;
             main.Reset();
-            images.Clear();
+            DropImages();
             seenPopup = 0;
         }
         ClearPopups();
@@ -212,7 +213,7 @@ internal sealed class RemoteSurface : Decorator
                     lock (gate)
                     {
                         if (!ReferenceEquals(mine, surface)) break;
-                        if (!placement.Open) images.Remove(placement.Popup);
+                        if (!placement.Open) DropImage(placement.Popup);
                         else if (!images.ContainsKey(placement.Popup) && placement.Popup > seenPopup)
                         {
                             // A popup hidden or refused before stays so; a new one shows only shortly after input, a dialog at any time.
@@ -246,8 +247,10 @@ internal sealed class RemoteSurface : Decorator
                 if (!header.Last) continue;
                 var (frameBytes, frameMoves, frameTiles) = (bytes, moves, tiles);
                 (bytes, moves, tiles) = (0, 0, 0);
-                if (!await Dispatcher.UIThread.InvokeAsync(() => Present(mine, header, frameBytes, frameMoves, frameTiles))) break;
-                // The frame was drawn into the bitmap the next render shows; only now may the plugin draw the next one.
+                if ((await Dispatcher.UIThread.InvokeAsync(() => new Presented(Present(mine, header, frameBytes, frameMoves, frameTiles)))).Drawn is not { } drawn) break;
+                // Only once the app's renderer drew the frame may the plugin draw the next one: frames follow the display's
+                // pace, one in flight, and a shared slot is never written while it may still be drawn.
+                await Paced(drawn).ConfigureAwait(false);
                 mine.Acknowledge(header.Sequence, header.Popup);
             }
             failure = null;
@@ -302,6 +305,18 @@ internal sealed class RemoteSurface : Decorator
         return true;
     }
 
+    // Under the gate: a popup's pixels go, and with them its hold on a shared buffer.
+    private void DropImage(int popup)
+    {
+        if (images.Remove(popup, out var image)) image.Reset();
+    }
+
+    private void DropImages()
+    {
+        foreach (var image in images.Values) image.Reset();
+        images.Clear();
+    }
+
     /// <summary>Pixels the last frame of the surface copied into its bitmap.</summary>
     internal long PresentedPixels { get; private set; }
 
@@ -310,20 +325,50 @@ internal sealed class RemoteSurface : Decorator
 
     private long lastPresent;
 
-    private bool Present(IPluginSurface mine, SurfaceFrameHeader header, int bytes, int moves, int tiles)
+    /// <summary>How long a frame waits for the renderer to draw it before it is acknowledged anyway: a view the renderer skips (covered or off screen) still takes frames, slowly.</summary>
+    internal static readonly TimeSpan DrawnPatience = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Frames acknowledged once drawn, and those acknowledged after <see cref="DrawnPatience"/> without a draw, for the checks.</summary>
+    internal int DrawnAcks { get; private set; }
+    internal int UndrawnAcks { get; private set; }
+    /// <summary>Milliseconds from a frame's present to the renderer drawing it, the last 240, for the checks' numbers.</summary>
+    internal Queue<long> DrawWaits { get; } = new();
+
+    private async Task Paced(Task drawn)
     {
-        if (closed || !ReferenceEquals(mine, surface)) return false;
+        if (drawn.IsCompleted) return;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var first = await Task.WhenAny(drawn, Task.Delay(DrawnPatience)).ConfigureAwait(false);
+        lock (DrawWaits)
+        {
+            if (first == drawn) DrawnAcks++;
+            else UndrawnAcks++;
+            if (DrawWaits.Count == 240) DrawWaits.Dequeue();
+            DrawWaits.Enqueue(clock.ElapsedMilliseconds);
+        }
+    }
+
+    private readonly record struct Presented(Task? Drawn);
+
+    // Shows the frame whose last message came; null once a newer surface replaced this one, else when the renderer drew it.
+    private Task? Present(IPluginSurface mine, SurfaceFrameHeader header, int bytes, int moves, int tiles)
+    {
+        if (closed || !ReferenceEquals(mine, surface)) return null;
+        Task drawn;
         if (header.Popup != 0)
         {
             lock (gate)
-                if (images.TryGetValue(header.Popup, out var image)) image.Present(header.Scale);
+                drawn = images.TryGetValue(header.Popup, out var image) ? image.Present(header.Scale) : Task.CompletedTask;
             if (popups.TryGetValue(header.Popup, out var popup)) popup.InvalidateVisual();
-            return true;
+            // A popup the app does not show is never drawn.
+            else drawn = Task.CompletedTask;
+            return drawn;
         }
         lock (gate)
         {
-            main.Present(header.Scale);
+            drawn = main.Present(header.Scale);
             PresentedPixels = main.PresentedPixels;
+            SharedShown = main.Shared;
         }
         var now = Environment.TickCount64;
         if (lastPresent > 0)
@@ -343,8 +388,11 @@ internal sealed class RemoteSurface : Decorator
             InvalidateMeasure();
         }
         InvalidateVisual();
-        return true;
+        return drawn;
     }
+
+    /// <summary>Whether the surface's last frame is drawn straight from shared memory, for the checks.</summary>
+    internal bool SharedShown { get; private set; }
 
     private void Fail(string text)
     {
@@ -353,7 +401,7 @@ internal sealed class RemoteSurface : Decorator
         lock (gate)
         {
             main.Reset();
-            images.Clear();
+            DropImages();
         }
         ClearPopups();
         Tree.Clear();
@@ -439,7 +487,7 @@ internal sealed class RemoteSurface : Decorator
         {
             hidden = [.. images.Keys.Where(number => !popups.TryGetValue(number, out var shown) || !shown.Dialog)];
             if (hidden.Length == 0) return;
-            foreach (var number in hidden) images.Remove(number);
+            foreach (var number in hidden) DropImage(number);
         }
         foreach (var number in hidden) Hide(number, later);
         surface.Dismiss();
@@ -448,7 +496,7 @@ internal sealed class RemoteSurface : Decorator
     // One popup leaves the app; it never shows again under its number.
     private void Hide(int number, bool later = false)
     {
-        lock (gate) images.Remove(number);
+        lock (gate) DropImage(number);
         carets.Remove(number);
         if (popups.Remove(number, out var gone))
         {
@@ -592,7 +640,7 @@ internal sealed class RemoteSurface : Decorator
         lock (gate)
         {
             main.Reset();
-            images.Clear();
+            DropImages();
         }
         ClearPopups();
         Tree.Clear();
@@ -878,32 +926,61 @@ internal sealed class RemoteSurface : Decorator
     }
 
     /// <summary>
-    /// The pixels of one top-level the plugin shows (the surface or a popup) as the client holds them, and the bitmap the
-    /// UI thread draws them from. Its owner's gate guards the pixels; the bitmap is the UI thread's.
+    /// The pixels of one top-level the plugin shows (the surface or a popup) as the client holds them. A frame that came
+    /// through shared memory is drawn straight from its slot: the renderer wraps the slot as an image without copying it,
+    /// and the slot stays mapped while anything may draw it. A frame of tiles (a remote client's) is decoded into this
+    /// client's own pixels and copied into a bitmap. Its owner's gate guards it; the bitmap is the UI thread's.
     /// </summary>
     internal sealed class FrameImage
     {
         private long keyframe = -1;
         private WriteableBitmap? bitmap;
+        // A shared frame waiting for its present, and the one shown; each holds its buffer's mapping.
+        private SharedSlot? pending, shown;
 
+        /// <summary>The pixels of frames that came as tiles; empty while a shared frame is shown.</summary>
         public byte[] Pixels { get; private set; } = [];
         public int Width { get; private set; }
         public int Height { get; private set; }
 
-        /// <summary>Pixels the last present copied into the bitmap, for the checks.</summary>
+        /// <summary>Pixels the last present copied into the bitmap, for the checks: none for a shared frame.</summary>
         public long PresentedPixels { get; private set; }
+
+        /// <summary>Whether the frame shown is drawn straight from shared memory, for the checks.</summary>
+        public bool Shared => shown is not null;
 
         public void Reset()
         {
             (Width, Height, Pixels) = (0, 0, []);
             bitmap?.Dispose();
             bitmap = null;
+            pending?.Release();
+            shown?.Release();
+            (pending, shown) = (null, null);
+        }
+
+        /// <summary>The pixels shown and their size, as a copy, for the checks.</summary>
+        public (int Width, int Height, byte[] Pixels) Snapshot()
+        {
+            if (shown is not { } slot) return (Width, Height, [.. Pixels]);
+            var copy = new byte[slot.Width * slot.Height * 4];
+            slot.CopyTo(copy);
+            return (slot.Width, slot.Height, copy);
         }
 
         // A new size or a keyframe starts from transparent; true when a keyframe started here.
         private bool Begin(SurfaceFrameHeader header)
         {
-            if (header.Width != Width || header.Height != Height)
+            // Frames as tiles after shared ones build on what the shared slot shows.
+            if (shown is not null || pending is not null)
+            {
+                var (width, height, pixels) = pending is { } waiting ? (waiting.Width, waiting.Height, Copy(waiting)) : Snapshot();
+                (Width, Height, Pixels) = (width, height, pixels);
+                pending?.Release();
+                shown?.Release();
+                (pending, shown) = (null, null);
+            }
+            if (header.Width != Width || header.Height != Height || Pixels.Length != header.Width * header.Height * 4)
             {
                 (Width, Height) = (header.Width, header.Height);
                 Pixels = new byte[Width * Height * 4];
@@ -916,6 +993,13 @@ internal sealed class RemoteSurface : Decorator
                 Array.Clear(Pixels);
             }
             return started;
+        }
+
+        private static byte[] Copy(SharedSlot slot)
+        {
+            var copy = new byte[slot.Width * slot.Height * 4];
+            slot.CopyTo(copy);
+            return copy;
         }
 
         /// <summary>Applies a frame message's moves and tiles; true when it started a keyframe.</summary>
@@ -934,34 +1018,45 @@ internal sealed class RemoteSurface : Decorator
         }
 
         /// <summary>
-        /// Applies a shared frame: each damaged tile straight from its slot, whose size the host checked against the
-        /// buffer; true when it started a keyframe.
+        /// Takes a shared frame, whose size the host checked against the buffer: its slot holds the whole picture, so it is
+        /// held, not copied, until its present shows it; true when it started a keyframe.
         /// </summary>
         public bool ApplyShared(SurfaceFrameHeader header, SharedFrameBuffer buffer)
         {
             if (header.Width != buffer.Width || header.Height != buffer.Height) throw new InvalidDataException("A shared frame is not the size of its buffer.");
-            var started = Begin(header);
-            var stride = Width * 4;
-            var slot = buffer.Slot(header.Slot);
-            foreach (var tile in header.Tiles)
-            {
-                for (var row = 0; row < tile.Height; row++)
-                {
-                    var at = (tile.Y + row) * stride + tile.X * 4;
-                    slot.Slice(at, tile.Width * 4).CopyTo(Pixels.AsSpan(at, tile.Width * 4));
-                }
-            }
+            var started = header.Keyframe && header.Sequence != keyframe;
+            if (started) keyframe = header.Sequence;
+            // A frame of many tiles comes in several messages naming the same slot.
+            if (pending is { } waiting && waiting.Holds(buffer, header.Slot)) return started;
+            pending?.Release();
+            pending = SharedSlot.Take(buffer, header.Slot);
+            (Width, Height, Pixels) = (header.Width, header.Height, []);
             return started;
         }
 
-        /// <summary>Copies the pixels into the bitmap drawn at <paramref name="scale"/>.</summary>
-        public void Present(double scale)
+        /// <summary>
+        /// Shows the frame taken last at <paramref name="scale"/>. Answers when the app's renderer drew it: at once for a
+        /// frame of tiles, which was copied into the bitmap, and once the renderer drew the slot of a shared frame, after
+        /// which the slot it replaced is never drawn again.
+        /// </summary>
+        public Task Present(double scale)
         {
+            if (pending is { } next)
+            {
+                shown?.Release();
+                (shown, pending) = (next, null);
+                next.Scale = scale;
+                bitmap?.Dispose();
+                bitmap = null;
+                PresentedPixels = 0;
+                return next.Drawn;
+            }
+            if (shown is not null) return Task.CompletedTask;
             if (Width == 0 || Height == 0)
             {
                 bitmap?.Dispose();
                 bitmap = null;
-                return;
+                return Task.CompletedTask;
             }
             if (bitmap is null || bitmap.PixelSize != new PixelSize(Width, Height) || bitmap.Dpi.X != 96 * scale)
             {
@@ -973,15 +1068,127 @@ internal sealed class RemoteSurface : Decorator
             using var target = bitmap.Lock();
             for (var row = 0; row < Height; row++)
                 System.Runtime.InteropServices.Marshal.Copy(Pixels, row * Width * 4, target.Address + row * target.RowBytes, Width * 4);
-            var copied = (long)Width * Height;
-            PresentedPixels = copied;
+            PresentedPixels = (long)Width * Height;
+            return Task.CompletedTask;
         }
 
-        /// <summary>Draws the bitmap 1:1 at device pixels from the corner.</summary>
+        /// <summary>Draws the frame 1:1 at device pixels from the corner.</summary>
         public void Draw(DrawingContext context)
         {
-            if (bitmap is not { } shown) return;
-            context.DrawImage(shown, new Rect(0, 0, shown.PixelSize.Width, shown.PixelSize.Height), new Rect(shown.Size));
+            if (shown is { } slot)
+            {
+                context.Custom(new SlotOperation(slot));
+                return;
+            }
+            if (bitmap is not { } image) return;
+            context.DrawImage(image, new Rect(0, 0, image.PixelSize.Width, image.PixelSize.Height), new Rect(image.Size));
+        }
+    }
+
+    /// <summary>
+    /// One slot of a shared frame buffer that the app shows. It holds the buffer's mapping until its last user lets go:
+    /// the frame image, and each draw operation the renderer may still run. The renderer draws the slot's memory as an
+    /// image without copying it. The plugin writes a slot again only after two later frames were acknowledged, and a frame
+    /// is acknowledged once the renderer drew it, so the slot does not change while it is drawn.
+    /// </summary>
+    internal sealed class SharedSlot
+    {
+        private readonly SharedFrameBuffer buffer;
+        private readonly int index;
+        private readonly Lock gate = new();
+        private readonly TaskCompletionSource drawn = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private SkiaSharp.SKImage? image;
+        private int users = 1;
+
+        private SharedSlot(SharedFrameBuffer buffer, int index) => (this.buffer, this.index) = (buffer, index);
+
+        public int Width => buffer.Width;
+        public int Height => buffer.Height;
+        /// <summary>The scale the frame was rendered at; set before it shows.</summary>
+        public double Scale { get; set; } = 1;
+        /// <summary>Done once the renderer drew this slot, or once nothing can draw it any more.</summary>
+        public Task Drawn => drawn.Task;
+
+        /// <summary>Holds a slot of <paramref name="buffer"/>; null once the buffer's mapping is gone.</summary>
+        public static SharedSlot? Take(SharedFrameBuffer buffer, int index) => buffer.Acquire() ? new SharedSlot(buffer, index) : null;
+
+        public bool Holds(SharedFrameBuffer other, int slot) => ReferenceEquals(buffer, other) && index == slot;
+
+        public void Retain() => Interlocked.Increment(ref users);
+
+        public void Release()
+        {
+            if (Interlocked.Decrement(ref users) != 0) return;
+            lock (gate)
+            {
+                image?.Dispose();
+                image = null;
+            }
+            buffer.Release();
+            drawn.TrySetResult();
+        }
+
+        public void CopyTo(Span<byte> destination) => buffer.Slot(index).CopyTo(destination);
+
+        /// <summary>
+        /// Draws the slot on the renderer's thread. When the canvas maps one of the frame's pixels to one device pixel, it
+        /// draws at a whole device pixel without filtering, so text stays sharp at any scale; otherwise (a frame of the
+        /// scale before a change, until the new one comes) it scales it smoothly.
+        /// </summary>
+        public void Draw(SkiaSharp.SKCanvas canvas)
+        {
+            lock (gate)
+            {
+                if (Volatile.Read(ref users) == 0) return;
+                image ??= SkiaSharp.SKImage.FromPixels(new SkiaSharp.SKImageInfo(Width, Height, SkiaSharp.SKColorType.Bgra8888, SkiaSharp.SKAlphaType.Premul), buffer.SlotAddress(index), Width * 4);
+                if (image is null) return;
+                var matrix = canvas.TotalMatrix;
+                var pixel = matrix.ScaleX / Scale;
+                if (matrix.SkewX == 0 && matrix.SkewY == 0 && matrix.Persp0 == 0 && matrix.Persp1 == 0 && Math.Abs(pixel - 1) < 0.001 && Math.Abs(matrix.ScaleY / Scale - 1) < 0.001)
+                {
+                    canvas.Save();
+                    canvas.SetMatrix(SkiaSharp.SKMatrix.CreateTranslation(MathF.Round(matrix.TransX), MathF.Round(matrix.TransY)));
+                    canvas.DrawImage(image, 0, 0, new SkiaSharp.SKSamplingOptions(SkiaSharp.SKFilterMode.Nearest), null);
+                    canvas.Restore();
+                }
+                else
+                {
+                    canvas.DrawImage(image, new SkiaSharp.SKRect(0, 0, (float)(Width / Scale), (float)(Height / Scale)),
+                        new SkiaSharp.SKSamplingOptions(SkiaSharp.SKFilterMode.Linear, SkiaSharp.SKMipmapMode.None), null);
+                }
+            }
+            drawn.TrySetResult();
+        }
+    }
+
+    // One draw of a shared slot, recorded on the UI thread and run on the renderer's; it holds the slot until the renderer
+    // lets go of it.
+    private sealed class SlotOperation : ICustomDrawOperation
+    {
+        private readonly SharedSlot slot;
+        private int disposed;
+
+        public SlotOperation(SharedSlot slot)
+        {
+            this.slot = slot;
+            slot.Retain();
+            Bounds = new Rect(0, 0, slot.Width / slot.Scale, slot.Height / slot.Scale);
+        }
+
+        public Rect Bounds { get; }
+        public bool HitTest(Point point) => Bounds.Contains(point);
+        public bool Equals(ICustomDrawOperation? other) => ReferenceEquals(this, other);
+
+        public void Render(ImmediateDrawingContext context)
+        {
+            if (Volatile.Read(ref disposed) != 0 || context.TryGetFeature<Avalonia.Skia.ISkiaSharpApiLeaseFeature>() is not { } feature) return;
+            using var lease = feature.Lease();
+            slot.Draw(lease.SkCanvas);
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) == 0) slot.Release();
         }
     }
 

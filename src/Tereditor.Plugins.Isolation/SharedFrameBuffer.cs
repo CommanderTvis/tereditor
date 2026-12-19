@@ -125,6 +125,18 @@ public sealed unsafe class SharedFrameBuffer : IDisposable
         return new Span<byte>(start + index * SlotBytes, (int)SlotBytes);
     }
 
+    /// <summary>
+    /// Where one slot starts in this process, for a reader that draws straight from it (the app wraps it as an image without
+    /// copying); valid only while the mapping is held.
+    /// </summary>
+    public nint SlotAddress(int index)
+    {
+        ObjectDisposedException.ThrowIf(start == null, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Slots);
+        return (nint)(start + index * SlotBytes);
+    }
+
     /// <summary>Copies the tile at (<paramref name="x"/>, <paramref name="y"/>) out of a slot, row by row, as a raw tile.</summary>
     public void CopyTile(int index, int x, int y, int width, int height, Span<byte> destination)
     {
