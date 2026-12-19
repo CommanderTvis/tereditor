@@ -7,6 +7,8 @@
     "CodeFontSize": 12.5,
     "Zoom": 1,
     "CompactZoom": 1,
+    "SettingsWidth": 0,
+    "SettingsHeight": 0,
     "ChangesSingle": false,
     "ChangesOutline": true,
     "ChangesOutlineTree": false,
