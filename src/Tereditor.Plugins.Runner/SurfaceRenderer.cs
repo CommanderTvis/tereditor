@@ -124,10 +124,19 @@ internal sealed class SurfaceRenderer
     }
 
     public void Resize(SurfaceResize resize) => On(resize.Surface, view => view.Resize(resize.Width, resize.Height, resize.Scale));
-    // Input and acks are rendered at the timer's next tick. Rendering sooner (right after input, or after each ack) makes
-    // the --plugin-surface flyout and dialog steps fail now and then: a race in popup handling that this timing hides; open.
-    public void Input(SurfaceInput input) => On(input.Surface, view => view.Input(input), input: true);
-    public void Acknowledge(SurfaceAck ack) => On(ack.Surface, view => view.Acknowledge(ack.Sequence, ack.Popup));
+    // Input and acks render at once, after the layout they cause: a frame follows input without waiting for the timer, and
+    // the next frame of an animation follows the ack of the last, so frames keep the client's display pace.
+    public void Input(SurfaceInput input)
+    {
+        On(input.Surface, view => view.Input(input), input: true);
+        Soon();
+    }
+
+    public void Acknowledge(SurfaceAck ack)
+    {
+        On(ack.Surface, view => view.Acknowledge(ack.Sequence, ack.Popup));
+        Soon();
+    }
     public void Dismiss(SurfaceDismiss dismiss) => On(dismiss.Surface, view => view.Dismiss());
     public void Focus(SurfaceFocus focus) => On(focus.Surface, view => view.Focus(focus.Enter, focus.Backward, focus.Pointer), input: true);
     public void Keyframe(SurfaceKeyframe keyframe) => On(keyframe.Surface, view => view.Keyframe());
@@ -166,7 +175,41 @@ internal sealed class SurfaceRenderer
         timer.Interval = Busy;
     }
 
+    private bool soon;
+
+    // One render pass as soon as the dispatcher's layout and input work is done, however many messages asked for it.
+    private void Soon()
+    {
+        if (soon) return;
+        soon = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            soon = false;
+            Tick();
+        }, DispatcherPriority.Background);
+    }
+
+    private bool ticking, again;
+
+    // A render pass. Rendering runs the dispatcher's pending jobs (RemotePlatform.Settle), and a pass posted by Soon or the
+    // timer may be one of them: run inside the pass, it would send a frame while this one's is half made, a second frame in
+    // flight that the host refuses. So a pass asked for during a pass runs right after it instead.
     private void Tick()
+    {
+        if (ticking)
+        {
+            again = true;
+            return;
+        }
+        ticking = true;
+        try { TickViews(); }
+        finally { ticking = false; }
+        if (!again) return;
+        again = false;
+        Soon();
+    }
+
+    private void TickViews()
     {
         foreach (var view in views.Values.ToArray())
         {
