@@ -25,6 +25,25 @@ public sealed partial class EditorFrame
     public Task HighlightingReady => firstHighlight.Task;
 
     private bool deferSyntaxColors;
+    private string? languageOverride;
+
+    /// <summary>The grammar scope the user picked for this file, or null to detect one; it beats every automatic rule.</summary>
+    public string? LanguageOverride
+    {
+        get => languageOverride;
+        set
+        {
+            var next = string.IsNullOrEmpty(value) ? null : value;
+            if (next == languageOverride) return;
+            languageOverride = next; GrammarChanged();
+        }
+    }
+
+    /// <summary>The grammar scope the last pass used (null for plain text); set on the UI thread before <see cref="LanguageDetected"/>.</summary>
+    public string? DetectedLanguage { get; private set; }
+
+    /// <summary>Raised on the UI thread when a pass finishes with a different grammar scope than the one before.</summary>
+    public event EventHandler? LanguageDetected;
 
     /// <summary>Holds lexical style application until semantic tokens arrive, preserving existing native styles while results are pending.</summary>
     public bool DeferSyntaxColors
@@ -88,6 +107,8 @@ public sealed partial class EditorFrame
         var path = syntaxPath;
         var lines = syntaxLines;
         var lineStyles = syntaxLineStyles;
+        var forced = languageOverride;
+        string? detected = null;
         try
         {
             var styles = await Task.Run(async () =>
@@ -98,7 +119,8 @@ public sealed partial class EditorFrame
                 try
                 {
                     highlighter ??= new TextMateHighlighter();
-                    var result = highlighter.Highlight(text, path, lines, token);
+                    var result = highlighter.Highlight(text, path, lines, token, forced);
+                    detected = highlighter.Detected;
                     if (lineStyles is not null)
                     {
                         var row = 0;
@@ -124,6 +146,7 @@ public sealed partial class EditorFrame
             {
                 if (token.IsCancellationRequested || !syntaxAttached || version != syntaxVersion) return;
                 syntaxStyles = styles; highlightedText = text;
+                if (DetectedLanguage != detected) { DetectedLanguage = detected; LanguageDetected?.Invoke(this, EventArgs.Empty); }
                 ApplySyntaxTheme(); RevealHighlighting();
             });
         }

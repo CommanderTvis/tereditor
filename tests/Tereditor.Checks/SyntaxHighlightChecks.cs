@@ -44,6 +44,7 @@ internal static class SyntaxHighlightChecks
         Task.Run(Grammars).GetAwaiter().GetResult();
         Task.Run(IncrementalTokenizing).GetAwaiter().GetResult();
         Task.Run(TomlIncremental).GetAwaiter().GetResult();
+        Task.Run(Detection).GetAwaiter().GetResult();
         if (OperatingSystem.IsMacOS()) { Editor(); Typing(); Documents(); Diffs(); SingleSidedDiffs(); Settings(); }
         Console.WriteLine("PASS TextMate language coverage, edits, Unicode, lifecycle, themes and diffs");
     }
@@ -128,6 +129,80 @@ internal static class SyntaxHighlightChecks
         var parallel = Enumerable.Range(0, 16).Select(_ => Task.Run(() => new TextMateHighlighter().Highlight(text, "a.cs", null, default))).ToArray();
         Task.WaitAll(parallel);
         Require(parallel.All(task => task.Result.SequenceEqual(shared)), "Parallel highlighting through the shared grammar differs from a lone pass.");
+    }
+
+    private static void Detection()
+    {
+        var highlighter = new TextMateHighlighter();
+        // Every scope detection can return loads a grammar.
+        var registry = new TextMateSharp.Registry.Registry(new TextMateHighlighter.Options());
+        foreach (var scope in SyntaxDetection.Scopes)
+            Require(registry.LoadGrammar(scope) is not null, $"Detection returns {scope}, which has no grammar.");
+
+        // Names and extensions that had no grammar.
+        (string Path, string Text, string Scope)[] named =
+        [
+            ("Карта FZ8.canvas", "{\"nodes\": [], \"edges\": []}", "source.json"), ("Сравнение камер.base", "views:\n  - type: table\n", "source.yaml"),
+            ("a.jsonc", "{ // c\n \"a\": 1 }", "source.json.comments"), ("a.json5", "{ a: 1 }", "source.json.comments"),
+            ("a.geojson", "{\"type\": \"Point\"}", "source.json"), ("manifest.webmanifest", "{\"name\": \"x\"}", "source.json"),
+            ("n.ipynb", "{\"cells\": []}", "source.json"), ("a.mdx", "# Title\n**bold**", "text.html.markdown"),
+            (".env", "KEY=\"value\"", "source.shell"), (".env.local", "KEY=\"1\"", "source.shell"), (".editorconfig", "[*]\nindent_size = 2", "source.ini"),
+            (".prettierrc", "semi: false\nsingleQuote: true", "source.yaml"), ("Cargo.lock", "[[package]]\nname = \"a\"", "source.toml"),
+            ("Containerfile", "FROM alpine", "source.dockerfile"), ("makefile", "all:\n\techo hi", "source.makefile"),
+            ("a.toml", "[a]\nb = 1", "source.toml"), ("a.ini", "[a]\nb=1", "source.ini"), ("bun.lock", "{ \"a\": 1, }", "source.json.comments"),
+        ];
+        foreach (var (path, text, scope) in named)
+        {
+            Require(TextMateHighlighter.Detect(path) == scope, $"{path} detected as {TextMateHighlighter.Detect(path) ?? "plain text"}, not {scope}.");
+            Require(highlighter.Highlight(text, path, null, default).Any(style => style != 0), $"{path} is not highlighted.");
+        }
+
+        // Content sniffing for unknown and extensionless files.
+        (string Text, string? Scope)[] sniffed =
+        [
+            ("#!/bin/bash\necho hi", "source.shell"), ("#!/usr/bin/env python3\nprint(1)", "source.python"), ("#!/usr/bin/env -S node\n1", "source.js"),
+            ("#!/usr/bin/ruby", "source.ruby"), ("#!/opt/unknown/tool\nx", null),
+            ("{\"a\": [1, 2, {\"b\": null}]}", "source.json"), ("  \n[1, 2, 3]", "source.json"), ("\uFEFF{\"a\": 1}", "source.json"),
+            ("{ // note\n  \"a\": 1,\n}", "source.json.comments"), ("{ not json", null), ("{\"a\": 1} trailing", null),
+            ("<?xml version=\"1.0\"?>\n<a/>", "text.xml"), ("<!DOCTYPE html>\n<p>x</p>", "text.html.basic"), ("<html><body></body></html>", "text.html.basic"),
+            ("<root>\n  <item/>\n</root>", "text.xml"), ("<div>x</div>", "text.html.basic"), ("< 3 is less", null),
+            ("---\nname: demo\non: push\n", "source.yaml"), ("name: demo\nversion: 2\nitems:\n  - a\n  - b\n", "source.yaml"),
+            ("---\ntitle: Post\n---\n# Heading\ntext", "text.html.markdown"), ("# Title\n\nSome *text*.\n\n## Part\n", "text.html.markdown"),
+            ("# a comment\nNAME=value\n", null), ("# setup\nexport A=1\n", null),
+            ("[core]\nname = demo\nmode = 1\n", "source.ini"), ("[1, 2", null),
+            ("just some words\nand more words", null), ("one: line only", null), ("", null), ("   \n\n", null),
+        ];
+        foreach (var (text, scope) in sniffed)
+            Require(SyntaxDetection.Sniff(text) == scope, $"Sniffing {text.Replace("\n", "\\n")} gave {SyntaxDetection.Sniff(text) ?? "nothing"}, not {scope ?? "nothing"}.");
+
+        // A sniffed extensionless file is highlighted, and a name beats the content.
+        var canvas = "{\"nodes\": [{\"id\": \"a\", \"x\": 1}]}";
+        var sniffedStyles = highlighter.Highlight(canvas, "LICENSE-data", null, default);
+        Require(highlighter.Detected == "source.json" && sniffedStyles.Any(style => style != 0), "An extensionless JSON file was not highlighted.");
+        Require(TextMateHighlighter.Detect("a.json", "key: value\nother: 2", null) == "source.json", "Content overrode a known extension.");
+        Require(TextMateHighlighter.Detect("a.unknown", canvas, null) == "source.json", "An unknown extension was not sniffed.");
+        Require(TextMateHighlighter.Detect("a.unknown", null, null) is null, "Text-less detection sniffed.");
+        Require(highlighter.Highlight(canvas, "x", [new(0, false, true)], default).All(style => style == 0), "Diff rows were sniffed.");
+
+        // Only the first 8 KiB counts: a valid start with junk after it is still JSON, and an invalid start is not rescued by a valid tail.
+        var padding = "{\"k\": \"" + new string('x', SyntaxDetection.SniffBytes) + "\"} garbage";
+        Require(SyntaxDetection.Sniff(padding) == "source.json", "Sniffing read past the first 8 KiB.");
+        Require(SyntaxDetection.Sniff("{ bad " + new string(' ', SyntaxDetection.SniffBytes) + "}") is null, "A bad start was accepted.");
+        Require(SyntaxDetection.Sniff("{\"k\": \"" + new string('я', SyntaxDetection.SniffBytes) + "\"}") == "source.json", "A character cut at 8 KiB broke sniffing.");
+
+        // Priority: the user's choice, then custom grammars, then detection.
+        const string custom = "{\"scopeName\":\"source.sniffcheck\",\"patterns\":[{\"match\":\"hello\",\"name\":\"keyword.control\"}]}";
+        var definition = CustomHighlighting.Import(custom, "*.canvas");
+        try
+        {
+            CustomHighlighting.Apply([definition]);
+            Require(TextMateHighlighter.Detect("a.canvas") == "source.sniffcheck", "A custom grammar lost to the built-in canvas mapping.");
+            Require(TextMateHighlighter.Detect("a.canvas", "{}", null) == "source.sniffcheck", "Sniffing beat a custom grammar.");
+            Require(TextMateHighlighter.Detect("a.canvas", "{}", "source.yaml") == "source.yaml", "The user's choice lost to a custom grammar.");
+            Require(highlighter.Highlight("key: 1", "a.canvas", null, default, "source.yaml").Any(style => style != 0) && highlighter.Detected == "source.yaml", "The user's choice was not used.");
+        }
+        finally { CustomHighlighting.Apply([]); }
+        Require(TextMateHighlighter.Detect("a.canvas") == "source.json", "Removing the custom grammar did not restore the mapping.");
     }
 
     private static void Toml(TextMateHighlighter highlighter)

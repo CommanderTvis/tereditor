@@ -31,6 +31,8 @@ internal sealed class TextMateHighlighter
     private List<CachedLine> cache = [];
     /// <summary>Lines the last <see cref="Highlight"/> call tokenized rather than reused from the per-line cache.</summary>
     internal int TokenizedLines { get; private set; }
+    /// <summary>The scope the last <see cref="Highlight"/> call used, or null for plain text.</summary>
+    internal string? Detected { get; private set; }
     private sealed record CachedLine(string Text, IStateStack? Before, IStateStack? After, byte[] Styles);
 
     internal static string? Detect(string path) => Detect(path, CustomHighlighting.Current);
@@ -52,13 +54,23 @@ internal sealed class TextMateHighlighter
         if (name.Equals("Dockerfile", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Dockerfile.", StringComparison.OrdinalIgnoreCase)) return "source.dockerfile";
         if (name is "Makefile" or "GNUmakefile") return "source.makefile";
         var language = Catalog.Value.Bundled.GetLanguageByExtension(extension);
-        return language is null ? null : Catalog.Value.Bundled.GetScopeByLanguageId(language.Id);
+        return (language is null ? null : Catalog.Value.Bundled.GetScopeByLanguageId(language.Id)) ?? SyntaxDetection.ByName(path);
     }
 
-    internal byte[] Highlight(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token)
+    /// <summary>
+    /// The grammar for a file: the user's choice first, then custom grammars, then names and extensions, then the start of the text.
+    /// <paramref name="text"/> is null where the text is not the file's own (diff rows), which skips sniffing.
+    /// </summary>
+    internal static string? Detect(string path, string? text, string? forced, CustomGrammar[]? custom = null)
+    {
+        if (!string.IsNullOrEmpty(forced)) return forced;
+        return Detect(path, custom ?? CustomHighlighting.Current) ?? (text is null ? null : SyntaxDetection.Sniff(text));
+    }
+
+    internal byte[] Highlight(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced = null)
     {
         token.ThrowIfCancellationRequested();
-        lock (SharedLock) return HighlightShared(text, path, rows, token);
+        lock (SharedLock) return HighlightShared(text, path, rows, token, forced);
     }
 
     private IGrammar? SharedGrammar(string detected)
@@ -69,7 +81,7 @@ internal sealed class TextMateHighlighter
         return SharedGrammars[detected] = sharedRegistry.LoadGrammar(detected);
     }
 
-    private byte[] HighlightShared(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token)
+    private byte[] HighlightShared(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced)
     {
         var current = CustomHighlighting.Current;
         if (!ReferenceEquals(custom, current))
@@ -79,7 +91,8 @@ internal sealed class TextMateHighlighter
             grammar = null;
             cache = [];
         }
-        var detected = Detect(path, custom);
+        var detected = Detect(path, rows is null ? text : null, forced, custom);
+        Detected = detected;
         if (scope != detected)
         {
             scope = detected;

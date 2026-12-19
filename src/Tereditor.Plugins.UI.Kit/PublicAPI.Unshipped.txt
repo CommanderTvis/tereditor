@@ -930,3 +930,7 @@ static Tereditor.Plugins.UI.Kit.Editor.SyntaxRuns.Of(string! text, string! path,
 ~override Tereditor.Plugins.UI.Kit.Editor.SyntaxRun.ToString() -> string
 Tereditor.Plugins.UI.Kit.SettingsBody
 static Tereditor.Plugins.UI.Kit.SettingsBody.FillHeight(Avalonia.Controls.Control! page, double minHeight = 360) -> void
+Tereditor.Plugins.UI.Kit.Editor.EditorFrame.DetectedLanguage.get -> string?
+Tereditor.Plugins.UI.Kit.Editor.EditorFrame.LanguageDetected -> System.EventHandler?
+Tereditor.Plugins.UI.Kit.Editor.EditorFrame.LanguageOverride.get -> string?
+Tereditor.Plugins.UI.Kit.Editor.EditorFrame.LanguageOverride.set -> void
