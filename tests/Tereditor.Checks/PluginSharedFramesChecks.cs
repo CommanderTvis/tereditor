@@ -183,9 +183,9 @@ internal static class PluginSharedFramesChecks
         shown = PluginSurfaceChecks.Settle(board, "the side tool back at scale 1");
         long[] waits;
         lock (board.DrawWaits) waits = [.. board.DrawWaits.Order()];
-        Require(board.DrawnAcks > 0 && board.DrawnAcks >= board.UndrawnAcks, $"Frames are acknowledged once the renderer drew them: {board.DrawnAcks} drawn, {board.UndrawnAcks} not.");
-        Console.WriteLine($"METRIC shared frames pacing: {board.DrawnAcks} frames acknowledged once drawn, {board.UndrawnAcks} after {RemoteSurface.DrawnPatience.TotalMilliseconds:0} ms undrawn; present to draw median {(waits.Length == 0 ? 0 : waits[waits.Length / 2])} ms, max {waits.LastOrDefault()} ms");
-        Console.WriteLine("PASS plugin shared frames zero copy: frames are drawn straight from the shared slot, equal in the window to the plugin's render at scales 1.25, 1.5, 1.75, 2 and 1, and acknowledged once drawn");
+        Require(board.DrawnAcks > 0 && board.DrawnAcks >= board.UndrawnAcks, $"Frames are acknowledged once the renderer drew the frame before: {board.DrawnAcks} drawn, {board.UndrawnAcks} not.");
+        Console.WriteLine($"METRIC shared frames pacing: {board.DrawnAcks} frames acknowledged once the frame before was drawn, {board.UndrawnAcks} after {RemoteSurface.DrawnPatience.TotalMilliseconds:0} ms without; ack wait median {(waits.Length == 0 ? 0 : waits[waits.Length / 2])} ms, max {waits.LastOrDefault()} ms");
+        Console.WriteLine("PASS plugin shared frames zero copy: frames are drawn straight from the shared slot, equal in the window to the plugin's render at scales 1.25, 1.5, 1.75, 2 and 1, and acknowledged once the frame before was drawn");
 
         var made = held.BuffersMade;
         var (width, height) = (shown.Width, shown.Height);

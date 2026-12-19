@@ -176,6 +176,8 @@ internal sealed class RemoteSurface : Decorator
             var bytes = 0;
             var moves = 0;
             var tiles = 0;
+            // By top-level: when the renderer drew its last frame presented.
+            var earlier = new Dictionary<int, Task>();
             await foreach (var message in mine.Events.ReadAllAsync().ConfigureAwait(false))
             {
                 if (message is SurfaceLeft left)
@@ -218,7 +220,9 @@ internal sealed class RemoteSurface : Decorator
                     lock (gate)
                     {
                         if (!ReferenceEquals(mine, surface)) break;
-                        if (!placement.Open) DropImage(placement.Popup);
+                        // The UI thread draws a popup's image, so only it lets go of the image's bitmap and slots.
+                        if (!placement.Open && images.Remove(placement.Popup, out var closedImage))
+                            Dispatcher.UIThread.Post(() => { lock (gate) closedImage.Reset(); });
                         else if (!images.ContainsKey(placement.Popup) && placement.Popup > seenPopup)
                         {
                             // A popup hidden or refused before stays so; a new one shows only shortly after input, a dialog at any time.
@@ -253,9 +257,11 @@ internal sealed class RemoteSurface : Decorator
                 var (frameBytes, frameMoves, frameTiles) = (bytes, moves, tiles);
                 (bytes, moves, tiles) = (0, 0, 0);
                 if ((await Dispatcher.UIThread.InvokeAsync(() => new Presented(Present(mine, header, frameBytes, frameMoves, frameTiles)))).Drawn is not { } drawn) break;
-                // Only once the app's renderer drew the frame may the plugin draw the next one: frames follow the display's
-                // pace, one in flight, and a shared slot is never written while it may still be drawn.
-                await Paced(drawn).ConfigureAwait(false);
+                // A frame is acknowledged once the renderer drew the one before it, so the plugin draws the next frame while
+                // this one waits for the display: frames follow the display's pace without waiting a whole frame each, and a
+                // shared slot, written again only after two later frames, is no longer drawn by then.
+                await Paced(earlier.GetValueOrDefault(header.Popup) ?? Task.CompletedTask).ConfigureAwait(false);
+                earlier[header.Popup] = drawn;
                 mine.Acknowledge(header.Sequence, header.Popup);
             }
             failure = null;
@@ -330,20 +336,19 @@ internal sealed class RemoteSurface : Decorator
 
     private long lastPresent;
 
-    /// <summary>How long a frame waits for the renderer to draw it before it is acknowledged anyway: a view the renderer skips (covered or off screen) still takes frames, slowly.</summary>
+    /// <summary>How long an ack waits for the renderer to draw the frame before anyway: a view the renderer skips (covered or off screen) still takes frames, slowly.</summary>
     internal static readonly TimeSpan DrawnPatience = TimeSpan.FromMilliseconds(100);
 
-    /// <summary>Frames acknowledged once drawn, and those acknowledged after <see cref="DrawnPatience"/> without a draw, for the checks.</summary>
+    /// <summary>Frames acknowledged once the frame before was drawn, and those acknowledged after <see cref="DrawnPatience"/> without that draw, for the checks.</summary>
     internal int DrawnAcks { get; private set; }
     internal int UndrawnAcks { get; private set; }
-    /// <summary>Milliseconds from a frame's present to the renderer drawing it, the last 240, for the checks' numbers.</summary>
+    /// <summary>Milliseconds a frame's ack waited for the renderer to draw the frame before it, the last 240, for the checks' numbers.</summary>
     internal Queue<long> DrawWaits { get; } = new();
 
     private async Task Paced(Task drawn)
     {
-        if (drawn.IsCompleted) return;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var first = await Task.WhenAny(drawn, Task.Delay(DrawnPatience)).ConfigureAwait(false);
+        var first = drawn.IsCompleted ? drawn : await Task.WhenAny(drawn, Task.Delay(DrawnPatience)).ConfigureAwait(false);
         lock (DrawWaits)
         {
             if (first == drawn) DrawnAcks++;
@@ -984,8 +989,11 @@ internal sealed class RemoteSurface : Decorator
     {
         private long keyframe = -1;
         private WriteableBitmap? bitmap;
-        // A shared frame waiting for its present, and the one shown; each holds its buffer's mapping.
+        // A shared frame waiting for its present, and the one shown; each holds its buffer's mapping. The pump's thread sets
+        // pending; only the UI thread, which draws, swaps or lets go of shown.
         private SharedSlot? pending, shown;
+        // Whether the newest frame came as tiles into the pixels, rather than through a shared slot.
+        private bool tiled;
 
         /// <summary>The pixels of frames that came as tiles; empty while a shared frame is shown.</summary>
         public byte[] Pixels { get; private set; } = [];
@@ -1000,7 +1008,7 @@ internal sealed class RemoteSurface : Decorator
 
         public void Reset()
         {
-            (Width, Height, Pixels) = (0, 0, []);
+            (Width, Height, Pixels, tiled) = (0, 0, [], false);
             bitmap?.Dispose();
             bitmap = null;
             pending?.Release();
@@ -1017,18 +1025,18 @@ internal sealed class RemoteSurface : Decorator
             return (slot.Width, slot.Height, copy);
         }
 
-        // A new size or a keyframe starts from transparent; true when a keyframe started here.
+        // A new size or a keyframe starts from transparent; true when a keyframe started here. On the pump's thread: it never
+        // lets go of the slot shown or touches the bitmap, which the UI thread draws until the frame's present.
         private bool Begin(SurfaceFrameHeader header)
         {
-            // Frames as tiles after shared ones build on what the shared slot shows.
-            if (shown is not null || pending is not null)
+            // Frames as tiles after shared ones build on the newest shared picture, copied once.
+            if (!tiled && (pending ?? shown) is { } latest)
             {
-                var (width, height, pixels) = pending is { } waiting ? (waiting.Width, waiting.Height, Copy(waiting)) : Snapshot();
-                (Width, Height, Pixels) = (width, height, pixels);
+                (Width, Height, Pixels) = (latest.Width, latest.Height, Copy(latest));
                 pending?.Release();
-                shown?.Release();
-                (pending, shown) = (null, null);
+                pending = null;
             }
+            tiled = true;
             if (header.Width != Width || header.Height != Height || Pixels.Length != header.Width * header.Height * 4)
             {
                 (Width, Height) = (header.Width, header.Height);
@@ -1079,7 +1087,7 @@ internal sealed class RemoteSurface : Decorator
             if (pending is { } waiting && waiting.Holds(buffer, header.Slot)) return started;
             pending?.Release();
             pending = SharedSlot.Take(buffer, header.Slot);
-            (Width, Height, Pixels) = (header.Width, header.Height, []);
+            (Width, Height, Pixels, tiled) = (header.Width, header.Height, [], false);
             return started;
         }
 
@@ -1100,7 +1108,13 @@ internal sealed class RemoteSurface : Decorator
                 PresentedPixels = 0;
                 return next.Drawn;
             }
-            if (shown is not null) return Task.CompletedTask;
+            if (shown is not null)
+            {
+                if (!tiled) return Task.CompletedTask;
+                // A frame of tiles replaces the shared one: the slot goes now, on the thread that draws it.
+                shown.Release();
+                shown = null;
+            }
             if (Width == 0 || Height == 0)
             {
                 bitmap?.Dispose();
@@ -1163,7 +1177,16 @@ internal sealed class RemoteSurface : Decorator
 
         public bool Holds(SharedFrameBuffer other, int slot) => ReferenceEquals(buffer, other) && index == slot;
 
-        public void Retain() => Interlocked.Increment(ref users);
+        /// <summary>Holds the slot for one more user; false once its last user let go.</summary>
+        public bool Retain()
+        {
+            while (true)
+            {
+                var now = Volatile.Read(ref users);
+                if (now == 0) return false;
+                if (Interlocked.CompareExchange(ref users, now + 1, now) == now) return true;
+            }
+        }
 
         public void Release()
         {
@@ -1220,7 +1243,8 @@ internal sealed class RemoteSurface : Decorator
         public SlotOperation(SharedSlot slot)
         {
             this.slot = slot;
-            slot.Retain();
+            // A slot let go meanwhile is not drawn, and this operation holds nothing to let go.
+            if (!slot.Retain()) disposed = 1;
             Bounds = new Rect(0, 0, slot.Width / slot.Scale, slot.Height / slot.Scale);
         }
 
