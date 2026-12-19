@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-19 — Syntax detection and wrapped links
+
+Files without a grammar get one by extension (.canvas JSON, .base YAML and more), then by content sniffing, with a status bar override. Terminal links that wrap across rows are one link and open; a host file link on a remote client opens through the host, and a missing file says so. Cloud only; none seen live.
+
 ## 2026-12-19 — CI repaired, shortcuts
 
 Seven red checks fixed at the root (merge left a duplicate gate case, setup guide crossed a boundary, profile test data lacked the Settings size fields, a spacing value, nav row layout check, stress check waits for the animation). Cmd/Ctrl+N opens an untitled tab, Cmd/Ctrl+W closes a tab, a Keyboard shortcuts view lists them. Cloud only; syntax auto-detection is waiting for a rebase on main.
