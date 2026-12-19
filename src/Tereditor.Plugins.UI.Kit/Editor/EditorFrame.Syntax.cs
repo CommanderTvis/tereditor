@@ -119,7 +119,7 @@ public sealed partial class EditorFrame
                 try
                 {
                     highlighter ??= new TextMateHighlighter();
-                    var result = highlighter.Highlight(text, path, lines, token, forced);
+                    var result = highlighter.Highlight(text, path, lines, token, forced, sniff: lines is null && lineStyles is null);
                     detected = highlighter.Detected;
                     if (lineStyles is not null)
                     {

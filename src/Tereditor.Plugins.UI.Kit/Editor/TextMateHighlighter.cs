@@ -17,6 +17,8 @@ internal sealed class TextMateHighlighter
 {
     internal static readonly string[] Roles = ["foreground", "comment", "commentDoc", "keyword", "string", "number", "regexp",
         "annotation", "tag", "attributeName", "attributeValue", "property", "function", "type", "variable", "constant", "operator", "punctuation"];
+    /// <summary>The language choice that forces plain text, because an empty choice means "detect".</summary>
+    internal const string PlainText = "plain";
     internal const int MaximumCharacters = 1_048_576;
     private static readonly Lazy<Options> Catalog = new(() => new());
     private CustomGrammar[] custom = CustomHighlighting.Current;
@@ -63,14 +65,33 @@ internal sealed class TextMateHighlighter
     /// </summary>
     internal static string? Detect(string path, string? text, string? forced, CustomGrammar[]? custom = null)
     {
+        if (forced == PlainText) return null;
         if (!string.IsNullOrEmpty(forced)) return forced;
         return Detect(path, custom ?? CustomHighlighting.Current) ?? (text is null ? null : SyntaxDetection.Sniff(text));
     }
 
-    internal byte[] Highlight(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced = null)
+    internal byte[] Highlight(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced = null, bool sniff = false)
     {
         token.ThrowIfCancellationRequested();
-        lock (SharedLock) return HighlightShared(text, path, rows, token, forced);
+        lock (SharedLock) return HighlightShared(text, path, rows, token, forced, sniff);
+    }
+
+    private IGrammar? LoadOrNull(string detected)
+    {
+        try { return SharedGrammar(detected); }
+        catch (Exception error) when (error is not OperationCanceledException) { return null; }
+    }
+
+    private string? stickyPath, stickyScope;
+
+    // A sniffed scope sticks until the path changes, so typing never flips the grammar; plain text is sniffed again each pass.
+    private string? Resolve(string path, string text, string? forced, bool sniff, CustomGrammar[] custom)
+    {
+        if (forced is not null && forced.Length > 0) return Detect(path, null, forced, custom);
+        var named = Detect(path, custom);
+        if (named is not null || !sniff) { stickyPath = null; stickyScope = null; return named; }
+        if (stickyPath != path || stickyScope is null) { stickyPath = path; stickyScope = SyntaxDetection.Sniff(text); }
+        return stickyScope;
     }
 
     private IGrammar? SharedGrammar(string detected)
@@ -81,7 +102,7 @@ internal sealed class TextMateHighlighter
         return SharedGrammars[detected] = sharedRegistry.LoadGrammar(detected);
     }
 
-    private byte[] HighlightShared(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced)
+    private byte[] HighlightShared(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced, bool sniff)
     {
         var current = CustomHighlighting.Current;
         if (!ReferenceEquals(custom, current))
@@ -91,14 +112,21 @@ internal sealed class TextMateHighlighter
             grammar = null;
             cache = [];
         }
-        var detected = Detect(path, rows is null ? text : null, forced, custom);
-        Detected = detected;
+        var detected = Resolve(path, text, forced, sniff && rows is null, custom);
         if (scope != detected)
         {
             scope = detected;
-            grammar = detected is null ? null : SharedGrammar(detected);
+            grammar = detected is null ? null : LoadOrNull(detected);
+            // A remembered choice whose grammar is gone (a removed custom grammar) falls back to detection.
+            if (grammar is null && detected is not null && forced is not null)
+            {
+                detected = Resolve(path, text, null, sniff && rows is null, custom);
+                scope = detected;
+                grammar = detected is null ? null : LoadOrNull(detected);
+            }
             cache = [];
         }
+        Detected = scope;
         TokenizedLines = 0;
         var styles = new byte[Encoding.UTF8.GetByteCount(text)];
         if (grammar is null || text.Length > MaximumCharacters) return styles;

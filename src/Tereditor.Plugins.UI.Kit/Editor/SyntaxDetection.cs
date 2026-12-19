@@ -70,7 +70,6 @@ internal static partial class SyntaxDetection
         ["deno.lock"] = Json,
         ["pnpm-lock.yaml"] = Yaml,
         ["Podfile.lock"] = Yaml,
-        ["Gemfile.lock"] = Yaml,
     };
 
     /// <summary>The scope for a file name from the extra table, or null.</summary>

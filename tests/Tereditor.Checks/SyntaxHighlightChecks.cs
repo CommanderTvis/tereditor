@@ -177,12 +177,23 @@ internal static class SyntaxHighlightChecks
 
         // A sniffed extensionless file is highlighted, and a name beats the content.
         var canvas = "{\"nodes\": [{\"id\": \"a\", \"x\": 1}]}";
-        var sniffedStyles = highlighter.Highlight(canvas, "LICENSE-data", null, default);
+        var sniffedStyles = highlighter.Highlight(canvas, "LICENSE-data", null, default, sniff: true);
         Require(highlighter.Detected == "source.json" && sniffedStyles.Any(style => style != 0), "An extensionless JSON file was not highlighted.");
         Require(TextMateHighlighter.Detect("a.json", "key: value\nother: 2", null) == "source.json", "Content overrode a known extension.");
         Require(TextMateHighlighter.Detect("a.unknown", canvas, null) == "source.json", "An unknown extension was not sniffed.");
         Require(TextMateHighlighter.Detect("a.unknown", null, null) is null, "Text-less detection sniffed.");
-        Require(highlighter.Highlight(canvas, "x", [new(0, false, true)], default).All(style => style == 0), "Diff rows were sniffed.");
+        Require(highlighter.Highlight(canvas, "x", [new(0, false, true)], default, sniff: true).All(style => style == 0), "Diff rows were sniffed.");
+        Require(highlighter.Highlight(canvas, "x", null, default).All(style => style == 0), "Fragments are sniffed without asking.");
+        // Once sniffed, the grammar stays while the text is edited into something that no longer parses.
+        var typing = new TextMateHighlighter();
+        Require(typing.Highlight("{\"a\": 1}", "notes", null, default, sniff: true).Any(style => style != 0) && typing.Detected == "source.json", "Typing check did not start as JSON.");
+        Require(typing.Highlight("{\"a\": 1, \"b\"}", "notes", null, default, sniff: true).Any(style => style != 0) && typing.Detected == "source.json", "An edit that broke the JSON dropped the colors.");
+        Require(new TextMateHighlighter().Highlight("{\"a\": 1,}", "notes", null, default, sniff: true).Any(style => style != 0), "Trailing comma lost colors.");
+        typing.Highlight("{\"a\": 1}", "other", null, default, sniff: true);
+        Require(typing.Highlight("key: 1\nnext: 2", "other2", null, default, sniff: true).Any(style => style != 0) && typing.Detected == "source.yaml", "A new path was not sniffed again.");
+        // The plain-text choice, and a remembered choice whose grammar is gone.
+        Require(highlighter.Highlight(canvas, "a.json", null, default, TextMateHighlighter.PlainText).All(style => style == 0), "The plain-text choice colored the file.");
+        Require(highlighter.Highlight(canvas, "a.json", null, default, "source.removed").Any(style => style != 0) && highlighter.Detected == "source.json", "A missing grammar did not fall back to detection.");
 
         // Only the first 8 KiB counts: a valid start with junk after it is still JSON, and an invalid start is not rescued by a valid tail.
         var padding = "{\"k\": \"" + new string('x', SyntaxDetection.SniffBytes) + "\"} garbage";
