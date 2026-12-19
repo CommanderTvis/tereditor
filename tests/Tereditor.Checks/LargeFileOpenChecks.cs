@@ -44,7 +44,7 @@ internal static class LargeFileOpenChecks
         new("one minified line", Html(characters, 0))
     ];
 
-    internal sealed record Timing(double Window, double Ready, double Colored, double Typing, double Scroll);
+    internal sealed record Timing(double Window, double Ready, double Colored, double Typing, double Scroll, double Middle, long Shaped);
 
     /// <summary>Opens <paramref name="text"/> as an HTML file in a 1000×700 window. Window is open until the first frame, Ready until the editor is revealed, Colored until the end of the text has colors (-1 when the text is too large to color), Typing is the median of five keys after a first one.</summary>
     internal static Timing Open(string text, bool wrap)
@@ -95,7 +95,15 @@ internal static class LargeFileOpenChecks
             if (!frame.Editor.Text.StartsWith("xxxxxx", StringComparison.Ordinal)) throw new InvalidOperationException("Typing did not reach the document.");
             var scrollStart = timer.Elapsed;
             for (var step = 1; step <= 10; step++) { frame.Editor.ScrollToPixel(step * 300); Pump(); }
-            return new(shown, ready, colored, typing, (timer.Elapsed - scrollStart).TotalMilliseconds / 10);
+            var scrolled = (timer.Elapsed - scrollStart).TotalMilliseconds / 10;
+            // An edit deep in the text, where a long line is laid out from the middle.
+            var middle = timer.Elapsed;
+            var at = frame.Editor.Text.Length / 2;
+            frame.Editor.SelectRange(at, 0);
+            window.KeyTextInput("y");
+            Pump();
+            if (frame.Editor.Text[at] != 'y') throw new InvalidOperationException("Typing in the middle did not reach the document.");
+            return new(shown, ready, colored, typing, scrolled, (timer.Elapsed - middle).TotalMilliseconds, frame.Editor.Document.ShapedBytes);
         }
         finally { window.Close(); }
     }
@@ -106,9 +114,65 @@ internal static class LargeFileOpenChecks
         foreach (var size in args)
             foreach (var shape in Shapes(size))
                 foreach (var wrap in new[] { true, false })
-            {
-                var timing = Open(shape.Text, wrap);
-                Console.WriteLine($"{size / 1_000_000.0:0.0} M {shape.Name}{(wrap ? ", wrapped" : "")}: window {timing.Window:0} ms, revealed {timing.Ready:0} ms, colored {timing.Colored:0} ms, key {timing.Typing:0} ms, scroll step {timing.Scroll:0} ms");
-            }
+                {
+                    var timing = Open(shape.Text, wrap);
+                    Console.WriteLine($"{size / 1_000_000.0:0.0} M {shape.Name}{(wrap ? ", wrapped" : "")}: window {timing.Window:0} ms, revealed {timing.Ready:0} ms, colored {timing.Colored:0} ms, key {timing.Typing:0} ms, middle key {timing.Middle:0} ms, shaped {timing.Shaped / 1024.0:0} KiB, scroll step {timing.Scroll:0} ms");
+                }
+    }
+
+    // A loaded CI runner is several times slower than this machine; the old code took 20 s for 300 K characters and minutes for 1.6 M.
+    private static readonly double Ceiling = 5000;
+
+    private static void Require(bool value, string message)
+    { if (!value) throw new InvalidOperationException(message); }
+
+    internal static void Run()
+    {
+        Policies();
+        Open(Html(2000, 80), wrap: true);
+        // The old code took 20 s here, so a failure shows at once rather than after the 1.6 M cases.
+        Check(new("300 K long lines", Html(300_000, 20_000)), wrap: true);
+        foreach (var shape in Shapes(1_600_000)) foreach (var wrap in new[] { true, false }) Check(shape, wrap);
+        var big = Shapes(20_000_000);
+        Check(big[2], wrap: true);
+        Check(big[0], wrap: false);
+        Console.WriteLine("PASS Large files: 1.6 M and 20 M characters open at once in every line shape, stay editable and are never shaped whole");
+    }
+
+    private static void Check(Shape shape, bool wrap)
+    {
+        var timing = Open(shape.Text, wrap);
+        var label = $"{shape.Name} of {shape.Text.Length / 1_000_000.0:0.0} M{(wrap ? ", wrapped" : "")}";
+        Console.WriteLine($"{label}: window {timing.Window:0} ms, revealed {timing.Ready:0} ms, key {timing.Typing:0} ms, middle key {timing.Middle:0} ms, shaped {timing.Shaped / 1024} KiB");
+        Require(timing.Window < Ceiling && timing.Ready < Ceiling, $"{label} took {timing.Ready:0} ms to show its text.");
+        Require(timing.Typing < Ceiling && timing.Middle < Ceiling, $"{label} took {Math.Max(timing.Typing, timing.Middle):0} ms to take a key.");
+        Require(timing.Scroll < Ceiling / 5, $"{label} took {timing.Scroll:0} ms per scroll step.");
+        // Work, not time: a line past the limit is cut into rows, so shaping covers the rows on screen and never the line.
+        if (!shape.Name.StartsWith("normal", StringComparison.Ordinal))
+            Require(timing.Shaped < Math.Min(256 * 1024, shape.Text.Length / 4), $"{label} shaped {timing.Shaped} bytes of {shape.Text.Length}.");
+    }
+
+    /// <summary>The line and time limits of the colorer, without a window.</summary>
+    private static void Policies()
+    {
+        var highlighter = new TextMateHighlighter();
+        var tag = (byte)Array.IndexOf(TextMateHighlighter.Roles, "tag");
+        var text = "<div>" + new string('a', TextMateHighlighter.MaximumLineCharacters + 1) + "</div>\n<p>x</p>\n";
+        var styles = highlighter.Highlight(text, "a.html", null, default);
+        Require(highlighter.TokenizedLines == 3, "A long line was not counted as a line.");
+        Require(styles[1] == 0 && styles[TextMateHighlighter.MaximumLineCharacters] == 0, "A line past the limit was colored.");
+        var next = Encoding.UTF8.GetByteCount(text.AsSpan(0, text.IndexOf("<p>", StringComparison.Ordinal) + 1));
+        Require(styles[next] == tag, "The line after a skipped long line lost its colors.");
+
+        var lines = string.Concat(Enumerable.Range(0, 300).Select(index => $"<div class=\"a\" id=\"{index}\">text</div>\n"));
+        var whole = new TextMateHighlighter().Highlight(lines, "a.html", null, default);
+        var stepped = new TextMateHighlighter();
+        var passes = 0;
+        byte[] last;
+        do { last = stepped.Highlight(lines, "a.html", null, default, budget: TimeSpan.Zero); passes++; }
+        while (!stepped.Complete && passes < 1000);
+        Require(stepped.Complete && passes > 1, "A pass with no time left did not stop.");
+        Require(last.SequenceEqual(whole), "Passes cut by the time budget color differently from one whole pass.");
+        Require(new TextMateHighlighter().Highlight(lines, "a.html", null, default, budget: TimeSpan.FromMinutes(1)).SequenceEqual(whole), "A generous budget changed the colors.");
     }
 }

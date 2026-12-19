@@ -78,6 +78,9 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
 
     internal ViewStyle ViewStyle => vs;
 
+    /// <summary>Bytes of text shaped for display so far.</summary>
+    internal long ShapedBytes => shaper.ShapedBytes;
+
     // A line over EditView.LongLine bytes wraps whatever the wrap setting says: one row of that length cannot be shaped, scrolled or edited in time.
     private bool forcedWrap;
 

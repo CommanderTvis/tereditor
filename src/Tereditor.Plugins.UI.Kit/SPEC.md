@@ -490,9 +490,9 @@ text and incoming/outgoing tokenizer state, so unchanged lines with unchanged in
 state reuse their tokens; lines shifted by an inserted or deleted line are matched at their
 shifted index, so an edit retokenizes from the edited line until the state converges (`--syntax`
 reports lines tokenized per keystroke on 5000 lines: one for a character, two for a newline).
-Lines tokenize without a time limit (lines over 16 384 characters stay plain): a line stopped early
-would hand its mid-line state, such as still inside a string, to every later line and make styles
-depend on machine load. `--syntax` checks the repository's `mise.toml` opened line by line and
+Lines tokenize without a time limit, because a line stopped early would hand its mid-line state, such as
+still inside a string, to every later line and make styles depend on machine load. A line over
+10 000 characters stays plain and passes the tokenizer state through unchanged, so the lines after it keep their colors. `--syntax` checks the repository's `mise.toml` opened line by line and
 after edits against fresh passes, with digits inside basic strings staying strings.
 Edits coalesce for 60 ms, superseded requests cancel, and
 results apply only to the still-attached document version, in one styling pass without clearing.
@@ -504,9 +504,13 @@ range to keep its style in every frame and the settled styles to equal a fresh t
 and discards cached style bytes; reattaching highlights the current buffer, including
 edits made while detached, before any cached syntax styles can be recolored.
 Theme changes recolor existing tokens.
-Highlighting is bounded to 1 Mi characters per document and 16 Ki UTF-16 units per
-line, with a 50 ms tokenizer budget per line. Larger inputs remain readable with
-plain text and existing diff line styles. TextMateSharp does not support cross-grammar
+Highlighting is bounded to 1 Mi characters per document and 10 000 UTF-16 units per
+line. Larger inputs remain readable with plain text and existing diff line styles.
+A pass has a time budget of 250 ms, checked between lines. A pass that runs out shows the colors it has and the next
+pass resumes after the lines it cached, so a large file takes its colors in steps and never holds the window; passes cut
+by the budget color exactly as one whole pass does (`--large-file-open`). A text of up to 100 000 bytes stays hidden until
+its first colors land, to avoid a flash of plain text; a larger one shows at once and `HighlightingReady` completes at once.
+The editor reads the size from `ScintillaEditor.ByteLength`, so a file that is too large is not copied to find out. TextMateSharp does not support cross-grammar
 injections; embedded-language coverage follows the grammar's ordinary includes.
 
 Inline and split diffs project displayed source rows into independent old/new streams.
@@ -590,3 +594,13 @@ Static-member italic styling follows the FONT_TYPE=2 defaults in IntelliJ Commun
 [default color schemes](https://github.com/JetBrains/intellij-community/blob/master/platform/platform-resources/src/DefaultColorSchemesManager.xml).
 
 Settings pages show a boolean as a `CheckBox` holding a label and a muted description, never a bordered toggle row. A control that only opens a web page is a link, never a bordered button: `Ui.WebLink` gives the `Button.link` style (accent text, no border, a hand cursor, ↗ after the label), and it stays focusable, so Tab reaches it and Enter or Space opens it. Anything that acts in the app stays a button. `Button.link` has no left or right padding, and an expander header has none either, so the text or arrow of a collapsible section header or link starts at the same left edge as the content under it and as sibling headers.
+
+### Large files
+
+`--large-file-open` opens generated HTML of 1.6 M characters (normal lines, 20 000-character lines and one minified
+line, wrapped and not) and of 20 M characters in a 1000×700 headless window. Each must show its text, take a key at the
+start and in the middle, and scroll, each under a 5 s ceiling that a loaded runner meets with a wide margin (this
+machine takes 50 to 800 ms to open and a few hundred milliseconds per key, most of that the headless frame). The
+check also counts work, which does not stretch with load: a file with long lines shapes less than 256 KiB of text, so it fails when a
+line is shaped whole. The colorer's line limit and pass budget are checked without a window. The old code took 20 s to open
+300 K characters of 20 000-character lines with the default wrap, and did not finish 1.6 M. `--large-file-open-report [sizes]` prints the phases.

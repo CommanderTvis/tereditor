@@ -953,3 +953,7 @@ owned-handler disposal. These fixtures require neither a real tailnet nor accoun
 The Git UI fixture waits for the exact remembered commit row after switching back to a workspace; mounting its frame alone does not mean its deferred commit catalog has reconciled.
 
 `MarkdownTableZoomChecks.cs` (`-- --markdown-table-zoom`, also in the default gate) checks that a zoom gesture over a Markdown table scales only that table (wheel, pinch), limits, reset, scrolling, the scale kept across a live edit, split tables, and 60, 100 and 160 percent in light and dark (`TEREDITOR_TABLE_ZOOM_CAPTURE=<folder>` saves the frames).
+
+Opening large files (`--large-file-open`, gate case `large-file-open`, last in the gate): generated HTML of 1.6 M and 20 M characters
+in three line shapes, wrapped and not, in a headless window. It holds time ceilings of 5 s and counts the bytes shaped, which a loaded
+runner does not stretch. `--large-file-open-report [sizes]` is a profiling helper and not a check. The Kit spec lists the limits.

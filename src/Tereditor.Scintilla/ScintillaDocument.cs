@@ -95,6 +95,8 @@ internal sealed class ScintillaDocument : IDisposable
     /// <summary>Whether the editor wraps only because a line is very long.</summary>
     internal bool WrapForced => Editor.WrapForced;
 
+    internal long ShapedBytes => Editor.ShapedBytes;
+
     internal nint Revision => (nint)Editor.Revision;
 
     /// <summary>Whether the editor invalidated anything since the flag was last cleared.</summary>

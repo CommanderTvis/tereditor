@@ -43,7 +43,12 @@ overrides the caret (the foreground otherwise), and `CurrentLine` highlights the
 control exposes scroll extents (`VerticalScroll`, `HorizontalScroll`, `ScrollChanged`)
 for external scrollbars, `ContentHeight` for surfaces that grow to show every document row, and `OperationFailed` for clipboard errors.
 Horizontal wheel/API scrolling is clamped to the tracked rendered text extent.
-Soft wrap resets the horizontal offset and disables horizontal scrolling. Edits reset
+Soft wrap resets the horizontal offset and disables horizontal scrolling.
+A line over 10 000 bytes (`EditView.LongLine`) always wraps, even with soft wrap off, and then the whole document does:
+the editor never shapes or measures a line that long as one row. It cuts the line into rows of as many characters as fit the
+pane at the space width (preferring a break at a space or punctuation in the last quarter), shapes each row only when it is painted,
+and builds a row's fixed-width items from its own bytes. A wide glyph can overflow its row, which clips. Wrapping a line ahead of the
+screen costs one pass over its bytes. `ByteLength` gives the document size without copying it. An edit that moves no line drops only its own line's layout. Edits reset
 the tracked width, so shortening text removes obsolete horizontal space; resizing
 clamps an existing offset to the new viewport.
 

@@ -93,6 +93,9 @@ internal sealed class LineShaper(SKTypeface typeface) : IDisposable
     private ushort[] glyphs = [];
     private SKPoint[] points = [];
 
+    /// <summary>Bytes of text shaped so far, for checks that a large file is never shaped whole.</summary>
+    internal long ShapedBytes { get; private set; }
+
     public SKTypeface Typeface => typeface;
     public ScintillaTextDirection Direction { get; set; }
 
@@ -120,6 +123,7 @@ internal sealed class LineShaper(SKTypeface typeface) : IDisposable
 
     private LineShape Build(ReadOnlySpan<byte> text, IReadOnlyList<ShapeItem> items, float tabPixels)
     {
+        ShapedBytes += text.Length;
         var clusters = new List<ShapeCluster>();
         var runs = new List<LineShape.Run>();
         var x = 0f;

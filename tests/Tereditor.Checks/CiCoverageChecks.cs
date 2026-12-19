@@ -47,6 +47,8 @@ internal static partial class CiCoverageChecks
         ["--branches"] = Cases("BranchListE2E"),
         ["--browser"] = Cases("browser-transport", "websocket-flow"),
         ["--button-centering"] = Cases("button-centering"),
+        ["--large-file-open"] = Cases("large-file-open"),
+        ["--large-file-open-report"] = new Exempt("Prints the open phases of large files for profiling, not a check; --large-file-open is the gate"),
         ["--segmented"] = Cases("segmented"),
         ["--host-launch"] = Cases("host-launch"),
         ["--change-actions"] = Cases("ChangeActionChecks"),

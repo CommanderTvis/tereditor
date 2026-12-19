@@ -2041,6 +2041,13 @@ internal static class Program
             SegmentedChecks.RunUi();
             return;
         }
+        if (args.SequenceEqual(["--large-file-open"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            LargeFileOpenChecks.Run();
+            return;
+        }
         if (args is ["--large-file-open-report", ..])
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
@@ -2364,6 +2371,7 @@ internal static class Program
         Gate.Case("tool-path", () => { Task.Run(() => ToolPathChecks.Run(root)).GetAwaiter().GetResult(); ToolPathChecks.Ui(root); });
         Gate.Case("tailscale-settings", () => TailscaleSettingsChecks.Run(root));
         Gate.Case("terminal-wrapped-links", () => { TerminalWrappedLinkChecks.Run(root); TerminalWrappedLinkChecks.RunRoute(root); });
+        Gate.Case("large-file-open", LargeFileOpenChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
