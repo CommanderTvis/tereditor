@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-19 — Large files open fast
+
+A 1.6 MB HTML file opens with the text first; highlighting runs later in the background with a per-line budget and skips very long lines. Gate check with a time ceiling. Cloud only; not timed on a real Mac.
+
 ## 2026-12-19 — Syntax detection and wrapped links
 
 Files without a grammar get one by extension (.canvas JSON, .base YAML and more), then by content sniffing, with a status bar override. Terminal links that wrap across rows are one link and open; a host file link on a remote client opens through the host, and a missing file says so. Cloud only; none seen live.
