@@ -314,7 +314,7 @@ internal sealed class ImageDiffView : Grid, IDisposable
         var panel = new DockPanel { Name = "ImageDiffSide_" + (title ?? "Only"), Margin = new Thickness(12, 8, 12, 12) };
         var caption = Ui.Text(title is null ? Describe(bitmap, bytes) : $"{title} · {Describe(bitmap, bytes)}", Ui.Muted, 12);
         DockPanel.SetDock(caption, Dock.Top);
-        caption.Margin = new Thickness(0, 0, 0, 6);
+        caption.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(caption);
         panel.Children.Add(Fitted(bitmap));
         return panel;
