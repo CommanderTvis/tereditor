@@ -354,6 +354,12 @@ internal sealed class RemoteSurface : Decorator
     private Task? Present(IPluginSurface mine, SurfaceFrameHeader header, int bytes, int moves, int tiles)
     {
         if (closed || !ReferenceEquals(mine, surface)) return null;
+        if (inputAt != 0)
+        {
+            if (InputToFrame.Count == 240) InputToFrame.Dequeue();
+            InputToFrame.Enqueue((long)System.Diagnostics.Stopwatch.GetElapsedTime(inputAt).TotalMilliseconds);
+            inputAt = 0;
+        }
         Task drawn;
         if (header.Popup != 0)
         {
@@ -390,6 +396,12 @@ internal sealed class RemoteSurface : Decorator
         InvalidateVisual();
         return drawn;
     }
+
+    // On the UI thread: when the oldest input not yet followed by a frame was sent, as a stopwatch timestamp; 0 for none.
+    private long inputAt;
+
+    /// <summary>Milliseconds from a press, key or text sent to the plugin to the next frame shown, the last 240, for the checks.</summary>
+    internal Queue<long> InputToFrame { get; } = new();
 
     /// <summary>Whether the surface's last frame is drawn straight from shared memory, for the checks.</summary>
     internal bool SharedShown { get; private set; }
@@ -651,6 +663,8 @@ internal sealed class RemoteSurface : Decorator
         if (closed || Child is not null) return;
         // Escape answers a popup rather than asking for one.
         if (kind is not (SurfaceInputKind.PointerLeave or SurfaceInputKind.Clipboard) && key?.Key != Key.Escape) Volatile.Write(ref popupsUntil, Environment.TickCount64 + InputWindowMs);
+        if (kind is SurfaceInputKind.PointerDown or SurfaceInputKind.PointerUp or SurfaceInputKind.KeyDown or SurfaceInputKind.Text && inputAt == 0)
+            inputAt = System.Diagnostics.Stopwatch.GetTimestamp();
         surface.Input(new SurfaceInput(0, kind, at.X, at.Y, button, modifiers, delta.X, delta.Y, key is null ? 0 : (int)key.Key,
             key is null ? 0 : (int)key.PhysicalKey, key?.KeySymbol ?? text, popup, caret, node));
     }

@@ -95,6 +95,8 @@ internal static class PluginStressChecks
         var shown = PluginSurfaceChecks.Settle(stress, "the stress panel at start");
         PluginSurfaceChecks.Settle(hello, "the hello panel");
         Shot(window, "start");
+        Probe(window);
+        Typed(app);
         Console.WriteLine("PASS plugin stress start: on a throwaway profile with Developer Mode on, the hello and stress samples run side by side in their own processes");
 
         // Controls, through the plugin's process.
@@ -134,6 +136,29 @@ internal static class PluginStressChecks
         E2eWorkspace.Until(() => stress.Popups.Count == 0);
         Shot(window, "controls");
         Console.WriteLine($"PASS plugin stress controls: a check box, typing, a slider, dragging and a dropdown work through the plugin's process; a click shows its frame {clickToFrame} ms later");
+
+        // The app's input method composes into the plugin's text field; a menu and its submenu open as popups.
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before composing");
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressIme"]);
+        E2eWorkspace.Until(() => PluginSurfaceChecks.Offered(stress) is { CursorRectangle.Height: > 0 });
+        var composer = PluginSurfaceChecks.Offered(stress)!;
+        composer.SetPreeditText("にほ", 2);
+        E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel composing").Texts.GetValueOrDefault("StressIme.preedit") == "にほ");
+        composer.SetPreeditText(null);
+        window.KeyTextInput("日本");
+        E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel after composing").Texts.GetValueOrDefault("StressIme") == "日本");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before its menu");
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressMenu"]);
+        var menu = Popup(stress, 1);
+        var menuShown = PluginSurfaceChecks.Settle(stress, "the stress menu", popup: menu.Number);
+        PluginSurfaceChecks.Click(window, menu, menuShown.Bounds["StressMenuMore"]);
+        var submenu = Popup(stress, 2, not: menu);
+        var submenuShown = PluginSurfaceChecks.Settle(stress, "the stress submenu", popup: submenu.Number);
+        PluginSurfaceChecks.Drawn(window, submenu, submenuShown);
+        PluginSurfaceChecks.Click(window, submenu, submenuShown.Bounds["StressMenuDeep"]);
+        E2eWorkspace.Until(() => stress.Popups.Count == 0 && PluginSurfaceChecks.Settle(stress, "the stress panel after its menu").Texts.GetValueOrDefault("StressPicked") == "Picked Deep");
+        Shot(window, "menu");
+        Console.WriteLine("PASS plugin stress input method and menus: the app's input method composes into the plugin's field, and a menu's submenu item reaches the plugin through two popups drawn in the window");
 
         // The clipboard both ways, and a drop from the app.
         shown = PluginSurfaceChecks.Settle(stress, "the stress panel before the clipboard");
@@ -192,6 +217,75 @@ internal static class PluginStressChecks
         Console.WriteLine($"METRIC resize: a frame of the new size settled {string.Join(", ", resizes)} ms after each of 6 resize steps");
         Console.WriteLine("PASS plugin stress resize: every step of a live resize settles on a frame of the new size that equals the plugin's render");
 
+        long[] latency;
+        latency = [.. stress.InputToFrame.Order()];
+        Console.WriteLine($"METRIC input to frame: median {Percentile(latency, 0.5)} ms, p95 {Percentile(latency, 0.95)} ms over {latency.Length} presses and keys");
+
+        // Every pixel of the panel changes 60 times a second: whole frames as fast as the app takes them, and the app stays responsive.
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before repainting");
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressRepaint"]);
+        stress.PresentGaps.Clear();
+        frames = stress.Frames;
+        timing = Stopwatch.StartNew();
+        var allocated = GC.GetTotalAllocatedBytes();
+        E2eWorkspace.Until(() => timing.Elapsed > TimeSpan.FromSeconds(2.5));
+        var repaintRate = (stress.Frames - frames) / timing.Elapsed.TotalSeconds;
+        var perFrame = (GC.GetTotalAllocatedBytes() - allocated) / Math.Max(1, stress.Frames - frames);
+        gaps = [.. stress.PresentGaps.Order()];
+        long[] drawWaits;
+        lock (stress.DrawWaits) drawWaits = [.. stress.DrawWaits.Order()];
+        var repaintSlowest = Responsive(app, runtime, "whole-panel repaints");
+        Require(repaintRate > 5, $"Whole-panel repaints reach the app as a stream of frames: {repaintRate:0.0} a second.");
+        Console.WriteLine($"METRIC whole frames: {repaintRate:0.0} per second of {stress.Bounds.Width * window.RenderScaling:0}x{stress.Bounds.Height * window.RenderScaling:0}; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms; " +
+            $"present to drawn median {Percentile(drawWaits, 0.5)} ms; {stress.DrawnAcks} acks after a draw, {stress.UndrawnAcks} without; app UI thread answered within {repaintSlowest} ms; copied into bitmaps {stress.PresentedPixels} pixels; the app allocated {perFrame / 1024} KiB a frame");
+        Require(stress.SharedShown && stress.PresentedPixels == 0, "Whole frames are drawn straight from shared memory, not copied.");
+        E2eWorkspace.Until(() => timing.Elapsed > TimeSpan.FromSeconds(5.5));
+        PluginSurfaceChecks.Settle(stress, "the stress panel after repainting");
+        Console.WriteLine("PASS plugin stress whole frames: a panel that changes every pixel streams whole frames from shared memory without a copy while the app stays responsive");
+
+        // A popup of 3,000 by 3,000 pixels, which the plugin's screen bounds: a frame far larger than the panel.
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before its huge popup");
+        clock = Stopwatch.StartNew();
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressHugePopup"]);
+        var huge = Popup(stress, 1);
+        // Too large for the checks' own capture of the plugin's render, so the frame is held to the popup's size instead.
+        E2eWorkspace.Until(() => stress.Snapshot(huge.Number) is { Width: > 0 } frame && Math.Abs(frame.Width - huge.Bounds.Width * window.RenderScaling) <= 1 &&
+            Math.Abs(frame.Height - huge.Bounds.Height * window.RenderScaling) <= 1);
+        var hugeFrame = clock.ElapsedMilliseconds;
+        var hugeShown = stress.Snapshot(huge.Number);
+        var panelPixels = stress.Bounds.Width * stress.Bounds.Height * window.RenderScaling * window.RenderScaling;
+        Require((double)hugeShown.Width * hugeShown.Height > 4 * panelPixels, $"The huge popup's frame is far larger than the panel: {hugeShown.Width}x{hugeShown.Height}.");
+        var hugeSlowest = Responsive(app, runtime, "a huge popup", covered: true);
+        Console.WriteLine($"METRIC huge popup: {hugeShown.Width}x{hugeShown.Height} pixels, the plugin's screen, shown {hugeFrame} ms after the click; stress plugin process {(runtime.RunnerMemory(Stress) ?? 0) / (1024 * 1024)} MiB, app process {Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024)} MiB; app UI thread answered within {hugeSlowest} ms");
+        window.MouseDown(new Point(3, 3), MouseButton.Left);
+        window.MouseUp(new Point(3, 3), MouseButton.Left);
+        E2eWorkspace.Until(() => stress.Popups.Count == 0);
+        Shot(window, "huge-popup");
+        PluginSurfaceChecks.Settle(stress, "the stress panel after its huge popup");
+        Console.WriteLine("PASS plugin stress huge popup: a popup far larger than the panel shows in the app, the app stays responsive, and a press elsewhere closes it");
+
+        // Input spam: thousands of pointer moves and keys while the plugin lags. The app takes each at once and typing in its
+        // window works; the plugin works through them afterwards and still answers.
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before input spam");
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressLag"]);
+        var spamClock = Stopwatch.StartNew();
+        long slowestInput = 0;
+        var middle = PluginSurfaceChecks.Point(window, stress, shown.Bounds["StressList"]);
+        for (var index = 0; index < 3000; index++)
+        {
+            var one = Stopwatch.StartNew();
+            window.MouseMove(middle + new Vector(index % 40, index % 7));
+            if (index % 10 == 0) PluginSurfaceChecks.Press(window, Key.Down, PhysicalKey.ArrowDown);
+            slowestInput = Math.Max(slowestInput, one.ElapsedMilliseconds);
+        }
+        var spamTook = spamClock.ElapsedMilliseconds;
+        Typed(app);
+        var spamSlowest = Responsive(app, runtime, "input spam during a lag");
+        E2eWorkspace.Until(() => Ping(runtime));
+        PluginSurfaceChecks.Settle(stress, "the stress panel after input spam");
+        Console.WriteLine($"METRIC input spam: 3,000 pointer moves and 300 keys delivered in {spamTook} ms (each also runs the app's queued jobs; slowest {slowestInput} ms); the app's UI thread answered within {spamSlowest} ms during the plugin's lag");
+        Console.WriteLine("PASS plugin stress input spam: thousands of inputs while the plugin lags never hold up the app, typing in its window works, and the plugin catches up and answers");
+
         // Misbehaving.
         Misbehave(app, ref stress, "StressLag", "a 2 s lag", recovers: true);
         Misbehave(app, ref stress, "StressHuge", "a huge view", recovers: true);
@@ -206,7 +300,9 @@ internal static class PluginStressChecks
         Misbehave(app, ref stress, "StressMemory", "a memory blowup", recovers: false, reason: "more than 768 MiB");
 
         // A slow start: the host half takes longer than it may to activate.
-        Change(app, HostStateChange.PluginSettings(Stress, """{"startDelayMilliseconds":10000}"""));
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before a slow start");
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressSlow"]);
+        E2eWorkspace.Until(() => app.Workbench.State.Current.PluginSettings.TryGetValue(Stress, out var space) && space.ToString().Contains("10000", StringComparison.Ordinal));
         Retry(runtime);
         E2eWorkspace.Until(() => Row(app, Stress) is { Status: PluginStatus.Failed, Reason: { } why } && why.Contains("in time", StringComparison.Ordinal));
         Responsive(app, runtime, "a slow start");
@@ -216,12 +312,53 @@ internal static class PluginStressChecks
         Console.WriteLine("PASS plugin stress slow start: a host half slower than the activation timeout fails with the reason, the app stays responsive, and it starts again once it is quick");
     }
 
+    // Waits for the surface to show <paramref name="count"/> popups with pixels, and answers the newest (not <paramref name="not"/>).
+    private static RemoteSurface.RemotePopup Popup(RemoteSurface surface, int count, RemoteSurface.RemotePopup? not = null)
+    {
+        RemoteSurface.RemotePopup? found = null;
+        E2eWorkspace.Until(() => surface.Popups.Count == count && (found = surface.Popups.Where(popup => popup != not).MaxBy(popup => popup.Number)) is { Parent: not null, Bounds.Width: > 0 } &&
+            surface.Snapshot(found.Number).Width > 0);
+        return found!;
+    }
+
+    // A text field in the app's own window, over its bottom corner: real input to the app's window goes through the same
+    // pipeline and UI thread as its editors and buttons.
+    private static TextBox? probe;
+
+    private static void Probe(TopLevel window)
+    {
+        var root = window.GetVisualDescendants().OfType<Panel>().First();
+        probe = new TextBox { Name = "StressProbe", Width = 120, Height = 28, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom, ZIndex = 100_000 };
+        root.Children.Add(probe);
+        E2eWorkspace.Until(() => probe.Bounds.Width > 0);
+    }
+
+    // Real input to the app's own window: a click in its text field and a typed letter, which must be in the field as soon as
+    // the key was delivered, without waiting on anything the plugin does. (Headless input also runs every queued job of the
+    // app before it returns, so its duration is not the input's latency; the dispatcher probe in Responsive measures that.)
+    private static void Typed(E2eWorkspace app)
+    {
+        var window = app.Window;
+        var field = probe!;
+        var at = field.TranslatePoint(new Point(20, 14), window) ?? throw new InvalidOperationException("The probe is not in the window.");
+        // Clicks close together count as a double click, which selects the word typed before; starting empty reads the same.
+        field.Text = "";
+        window.MouseMove(at);
+        window.MouseDown(at, MouseButton.Left);
+        window.MouseUp(at, MouseButton.Left);
+        window.KeyTextInput("x");
+        Require(field.IsFocused && field.Text == "x", $"A click and a letter in the app's window reach its text field at once: it reads '{field.Text}', focus on {window.FocusManager?.GetFocusedElement()}.");
+    }
+
     private static RemoteSurface Find(TopLevel window, string plugin, RemoteSurface? not = null)
     {
         RemoteSurface? found = null;
         E2eWorkspace.Until(() => (found = window.GetVisualDescendants().OfType<RemoteSurface>().FirstOrDefault(surface => surface.Plugin == plugin && surface != not && surface.Frames > 0 && surface.Child is null)) is not null);
         return found!;
     }
+
+    private static RemoteSurface? FindHello(TopLevel window) =>
+        window.GetVisualDescendants().OfType<RemoteSurface>().FirstOrDefault(surface => surface.Plugin == "Hello" && surface.Frames > 0 && surface.Child is null);
 
     private static PluginRosterEntry? Row(E2eWorkspace app, string id) => app.Workbench.State.Current.Plugins.FirstOrDefault(entry => entry.Id == id);
 
@@ -255,7 +392,7 @@ internal static class PluginStressChecks
 
     // The app's own work goes on: its UI thread answers a job posted from another thread quickly, its window renders, and
     // the hello plugin answers. Returns the slowest answer of the UI thread seen.
-    private static long Responsive(E2eWorkspace app, PluginRuntime runtime, string what)
+    private static long Responsive(E2eWorkspace app, PluginRuntime runtime, string what, bool covered = false)
     {
         long slowest = 0;
         for (var probe = 0; probe < 5; probe++)
@@ -269,6 +406,14 @@ internal static class PluginStressChecks
         Require(slowest < 1000, $"During {what} the app's UI thread answers within a second: it took {slowest} ms.");
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         using (var frame = app.Window.CaptureRenderedFrame()) Require(frame is not null, $"During {what} the app's window still renders.");
+        // The other plugin's view still shows its pixels in the window, and a click and a letter reach the app's window at once.
+        // A popup of the other plugin that the user opened may cover it, as one of the app's own menus would.
+        if (!covered && FindHello(app.Window) is { } hello)
+        {
+            var helloShown = PluginSurfaceChecks.Settle(hello, $"the hello panel during {what}");
+            PluginSurfaceChecks.Drawn(app.Window, hello, helloShown);
+        }
+        Typed(app);
         var greeted = Task.Run(async () => await runtime.CallAsync(new(Hello, "greet", JsonDocument.Parse("""{"name":"Ada"}""").RootElement.Clone(), "check")));
         var clock = Stopwatch.StartNew();
         E2eWorkspace.Until(() => greeted.IsCompleted);
@@ -318,7 +463,7 @@ internal static class PluginStressChecks
             outcome = $"it fails with \"{why}\" on its card after {clock.ElapsedMilliseconds} ms, and Retry brings it back";
         }
         Shot(window, button);
-        Console.WriteLine($"PASS plugin stress {what}: the app's UI thread answered within {slowest} ms and the hello plugin kept answering; {outcome}");
+        Console.WriteLine($"PASS plugin stress {what}: the app's UI thread answered within {slowest} ms, typing in its window worked, and the hello plugin kept answering and drawing; {outcome}");
     }
 
     private static bool Ping(PluginRuntime runtime) => Fails(runtime, Stress, "ping") == "";

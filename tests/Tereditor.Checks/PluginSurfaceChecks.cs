@@ -45,7 +45,8 @@ internal static class PluginSurfaceChecks
     private static readonly string[] Names = ["OutsiderClick", "OutsiderList", "OutsiderNote", "OutsiderFlood", "OutsiderMenuTarget", "OutsiderMore", "OutsiderTip",
         "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes", "HelloAdd", "HelloCounter", "HelloSketch",
         "StressLag", "StressFreeze", "StressHang", "StressLoop", "StressThrow", "StressExit", "StressMemory", "StressHuge", "StressSpam", "StressText", "StressPaste", "StressCopy",
-        "StressCombo", "StressCheck", "StressSlider", "StressSliderValue", "StressDragThumb", "StressDrag", "StressDropped", "StressDrop", "StressAnimate", "StressFrames"];
+        "StressCombo", "StressCheck", "StressSlider", "StressSliderValue", "StressDragThumb", "StressDrag", "StressDropped", "StressDrop", "StressAnimate", "StressFrames",
+        "StressHugePopup", "StressRepaint", "StressSlow", "StressQuick", "StressMenu", "StressPicked", "StressMenuFirst", "StressMenuMore", "StressMenuDeep", "StressHugePopupBox", "StressIme", "StressList"];
 
     private static void Require(bool value, string message)
     {
@@ -639,7 +640,7 @@ internal static class PluginSurfaceChecks
     }
 
     // The input method client the app's input method would compose into on the surface, if any.
-    private static Avalonia.Input.TextInput.TextInputMethodClient? Offered(RemoteSurface board)
+    internal static Avalonia.Input.TextInput.TextInputMethodClient? Offered(RemoteSurface board)
     {
         var request = new Avalonia.Input.TextInput.TextInputMethodClientRequestedEventArgs { RoutedEvent = InputElement.TextInputMethodClientRequestedEvent };
         board.RaiseEvent(request);
