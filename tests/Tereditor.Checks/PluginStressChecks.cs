@@ -242,16 +242,35 @@ internal static class PluginStressChecks
         frames = stress.Frames;
         timing = Stopwatch.StartNew();
         var allocated = GC.GetTotalAllocatedBytes();
+        var fullCollections = GC.CollectionCount(2);
+        // The app's own display pace: the frames its renderer runs, counted by animation frame callbacks.
+        var displayFrames = 0;
+        var counting = true;
+        void Count(TimeSpan _)
+        {
+            displayFrames++;
+            if (counting) window.RequestAnimationFrame(Count);
+        }
+        window.RequestAnimationFrame(Count);
         E2eWorkspace.Until(() => timing.Elapsed > TimeSpan.FromSeconds(2.5));
         var repaintRate = (stress.Frames - frames) / timing.Elapsed.TotalSeconds;
         var perFrame = (GC.GetTotalAllocatedBytes() - allocated) / Math.Max(1, stress.Frames - frames);
+        fullCollections = GC.CollectionCount(2) - fullCollections;
+        counting = false;
+        var displayRate = displayFrames / timing.Elapsed.TotalSeconds;
         gaps = [.. stress.PresentGaps.Order()];
         long[] drawWaits;
         lock (stress.DrawWaits) drawWaits = [.. stress.DrawWaits.Order()];
+        // What one headless input costs while whole frames stream, beside the harness's own work at the same moment: a render
+        // tick and a run of the queued jobs, which every headless input also does before it returns.
+        var (typedTook, typedGcs) = Timed(() => Typed(app));
+        var (tickTook, tickGcs) = Timed(() => AvaloniaHeadlessPlatform.ForceRenderTimerTick());
+        var (jobsTook, jobsGcs) = Timed(() => Dispatcher.UIThread.RunJobs());
+        Console.WriteLine($"METRIC app input during whole frames: a click and a letter took {typedTook} ms ({typedGcs} full collections), a bare render tick {tickTook} ms ({tickGcs}), a run of queued jobs {jobsTook} ms ({jobsGcs})");
         var repaintSlowest = Responsive(app, runtime, "whole-panel repaints");
-        Require(repaintRate > 5, $"Whole-panel repaints reach the app as a stream of frames: {repaintRate:0.0} a second.");
-        Console.WriteLine($"METRIC whole frames: {repaintRate:0.0} per second of {stress.Bounds.Width * window.RenderScaling:0}x{stress.Bounds.Height * window.RenderScaling:0}; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms; " +
-            $"present to drawn median {Percentile(drawWaits, 0.5)} ms; {stress.DrawnAcks} acks after a draw, {stress.UndrawnAcks} without; app UI thread answered within {repaintSlowest} ms; copied into bitmaps {stress.PresentedPixels} pixels; the app allocated {perFrame / 1024} KiB a frame");
+        Require(repaintRate > 5 && repaintRate >= displayRate * 0.6, $"Whole-panel repaints keep up with the app's renderer: {repaintRate:0.0} frames a second for its {displayRate:0.0}.");
+        Console.WriteLine($"METRIC whole frames: {repaintRate:0.0} per second, with the app's renderer at {displayRate:0.0} frames a second, of {stress.Bounds.Width * window.RenderScaling:0}x{stress.Bounds.Height * window.RenderScaling:0}; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms; " +
+            $"ack wait for the draw before median {Percentile(drawWaits, 0.5)} ms; {stress.DrawnAcks} acks after that draw, {stress.UndrawnAcks} without; app UI thread answered within {repaintSlowest} ms; copied into bitmaps {stress.PresentedPixels} pixels; the app allocated {perFrame / 1024} KiB a frame and made {fullCollections} full collections");
         Require(stress.SharedShown && stress.PresentedPixels == 0, "Whole frames are drawn straight from shared memory, not copied.");
         E2eWorkspace.Until(() => timing.Elapsed > TimeSpan.FromSeconds(5.5));
         PluginSurfaceChecks.Settle(stress, "the stress panel after repainting");
@@ -293,6 +312,7 @@ internal static class PluginStressChecks
             slowestInput = Math.Max(slowestInput, one.ElapsedMilliseconds);
         }
         var spamTook = spamClock.ElapsedMilliseconds;
+        Require(slowestInput < 250, $"The app takes each input at once while the plugin lags: the slowest took {slowestInput} ms.");
         Typed(app);
         var spamSlowest = Responsive(app, runtime, "input spam during a lag");
         E2eWorkspace.Until(() => Ping(runtime));
@@ -362,6 +382,14 @@ internal static class PluginStressChecks
         window.MouseUp(at, MouseButton.Left);
         window.KeyTextInput("x");
         Require(field.IsFocused && field.Text == "x", $"A click and a letter in the app's window reach its text field at once: it reads '{field.Text}', focus on {window.FocusManager?.GetFocusedElement()}.");
+    }
+
+    private static (long Milliseconds, int FullCollections) Timed(Action action)
+    {
+        var collections = GC.CollectionCount(2);
+        var clock = Stopwatch.StartNew();
+        action();
+        return (clock.ElapsedMilliseconds, GC.CollectionCount(2) - collections);
     }
 
     private static RemoteSurface Find(TopLevel window, string plugin, RemoteSurface? not = null)
