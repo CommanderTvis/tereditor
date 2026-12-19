@@ -21,6 +21,10 @@ Work that is still open. The linked specs hold the details.
 
 ## Missing tests
 
+- External plugin views on a real Mac and Windows: frame pacing on a real display, sharp text on a Retina and a 125%/150%
+  screen and while moving a window between screens, live resize, drag out into the app, and the full collections a stream
+  of plugin frames causes in the headless checks (about four a second, source not found). Shared GPU textures (IOSurface,
+  D3D11) are not built; remote clients take no copy or drag out of a plugin. [Plugin API spec](src/Tereditor.Plugins.Api/SPEC.md#ui-halves)
 - Closing a view while it still loads: [Visualize drawings](src/Tereditor.Plugins.Visualize/SPEC.md#remaining-verification),
   [PDF files](src/Tereditor.UI/Resources/Pdf/SPEC.md#remaining-port-gates) and
   [Git Graph](src/Tereditor.Plugins.BranchGraph/SPEC.md#checks-and-remaining-gates).

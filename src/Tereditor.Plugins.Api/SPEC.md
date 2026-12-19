@@ -1173,9 +1173,12 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
   go, and a resize or an ended session never unmaps memory being drawn. Where the canvas maps one frame pixel to one device
   pixel the slot is drawn at a whole device pixel without filtering, so text is sharp at every scale even when the surface
   sits between device pixels; a frame of the scale before a change is scaled smoothly to its size until the frame of the
-  new scale comes. The frame's ack goes once the renderer drew the slot (or after 100 ms when nothing draws it, as for a
-  covered view), so one frame is in flight, frames follow the display's pace, and a slot, written again only after two
-  later frames were acknowledged, never changes while it is drawn. A resize makes a new buffer, the one before
+  new scale comes. Only the UI thread, which records the draws, swaps or lets go of the slot shown; the pump only sets the
+  next one. A frame's ack goes once the renderer drew the frame before it (or after 100 ms when nothing draws it, as for a
+  covered view): the plugin renders the next frame while one waits for the display, so frames follow the renderer's pace
+  (in the headless checks the plugin's rate equals the app's render rate), and a slot, written again only after two later
+  frames were acknowledged, is no longer drawn by then while the renderer keeps up; an ack after the 100 ms without a
+  draw can let a slow renderer draw a slot being rewritten (a torn frame, never unmapped memory). A resize makes a new buffer, the one before
   is kept while a frame of its size may be in flight, and a closed popup, a closed surface or an ended session releases
   its buffers. A host that offers no buffer (a remote client's session) refuses, and the runner sends tiles; so does a
   runner that is still waiting for its buffer. The runner names the kinds of buffer it can draw into (`Kinds`, its
@@ -1185,7 +1188,9 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
   interop. The runner renders right after input, an ack or a resize (one pass at a time: rendering runs pending jobs, and
   a pass run inside another sent two frames at once, the popup race the 16 ms timer used to hide) and on its timer
   otherwise. Pending: frames of tiles (remote clients) are still decoded into the client's own pixels and copied whole
-  into a bitmap; the plugin draws through Avalonia, with no plain SkiaSharp surface API yet.
+  into a bitmap; every shared frame is a new image, so a GPU renderer uploads the whole frame each time; a resize goes
+  through one frame of tiles while the new buffer is made; the plugin draws through Avalonia, with no plain SkiaSharp
+  surface API yet.
 - Clipboard and drops. Text the plugin copies goes to the client whose surface last had input
   (`surface.clipboard`, held to 1 MiB), which puts it on its clipboard only shortly after input to that surface, as with
   popups. The plugin never reads the app's clipboard: the client pushes its text (`SurfaceInputKind.Clipboard`) with
