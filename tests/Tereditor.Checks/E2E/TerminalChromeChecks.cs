@@ -184,7 +184,7 @@ internal static class TerminalChromeChecks
             "The tab tooltip must open below the row and never cover its close button.");
         app.Window.MouseMove(close.TranslatePoint(new Point(close.Bounds.Width / 2, close.Bounds.Height / 2), app.Window)!.Value);
         Until(() => !ToolTip.GetIsOpen(tab)); Settle();
-        Require(!ToolTip.GetIsOpen(tab) && Equals(ToolTip.GetTip(close), "Close"), "Over the close button the row tooltip must give way to the button's own Close tip.");
+        Require(!ToolTip.GetIsOpen(tab) && Equals(ToolTip.GetTip(close), Tereditor.UI.ActiveKeymap.Hint("Close", Tereditor.Host.Abstractions.KeymapActions.CloseTab)), "Over the close button the row tooltip must give way to the button's own Close tip.");
         Console.WriteLine("PASS tab tooltip describes the tab and stays clear of its close button");
     }
 

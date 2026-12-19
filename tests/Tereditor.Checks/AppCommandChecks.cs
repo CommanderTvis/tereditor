@@ -49,6 +49,8 @@ internal static class AppCommandChecks
         foreach (var shortcut in WindowShortcuts.All)
         {
             var chord = shortcut.Gesture;
+            // Go to tab 1 has no chord: Mod+1 is the left panel.
+            if (chord.Key == Key.None) continue;
             var reached = window.ShortcutFor(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = chord.Key, KeyModifiers = chord.KeyModifiers });
             // Search and Go to file are disabled at the Welcome screen, where its chord reaches nothing.
             // Preferences has its own chord on macOS only. Undo and redo close act only with a closed tab to reopen. Find in Chat acts only in a focused chat.
@@ -96,17 +98,21 @@ internal static class AppCommandChecks
         Press(Key.W, command, PhysicalKey.W);
         Require(!Has("close-b") && Has("close-a"), "Mod+W must close exactly the selected tab of the focused group.");
 
+        // Opening a file from the tree leaves the keyboard in a tool pane: Mod+W still closes the center's active tab and never the tool.
         var side = layout.State.Groups.First(group => group.Region == "left");
         layout.Focus(side.Id);
         var tools = layout.Tabs(side.Id).Count;
         Press(Key.W, command, PhysicalKey.W);
-        Require(layout.Tabs(side.Id).Count == tools && Has("close-a"), "Mod+W on a tool must close nothing and not fall back to the center.");
+        Require(layout.Tabs(side.Id).Count == tools && !Has("close-a"), "Mod+W on a tool must close the center's active tab and keep the tool.");
+        layout.Open(new DockTab("close-a", "a.txt", "source", "hello.txt"), true, center);
         layout.Fold(side.Id); layout.Focus(side.Id);
         Press(Key.W, command, PhysicalKey.W);
-        Require(layout.Tabs(side.Id).Count == tools && Has("close-a"), "Mod+W on a folded group must have no target.");
+        Require(layout.Tabs(side.Id).Count == tools && !Has("close-a"), "Mod+W on a folded group must close the center's active tab.");
+        layout.Open(new DockTab("close-a", "a.txt", "source", "hello.txt"), true, center);
         layout.Fold(side.Id); layout.Visible("left", false); layout.Focus(side.Id);
         Press(Key.W, command, PhysicalKey.W);
-        Require(layout.Tabs(side.Id).Count == tools && Has("close-a"), "Mod+W in a hidden region must have no target.");
+        Require(layout.Tabs(side.Id).Count == tools && !Has("close-a"), "Mod+W in a hidden region must close the center's active tab.");
+        layout.Open(new DockTab("close-a", "a.txt", "source", "hello.txt"), true, center);
         layout.Visible("left", true);
         layout.Focus(center);
 

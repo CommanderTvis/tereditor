@@ -346,6 +346,8 @@ internal static class ShellChecks
 
         // Every chord is the one the window already answers to.
         static bool Shows(NativeMenu menu, string header, KeyGesture? gesture) => Equals(Entry(menu, header).Gesture, gesture);
+        Require(Shows(file, "New File", WindowShortcuts.NewFile.Gesture) && Shows(file, "Save As…", null) && Shows(help, "Keyboard Shortcuts", WindowShortcuts.KeyboardShortcuts.Gesture is { Key: Key.None } ? null : WindowShortcuts.KeyboardShortcuts.Gesture),
+            "New File, Save As… and Keyboard Shortcuts are in the menus with their chords.");
         Require(Shows(file, "New Workspace", WindowShortcuts.NewWorkspace.Gesture) && Shows(file, "New Window", WindowShortcuts.NewWindow.Gesture) &&
             Shows(file, "Open Project…", WindowShortcuts.OpenProject.Gesture) && Shows(file, "Clone Repository…", null) && Shows(file, "Create Project…", null) &&
             Shows(file, "Close Tab", WindowShortcuts.Close) && Shows(file, "Close Window", new KeyGesture(Key.W, KeyModifiers.Meta | KeyModifiers.Shift)) &&

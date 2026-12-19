@@ -802,6 +802,7 @@ internal static class Program
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
             SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
             AppCommandChecks.Run(root);
+            KeyboardShortcutChecks.Run(root);
             Console.WriteLine("PASS quit and close command checks");
             return;
         }

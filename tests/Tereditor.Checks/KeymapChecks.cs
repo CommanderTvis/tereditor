@@ -62,12 +62,12 @@ internal static class KeymapChecks
             foreach (var action in KeymapActions.All)
             {
                 var chords = intellij.Chords(action.Id, platform);
-                // The workspace problems view has no IntelliJ chord that is safe beside a terminal.
-                var unbound = action.Id == KeymapActions.WorkspaceProblems;
+                // The workspace problems view has no IntelliJ chord that is safe beside a terminal; tab 1 would take the left panel's Mod+1, and Keyboard shortcuts is opened from Help.
+                var unbound = action.Id == KeymapActions.WorkspaceProblems || action.Id == KeymapActions.GoToTab(1) || action.Id == KeymapActions.KeyboardShortcuts;
                 Require(intellij.Has(action.Id) && (unbound ? chords.Count == 0 : chords.Count > 0) && chords.Count == intellij.Spellings(action.Id).Count, $"IntelliJ binds {action.Id} on {platform}.");
                 foreach (var each in chords)
                 {
-                    Require(Keymaps.Reserved(each, platform) is null || action.Id == KeymapActions.UndoClose, $"IntelliJ's {each} on {platform} must not be terminal-reserved.");
+                    Require(Keymaps.Reserved(each, platform) is null || action.Id == KeymapActions.UndoClose || action.Id == KeymapActions.CloseTab, $"IntelliJ's {each} on {platform} must not be terminal-reserved.");
                     Require(seen.TryAdd(each, action.Id), $"{each} is bound to both {seen.GetValueOrDefault(each)} and {action.Id} on {platform}.");
                 }
             }
@@ -191,7 +191,7 @@ internal static class KeymapChecks
         try
         {
             ActiveKeymap.Set(new HostState());
-            Require(window.ShortcutFor(Press(Key.N, command)) == WindowShortcuts.NewWorkspace, "IntelliJ is the default keymap.");
+            Require(window.ShortcutFor(Press(Key.N, command)) == WindowShortcuts.NewFile && window.ShortcutFor(Press(Key.N, command | KeyModifiers.Alt)) == WindowShortcuts.NewWorkspace, "IntelliJ is the default keymap.");
             Require(Item("File", "New Workspace").Gesture is { } before && before.Equals(WindowShortcuts.NewWorkspace.Gesture), "The menu shows the active chord.");
 
             // A custom preset moves New Workspace to Mod+Shift+K and unbinds Open Project.
@@ -203,7 +203,7 @@ internal static class KeymapChecks
             ActiveKeymap.Changed += () => seen++;
             ActiveKeymap.Set(new HostState { KeymapPresets = [new("Mine", edited.ToJson())], Settings = new HostSettings { ActiveKeymap = "Mine" } });
             Require(seen == 1, "A changed keymap raises Changed once.");
-            Require(window.ShortcutFor(Press(Key.K, command | KeyModifiers.Shift)) == WindowShortcuts.NewWorkspace && window.ShortcutFor(Press(Key.N, command)) is null,
+            Require(window.ShortcutFor(Press(Key.K, command | KeyModifiers.Shift)) == WindowShortcuts.NewWorkspace && window.ShortcutFor(Press(Key.N, command | KeyModifiers.Alt)) is null,
                 "The new chord reaches the command and the old one no longer does.");
             Require(window.ShortcutFor(Press(Key.O, command)) is null, "An unbound command has no chord.");
             Require(Item("File", "New Workspace").Gesture is { Key: Key.K } && Item("File", "Open Project…").Gesture is null, "Menu key equivalents follow the keymap in place.");
@@ -217,7 +217,7 @@ internal static class KeymapChecks
 
             // Deleting the preset falls back to IntelliJ.
             ActiveKeymap.Set(new HostState { Settings = new HostSettings { ActiveKeymap = "Mine" } });
-            Require(window.ShortcutFor(Press(Key.N, command)) == WindowShortcuts.NewWorkspace && window.ShortcutFor(Press(Key.O, command)) == WindowShortcuts.OpenProject, "A missing preset is IntelliJ.");
+            Require(window.ShortcutFor(Press(Key.N, command | KeyModifiers.Alt)) == WindowShortcuts.NewWorkspace && window.ShortcutFor(Press(Key.O, command)) == WindowShortcuts.OpenProject, "A missing preset is IntelliJ.");
         }
         finally { ActiveKeymap.Set(new HostState()); window.Close(); }
     }
@@ -356,7 +356,7 @@ internal static class KeymapChecks
                     .SelectMany(item => item switch { TextBlock text => [text.Text ?? ""], Button { Content: string content } => [content], _ => Array.Empty<string>() }));
                 Require(RowText(KeymapActions.OpenProject).Contains(open), $"{platform}: Open Project shows {open}, got {RowText(KeymapActions.OpenProject)}.");
                 Require(RowText(KeymapActions.Settings).Contains(meta ? "⌘," : "Ctrl+Alt+S"), $"{platform}: Settings shows its platform chord.");
-                Require(RowText(KeymapActions.NewWorkspace).Contains(meta ? "⌘N" : "Ctrl+N") && RowText(KeymapActions.NewWorkspace).Contains("Browser reserves this key"), $"{platform}: New workspace is the browser's chord and says so.");
+                Require(RowText(KeymapActions.NewFile).Contains(meta ? "⌘N" : "Ctrl+N") && RowText(KeymapActions.NewFile).Contains("Browser reserves this key"), $"{platform}: New file is the browser's chord and says so.");
                 Require(!RowText(KeymapActions.OpenProject).Contains("Browser reserves"), $"{platform}: a chord a page can take has no note.");
                 settings.Close();
             }

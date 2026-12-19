@@ -50,9 +50,9 @@ internal static class NewWorkspaceShortcutE2E
         Require(AutomationProperties.GetName(add) is { } label && System.Text.RegularExpressions.Regex.IsMatch(label, @"^Start work \(.*N.*\)$"),
             "The add-workspace control must advertise its shortcut.");
         app.Click(app.Find<TextBlock>("WelcomeTitle"));
-        Press(app.Window, Avalonia.Input.Key.N, Mod);
+        Press(app.Window, Avalonia.Input.Key.N, Mod | RawInputModifiers.Alt);
         ExpectDialog(app);
-        Press(app.Window, Avalonia.Input.Key.N, Mod);
+        Press(app.Window, Avalonia.Input.Key.N, Mod | RawInputModifiers.Alt);
         Settle(200);
         ExpectDialog(app);
         Escape(app);
@@ -66,11 +66,11 @@ internal static class NewWorkspaceShortcutE2E
         Press(app.Window, Avalonia.Input.Key.N, Mod | RawInputModifiers.Shift);
         Settle(300);
         Require(Dialogs(app) == 0, "Mod+Shift+N must not open the Create workspace dialog.");
-        // Chords match exactly (the keymap's rule): the old Mod+Alt+N alias no longer opens the dialog either.
-        Press(app.Window, Avalonia.Input.Key.N, Mod | RawInputModifiers.Alt);
+        // Mod+N is a new untitled file now, so it opens no dialog either.
+        Press(app.Window, Avalonia.Input.Key.N, Mod);
         Settle(300);
-        Require(Dialogs(app) == 0, "Mod+Alt+N must not open the Create workspace dialog: a chord matches its modifiers exactly.");
-        Console.WriteLine("PASS upstream new-workspace-shortcut.spec.ts: Mod+Shift+N and Mod+Alt+N do not open the dialog (chords match exactly)");
+        Require(Dialogs(app) == 0, "Mod+N must not open the Create workspace dialog: it is New file.");
+        Console.WriteLine("PASS upstream new-workspace-shortcut.spec.ts: Mod+Shift+N and Mod+N do not open the dialog (chords match exactly)");
     }
 
     private static void InsideWorkspace(string directory)
@@ -78,7 +78,7 @@ internal static class NewWorkspaceShortcutE2E
         using var app = OpenFixtureProject(directory);
         CreateWorkspaceViaDialog(app);
         Press(app.Window, Avalonia.Input.Key.Escape);
-        Press(app.Window, Avalonia.Input.Key.N, Mod);
+        Press(app.Window, Avalonia.Input.Key.N, Mod | RawInputModifiers.Alt);
         ExpectDialog(app);
         Escape(app);
         Console.WriteLine("PASS upstream new-workspace-shortcut.spec.ts: Mod+N works inside an active workspace");
