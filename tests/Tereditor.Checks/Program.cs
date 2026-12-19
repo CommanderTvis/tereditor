@@ -2041,6 +2041,13 @@ internal static class Program
             SegmentedChecks.RunUi();
             return;
         }
+        if (args is ["--large-file-open-report", ..])
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            LargeFileOpenChecks.Report([.. args.Skip(1).Select(int.Parse)]);
+            return;
+        }
         if (args.SequenceEqual(["--button-centering"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
