@@ -72,6 +72,23 @@ internal static partial class SyntaxDetection
         ["Podfile.lock"] = Yaml,
     };
 
+    /// <summary>The languages the picker offers besides custom grammars, in the order it lists them.</summary>
+    internal static readonly (string Name, string Scope)[] Languages =
+    [
+        ("Markdown", Markdown), ("JSON", Json), ("JSON with Comments", JsonComments), ("YAML", Yaml), ("TOML", Toml), ("INI", Ini),
+        ("XML", Xml), ("HTML", Html), ("CSS", "source.css"), ("JavaScript", "source.js"), ("TypeScript", "source.ts"),
+        ("C#", "source.cs"), ("C", "source.c"), ("C++", "source.cpp"), ("Java", "source.java"), ("Kotlin", "source.kotlin"),
+        ("Swift", "source.swift"), ("Go", "source.go"), ("Rust", "source.rust"), ("Python", "source.python"), ("Ruby", "source.ruby"),
+        ("PHP", "source.php"), ("Lua", "source.lua"), ("Shell", Shell), ("PowerShell", "source.powershell"), ("SQL", "source.sql"),
+        ("Dockerfile", "source.dockerfile"), ("Makefile", "source.makefile"), ("Diff", "source.diff"),
+    ];
+
+    /// <summary>The name the picker shows for a scope; null is plain text, and a scope nobody knows shows as itself.</summary>
+    internal static string DisplayName(string? scope, CustomGrammar[] custom) =>
+        scope is null or TextMateHighlighter.PlainText ? "Plain text"
+        : custom.LastOrDefault(definition => definition.Scope == scope)?.Name
+            ?? Languages.FirstOrDefault(language => language.Scope == scope).Name ?? TextMateHighlighter.LanguageName(scope) ?? scope;
+
     /// <summary>The scope for a file name from the extra table, or null.</summary>
     internal static string? ByName(string path)
     {
@@ -151,7 +168,7 @@ internal static partial class SyntaxDetection
 
     /// <summary>Every grammar scope detection can return, for checking that each one loads.</summary>
     internal static IEnumerable<string> Scopes =>
-        Extensions.Values.Concat(Names.Values).Concat(Interpreters.Values).Concat([Json, JsonComments, Yaml, Markdown, Xml, Html, Ini]).Distinct();
+        Extensions.Values.Concat(Names.Values).Concat(Interpreters.Values).Concat(Languages.Select(language => language.Scope)).Distinct();
 
     // Strict JSON first; comments and trailing commas make it JSON with comments. A head cut short is valid when its prefix is.
     private static string? JsonKind(string head, bool whole)
@@ -210,7 +227,7 @@ internal static partial class SyntaxDetection
     }
 
     [GeneratedRegex(@"^#{1,6}\s+\S")] private static partial Regex Heading();
-    [GeneratedRegex(@"(^\w+=)|([;{}]\s*$)|(^\s*(import|using|def|class|function|echo|export)\b)")] private static partial Regex CodeLine();
+    [GeneratedRegex(@"(^\w+=)|([;{}]\s*$)|(^\s*(import|using|def|class|function|echo|export)\b)|(^\s*""[^""]+""\s*:)|(^\s+\w+ ""[^""]*""$)|(^[*/][^\s]*\s+@)|(^\d+\.\d+\.\d+\.\d+\s)")] private static partial Regex CodeLine();
     [GeneratedRegex(@"^[A-Za-z_][\w.\- ]*:(\s|$)")] private static partial Regex YamlKey();
     [GeneratedRegex(@"^-\s+\S")] private static partial Regex YamlItem();
     [GeneratedRegex(@"^\[[^\]\r\n]+\]\s*$", RegexOptions.Multiline)] private static partial Regex IniSection();

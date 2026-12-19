@@ -3,7 +3,7 @@
              xmlns:kit="using:Tereditor.Plugins.UI.Kit"
              xmlns:editor="using:Tereditor.UI.Editor"
              x:Class="Tereditor.UI.Editor.CodeDocumentView">
-  <Grid RowDefinitions="Auto,*">
+  <Grid RowDefinitions="Auto,*,Auto">
     <StackPanel>
       <Border x:Name="FileDeletedOnDisk" IsVisible="False" BorderThickness="0,0,0,1" Padding="8,4">
         <TextBlock Text="This file was deleted on disk. What you see is the last version the tab read." FontSize="12" />
@@ -16,6 +16,10 @@
       <ContentControl x:Name="CodeBody" />
       <ContentControl x:Name="CodeFindBody" ZIndex="1" />
     </Grid>
+    <Border Grid.Row="2" x:Name="LanguageStrip" BorderThickness="0,1,0,0" Padding="4,0">
+      <Button x:Name="LanguageButton" HorizontalAlignment="Right" Padding="8,2" FontSize="12" Background="Transparent"
+              AutomationProperties.Name="Syntax language" ToolTip.Tip="Choose the syntax language for this file" />
+    </Border>
     <editor:LanguageResultsPopup x:Name="LanguagePopup" />
   </Grid>
 </UserControl>

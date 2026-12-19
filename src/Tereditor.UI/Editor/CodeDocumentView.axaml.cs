@@ -141,6 +141,7 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
         Editor.TextChanged += (_, _) => { UpdateModified(); if (Editor.IsModified && !reloading) changed(); };
         Editor.OperationFailed += (_, error) => report(error);
         WireLanguage();
+        WireSyntaxPicker();
     }
 
     internal async Task SaveAsync()

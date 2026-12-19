@@ -28,7 +28,7 @@ internal sealed class TextMateHighlighter
     private static CustomGrammar[]? sharedCustom;
     private static Registry? sharedRegistry;
     private static readonly Dictionary<string, IGrammar?> SharedGrammars = [];
-    private string? scope;
+    private string? scope, used;
     private IGrammar? grammar;
     private List<CachedLine> cache = [];
     /// <summary>Lines the last <see cref="Highlight"/> call tokenized rather than reused from the per-line cache.</summary>
@@ -36,6 +36,28 @@ internal sealed class TextMateHighlighter
     /// <summary>The scope the last <see cref="Highlight"/> call used, or null for plain text.</summary>
     internal string? Detected { get; private set; }
     private sealed record CachedLine(string Text, IStateStack? Before, IStateStack? After, byte[] Styles);
+
+    private static readonly Lazy<Dictionary<string, string>> LanguageNames = new(() =>
+    {
+        var names = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["source.kotlin"] = "Kotlin",
+            ["source.scala"] = "Scala",
+            ["source.toml"] = "TOML",
+            ["source.fish"] = "Fish",
+            ["source.gitattributes"] = "Git Attributes",
+            ["source.ignore"] = "Ignore File",
+            ["source.ini"] = "INI",
+            ["source.shell"] = "Shell",
+        };
+        foreach (var language in Catalog.Value.Bundled.GetAvailableLanguages())
+            if (Catalog.Value.Bundled.GetScopeByLanguageId(language.Id) is { } scope && !names.ContainsKey(scope))
+                names[scope] = language.Aliases?.FirstOrDefault() ?? language.Id;
+        return names;
+    });
+
+    /// <summary>A readable name for a bundled or pinned grammar scope, or null when the scope is not one of them.</summary>
+    internal static string? LanguageName(string scope) => LanguageNames.Value.GetValueOrDefault(scope);
 
     internal static string? Detect(string path) => Detect(path, CustomHighlighting.Current);
 
@@ -112,21 +134,22 @@ internal sealed class TextMateHighlighter
             grammar = null;
             cache = [];
         }
-        var detected = Resolve(path, text, forced, sniff && rows is null, custom);
-        if (scope != detected)
+        var requested = Resolve(path, text, forced, sniff && rows is null, custom);
+        if (requested != scope)
         {
-            scope = detected;
+            var detected = requested;
             grammar = detected is null ? null : LoadOrNull(detected);
             // A remembered choice whose grammar is gone (a removed custom grammar) falls back to detection.
             if (grammar is null && detected is not null && forced is not null)
             {
                 detected = Resolve(path, text, null, sniff && rows is null, custom);
-                scope = detected;
                 grammar = detected is null ? null : LoadOrNull(detected);
             }
+            // The requested scope is remembered, not the fallback, so the next pass sees nothing changed and keeps the line cache.
+            scope = requested; used = detected;
             cache = [];
         }
-        Detected = scope;
+        Detected = used;
         TokenizedLines = 0;
         var styles = new byte[Encoding.UTF8.GetByteCount(text)];
         if (grammar is null || text.Length > MaximumCharacters) return styles;

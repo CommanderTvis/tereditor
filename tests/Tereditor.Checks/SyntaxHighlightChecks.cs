@@ -45,7 +45,7 @@ internal static class SyntaxHighlightChecks
         Task.Run(IncrementalTokenizing).GetAwaiter().GetResult();
         Task.Run(TomlIncremental).GetAwaiter().GetResult();
         Task.Run(Detection).GetAwaiter().GetResult();
-        if (OperatingSystem.IsMacOS()) { Editor(); Typing(); Documents(); Diffs(); SingleSidedDiffs(); Settings(); }
+        if (OperatingSystem.IsMacOS()) { Editor(); Typing(); Documents(); LanguagePicker(); Diffs(); SingleSidedDiffs(); Settings(); }
         Console.WriteLine("PASS TextMate language coverage, edits, Unicode, lifecycle, themes and diffs");
     }
 
@@ -79,6 +79,8 @@ internal static class SyntaxHighlightChecks
         {
             var styles = highlighter.Highlight(sample.Text, sample.Path, null, default);
             Require(TextMateHighlighter.Detect(sample.Path) is not null && styles.Any(style => style != 0), $"No highlighting for {sample.Path}.");
+            var sampleScope = TextMateHighlighter.Detect(sample.Path)!;
+            Require(SyntaxDetection.DisplayName(sampleScope, []) != sampleScope, $"The picker shows the raw scope {sampleScope} for {sample.Path}.");
             Require(styles.Length == Encoding.UTF8.GetByteCount(sample.Text), $"Wrong byte coverage for {sample.Path}.");
         }
         Toml(highlighter);
@@ -169,6 +171,7 @@ internal static class SyntaxHighlightChecks
             ("---\nname: demo\non: push\n", "source.yaml"), ("name: demo\nversion: 2\nitems:\n  - a\n  - b\n", "source.yaml"),
             ("---\ntitle: Post\n---\n# Heading\ntext", "text.html.markdown"), ("# Title\n\nSome *text*.\n\n## Part\n", "text.html.markdown"),
             ("# a comment\nNAME=value\n", null), ("# setup\nexport A=1\n", null),
+            ("# yarn lockfile v1\n\n\"@babel/core@^7.0.0\":\n  version \"7.1.0\"\n", null), ("# CODEOWNERS\n*.cs @team\n", null), ("# hosts\n127.0.0.1 localhost\n", null),
             ("[core]\nname = demo\nmode = 1\n", "source.ini"), ("[1, 2", null),
             ("just some words\nand more words", null), ("one: line only", null), ("", null), ("   \n\n", null),
         ];
@@ -193,6 +196,10 @@ internal static class SyntaxHighlightChecks
         Require(typing.Highlight("key: 1\nnext: 2", "other2", null, default, sniff: true).Any(style => style != 0) && typing.Detected == "source.yaml", "A new path was not sniffed again.");
         // The plain-text choice, and a remembered choice whose grammar is gone.
         Require(highlighter.Highlight(canvas, "a.json", null, default, TextMateHighlighter.PlainText).All(style => style == 0), "The plain-text choice colored the file.");
+        var gone = new TextMateHighlighter();
+        gone.Highlight("{\"a\": 1}\n{\"b\": 2}", "a.json", null, default, "source.removed");
+        Require(gone.Highlight("{\"a\": 1}\n{\"b\": 2} ", "a.json", null, default, "source.removed").Any(style => style != 0) && gone.TokenizedLines == 1,
+            $"A missing remembered grammar retokenized {gone.TokenizedLines} lines after a one-character edit.");
         Require(highlighter.Highlight(canvas, "a.json", null, default, "source.removed").Any(style => style != 0) && highlighter.Detected == "source.json", "A missing grammar did not fall back to detection.");
 
         // Only the first 8 KiB counts: a valid start with junk after it is still JSON, and an invalid start is not rescued by a valid tail.
@@ -200,6 +207,9 @@ internal static class SyntaxHighlightChecks
         Require(SyntaxDetection.Sniff(padding) == "source.json", "Sniffing read past the first 8 KiB.");
         Require(SyntaxDetection.Sniff("{ bad " + new string(' ', SyntaxDetection.SniffBytes) + "}") is null, "A bad start was accepted.");
         Require(SyntaxDetection.Sniff("{\"k\": \"" + new string('я', SyntaxDetection.SniffBytes) + "\"}") == "source.json", "A character cut at 8 KiB broke sniffing.");
+
+        Require(SyntaxDetection.DisplayName("source.json", []) == "JSON" && SyntaxDetection.DisplayName(null, []) == "Plain text"
+            && SyntaxDetection.DisplayName(TextMateHighlighter.PlainText, []) == "Plain text" && SyntaxDetection.DisplayName("source.nothing", []) == "source.nothing", "The picker names scopes wrongly.");
 
         // Priority: the user's choice, then custom grammars, then detection.
         const string custom = "{\"scopeName\":\"source.sniffcheck\",\"patterns\":[{\"match\":\"hello\",\"name\":\"keyword.control\"}]}";
@@ -210,6 +220,7 @@ internal static class SyntaxHighlightChecks
             Require(TextMateHighlighter.Detect("a.canvas") == "source.sniffcheck", "A custom grammar lost to the built-in canvas mapping.");
             Require(TextMateHighlighter.Detect("a.canvas", "{}", null) == "source.sniffcheck", "Sniffing beat a custom grammar.");
             Require(TextMateHighlighter.Detect("a.canvas", "{}", "source.yaml") == "source.yaml", "The user's choice lost to a custom grammar.");
+            Require(SyntaxDetection.DisplayName("source.sniffcheck", CustomHighlighting.Current) == definition.Name, "A custom grammar is not listed by name.");
             Require(highlighter.Highlight("key: 1", "a.canvas", null, default, "source.yaml").Any(style => style != 0) && highlighter.Detected == "source.yaml", "The user's choice was not used.");
         }
         finally { CustomHighlighting.Apply([]); }
@@ -427,6 +438,29 @@ internal static class SyntaxHighlightChecks
             var editor = ((EditorFrame)markdown.Source!).Editor;
             Until(() => NativeStyle(editor, "Heading") == 40 + Role("keyword"));
             Require(!editor.IsModified, "Markdown source highlighting dirtied the buffer.");
+        }
+        finally { window.Close(); }
+    }
+
+    // macOS only (headless Skia editor): the strip under a file editor names the syntax and a pick sticks.
+    private static void LanguagePicker()
+    {
+        var root = Directory.GetCurrentDirectory();
+        var host = new LocalProjectAdapter(new ProjectServices(root));
+        string? chosen = "unset";
+        using var code = new CodeDocumentView(new("notes", "{\"a\": 1}"), root, host, () => { }, _ => { }, () => { }, error => throw error);
+        code.LanguageChosen = scope => chosen = scope;
+        var window = new Window { Width = 640, Height = 300, Content = code };
+        window.Show();
+        try
+        {
+            var button = code.GetVisualDescendants().OfType<Button>().Single(item => item.Name == "LanguageButton");
+            Until(() => (string?)button.Content == "JSON");
+            code.LanguageChoice = TextMateHighlighter.PlainText;
+            Until(() => (string?)button.Content == "Plain text (chosen)");
+            code.LanguageChoice = null;
+            Until(() => (string?)button.Content == "JSON");
+            Require(chosen == "unset", "Setting the choice from code reported a user pick.");
         }
         finally { window.Close(); }
     }

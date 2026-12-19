@@ -751,7 +751,9 @@ are the host's ([Language](../Tereditor.Host.Core/Language/SPEC.md)); the Settin
 
 Code documents offer Go to Declaration, Go to Type Declaration, Go to Implementation, Find Usages,
 Document Symbols (with a scope that widens it to a server-side workspace symbol search, run on Enter) and
-Workspace Problems (`CodeDocumentView.Language.cs`). Result locations open the file at the reported position,
+Workspace Problems (`CodeDocumentView.Language.cs`). A strip under each file editor names the file's syntax
+(`CodeDocumentView.Syntax.cs`); its menu offers Detect automatically, Plain text, custom grammars and common languages, and a pick is saved per
+file through `file-language:` (this window only on a host below protocol 33). A pick made in another window reaches this window's open editors on the next state broadcast. Result locations open the file at the reported position,
 including read-only dependencies, and center the target in the visible display lines. Static controls live in
 compiled XAML. The results chooser is one control, `LanguageResultsPopup`, which source diffs share (see
 [Diffs](Rendering/SPEC.md#diffs)); its menu items and chords come from `LanguageKeys`.

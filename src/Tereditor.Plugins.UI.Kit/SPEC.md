@@ -458,6 +458,20 @@ File editors and Markdown Source use TextMateSharp with the bundled language gra
 plus pinned MIT Kotlin, Scala, TOML and Fish grammars. Common ignore files use the bundled Git ignore
 grammar; filename detection includes Dockerfile variants, Makefiles, Git configuration
 dotfiles, Gradle/Kotlin scripts, properties, shell scripts and shell startup dotfiles.
+
+Syntax auto-detection (`Editor/SyntaxDetection.cs`, `TextMateHighlighter.Detect`) picks a grammar in this order: the
+user's choice for the file (`EditorFrame.LanguageOverride`; `plain` forces plain text; a choice whose grammar is gone falls
+back to detection), custom grammars from Settings › Highlighting, the bundled names and extensions, the extra table
+(`.canvas`, `.geojson`, `.webmanifest`, `.ipynb` as JSON; `.jsonc`, `.json5`, `bun.lock` as JSON with Comments; `.base`
+as YAML; `.mdx`; `.env*`; `.editorconfig`; `Containerfile`; `Cargo.lock`, `poetry.lock`, `uv.lock` as TOML), then a look at the start of
+the text for files with no known name. The sniff reads at most the first 8 KiB, runs in the background pass (never on the UI
+thread) and only for full-file editors (`EditorFrame.Highlight` without diff rows); diffs and snippets use names only. It
+reads a shebang line, JSON (strict, or with comments and trailing commas; a prefix cut at 8 KiB counts), an XML or HTML
+prolog or root tag, YAML (`---`, `%YAML`, or lines that are all `key:` or `- item`), Markdown (a first heading with no code-like
+lines after it, also after front matter) and INI sections. A sniffed grammar stays until the path changes, so typing
+never flips it. `SyntaxDetection.DisplayName` names a scope for the editor's syntax strip. `EditorFrame.DetectedLanguage` and
+`LanguageDetected` report the scope each pass used; checks in `SyntaxHighlightChecks.Detection` cover every rule and that each
+scope the table returns has a grammar.
 `.slnx` solution files select the XML grammar.
 `.kotlin_builtins` files, the Kotlin standard library stubs a Kotlin-aware server opens, select the Kotlin grammar and icon.
 Git attributes have a dedicated grammar for paths, macros, attribute flags and assigned values.

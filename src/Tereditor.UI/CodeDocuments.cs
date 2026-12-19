@@ -49,6 +49,38 @@ public sealed partial class WorkbenchWindow
         view.IndentSettings = new(settings.EditorIndentWithTabs, Preferences.EditorTabWidth, settings.EditorDetectIndent);
     }
 
+    private string? fileLanguagesJson;
+    private Dictionary<string, string> fileLanguages = [];
+
+    // The picks parse once per change of the setting, not per open editor.
+    private Dictionary<string, string> FileLanguages()
+    {
+        var json = state.Current.Settings.FileLanguages;
+        if (json == fileLanguagesJson) return fileLanguages;
+        fileLanguagesJson = json;
+        fileLanguages = [];
+        if (json.Length == 0) return fileLanguages;
+        try
+        {
+            using var document = System.Text.Json.JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+                foreach (var entry in document.RootElement.EnumerateObject())
+                    if (entry.Value.ValueKind == System.Text.Json.JsonValueKind.String) fileLanguages[entry.Name] = entry.Value.GetString()!;
+        }
+        catch (System.Text.Json.JsonException) { }
+        return fileLanguages;
+    }
+
+    // A pick belongs to the file's absolute path as it is now, so a renamed file keeps asking under its new name.
+    private static string LanguageKey(CodeDocumentView view) => Path.IsPathRooted(view.FilePath) ? view.FilePath : Path.Combine(view.Workspace, view.FilePath);
+
+    private void ApplyFileLanguages()
+    {
+        var picks = FileLanguages();
+        foreach (var view in documentContent.Keys.ToArray().Select(key => Body<CodeDocumentView>(key)).OfType<CodeDocumentView>())
+            view.LanguageChoice = picks.GetValueOrDefault(LanguageKey(view));
+    }
+
     private CodeDocumentView CodeDocument(FileDocument document, string tabId, string key, bool find)
     {
         var view = new CodeDocumentView(document, workspaceRoot, host, () =>
@@ -75,6 +107,12 @@ public sealed partial class WorkbenchWindow
         if (view.IsUntitled) view.Editor.TextChanged += (_, _) => documents[key] = (documents.GetValueOrDefault(key) ?? document) with { Text = view.Editor.Text };
         view.LanguageSourceServer = document.ReadOnly && IsDependencySource(document.Path) ? dependencySourceServers.GetValueOrDefault(workspaceRoot + "\0" + document.Path) ?? "" : "";
         ApplyEditorPreferences(view);
+        if (FileLanguages().GetValueOrDefault(LanguageKey(view)) is { } picked) view.LanguageChoice = picked;
+        view.LanguageChosen = scope =>
+        {
+            // A host below protocol 32 cannot keep the pick, so it lasts for this editor only.
+            if (state.Supports(HostProtocol.FileLanguages)) _ = ShareAsync(HostStateChange.Setting("file-language:" + LanguageKey(view), scope ?? ""));
+        };
         view.DeletedOnDisk = deletedDocuments.Contains(key);
         view.DiskRecheck = () => { if (view.Workspace == workspaceRoot) ScheduleWatchRefresh([view.FilePath], false); };
         ReportSelections(view.Editor, new DockTab(tabId, Path.GetFileName(document.Path), "file", document.Path));
