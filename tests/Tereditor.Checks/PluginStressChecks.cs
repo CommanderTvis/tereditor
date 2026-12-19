@@ -92,7 +92,7 @@ internal static class PluginStressChecks
         window.Layout.RestoreTool("plugin:" + Stress + ":stress");
         var hello = Find(window, "Hello");
         var stress = Find(window, "Stress test");
-        var shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        var shown = PluginSurfaceChecks.Settle(stress, "the stress panel at start");
         PluginSurfaceChecks.Settle(hello, "the hello panel");
         Shot(window, "start");
         Console.WriteLine("PASS plugin stress start: on a throwaway profile with Developer Mode on, the hello and stress samples run side by side in their own processes");
@@ -109,11 +109,11 @@ internal static class PluginStressChecks
         PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressText"]);
         window.KeyTextInput(" and more");
         E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel after typing").Texts.GetValueOrDefault("StressText") == "Type here and more");
-        shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel after typing settled");
         var slider = shown.Bounds["StressSlider"];
         PluginSurfaceChecks.Click(window, stress, [slider[0] + slider[2] * 0.75 - 2, slider[1], 4, slider[3]]);
         E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel after the slider").Texts.GetValueOrDefault("StressSliderValue") is { Length: > 0 } value && value != "0");
-        shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel after the slider settled");
         var thumb = shown.Bounds["StressDragThumb"];
         var from = PluginSurfaceChecks.Point(window, stress, thumb);
         window.MouseMove(from);
@@ -121,7 +121,7 @@ internal static class PluginStressChecks
         for (var step = 1; step <= 10; step++) window.MouseMove(from + new Vector(step * 12, 0));
         window.MouseUp(from + new Vector(120, 0), MouseButton.Left);
         E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel after dragging").Bounds["StressDragThumb"][0] > thumb[0] + 60);
-        shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel after dragging settled");
         before = shown.Pixels;
         PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressCombo"]);
         E2eWorkspace.Until(() => stress.Popups.Count == 1 && stress.Popups.Single() is { Bounds.Height: > 40 });
@@ -136,7 +136,7 @@ internal static class PluginStressChecks
         Console.WriteLine($"PASS plugin stress controls: a check box, typing, a slider, dragging and a dropdown work through the plugin's process; a click shows its frame {clickToFrame} ms later");
 
         // The clipboard both ways, and a drop from the app.
-        shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before the clipboard");
         PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressCopy"]);
         E2eWorkspace.Until(() => stress.Copied == "Type here and more");
         var clipboard = window.Clipboard!;
@@ -146,7 +146,7 @@ internal static class PluginStressChecks
         window.KeyPress(Key.V, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control, PhysicalKey.V, "v");
         window.KeyRelease(Key.V, OperatingSystem.IsMacOS() ? RawInputModifiers.Meta : RawInputModifiers.Control, PhysicalKey.V, "v");
         E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel after pasting").Texts.GetValueOrDefault("StressPaste") == "from the app");
-        shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel after the clipboard");
         var drop = PluginSurfaceChecks.Point(window, stress, shown.Bounds["StressDrop"]);
         var data = new DataTransfer();
         data.Add(DataTransferItem.CreateText("dragged in"));
@@ -157,7 +157,7 @@ internal static class PluginStressChecks
         Console.WriteLine("PASS plugin stress clipboard and drop: the plugin's copy reaches the app's clipboard, the app's clipboard pastes into the plugin, and text dropped from the app reaches it");
 
         // Frame timing while it animates, and memory.
-        shown = PluginSurfaceChecks.Settle(stress, "the stress panel");
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel after the drop");
         PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressAnimate"]);
         stress.PresentGaps.Clear();
         var frames = stress.Frames;
@@ -167,7 +167,10 @@ internal static class PluginStressChecks
         var rate = (stress.Frames - frames) / timing.Elapsed.TotalSeconds;
         Require(rate > 10 && gaps.Length > 20, $"An animation reaches the app as a stream of frames: {rate:0.0} a second.");
         Shot(window, "animating");
-        PluginSurfaceChecks.Click(window, stress, PluginSurfaceChecks.Settle(stress, "the stress panel").Bounds["StressAnimate"]);
+        // A running animation draws a new frame every 16 ms, so its presented frame and a fresh render need not ever agree:
+        // stop it where the check box was (the layout does not move), and only then compare pixels.
+        PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressAnimate"]);
+        PluginSurfaceChecks.Settle(stress, "the stress panel after its animation stopped");
         var memory = runtime.RunnerMemory(Stress) ?? 0;
         Console.WriteLine($"METRIC plugin frames: {rate:0.0} per second while animating; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms, max {gaps.LastOrDefault()} ms; " +
             $"surface {stress.Bounds.Width * window.RenderScaling:0}x{stress.Bounds.Height * window.RenderScaling:0} device pixels; click to frame {clickToFrame} ms");

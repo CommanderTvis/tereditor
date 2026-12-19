@@ -916,11 +916,27 @@ internal static class PluginSurfaceChecks
             var expected = Convert.FromBase64String(reference.Pixels);
             if (width == reference.Width && height == reference.Height && AtSent(surface, popup, reference.Width, reference.Height) && pixels.AsSpan().SequenceEqual(expected) && (changedFrom is null || !pixels.AsSpan().SequenceEqual(changedFrom)))
                 return new(width, height, pixels, reference.Bounds, reference.Texts ?? []);
-            last = $"app {width}x{height}, plugin {reference.Width}x{reference.Height}, sent {surface.Sent.Size} at {surface.Sent.Scale}, differing bytes {(pixels.Length == expected.Length ? pixels.Where((value, index) => value != expected[index]).Count() : -1)}";
+            last = $"app {width}x{height}, plugin {reference.Width}x{reference.Height}, sent {surface.Sent.Size} at {surface.Sent.Scale}, differing bytes {(pixels.Length == expected.Length ? pixels.Where((value, index) => value != expected[index]).Count() : -1)}{Differing(pixels, expected, width, reference.Bounds)}";
             var wait = Stopwatch.StartNew();
             E2eWorkspace.Until(() => wait.ElapsedMilliseconds > 50);
         }
         throw new InvalidOperationException($"The app's pixels for {what} never matched the plugin's render: {last}.");
+    }
+
+    // Where two equal-sized frames differ, and which named controls that area touches, so a mismatch names its cause.
+    private static string Differing(byte[] pixels, byte[] expected, int width, Dictionary<string, double[]>? bounds)
+    {
+        if (pixels.Length != expected.Length || width <= 0) return "";
+        int left = int.MaxValue, top = int.MaxValue, right = -1, bottom = -1;
+        for (var index = 0; index < pixels.Length; index++)
+        {
+            if (pixels[index] == expected[index]) continue;
+            var x = index / 4 % width; var y = index / 4 / width;
+            left = Math.Min(left, x); top = Math.Min(top, y); right = Math.Max(right, x); bottom = Math.Max(bottom, y);
+        }
+        if (right < 0) return "";
+        var touched = (bounds ?? []).Where(pair => pair.Value.Length >= 4 && pair.Value[0] <= right && pair.Value[0] + pair.Value[2] >= left && pair.Value[1] <= bottom && pair.Value[1] + pair.Value[3] >= top).Select(pair => pair.Key);
+        return $" in device pixels x {left}-{right}, y {top}-{bottom}, touching {string.Join(", ", touched.DefaultIfEmpty("no named control"))}";
     }
 
     // The plugin's window is at least one pixel each way and rounds to device pixels its own way, so allow one pixel either side.
