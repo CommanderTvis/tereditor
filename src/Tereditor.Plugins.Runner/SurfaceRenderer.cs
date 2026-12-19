@@ -130,7 +130,13 @@ internal sealed class SurfaceRenderer
         finally { draining = false; }
     }
 
-    public void Resize(SurfaceResize resize) => On(resize.Surface, view => view.Resize(resize.Width, resize.Height, resize.Scale));
+    // A resize renders at once too, so a live resize shows each new size without waiting for the timer.
+    public void Resize(SurfaceResize resize)
+    {
+        On(resize.Surface, view => view.Resize(resize.Width, resize.Height, resize.Scale));
+        Soon();
+    }
+
     // Input and acks render at once, after the layout they cause: a frame follows input without waiting for the timer, and
     // the next frame of an animation follows the ack of the last, so frames keep the client's display pace.
     public void Input(SurfaceInput input)
