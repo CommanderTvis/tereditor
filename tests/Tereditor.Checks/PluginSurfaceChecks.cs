@@ -46,7 +46,7 @@ internal static class PluginSurfaceChecks
         "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes", "HelloAdd", "HelloCounter", "HelloSketch",
         "StressLag", "StressFreeze", "StressHang", "StressLoop", "StressThrow", "StressExit", "StressMemory", "StressHuge", "StressSpam", "StressText", "StressPaste", "StressCopy",
         "StressCombo", "StressCheck", "StressSlider", "StressSliderValue", "StressDragThumb", "StressDrag", "StressDropped", "StressDrop", "StressAnimate", "StressFrames",
-        "StressHugePopup", "StressRepaint", "StressSlow", "StressQuick", "StressMenu", "StressPicked", "StressMenuFirst", "StressMenuMore", "StressMenuDeep", "StressHugePopupBox", "StressIme", "StressList"];
+        "StressHugePopup", "StressRepaint", "StressSlow", "StressQuick", "StressMenu", "StressPicked", "StressMenuFirst", "StressMenuMore", "StressMenuDeep", "StressHugePopupBox", "StressIme", "StressList", "StressDragOut"];
 
     private static void Require(bool value, string message)
     {

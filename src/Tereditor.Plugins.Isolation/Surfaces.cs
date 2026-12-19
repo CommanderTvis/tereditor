@@ -71,6 +71,12 @@ public enum SurfaceInputKind
 public sealed record SurfaceClipboard(int Surface, string Text);
 
 /// <summary>
+/// Runner to host: the plugin started dragging <see cref="Text"/> (text, or local file paths one per line) out of surface
+/// <see cref="Surface"/>, for its client to carry on as a drag in the app, always as a copy.
+/// </summary>
+public sealed record SurfaceDrag(int Surface, string Text);
+
+/// <summary>
 /// The host asks the runner to call a factory the plugin lent on a client's context and show its control as
 /// <see cref="Surface"/>, a number the host chose. <see cref="Theme"/> is the client's kit theme, applied first.
 /// </summary>
@@ -206,6 +212,9 @@ public sealed record SurfaceSharedFrame(SurfaceFrameHeader Header, SharedFrameBu
 /// <summary>The plugin copied text, which the client puts on its clipboard if the surface just had its input.</summary>
 public sealed record SurfaceClipboardChanged(string Text) : SurfaceEvent;
 
+/// <summary>The plugin started dragging text out of the surface, which the client carries on if a press on the surface is still held.</summary>
+public sealed record SurfaceDragStarted(string Text) : SurfaceEvent;
+
 /// <summary>A popup of the surface opened, moved or closed; its frames follow its opening and end with its closing.</summary>
 public sealed record SurfacePopupChanged(SurfacePopup Placement) : SurfaceEvent;
 
@@ -294,6 +303,8 @@ public static class SurfaceProtocol
     public static readonly int Buffer = IsoMember.Id("surface.buffer");
     /// <summary>Runner to host, a one-way on the client's context: <see cref="SurfaceClipboard"/>.</summary>
     public static readonly int Clipboard = IsoMember.Id("surface.clipboard");
+    /// <summary>Runner to host, a one-way on the client's context: <see cref="SurfaceDrag"/>, held to <see cref="MostClipboardText"/>.</summary>
+    public static readonly int Drag = IsoMember.Id("surface.drag");
     /// <summary>Clipboard text a message may carry either way: 1 MiB of characters.</summary>
     public const int MostClipboardText = 1024 * 1024;
     /// <summary>
@@ -333,6 +344,7 @@ public sealed record SurfaceCaptureRequest(int Surface, List<string> Names, int 
 [JsonSerializable(typeof(SurfaceOpen))]
 [JsonSerializable(typeof(SurfaceBufferRequest))]
 [JsonSerializable(typeof(SurfaceClipboard))]
+[JsonSerializable(typeof(SurfaceDrag))]
 [JsonSerializable(typeof(SurfaceBuffer))]
 [JsonSerializable(typeof(SurfaceResize))]
 [JsonSerializable(typeof(SurfaceInput))]

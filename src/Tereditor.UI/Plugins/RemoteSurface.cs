@@ -193,6 +193,11 @@ internal sealed class RemoteSurface : Decorator
                     });
                     continue;
                 }
+                if (message is SurfaceDragStarted { Text: var dragged })
+                {
+                    Dispatcher.UIThread.Post(() => { if (ReferenceEquals(mine, surface) && !closed) _ = DragOutAsync(dragged); });
+                    continue;
+                }
                 if (message is SurfaceCursorChanged { Cursor: var cursor })
                 {
                     Dispatcher.UIThread.Post(() => { if (ReferenceEquals(mine, surface) && !closed) Point(cursor); });
@@ -797,6 +802,7 @@ internal sealed class RemoteSurface : Decorator
         base.OnPointerPressed(e);
         Focus(NavigationMethod.Pointer);
         e.Pointer.Capture(this);
+        held = e;
         Send(SurfaceInputKind.PointerDown, e.GetPosition(this), (int)Pressed(e, this), Modifiers(e, this));
         e.Handled = true;
     }
@@ -804,6 +810,7 @@ internal sealed class RemoteSurface : Decorator
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        held = null;
         Send(SurfaceInputKind.PointerUp, e.GetPosition(this), (int)e.InitialPressMouseButton, Modifiers(e, this));
         e.Handled = true;
     }
@@ -813,6 +820,34 @@ internal sealed class RemoteSurface : Decorator
         base.OnPointerWheelChanged(e);
         Send(SurfaceInputKind.Wheel, e.GetPosition(this), modifiers: Modifiers(e, this), delta: e.Delta);
         e.Handled = true;
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        held = null;
+    }
+
+    // On the UI thread: the press on the surface still held, which a drag the plugin starts continues from.
+    private PointerPressedEventArgs? held;
+
+    /// <summary>Drags the plugin started that the app carried on, and the text of the last, for the checks.</summary>
+    internal int Drags { get; private set; }
+    internal string? DraggedOut { get; private set; }
+
+    // The plugin started dragging text out of the surface. Only while a press on the surface is still held does the app carry
+    // it on as its own drag, a copy, so a plugin cannot start one by itself; the plugin then hears its press end.
+    private async Task DragOutAsync(string text)
+    {
+        if (held is not { } press || closed) return;
+        held = null;
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.CreateText(text));
+        (Drags, DraggedOut) = (Drags + 1, text);
+        var at = press.GetPosition(this);
+        try { await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Copy); }
+        catch (Exception error) when (error is InvalidOperationException or NotSupportedException) { Console.Error.WriteLine("Plugin surface: the drag did not start: " + error.Message); }
+        if (!closed) Send(SurfaceInputKind.PointerUp, at, (int)MouseButton.Left);
     }
 
     // Escape stays with the plugin while one of its popups that takes input shows; otherwise the app hears it too.

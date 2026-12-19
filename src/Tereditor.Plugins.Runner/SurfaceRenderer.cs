@@ -74,6 +74,13 @@ internal sealed class SurfaceRenderer
         this.peer = peer;
         timer = new DispatcherTimer(Idle, DispatcherPriority.Background, (_, _) => Tick());
         current = this;
+        // A drag the plugin starts goes to the client of the surface (or popup) it started on.
+        RemoteDragSource.Started = (top, text) =>
+        {
+            if (views.Values.FirstOrDefault(view => view.Owns(top)) is not { } view) return false;
+            peer.OneWay(SurfaceProtocol.Drag, SurfaceProtocol.Encode(new SurfaceDrag(view.Id, text)), view.Context);
+            return true;
+        };
         // What the plugin copies goes to the client whose surface last had input.
         RemoteClipboard.Shared.Copied = text =>
         {
@@ -299,6 +306,9 @@ internal sealed class SurfaceRenderer
 
         /// <summary>The newest modal dialog of this surface that is open, if any.</summary>
         public Window? Modal => dialogs.LastOrDefault(dialog => Remote(dialog) is { IsModal: true });
+
+        /// <summary>Whether <paramref name="top"/> is this surface's top-level or one of its popups or dialogs.</summary>
+        public bool Owns(TopLevel top) => top == window || popups.ContainsKey(top);
 
         /// <summary>Whether <paramref name="top"/> is one of this surface's dialogs.</summary>
         public bool Holds(WindowBase top) => top is Window dialog && dialogs.Contains(dialog);

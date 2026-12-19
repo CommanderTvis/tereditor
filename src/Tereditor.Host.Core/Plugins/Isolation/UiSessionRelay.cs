@@ -130,6 +130,14 @@ internal sealed class UiSessionRelay(IsolationPeer peer, long context, Func<int>
             surface.Report(_ => copied.Text.Length > SurfaceProtocol.MostClipboardText ? "The plugin copied more text than the clipboard takes." : null, new SurfaceClipboardChanged(copied.Text));
     }
 
+    /// <summary>Text the plugin started dragging out of a surface, held to the clipboard's cap, for that surface's client.</summary>
+    public void Drag(string payload)
+    {
+        var dragged = SurfaceProtocol.Decode<SurfaceDrag>(payload);
+        if (surfaces.TryGetValue(dragged.Surface, out var surface))
+            surface.Report(_ => dragged.Text.Length > SurfaceProtocol.MostClipboardText ? "The plugin dragged more text than a drag takes." : null, new SurfaceDragStarted(dragged.Text));
+    }
+
     /// <summary>Ends every surface of this client, as the session does.</summary>
     public void End(Exception? reason)
     {

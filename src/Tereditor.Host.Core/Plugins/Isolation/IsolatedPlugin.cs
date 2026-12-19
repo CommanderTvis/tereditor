@@ -378,6 +378,7 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
                 else if (call.Member == SurfaceProtocol.Ime) Relay.Ime(call.Payload);
                 else if (call.Member == SurfaceProtocol.Automation) Relay.Automation(call.Payload);
                 else if (call.Member == SurfaceProtocol.Clipboard) Relay.Clipboard(call.Payload);
+                else if (call.Member == SurfaceProtocol.Drag) Relay.Drag(call.Payload);
                 else Queue(call, answered: false);
             }
             catch (IsoCallException) { }

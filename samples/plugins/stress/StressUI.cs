@@ -90,6 +90,7 @@ public sealed class StressUI : PluginUIModule
         panel.Children.Add(new ListBox { Name = "StressList", Height = 90, ItemsSource = Enumerable.Range(1, 300).Select(index => $"Row {index}").ToArray() });
         panel.Children.Add(Draggable());
         panel.Children.Add(Dropped());
+        panel.Children.Add(DragOut());
         panel.Children.Add(Spinner());
 
         return new ScrollViewer { Name = "StressScroll", Content = panel };
@@ -182,6 +183,24 @@ public sealed class StressUI : PluginUIModule
         target.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
         target.AddHandler(DragDrop.DropEvent, (_, e) => label.Text = "Dropped: " + (e.DataTransfer.TryGetText() ?? ""));
         return target;
+    }
+
+    // Text you drag out of the plugin into the app, such as into an editor.
+    private static Control DragOut()
+    {
+        var source = new Border { Name = "StressDragOut", Padding = new(8), Background = Ui.Elevated, Child = Ui.Text("Drag this text out", Ui.TextBrush) };
+        PointerPressedEventArgs? pressed = null;
+        source.PointerPressed += (_, e) => pressed = e;
+        source.PointerReleased += (_, _) => pressed = null;
+        source.PointerMoved += async (_, e) =>
+        {
+            if (pressed is not { } press || Vector.Distance(press.GetPosition(source), e.GetPosition(source)) < 4) return;
+            pressed = null;
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.CreateText("Dragged out of the stress test"));
+            await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Copy);
+        };
+        return source;
     }
 
     // A square that turns while "Animate" is checked: frames for as long as it runs.

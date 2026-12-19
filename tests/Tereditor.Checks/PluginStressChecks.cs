@@ -178,8 +178,22 @@ internal static class PluginStressChecks
         foreach (var kind in new[] { RawDragEventType.DragEnter, RawDragEventType.DragOver, RawDragEventType.Drop })
             window.DragDrop(drop, kind, data, DragDropEffects.Copy, RawInputModifiers.None);
         E2eWorkspace.Until(() => PluginSurfaceChecks.Settle(stress, "the stress panel after a drop").Texts.GetValueOrDefault("StressDropped") == "Dropped: dragged in");
+        // A drag out of the plugin: the app carries it on as its own drag of the plugin's text.
+        shown = PluginSurfaceChecks.Settle(stress, "the stress panel before dragging out");
+        var grip = PluginSurfaceChecks.Point(window, stress, shown.Bounds["StressDragOut"]);
+        window.MouseMove(grip);
+        window.MouseDown(grip, MouseButton.Left);
+        for (var step = 1; step <= 6; step++)
+        {
+            window.MouseMove(grip + new Vector(step * 3, 0));
+            E2eWorkspace.Settle(30);
+        }
+        E2eWorkspace.Until(() => stress.Drags == 1);
+        window.MouseUp(grip + new Vector(18, 0), MouseButton.Left);
+        Require(stress.DraggedOut == "Dragged out of the stress test", $"The app carries on the plugin's drag with its text: {stress.DraggedOut}.");
+        E2eWorkspace.Settle(200);
         Shot(window, "clipboard-and-drop");
-        Console.WriteLine("PASS plugin stress clipboard and drop: the plugin's copy reaches the app's clipboard, the app's clipboard pastes into the plugin, and text dropped from the app reaches it");
+        Console.WriteLine("PASS plugin stress clipboard and drag and drop: the plugin's copy reaches the app's clipboard, the app's clipboard pastes into the plugin, text dropped from the app reaches it, and a drag the plugin starts becomes the app's drag of its text");
 
         // Frame timing while it animates, and memory.
         shown = PluginSurfaceChecks.Settle(stress, "the stress panel after the drop");
@@ -410,6 +424,12 @@ internal static class PluginStressChecks
         // A popup of the other plugin that the user opened may cover it, as one of the app's own menus would.
         if (!covered && FindHello(app.Window) is { } hello)
         {
+            // The app's own toasts sit over the right edge, where the hello panel is: a flood of notifications shows at most
+            // five, which are cleared before comparing.
+            var toasts = app.Window.Toasts.Items;
+            Require(toasts.Count <= Tereditor.UI.State.ToastQueue.Capacity, $"During {what} the app shows at most {Tereditor.UI.State.ToastQueue.Capacity} toasts: {toasts.Count}.");
+            foreach (var toast in toasts.ToArray()) app.Window.Toasts.Dismiss(toast.Id);
+            E2eWorkspace.Settle(50);
             var helloShown = PluginSurfaceChecks.Settle(hello, $"the hello panel during {what}");
             PluginSurfaceChecks.Drawn(app.Window, hello, helloShown);
         }

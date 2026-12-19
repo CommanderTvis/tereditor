@@ -67,6 +67,7 @@ internal static class RemotePlatform
         AvaloniaLocator.CurrentMutable
             .Bind<ICursorFactory>().ToConstant(new RemoteCursorFactory())
             .Bind<IClipboardImpl>().ToConstant(RemoteClipboard.Shared)
+            .Bind<IPlatformDragSource>().ToConstant(new RemoteDragSource())
             .Bind<IPlatformSettings>().ToSingleton<DefaultPlatformSettings>()
             .Bind<IPlatformIconLoader>().ToConstant(new RemoteIconLoader())
             .Bind<IKeyboardDevice>().ToFunc(() => keyboard.Value ?? latest)
