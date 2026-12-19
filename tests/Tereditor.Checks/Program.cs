@@ -166,6 +166,19 @@ internal static class Program
             PluginStressChecks.Run(root);
             return;
         }
+        if (args.SequenceEqual(["--plugin-demo"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            PluginDemoChecks.Run(root);
+            return;
+        }
+        if (args is ["--plugin-demo-seed", var demoFolder])
+        {
+            PluginDemoChecks.Seed(Path.GetFullPath(demoFolder));
+            Console.WriteLine("Plugin demo made in " + Path.GetFullPath(demoFolder));
+            return;
+        }
         if (args.SequenceEqual(["--plugin-shared-frames"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2372,6 +2385,7 @@ internal static class Program
         Gate.Case("tailscale-settings", () => TailscaleSettingsChecks.Run(root));
         Gate.Case("terminal-wrapped-links", () => { TerminalWrappedLinkChecks.Run(root); TerminalWrappedLinkChecks.RunRoute(root); });
         Gate.Case("large-file-open", LargeFileOpenChecks.Run);
+        Gate.Case("plugin-demo", () => PluginDemoChecks.Run(root));
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

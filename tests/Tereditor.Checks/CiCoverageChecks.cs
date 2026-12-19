@@ -210,6 +210,8 @@ internal static partial class CiCoverageChecks
         ["--plugin-isolated-ui"] = Cases("plugin-isolated-ui"),
         ["--plugin-shared-frames"] = Cases("plugin-shared-frames"),
         ["--plugin-stress"] = Cases("plugin-stress"),
+        ["--plugin-demo"] = Cases("plugin-demo"),
+        ["--plugin-demo-seed"] = new Exempt("Makes the throwaway plugin demo that scripts/mise run plugins:demo starts the app on; --plugin-demo is the gate"),
         ["--tool-path"] = Cases("tool-path"),
         ["--tailscale-settings"] = Cases("tailscale-settings"),
         ["--plugin-json"] = Cases("plugin-json"),

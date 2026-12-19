@@ -348,3 +348,4 @@ tool-path
 tailscale-settings
 terminal-wrapped-links
 large-file-open
+plugin-demo
