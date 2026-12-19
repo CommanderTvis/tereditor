@@ -46,7 +46,8 @@ public sealed partial class WorkbenchWindow
         if (!redoingClose) redoCloses.Clear();
         PruneUndoCloses();
         var seconds = state.Current.Settings.TerminalUndoCloseSeconds;
-        if (seconds <= 0 || closed.Tab.IsTool) return;
+        // An untitled tab has no file and its text is gone once it closes (the question asked first), so there is nothing to bring back.
+        if (seconds <= 0 || closed.Tab.IsTool || closed.Tab.Kind == UntitledKind) return;
         var key = closed.Workspace + ":" + closed.Tab.Id;
         if (closed.Tab.Kind == "terminal")
         {
@@ -108,6 +109,16 @@ public sealed partial class WorkbenchWindow
     /// Whether the undo-close chords may act on this focus: a text box or editor keeps its own undo, and off macOS a terminal
     /// keeps Ctrl+Z (suspend) for its shell.
     /// </summary>
+    internal bool UndoCloseAllowed()
+    {
+        var control = ActiveKeymap.Platform != Tereditor.Host.Abstractions.KeymapPlatform.Mac;
+        // Only the Z chords collide with an editor's or a text box's own undo and redo. Mod+Shift+T is ours alone, and it is the chord
+        // that matters right after closing a file: the keyboard then sits in the next tab's editor.
+        if (pressedKey is { } key && Tereditor.UI.KeyboardChords.FromEvent(key) is { Key: not "Z" })
+            return !(control && FocusManager?.GetFocusedElement() is Visual focused && focused.FindAncestorOfType<Terminal.TerminalView>(true) is not null);
+        return UndoCloseFocusAllows(control);
+    }
+
     internal bool UndoCloseFocusAllows(bool control)
     {
         if (FocusManager?.GetFocusedElement() is not Visual focused) return true;

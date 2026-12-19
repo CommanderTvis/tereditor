@@ -2238,6 +2238,12 @@ const Tereditor.Host.Abstractions.KeymapActions.GoToImplementation = "GoToImplem
 const Tereditor.Host.Abstractions.KeymapActions.GoToTypeDeclaration = "GoToTypeDeclaration" -> string!
 const Tereditor.Host.Abstractions.KeymapActions.LanguageGroup = "Language" -> string!
 const Tereditor.Host.Abstractions.KeymapActions.WorkspaceProblems = "WorkspaceProblems" -> string!
+const Tereditor.Host.Abstractions.KeymapActions.NewFile = "NewFile" -> string!
+const Tereditor.Host.Abstractions.KeymapActions.CloseTab = "CloseTab" -> string!
+const Tereditor.Host.Abstractions.KeymapActions.NextTab = "NextTab" -> string!
+const Tereditor.Host.Abstractions.KeymapActions.PreviousTab = "PreviousTab" -> string!
+const Tereditor.Host.Abstractions.KeymapActions.KeyboardShortcuts = "KeyboardShortcuts" -> string!
+static Tereditor.Host.Abstractions.KeymapActions.GoToTab(int number) -> string!
 static Tereditor.Host.Abstractions.KeymapActions.Find(string! id, System.Collections.Generic.IEnumerable<Tereditor.Host.Abstractions.KeymapAction!>? plugins = null) -> Tereditor.Host.Abstractions.KeymapAction?
 static Tereditor.Host.Abstractions.KeymapActions.PluginActionId(string! pluginId, string! localId) -> string!
 static Tereditor.Host.Abstractions.KeymapActions.With(System.Collections.Generic.IEnumerable<Tereditor.Host.Abstractions.KeymapAction!>? plugins) -> System.Collections.Generic.IEnumerable<Tereditor.Host.Abstractions.KeymapAction!>!

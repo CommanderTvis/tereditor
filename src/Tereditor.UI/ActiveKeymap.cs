@@ -93,6 +93,12 @@ public static class ActiveKeymap
         Changed?.Invoke();
     }
 
+    /// <summary>The action's first chord as people read it (⌘W on macOS, Ctrl+W elsewhere), or empty when unbound.</summary>
+    public static string Label(string actionId) => Chords(actionId) is [var chord, ..] ? chord.Display(Platform) : "";
+
+    /// <summary>A tooltip or label with the action's chord after it, as <c>Close (⌘W)</c>; the text alone when the action is unbound.</summary>
+    public static string Hint(string text, string actionId) => Label(actionId) is { Length: > 0 } label ? $"{text} ({label})" : text;
+
     /// <summary>Whether a key-down is one of the action's chords.</summary>
     public static bool Matches(string actionId, KeyEventArgs e) => KeyboardChords.FromEvent(e) is { } pressed && Chords(actionId).Contains(pressed);
 

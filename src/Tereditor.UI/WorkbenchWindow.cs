@@ -64,7 +64,13 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     private ContextMenu viewMenu = new();
     /// <summary>The View menu as the header's context menu opens it.</summary>
     internal ContextMenu ViewMenu => viewMenu;
-    internal void RequestClose() => surface.RequestClose();
+    internal bool RequestClose() => surface.RequestClose();
+
+    /// <summary>Whether Settings or a dialog holds the window: the commands behind it (Close Tab, the menus' key equivalents) stay out of reach.</summary>
+    internal bool ModalOpen => openSettings is not null || dialogsOpen > 0;
+
+    /// <summary>Selects the nth document tab (1 to 9), or the next or previous one by <paramref name="step"/>, of the center group.</summary>
+    internal bool SelectTab(int number = 0, int step = 0) => surface.SelectTab(number, step);
     private readonly Grid root;
     private long projectRequest;
     private bool switchingWorkspace;
@@ -173,7 +179,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         // App zoom chords win over whatever has focus, a terminal included: on the way down, before a renderer encodes them.
         AddHandler(KeyDownEvent, (_, e) => { if (RunZoomShortcut(e)) e.Handled = true; }, RoutingStrategies.Tunnel);
         // Settings in the overlay is modal: the workbench commands behind it stay out of reach.
-        AddHandler(KeyDownEvent, (_, e) => { if (openSettings is null && dialogsOpen == 0 && workbench.Commands.KeyDown(this, e)) e.Handled = true; }, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, e) => { if (openSettings is null && dialogsOpen == 0 && (workbench.Commands.KeyDown(this, e) || RunTabShortcut(e))) e.Handled = true; }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => workbench.Commands.KeyUp(e), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => workbench.Commands.Deactivated();
         Activated += (_, _) => { if (toolContent.ContainsKey(DockState.ReviewTool)) RequestBranchStatus(true, force: true); };
@@ -190,6 +196,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     private (WindowShortcut Shortcut, Func<bool> Enabled, Action Run)[] ShortcutCommands() =>
     [
         (WindowShortcuts.OpenProject, () => true, () => _ = PickProjectAsync()),
+        (WindowShortcuts.NewFile, () => WorkspaceMounted, () => _ = NewUntitledAsync()),
         (WindowShortcuts.NewWindow, () => true, () => NewWindow()),
         (WindowShortcuts.SearchWorkspace, () => WorkspaceMounted && !atHome, () => _ = SearchWorkspaceAsync()),
         (WindowShortcuts.GoToFile, () => WorkspaceMounted && !atHome && state.Supports(HostProtocol.FileNameSearch), GoToFile),
@@ -204,15 +211,27 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         (WindowShortcuts.Back, () => true, () => _ = GoBackAsync()),
         (WindowShortcuts.Forward, () => true, () => _ = GoForwardAsync()),
         // A text box or editor keeps its own undo; off macOS a terminal keeps Ctrl+Z for its shell.
-        (WindowShortcuts.UndoClose, () => CanUndoClose() && UndoCloseFocusAllows(!OperatingSystem.IsMacOS()), () => UndoClose()),
-        (WindowShortcuts.RedoClose, () => CanRedoClose() && UndoCloseFocusAllows(!OperatingSystem.IsMacOS()), RedoClose),
+        (WindowShortcuts.UndoClose, () => CanUndoClose() && UndoCloseAllowed(), () => UndoClose()),
+        (WindowShortcuts.RedoClose, () => CanRedoClose() && UndoCloseAllowed(), RedoClose),
         // Only a focused chat takes it: an editor handles its own Mod+F before the chord reaches the window, and elsewhere it goes unused.
         (WindowShortcuts.FindInChat, () => FindScopes.Focused(this) is not null, () => FindScopes.Focused(this)?.OpenFind()),
+        // Tab chords also run on the way down (see RunTabShortcut), so an editor or terminal that has focus never sees them.
+        (WindowShortcuts.NextTab, () => true, () => SelectTab(step: 1)),
+        (WindowShortcuts.PreviousTab, () => true, () => SelectTab(step: -1)),
+        .. WindowShortcuts.GoToTab.Select((shortcut, index) => (shortcut, (Func<bool>)(() => true), (Action)(() => SelectTab(number: index + 1)))),
+        (WindowShortcuts.KeyboardShortcuts, () => true, () => ShowSettings("Keymap")),
     ];
 
     /// <summary>The first chord in <see cref="WindowShortcuts.All"/> order that matches and is enabled.</summary>
-    internal WindowShortcut? ShortcutFor(KeyEventArgs e) =>
-        ShortcutCommands().FirstOrDefault(entry => entry.Shortcut.Matches(e) && entry.Enabled()).Shortcut;
+    internal WindowShortcut? ShortcutFor(KeyEventArgs e)
+    {
+        pressedKey = e;
+        try { return ShortcutCommands().FirstOrDefault(entry => entry.Shortcut.Matches(e) && entry.Enabled()).Shortcut; }
+        finally { pressedKey = null; }
+    }
+
+    // The key being matched, for a command whose enabled test depends on which of its chords was pressed.
+    private KeyEventArgs? pressedKey;
 
     /// <summary>Whether a window chord's command applies now, for a menu item that mirrors it.</summary>
     internal bool CanRun(WindowShortcut shortcut) => ShortcutCommands().Any(entry => entry.Shortcut == shortcut && entry.Enabled());
@@ -222,6 +241,21 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     {
         foreach (var entry in ShortcutCommands())
             if (entry.Shortcut == shortcut && entry.Enabled()) { entry.Run(); return; }
+    }
+
+    /// <summary>
+    /// Ctrl+Tab, Cmd+number and their kin, on the way down: a code editor takes Tab for itself and a terminal sends the keys to its shell,
+    /// so these chords must be seen before either. They go to the center group's tabs whichever pane has focus.
+    /// </summary>
+    private bool RunTabShortcut(KeyEventArgs e)
+    {
+        if (ActiveKeymap.Recording) return false;
+        // A chord with no tab to go to (one tab only, a number past the last) is left alone, so a shell or an editor still gets the key.
+        if (WindowShortcuts.NextTab.Matches(e)) return SelectTab(step: 1);
+        if (WindowShortcuts.PreviousTab.Matches(e)) return SelectTab(step: -1);
+        for (var number = 1; number <= WindowShortcuts.GoToTab.Count; number++)
+            if (WindowShortcuts.GoToTab[number - 1].Matches(e)) return SelectTab(number: number);
+        return false;
     }
 
     private bool RunZoomShortcut(KeyEventArgs e)
@@ -236,8 +270,13 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
 
     private bool RunShortcut(KeyEventArgs e)
     {
-        foreach (var entry in ShortcutCommands())
-            if (entry.Shortcut.Matches(e) && entry.Enabled()) { entry.Run(); return true; }
+        pressedKey = e;
+        try
+        {
+            foreach (var entry in ShortcutCommands())
+                if (entry.Shortcut.Matches(e) && entry.Enabled()) { pressedKey = null; entry.Run(); return true; }
+        }
+        finally { pressedKey = null; }
         return RunPluginShortcut(e);
     }
 
@@ -825,7 +864,8 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             // The caller is rendering this tab's body: a read that finishes at once must not land before that render returns its
             // loading text, which would then replace the document.
             await Task.Yield();
-            var file = tab.Kind == "diff"
+            // An untitled tab that outlived a restart has no file behind it: it comes back empty.
+            var file = IsUntitled(tab) ? new FileDocument(tab.Path, "") : tab.Kind == "diff"
                 ? new FileDocument(tab.Path, await host.GetDiffAsync(tab.Path, tab.Scope, tab.Comparison, lifetime.Token))
                 : await ReadForKindAsync(tab.Path, tab.Kind, lifetime.Token);
             if (request != projectRequest || !LiveDocuments().Contains(key)) { superseded = request != projectRequest; return; }

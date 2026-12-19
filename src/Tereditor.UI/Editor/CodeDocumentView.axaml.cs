@@ -31,12 +31,21 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
     private bool saving, disposed, modified, reloading;
     internal ScintillaEditor Editor { get; }
     internal string FileName => Path.GetFileName(path);
+    /// <summary>The dock tab this buffer is shown in.</summary>
+    internal string TabId { get; set; } = "";
+    /// <summary>A new buffer with no file yet: its name is a placeholder, so it never saves to its own path; Save As gives it one.</summary>
+    internal bool IsUntitled
+    {
+        get;
+        // Nothing is on disk, whatever text a rebuilt view starts with: discarding goes back to empty.
+        set { field = value; if (value) original = ""; }
+    }
     /// <summary>The workspace-relative path this buffer saves to; a rename followed by <see cref="Retarget"/> changes it.</summary>
     internal string FilePath => path;
     /// <summary>The workspace root this buffer was opened in and saves to, whichever workspace the window shows.</summary>
     internal string Workspace => workspace;
     internal bool IsDisposed => disposed;
-    internal bool HasPendingChanges => saving || Editor.IsModified;
+    internal bool HasPendingChanges => !disposed && (saving || Editor.IsModified || IsUntitled && Editor.Text.Length > 0);
 
     /// <summary>
     /// Advances whenever this buffer's own idea of the disk text may move: a save starting or ending, or a reload. A
@@ -142,6 +151,7 @@ internal sealed partial class CodeDocumentView : UserControl, IDisposable
     /// <summary>Saves to this buffer's own workspace; returns why it failed (the buffer keeps its edits) or null.</summary>
     internal async Task<Exception?> TrySaveAsync(bool overwrite = false)
     {
+        if (IsUntitled) return new InvalidOperationException("Choose a file name with Save As first.");
         if (saving || disposed || !Editor.IsModified) return null;
         saving = true;
         var text = Editor.Text;

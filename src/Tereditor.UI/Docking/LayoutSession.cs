@@ -433,19 +433,49 @@ public sealed partial class LayoutSession
     }
 
     /// <summary>
-    /// Closes the selected (else first) tab of the keyboard-focused group, otherwise of the last-focused
-    /// center group, through <see cref="Close"/>. A tool tab, folded group or hidden region has no target
-    /// and no fallback. Returns whether a target was found.
+    /// Closes the selected tab of the keyboard-focused group, through <see cref="Close"/>. When that group has no document tab to
+    /// close (a tool pane such as the file tree, a folded group or a hidden region), the last-focused center group's selected tab
+    /// closes instead, as in every editor: opening a file from the tree leaves the focus in the tree, and Mod+W still closes the file.
+    /// Returns whether a tab was found; false means no document tab is open at all.
     /// </summary>
     public bool RequestClose()
     {
         var view = View;
-        var groupId = State.Groups.Any(item => item.Id == view.FocusedGroup) ? view.FocusedGroup : view.FocusedCenter;
-        var group = State.Groups.FirstOrDefault(item => item.Id == groupId);
-        if (group is null || group.Folded) return false;
-        var visible = group.Region switch { "left" => State.LeftVisible, "right" => State.RightVisible, _ => true };
-        if (!visible || Selected(groupId) is not { IsTool: false } tab) return false;
-        Close(groupId, tab.Id);
+        var focused = State.Groups.Any(item => item.Id == view.FocusedGroup) ? view.FocusedGroup : view.FocusedCenter;
+        foreach (var groupId in new[] { focused, view.FocusedCenter }.Distinct())
+        {
+            var group = State.Groups.FirstOrDefault(item => item.Id == groupId);
+            if (group is null || group.Folded) continue;
+            var visible = group.Region switch { "left" => State.LeftVisible, "right" => State.RightVisible, _ => true };
+            if (!visible || Selected(groupId) is not { IsTool: false } tab) continue;
+            Close(groupId, tab.Id);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The document tabs the tab chords walk: the last-focused center group's tabs, in strip order. A tool pane that holds the keyboard
+    /// does not change which strip Mod+number and Ctrl+Tab move through.
+    /// </summary>
+    public IReadOnlyList<DockTab> NavigableTabs() => [.. Tabs(View.FocusedCenter).Where(tab => !tab.IsTool)];
+
+    /// <summary>Selects the <paramref name="number"/>th (1 to 9) document tab of the center group; false when it has fewer.</summary>
+    public bool SelectNumbered(int number)
+    {
+        var tabs = NavigableTabs();
+        if (number < 1 || number > tabs.Count) return false;
+        Select(View.FocusedCenter, tabs[number - 1].Id);
+        return true;
+    }
+
+    /// <summary>Selects the next (<paramref name="step"/> 1) or previous (-1) document tab of the center group, wrapping around; false when there are fewer than two.</summary>
+    public bool SelectAdjacent(int step)
+    {
+        var tabs = NavigableTabs();
+        if (tabs.Count < 2) return false;
+        var at = tabs.ToList().FindIndex(tab => tab.Id == Selected(View.FocusedCenter)?.Id);
+        Select(View.FocusedCenter, tabs[((at < 0 ? 0 : at) + step + tabs.Count) % tabs.Count].Id);
         return true;
     }
 

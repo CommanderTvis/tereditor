@@ -219,8 +219,9 @@ public sealed partial class DockSurface
                     IsHitTestVisible = false
                 };
                 Ui.Place(contents, modifiedDot, 0, 1);
-                close = Ui.IconButton("close", "Close", () => Session.Close(group.Id, tab.Id));
+                close = Ui.IconButton("close", !tab.IsTool && selected?.Id == tab.Id ? ActiveKeymap.Hint("Close", Tereditor.Host.Abstractions.KeymapActions.CloseTab) : "Close", () => Session.Close(group.Id, tab.Id));
                 close.Name = "CloseTab";
+                AutomationProperties.SetName(close, "Close");
                 close.Width = 18; close.Height = 18; close.MinWidth = close.MinHeight = 0; close.Padding = new Thickness(2); close.Margin = new Thickness(6, 0, 0, 0);
                 ((Border)close.Content!).Width = ((Border)close.Content).Height = 14;
                 close.Opacity = 0; close.IsTabStop = false;
@@ -717,7 +718,10 @@ public sealed partial class DockSurface
         // A terminal's title changes in place (Retitle), so its actions read the tab as it is now.
         DockTab Current() => Session.Tabs(group.Id).FirstOrDefault(item => item.Id == tab.Id) ?? tab;
         var menu = new ContextMenu();
-        menu.Items.Add(Ui.IconMenu("Close", () => Session.Close(group.Id, tab.Id), ActionIcon.Close));
+        var closeItem = Ui.IconMenu("Close", () => Session.Close(group.Id, tab.Id), ActionIcon.Close);
+        // Mod+W closes the active tab, so only that tab's menu advertises it.
+        if (!tab.IsTool && Session.Selected(group.Id)?.Id == tab.Id && WindowShortcuts.Close is { Key: not Key.None } closeChord) closeItem.InputGesture = closeChord;
+        menu.Items.Add(closeItem);
         if (!tab.IsTool && tab.Kind != "terminal") menu.Items.Add(Ui.Menu("Keep open", () => Session.Keep(group.Id, tab.Id), tab.Preview));
         if (tab.Kind == "terminal" && RenameTerminal is not null)
         {
@@ -935,12 +939,22 @@ public sealed partial class DockSurface
     }
 
     /// <summary>The window's close command. A tab closed while a tab button holds keyboard focus keeps focus on its group, as Delete does.</summary>
-    internal void RequestClose()
+    internal bool RequestClose()
     {
         var view = Session.View;
         var id = Session.State.Groups.Any(group => group.Id == view.FocusedGroup) ? view.FocusedGroup : view.FocusedCenter;
         var fromTab = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is DockTabButton;
-        if (Session.RequestClose() && fromTab) FocusGroup(id);
+        var closed = Session.RequestClose();
+        if (closed && fromTab) FocusGroup(id);
+        return closed;
+    }
+
+    /// <summary>Moves between the center group's tabs by number (1 to 9) or by step, and puts the keyboard in the tab that shows.</summary>
+    internal bool SelectTab(int number = 0, int step = 0)
+    {
+        if (!(number > 0 ? Session.SelectNumbered(number) : Session.SelectAdjacent(step))) return false;
+        FocusGroup(Session.View.FocusedCenter, focusContent: true);
+        return true;
     }
 
     /// <summary>Moves keyboard focus to a group's selected tab, into a terminal's surface, as a user close by keyboard does.</summary>

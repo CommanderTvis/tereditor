@@ -124,7 +124,11 @@ public static class KeymapActions
         Settings = "Settings", ToggleLeft = "ToggleLeft", ToggleRight = "ToggleRight", ZoomIn = "ZoomIn", ZoomOut = "ZoomOut", ZoomReset = "ZoomReset",
         Refresh = "Refresh", Back = "Back", Forward = "Forward", UndoClose = "UndoClose", RedoClose = "RedoClose",
         GoToDeclaration = "GoToDeclaration", GoToTypeDeclaration = "GoToTypeDeclaration", GoToImplementation = "GoToImplementation",
-        FindUsages = "FindUsages", DocumentSymbols = "DocumentSymbols", WorkspaceProblems = "WorkspaceProblems", FindInChat = "FindInChat";
+        FindUsages = "FindUsages", DocumentSymbols = "DocumentSymbols", WorkspaceProblems = "WorkspaceProblems", FindInChat = "FindInChat",
+        NewFile = "NewFile", CloseTab = "CloseTab", NextTab = "NextTab", PreviousTab = "PreviousTab", KeyboardShortcuts = "KeyboardShortcuts";
+
+    /// <summary>The id of the action that selects the <paramref name="number"/>th tab (1 to 9) of the focused pane.</summary>
+    public static string GoToTab(int number) => "GoToTab" + number;
 
     /// <summary>The group of the editor's language-server actions.</summary>
     public const string LanguageGroup = "Language";
@@ -133,6 +137,7 @@ public static class KeymapActions
     [
         new(Settings, "Open Settings", "General"),
         new(OpenProject, "Open project", "General"),
+        new(NewFile, "New untitled file", "General"),
         new(NewWorkspace, "New workspace", "General"),
         new(NewWindow, "New window", "General"),
         new(SearchWorkspace, "Search in workspace", "Navigation"),
@@ -145,8 +150,13 @@ public static class KeymapActions
         new(ZoomIn, "Zoom in", "View"),
         new(ZoomOut, "Zoom out", "View"),
         new(ZoomReset, "Actual size", "View"),
+        new(CloseTab, "Close tab", "Tabs and windows"),
         new(UndoClose, "Reopen closed tab", "Tabs and windows"),
         new(RedoClose, "Close reopened tab", "Tabs and windows"),
+        new(NextTab, "Next tab", "Tabs and windows"),
+        new(PreviousTab, "Previous tab", "Tabs and windows"),
+        .. Enumerable.Range(1, 9).Select(number => new KeymapAction(GoToTab(number), $"Go to tab {number}", "Tabs and windows")),
+        new(KeyboardShortcuts, "Keyboard shortcuts", "General"),
         new(FindInChat, "Find in chat", "Chat"),
         new(GoToDeclaration, "Go to Declaration", LanguageGroup),
         new(GoToTypeDeclaration, "Go to Type Declaration", LanguageGroup),
@@ -267,7 +277,16 @@ public sealed class KeymapBindings
         (KeymapActions.SearchWorkspace, ["Mod+Shift+F"], ["Mod+Shift+F"]),
         // IntelliJ's Go to File is Mod+Shift+O on macOS and Mod+Shift+N elsewhere, which is New window here; Mod+P is VS Code's and free.
         (KeymapActions.GoToFile, ["Mod+P"], ["Mod+P"]),
-        (KeymapActions.NewWorkspace, ["Mod+N"], ["Mod+N"]),
+        // Mod+N is the new untitled file every editor has; a new workspace moved to Mod+Alt+N.
+        (KeymapActions.NewFile, ["Mod+N"], ["Mod+N"]),
+        (KeymapActions.NewWorkspace, ["Mod+Alt+N"], ["Mod+Alt+N"]),
+        (KeymapActions.CloseTab, ["Mod+W"], ["Mod+W", "Mod+F4"]),
+        // Mod+1 is IntelliJ's Project panel, so tab 1 has no chord; Mod+2 to Mod+9 pick tabs 2 to 9.
+        (KeymapActions.NextTab, ["Ctrl+Tab", "Mod+Shift+CloseBracket"], ["Ctrl+Tab", "Ctrl+PageDown"]),
+        (KeymapActions.PreviousTab, ["Ctrl+Shift+Tab", "Mod+Shift+OpenBracket"], ["Ctrl+Shift+Tab", "Ctrl+PageUp"]),
+        (KeymapActions.GoToTab(1), [], []),
+        .. Enumerable.Range(2, 8).Select(number => (KeymapActions.GoToTab(number), new[] { "Mod+" + number }, new[] { "Mod+" + number })),
+        (KeymapActions.KeyboardShortcuts, [], []),
         (KeymapActions.Settings, ["Mod+Comma"], ["Mod+Alt+S"]),
         (KeymapActions.ToggleLeft, ["Mod+1"], ["Mod+1"]),
         (KeymapActions.ToggleRight, ["Mod+J"], ["Mod+J"]),

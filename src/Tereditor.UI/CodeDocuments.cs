@@ -69,6 +69,10 @@ public sealed partial class WorkbenchWindow
             documents[key] = current with { Text = text, Info = current.Info is { } info ? info with { Sha256 = null, ByteLength = null } : null };
             EmitSaved(key);
         }, () => { surface.RefreshModified(); SaveStateChanged?.Invoke(); }, Report, find);
+        view.TabId = tabId;
+        view.IsUntitled = tabId.StartsWith("untitled:", StringComparison.Ordinal);
+        // An untitled buffer has no file to read again: its text rides in the document record so a rebuilt view shows it (and still counts as unsaved).
+        if (view.IsUntitled) view.Editor.TextChanged += (_, _) => documents[key] = (documents.GetValueOrDefault(key) ?? document) with { Text = view.Editor.Text };
         view.LanguageSourceServer = document.ReadOnly && IsDependencySource(document.Path) ? dependencySourceServers.GetValueOrDefault(workspaceRoot + "\0" + document.Path) ?? "" : "";
         ApplyEditorPreferences(view);
         view.DeletedOnDisk = deletedDocuments.Contains(key);
@@ -150,6 +154,7 @@ public sealed partial class WorkbenchWindow
 
     private Task<Exception?> SaveResolvingAsync(CodeDocumentView view)
     {
+        if (view.IsUntitled) return SaveUntitledAsync(view);
         var label = $"{view.FileName}" + (view.Workspace == workspaceRoot ? "" : $" ({state.Label(view.Workspace)})");
         return SaveConflicts.SaveAsync(view,
             () => Dialogs.FileChangedOnDisk(this, label, view.Workspace == workspaceRoot && WorkspaceMounted),

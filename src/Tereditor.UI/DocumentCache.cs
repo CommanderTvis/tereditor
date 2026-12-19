@@ -34,7 +34,7 @@ public sealed partial class WorkbenchWindow
         foreach (var key in reviewStates.Keys.Where(key => !live.Contains(key)).ToArray()) reviewStates.Remove(key);
     }
 
-    private void DropDocumentContent(string key)
+    internal void DropDocumentContent(string key)
     {
         pendingReveals.Remove(key);
         if (!documentContent.Remove(key, out var control)) return;

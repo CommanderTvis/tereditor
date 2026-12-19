@@ -65,7 +65,7 @@ public sealed partial class WorkbenchWindow
         ?? (content as ResourcePane)?.Find<CodeDocumentView>()
         ?? (content as MarkdownDocumentView)?.Source as CodeDocumentView;
 
-    private T? Body<T>(string key) where T : class => documentContent.GetValueOrDefault(key) switch
+    internal T? Body<T>(string key) where T : class => documentContent.GetValueOrDefault(key) switch
     {
         T direct => direct,
         ResourcePane pane => pane.Find<T>(),

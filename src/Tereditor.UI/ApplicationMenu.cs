@@ -92,6 +92,7 @@ public static class ApplicationMenu
         var recentItem = new NativeMenuItem("Open Recent") { Menu = recent };
         NativeMenu file =
         [
+            Shortcut("New File", WindowShortcuts.NewFile),
             Shortcut("New Workspace", WindowShortcuts.NewWorkspace),
             Shortcut("New Window", WindowShortcuts.NewWindow),
             new NativeMenuItemSeparator(),
@@ -104,6 +105,7 @@ public static class ApplicationMenu
             Item("Close Window", new KeyGesture(Key.W, Command | KeyModifiers.Shift), window.Close),
             new NativeMenuItemSeparator(),
             Save(window),
+            SaveAs(window),
         ];
         NativeMenu edit = Editing(window);
         edit.Items.Add(new NativeMenuItemSeparator());
@@ -148,6 +150,7 @@ public static class ApplicationMenu
         NativeMenu help =
         [
             Item(OnboardingMenuHeader, Key.None, KeyModifiers.None, window.ShowOnboarding),
+            Shortcut("Keyboard Shortcuts", WindowShortcuts.KeyboardShortcuts),
             Item("Report an Issue…", Key.None, KeyModifiers.None, () => Panels.AboutFields.ReportIssue(window))
         ];
         return
@@ -244,6 +247,16 @@ public static class ApplicationMenu
     {
         var item = Item("Save", Key.S, Command, () => { if (window.CanSave) _ = window.SaveSelectedAsync(); });
         void Refresh() => item.IsEnabled = window.CanSave;
+        Refresh();
+        window.SaveStateChanged += Refresh;
+        return item;
+    }
+
+    /// <summary>Save As… names the file of an untitled tab; any other tab already has one, so the item stays off.</summary>
+    private static NativeMenuItem SaveAs(WorkbenchWindow window)
+    {
+        var item = Item("Save As…", Key.None, KeyModifiers.None, () => { if (window.CanSaveAs) _ = window.SaveAsSelectedAsync(); });
+        void Refresh() => item.IsEnabled = window.CanSaveAs;
         Refresh();
         window.SaveStateChanged += Refresh;
         return item;

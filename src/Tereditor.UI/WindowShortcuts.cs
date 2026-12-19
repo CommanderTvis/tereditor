@@ -25,8 +25,6 @@ public sealed class WindowShortcut
 /// <summary>The workbench window's commands, in the order they are tried; the chords are the active keymap's.</summary>
 public static class WindowShortcuts
 {
-    private static KeyGesture Mod(Key key, KeyModifiers extra = KeyModifiers.None) => new(key, CommandKeys.Modifier | extra);
-
     public static readonly WindowShortcut OpenProject = new(KeymapActions.OpenProject);
     public static readonly WindowShortcut NewWindow = new(KeymapActions.NewWindow);
     public static readonly WindowShortcut SearchWorkspace = new(KeymapActions.SearchWorkspace);
@@ -54,10 +52,23 @@ public static class WindowShortcuts
     /// <summary>Opens the find bar of the AI chat that has the keyboard focus; with the focus anywhere else the chord goes on unused.</summary>
     public static readonly WindowShortcut FindInChat = new(KeymapActions.FindInChat);
 
+    /// <summary>A new empty untitled document in the focused pane, saved later with Save As.</summary>
+    public static readonly WindowShortcut NewFile = new(KeymapActions.NewFile);
+    /// <summary>The Keyboard shortcuts view; it has no chord until the user binds one.</summary>
+    public static readonly WindowShortcut KeyboardShortcuts = new(KeymapActions.KeyboardShortcuts);
+    public static readonly WindowShortcut NextTab = new(KeymapActions.NextTab);
+    public static readonly WindowShortcut PreviousTab = new(KeymapActions.PreviousTab);
+
+    /// <summary>The close chord, Cmd+W or Ctrl+W (and Ctrl+F4 off macOS). <see cref="AppCommands"/> runs it before panels and terminals see the key.</summary>
+    public static readonly WindowShortcut CloseTab = new(KeymapActions.CloseTab);
+
+    /// <summary>Selects the nth tab (1 to 9) of the focused pane.</summary>
+    public static readonly IReadOnlyList<WindowShortcut> GoToTab = [.. Enumerable.Range(1, 9).Select(number => new WindowShortcut(KeymapActions.GoToTab(number)))];
+
     /// <summary>The close chord menus show; <see cref="AppCommands"/> decides when it applies.</summary>
-    public static KeyGesture Close => Mod(Key.W);
+    public static KeyGesture Close => CloseTab.Gesture;
 
     /// <summary>Every chord, in dispatch order: a more specific chord precedes the one it would also match.</summary>
     public static IReadOnlyList<WindowShortcut> All { get; } =
-    [OpenProject, NewWindow, SearchWorkspace, GoToFile, NewWorkspace, Settings, ToggleLeft, ToggleRight, ZoomIn, ZoomOut, ZoomReset, Refresh, Back, Forward, UndoClose, RedoClose, FindInChat];
+    [OpenProject, NewFile, NewWindow, SearchWorkspace, GoToFile, NewWorkspace, Settings, ToggleLeft, ToggleRight, ZoomIn, ZoomOut, ZoomReset, Refresh, Back, Forward, UndoClose, RedoClose, FindInChat, NextTab, PreviousTab, .. GoToTab, KeyboardShortcuts];
 }

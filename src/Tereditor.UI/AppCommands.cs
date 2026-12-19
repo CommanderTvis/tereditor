@@ -5,6 +5,8 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
+using Tereditor.Host.Abstractions;
+
 namespace Tereditor.UI;
 
 /// <summary>
@@ -46,8 +48,13 @@ public sealed class AppCommands
     /// </summary>
     public static bool Matches(KeyEventArgs e, char letter) => CommandKeys.Matches(e, letter);
 
-    /// <summary>The close chord: Command-W, or Ctrl+W and Ctrl+F4 off macOS.</summary>
-    public static bool IsClose(KeyEventArgs e) => CommandKeys.IsClose(e);
+    /// <summary>
+    /// The close chord: the active keymap's Close tab (Command-W, or Ctrl+W and Ctrl+F4 off macOS). A layout with no Latin W keeps the
+    /// physical key while the chord is still the default.
+    /// </summary>
+    public static bool IsClose(KeyEventArgs e) =>
+        !ActiveKeymap.Recording && (WindowShortcuts.CloseTab.Matches(e) ||
+            ActiveKeymap.Chords(KeymapActions.CloseTab).Contains(new KeyChord(KeyMods.Mod, "W")) && CommandKeys.IsClose(e));
 
     /// <summary>Tunnel key-down from a window. Returns whether the key was a command and is consumed.</summary>
     public bool KeyDown(WorkbenchWindow window, KeyEventArgs e)
@@ -60,7 +67,7 @@ public sealed class AppCommands
         }
         if (!IsClose(e)) return false;
         // A terminal keeps Ctrl+W (delete word) outside macOS.
-        if (CommandKeys.Modifier != KeyModifiers.Meta && e.Key == Key.W && InTerminal(window)) return false;
+        if (ActiveKeymap.Platform != KeymapPlatform.Mac && e.Key == Key.W && InTerminal(window)) return false;
         Close(window);
         return true;
     }
@@ -84,14 +91,19 @@ public sealed class AppCommands
     /// <summary>Quit without confirmation, for explicit menu and operating-system quit.</summary>
     public void QuitNow() => confirmation.QuitNow();
 
-    /// <summary>Dismisses an open popup first, otherwise requests the docking close. Never closes a window.</summary>
+    /// <summary>
+    /// Dismisses an open popup first, otherwise closes the active tab (the unsaved-changes question runs as for the tab's own close
+    /// button). With no document tab open it closes the window on macOS, where Command-W closes the front window; Windows and Linux
+    /// leave the window open, since Ctrl+W is a tab command there.
+    /// </summary>
     public void Close(WorkbenchWindow window)
     {
         if (window.OwnedWindows.Count > 0) return;
         if (TopLevel.GetTopLevel(window)?.FocusManager?.GetFocusedElement() is Visual focused &&
             focused.FindAncestorOfType<PopupRoot>(true) is { Parent: Popup popup })
         { popup.IsOpen = false; return; }
-        window.RequestClose();
+        if (window.ModalOpen) return;
+        if (!window.RequestClose() && ActiveKeymap.Platform == KeymapPlatform.Mac) window.Close();
     }
 
     private static bool InTerminal(WorkbenchWindow window) =>
