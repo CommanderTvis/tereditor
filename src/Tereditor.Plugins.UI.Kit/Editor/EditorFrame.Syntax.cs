@@ -59,9 +59,9 @@ public sealed partial class EditorFrame
     }
 
     /// <summary>The longest pass the background colorer runs before it shows what it has and starts the next one.</summary>
-    private static readonly TimeSpan PassBudget = TimeSpan.FromMilliseconds(250);
+    internal static TimeSpan PassBudget { get; set; } = TimeSpan.FromMilliseconds(250);
 
-    private bool syntaxPartial;
+    private bool syntaxPartial, syntaxColoredOnce;
 
     /// <summary>Whether the text is too large to color, judged from its byte size first so a huge file is not copied to find out.</summary>
     private bool TooLargeToColor() =>
@@ -83,7 +83,7 @@ public sealed partial class EditorFrame
         syntaxPath = path;
         syntaxLines = lines?.ToArray();
         syntaxLineStyles = lineStyles?.ToArray();
-        syntaxStyles = null; syntaxPartial = false;
+        syntaxStyles = null; syntaxPartial = false; syntaxColoredOnce = false;
         semanticStyles = null;
         RequestSyntax();
     }
@@ -123,6 +123,8 @@ public sealed partial class EditorFrame
         var forced = languageOverride;
         string? detected = null;
         var complete = true;
+        // Once a whole pass has landed, later passes run to the end: a cut would blank colors the file already has.
+        var coloredOnce = syntaxColoredOnce;
         try
         {
             var styles = await Task.Run(async () =>
@@ -133,7 +135,7 @@ public sealed partial class EditorFrame
                 try
                 {
                     highlighter ??= new TextMateHighlighter();
-                    var result = highlighter.Highlight(text, path, lines, token, forced, sniff: lines is null && lineStyles is null, budget: lines is null && lineStyles is null ? PassBudget : null);
+                    var result = highlighter.Highlight(text, path, lines, token, forced, sniff: lines is null && lineStyles is null, budget: lines is null && lineStyles is null && !coloredOnce ? PassBudget : null);
                     detected = highlighter.Detected;
                     complete = highlighter.Complete;
                     if (lineStyles is not null)
@@ -160,7 +162,7 @@ public sealed partial class EditorFrame
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || !syntaxAttached || version != syntaxVersion) return;
-                syntaxStyles = styles; highlightedText = text; syntaxPartial = !complete;
+                syntaxStyles = styles; highlightedText = text; syntaxPartial = !complete; syntaxColoredOnce |= complete;
                 if (DetectedLanguage != detected) { DetectedLanguage = detected; LanguageDetected?.Invoke(this, EventArgs.Empty); }
                 ApplySyntaxTheme(); RevealHighlighting();
             });
@@ -172,6 +174,7 @@ public sealed partial class EditorFrame
             {
                 if (!token.IsCancellationRequested && syntaxAttached && version == syntaxVersion)
                 {
+                    syntaxPartial = false;
                     Editor.ClearTextStyles(); RevealHighlighting();
                     Editor.ReportOperationFailure(error);
                 }

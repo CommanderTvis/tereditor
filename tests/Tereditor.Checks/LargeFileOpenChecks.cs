@@ -6,6 +6,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 
 using Tereditor.Plugins.UI.Kit.Editor;
+using Tereditor.Scintilla;
 
 namespace Tereditor.Checks;
 
@@ -129,13 +130,14 @@ internal static class LargeFileOpenChecks
     internal static void Run()
     {
         Policies();
+        Rows();
+        ColorsStay();
         Open(Html(2000, 80), wrap: true);
         // The old code took 20 s here, so a failure shows at once rather than after the 1.6 M cases.
         Check(new("300 K long lines", Html(300_000, 20_000)), wrap: true);
         foreach (var shape in Shapes(1_600_000)) foreach (var wrap in new[] { true, false }) Check(shape, wrap);
-        var big = Shapes(20_000_000);
-        Check(big[2], wrap: true);
-        Check(big[0], wrap: false);
+        Check(new("one minified line", Html(20_000_000, 0)), wrap: true);
+        Check(new("normal lines", Html(20_000_000, 80)), wrap: false);
         Console.WriteLine("PASS Large files: 1.6 M and 20 M characters open at once in every line shape, stay editable and are never shaped whole");
     }
 
@@ -174,5 +176,91 @@ internal static class LargeFileOpenChecks
         Require(stepped.Complete && passes > 1, "A pass with no time left did not stop.");
         Require(last.SequenceEqual(whole), "Passes cut by the time budget color differently from one whole pass.");
         Require(new TextMateHighlighter().Highlight(lines, "a.html", null, default, budget: TimeSpan.FromMinutes(1)).SequenceEqual(whole), "A generous budget changed the colors.");
+    }
+
+    /// <summary>A long line's rows stay inside the pane whatever they hold, and a line that grows past the limit by an edit wraps too.</summary>
+    private static void Rows()
+    {
+        // Wide characters and tabs count more than a space does, so no row runs past the pane and clips text nobody can scroll to.
+        var wide = string.Concat(Enumerable.Repeat("漢字\tabc", 4000));
+        var editor = new ScintillaEditor(wide, EditorChecks.Font) { WrapToPane = true };
+        var window = new Window { Width = 700, Height = 400, Content = editor };
+        try
+        {
+            window.Show();
+            Pump();
+            var right = 0;
+            for (var position = 0; position < 8000; position += 97) right = Math.Max(right, (int)editor.Document.Send(Tereditor.Scintilla.ScintillaMessage.PointXFromPosition, 0, position));
+            Require(right <= editor.Bounds.Width, $"A row of a long line with wide characters and tabs ran to {right} px in a pane of {editor.Bounds.Width:0} px.");
+            Require(editor.ContentHeight > 50 * 14, "A long line did not wrap into rows.");
+        }
+        finally { window.Close(); }
+
+        // Joining two lines past the limit, with wrapping off, wraps the joined line.
+        var halves = new string('a', 6000) + "\n" + new string('b', 6000);
+        var joiner = new ScintillaEditor(halves, EditorChecks.Font);
+        window = new Window { Width = 700, Height = 400, Content = joiner };
+        try
+        {
+            window.Show();
+            Pump();
+            var before = joiner.ContentHeight;
+            joiner.Focus();
+            joiner.SelectRange(6000, 1);
+            window.KeyPress(Avalonia.Input.Key.Delete, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null);
+            window.KeyRelease(Avalonia.Input.Key.Delete, Avalonia.Input.RawInputModifiers.None, Avalonia.Input.PhysicalKey.None, null);
+            for (var turn = 0; turn < 20; turn++) { Pump(); Thread.Sleep(5); }
+            Require(joiner.Text.Length == 12_000, "The newline was not deleted.");
+            Require(joiner.ContentHeight > before * 10, $"A line joined past the limit did not wrap ({before:0} px before, {joiner.ContentHeight:0} after).");
+        }
+        finally { window.Close(); }
+    }
+
+    /// <summary>An edit that changes the tokenizer state of a whole colored file never blanks the colors below it while the new pass runs.</summary>
+    private static void ColorsStay()
+    {
+        // Under the 1 Mi limit and long enough that a pass outlasts its time budget.
+        var text = Html(1_000_000, 80);
+        var frame = new EditorFrame(text, "stay");
+        var window = new Window { Width = 1000, Height = 700, Content = frame };
+        var budget = EditorFrame.PassBudget;
+        try
+        {
+            frame.Highlight("stay.html");
+            window.Show();
+            var tail = Encoding.UTF8.GetByteCount(text.AsSpan(0, text.LastIndexOf("</html>", StringComparison.Ordinal) + 2));
+            long Style(int at) => frame.Editor.Document.Send(ScintillaMessage.GetStyleAt, at);
+            var timer = Stopwatch.StartNew();
+            // Colored text sits at style 40 and up, one per role; 40 is plain foreground, 0 is not styled yet.
+            while (Style(tail) is 0 or 40) { Pump(); Thread.Sleep(2); if (timer.Elapsed > TimeSpan.FromMinutes(2)) throw new TimeoutException("The text never got colors."); }
+            // From here a budget far below a pass makes every pass that has one stop early, however fast the machine is.
+            EditorFrame.PassBudget = TimeSpan.FromMilliseconds(1);
+            frame.Editor.Focus();
+            frame.Editor.SelectRange(0, 0);
+            Pump();
+            // "<!--" opens a comment that runs to the end of the file.
+            foreach (var key in "<!--")
+            {
+                window.KeyTextInput(key.ToString());
+                tail++;
+                Require(Style(tail) != 40, "Typing blanked the colors at the end of a colored file.");
+            }
+            timer.Restart();
+            while (timer.Elapsed < TimeSpan.FromSeconds(2))
+            {
+                Pump();
+                Require(Style(tail) != 40, "The colors at the end of a colored file blanked while the new pass ran.");
+                Thread.Sleep(5);
+            }
+            var comment = (byte)Array.IndexOf(TextMateHighlighter.Roles, "comment");
+            timer.Restart();
+            while (Style(tail) != 40 + comment)
+            {
+                Pump();
+                if (timer.Elapsed > TimeSpan.FromSeconds(30)) throw new InvalidOperationException($"The new pass did not color the rest of the file as a comment (style {Style(tail)}).");
+                Thread.Sleep(5);
+            }
+        }
+        finally { EditorFrame.PassBudget = budget; window.Close(); }
     }
 }

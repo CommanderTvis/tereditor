@@ -1240,8 +1240,8 @@ internal sealed class Editor : IDocumentWatcher, IDisposable
                     topLine = Math.Clamp(cs.DisplayFromDoc(Math.Max(0, docTop + change.LinesAdded)), 0, MaxScrollPos);
             }
             view.Invalidate(lineOfChange, only: change.LinesAdded == 0);
-            if (!forcedWrap && insertion) FindLongLine(lineOfChange, lineOfChange + Math.Max(0, change.LinesAdded));
-            else if (forcedWrap && doc.Length == 0) { forcedWrap = false; NeedWrapping(); }
+            if (!forcedWrap) FindLongLine(lineOfChange, lineOfChange + Math.Max(0, change.LinesAdded));
+            else if (doc.Length == 0) { forcedWrap = false; NeedWrapping(); }
             if (Wrapping) RewrapChanged(lineOfChange, lineOfChange + Math.Max(0, change.LinesAdded));
             topLine = Math.Clamp(topLine, 0, MaxScrollPos);
             revision++;

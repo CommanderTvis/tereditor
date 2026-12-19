@@ -506,7 +506,8 @@ edits made while detached, before any cached syntax styles can be recolored.
 Theme changes recolor existing tokens.
 Highlighting is bounded to 1 Mi characters per document and 10 000 UTF-16 units per
 line. Larger inputs remain readable with plain text and existing diff line styles.
-A pass has a time budget of 250 ms, checked between lines. A pass that runs out shows the colors it has and the next
+A pass has a time budget of 250 ms, checked between lines, until the document has had one whole pass; after that a pass runs to the end,
+so an edit that changes the tokenizer state never blanks colors the file already has. A pass that runs out shows the colors it has and the next
 pass resumes after the lines it cached, so a large file takes its colors in steps and never holds the window; passes cut
 by the budget color exactly as one whole pass does (`--large-file-open`). A text of up to 100 000 bytes stays hidden until
 its first colors land, to avoid a flash of plain text; a larger one shows at once and `HighlightingReady` completes at once.
@@ -600,7 +601,7 @@ Settings pages show a boolean as a `CheckBox` holding a label and a muted descri
 `--large-file-open` opens generated HTML of 1.6 M characters (normal lines, 20 000-character lines and one minified
 line, wrapped and not) and of 20 M characters in a 1000×700 headless window. Each must show its text, take a key at the
 start and in the middle, and scroll, each under a 5 s ceiling that a loaded runner meets with a wide margin (this
-machine takes 50 to 800 ms to open and a few hundred milliseconds per key, most of that the headless frame). The
+machine takes 50 to 800 ms to open; a key takes about 230 ms at every size, a 2 000-character file too, so that cost is not the file). The
 check also counts work, which does not stretch with load: a file with long lines shapes less than 256 KiB of text, so it fails when a
 line is shaped whole. The colorer's line limit and pass budget are checked without a window. The old code took 20 s to open
 300 K characters of 20 000-character lines with the default wrap, and did not finish 1.6 M. `--large-file-open-report [sizes]` prints the phases.

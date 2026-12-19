@@ -302,22 +302,33 @@ internal sealed partial class EditView(LineShaper shaper)
     }
 
     /// <summary>
-    /// Row starts for a long line: as many characters as fit the width at the space width, preferring a break at a space or punctuation
-    /// in the last quarter. Nothing is shaped, so the cost is one pass over the bytes. Wide glyphs can overflow a row, which clips.
+    /// Row starts for a long line: as many characters as fit the width, counted without shaping at the widest ASCII advance (the
+    /// space width in a monospace font), a tab stop for a tab, two cells for other characters and four for a control, preferring a break
+    /// at a space or punctuation in the last quarter. The cost is one pass over the bytes. Counting wide keeps a row inside the width.
     /// </summary>
-    private static List<int> FixedRows(byte[] text, ViewStyle style, float wrapWidth)
+    private List<int> FixedRows(byte[] text, ViewStyle style, float wrapWidth)
     {
-        var columns = float.IsFinite(wrapWidth) && wrapWidth > 0 && style.SpaceWidth > 0 ? (int)(wrapWidth / style.SpaceWidth) : 1000;
-        columns = Math.Max(8, columns);
+        var cell = Math.Max(1f, style.MaxAsciiAdvance > 0 ? style.MaxAsciiAdvance : style.SpaceWidth);
+        var limit = float.IsFinite(wrapWidth) && wrapWidth > 0 ? Math.Max(wrapWidth, 8 * cell) : 1000 * cell;
+        var tab = Math.Max(cell, TabPixels(style));
         List<int> starts = [0];
         var position = 0;
         while (true)
         {
             var end = position;
-            for (var count = 0; end < text.Length && count < columns; count++)
-                do end++; while (end < text.Length && (text[end] & 0xC0) == 0x80);
+            var width = 0f;
+            while (end < text.Length)
+            {
+                var next = end + 1;
+                while (next < text.Length && (text[next] & 0xC0) == 0x80) next++;
+                var b = text[end];
+                var advance = b == (byte)'\t' ? tab : b is >= 0x20 and < 0x7F ? cell : b < 0x80 ? 4 * cell : 2 * cell;
+                if (width + advance > limit && end > position) break;
+                width += advance;
+                end = next;
+            }
             if (end >= text.Length) break;
-            for (var back = end; back > end - columns / 4 && back > position; back--)
+            for (var back = end; back > end - (end - position) / 4 && back > position; back--)
                 if ((text[back] & 0xC0) != 0x80 && IsBreak(text, back)) { end = back; break; }
             starts.Add(end);
             position = end;
