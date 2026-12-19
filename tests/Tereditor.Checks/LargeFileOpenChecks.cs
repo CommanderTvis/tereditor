@@ -44,9 +44,9 @@ internal static class LargeFileOpenChecks
         new("one minified line", Html(characters, 0))
     ];
 
-    internal sealed record Timing(double Window, double Ready, double Typing, double Scroll);
+    internal sealed record Timing(double Window, double Ready, double Colored, double Typing, double Scroll);
 
-    /// <summary>Opens <paramref name="text"/> as an HTML file in a 1000×700 window. Window is open until the first frame, Ready until highlighting settles, Typing is the slowest of five keys.</summary>
+    /// <summary>Opens <paramref name="text"/> as an HTML file in a 1000×700 window. Window is open until the first frame, Ready until the editor is revealed, Colored until the end of the text has colors (-1 when the text is too large to color), Typing is the median of five keys after a first one.</summary>
     internal static Timing Open(string text, bool wrap)
     {
         var timer = Stopwatch.StartNew();
@@ -68,21 +68,34 @@ internal static class LargeFileOpenChecks
             }
             Pump();
             var ready = timer.Elapsed.TotalMilliseconds;
+            var colored = -1d;
+            if (text.Length <= 1_048_576)
+            {
+                var tail = Encoding.UTF8.GetByteCount(text.AsSpan(0, text.LastIndexOf("</html>", StringComparison.Ordinal) + 2));
+                while (frame.Editor.Document.Send(Tereditor.Scintilla.ScintillaMessage.GetStyleAt, tail) == 0)
+                {
+                    Pump();
+                    if (timer.Elapsed > TimeSpan.FromMinutes(2)) throw new TimeoutException("The end of the text never got colors.");
+                    Thread.Sleep(2);
+                }
+                colored = timer.Elapsed.TotalMilliseconds;
+            }
             frame.Editor.Focus();
             frame.Editor.SelectRange(0, 0);
             Pump();
-            var typing = 0d;
-            for (var key = 0; key < 5; key++)
+            var keys = new List<double>();
+            for (var key = 0; key < 6; key++)
             {
                 var start = timer.Elapsed;
                 window.KeyTextInput("x");
                 Pump();
-                typing = Math.Max(typing, (timer.Elapsed - start).TotalMilliseconds);
+                keys.Add((timer.Elapsed - start).TotalMilliseconds);
             }
-            if (!frame.Editor.Text.StartsWith("xxxxx", StringComparison.Ordinal)) throw new InvalidOperationException("Typing did not reach the document.");
+            var typing = keys.Skip(1).Order().ElementAt(2);
+            if (!frame.Editor.Text.StartsWith("xxxxxx", StringComparison.Ordinal)) throw new InvalidOperationException("Typing did not reach the document.");
             var scrollStart = timer.Elapsed;
             for (var step = 1; step <= 10; step++) { frame.Editor.ScrollToPixel(step * 300); Pump(); }
-            return new(shown, ready, typing, (timer.Elapsed - scrollStart).TotalMilliseconds / 10);
+            return new(shown, ready, colored, typing, (timer.Elapsed - scrollStart).TotalMilliseconds / 10);
         }
         finally { window.Close(); }
     }
@@ -95,7 +108,7 @@ internal static class LargeFileOpenChecks
                 foreach (var wrap in new[] { true, false })
             {
                 var timing = Open(shape.Text, wrap);
-                Console.WriteLine($"{size / 1_000_000.0:0.0} M {shape.Name}{(wrap ? ", wrapped" : "")}: window {timing.Window:0} ms, ready {timing.Ready:0} ms, key {timing.Typing:0} ms, scroll step {timing.Scroll:0} ms");
+                Console.WriteLine($"{size / 1_000_000.0:0.0} M {shape.Name}{(wrap ? ", wrapped" : "")}: window {timing.Window:0} ms, revealed {timing.Ready:0} ms, colored {timing.Colored:0} ms, key {timing.Typing:0} ms, scroll step {timing.Scroll:0} ms");
             }
     }
 }

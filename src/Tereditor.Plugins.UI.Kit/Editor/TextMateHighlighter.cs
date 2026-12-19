@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics;
 using System.Text;
 
 using TextMateSharp.Grammars;
@@ -20,6 +21,10 @@ internal sealed class TextMateHighlighter
     /// <summary>The language choice that forces plain text, because an empty choice means "detect".</summary>
     internal const string PlainText = "plain";
     internal const int MaximumCharacters = 1_048_576;
+    /// <summary>Longer lines are not tokenized: a minified line costs seconds, and its colors are no use.</summary>
+    internal const int MaximumLineCharacters = 10_000;
+    /// <summary>Texts up to this size are hidden until their first colors arrive; larger ones show at once and color in the background.</summary>
+    internal const int HiddenUntilColoredCharacters = 100_000;
     private static readonly Lazy<Options> Catalog = new(() => new());
     private CustomGrammar[] custom = CustomHighlighting.Current;
     // Grammars load once and are shared by every editor: a registry costs far more than a pass over a small diff.
@@ -35,6 +40,8 @@ internal sealed class TextMateHighlighter
     internal int TokenizedLines { get; private set; }
     /// <summary>The scope the last <see cref="Highlight"/> call used, or null for plain text.</summary>
     internal string? Detected { get; private set; }
+    /// <summary>False when the last <see cref="Highlight"/> call stopped at its time budget; the next call carries on from the lines it cached.</summary>
+    internal bool Complete { get; private set; } = true;
     private sealed record CachedLine(string Text, IStateStack? Before, IStateStack? After, byte[] Styles);
 
     private static readonly Lazy<Dictionary<string, string>> LanguageNames = new(() =>
@@ -92,10 +99,10 @@ internal sealed class TextMateHighlighter
         return Detect(path, custom ?? CustomHighlighting.Current) ?? (text is null ? null : SyntaxDetection.Sniff(text));
     }
 
-    internal byte[] Highlight(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced = null, bool sniff = false)
+    internal byte[] Highlight(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced = null, bool sniff = false, TimeSpan? budget = null)
     {
         token.ThrowIfCancellationRequested();
-        lock (SharedLock) return HighlightShared(text, path, rows, token, forced, sniff);
+        lock (SharedLock) return HighlightShared(text, path, rows, token, forced, sniff, budget);
     }
 
     private IGrammar? LoadOrNull(string detected)
@@ -124,7 +131,7 @@ internal sealed class TextMateHighlighter
         return SharedGrammars[detected] = sharedRegistry.LoadGrammar(detected);
     }
 
-    private byte[] HighlightShared(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced, bool sniff)
+    private byte[] HighlightShared(string text, string path, IReadOnlyList<SyntaxLine>? rows, CancellationToken token, string? forced, bool sniff, TimeSpan? budget)
     {
         var current = CustomHighlighting.Current;
         if (!ReferenceEquals(custom, current))
@@ -151,6 +158,8 @@ internal sealed class TextMateHighlighter
         }
         Detected = used;
         TokenizedLines = 0;
+        Complete = true;
+        var clock = Stopwatch.StartNew();
         var styles = new byte[Encoding.UTF8.GetByteCount(text)];
         if (grammar is null || text.Length > MaximumCharacters) return styles;
         var lines = SplitLines(text);
@@ -161,6 +170,8 @@ internal sealed class TextMateHighlighter
         for (var index = 0; index < lines.Count; index++)
         {
             token.ThrowIfCancellationRequested();
+            // Stopping keeps the lines done so far in the cache, so the next call resumes after them.
+            if (budget is { } limit && rows is null && clock.Elapsed > limit && TokenizedLines > 0) { Complete = false; break; }
             var (line, ending) = lines[index];
             var row = rows is not null && index < rows.Count ? rows[index] : new SyntaxLine(0, false, true);
             if (row.Reset) { oldState = null; newState = null; }
@@ -191,9 +202,9 @@ internal sealed class TextMateHighlighter
     {
         TokenizedLines++;
         var styles = new byte[Encoding.UTF8.GetByteCount(line)];
-        if (line.Length > 16_384) return new(line, state, null, styles);
+        if (line.Length > MaximumLineCharacters) return new(line, state, state, styles);
         // No time limit: a line stopped early returns the mid-line rule stack (e.g. still inside a string), which then mis-scopes every later line and
-        // makes cached styles depend on machine load. The 16 KiB line cap above bounds the work instead.
+        // makes cached styles depend on machine load. The line cap above bounds the work, and a pass budget stops between lines.
         var result = grammar!.TokenizeLine(line, state!, TimeSpan.MaxValue);
         foreach (var token in result.Tokens)
         {

@@ -110,6 +110,8 @@ public sealed partial class ScintillaEditor : Control, IDisposable
         get => document.Text();
         set { document.SetText(value); Changed(); }
     }
+    /// <summary>The document size in UTF-8 bytes, without copying the text.</summary>
+    public int ByteLength => checked((int)document.Send(ScintillaMessage.GetLength));
     public bool IsModified => document.Send(ScintillaMessage.GetModify) != 0;
     public int FirstVisibleLine => checked((int)document.Send(ScintillaMessage.GetFirstVisibleLine));
     public bool IsReadOnly

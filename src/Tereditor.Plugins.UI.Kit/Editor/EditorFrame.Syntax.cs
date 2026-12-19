@@ -58,6 +58,16 @@ public sealed partial class EditorFrame
         firstHighlight.TrySetResult();
     }
 
+    /// <summary>The longest pass the background colorer runs before it shows what it has and starts the next one.</summary>
+    private static readonly TimeSpan PassBudget = TimeSpan.FromMilliseconds(250);
+
+    private bool syntaxPartial;
+
+    /// <summary>Whether the text is too large to color, judged from its byte size first so a huge file is not copied to find out.</summary>
+    private bool TooLargeToColor() =>
+        Editor.ByteLength / 3 > TextMateHighlighter.MaximumCharacters
+        || (Editor.ByteLength > TextMateHighlighter.MaximumCharacters && Editor.Text.Length > TextMateHighlighter.MaximumCharacters);
+
     /// <summary>Enables background TextMate highlighting, optionally projecting diff rows and their whole-line styles.</summary>
     public void Highlight(string path, IReadOnlyList<SyntaxLine>? lines = null, IReadOnlyList<int>? lineStyles = null)
     {
@@ -66,11 +76,14 @@ public sealed partial class EditorFrame
         if (lineStyles is not null) ArgumentOutOfRangeException.ThrowIfGreaterThan(Editor.LineStyles.Count, 11);
         if (lines is not null && lines.Any(line => line.PrefixLength < 0))
             throw new ArgumentException("Source prefix length cannot be negative.", nameof(lines));
-        if (!deferSyntaxColors && !firstHighlight.Task.IsCompleted) this.FindControl<Avalonia.Controls.ContentControl>("EditorBody")!.Opacity = 0;
+        // A large text shows at once and takes its colors as they come; a small one waits for them to avoid a flash of plain text.
+        if (!deferSyntaxColors && !firstHighlight.Task.IsCompleted && Editor.ByteLength <= TextMateHighlighter.HiddenUntilColoredCharacters)
+            this.FindControl<Avalonia.Controls.ContentControl>("EditorBody")!.Opacity = 0;
+        else if (Editor.ByteLength > TextMateHighlighter.HiddenUntilColoredCharacters) firstHighlight.TrySetResult();
         syntaxPath = path;
         syntaxLines = lines?.ToArray();
         syntaxLineStyles = lineStyles?.ToArray();
-        syntaxStyles = null;
+        syntaxStyles = null; syntaxPartial = false;
         semanticStyles = null;
         RequestSyntax();
     }
@@ -88,14 +101,7 @@ public sealed partial class EditorFrame
         syntaxCancellation = cancellation;
         var token = cancellation.Token;
         var version = ++syntaxVersion;
-        var text = Editor.Text;
-        if (syntaxStyles is not null && highlightedText == text)
-        {
-            ApplySyntaxTheme(); RevealHighlighting();
-            syntaxCancellation = null; cancellation.Dispose();
-            return;
-        }
-        if (text.Length > TextMateHighlighter.MaximumCharacters)
+        if (TooLargeToColor())
         {
             if (syntaxLineStyles is null) Editor.ClearTextStyles();
             else Editor.StyleLines(syntaxLineStyles);
@@ -104,11 +110,19 @@ public sealed partial class EditorFrame
             cancellation.Dispose();
             return;
         }
+        var text = Editor.Text;
+        if (syntaxStyles is not null && highlightedText == text && !syntaxPartial)
+        {
+            ApplySyntaxTheme(); RevealHighlighting();
+            syntaxCancellation = null; cancellation.Dispose();
+            return;
+        }
         var path = syntaxPath;
         var lines = syntaxLines;
         var lineStyles = syntaxLineStyles;
         var forced = languageOverride;
         string? detected = null;
+        var complete = true;
         try
         {
             var styles = await Task.Run(async () =>
@@ -119,8 +133,9 @@ public sealed partial class EditorFrame
                 try
                 {
                     highlighter ??= new TextMateHighlighter();
-                    var result = highlighter.Highlight(text, path, lines, token, forced, sniff: lines is null && lineStyles is null);
+                    var result = highlighter.Highlight(text, path, lines, token, forced, sniff: lines is null && lineStyles is null, budget: lines is null && lineStyles is null ? PassBudget : null);
                     detected = highlighter.Detected;
+                    complete = highlighter.Complete;
                     if (lineStyles is not null)
                     {
                         var row = 0;
@@ -145,7 +160,7 @@ public sealed partial class EditorFrame
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || !syntaxAttached || version != syntaxVersion) return;
-                syntaxStyles = styles; highlightedText = text;
+                syntaxStyles = styles; highlightedText = text; syntaxPartial = !complete;
                 if (DetectedLanguage != detected) { DetectedLanguage = detected; LanguageDetected?.Invoke(this, EventArgs.Empty); }
                 ApplySyntaxTheme(); RevealHighlighting();
             });
@@ -166,8 +181,11 @@ public sealed partial class EditorFrame
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (ReferenceEquals(syntaxCancellation, cancellation)) syntaxCancellation = null;
+                var current = ReferenceEquals(syntaxCancellation, cancellation);
+                if (current) syntaxCancellation = null;
                 cancellation.Dispose();
+                // A pass that stopped at its budget is followed by the next one, which resumes after the lines it colored.
+                if (current && syntaxPartial && syntaxAttached && !syntaxDisposed && version == syntaxVersion) RequestSyntax();
             });
         }
     }
@@ -186,7 +204,7 @@ public sealed partial class EditorFrame
         if (syntaxStyles is not null && highlightedText != Editor.Text) syntaxStyles = null;
         if (semanticStyles is not null && semanticText != Editor.Text) RebaseSemanticStyles(Editor.Text);
         if (syntaxDisposed || (deferSyntaxColors && semanticStyles is null) || (syntaxStyles is null && semanticStyles is null)) return;
-        if (syntaxStyles is null && syntaxPath is not null && !deferSyntaxColors && Editor.Text.Length <= TextMateHighlighter.MaximumCharacters) return;
+        if (syntaxStyles is null && syntaxPath is not null && !deferSyntaxColors && !TooLargeToColor()) return;
         var palette = new List<ScintillaLineStyle>();
         for (var kind = -1; kind < (syntaxLineStyles is null ? 0 : Editor.LineStyles.Count); kind++)
         {
