@@ -68,7 +68,7 @@ internal sealed partial class OnboardingView
             try
             {
                 // The app's own host may still be reading the login shell's PATH; an agent found there must not read as missing.
-                await Tereditor.Plugins.Api.Host.ExecutableSearch.WhenResolvedAsync(lifetime.Token);
+                await Tereditor.Host.Core.ToolPathResolution.WhenResolvedAsync(lifetime.Token);
                 var probed = await Task.Run(() => wanted.Select(kind => (kind.PluginId, AgentExecutable.Probe(kind.Command).Installed)).ToArray(), lifetime.Token);
                 foreach (var (plugin, installed) in probed) if (installed is { } known) found[plugin] = known;
             }

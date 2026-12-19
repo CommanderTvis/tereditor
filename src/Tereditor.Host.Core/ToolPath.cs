@@ -439,3 +439,10 @@ internal sealed record CachedToolPath(string? Shell, string? Path);
 
 [JsonSerializable(typeof(CachedToolPath))]
 internal sealed partial class ToolPathJson : JsonSerializerContext;
+/// <summary>For the app's own views: waits for the in-process host's tool PATH without reaching the plugin host API.</summary>
+public static class ToolPathResolution
+{
+    /// <summary>Completes once the host has resolved the user's PATH, or failed to; at once when it is not resolving.</summary>
+    /// <param name="cancellationToken">Stops the wait, not the resolution.</param>
+    public static Task WhenResolvedAsync(CancellationToken cancellationToken = default) => ExecutableSearch.WhenResolvedAsync(cancellationToken);
+}
