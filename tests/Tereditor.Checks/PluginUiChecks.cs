@@ -501,8 +501,8 @@ internal static partial class PluginUiChecks
         var nested = Find<Grid>(settings, "PluginSettingsNavigation");
         var navigationList = (Panel)nested.Parent!;
         Require(nested.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "Settings_plugin_fixture_fixture") &&
-            navigationList.Children.IndexOf(nested) == navigationList.Children.IndexOf(Find<Button>(settings, "Settings_Plugins")) + 1,
-            "A plugin's settings page is listed under Plugins, as the fork groups them.");
+            navigationList.Children.IndexOf(nested) == navigationList.Children.IndexOf(Find<Grid>(settings, "SettingsPluginsRow")) + 1,
+            "A plugin's settings page is listed under the Plugins row, as the fork groups them.");
         settings.UpdateLayout();
         var guide = Find<Border>(settings, "PluginSettingsGuide");
         var parentIcon = ((Panel)Find<Button>(settings, "Settings_Plugins").Content!).Children[0];
