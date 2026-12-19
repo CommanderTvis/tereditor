@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-19 — CI repaired, shortcuts
+
+Seven red checks fixed at the root (merge left a duplicate gate case, setup guide crossed a boundary, profile test data lacked the Settings size fields, a spacing value, nav row layout check, stress check waits for the animation). Cmd/Ctrl+N opens an untitled tab, Cmd/Ctrl+W closes a tab, a Keyboard shortcuts view lists them. Cloud only; syntax auto-detection is waiting for a rebase on main.
+
 ## 2026-12-18 — Tester fixes batch
 
 Images draw in the viewer and image diffs read as cards; Git Graph rows start at the top with a commit hover card; Model providers and Settings scroll and size fixed (dialog uses most of the window, nav shows parents); tunnel settings follow the Tailscale plugin; Memory guard is off by default with a limit per terminal; tools are found on the login-shell PATH on macOS (Settings › Host shows it). The plugin-shared-frames check awaits the failure. Checked in the cloud only; none seen live.
