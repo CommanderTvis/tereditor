@@ -116,8 +116,10 @@ Plugins from `~/.tereditor/plugins/<id>/` are listed too and follow the same swi
 ### Write your own plugin
 
 A plugin is a folder with a manifest, `tereditor-plugin.json`, and the .NET assemblies it names. The
-[Stress sample](../samples/plugins/stress) shows many kinds of controls and has buttons that make it misbehave on
-purpose (lag, freeze, hang, loop, crash, exit, use all memory, flood), so you can see how tereditor copes. The
+[Stress sample](../samples/plugins/stress) shows many kinds of controls (text, input method, lists, menus, a dropdown,
+sliders, dragging in and out, the clipboard, animation) and has buttons that make it misbehave on purpose (lag, freeze,
+hang, loop, crash, exit, use all memory, flood, a huge popup, nonstop repaints, a slow start), so you can see how
+tereditor copes. The
 [Hello sample](../samples/plugins/hello) is a complete one: an agent tool, a method, a counter it remembers in a state
 file and pushes on a channel, and a side tool that shows the counter and adds to it.
 

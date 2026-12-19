@@ -108,8 +108,10 @@ and roster registration still precede reconciliation, preserving dormant tools a
   to open leaves the plugin dormant and logged until its row changes. A session the host ends (the process ended
   or was replaced) unmounts its activation and schedules a pass, so a row that is still or again active opens a new
   session even when the app never saw it leave `active`. The plugin's views are `RemoteSurface`s
-  (shared by desktop, Android and Browser): each decodes a surface's tiles off the UI thread into a bitmap drawn 1:1
-  at device pixels, applies moves before tiles, acknowledges each frame once drawn, pushes its size, scale and the
+  (shared by desktop, Android and Browser): each draws a shared frame straight from its slot (no copy; snapped to whole
+  device pixels) or decodes a surface's tiles off the UI thread into a bitmap drawn 1:1 at device pixels, applies moves
+  before tiles, acknowledges each frame once the renderer drew it, carries a drag the plugin starts on as the app's own
+  while a press on it is held, pushes its size, scale and the
   kit theme, forwards pointer, wheel, key and text input, moves focus in on Tab or a click and on when the plugin's
   last element is tabbed past, sizes itself to what the plugin's control asks for, closes its surface after 2
   seconds detached and opens a new one when shown again, since the workbench keeps a tool's control while it is

@@ -50,7 +50,9 @@ lent across it, and the process at its other end. [the Plugin API spec](../Tered
   `SurfacePixels` (moves, applied the same way on both ends), `IPluginSurface` (a client's end of one surface, with
   the number the host gave it) and `IPluginSurfaceService` (a client context's surfaces). `SharedFrameBuffer`: a surface's shared frame
   buffer, made by the host and mapped by the runner from the descriptor the host lends with `surface.buffer`'s answer,
-  with its slots and the raw tiles the host reads out of a slot (Plugin API spec, UI halves, shared frames).
+  with its slots, a slot's address for a reader that draws straight from it, the raw tiles the host reads out of a slot,
+  and the kind a host makes for the kinds a runner names (`Choose`; only CPU pixels) (Plugin API spec, UI halves, shared
+  frames). `SurfaceDrag`: text a plugin drags out of a surface.
   `TileCodec`: one color as 4 bytes, raw pixels for the host's tiles from a shared frame, else
   QOI without its header; decoding refuses short, long or malformed data. `IsolationPeer.OneWay` carries bytes beside
   its payload for frames.

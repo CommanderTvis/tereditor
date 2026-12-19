@@ -1167,25 +1167,35 @@ sample, `--plugin-isolated-ui` with the UI-only outsider fixture). Every shippin
   runner never sends one. The runner draws the frame into the next slot and sends a frame message naming the slot, with
   its damage as tiles that carry no bytes and no moves. The host holds it to the same caps, checks the slot and the size
   against a buffer it made, and hands the client the frame with the buffer (`SurfaceSharedFrame`), holding the mapping
-  for it (`SharedFrameBuffer.Acquire`); the client copies each damaged tile straight out of the slot into the frame's
-  pixels and lets go, and a mapping goes only when the host and every reader let go, so a resize or an ended session
-  never unmaps memory a client is reading. The frame's ack, as before, lets the runner draw the next one, so one frame
-  is in flight and a slot is written only after the frame that used it was taken. A resize makes a new buffer, the one before
+  for it (`SharedFrameBuffer.Acquire`). The client copies nothing: it holds the slot (`SharedSlot`, one more hold on the
+  mapping) and its renderer draws the slot's memory as an image (`SKImage.FromPixels`) in a custom draw operation that holds
+  it too, so a mapping goes only when the host, the frame shown and every draw operation the renderer may still run let
+  go, and a resize or an ended session never unmaps memory being drawn. Where the canvas maps one frame pixel to one device
+  pixel the slot is drawn at a whole device pixel without filtering, so text is sharp at every scale even when the surface
+  sits between device pixels; a frame of the scale before a change is scaled smoothly to its size until the frame of the
+  new scale comes. The frame's ack goes once the renderer drew the slot (or after 100 ms when nothing draws it, as for a
+  covered view), so one frame is in flight, frames follow the display's pace, and a slot, written again only after two
+  later frames were acknowledged, never changes while it is drawn. A resize makes a new buffer, the one before
   is kept while a frame of its size may be in flight, and a closed popup, a closed surface or an ended session releases
   its buffers. A host that offers no buffer (a remote client's session) refuses, and the runner sends tiles; so does a
-  runner that is still waiting for its buffer. The buffer's kind (`SharedFrameBuffer.CpuBgra`) is the seam for a GPU
-  texture shared across processes later (an IOSurface, a D3D11 shared handle, a dmabuf). Pending: the client keeps
-  its own copy of the pixels and copies the whole frame into the bitmap it draws, since a bitmap's lock is not promised
-  to hold the last present (copying only the damage there left stale popup pixels); frames are paced by the runner's
-  16 ms render timer and the ack, not by the client's display, and rendering sooner (after input or each ack) makes the
-  flyout and dialog steps of `--plugin-surface` fail now and then, a popup race still to find; no GPU texture kind
-  exists; the plugin draws through Avalonia, with no plain SkiaSharp surface API yet.
+  runner that is still waiting for its buffer. The runner names the kinds of buffer it can draw into (`Kinds`, its
+  preference first; none means CPU pixels) and the host makes the first it can (`SharedFrameBuffer.Choose`), else refuses:
+  only `SharedFrameBuffer.CpuBgra` is made. `iosurface` and `d3d11-shared` are reserved for GPU textures shared across
+  processes; pending, since the runner draws with Skia's CPU raster and the app would import them through Avalonia's GPU
+  interop. The runner renders right after input, an ack or a resize (one pass at a time: rendering runs pending jobs, and
+  a pass run inside another sent two frames at once, the popup race the 16 ms timer used to hide) and on its timer
+  otherwise. Pending: frames of tiles (remote clients) are still decoded into the client's own pixels and copied whole
+  into a bitmap; the plugin draws through Avalonia, with no plain SkiaSharp surface API yet.
 - Clipboard and drops. Text the plugin copies goes to the client whose surface last had input
   (`surface.clipboard`, held to 1 MiB), which puts it on its clipboard only shortly after input to that surface, as with
   popups. The plugin never reads the app's clipboard: the client pushes its text (`SurfaceInputKind.Clipboard`) with
   the paste shortcut, just before the keys, so a paste from the plugin's own menu pastes what the plugin copied last. A
   drag from the app over a surface arrives as drag input (`DragEnter`, `DragOver`, `DragLeave`, `Drop`) carrying text
-  or local file paths, one per line, always as a copy. Dragging out of a plugin, and anything but text, is pending.
+  or local file paths, one per line, always as a copy. A drag the plugin starts (`DragDrop.DoDragDropAsync` with text or
+  files) goes to the client of the surface it started on (`surface.drag`, held to 1 MiB) as text or paths one per line,
+  and the app carries it on as its own drag, a copy, only while a press on that surface is still held; the plugin hears a
+  copy at once and its press end when the app's drag ends. Remote clients take neither the plugin's copies nor its
+  drags yet, and anything but text and paths is pending.
 - The host's relay (`UiSessionRelay`) numbers each surface and holds every frame message to the caps before the
   client sees it: a surface up to 8,192 pixels a side and 16 Mi pixels, tiles of 1 to 256 pixels inside it, at most
   4,096 tiles and 1 MiB of tile bytes a message, a known codec, a QOI tile of at most 5 bytes a pixel (so one tile
