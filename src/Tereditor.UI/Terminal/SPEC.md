@@ -299,6 +299,9 @@ passes through when there is nothing to undo; each operation keeps its own timeo
   or editor keeps Mod+Z for its own undo, and off macOS a focused terminal keeps Ctrl+Z (suspend) and the
   chords stand aside. On macOS Cmd+Z reaches undo close even from a terminal, as in Ghostty, since terminal
   input ignores Command chords.
+- Any Command chord bound to an app command (Cmd+, Settings, Cmd+N, Cmd+W and the rest of the Keyboard shortcuts view) runs
+  from `WorkbenchWindow`'s tunnel handler while a terminal has focus, before a renderer sees the key. Ctrl chords
+  and unbound keys still go to the terminal. `--commands` covers Cmd+, with a key-eating terminal focused.
 - Closing the window ends the sessions it kept for undo; stopping the host ends any left.
 - `--shared-terminals` (and `--terminals`) cover close → toast → Cmd+Z restoring the same live session in place
   for both clients, Ctrl+Z left to a focused terminal, redo, and zero turning undo off; host behavior is covered

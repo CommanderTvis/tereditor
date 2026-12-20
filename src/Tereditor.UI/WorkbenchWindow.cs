@@ -180,6 +180,12 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         AddHandler(KeyDownEvent, (_, e) => { if (RunZoomShortcut(e)) e.Handled = true; }, RoutingStrategies.Tunnel);
         // Settings in the overlay is modal: the workbench commands behind it stay out of reach.
         AddHandler(KeyDownEvent, (_, e) => { if (openSettings is null && dialogsOpen == 0 && (workbench.Commands.KeyDown(this, e) || RunTabShortcut(e))) e.Handled = true; }, RoutingStrategies.Tunnel);
+        // A Command chord bound to an app command wins over a terminal: on the way down, before a renderer encodes it. Ctrl chords stay the shell's.
+        AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Meta) && e.Source is Visual source && source.FindAncestorOfType<Terminal.TerminalView>(true) is not null &&
+                dialogsOpen == 0 && (openSettings is null || WindowShortcuts.Settings.Matches(e)) && RunShortcut(e)) e.Handled = true;
+        }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => workbench.Commands.KeyUp(e), RoutingStrategies.Tunnel);
         Deactivated += (_, _) => workbench.Commands.Deactivated();
         Activated += (_, _) => { if (toolContent.ContainsKey(DockState.ReviewTool)) RequestBranchStatus(true, force: true); };

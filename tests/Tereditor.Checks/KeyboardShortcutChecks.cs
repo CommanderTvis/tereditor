@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Tereditor.Host.Abstractions;
 using Tereditor.Host.Core;
@@ -10,6 +11,7 @@ using Tereditor.UI;
 using Tereditor.UI.Docking;
 using Tereditor.UI.Editor;
 using Tereditor.UI.State;
+using Tereditor.UI.Terminal;
 
 namespace Tereditor.Checks;
 
@@ -60,7 +62,41 @@ internal static class KeyboardShortcutChecks
             try { Platform(root, platform); }
             finally { ActiveKeymap.SetPlatform(null); }
         }
+        TerminalChord(root);
         Console.WriteLine("PASS keyboard shortcut checks: new file, close tab, reopen, tab switching and their labels on the macOS and Windows key maps");
+    }
+
+    // A terminal that consumes every key, as a renderer with the kitty protocol on may: Cmd chords bound to an app command still reach the window first, Ctrl chords stay the terminal's.
+    private static void TerminalChord(string root)
+    {
+        ActiveKeymap.SetPlatform(KeymapPlatform.Mac);
+        try
+        {
+            var window = new WorkbenchWindow(new ProjectServices(root), root, new ProfileStore(root + "-shortcuts-terminal"), E2E.E2eTerminals.Plain);
+            window.Show();
+            Pump(() => window.WorkspaceMounted, "Terminal chords: the workspace did not mount.");
+            window.Activate();
+            window.Layout.NewTerminal(window.Layout.View.FocusedCenter);
+            TerminalView? view = null;
+            Pump(() => (view = window.GetVisualDescendants().OfType<TerminalView>().FirstOrDefault(found => found.IsEffectivelyVisible)) is not null, "Terminal chords: no terminal tab appeared.");
+            var consumed = 0;
+            view!.AddHandler(InputElement.KeyDownEvent, (_, e) => { consumed++; e.Handled = true; }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+            view.FocusTerminal();
+            Dispatcher.UIThread.RunJobs();
+            void Press(RawInputModifiers modifiers)
+            {
+                window.KeyPress(Key.OemComma, modifiers, PhysicalKey.Comma, ",");
+                Dispatcher.UIThread.RunJobs();
+            }
+            Press(RawInputModifiers.Control);
+            Require(consumed == 1 && !window.OpenSettingsViews.Any(), "Ctrl+, must reach the terminal and open nothing.");
+            Press(RawInputModifiers.Meta);
+            Pump(() => window.OpenSettingsViews.Any(), "Cmd+, with a terminal focused must open Settings.");
+            Require(consumed == 1, "Cmd+, must not reach the terminal.");
+            window.Close();
+        }
+        finally { ActiveKeymap.SetPlatform(null); }
+        Console.WriteLine("PASS keyboard shortcut checks: Cmd+, opens Settings with a terminal focused; Ctrl chords stay the terminal's");
     }
 
     private static void Platform(string root, KeymapPlatform platform)
