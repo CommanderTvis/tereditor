@@ -193,7 +193,8 @@ and roster registration still precede reconciliation, preserving dormant tools a
   name, icon, default side and the reveal menus read the composed catalog. Git-required tools follow the
   workspace capability policy in `submodule-ui-panels`, including restored tabs and direct reveal requests.
   When deferred Git discovery changes the
-  catalog, rebuilding the dock retains keyboard focus on the equivalent named control. An open dock
+  catalog, rebuilding the dock retains keyboard focus on the equivalent named control. A plugin view is tagged with
+  its plugin's id, so focus on a view that closed or restarted never moves to another plugin's view (`--plugin-stress`). An open dock
   menu defers roster catalog refresh until it closes, then the window applies the latest catalog. Repository
   capability changes apply immediately, so an already-open menu cannot activate a newly unavailable tool.
 - File actions (W21) are read from the registry as a context menu opens, so labels and availability are current:

@@ -459,6 +459,9 @@ internal static class PluginStressChecks
             foreach (var toast in toasts.ToArray()) app.Window.Toasts.Dismiss(toast.Id);
             E2eWorkspace.Settle(50);
             var helloShown = PluginSurfaceChecks.Settle(hello, $"the hello panel during {what}");
+            // The stress panel rebuilt (its view closed or restarted) keeps keyboard focus off the other plugin's view, which
+            // would take the keys and draw a focus ring on its first button.
+            Require(!hello.IsKeyboardFocusWithin, $"During {what} keyboard focus stays out of the hello plugin's view: it holds {app.Window.FocusManager?.GetFocusedElement()}.");
             PluginSurfaceChecks.Drawn(app.Window, hello, helloShown);
         }
         Typed(app);

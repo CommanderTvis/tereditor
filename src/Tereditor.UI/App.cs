@@ -390,7 +390,7 @@ public sealed partial class App : Application
 
     private static Func<Tereditor.Plugins.Api.PluginRosterEntry, string, Action, CancellationToken, Task<Tereditor.Plugins.Api.UI.PluginUIModule>> IsolatedPlugins(Tereditor.Plugins.Isolation.IIsolatedUIHost host) =>
         async (entry, client, ended, token) => await Tereditor.Plugins.Isolation.UI.RemotePluginUIModule.OpenAsync(host, entry.Id, client, ended,
-            open => new Plugins.RemoteSurface(open, entry.Label), Plugins.RemoteSurface.ThemeJson, token);
+            Plugins.RemoteSurface.For(entry), Plugins.RemoteSurface.ThemeJson, token);
 
     private void StartDesktop(IClassicDesktopStyleApplicationLifetime desktop, TailscaleConnection? chosen)
     {

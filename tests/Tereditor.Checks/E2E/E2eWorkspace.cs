@@ -112,7 +112,7 @@ internal sealed class E2eWorkspace : IDisposable
             // As the app's seam: an external plugin's UI half opens on the remote host only when a check asks for it.
             IsolatedPlugins = isolated is null ? null : async (entry, client, ended, token) =>
                 await Tereditor.Plugins.Isolation.UI.RemotePluginUIModule.OpenAsync(isolated, entry.Id, client, ended,
-                    open => new Tereditor.UI.Plugins.RemoteSurface(open, entry.Label), Tereditor.UI.Plugins.RemoteSurface.ThemeJson, token)
+                    Tereditor.UI.Plugins.RemoteSurface.For(entry), Tereditor.UI.Plugins.RemoteSurface.ThemeJson, token)
         };
         Window = latest = Workbench.Open(profile.Data.Windows[0], startPath);
         Window.Width = 1352; Window.Height = 848;
@@ -188,7 +188,7 @@ internal sealed class E2eWorkspace : IDisposable
             // as tiles unless the check asks for shared memory, as the app's own host uses.
             IsolatedPlugins = isolation is null ? null : async (entry, client, ended, token) =>
                 await Tereditor.Plugins.Isolation.UI.RemotePluginUIModule.OpenAsync(sharedFrames ? pluginRuntime.Local : pluginRuntime, entry.Id, client, ended,
-                    open => new Tereditor.UI.Plugins.RemoteSurface(open, entry.Label), Tereditor.UI.Plugins.RemoteSurface.ThemeJson, token),
+                    Tereditor.UI.Plugins.RemoteSurface.For(entry), Tereditor.UI.Plugins.RemoteSurface.ThemeJson, token),
             PlaygroundGuide = playground,
             Notifier = notifier,
             NotificationWindow = TimeSpan.FromMilliseconds(150)

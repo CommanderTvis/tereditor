@@ -62,8 +62,11 @@ internal sealed class RemoteSurface : Decorator
 
     /// <param name="open">Opens the surface.</param>
     /// <param name="plugin">The plugin's name, which frames its dialogs.</param>
-    public RemoteSurface(Func<IPluginSurface> open, string plugin = "")
+    /// <param name="pluginId">The plugin's id, the surface's tag: a rebuilt panel gives keyboard focus back to a control of the
+    /// same name and tag, so focus on one plugin's view never moves to another plugin's.</param>
+    public RemoteSurface(Func<IPluginSurface> open, string plugin = "", string pluginId = "")
     {
+        Tag = pluginId;
         this.open = open;
         this.plugin = plugin;
         input = new RemoteInputClient(this, this, 0);
@@ -82,6 +85,9 @@ internal sealed class RemoteSurface : Decorator
         closing = new DispatcherTimer(CloseGrace, DispatcherPriority.Background, (_, _) => Close());
         Open();
     }
+
+    /// <summary>Makes the views of <paramref name="entry"/>'s plugin, named and tagged by it.</summary>
+    internal static Func<Func<IPluginSurface>, Control> For(Tereditor.Plugins.Api.PluginRosterEntry entry) => open => new RemoteSurface(open, entry.Label, entry.Id);
 
     /// <summary>The surface shown now; a new one after the last closed while detached.</summary>
     internal IPluginSurface Surface => surface;
