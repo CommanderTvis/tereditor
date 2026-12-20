@@ -268,6 +268,7 @@ forgetting removes its row while leaving the checkout in place. The Default work
 - Work that reads worktrees from Git and then rewrites the registry (list, create from `worktree add`
   onwards, attach, remove, reclaim) runs one at a time per host (`HostStateStore.LockWorkspacesAsync`),
   across every session: a list that read Git before a create must not drop the record that create wrote.
+  A check that writes the registry directly holds the same lock (`rail-retention`).
   A list also waits for its own session's Git actions, so folder truth read before an `init` is never
   written after it. That wait has its own order and never holds the session's mutation gate, so a list
   parked behind a slow creation does not delay opening a folder, saving or a file action

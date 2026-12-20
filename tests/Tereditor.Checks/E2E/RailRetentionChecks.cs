@@ -197,8 +197,13 @@ internal static class RailRetentionChecks
         Console.WriteLine("PASS rail creation, rename, inactive/active removal retain surviving controls, focus, menus and scroll position");
         VerifySwitchScroll(app, app.Root, created);
         // Git made the folder behind the host's back: the host remembers a missing folder for a few seconds, so tell it to look again.
+        // The write holds the registry lock, as every host writer does: a listing that read Git before the worktree was added
+        // (a window activation starts one) then finishes first instead of writing its older list over this record.
         void Publish(string[] paths)
         {
+            var gate = app.State!.LockWorkspacesAsync(CancellationToken.None);
+            Until(() => gate.IsCompleted);
+            using var lease = gate.GetAwaiter().GetResult();
             foreach (var path in paths) Tereditor.Host.Core.FolderProbe.Forget(path);
             app.State!.ChangeWorkspaces(current => current.Where(workspace => workspace.ProjectRoot != other)
                 .Concat(paths.Select(path => new WorkspaceRecord(Guid.NewGuid().ToString(), other,
