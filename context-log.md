@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-20 — Plugin demo and plugin focus
+
+`plugins:demo` opens Stress test as the first tab of the right pane (on a Mac the left side holds only Projects, so it sat behind four tabs). Fixed: a plugin still starting counted as off (pane jumped to Projects); keyboard focus jumped into another plugin's view when a view closed. A rail-retention check race fixed. CI green on 78997483. Not seen live after the last fix.
+
 ## 2026-12-20 — Plugin graphics quality
 
 External plugin frames draw straight from the shared slot with no copy, paced to the renderer. A popup render-pass race is fixed (`--plugin-surface` 5/5). Buffer kinds are negotiated; drag-out and stress samples added. Checked on Linux only; GPU textures, resize and a live run of the demo are open. The `plugins:demo` command commit is held for approval.
@@ -98,7 +102,3 @@ say why and send nothing. Opening a diff asks nothing. The editor gained Command
 chooser is now the shared `LanguageResultsPopup`. Back returns to the diff. Checked on Linux: build, format,
 `--diff-lsp`, `--lsp-ui` and other focused modes, Browser build, full suite (`agent-teams` fails on this image's Claude Code
 CLI, unrelated). Not checked: macOS menu bar, Android, real language servers, `--live-diffs` (needs a Git source).
-
-## 2026-12-08 — ACP: tools popup and the user's MCP servers
-
-ACP Capabilities shows tereditor's tools as one counted line that opens a popup (only ACP listed them inline; Claude Code, Codex, Pi and omp list none). The user can add, edit, disable and remove MCP servers for one ACP agent or all of them; they are kept in plugin state under ~/.tereditor (removed with their agent) and passed in `session/new`/`session/load` (stdio always, HTTP/SSE only when declared), taking effect for chats started or reopened afterward. The form is shared with Claude Code's Add an MCP server dialog (`AgentMcpForm`). Checked on Linux: build, `--acp`, `--agent-pane`, format, full suite. Not checked: macOS, a real ACP agent connecting to a user's server.
