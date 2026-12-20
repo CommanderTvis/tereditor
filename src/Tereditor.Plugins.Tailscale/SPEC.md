@@ -19,7 +19,7 @@ Connect clients to a host on the same tailnet without exchanging numeric address
 session tokens. The plugin ships disabled. Enabling it starts a bootstrap listener on the host's Tailscale
 IPv4 address at port 54124; it never binds a LAN, wildcard or public address. It uses the installed Tailscale
 CLI and requires an active connection. Missing CLI, disconnected Tailscale and port conflicts appear in
-Settings › Tailscale. Disabling the plugin stops bootstrap and invalidates its grants for serving.
+Settings › Tailscale. The CLI output is parsed only when the exit code is 0 and it starts with `{`; otherwise the page shows the CLI's own first line when it is short ("Tailscale is stopped. Open the Tailscale app and sign in.") or a generic line, never a parser error. `--tailscale` pins this with a fake CLI. Disabling the plugin stops bootstrap and invalidates its grants for serving.
 
 The desktop picker discovers online peers through `tailscale status --json`, probes at most 256 of them
 with eight concurrent requests, and lists only tereditor hosts. Android owns an embedded userspace

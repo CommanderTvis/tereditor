@@ -39,6 +39,7 @@ internal static class TailscaleChecks
         await BootstrapValidation();
         await ClientPolling();
         await PairingFailures();
+        await CliText(Path.Combine(root, "tailscale-cli"));
         await Transport(Path.Combine(root, "tailscale"));
         await BesideAnotherListener(Path.Combine(root, "tailscale-beside"));
         await LateConnection(Path.Combine(root, "tailscale-late"));
@@ -364,6 +365,39 @@ internal static class TailscaleChecks
         try { await client.PairAsync(pairing, null, cancellationToken); }
         catch (IOException error) { return error.Message; }
         throw new InvalidOperationException("Pairing was expected to fail.");
+    }
+
+    /// <summary>A CLI that prints plain text where JSON is expected shows its own short text, never a parser error.</summary>
+    private static async Task CliText(string directory)
+    {
+        if (OperatingSystem.IsWindows()) return; // the fake CLI is a shell script
+        Directory.CreateDirectory(directory);
+        var fake = Path.Combine(directory, "tailscale");
+        var saved = TailscaleCli.ExecutableOverride;
+        try
+        {
+            TailscaleCli.ExecutableOverride = fake;
+            foreach (var (script, expected) in new[]
+            {
+                ("echo 'Tailscale is stopped.'", "Tailscale is stopped. Open the Tailscale app and sign in."),
+                ("echo 'Tailscale is stopped.'; exit 1", "Tailscale is stopped. Open the Tailscale app and sign in."),
+                ("echo 'The Tailscale daemon is not running' >&2; exit 1", "The Tailscale daemon is not running."),
+                ("echo 'Tailscale ' \"$(printf 'x%.0s' $(seq 200))\"", "Tailscale is unavailable. Check that it is installed and connected."),
+                ("exit 0", "Tailscale is unavailable. Check that it is installed and connected.")
+            })
+            {
+                File.WriteAllText(fake, "#!/bin/sh\n" + script + "\n");
+                File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                string message;
+                try { using var _ = await TailscaleCli.RunAsync("status", null, CancellationToken.None); throw new InvalidOperationException("Plain text was parsed as JSON."); }
+                catch (IOException error) { message = error.Message; }
+                Require(message == expected, "Plain CLI output (" + script + ") shows '" + expected + "', not: " + message);
+            }
+            File.WriteAllText(fake, "#!/bin/sh\necho '{\"BackendState\":\"Running\"}'\n");
+            using var good = await TailscaleCli.RunAsync("status", null, CancellationToken.None);
+            Require(good.RootElement.GetProperty("BackendState").GetString() == "Running", "JSON output still parses.");
+        }
+        finally { TailscaleCli.ExecutableOverride = saved; }
     }
 
     private static async Task PairingFailures()

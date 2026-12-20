@@ -14,10 +14,13 @@ public static class TailscaleCli
             address.AddressFamily == AddressFamily.InterNetworkV6 && bytes.AsSpan(0, 6).SequenceEqual(new byte[] { 0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0 });
     }
 
+    /// <summary>Set by checks to run a fake CLI.</summary>
+    internal static string? ExecutableOverride { get; set; }
+
     public static async Task<JsonDocument> RunAsync(string command, string? argument, CancellationToken cancellationToken)
     {
-        var executable = OperatingSystem.IsMacOS() && File.Exists("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
-            ? "/Applications/Tailscale.app/Contents/MacOS/Tailscale" : "tailscale";
+        var executable = ExecutableOverride ?? (OperatingSystem.IsMacOS() && File.Exists("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+            ? "/Applications/Tailscale.app/Contents/MacOS/Tailscale" : "tailscale");
         var start = new ProcessStartInfo(executable) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         start.ArgumentList.Add(command);
         start.ArgumentList.Add("--json");
@@ -31,14 +34,28 @@ public static class TailscaleCli
         {
             await process.WaitForExitAsync(timeout.Token);
             var json = await output;
-            await error;
-            if (process.ExitCode != 0) throw new IOException("Tailscale is unavailable. Check that it is installed and connected.");
-            return JsonDocument.Parse(json);
+            var errorText = await error;
+            var trimmed = json.TrimStart();
+            if (process.ExitCode != 0 || !trimmed.StartsWith('{')) throw new IOException(Problem(json, errorText));
+            return JsonDocument.Parse(trimmed);
         }
         finally
         {
             if (!process.HasExited) process.Kill(entireProcessTree: true);
         }
+    }
+
+    /// <summary>The CLI's own text when it is one short plain line; otherwise a generic message. Never a parser error.</summary>
+    internal static string Problem(string output, string errorOutput)
+    {
+        foreach (var text in new[] { output, errorOutput })
+        {
+            var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
+            if (line is null || line.Length > 100 || line[0] is '{' or '[' or '<') continue;
+            if (!line.EndsWith('.')) line += ".";
+            return line.Contains("stopped", StringComparison.OrdinalIgnoreCase) ? line + " Open the Tailscale app and sign in." : line;
+        }
+        return "Tailscale is unavailable. Check that it is installed and connected.";
     }
 
     internal static IReadOnlyList<TailscalePeer> Peers(JsonElement status)
