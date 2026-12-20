@@ -211,6 +211,10 @@ run = "dotnet run --file scripts/generate-rpc.cs"
 description = "Build the desktop app from source and run it in Release (TEREDITOR_CONFIGURATION=Debug to debug; TEREDITOR_PROFILE, TEREDITOR_ROOT)"
 run = "dotnet run --file scripts/tasks/dev.cs --"
 
+[tasks."plugins:demo"]
+description = "Run the desktop app on a throwaway profile with Developer Mode on and the stress and hello sample plugins running (docs/plugins.md)"
+run = "dotnet run --file scripts/tasks/plugins-demo.cs --"
+
 [tasks.native]
 description = "Publish the desktop app as NativeAOT tuned to this machine's CPU (IlcInstructionSet=native) into artifacts/native and run it, on macOS as artifacts/native/tereditor.app (--no-run to only publish, --print to show the commands); not queued, uses several GB"
 run = "dotnet run --file scripts/tasks/native.cs --"

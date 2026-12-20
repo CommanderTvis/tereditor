@@ -24,6 +24,16 @@ separate profile instead of `~/.tereditor`. Additional arguments go to the app.
 The script clears inherited Claude Code session identity before launch.
 The Release build uses the memory settings in `DesktopGc.props` and the idle memory trim (`performance/README.md`).
 
+### Plugin demo
+
+```sh
+scripts/mise run plugins:demo
+```
+
+Runs the desktop app as `run dev` does, on a new throwaway folder in the temp directory: a profile with Developer Mode
+on and the stress and hello sample plugins added and turned on, and an empty workspace. The checks' build makes the
+folder (`--plugin-demo-seed`, the same as the `--plugin-demo` check). The folder's path is printed; delete it when done.
+
 ### Optimized local build
 
 ```sh

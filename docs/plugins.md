@@ -113,6 +113,13 @@ read your files and run programs, as any program you start can. Only add folders
 
 Plugins from `~/.tereditor/plugins/<id>/` are listed too and follow the same switch.
 
+### Try the demo
+
+From a checkout, `scripts/mise run plugins:demo` builds tereditor and the samples, makes a throwaway folder in your temp
+directory with its own profile (Developer Mode on, the Stress and Hello samples added and turned on) and an empty
+workspace, and starts tereditor on it. Your own `~/.tereditor` is not touched. Open the Stress test panel from the left
+rail and press its buttons. The folder's path is printed; delete it when you are done.
+
 ### Write your own plugin
 
 A plugin is a folder with a manifest, `tereditor-plugin.json`, and the .NET assemblies it names. The
