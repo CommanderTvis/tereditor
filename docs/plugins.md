@@ -117,8 +117,8 @@ Plugins from `~/.tereditor/plugins/<id>/` are listed too and follow the same swi
 
 From a checkout, `scripts/mise run plugins:demo` builds tereditor and the samples, makes a throwaway folder in your temp
 directory with its own profile (Developer Mode on, the Stress and Hello samples added and turned on) and an empty
-workspace, and starts tereditor on it. Your own `~/.tereditor` is not touched. Open the Stress test panel from the left
-rail and press its buttons. The folder's path is printed; delete it when you are done.
+workspace, and starts tereditor on it. Your own `~/.tereditor` is not touched. The Stress test panel is already open in the left
+rail, with its Misbehave buttons at the top; press them. Hello is in the right rail. The folder's path is printed; delete it when you are done.
 
 ### Write your own plugin
 

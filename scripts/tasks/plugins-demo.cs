@@ -14,6 +14,6 @@ return Guard(() =>
     Check(Dotnet, ["run", "--project", At("tests", "Tereditor.Checks"), "-c", "Release", "--", "--plugin-demo-seed", folder], Root);
     Environment.SetEnvironmentVariable("TEREDITOR_PROFILE", Path.Combine(folder, "profile"));
     Environment.SetEnvironmentVariable("TEREDITOR_ROOT", Path.Combine(folder, "workspace"));
-    Console.WriteLine($"Plugin demo in {folder}. Open the Stress test panel from the left rail; delete the folder when you are done.");
+    Console.WriteLine($"Plugin demo in {folder}. The Stress test panel opens in the left rail; delete the folder when you are done.");
     return Run(Dotnet, ["run", "--file", At("scripts", "tasks", "dev.cs"), "--", .. args], Root);
 });

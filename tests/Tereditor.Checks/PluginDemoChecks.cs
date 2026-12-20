@@ -20,6 +20,9 @@ internal static class PluginDemoChecks
 {
     private static readonly string[] Samples = ["stress", "hello"];
 
+    internal const string StressTool = "plugin:stress:stress";
+    internal const string StressIcon = "error-warning-line";
+
     private static void Require(bool value, string message)
     {
         if (!value) throw new InvalidOperationException(message);
@@ -47,11 +50,22 @@ internal static class PluginDemoChecks
         }
         Directory.CreateDirectory(workspace);
         File.WriteAllText(Path.Combine(workspace, "README.md"),
-            "# Plugin demo\n\nA throwaway workspace. Open the Stress test and Hello panels from the left rail and press the buttons; Settings › Plugins shows each plugin's state, Restart and Log.\n");
+            "# Plugin demo\n\nA throwaway workspace. The Stress test panel is open on the left; open Hello on the right. Press the buttons; Settings › Plugins shows each plugin's state, Restart and Log.\n");
         var state = new ProfileStore(profile).OpenState();
         var changed = state.ChangeAsync([HostStateChange.Setting("developer-mode", "true"), HostStateChange.PluginPaths([plugins]),
             .. Samples.Select(sample => HostStateChange.PluginEnabled(sample, true))]).AsTask();
         changed.GetAwaiter().GetResult();
+        // The Stress test panel is open in the left rail from the first start, so its Misbehave buttons show at once.
+        var profileStore = new ProfileStore(profile);
+        var layout = new Tereditor.UI.Docking.LayoutSession();
+        layout.SetExtraTools([new(StressTool, "Stress test", PluginIcons.Glyph(StressIcon), "left")]);
+        layout.RestoreTool(StressTool);
+        // A workspace opens on the first tab of a rail pane, so the tool goes first.
+        var rail = layout.State.Groups.First(group => group.Tools.Any(tab => tab.Id == StressTool));
+        rail.Tools = [.. rail.Tools.Where(tab => tab.Id == StressTool), .. rail.Tools.Where(tab => tab.Id != StressTool)];
+        profileStore.Data.Windows[0].Layout = layout.State;
+        profileStore.Save();
+        profileStore.Flush();
         // The store writes state.json as it changes; reading it back proves the next process sees the demo.
         var reread = new ProfileStore(profile).OpenState().Current;
         Require(reread.Settings.DeveloperMode && reread.PluginPaths.SequenceEqual([plugins]), "The demo profile keeps Developer Mode and the samples' folder.");
@@ -75,13 +89,18 @@ internal static class PluginDemoChecks
         E2eWorkspace.Until(() => Samples.All(loader.Registry.Active.Contains));
         Require(app.Workbench.State.Current.Plugins.Where(entry => Samples.Contains(entry.Id)).All(entry => entry.Status == PluginStatus.Active),
             "Both samples run on the demo profile as it is.");
+        // The demo opens the Stress test panel by itself; Hello is opened here as a user would from the rail.
+        Require(app.Window.Layout.State.Groups.Any(group => group.Region == "left" && group.Tools.Any(tab => tab.Id == StressTool)), "The Stress test panel is open in the left rail at the first start.");
+        Require(PluginIcons.Glyph(StressIcon) != PluginIcons.Glyph("puzzle-2-line"), "The Stress test icon differs from Hello's.");
         app.Window.Layout.RestoreTool("plugin:hello:hello");
-        app.Window.Layout.RestoreTool("plugin:stress:stress");
         foreach (var name in new[] { "Hello", "Stress test" })
         {
             RemoteSurface? shown = null;
             E2eWorkspace.Until(() => (shown = app.Window.GetVisualDescendants().OfType<RemoteSurface>().FirstOrDefault(surface => surface.Plugin == name && surface.Frames > 0 && surface.Child is null)) is not null);
-            PluginSurfaceChecks.Settle(shown!, $"the {name} panel of the demo");
+            var drawn = PluginSurfaceChecks.Settle(shown!, $"the {name} panel of the demo");
+            if (name == "Stress test")
+                Require(drawn.Bounds.TryGetValue("StressLag", out var lag) && lag[1] >= 0 && lag[1] + lag[3] <= drawn.Height && lag[0] + lag[2] <= drawn.Width,
+                    "The Misbehave buttons are inside the Stress test panel as first drawn.");
         }
         Console.WriteLine("PASS plugin demo: a demo profile made in a throwaway folder starts with Developer Mode on and the stress and hello samples running in their own processes, their panels drawn");
     }
