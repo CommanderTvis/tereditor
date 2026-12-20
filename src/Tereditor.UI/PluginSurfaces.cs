@@ -160,8 +160,9 @@ public sealed partial class WorkbenchWindow
             // The stored selection, not the shown one: a hidden (disabled) plugin tool is still what the rail was seeded with.
             if (StoredTool(group.Id) is not { } selectedId || PluginIdentity.ParseToolId(selectedId) is not { } parsed) continue;
             var live = LiveTool(selectedId);
-            // Until the roster arrives and an active plugin's UI half mounts, its answer is not known yet.
-            if (live is null && workbench.Plugins is not null && (Plugins.Roster.Count == 0 || Plugins.Entry(parsed.PluginId)?.Status == PluginStatus.Active)) return;
+            // Until the roster arrives and an active plugin's UI half mounts, its answer is not known yet. Nor is it while
+            // an enabled plugin waits for its turn in the host's start-up pass, which lists it as disabled until it runs.
+            if (live is null && workbench.Plugins is not null && (Plugins.Roster.Count == 0 || Plugins.Entry(parsed.PluginId) is { } entry && (entry.Status == PluginStatus.Active || Starting(entry)))) return;
             seeded.Add((group.Id, selectedId, live));
         }
         railAsking.Add(workspace);
@@ -178,6 +179,13 @@ public sealed partial class WorkbenchWindow
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         finally { railAsking.Remove(workspace); }
     }
+
+    // Turned on but not run yet: listed as disabled with no reason while the host's stored flag, or a builtin's default, wants it on.
+    private bool Starting(PluginRosterEntry entry) =>
+        entry is { Status: PluginStatus.Disabled, Reason: null } &&
+        (state.Current.PluginSettings.TryGetValue(entry.Id, out var space) && space.ValueKind == System.Text.Json.JsonValueKind.Object && space.TryGetProperty("enabled", out var flag)
+            ? flag.ValueKind == System.Text.Json.JsonValueKind.True
+            : entry.Origin == PluginOrigin.Builtin && Plugins.Manifests.GetValueOrDefault(entry.Id)?.EnabledByDefault == true);
 
     private string? StoredTool(string group) =>
         (Layout.View.Selected.GetValueOrDefault(group) ?? Layout.Selected(group)?.Id) is { } id && DockState.IsToolId(id) ? id : null;

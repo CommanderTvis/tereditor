@@ -102,6 +102,9 @@ internal static class PluginDemoChecks
                 Require(drawn.Bounds.TryGetValue("StressLag", out var lag) && lag[1] >= 0 && lag[1] + lag[3] <= drawn.Height && lag[0] + lag[2] <= drawn.Width,
                     "The Misbehave buttons are inside the Stress test panel as first drawn.");
         }
+        // The host lists Stress as disabled until its process runs; the rail waits for it rather than moving on to Projects.
+        var left = app.Window.Layout.State.Groups.First(group => group.Region == "left" && group.Tools.Any(tab => tab.Id == StressTool));
+        Require(app.Window.Layout.Selected(left.Id)?.Id == StressTool, "The left rail stays on the Stress test panel while the plugin starts.");
         Console.WriteLine("PASS plugin demo: a demo profile made in a throwaway folder starts with Developer Mode on and the stress and hello samples running in their own processes, their panels drawn");
     }
 }

@@ -279,7 +279,8 @@ tabs; the chips appear when an agent plugin is turned on. Forge is a core tool t
 
 A pane still on a seeded plugin tool that has nothing to show for a workspace (Specs with an empty spec graph) moves to
 its next tool, once per workspace, without taking focus. The tool stays docked, and anything the user selects afterwards
-is theirs.
+is theirs. A plugin that is turned on but not running yet (the host lists it as disabled with no reason until its turn in
+the start-up pass) has not answered: the pane waits on its tool. Only a plugin that is off, failed or refused moves it.
 
 ## Workspace switching
 
