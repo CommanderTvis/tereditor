@@ -321,6 +321,9 @@ could not save this change: …” inline and re-renders from host state.
   The connect card follows the Tailscale plugin: with it off, the button gives way to “Turn on the Tailscale plugin to
   use this.” and an “Open Plugins” button (Settings › Plugins), and the plugin's own Settings page and pairing listener
   are gone with it (`--tailscale-settings` pins both states).
+  `HostSettings.cs` is desktop-only (excluded from Android and Browser), so `TailscaleOn` exists only there. The shared
+  Settings change check in `SettingsView.SharedChanged` reads it under `#if !ANDROID && !BROWSER`; the other builds have
+  no Tailscale rows to refresh.
   Listener fields, status and actions belong only to the sharing card. Client-only Android/browser
   views instead head their current-host details and Disconnect action “Connected host”, and a desktop app connected to a
   remote host explains that serving must be started at the app running the embedded host.

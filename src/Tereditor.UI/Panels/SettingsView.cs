@@ -432,7 +432,11 @@ public sealed partial class SettingsView : UserControl
     {
         // Terminal activity and other clients' workspace updates must not replace the open page.
         if (previous.Settings == next.Settings && previous.KeymapPresets.SequenceEqual(next.KeymapPresets) && previous.Projects.SequenceEqual(next.Projects) &&
+#if !ANDROID && !BROWSER
             TailscaleOn(previous) == TailscaleOn(next))
+#else
+            true) // The Tailscale plugin is desktop-only, so its Settings rows never change here.
+#endif
         {
             // The host's tool PATH changes only Settings › Host.
             if (section == "Host" && previous.ToolPath != next.ToolPath) foreach (var refresh in refreshers) refresh();
