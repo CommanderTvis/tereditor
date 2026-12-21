@@ -123,14 +123,16 @@ internal sealed class FreehandManaged(string root, Func<string, CancellationToke
                 ["UV_NO_CONFIG"] = "1"
             };
             var spec = $"{FreehandLaunch.Package} @ {FreehandLaunch.WheelUrl}#sha256={FreehandLaunch.WheelSha256}";
-            string[] args = [.. uv.Args, "tool", "install", "--no-config", "--managed-python", "--python", FreehandLaunch.Python, "--exclude-newer", FreehandLaunch.ExcludeNewer,
+            // uv.Args is how Runtimes runs a tool ("tool run"); an install is its own command, so only the program is used.
+            string[] args = ["tool", "install", "--no-config", "--managed-python", "--python", FreehandLaunch.Python, "--exclude-newer", FreehandLaunch.ExcludeNewer,
                 "--index-url", "https://pypi.org/simple", "--no-progress", spec];
             var result = await FreehandProcess.RunAsync(uv.Command, args, env, TimeSpan.FromMinutes(10), token, 4000, pid => track?.Invoke(uv, pid))
                 ?? throw new InvalidOperationException("uv did not finish in time.");
             if (result.ExitCode != 0)
             {
                 var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                throw new InvalidOperationException(lines.LastOrDefault(line => line.StartsWith("error", StringComparison.OrdinalIgnoreCase)) ?? lines.LastOrDefault() ?? $"uv exited with code {result.ExitCode}.");
+                var reason = lines.LastOrDefault(line => line.StartsWith("error", StringComparison.OrdinalIgnoreCase)) ?? lines.LastOrDefault() ?? $"uv exited with code {result.ExitCode}.";
+                throw new InvalidOperationException($"uv could not install it ({reason}). Check your network, then press Download again. If it fails again, set uv in Runtimes or install Freehand yourself.");
             }
             Say("Checking Freehand…");
             var version = await FreehandProcess.RunAsync(ProgramPath, ["--version"], new Dictionary<string, string>(), TimeSpan.FromSeconds(30), token);
@@ -142,7 +144,7 @@ internal sealed class FreehandManaged(string root, Func<string, CancellationToke
         }
         catch (Exception problem) when (problem is OperationCanceledException or InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
         {
-            lock (gate) error = problem is OperationCanceledException ? "The download was canceled." : "Freehand could not be downloaded: " + problem.Message;
+            lock (gate) error = problem is OperationCanceledException ? "The download was canceled." : "Freehand could not be downloaded. " + problem.Message;
             try { PluginDownloads.Purge([VersionDirectory]); } catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException) { }
         }
         finally { Say(""); }

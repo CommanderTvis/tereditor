@@ -113,7 +113,9 @@ in-memory launch contributions every 5 seconds, since no event says so). All of 
   release's upload day. The copy counts once `freehand --version` reported 0.1.5 and the marker is written; a failure or Cancel deletes the folder,
   Remove deletes all of `managed`, and so does turning the plugin off (the home stays). The process is reported to Runtimes. Observed: this exact
   command and environment with uv 0.11.32 downloaded CPython 3.12.13 into the folder and gave a working `freehand 0.1.5` in about 3 seconds; the
-  host code that runs it (`FreehandManaged`) was not run against real uv.
+  host code that runs it (`FreehandManaged`) was not run against real uv. It takes only uv's program from Runtimes, never its `Args` (`tool run`,
+  the way Runtimes runs tools): with them the command was `uv tool run tool install …` and failed with "Package `tool` does not provide any
+  executables". A fake uv in the `freehand` check pins the command line. A failure says what failed and what to do.
 - No Bun or npm path exists: the package has only a Python entry point, and the npm package named `freehand` is an unrelated library.
 
 ## Settings › Freehand

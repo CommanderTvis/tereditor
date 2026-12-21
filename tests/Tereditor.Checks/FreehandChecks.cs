@@ -8,6 +8,7 @@ using Tereditor.Host.Core.Plugins;
 using Tereditor.Plugins.Acp;
 using Tereditor.Plugins.Acp.Host;
 using Tereditor.Plugins.Api;
+using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Chat;
 using Tereditor.Plugins.Freehand;
 using Tereditor.Plugins.Freehand.Host;
@@ -41,6 +42,7 @@ internal static class FreehandChecks
         await Home(Path.Combine(root, "home"));
         if (!OperatingSystem.IsWindows())
         {
+            await Download(Path.Combine(root, "download"));
             await Program(Path.Combine(root, "program"));
             await Hook(Path.Combine(root, "hook"));
             await Runtime(Path.Combine(root, "runtime"));
@@ -151,6 +153,48 @@ internal static class FreehandChecks
             """.Replace("\r", "", StringComparison.Ordinal) + "\n");
         File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         return fake;
+    }
+
+    /// <summary>The download runs <c>uv tool install</c> with the pinned wheel, even when Runtimes hands uv over with its "tool run" arguments.</summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private static async Task Download(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var uv = Path.Combine(directory, "fake-uv");
+        var spec = $"{FreehandLaunch.Package} @ {FreehandLaunch.WheelUrl}#sha256={FreehandLaunch.WheelSha256}";
+        File.WriteAllText(uv, $$"""
+            #!/bin/sh
+            if [ "$1 $2" != "tool install" ]; then echo "error: Package \`$3\` does not provide any executables." >&2; exit 2; fi
+            for last; do :; done
+            if [ "$last" != "{{spec}}" ] || [ "$UV_NO_CONFIG" != 1 ]; then echo "error: unexpected install: $*" >&2; exit 2; fi
+            mkdir -p "$UV_TOOL_BIN_DIR"
+            printf '#!/bin/sh\necho "freehand 0.1.5"\n' > "$UV_TOOL_BIN_DIR/freehand"; chmod +x "$UV_TOOL_BIN_DIR/freehand"
+            """.Replace("\r", "", StringComparison.Ordinal) + "\n");
+        File.SetUnixFileMode(uv, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var resolution = new RuntimeResolution(RuntimeKind.Uv, true, uv, ["tool", "run"], new Dictionary<string, string>(), null, "", false);
+        var managed = new FreehandManaged(Path.Combine(directory, "managed"), (_, _) => Task.FromResult(resolution));
+        managed.Start();
+        var clock = Stopwatch.StartNew();
+        while (managed.State().Installing)
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(30), "The download finishes.");
+            await Task.Delay(20);
+        }
+        Require(managed.State().Error.Length == 0 && managed.InstalledVersion() == FreehandLaunch.PinnedVersion, "The download runs uv tool install with the pinned wheel and not uv's tool run arguments: " + managed.State().Error);
+
+        var failing = Path.Combine(directory, "failing-uv");
+        File.WriteAllText(failing, "#!/bin/sh\necho 'error: no network' >&2\nexit 1\n");
+        File.SetUnixFileMode(failing, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var broken = new FreehandManaged(Path.Combine(directory, "broken"), (_, _) => Task.FromResult(resolution with { Command = failing }));
+        broken.Start();
+        clock.Restart();
+        while (broken.State().Installing)
+        {
+            Require(clock.Elapsed < TimeSpan.FromSeconds(30), "The failing download ends.");
+            await Task.Delay(20);
+        }
+        var error = broken.State().Error;
+        Require(error.Contains("error: no network", StringComparison.Ordinal) && error.Contains("press Download again", StringComparison.OrdinalIgnoreCase), "A failed download says what failed and what to do: " + error);
     }
 
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
