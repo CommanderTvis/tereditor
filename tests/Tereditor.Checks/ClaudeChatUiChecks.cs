@@ -3723,6 +3723,14 @@ internal static partial class ClaudeChatUiChecks
             static bool Chevron(MenuItem row) => row.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Any(path => path.Name == "PART_ChevronPath" && path.IsVisible) || row.GetVisualDescendants().OfType<Border>().Any(slot => slot.Name == "ChatMenuChevron");
             Require(Chevron(rows.Single(item => item.Name == "ChatModelEffort")) && Chevron(rows.Single(item => item.Name == "ChatModelMore")) && rows.Where(item => item.Name?.StartsWith("ChatModel_", StringComparison.Ordinal) == true).All(item => !Chevron(item)),
                 "Effort and More models draw the submenu chevron; the model rows do not.");
+            var effortChevron = rows.Single(item => item.Name == "ChatModelEffort").GetVisualDescendants().OfType<Border>().Single(slot => slot.Name == "ChatMenuChevron");
+            var moreChevron = rows.Single(item => item.Name == "ChatModelMore").GetVisualDescendants().OfType<Border>().Single(slot => slot.Name == "ChatMenuChevron");
+            Require(!rows.Single(item => item.Name == "ChatModelEffort").GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Any(path => path.Name == "PART_ChevronPath" && path.IsVisible), "Effort hides the theme's own chevron.");
+            Require(effortChevron.Child?.GetType() == moreChevron.Child?.GetType() && Math.Round(effortChevron.Bounds.Width, 1) == Math.Round(moreChevron.Bounds.Width, 1) && Math.Round(effortChevron.Bounds.Height, 1) == Math.Round(moreChevron.Bounds.Height, 1)
+                && Math.Round(effortChevron.Child!.Bounds.Width, 1) == Math.Round(moreChevron.Child!.Bounds.Width, 1) && Math.Round(effortChevron.Child.Bounds.Height, 1) == Math.Round(moreChevron.Child.Bounds.Height, 1),
+                "Effort and More models draw the same chevron glyph at the same size.");
+            Require(Math.Round(effortChevron.TranslatePoint(new Point(effortChevron.Bounds.Width, 0), menu)!.Value.X, 1) == Math.Round(moreChevron.TranslatePoint(new Point(moreChevron.Bounds.Width, 0), menu)!.Value.X, 1),
+                "Effort and More models end their chevron at the same right edge.");
             Require(Avalonia.Automation.AutomationProperties.GetName(rows.Single(item => item.Name == "ChatModelMore")) == "More models", "More models is written like Effort, with no trailing dots.");
             menu.Close();
         }
@@ -3854,7 +3862,7 @@ internal static partial class ClaudeChatUiChecks
             var levels = effort.Items.OfType<MenuItem>().ToList();
             Require(levels.Select(Label).SequenceEqual(["low", "medium", "high"]) && levels.All(item => item.ToggleType == MenuItemToggleType.Radio) && levels.Single(item => item.IsChecked).Name == "ChatEffort_medium",
                 "Effort is a submenu of the model's levels, lowercase, the level in force checked.");
-            Require(((Panel)effort.Header!).Children.OfType<TextBlock>().Any(text => text.Text == "medium"), "The Effort row names the level in force.");
+            Require(((Control)effort.Header!).GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "medium"), "The Effort row names the level in force.");
             Pick(rows[1]);
             E2eWorkspace.Until(() => chat.Calls.Contains(ChatContract.SetModel.Name) && !modelMenu.IsOpen);
             Require(true, "One click on a flagship sets the model and closes the menu.");

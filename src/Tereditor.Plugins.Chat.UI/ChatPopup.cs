@@ -228,6 +228,22 @@ internal static class ChatPopup
         return item;
     }
 
+    /// <summary>
+    /// A row that opens a real submenu: it draws the same chevron as <see cref="Item"/> with <c>submenu: true</c> (which only opens a popup), so both kinds of
+    /// row look alike. The theme's own chevron is hidden, since its glyph and edge differ.
+    /// </summary>
+    internal static MenuItem SubmenuItem(string name, string label, string? detail, IEnumerable<MenuItem> items)
+    {
+        var item = new MenuItem { Name = name, Header = WithChevron(detail is { Length: > 0 } ? Labelled(label, detail) : label, true), MinHeight = RowHeight };
+        Avalonia.Automation.AutomationProperties.SetName(item, label);
+        foreach (var child in items) item.Items.Add(child);
+        item.TemplateApplied += (_, e) =>
+        {
+            if (e.NameScope.Find<Avalonia.Controls.Shapes.Path>("PART_ChevronPath") is { } theme) theme.IsVisible = false;
+        };
+        return item;
+    }
+
     private static Control WithChevron(object? header, bool shown)
     {
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };

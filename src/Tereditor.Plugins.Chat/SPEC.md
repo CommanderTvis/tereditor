@@ -359,4 +359,4 @@ A message queued behind the running turn shows only in the queue strip above the
 ## Code is monospaced
 
 A command, script, path, tool input or output is drawn in the app monospace font at normal weight, in tool rows, the request panel and tooltips, for every backend. A request the agent titled with a long or multi-line command (ACP) shows the short bold question "Allow this action?" and the command in a scrolling box of at most `ChatPopup.CodeMaxHeight`. A tooltip for a path or command (`ChatPopup.CodeTip`) is bounded and cut to `TipMaxChars` with an ellipsis.
-
+- Rows that open a submenu or a popup (Effort, More models, Past conversations, Skills) share one chevron at the right edge (`ChatPopup.SubmenuItem`, `ChatPopup.Item(submenu: true)`); the theme chevron is hidden. Check: `--claude-chat-ui` (same glyph, size and right edge).

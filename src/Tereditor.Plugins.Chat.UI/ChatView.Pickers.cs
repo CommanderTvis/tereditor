@@ -175,10 +175,7 @@ internal sealed partial class ChatView
         foreach (var model in header.Models.Where(model => !ModelPicks.IsDefault(model) && model.Family is { Length: > 0 }).GroupBy(model => model.Family).Select(group => group.First()))
             menu.Items.Add(ChatPopup.Choice("ChatModel_" + model.Id, model.Label, ModelPicks.Matches(model, header.Model), () => _ = SetModel(model.Id), model.Description));
         menu.Items.Add(new Separator());
-        var effort = new MenuItem { Name = "ChatModelEffort", Header = ChatPopup.Labelled("Effort", (header.Effort ?? "default").ToLowerInvariant()) };
-        Avalonia.Automation.AutomationProperties.SetName(effort, "Effort");
-        foreach (var level in EffortItems(header)) effort.Items.Add(level);
-        menu.Items.Add(effort);
+        menu.Items.Add(ChatPopup.SubmenuItem("ChatModelEffort", "Effort", (header.Effort ?? "default").ToLowerInvariant(), EffortItems(header)));
         // The searchable list needs a text box, which a menu cannot hold (its keys move through the rows): it is its own popup, opened once the menu has closed.
         menu.Items.Add(ChatPopup.Item("ChatModelMore", "More models", () => Dispatcher.UIThread.Post(() =>
         {
