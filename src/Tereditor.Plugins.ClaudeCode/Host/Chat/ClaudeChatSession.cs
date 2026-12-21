@@ -4,6 +4,8 @@ using System.Text.Json.Nodes;
 namespace Tereditor.Plugins.ClaudeCode.Host.Chat;
 
 /// <summary>What survives an app restart about a chat: enough to respawn it under its session with the choices it had.</summary>
+/// <remarks>An unknown key is dropped, so a record saved by an older build (its <c>advisor</c>) still loads, and so do the others in its file.</remarks>
+[System.Text.Json.Serialization.JsonUnmappedMemberHandling(System.Text.Json.Serialization.JsonUnmappedMemberHandling.Skip)]
 internal sealed record ChatRecord(string WorkspaceId, string ChatId)
 {
     public string? SessionId { get; init; }

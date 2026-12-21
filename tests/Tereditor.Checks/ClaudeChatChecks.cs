@@ -230,7 +230,7 @@ internal static class ClaudeChatChecks
             Directory.CreateDirectory(path);
             Environment.SetEnvironmentVariable(name, path);
         }
-        try { await RunIn(directory); await SharedDraft(Path.Combine(directory, "shared-draft")); await BashMode(Path.Combine(directory, "bash-mode")); await SideQuestion(Path.Combine(directory, "side-question")); await ChromeOverride(Path.Combine(directory, "chrome")); await ExitStderr(Path.Combine(directory, "exit-stderr")); await ClearConversation(Path.Combine(directory, "clear")); await DebugLogCases(Path.Combine(directory, "debug")); }
+        try { await RunIn(directory); await SharedDraft(Path.Combine(directory, "shared-draft")); await BashMode(Path.Combine(directory, "bash-mode")); await SideQuestion(Path.Combine(directory, "side-question")); await ChromeOverride(Path.Combine(directory, "chrome")); await LeftoverAdvisor(Path.Combine(directory, "leftover-advisor")); await ExitStderr(Path.Combine(directory, "exit-stderr")); await ClearConversation(Path.Combine(directory, "clear")); await DebugLogCases(Path.Combine(directory, "debug")); }
         finally { foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value); }
     }
 
@@ -395,6 +395,45 @@ internal static class ClaudeChatChecks
     }
 
     // The launcher's per-run Chrome choice rides the open params into the chat record, whatever the setting says.
+    // A profile saved while Claude Code still had an advisor: its settings block and a saved chat record keep an "advisor" key.
+    // Both load with that key dropped and everything else kept, and no launch passes --advisor.
+    private static async Task LeftoverAdvisor(string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var holder = new StateHolder();
+        var argsLog = Path.Combine(directory, "fake", "args.log");
+        var old = Guid.NewGuid().ToString();
+        var other = Guid.NewGuid().ToString();
+        async Task Seed(string project, string fake)
+        {
+            await holder.State!.ChangeAsync([HostStateChange.PluginSettings("claude-code",
+                JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat", effort = "high", chrome = true, advisor = "opus" }))]);
+            var records = Path.Combine(directory, "state", PluginIdentity.StateFile("claude-code", "chats"));
+            Directory.CreateDirectory(Path.GetDirectoryName(records)!);
+            File.WriteAllText(records, JsonSerializer.Serialize(new Dictionary<string, object>
+            {
+                [project + "\0" + old] = new { workspaceId = project, chatId = old, sessionId = old, cwd = project, model = "sonnet", advisor = "opus" },
+                [project + "\0" + other] = new { workspaceId = project, chatId = other, sessionId = other, cwd = project, model = "haiku" }
+            }));
+        }
+        await using var fixture = await Start(directory, holder, seed: Seed);
+        var saved = holder.State!.Current.PluginSettings["claude-code"];
+        Require(!saved.TryGetProperty("advisor", out _) && saved.GetProperty("effort").GetString() == "high" && saved.GetProperty("chrome").GetBoolean() &&
+            string.Equals(saved.GetProperty("mode").GetString(), "chat", StringComparison.OrdinalIgnoreCase), "A saved settings block with an advisor key keeps its other settings and drops the key: " + saved.GetRawText());
+        fixture.Watch(old);
+        fixture.Watch(other);
+        await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, old));
+        await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, other));
+        await fixture.Until(old, view => view.Header.Status == ChatStatus.Idle, "the chat saved with an advisor");
+        await fixture.Until(other, view => view.Header.Status == ChatStatus.Idle, "the chat saved beside it");
+        var lines = File.ReadAllLines(argsLog);
+        string Line(string chat) => lines.Single(line => line.Contains(chat, StringComparison.Ordinal));
+        Require(Line(old).Contains("--model sonnet", StringComparison.Ordinal) && Line(other).Contains("--model haiku", StringComparison.Ordinal) &&
+            lines.All(line => line.Contains("--chrome", StringComparison.Ordinal) && !line.Contains("--advisor", StringComparison.Ordinal)),
+            "Saved chat records with an advisor key load with their own choices, the saved Chrome setting applies, and no launch passes --advisor: " + string.Join(" | ", lines));
+        Console.WriteLine("PASS Claude chat leftover advisor: a saved settings block and chat records with the old advisor key load, the key dropped");
+    }
+
     private static async Task ChromeOverride(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -457,7 +496,7 @@ internal static class ClaudeChatChecks
         Require(clean.Header.Status == ChatStatus.Exited && none.Length == 0, "A zero exit adds no error notice.");
     }
 
-    private static async Task<Fixture> Start(string directory, StateHolder holder, bool chrome = false, bool debug = false)
+    private static async Task<Fixture> Start(string directory, StateHolder holder, bool chrome = false, bool debug = false, Func<string, string, Task>? seed = null)
     {
         var project = Path.Combine(directory, "project");
         Directory.CreateDirectory(project);
@@ -467,6 +506,8 @@ internal static class ClaudeChatChecks
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var state = holder.State ??= new HostStateStore(Path.Combine(directory, "state"));
         await state.ChangeAsync([HostStateChange.OpenProject(project)]);
+        // A seeded profile is saved before the host starts, as an older build left it; the fixture's own settings are not applied over it.
+        if (seed is not null) await seed(project, fake);
         var runtime = new PluginRuntime(new()
         {
             StateDirectory = Path.Combine(directory, "state"),
@@ -477,7 +518,8 @@ internal static class ClaudeChatChecks
             Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([])
         });
         await runtime.Start();
-        await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat", chrome, debugMode = debug }))]);
+        if (seed is null)
+            await state.ChangeAsync([HostStateChange.PluginSettings("claude-code", JsonSerializer.Serialize(new { enabled = true, command = fake, mode = "Chat", chrome, debugMode = debug }))]);
         await runtime.Schedule();
         Require((await runtime.ListAsync()).Single().Status == PluginStatus.Active, "The Claude Code host activates with the scripted CLI as its command.");
         return new Fixture { Runtime = runtime, Project = project, Directory = directory };

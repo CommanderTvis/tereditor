@@ -410,6 +410,8 @@ public sealed record ClaudeCodeStatusPush(string WorkspaceId, string TabKey, Age
 }
 
 /// <summary>The plugin's settings namespace. Every member has a default, so a bare enable validates.</summary>
+/// <remarks>Unlike other plugin settings, an unknown key is dropped rather than refused: a profile saved by an older build (its <c>advisor</c>) keeps its other settings.</remarks>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
 public sealed record ClaudeCodeSettings
 {
     public string Command { get; set; } = "claude";
