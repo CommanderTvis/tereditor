@@ -1346,47 +1346,57 @@ internal static partial class ClaudeChatUiChecks
             Require(Named("ChatTask_").Count == 1 && Named("ChatTask_")[0].Name == "ChatTask_live" && Named("ChatTaskStop_live").Count == 1, $"One running task keeps its chip and Stop among six ({Named("ChatTask_").Count} chips).");
             chat.Push(new ChatHeaderPush(Workspace, Chat, chat.Header with { Tasks = [.. finished, Shell("live", ChatTaskStatus.Done)] }));
             Frame(window); Frame(window);
-            Require(Named("ChatTask_").Count == 0 && !view.GetVisualDescendants().OfType<WrapPanel>().First(panel => panel.Name == "ChatTasks").IsVisible, "A finished task's chip goes and the row hides.");
+            Require(Named("ChatTask_").Count == 0 && !view.GetVisualDescendants().OfType<StackPanel>().First(panel => panel.Name == "ChatTaskStrip").IsVisible, "A finished task's chip goes and the strip hides.");
             Require(view.Transcript.Rows.Select(row => row.Item).OfType<ChatNoticeItem>().Any(item => item.Id == "bg:live"), "The finished task leaves its notice.");
         }
         catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
         finally { window.Close(); }
     }
 
-    // Each task chip and its stop button wrap as one unit: at every width the button sits right of its own chip, on the same row and center.
+    // Background items stay compact and capped: one line per item, a summary row when more than three run, a scroll inside a quarter of the pane.
     private static void StopButtonsStayWithChips()
     {
-        var tasksList = Enumerable.Range(0, 14).Select(i => new ChatTask("t" + i, i % 2 == 0 ? ChatTaskKind.Shell : ChatTaskKind.Subagent, new string('x', 6 + i * 3) + " task " + i, ChatTaskStatus.Running)).ToList();
-        var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) { Tasks = tasksList } };
-        chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, chat.Header));
-        foreach (var width in new[] { 380.0, 520, 700, 1000 })
+        static ChatTask Item(int i) => new("t" + i, i < 5 ? ChatTaskKind.Subagent : ChatTaskKind.Shell, new string('x', 6 + i * 3) + " task " + i, ChatTaskStatus.Running);
+        foreach (var (width, height) in new[] { (380.0, 360.0), (700.0, 360.0), (700.0, 900.0) })
         {
+            var tasksList = Enumerable.Range(0, 12).Select(Item).ToList();
+            var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) { Tasks = tasksList } };
+            chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, chat.Header));
             var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
-            var window = new Window { Width = width, Height = 500, Content = view, Background = Ui.Surface };
+            var window = new Window { Width = width, Height = height, Content = view, Background = Ui.Surface };
             window.Show();
             try
             {
                 Frame(window); Frame(window);
-                var strip = view.GetVisualDescendants().OfType<WrapPanel>().First(panel => panel.Name == "ChatTasks");
-                Require(strip.Children.Count == tasksList.Count, $"Width {width}: one unit per task ({strip.Children.Count}).");
-                var rows = new List<double>();
-                foreach (var unit in strip.Children.OfType<StackPanel>())
+                var strip = view.GetVisualDescendants().OfType<StackPanel>().First(panel => panel.Name == "ChatTaskStrip");
+                var list = view.GetVisualDescendants().OfType<ScrollViewer>().First(panel => panel.Name == "ChatTasksScroll");
+                var summary = view.GetVisualDescendants().OfType<Button>().First(button => button.Name == "ChatTasksSummary");
+                var label = (summary.Content as StackPanel)!.Children.OfType<TextBlock>().Single().Text;
+                var cap = Math.Min(height * 0.25, height < 480 ? 3 * 28 : double.MaxValue);
+                Require(strip.IsVisible && summary.IsVisible && !list.IsVisible, $"{width}x{height}: 12 items start collapsed behind the summary row.");
+                Require(label == "5 subagents · 7 shells running", $"{width}x{height}: the summary names the kinds ({label}).");
+                Require(strip.Bounds.Height <= 30, $"{width}x{height}: collapsed strip is one row ({strip.Bounds.Height}px).");
+                summary.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Frame(window); Frame(window);
+                Require(list.IsVisible, $"{width}x{height}: the toggle opens the list.");
+                Require(strip.Bounds.Height <= cap + 1, $"{width}x{height}: expanded strip ({strip.Bounds.Height}px) stays within the cap ({cap}px).");
+                Require(list.Extent.Height > list.Viewport.Height, $"{width}x{height}: the list scrolls inside the cap ({list.Extent.Height} in {list.Viewport.Height}).");
+                var body = view.GetVisualDescendants().OfType<ChatList>().Single();
+                Require(body.Bounds.Height >= height * 0.4, $"{width}x{height}: the thread keeps a usable height ({body.Bounds.Height}px).");
+                foreach (var unit in list.GetVisualDescendants().OfType<StackPanel>().Where(panel => panel.Name?.StartsWith("ChatTaskUnit_") == true))
                 {
                     var id = unit.Name!["ChatTaskUnit_".Length..];
-                    Require(unit.Children.Count == 2 && unit.Children[0].Name == "ChatTask_" + id && unit.Children[1].Name == "ChatTaskStop_" + id, $"Width {width}: unit {id} holds its chip then its stop.");
-                    var chip = (Control)unit.Children[0]; var stop = (Control)unit.Children[1];
-                    var chipBox = chip.TranslatePoint(default, strip)!.Value; var stopBox = stop.TranslatePoint(default, strip)!.Value;
-                    var chipMid = chipBox.Y + chip.Bounds.Height / 2; var stopMid = stopBox.Y + stop.Bounds.Height / 2;
-                    Require(Math.Abs(chipMid - stopMid) < 1, $"Width {width}: {id} stop shares its chip's vertical center ({chipMid} vs {stopMid}).");
-                    var gap = stopBox.X - (chipBox.X + chip.Bounds.Width);
-                    Require(gap >= 0 && gap <= 4, $"Width {width}: {id} stop sits right of its chip ({gap}px).");
-                    Require(stopBox.X + stop.Bounds.Width <= strip.Bounds.Width + 0.5, $"Width {width}: {id} stays inside the strip.");
-                    rows.Add(Math.Round(unit.TranslatePoint(default, strip)!.Value.Y));
+                    Require(unit.Children.Count == 2 && unit.Children[0].Name == "ChatTask_" + id && unit.Children[1].Name == "ChatTaskStop_" + id, $"{width}x{height}: unit {id} holds its chip then its stop.");
+                    Require(unit.Bounds.Height <= 28, $"{width}x{height}: unit {id} is one compact line ({unit.Bounds.Height}px).");
+                    var stop = (Control)unit.Children[1];
+                    Require(stop.Bounds.Width <= 28 && stop.Bounds.Height <= 28, $"{width}x{height}: stop {id} is small.");
                 }
-                var rowYs = rows.Distinct().Order().ToList();
-                if (width <= 520) Require(rowYs.Count > 1, $"Width {width}: the strip wraps ({rowYs.Count} rows).");
-                var steps = rowYs.Zip(rowYs.Skip(1), (a, b) => b - a).ToList();
-                Require(steps.Count == 0 || steps.Max() - steps.Min() < 1.5, $"Width {width}: rows are evenly spaced.");
+                // The first row's stop is reachable inside the list; a later row's after scrolling.
+                var stopFirst = view.GetVisualDescendants().OfType<Button>().First(button => button.Name == "ChatTaskStop_t0");
+                Require(stopFirst.TranslatePoint(default, list) is { } at && at.Y >= -0.5 && at.Y + stopFirst.Bounds.Height <= list.Bounds.Height + 0.5, $"{width}x{height}: the first stop button is inside the list.");
+                summary.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Frame(window); Frame(window);
+                Require(!list.IsVisible, $"{width}x{height}: the toggle folds the list again.");
             }
             catch (Exception error) { Console.WriteLine("FAILED " + error); throw; }
             finally { window.Close(); }

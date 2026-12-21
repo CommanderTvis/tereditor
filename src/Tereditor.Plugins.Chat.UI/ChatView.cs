@@ -131,7 +131,16 @@ internal sealed partial class ChatView : Grid, IChatRowActions
     private readonly ChatList list;
     // Every chip and icon button lives in the composer's footer, in one flow: pickers, then the facts, then the buttons.
     private readonly ChatChipFlow chips = new() { Name = "ChatChips", Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ItemSpacing = Space.Gap, LineSpacing = Space.Gap };
-    private readonly WrapPanel tasks = new() { Name = "ChatTasks", Orientation = Orientation.Horizontal, ItemSpacing = 12, LineSpacing = 4 };
+    // The running background items: one compact line each, in a list that scrolls inside a cap (see ApplyTaskCap) and folds to a summary row when long.
+    private const double TaskRowHeight = 26, TaskRowGap = 2, TaskCollapseAbove = 3, ShortPane = 480;
+    private readonly StackPanel tasks = new() { Name = "ChatTasks", Orientation = Orientation.Vertical, Spacing = TaskRowGap };
+    private readonly ScrollViewer taskScroll = new() { Name = "ChatTasksScroll", HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+    private readonly StackPanel taskStrip = new() { Name = "ChatTaskStrip", Orientation = Orientation.Vertical, IsVisible = false, Margin = new Thickness(12, 0, 12, 4), Spacing = TaskRowGap };
+    private readonly TextBlock taskSummaryText = new() { Foreground = Ui.Muted, FontSize = 11, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Control taskChevron = Ui.Icon("arrowDown", Ui.Muted, 10);
+    private readonly Button taskSummary;
+    private bool? tasksExpanded;
+    private int runningTasks;
     private readonly TextBlock title = new() { Name = "ChatTitle", FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border banner = new() { Name = "ChatBanner", IsVisible = false, Padding = new Thickness(12, 6) };
     private readonly TextBlock bannerText = new() { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -178,8 +187,16 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         list.StuckChanged += stuck => jump.IsVisible = !stuck && transcript.Count > 0;
         transcript.HeaderChanged += OnHeader;
 
-        tasks.Margin = new Thickness(12, 0, 12, 4);
-        Place(tasks, 1);
+        taskScroll.Content = tasks;
+        var summaryRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        summaryRow.Children.Add(taskChevron);
+        summaryRow.Children.Add(taskSummaryText);
+        taskSummary = TerminalFacts.ChipButton("ChatTasksSummary", summaryRow, "Show or hide the running background items", ToggleTasks);
+        taskSummary.Height = TaskRowHeight;
+        taskSummary.HorizontalAlignment = HorizontalAlignment.Left;
+        taskStrip.Children.Add(taskSummary);
+        taskStrip.Children.Add(taskScroll);
+        Place(taskStrip, 1);
         var restart = Ui.Button("Restart", () => _ = Open(restartFrom: transcript.Header?.SessionId));
         restart.Name = "ChatRestart";
         var bannerRow = new DockPanel();
@@ -231,6 +248,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         // not the view, changes size when only the chat zooms.
         content.SizeChanged += (_, _) =>
         {
+            ApplyTaskCap();
             if (densityPosted) return;
             densityPosted = true;
             Dispatcher.UIThread.Post(() => { densityPosted = false; ApplyDensity(); }, DispatcherPriority.Render);
@@ -815,7 +833,9 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         tasks.Children.Clear();
         // Only running tasks keep a chip; a finished one has left its notice in the transcript.
         var running = header.Tasks.Where(task => task.Status == ChatTaskStatus.Running).ToList();
-        tasks.IsVisible = running.Count > 0;
+        taskStrip.IsVisible = running.Count > 0;
+        runningTasks = running.Count;
+        taskSummaryText.Text = TaskSummary(running);
         foreach (var task in running)
         {
             var (mark, brush) = task.Status switch
@@ -841,18 +861,67 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             }
             var chip = TerminalFacts.ChipButton("ChatTask_" + task.TaskId, row, task.Summary is { Length: > 0 } summary ? summary : task.Description.Length > 600 ? task.Description[..600] + "…" : task.Description, () => RevealTask(task));
             // The chip and its stop button are one unit, so the row wraps them together and the button never lands alone on a line.
-            var unit = new StackPanel { Name = "ChatTaskUnit_" + task.TaskId, Orientation = Orientation.Horizontal, Spacing = 2 };
+            var unit = new StackPanel { Name = "ChatTaskUnit_" + task.TaskId, Orientation = Orientation.Horizontal, Spacing = 2, Height = TaskRowHeight };
+            chip.Height = TaskRowHeight - 2;
             chip.VerticalAlignment = VerticalAlignment.Center;
             unit.Children.Add(chip);
             if (task.Status == ChatTaskStatus.Running)
             {
                 var stop = Ui.IconButton("close", "Stop " + OneLine(task.Description), () => _ = StopTask(task));
                 stop.Name = "ChatTaskStop_" + task.TaskId;
+                stop.Width = stop.Height = TaskRowHeight;
                 stop.VerticalAlignment = VerticalAlignment.Center;
                 unit.Children.Add(stop);
             }
             tasks.Children.Add(unit);
         }
+        ApplyTaskCap();
+    }
+
+    private bool TasksCollapsed => runningTasks > TaskCollapseAbove && !(tasksExpanded ?? false);
+
+    private void ToggleTasks()
+    {
+        tasksExpanded = TasksCollapsed;
+        ApplyTaskCap();
+    }
+
+    // "4 subagents · 6 shells running".
+    private static string TaskSummary(List<ChatTask> running)
+    {
+        var parts = new List<string>();
+        void Add(ChatTaskKind kind, string one, string many)
+        {
+            var count = running.Count(task => task.Kind == kind);
+            if (count > 0) parts.Add($"{count} {(count == 1 ? one : many)}");
+        }
+        Add(ChatTaskKind.Subagent, "subagent", "subagents");
+        Add(ChatTaskKind.Shell, "shell", "shells");
+        Add(ChatTaskKind.Monitor, "monitor", "monitors");
+        Add(ChatTaskKind.Workflow, "workflow", "workflows");
+        Add(ChatTaskKind.Other, "task", "tasks");
+        return string.Join(" · ", parts) + " running";
+    }
+
+    /// <summary>
+    /// The strip takes at most a quarter of the chat, and at most three rows on a short pane; past that the list scrolls inside itself.
+    /// A long list shows only its summary row until the user opens it. Reads sizes only.
+    /// </summary>
+    private void ApplyTaskCap()
+    {
+        var isLong = runningTasks > TaskCollapseAbove;
+        taskSummary.IsVisible = isLong;
+        taskScroll.IsVisible = !TasksCollapsed;
+        taskChevron.RenderTransform = TasksCollapsed ? new RotateTransform(-90) : null;
+        var height = content.Bounds.Height;
+        var cap = double.PositiveInfinity;
+        if (height > 0)
+        {
+            cap = height * 0.25;
+            if (height < ShortPane) cap = Math.Min(cap, 3 * (TaskRowHeight + TaskRowGap));
+        }
+        var summary = isLong ? TaskRowHeight + TaskRowGap : 0;
+        taskScroll.MaxHeight = Math.Max(TaskRowHeight, cap - summary);
     }
 
     private async Task StopTask(ChatTask task)
