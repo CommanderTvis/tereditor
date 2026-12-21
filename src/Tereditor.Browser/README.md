@@ -46,13 +46,20 @@ same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Use HTTPS outside
 clipboard and notification APIs. The browser keeps its token in session storage and view state in local
 storage; Disconnect clears the token. No token is put into a URL.
 
-GitHub Pages: the `Pages` workflow (`.github/workflows/pages.yml`, dispatched by hand) publishes the bundle to
-`https://commandertvis.github.io/tereditor/` as the host-less Playground. Pages cannot set response headers, so the
-workflow adds `coi.js` and `coi-sw.js` from `src/Tereditor.Browser/pages`: the first visit registers a service worker and
-reloads once, after which every response carries the `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`
-headers. Only multithreaded WebAssembly needs them, and the client runs on one thread for now. It also drops the pre-compressed `.br`/`.gz` sidecars (Pages compresses itself),
-adds `.nojekyll`, and a `404.html` that sends unknown paths back to `/tereditor/`. All client URLs are relative, so the
-`/tereditor/` base path needs no rewriting. Pages must be set to the GitHub Actions source in the repository settings.
+GitHub Pages: the `Pages` workflow (`.github/workflows/pages.yml`, dispatched by hand) publishes the public website to
+`https://commandertvis.github.io/tereditor/`. The root is the static site that `scripts/mise run site:build` writes
+to `artifacts/site` from `src/Tereditor.Browser/pages/site`: one home page (what tereditor does, screenshots, install
+and download links) and a `404.html`. The
+home page's Launch button is a plain link to `app/`, where the workflow puts this bundle as the host-less Playground,
+so nothing heavy loads before the button is pressed. Pages cannot set response headers, so the workflow adds `coi.js`
+and `coi-sw.js` from `src/Tereditor.Browser/pages` to `app/`: the first visit registers a service worker scoped to
+`app/` and reloads once, after which every response there carries the `Cross-Origin-Opener-Policy` and
+`Cross-Origin-Embedder-Policy` headers. Only multithreaded WebAssembly needs them, and the client runs on one thread for
+now. Visitors from before the move may still have the old worker scoped to the whole site; it only adds the same
+headers. The workflow also drops the pre-compressed `.br`/`.gz` sidecars (Pages compresses itself) and adds
+`.nojekyll`. The `404.html` sends unknown paths under `app/` to the client and shows a link home for the rest. All
+client URLs are relative, so the `app/` base path needs no rewriting. Pages must be set to the GitHub Actions source in
+the repository settings.
 
 `scripts/mise run browser publish` produces deployment assets under `artifacts/browser`.
 The native solution's `--browser` check exercises authentication, unary RPC, subscriptions and duplex PTYs.

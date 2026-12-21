@@ -276,6 +276,10 @@ run = "dotnet run --file scripts/tasks/browser.cs -- publish"
 description = "Build, run, publish or check the browser client (build|run|publish|check)"
 run = "dotnet run --file scripts/tasks/browser.cs --"
 
+[tasks."site:build"]
+description = "Assemble the public website (the home page from src/Tereditor.Browser/pages/site, without the browser client) into artifacts/site"
+run = "dotnet run --file scripts/tasks/site.cs"
+
 [tasks."check:packaged"]
 description = "Run the check gate from the published package (macOS bundle, the Linux AppImage payload, or -RuntimeIdentifier on Windows)"
 run = "dotnet run --file scripts/tasks/check-packaged.cs --"

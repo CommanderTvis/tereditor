@@ -158,6 +158,22 @@ mise (`scripts/tool`), use the Binaryen the workload ships, and need Git and a m
 | `scripts/mise run browser publish` | Publish the browser bundle and copy it into `artifacts/browser`. |
 | `scripts/mise run browser check` | Build the desktop check harness (including the host) and browser test bundle, install Chromium, and run native selection, browser acceptance, local approval and terminal hover. It first runs the compression checks in C# (`tests/Tereditor.Browser.Checks/compression.cs`) and `tailscale.mjs`; every Node script runs on the browser environment's pinned Node (`MISE_ENV=browser`), never a `node` from PATH. |
 
+### Public website
+
+```sh
+scripts/mise run site:build
+python3 -m http.server -d artifacts/site
+```
+
+Assembles the GitHub Pages site into `artifacts/site` (`scripts/tasks/site.cs`). The site is one designed page,
+`src/Tereditor.Browser/pages/site/index.html`, with its stylesheet `site.css`, the self-hosted IBM Plex Sans fonts and
+`404.html`; edit those files to change the site. The page takes its text from README.md and docs/install.md by hand, so
+update it when they change. In the page, write repository paths as they are in the repository: images (such as
+`docs/screenshots/...`) are copied next to the page, links to other repository files go to GitHub, and the task fails on
+a path that does not exist, a URL attribute it cannot check, or a font the stylesheet cannot find.
+The folder has no browser client: the Launch button's `app/` exists only on Pages, where `pages.yml` adds the published
+bundle. Serve the folder with any static server to preview it.
+
 ### Remote host for desktop or Android clients
 
 ```sh

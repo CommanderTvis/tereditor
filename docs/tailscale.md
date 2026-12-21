@@ -47,7 +47,7 @@ need nothing.
 
 An origin is the scheme, host and port of the page, with no path. Allow the one you use, and only that one:
 
-- The published page at `https://commandertvis.github.io/tereditor/`: the origin is `https://commandertvis.github.io`.
+- The published client at `https://commandertvis.github.io/tereditor/app/`: the origin is `https://commandertvis.github.io`.
 - A copy you host yourself: its own origin, such as `https://tereditor.example.com`.
 - A page that a standalone host serves: the origin in the browser's address bar, such as `http://localhost:54123`.
   Nobody tested this one.

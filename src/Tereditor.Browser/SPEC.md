@@ -17,7 +17,7 @@ check runs one yet.
 Workspace files, Git, native processes, plugin hosts and shells run on the connected host.
 The browser contributes connection, browser window surfaces, view-state persistence and platform services.
 
-The one exception is the Playground ("Open Playground" on the connect screen, also what `pages.yml` deploys): the tab
+The one exception is the Playground ("Open Playground" on the connect screen, also what `pages.yml` deploys under `app/` of the public website): the tab
 runs its own host (`TabHost`), the desktop app's in-process composition on the runtime's virtual disk kept in the
 page's IndexedDB, with no processes. Git (`TabGit`), terminals (`TabTerminals`, a simulated bash over the tab's file
 system), language servers in Web Workers (`TabLanguage`) and Pi (`TabPi`, below) come from `tabhost.js`; plugins

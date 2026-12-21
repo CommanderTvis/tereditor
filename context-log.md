@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-21 — Public website: one designed home page and Launch button
+
+`scripts/mise run site:build` (`scripts/tasks/site.cs`) assembles `artifacts/site` from the authored page in `src/Tereditor.Browser/pages/site` (layout of commandertvis.github.io, IBM Plex Sans self-hosted, sections: one 1100px page width, a flat near-black Launch button, what it does with the README highlights as text-and-framed-screenshot rows, screenshots, install with nightly links, links). It copies repository images, sends repository links to GitHub and fails on a missing one. After previews the user dropped the README render and the separate download page. `pages.yml` publishes the site at the root and the browser client under `app/`, with the COOP/COEP worker scoped to `app/`. Checked in the cloud: build, light/dark/phone screenshots, worker scope and 404 redirect on a stub app. Not run: the workflow and the real WASM bundle under `app/`.
+
 ## 2026-12-20 — Plugin demo and plugin focus
 
 `plugins:demo` opens Stress test as the first tab of the right pane (on a Mac the left side holds only Projects, so it sat behind four tabs). Fixed: a plugin still starting counted as off (pane jumped to Projects); keyboard focus jumped into another plugin's view when a view closed. A rail-retention check race fixed. CI green on 78997483. Not seen live after the last fix.
@@ -88,17 +92,3 @@ New builtin plugin Gitea shows Gitea and Forgejo repositories in the Forge pane 
 ## 2026-12-09 — Memory: hidden terminals, counters, idle GPU purge
 
 Hidden and never-shown terminals keep no GPU memory (macOS swap-chain guard); the 1 MB resume ring starts at 16 KB; Skia frees unused GPU textures after 30 s idle (default, `TEREDITOR_MEMORY_GPU_PURGE_SECONDS=off` turns it off). Instrumented counters now cover Ghostty atlases, buffers and swap chains and Skia textures by size (NaN until the first probe). Estimated savings only; the 164 MB of 4 MB private Metal regions in the 2026-12-08 Mac reading is still unattributed. Not verified: the Zig patch and Metal (no Ghostty build in the cloud); a StartupChecks tab-missing failure (line 79) was seen once with cause open.
-
-## 2026-12-08 — Antigravity child plugin; ACP failure details; closed-window leak
-
-Antigravity gets tereditor's instructions, Context, Capabilities, Settings and Account tabs and notifications (ACP child plugin, `Children.SPEC.md`). A closed window no longer stays in memory (`--window-release`). Merged on this Mac without a build: CI is the first check of the Antigravity port on this main.
-
-## 2026-12-08 — Diffs: language navigation and hover
-
-Source diffs (diff tabs, Changes review, proposed changes; inline and side by side) offer Go to Declaration, Type
-Declaration, Implementation and Find Usages (menu, chords, macOS menu bar), Command-click and hover. Rows map to the
-current file (the window's editor buffer, else disk) through the modified side; removed, changed or out-of-date lines
-say why and send nothing. Opening a diff asks nothing. The editor gained Command-click and hover too; its results
-chooser is now the shared `LanguageResultsPopup`. Back returns to the diff. Checked on Linux: build, format,
-`--diff-lsp`, `--lsp-ui` and other focused modes, Browser build, full suite (`agent-teams` fails on this image's Claude Code
-CLI, unrelated). Not checked: macOS menu bar, Android, real language servers, `--live-diffs` (needs a Git source).

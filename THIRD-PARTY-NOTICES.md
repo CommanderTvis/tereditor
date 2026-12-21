@@ -105,6 +105,11 @@ JetBrains Mono Regular came from the reference's bundled font assets.
 Their SIL Open Font Licenses are in src/Tereditor.Plugins.UI.Kit/Assets/Fonts and are
 included in the published app's Resources directory.
 
+The public website (src/Tereditor.Browser/pages/site, not part of any app) uses IBM Plex Sans Regular, Bold and Italic
+as unmodified WOFF2 files, copied from https://commandertvis.github.io/assets/fonts/ibm-plex-sans. Copyright 2017 IBM
+Corp., SIL Open Font License 1.1 with the Reserved Font Name "Plex" (licenses/IBMPlexSans-OFL.txt); the site build
+puts that license next to the fonts.
+
 Markdown parsing uses Markdig (BSD-2-Clause). The license texts of the shipped NuGet packages are in `licenses/`:
 Avalonia (Avalonia-MIT.txt), SkiaSharp and HarfBuzzSharp (SkiaSharp-MIT.txt, HarfBuzzSharp-MIT.txt), Svg.Skia,
 Markdig (Markdig-BSD-2-Clause.txt), Avalonia.Angle on Windows

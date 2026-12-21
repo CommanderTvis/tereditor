@@ -1,5 +1,5 @@
 // GitHub Pages cannot set response headers, and multithreaded WebAssembly needs cross-origin isolation.
-// This worker, served from the site root, re-serves every response in its scope with the two headers.
+// This worker, served from the client's folder (app/ on Pages), re-serves every response in its scope with the two headers.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
