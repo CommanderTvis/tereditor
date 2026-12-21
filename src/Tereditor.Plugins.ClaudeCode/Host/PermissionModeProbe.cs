@@ -25,7 +25,6 @@ internal sealed class PermissionModeProbe
         {
             FromCli = modes.Count > 0,
             ConfiguredDefault = UserSetting("permissions", "defaultMode"),
-            ConfiguredAdvisor = UserSetting(null, "advisorModel"),
             HostCodeMode = Environment.GetEnvironmentVariable(CodeModeEnvironment.Variable),
             ConfiguredCodeMode = UserSetting("env", CodeModeEnvironment.Variable)
         };
@@ -37,8 +36,8 @@ internal sealed class PermissionModeProbe
         return run.Ok ? ClaudePermissionModes.Parse(run.Out) : [];
     }
 
-    /// <summary>A string setting of the user's settings (in <paramref name="section"/> when given), the only file read: project files vary by directory.</summary>
-    public static string? UserSetting(string? section, string key)
+    /// <summary>A string setting in <paramref name="section"/> of the user's settings, the only file read: project files vary by directory.</summary>
+    public static string? UserSetting(string section, string key)
     {
         try
         {
@@ -47,8 +46,7 @@ internal sealed class PermissionModeProbe
             using var document = JsonDocument.Parse(File.ReadAllText(path), new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return null;
-            var scope = root;
-            if (section is not null && (!root.TryGetProperty(section, out scope) || scope.ValueKind != JsonValueKind.Object)) return null;
+            if (!root.TryGetProperty(section, out var scope) || scope.ValueKind != JsonValueKind.Object) return null;
             return scope.TryGetProperty(key, out var setting) && setting.ValueKind == JsonValueKind.String && setting.GetString() is { Length: > 0 } value ? value : null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException) { return null; }

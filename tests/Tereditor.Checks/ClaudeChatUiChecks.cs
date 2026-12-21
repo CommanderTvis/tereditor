@@ -993,15 +993,14 @@ internal static partial class ClaudeChatUiChecks
         return (hi + 0.05) / (lo + 0.05);
     }
 
-    // The footer chips wrap on a narrow chat: each wrapped row starts at the same left edge, and a chip without an icon (advisor, model, mode)
+    // The footer chips wrap on a narrow chat: each wrapped row starts at the same left edge, and a chip without an icon (model, mode)
     // keeps the same inset between its box and its content as the others, so no chip sits further in than its neighbours.
     private static void FooterChipEdges()
     {
-        var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/some/long/project/directory-name", Advisor = "opus" } };
+        var chat = new FakeChat { Header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/some/long/project/directory-name", Chrome = true } };
         chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, chat.Header));
         // The environment plugin mounts its row first; each plugin's row is hidden until it has something to show, as in the running app; three of them stand in for the plugins that offer one.
         var view = new ChatView(new ChatEnvironment(chat, TestAgent) { WorkspaceChips = () => [.. Enumerable.Range(0, 3).Select(_ => (Control)new ContentControl { Name = "PluginMount_env", Content = new WrapPanel { Name = "TerminalEnvironmentChips", Margin = new Thickness(8, 0), IsVisible = false } })] }, Workspace, Chat);
-        view.SetChipShown("advisor", true);
         var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };
         window.Show();
         try
@@ -1033,11 +1032,11 @@ internal static partial class ClaudeChatUiChecks
                 var contents = rows.Skip(1).Select(row => Content(row[0], panel)).ToList();
                 Require(edges.All(edge => Math.Abs(edge - edges[0]) <= 0.5) && contents.All(edge => Math.Abs(edge - contents[0]) <= 0.5),
                     $"Every continuation footer row starts at one left edge at {width}px (boxes {string.Join(",", edges.Select(edge => edge.ToString("0.#")))}, content {string.Join(",", contents.Select(edge => edge.ToString("0.#")))}).");
-                var insets = new[] { "TerminalAgentFact_advisor", "TerminalAgentFact_model", "TerminalAgentFact_permission" }
+                var insets = new[] { "TerminalAgentFact_model", "TerminalAgentFact_permission" }
                     .Select(name => (name, chip: chips.FirstOrDefault(chip => chip.Name == name))).Where(pair => pair.chip is not null)
                     .Select(pair => (pair.name, inset: Content(pair.chip!, panel) - Box(pair.chip!, panel))).ToList();
                 Require(insets.Count >= 2 && insets.All(pair => Math.Abs(pair.inset - insets[0].inset) <= 0.5),
-                    $"The advisor, model and mode chips share one left inset at {width}px ({string.Join(", ", insets.Select(pair => pair.name + " " + pair.inset.ToString("0.#")))}).");
+                    $"The model and mode chips share one left inset at {width}px ({string.Join(", ", insets.Select(pair => pair.name + " " + pair.inset.ToString("0.#")))}).");
                 break;
             }
             Require(wrapped, "The footer chips wrap at some narrow width, so the row edges can be compared.");
@@ -1061,11 +1060,11 @@ internal static partial class ClaudeChatUiChecks
             foreach (var theme in Tereditor.UI.Rendering.Themes.All.Select(candidate => candidate.Id))
             {
                 Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
-                var header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/project", Advisor = "opus", Chrome = true };
+                var header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/project", Chrome = true };
                 var chat = new FakeChat { Header = header };
                 chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, header));
                 var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
-                view.SetChipShown("advisor", true); view.SetChipShown("cwd", true);
+                view.SetChipShown("cwd", true);
                 var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };
                 window.Show();
                 try
@@ -1118,11 +1117,11 @@ internal static partial class ClaudeChatUiChecks
     }
 
     // A primary button reads when enabled and when disabled: its label takes the button's colour, never its own.
-    // The gear chip lists the chips the user may hide. A fresh profile hides the working directory, the token spending and the advisor; a toggle applies
+    // The gear chip lists the chips the user may hide. A fresh profile hides the working directory and the token spending; a toggle applies
     // at once, the popup stays open and inside the window, and the choice is read back by a rebuilt view.
     private static void ChipVisibility()
     {
-        var header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/project", Advisor = "opus", Chrome = true, Usage = new ChatUsage { Input = 1200, Output = 300, CostUsd = 0.5, ContextTokens = 40_000, ContextWindow = 200_000 } };
+        var header = new ChatHeader(ChatStatus.Idle) { Model = "opus", Effort = "high", PermissionMode = "default", Cwd = "/work/project", Chrome = true, Usage = new ChatUsage { Input = 1200, Output = 300, CostUsd = 0.5, ContextTokens = 40_000, ContextWindow = 200_000 } };
         var choices = ChatChipChoices.InMemory();
         ChatView Make()
         {
@@ -1137,8 +1136,8 @@ internal static partial class ClaudeChatUiChecks
         try
         {
             Frame(window); Frame(window); Frame(window);
-            Require(!Has(view, "TerminalAgentFact_cwd") && !Has(view, "TerminalAgentFact_advisor") && !view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "ChatHint" && text.IsVisible),
-                "By default the working directory, the advisor and the token spending are not shown.");
+            Require(!Has(view, "TerminalAgentFact_cwd") && !view.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "ChatHint" && text.IsVisible),
+                "By default the working directory and the token spending are not shown.");
             Require(Has(view, "TerminalAgentFact_chrome") && Has(view, "TerminalIdeContextToggle") && Has(view, "TerminalAttachFile") && Has(view, "TerminalAgentFact_model") && Has(view, "ChatPlus"), "The other chips stay on by default.");
             var gear = view.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ChatChipSettings");
             Require(ToolTip.GetTip(gear) as string == "Configure chips", "The gear chip says what it does.");
@@ -1168,7 +1167,7 @@ internal static partial class ClaudeChatUiChecks
         try
         {
             Frame(second); Frame(second); Frame(second);
-            Require(Has(again, "TerminalAgentFact_cwd") && !Has(again, "TerminalAgentFact_chrome") && !Has(again, "TerminalAgentFact_advisor"), "A rebuilt view reads the saved chip choice.");
+            Require(Has(again, "TerminalAgentFact_cwd") && !Has(again, "TerminalAgentFact_chrome"), "A rebuilt view reads the saved chip choice.");
             // A hidden context chip still shows when little context is left: that needs an action.
             again.SetChipShown("context", false);
             Frame(second);

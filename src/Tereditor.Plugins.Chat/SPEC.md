@@ -24,7 +24,7 @@ serves the wire contract from its host half and registers its own editor documen
   session a terminal already runs is not resumed in a chat), a help link, the end of the "host has no chat handler" message, effort levels,
   `PickersWhenOffered` (the model and mode chips show only once the agent has listed something; ACP sets it), and the permission modes it offers with their words (`Modes`, `DescribeMode`). `ChatMode.Dangerous` marks a mode offered only while the
   session already runs in it.
-- Chips under the input: an agent declares the chips its chats can show (`ChatAgent.Chips`, keys in `ChatChips`: environment, advisor,
+- Chips under the input: an agent declares the chips its chats can show (`ChatAgent.Chips`, keys in `ChatChips`: environment,
   working directory, IDE context, Chrome, attach file, permission mode, context usage, token spending). The gear's popup lists only those,
   and a chip the agent leaves out never shows, whatever the header says. A chip that is only sometimes there (ACP's mode picker before the
   agent lists modes) is declared and keeps its toggle. The view names no agent.
@@ -32,13 +32,13 @@ serves the wire contract from its host half and registers its own editor documen
   | Chip | Claude Code | Pi | ACP |
   | --- | --- | --- | --- |
   | Environment, working directory, IDE context, attach file, context usage, token spending | yes | yes | yes |
-  | Advisor, Chrome (Claude's `--advisor`, `--chrome` launch facts) | yes | no | no |
+  | Chrome (Claude's `--chrome` launch fact) | yes | no | no |
   | Permission mode | yes | no: one fixed mode | yes, once the agent lists modes |
 
   Each agent keeps its own choice of hidden chips (`ChatAgent.ChipChoices`) in its plugin's settings namespace, which the host stores and
   broadcasts: `ClaudeCodeSettings.ChatHiddenChips`, `PiSettings.ChatHiddenChips`, and `AcpSettings.ChatHiddenChips` keyed by ACP agent
   entry id (one choice per configured ACP agent). Null or absent hides the defaults (`ChatChips.DefaultHidden`: working directory, token
-  spending, advisor). A toggle writes that one member through `UpdateSettingsAsync` (`ChatChipChoices.Member`), so the other settings are
+  spending). A toggle writes that one member through `UpdateSettingsAsync` (`ChatChipChoices.Member`), so the other settings are
   never re-sent; every chat of the agent, on every client, applies the choice on the settings broadcast. An ACP chat whose agent this
   client does not know yet asks the host (`chatAgents`), shows the defaults until the answer, and refuses a save until then rather than
   storing it under another agent. `--chat-chips` checks the popups per agent, an ACP chat whose agent arrives late, and the choices in

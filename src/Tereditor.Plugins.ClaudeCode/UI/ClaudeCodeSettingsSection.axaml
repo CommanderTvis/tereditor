@@ -39,11 +39,6 @@
       <TextBlock x:Name="ClaudePermissionModeNote" Text="Launch sessions with --permission-mode. The launcher's right-click menu overrides it for one run." />
     </StackPanel>
     <StackPanel Spacing="4">
-      <TextBlock Classes="heading" Text="Default advisor" />
-      <ComboBox x:Name="ClaudeDefaultAdvisor" HorizontalAlignment="Stretch" AutomationProperties.Name="Claude Code default advisor" />
-      <TextBlock Text="Launch sessions with --advisor. The launcher's right-click menu overrides it for one run." />
-    </StackPanel>
-    <StackPanel Spacing="4">
       <TextBlock Classes="heading" Text="Agent teams" />
       <ComboBox x:Name="ClaudeAgentTeams" HorizontalAlignment="Stretch" AutomationProperties.Name="Claude Code agent teams">
         <ComboBoxItem Tag="Off" Content="Off" />

@@ -17,7 +17,6 @@ internal static class ClaudeSettingSuggestions
     [
         ("permissions.defaultMode", ["default", "acceptEdits", "plan", "auto", "dontAsk", "bypassPermissions", "manual", "delegate"]), // S, H
         ("model", [.. ClaudeLaunch.ModelSuggestions.Select(suggestion => suggestion.Id)]), // M
-        ("advisorModel", ["opus", "sonnet", "fable"]), // S
         ("effortLevel", ["low", "medium", "high", "xhigh"]), // S, M (max is session-only)
         ("modelSettings.*.effortLevel", ["low", "medium", "high", "xhigh"]), // M
         ("theme", ["auto", "dark", "light", "dark-daltonized", "light-daltonized", "dark-ansi", "light-ansi"]), // S

@@ -43,7 +43,7 @@ internal static class ClaudeChat
         HelpUrl = "https://code.claude.com/docs",
         UnavailableHint = ", or switch to Terminal mode in Settings.",
         EffortLevels = ClaudeValues.EffortLevels,
-        // Every chip: the advisor and Chrome facts come from Claude's own launch flags (--advisor, --chrome).
+        // Every chip: the Chrome fact comes from Claude's own launch flag (--chrome).
         Chips = ChatChips.All,
         DescribeMode = id => Mode(ClaudePermissionModes.Describe(id)),
         Modes = async () => [.. (await permissionModes()).Modes.Select(id => Mode(ClaudePermissionModes.Describe(id)))]

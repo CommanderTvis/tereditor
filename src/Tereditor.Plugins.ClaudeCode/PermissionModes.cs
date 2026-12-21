@@ -16,8 +16,6 @@ public sealed record PermissionModesResult(IReadOnlyList<string> Modes)
     public bool FromCli { get; init; }
     /// <summary><c>permissions.defaultMode</c> from the user's <c>~/.claude/settings.json</c>; null when it names none.</summary>
     public string? ConfiguredDefault { get; init; }
-    /// <summary><c>advisorModel</c> from the same file; null when it names none.</summary>
-    public string? ConfiguredAdvisor { get; init; }
     /// <summary>The code mode variable in the host's own environment; null when it is not set there.</summary>
     public string? HostCodeMode { get; init; }
     /// <summary>The code mode variable in the <c>env</c> block of the user's <c>~/.claude/settings.json</c>; null when it is not set there.</summary>

@@ -45,12 +45,6 @@ internal static partial class ClaudeLaunch
     /// <summary>The five options the default model field's drop-down shows on click; all are in <see cref="ModelSuggestions"/>.</summary>
     public static readonly IReadOnlyList<string> BasicModels = ["fable", "opus", "sonnet", "haiku", "opusplan"];
 
-    /// <summary>
-    /// The models <c>--advisor</c> accepts. The CLI's help hides the flag; its bundle lists fable, opus and sonnet as advisor
-    /// candidates (each still subject to the account), so the launcher's model aliases less haiku are offered.
-    /// </summary>
-    public static readonly IReadOnlyList<ClaudeModel> Advisors = [.. Models.Where(model => model.Id != "haiku")];
-
     /// <summary>The launcher's context menu, in groups shown separated; each entry is the tail of a claude command line.</summary>
     public static readonly IReadOnlyList<IReadOnlyList<ClaudeLaunchPreset>> Menu =
     [
@@ -147,7 +141,7 @@ internal static partial class ClaudeLaunch
     public static string SessionCommand(string command, string args, bool disableAgentView = true, bool appendSystemPrompt = true,
         HostPlatform? platform = null, string? windowsShell = null, string? model = null, string? effort = null,
         IReadOnlyList<AgentLaunchContribution>? contributions = null, string? sessionId = null,
-        string? permissionMode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null,
+        string? permissionMode = null, bool? chrome = null, bool? codeMode = null,
         ClaudeAgentTeams agentTeams = ClaudeAgentTeams.Off, bool teammateTerminals = false)
     {
         var promptFile = appendSystemPrompt ? $"--append-system-prompt-file {EnvironmentReference(ClaudeCodeContract.PromptFileVariable, platform, windowsShell)}" : "";
@@ -159,7 +153,6 @@ internal static partial class ClaudeLaunch
             sessionId is { Length: > 0 } ? "--session-id " + ShellQuotePath(sessionId) : "",
             permissionMode is { Length: > 0 } && !HasOption(args, "--permission-mode") && !HasOption(args, "--dangerously-skip-permissions")
                 ? "--permission-mode " + ShellQuotePath(permissionMode) : "",
-            advisor is { Length: > 0 } && !HasOption(args, "--advisor") ? "--advisor " + ShellQuotePath(advisor) : "",
             chrome is { } withChrome && !HasOption(args, "--chrome") && !HasOption(args, "--no-chrome") ? withChrome ? "--chrome" : "--no-chrome" : "",
             TeammateModeFlag(agentTeams, args, platform, teammateTerminals)
         }.Where(part => part.Length > 0));

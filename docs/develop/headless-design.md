@@ -640,7 +640,7 @@ records I read:
 | `spec-dialect`, `blueprint` | `enabled` |
 | `air-context` | `enabled` (default false). Consent and sign-in are not settable here, by design |
 | `visualize`, `processes` | `enabled`; `processes`: `stop_agent_children`, `show_all_projects` |
-| `claude-code` | `enabled`, `command`, `model`, `effort`, `disable_agent_view`, `append_system_prompt`, `permission_mode`, `advisor`, `chrome`, `mode` |
+| `claude-code` | `enabled`, `command`, `model`, `effort`, `disable_agent_view`, `append_system_prompt`, `permission_mode`, `chrome`, `mode` |
 | `codex` | `enabled`, `command`, `model`, `effort`, `append_system_prompt`, `permission_mode`, `ide_context`, `mcp`, `shared_daemon` |
 | `omp` | `enabled`, `command`, `model`, `approval_mode`, `advisor`, `mcp`, `own_code_intelligence` |
 | `pi` | `enabled`, `command`, `model`, `thinking` |

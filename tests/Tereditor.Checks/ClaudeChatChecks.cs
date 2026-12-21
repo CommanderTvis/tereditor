@@ -394,7 +394,7 @@ internal static class ClaudeChatChecks
         Require(again.Items.OfType<ChatUserItem>().Count() == 1 && again.Items.OfType<ChatNoticeItem>().Any(notice => notice.Text == "Conversation cleared"), "The next prompt continues in the emptied conversation.");
     }
 
-    // The launcher's per-run Chrome and advisor choices ride the open params into the chat record, whatever the setting says.
+    // The launcher's per-run Chrome choice rides the open params into the chat record, whatever the setting says.
     private static async Task ChromeOverride(string directory)
     {
         Directory.CreateDirectory(directory);
@@ -407,7 +407,7 @@ internal static class ClaudeChatChecks
         {
             fixture.Watch(off);
             fixture.Watch(follow);
-            await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, off) { Chrome = false, Advisor = "" });
+            await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, off) { Chrome = false });
             await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, follow));
             await fixture.Until(off, view => view.Header.Status == ChatStatus.Idle, "the chat without Chrome");
             await fixture.Until(follow, view => view.Header.Status == ChatStatus.Idle, "the chat that follows the setting");
@@ -419,13 +419,13 @@ internal static class ClaudeChatChecks
         {
             fixture.Watch(on);
             fixture.Watch(off);
-            await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, on) { Chrome = true, Advisor = "opus" });
+            await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, on) { Chrome = true });
             await fixture.Call(ChatContract.Open, new ChatOpenParams(fixture.Project, off));
             await fixture.Until(on, view => view.Header is { Status: ChatStatus.Idle, Chrome: true }, "the chat with Chrome");
             await fixture.Until(off, view => view.Header.Status == ChatStatus.Idle, "the reopened chat");
             var lines = Spawns();
-            Require(lines.Single(line => line.Contains(on, StringComparison.Ordinal)) is var enabled && enabled.Contains("--chrome", StringComparison.Ordinal) && enabled.Contains("--advisor opus", StringComparison.Ordinal),
-                "With the setting off, a chat opened with Chrome true passes --chrome and its advisor.");
+            Require(lines.Single(line => line.Contains(on, StringComparison.Ordinal)) is var enabled && enabled.Contains("--chrome", StringComparison.Ordinal) && !enabled.Contains("--advisor", StringComparison.Ordinal),
+                "With the setting off, a chat opened with Chrome true passes --chrome, and never --advisor.");
             // The two chats start concurrently, so the reopened one is found by its id, not by being the last spawn.
             Require(!lines.Last(line => line.Contains(off, StringComparison.Ordinal)).Contains("--chrome", StringComparison.Ordinal), "A reopened chat keeps its recorded Chrome choice.");
         }

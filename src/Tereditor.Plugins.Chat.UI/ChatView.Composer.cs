@@ -1302,7 +1302,7 @@ internal sealed partial class ChatView
     /// <summary>The chips the user can hide, in the order the popup lists them, with the icon each wears there.</summary>
     internal static readonly (string Key, string Label, string Icon)[] ConfigurableChips =
     [
-        (ChatChips.Environment, "Environment", "stack"), (ChatChips.Advisor, "Advisor", "sparkling"), (ChatChips.Cwd, "Working directory", "folder"), (ChatChips.Ide, "IDE context", "code"),
+        (ChatChips.Environment, "Environment", "stack"), (ChatChips.Cwd, "Working directory", "folder"), (ChatChips.Ide, "IDE context", "code"),
         (ChatChips.Chrome, "Chrome", "chrome"), (ChatChips.Attach, "Attach file", "attachment"), (ChatChips.Mode, "Permission mode", "shield"), (ChatChips.Context, "Context usage", "barChartBox"), (ChatChips.Usage, "Token spending", "coins")
     ];
 

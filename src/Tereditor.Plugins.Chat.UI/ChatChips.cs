@@ -12,16 +12,16 @@ namespace Tereditor.Plugins.Chat.UI;
 /// </summary>
 internal static class ChatChips
 {
-    public const string Environment = "environment", Advisor = "advisor", Cwd = "cwd", Ide = "ide", Chrome = "chrome", Attach = "attach", Mode = "mode", Context = "context", Usage = "usage";
+    public const string Environment = "environment", Cwd = "cwd", Ide = "ide", Chrome = "chrome", Attach = "attach", Mode = "mode", Context = "context", Usage = "usage";
 
     /// <summary>Every chip the view knows, in the order the popup lists them.</summary>
-    public static readonly IReadOnlyList<string> All = [Environment, Advisor, Cwd, Ide, Chrome, Attach, Mode, Context, Usage];
+    public static readonly IReadOnlyList<string> All = [Environment, Cwd, Ide, Chrome, Attach, Mode, Context, Usage];
 
     /// <summary>The wire name of the settings member each agent plugin keeps its hidden chips in.</summary>
     public const string SettingsMember = "chatHiddenChips";
 
-    /// <summary>What a fresh setup hides: the working directory, the token spending and the advisor.</summary>
-    public static readonly IReadOnlyList<string> DefaultHidden = [Cwd, Usage, Advisor];
+    /// <summary>What a fresh setup hides: the working directory and the token spending.</summary>
+    public static readonly IReadOnlyList<string> DefaultHidden = [Cwd, Usage];
 }
 
 /// <summary>

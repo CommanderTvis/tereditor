@@ -419,8 +419,6 @@ public sealed record ClaudeCodeSettings
     public bool AppendSystemPrompt { get; set; } = true;
     /// <summary>The <c>--permission-mode</c> tereditor launches with; empty adds no flag, so Claude's own default applies.</summary>
     public string PermissionMode { get; set; } = "";
-    /// <summary>The <c>--advisor</c> model tereditor launches with; empty adds no flag, so Claude's own <c>advisorModel</c> applies.</summary>
-    public string Advisor { get; set; } = "";
     /// <summary>Adds <c>--chrome</c> to every tereditor launch; off adds nothing, so the CLI's own Chrome setting applies.</summary>
     public bool Chrome { get; init; }
     /// <summary>Starts new sessions with Claude Code's experimental code mode (<c>CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1</c>). Each session keeps the mode it started in.</summary>

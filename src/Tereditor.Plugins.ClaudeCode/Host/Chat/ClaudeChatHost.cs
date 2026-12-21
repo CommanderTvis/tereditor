@@ -232,7 +232,6 @@ internal sealed class ClaudeChatHost
                 Effort = p.Effort ?? Empty(settings.Effort),
                 PermissionMode = p.PermissionMode ?? Empty(settings.PermissionMode),
                 Chrome = p.Chrome,
-                Advisor = p.Advisor,
                 CodeMode = NewChatCodeMode(p, settings, cwd)
             };
             record = p.Fork == true && p.ResumeSessionId is { } source ? fresh with { ForkOf = source, SessionId = null } : fresh;
@@ -287,7 +286,6 @@ internal sealed class ClaudeChatHost
             Effort = source.Effort,
             PermissionMode = source.PermissionMode,
             Chrome = source.Chrome,
-            Advisor = source.Advisor,
             CodeMode = source.CodeMode,
             Title = source.Title is { } title ? title + " (fork)" : null,
             ForkOf = source.SessionId ?? source.ChatId,
@@ -423,8 +421,6 @@ internal sealed class ClaudeChatHost
         if (record.Model is { Length: > 0 } model) arguments.AddRange(["--model", model]);
         if (record.Effort is { Length: > 0 } effort) arguments.AddRange(["--effort", effort]);
         if (record.PermissionMode is { Length: > 0 } mode) arguments.AddRange(["--permission-mode", mode]);
-        var advisor = record.Advisor ?? settings.Advisor;
-        if (advisor.Length > 0) arguments.AddRange(["--advisor", advisor]);
         if (record.Chrome ?? settings.Chrome) arguments.Add("--chrome");
         if (settings.AppendSystemPrompt && environment.TryGetValue(ClaudeCodeContract.PromptFileVariable, out var promptFile)) arguments.AddRange(["--append-system-prompt-file", promptFile]);
         arguments.AddRange(["--plugin-dir", hookPluginDirectory]);

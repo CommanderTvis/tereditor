@@ -653,7 +653,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
 
     private void RebuildChips(ChatHeader header)
     {
-        var signature = string.Join("|", densityLevel, string.Join(",", HiddenChips), header.Pending, header.Status, header.Model, header.Effort, header.PermissionMode, string.Join(",", header.PermissionModes.Select(mode => mode.Key)), header.Cwd, pendingModel, pendingEffort, pendingMode, ide, header.Advisor, header.Chrome, DebugChipState(header),
+        var signature = string.Join("|", densityLevel, string.Join(",", HiddenChips), header.Pending, header.Status, header.Model, header.Effort, header.PermissionMode, string.Join(",", header.PermissionModes.Select(mode => mode.Key)), header.Cwd, pendingModel, pendingEffort, pendingMode, ide, header.Chrome, DebugChipState(header),
             string.Join(",", header.Models.Select(model => model.Id)), string.Join(",", header.Options.Select(option => option.Id + "=" + option.Current + pendingOptions.GetValueOrDefault(option.Id))), string.Join(",", header.McpServers.Select(server => server.Name + server.Status)), string.Join(",", header.Statuses.Select(status => status.Key + "=" + status.Text)));
         if (signature == chipSignature) return;
         chipSignature = signature;
@@ -699,7 +699,6 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         }
         // The facts the terminal shows beside the pickers: the launch choices, the folder, the IDE switch and attach. A fact chip is read-only.
         // They give way with the width (see the density levels): the read-only facts at level 2, attach and the IDE switch at level 3 (the switch stays in the "+" popup).
-        if (ChipShown("advisor") && header.Advisor is { Length: > 0 } advisor) Add(TerminalFacts.FactChip("advisor", "advisor " + advisor, "Started with --advisor"));
         if (ChipShown("cwd") && TerminalFacts.CwdLabel(header.Cwd) is { } directory) Add(TerminalFacts.FactChip("cwd", directory, $"{env.Agent.Short} runs in {ScopedSetting.AbbreviateHomePath(header.Cwd!)}"));
         foreach (var extension in header.Statuses) Add(TerminalFacts.FactChip("status_" + extension.Key, extension.Text, extension.Key));
         if (ChipShown("ide")) AddFactButton(TerminalFacts.IdeContextChip(ide, () => _ = ToggleIde()));

@@ -10,7 +10,7 @@ internal static class PiChat
     public static readonly ChatAgent Agent = new("Pi", "Pi", PiContract.DocumentScheme, PiManifest.Icon)
     {
         EffortLevels = PiThinking.Levels,
-        // Pi has no --advisor or --chrome launch, and offers one permission mode (it runs tools freely), so there is never a mode to pick.
+        // Pi has no --chrome launch, and offers one permission mode (it runs tools freely), so there is never a mode to pick.
         Chips = [ChatChips.Environment, ChatChips.Cwd, ChatChips.Ide, ChatChips.Attach, ChatChips.Context, ChatChips.Usage]
     };
 

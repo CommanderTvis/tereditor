@@ -62,7 +62,7 @@ No real omp run backs them; the checks use a fixture `omp`.
   a per-launch folder runs again in that folder (`--session-dir <folder> -r <file>`), so the tab records the folder as for any start of tereditor; a session in omp's own store runs
   with `-r <file>` alone, its tab has no folder and its revive runs `-c` in omp's store, which opens that store's newest session for the folder (not verified to be the picked one when another session was written since). A tab that runs a per-launch
   folder is focused instead of starting a second omp on the same files; a session in omp's own store has no record to match, so a second start is not detected (limit). A fuller palette would add: resume a tab's own session folder, resume as a new
-  session (`--fork`), a model per launch, the approval mode and `--advisor` per launch, and custom arguments, as Claude's menu has.
+  session (`--fork`), a model per launch and custom arguments, as Claude's menu has, and the approval mode and `--advisor` per launch.
 - Settings: command (default `omp`), model, approval mode, advisor, "Give sessions tereditor's tools" (default on) and
   "Use omp's own code intelligence" (default off). Model and approval mode are free text with suggestions: the
   `--approval-mode` values `omp --help` lists (omp 18.12.6: `always-ask`, `always-ask-cached`, `write`, `yolo`), and

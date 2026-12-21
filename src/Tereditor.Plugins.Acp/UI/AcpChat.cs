@@ -10,7 +10,7 @@ internal static class AcpChat
         PickersWhenOffered = true,
         StructuredContext = true,
         UnavailableHint = ". Turn on the ACP plugin and choose an agent in Settings.",
-        // An ACP agent has no --advisor or --chrome launch. Its mode picker shows once it lists modes, and its usage comes from usage_update.
+        // An ACP agent has no --chrome launch. Its mode picker shows once it lists modes, and its usage comes from usage_update.
         Chips = [ChatChips.Environment, ChatChips.Cwd, ChatChips.Ide, ChatChips.Attach, ChatChips.Mode, ChatChips.Context, ChatChips.Usage]
     };
 

@@ -164,7 +164,6 @@ internal static partial class ClaudeChatUiChecks
             Model = "m",
             PermissionMode = "default",
             Cwd = "/work/project",
-            Advisor = "opus",
             Chrome = true,
             PermissionModes = [new ChatMode("default", "Ask", ""), new ChatMode("auto", "Auto", "")],
             Usage = new ChatUsage { Input = 1200, Output = 300, CostUsd = 0.5, ContextTokens = 40_000, ContextWindow = 200_000 }
@@ -183,9 +182,8 @@ internal static partial class ClaudeChatUiChecks
                 Frame(window); Frame(window); Frame(window);
                 var toggles = PopupToggles(view, window);
                 Require(toggles.SequenceEqual(offered), $"{agent.Name}: the chip popup lists {string.Join(",", offered)}, not {string.Join(",", toggles)}.");
-                var advisor = offered.Contains(ChatChips.Advisor);
-                Require(Shows(view, "TerminalAgentFact_advisor") == advisor && Shows(view, "TerminalAgentFact_chrome") == offered.Contains(ChatChips.Chrome),
-                    $"{agent.Name}: the advisor and Chrome facts show only where the agent declares them.");
+                Require(Shows(view, "TerminalAgentFact_chrome") == offered.Contains(ChatChips.Chrome),
+                    $"{agent.Name}: the Chrome fact shows only where the agent declares it.");
                 Require(Shows(view, "TerminalAgentFact_permission") == modePicker, $"{agent.Name}: the mode picker shows only where the agent declares it.");
                 Require(Shows(view, "TerminalAgentFact_cwd") && Shows(view, "TerminalIdeContextToggle") && Shows(view, "TerminalAttachFile"), $"{agent.Name}: the declared chips the user turned on show.");
                 // A chip the agent does not declare cannot be turned on.

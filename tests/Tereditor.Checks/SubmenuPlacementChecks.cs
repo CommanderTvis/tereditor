@@ -69,8 +69,8 @@ internal static class SubmenuPlacementChecks
         window.Position = new PixelPoint(x, 100);
         Settle();
         var nested = Row("Nested", Row("Deeper one"), Row("Deeper two"));
-        var advisor = Row("Advisor", Row("None"), Row("Opus"), nested);
-        var rows = new[] { Ui.IconMenu("Continue the last conversation", () => { }, ActionIcon.Add), Row("Teleport a session here"), advisor, Row("With custom arguments") };
+        var modes = Row("Permission mode", Row("Default"), Row("Plan"), nested);
+        var rows = new[] { Ui.IconMenu("Continue the last conversation", () => { }, ActionIcon.Add), Row("Teleport a session here"), modes, Row("With custom arguments") };
         ContextMenu? menu = null;
         MenuFlyout? flat = null;
         if (flyout) { flat = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft }; foreach (var row in rows) flat.Items.Add(row); }
@@ -81,7 +81,7 @@ internal static class SubmenuPlacementChecks
             Settle();
             foreach (var pass in new[] { "first open", "reopened" })
             {
-                var levels = new[] { advisor, nested }.Take(right.Length).ToArray();
+                var levels = new[] { modes, nested }.Take(right.Length).ToArray();
                 for (var level = 0; level < levels.Length; level++)
                 {
                     var item = levels[level];
@@ -97,7 +97,7 @@ internal static class SubmenuPlacementChecks
                     else if (Math.Abs(gap) > (zoom == 1 ? 0.5 : 1)) failures.Add(label + $" (not flush on the {(right[level] ? "right" : "left")})");
                     else if ((width >= Width && x == 400 && (child.Left < area.Left - 1 || child.Right > area.Right + 1)) || child.Top < area.Top - 1 || child.Bottom > area.Bottom + 1) failures.Add(label + " (outside the window)");
                 }
-                advisor.IsSubMenuOpen = false;
+                modes.IsSubMenuOpen = false;
                 nested.IsSubMenuOpen = false;
                 Settle();
             }

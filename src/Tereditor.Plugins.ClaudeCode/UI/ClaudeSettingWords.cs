@@ -250,7 +250,7 @@ internal static partial class ClaudeSettingWords
     {
         var path = PathOf(entry);
         var key = entry.Key;
-        if (key is "model" or "advisorModel" or "availableModels") return ModelName;
+        if (key is "model" or "availableModels") return ModelName;
         if (path[0] == "skillOverrides") return value => SkillModes.GetValueOrDefault(value) ?? value;
         if (path[0] == "extraKnownMarketplaces" && path[^1] == "source") return value => SourceKinds.GetValueOrDefault(value) ?? value;
         if (key == "statusLine.type") return SettingWords.Choice;

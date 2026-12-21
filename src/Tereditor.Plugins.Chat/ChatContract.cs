@@ -493,8 +493,6 @@ public sealed record ChatHeader(ChatStatus Status)
     public IReadOnlyList<ChatWidget> Widgets { get; set; } = [];
     public IReadOnlyList<ChatTask> Tasks { get; set; } = [];
     public ChatUsage Usage { get; set; } = new();
-    /// <summary>The <c>--advisor</c> model the child was launched with; null when none.</summary>
-    public string? Advisor { get; init; }
     /// <summary>Whether the child was launched with <c>--chrome</c>.</summary>
     public bool Chrome { get; init; }
     /// <summary>Whether the host serves <see cref="ChatContract.SendQueuedNow"/>; the view offers "Send now" on a queued message only then.</summary>
@@ -587,8 +585,6 @@ public sealed record ChatOpenParams(string WorkspaceId, string ChatId)
     public string? Effort { get; init; }
     /// <summary>Claude Code only: Chrome tools for this chat; null follows the setting.</summary>
     public bool? Chrome { get; init; }
-    /// <summary>Claude Code only: the advisor model for this chat; null is the saved one, empty none.</summary>
-    public string? Advisor { get; init; }
     /// <summary>Claude Code only: starts this new chat in code mode whatever the setting says; null follows the setting. A chat that resumes a session keeps that session's mode.</summary>
     public bool? CodeMode { get; init; }
 }

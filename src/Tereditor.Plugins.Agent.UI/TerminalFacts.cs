@@ -33,7 +33,7 @@ public static class TerminalFacts
     public static readonly IReadOnlyList<TerminalChipKind> ChipKinds =
     [
         new("cwd", "Folder"), new("model", "Model"), new("effort", "Effort"), new("ide", "IDE context"), new("chrome", "Chrome"),
-        new("plan", "Plan"), new("usage", "Token usage"), new("advisor", "Advisor"), new("attach", "Attach file")
+        new("plan", "Plan"), new("usage", "Token usage"), new("attach", "Attach file")
     ];
 
     /// <summary>The shared chip kinds with these ids, in the order given.</summary>

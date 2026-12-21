@@ -33,6 +33,10 @@ static string Clause(string text)
     return clause;
 }
 
+// Keys left out on purpose, with their anchors. Claude's advisor (advisorModel) is Claude's own business: tereditor neither
+// passes --advisor nor describes the key.
+string[] omitted = ["advisorModel"];
+var omittedAnchors = new HashSet<string>(StringComparer.Ordinal);
 var anchors = Regex.Matches(html, "<h[2-6][^>]*\\sid=\"([^\"]+)\"").Select(match => match.Groups[1].Value).Distinct().Order(StringComparer.Ordinal).ToList();
 var index = Regex.Matches(markdown, @"^\| \[`([^`]+)`\]\(#([^)]+)\) \| (.*) \| (.*?) \| (.*?) \|$", RegexOptions.Multiline);
 var rows = new List<(string Key, string Anchor, string Summary, string Scope, string Kind, string Type, string? Default, List<string>? Values)>();
@@ -40,6 +44,11 @@ foreach (Match row in index)
 {
     var key = row.Groups[1].Value;
     var anchor = row.Groups[2].Value;
+    if (omitted.Contains(key))
+    {
+        omittedAnchors.Add(anchor);
+        continue;
+    }
     if (!anchors.Contains(anchor))
     {
         Console.Error.WriteLine($"{key} links to #{anchor}, which the page has no heading for");
@@ -116,7 +125,7 @@ foreach (var row in rows)
         (row.Values is null ? "null" : "[" + string.Join(", ", row.Values.Select(Quote)) + "]") + "),\n");
 rendered.Append("    ];\n\n    /// <summary>The ids of every heading on the page, so a link is checked offline against an anchor that exists.</summary>\n");
 rendered.Append("    public static readonly IReadOnlySet<string> Anchors = new HashSet<string>(StringComparer.Ordinal)\n    {\n");
-foreach (var chunk in anchors.Chunk(6)) rendered.Append("        " + string.Join(", ", chunk.Select(Quote)) + ",\n");
+foreach (var chunk in anchors.Where(anchor => !omittedAnchors.Contains(anchor)).Chunk(6)) rendered.Append("        " + string.Join(", ", chunk.Select(Quote)) + ",\n");
 rendered.Append("    };\n}");
 
 if (args.Contains("--check"))

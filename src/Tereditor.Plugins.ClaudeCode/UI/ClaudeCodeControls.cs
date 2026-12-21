@@ -23,7 +23,6 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
     private readonly PresentationChoice mode;
     private readonly ComboBox permissionMode;
     private readonly TextBlock permissionNote;
-    private readonly ComboBox advisor;
     private readonly ComboBox agentTeams;
     private readonly TextBlock agentTeamsNote;
     private readonly CheckBox chrome;
@@ -81,13 +80,6 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
             if (permissionMode.SelectedItem is ComboBoxItem { Tag: string value } && value != context.Settings<ClaudeCodeSettings>().PermissionMode)
                 Update(settings => settings with { PermissionMode = value }, "Couldn't change the default permission mode");
         };
-        advisor = this.FindControl<ComboBox>("ClaudeDefaultAdvisor")!;
-        FillAdvisors(PermissionModeSource.Current);
-        advisor.SelectionChanged += (_, _) =>
-        {
-            if (advisor.SelectedItem is ComboBoxItem { Tag: string value } && value != context.Settings<ClaudeCodeSettings>().Advisor)
-                Update(settings => settings with { Advisor = value }, "Couldn't change the default advisor");
-        };
         agentTeams = this.FindControl<ComboBox>("ClaudeAgentTeams")!;
         agentTeamsNote = this.FindControl<TextBlock>("ClaudeAgentTeamsNote")!;
         agentTeams.SelectionChanged += (_, _) =>
@@ -118,9 +110,7 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
             var modes = await PermissionModeSource.RefreshAsync(context);
             applying = true;
             FillPermissionModes(modes, context.Settings<ClaudeCodeSettings>().PermissionMode);
-            FillAdvisors(modes);
             ShowCodeMode(context.Settings<ClaudeCodeSettings>());
-            advisor.SelectedItem = advisor.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, context.Settings<ClaudeCodeSettings>().Advisor));
             applying = false;
         };
         AttachedToVisualTree += (_, _) => watch ??= context.OnSettings<ClaudeCodeSettings>(Show);
@@ -138,7 +128,6 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
             FillPermissionModes(PermissionModeSource.Current, settings.PermissionMode);
         permissionMode.SelectedItem = permissionMode.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.PermissionMode));
         ShowPermissionNote(settings.PermissionMode);
-        advisor.SelectedItem = advisor.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.Advisor ?? "")) ?? advisor.Items.OfType<ComboBoxItem>().First();
         agentTeams.SelectedItem = agentTeams.Items.OfType<ComboBoxItem>().FirstOrDefault(item => Equals(item.Tag, settings.AgentTeams.ToString()));
         chrome.IsChecked = settings.Chrome;
         ShowCodeMode(settings);
@@ -194,19 +183,6 @@ internal sealed partial class ClaudeCodeSettingsSection : UserControl
         applying = wasApplying;
     }
 
-    // "None" names the advisor the user's own Claude settings choose, since it leaves the flag off and that one applies.
-    private void FillAdvisors(PermissionModesResult modes)
-    {
-        advisor.Items.Clear();
-        advisor.Items.Add(new ComboBoxItem
-        {
-            Name = "ClaudeAdvisor_none",
-            Content = modes.ConfiguredAdvisor is { } configured ? $"None (Claude Code's default: {configured}, from ~/.claude/settings.json)" : "None",
-            Tag = ""
-        });
-        foreach (var model in ClaudeLaunch.Advisors) advisor.Items.Add(new ComboBoxItem { Name = "ClaudeAdvisor_" + model.Id, Content = model.Label, Tag = model.Id });
-    }
-
     private void ShowPermissionNote(string saved)
     {
         var dangerous = ClaudePermissionModes.IsDangerous(saved);
@@ -260,18 +236,18 @@ internal static class ClaudeLauncherAction
     {
         Control? anchor = null;
         // A null mode is the saved default; an empty one is Claude Code's own, so the flag is left off for this run.
-        // Advisor: null is the saved one, empty none. Chrome: null follows the setting, a value overrides it for this run.
+        // Chrome: null follows the setting, a value overrides it for this run.
         // Code mode: null follows the setting, true starts this one session in code mode. A session picked up again keeps the mode it ran in.
         // Agent teams: null follows the setting, a value overrides it for this run (always in a terminal: a chat has no teammates).
-        void Launch(string args = "", string? mode = null, string? advisor = null, bool? chrome = null, bool? codeMode = null, ClaudeAgentTeams? teams = null) =>
-            _ = LaunchAsync(args, mode, advisor, chrome, codeMode, teams);
-        async Task LaunchAsync(string args, string? mode, string? advisor, bool? chrome, bool? codeMode, ClaudeAgentTeams? teams)
+        void Launch(string args = "", string? mode = null, bool? chrome = null, bool? codeMode = null, ClaudeAgentTeams? teams = null) =>
+            _ = LaunchAsync(args, mode, chrome, codeMode, teams);
+        async Task LaunchAsync(string args, string? mode, bool? chrome, bool? codeMode, ClaudeAgentTeams? teams)
         {
             var settings = context.Settings<ClaudeCodeSettings>();
             // Chat mode opens a conversation tab; presets a chat cannot honour (teleport, free-form flags) still start the terminal.
             if (settings.Mode == ClaudeCodeMode.Chat && chat is not null && teams is null && ChatLauncher.Handles(args))
             {
-                _ = ChatLauncher.StartAsync(context, chat, workspaceId, args, mode ?? settings.PermissionMode, anchor!, advisor, chrome, codeMode);
+                _ = ChatLauncher.StartAsync(context, chat, workspaceId, args, mode ?? settings.PermissionMode, anchor!, chrome, codeMode);
                 return;
             }
             // The newest session of the folder or a named one is looked up on the host (its file says how it ran); the picker's choice
@@ -289,7 +265,7 @@ internal static class ClaudeLauncherAction
             }
             var started = ClaudeLaunch.SessionCommand(settings.Command, args, settings.DisableAgentView, settings.AppendSystemPrompt,
                 context.Host().HostPlatform, model: settings.Model, effort: settings.Effort, contributions: context.AgentLaunchContributions("claude"),
-                sessionId: ClaudeLaunch.NewSessionId(args), permissionMode: mode ?? settings.PermissionMode, advisor: advisor ?? settings.Advisor, chrome: chrome ?? (settings.Chrome ? true : null), codeMode: launchMode,
+                sessionId: ClaudeLaunch.NewSessionId(args), permissionMode: mode ?? settings.PermissionMode, chrome: chrome ?? (settings.Chrome ? true : null), codeMode: launchMode,
                 agentTeams: teams ?? settings.AgentTeams, teammateTerminals: ClaudeAgentTeamsState.TeammateTerminals);
             if (started.Length == 0) return;
             await context.OpenTerminalAsync(workspaceId, new TerminalOpenOptions { Command = started, GroupId = groupId });
@@ -352,17 +328,6 @@ internal static class ClaudeLauncherAction
         FillPermissions(PermissionModeSource.Current);
         menu.Opening += async (_, _) => FillPermissions(await PermissionModeSource.RefreshAsync(context));
         menu.Items.Add(permissions);
-        var advisors = new MenuItem { Name = "ClaudeLaunch_advisor", Header = "Advisor" };
-        var noAdvisor = new MenuItem { Name = "ClaudeLaunch_advisor-none", Header = "None" };
-        noAdvisor.Click += (_, _) => Launch(advisor: "");
-        advisors.Items.Add(noAdvisor);
-        foreach (var model in ClaudeLaunch.Advisors)
-        {
-            var item = new MenuItem { Name = "ClaudeLaunch_advisor-" + model.Id, Header = model.Label };
-            item.Click += (_, _) => Launch(advisor: model.Id);
-            advisors.Items.Add(item);
-        }
-        menu.Items.Add(advisors);
         // One toggle: it turns Chrome on for this run, or off for this run when Settings always enables it.
         var chromeRun = new MenuItem { Name = "ClaudeLaunch_chrome" };
         void ShowChrome() => chromeRun.Header = context.Settings<ClaudeCodeSettings>().Chrome ? "Without Claude in Chrome" : "With Claude in Chrome";

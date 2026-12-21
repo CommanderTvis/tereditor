@@ -101,7 +101,7 @@ public sealed class ClaudeCodeUI : PluginUIModule
             return ClaudeLaunch.SessionCommand(command, args, settings.DisableAgentView,
                 settings.AppendSystemPrompt, context.Host().HostPlatform, model: options.Model is null ? settings.Model : null, effort: settings.Effort,
                 contributions: context.AgentLaunchContributions("claude"), sessionId: ClaudeLaunch.NewSessionId(args),
-                permissionMode: settings.PermissionMode, advisor: settings.Advisor, chrome: settings.Chrome ? true : null, codeMode: codeMode,
+                permissionMode: settings.PermissionMode, chrome: settings.Chrome ? true : null, codeMode: codeMode,
                 agentTeams: settings.AgentTeams, teammateTerminals: ClaudeAgentTeamsState.TeammateTerminals);
         }, () => LauncherAvailability.Of(context.AgentLaunchContributions("claude"), install?.Reason("Claude Code"), install?.Installed))
         { CreateIcon = glyph.Create, Open = (workspace, options) => ChatLauncher.OpenFromLauncher(context, workspace, options), Models = () => [.. ClaudeLaunch.Models.Select(model => new LauncherModel(model.Id, model.Label, "asset:claude.svg"))] });

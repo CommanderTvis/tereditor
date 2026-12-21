@@ -46,7 +46,7 @@ Child plugins add one agent's own files, settings and account to its pane: [Chil
   ("Allow All off"). An agent may offer no model list at all: GitHub Copilot CLI sends only a mode option, an Allow All select and `modes`, so it
   has Mode and Allow All chips and no model chip. The answer of `session/set_config_option` and every `config_option_update` carry the full set of options and
   replace what is shown. The client advertises boolean options. An agent that offers no model and no mode gets neither chip.
-- Chips under the input: ACP chats offer every chip but Claude's advisor and Chrome launch facts (the mode picker keeps its toggle even before
+- Chips under the input: ACP chats offer every chip but Claude's Chrome launch fact (the mode picker keeps its toggle even before
   an agent lists modes). The choice is one per configured agent, `AcpSettings.ChatHiddenChips` keyed by entry id (`AcpChipChoices`); a chat
   whose agent this client does not know asks `chatAgents`. The default-agent box writes only `defaultAgent`, so it keeps the chip choices.
 - Updates folded by `AcpFolder`: `user_message_chunk`, `agent_message_chunk` and `agent_thought_chunk` (grow one item until another kind of update

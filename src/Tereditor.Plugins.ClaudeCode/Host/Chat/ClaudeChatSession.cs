@@ -12,7 +12,6 @@ internal sealed record ChatRecord(string WorkspaceId, string ChatId)
     public string? Effort { get; init; }
     public string? PermissionMode { get; init; }
     public bool? Chrome { get; init; }
-    public string? Advisor { get; init; }
     /// <summary>Whether the chat's session runs in code mode, which it can be resumed in only when it is on again. Null reads as off.</summary>
     public bool? CodeMode { get; init; }
     public string? Title { get; init; }
@@ -201,13 +200,12 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
             stderrTail.Clear();
         }
         var launch = deps.Launch(current, spawn);
-        var advisorAt = launch.Arguments.ToList().IndexOf("--advisor");
         ChatDebugLog? log;
         lock (gate)
         {
             // The chat may have been closed while the command line was composed: then nothing is started for it.
             if (Stale(mine)) return;
-            folder.SetHeader(header => header with { Advisor = advisorAt >= 0 && advisorAt + 1 < launch.Arguments.Count ? launch.Arguments[advisorAt + 1] : null, Chrome = launch.Arguments.Contains("--chrome"), CanSendQueuedNow = true, CanRunShell = true, DebugLog = launch.Debug });
+            folder.SetHeader(header => header with { Chrome = launch.Arguments.Contains("--chrome"), CanSendQueuedNow = true, CanRunShell = true, DebugLog = launch.Debug });
             log = debugLog = launch.Debug ? debugLog ?? NewDebugLog() : null;
             folder.AllowBypass = current.PermissionMode == "bypassPermissions" || launch.Arguments.Any(argument => argument is "--dangerously-skip-permissions" or "--allow-dangerously-skip-permissions");
         }

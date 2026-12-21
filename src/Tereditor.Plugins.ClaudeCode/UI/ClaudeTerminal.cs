@@ -131,8 +131,6 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
         var facts = new List<(string, string, string)>();
         // The launch choices hooks do not report are read off the recorded command line.
         var words = (command ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var advisorAt = Array.IndexOf(words, "--advisor");
-        if (advisorAt >= 0 && advisorAt + 1 < words.Length) facts.Add(("advisor", $"advisor {words[advisorAt + 1].Trim('\'')}", "Started with --advisor"));
         if (words.Contains("--chrome")) facts.Add(("chrome", "chrome", "Started with Claude in Chrome (--chrome)"));
         if (TerminalFacts.CwdLabel(state.Cwd) is { } directory) facts.Add(("cwd", directory, $"Claude started in {ScopedSetting.AbbreviateHomePath(state.Cwd!)}"));
         // Read-only: Claude Code's hooks report the model and effort; tereditor never types a command to change them.
@@ -142,8 +140,8 @@ internal sealed class ClaudeTerminalAccessory : StackPanel
     }
 
     // The chip row, left to right: folder, model, effort, IDE context, then the conditional chips the user did not place
-    // (Chrome, the plan), then spending, advisor and attach.
-    private static readonly string[] ChipOrder = ["cwd", "model", "effort", "ide", "chrome", "plan", "usage", "advisor", "attach"];
+    // (Chrome, the plan), then spending and attach.
+    private static readonly string[] ChipOrder = ["cwd", "model", "effort", "ide", "chrome", "plan", "usage", "attach"];
 
     internal static IReadOnlyList<string> RowOrder(IEnumerable<string> present) => [.. ChipOrder.Where(present.ToHashSet().Contains)];
 

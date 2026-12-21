@@ -611,13 +611,13 @@ internal static class ClaudeCodeChecks
             allow.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ClaudeSettingTitle" && text.Text == "allow") &&
             allow.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Read"),
             "The set permission rules read as the permissions block's allow line, its rule as written.");
-        var advisor = ClaudeSettingsReference.NoteFor("advisorModel");
-        var longType = Tereditor.Plugins.UI.Kit.ScopedSetting.SettingRow("Claude", "advisorModel", new TextBlock(), new("user", null), [], _ => { }, description: advisor!.Summary, hint: advisor.Hint, fallback: advisor.Default)
+        var spellcheck = ClaudeSettingsReference.NoteFor("spellcheck");
+        var longType = Tereditor.Plugins.UI.Kit.ScopedSetting.SettingRow("Claude", "spellcheck", new TextBlock(), new("user", null), [], _ => { }, description: spellcheck!.Summary, hint: spellcheck.Hint, fallback: spellcheck.Default)
             .GetLogicalDescendants().OfType<TextBlock>().ToArray();
         var typeIndex = Array.FindIndex(longType, text => text.Name == "ClaudeSettingHint");
-        Require(advisor is { Default: { Length: > 0 } } && advisor.Hint is { Length: > 0 } && !advisor.Hint.Contains("Default:", StringComparison.Ordinal) &&
+        Require(spellcheck is { Default: { Length: > 0 } } && spellcheck.Hint is { Length: > 100 } && !spellcheck.Hint.Contains("Default:", StringComparison.Ordinal) &&
             typeIndex >= 0 && longType[typeIndex + 1] is { Name: "ClaudeSettingDefault", TextWrapping: Avalonia.Media.TextWrapping.Wrap } preset &&
-            preset.TextTrimming == Avalonia.Media.TextTrimming.None && preset.Text == "Default: " + advisor.Default,
+            preset.TextTrimming == Avalonia.Media.TextTrimming.None && preset.Text == "Default: " + spellcheck.Default,
             "A set key's default is its own wrapping line after its type, even when the type text is long.");
         var nested = ClaudeSettingsReference.NoteFor("modelSettings.opus.effortLevel");
         Require(nested is { Hint: null } && nested.Summary == ClaudeSettingsReference.Find("modelSettings")!.Summary &&
@@ -707,7 +707,7 @@ internal static class ClaudeCodeChecks
     private static void FooterFitsNarrowPane(bool marked, double narrow)
     {
         var path = "/Users/someone/.claude/a/very/long/folder/name/for/the/settings/file/settings.json";
-        var row = Tereditor.Plugins.UI.Kit.ScopedSetting.SettingRow("Claude", "advisorModel", new TextBlock { Text = "\"fable\"" }, new("user", path), [], _ => { },
+        var row = Tereditor.Plugins.UI.Kit.ScopedSetting.SettingRow("Claude", "model", new TextBlock { Text = "\"fable\"" }, new("user", path), [], _ => { },
             [Tereditor.Plugins.UI.Kit.ScopedSetting.RowAction("ClaudeSettingRemove", "Remove", () => { }, danger: true)], overrideTip: marked ? ClaudeLaunchOverrides.Tooltip : null);
         var window = new Window { Width = narrow, Height = 200, Content = row };
         window.Show();
@@ -1199,7 +1199,7 @@ internal static class ClaudeCodeChecks
             Require((string)items["ClaudeLaunch_continue"].Header! == "Continue the last conversation" && items.ContainsKey("ClaudeLaunch_model-opus") &&
                 ((string)items["ClaudeLaunch_teleport"].Header!).StartsWith("Teleport", StringComparison.Ordinal), "The menu offers continue, teleport and the models.");
             ActionIconChecks.RequireLauncherMenu(menu, "Claude Code", "ClaudeLaunch_continue", "ClaudeLaunch_resume", "ClaudeLaunch_resume-fork", "ClaudeLaunch_teleport");
-            if (preset.StartsWith("permission-", StringComparison.Ordinal) || preset.StartsWith("advisor-", StringComparison.Ordinal))
+            if (preset.StartsWith("permission-", StringComparison.Ordinal))
             {
                 var submenu = items["ClaudeLaunch_" + preset.Split('-')[0]];
                 submenu.IsSubMenuOpen = true;
@@ -1274,7 +1274,6 @@ internal static class ClaudeCodeChecks
                 "Bypass permissions is marked dangerous in the launcher.");
         }
         Settings(new { enabled = true, command = fake, disableAgentView = false, appendSystemPrompt = false, permissionMode = "" });
-        Require(Launch("advisor-opus")[^2..].SequenceEqual(["--advisor", "opus"]), "A per-launch advisor passes --advisor.");
         Require(Launch("chrome")[^1] == "--chrome", "The Chrome toggle turns it on for one run.");
         Require(File.ReadAllText(log + ".teams").StartsWith("teams=\n", StringComparison.Ordinal), "A plain run leaves agent teams off.");
         static string? ShimLine(string environment) => environment.Split('\n').FirstOrDefault(line => line.StartsWith("shim=", StringComparison.Ordinal))?["shim=".Length..];
@@ -1297,9 +1296,9 @@ internal static class ClaudeCodeChecks
         var modelFacts = ClaudeTerminalAccessory.Facts(new ClaudeSessionState(ClaudeCodeStatus.Idle) { Model = "claude-sonnet-5-5-20260101", Effort = "low" });
         Require(modelFacts.Any(fact => fact is { Kind: "model", Label: "sonnet-5-5" }) && modelFacts.Any(fact => fact is { Kind: "effort", Label: "low effort" }),
             "The model and effort chips show what Claude Code's hooks last reported.");
-        Require(ClaudeTerminalAccessory.RowOrder(["attach", "advisor", "usage", "plan", "chrome", "ide", "effort", "model", "cwd"]).SequenceEqual(["cwd", "model", "effort", "ide", "chrome", "plan", "usage", "advisor", "attach"]) &&
+        Require(ClaudeTerminalAccessory.RowOrder(["attach", "usage", "plan", "chrome", "ide", "effort", "model", "cwd"]).SequenceEqual(["cwd", "model", "effort", "ide", "chrome", "plan", "usage", "attach"]) &&
             ClaudeTerminalAccessory.RowOrder(["attach", "ide", "model"]).SequenceEqual(["model", "ide", "attach"]),
-            "The chip row reads folder, model, effort, IDE context, Chrome, plan, spending, advisor, attach.");
+            "The chip row reads folder, model, effort, IDE context, Chrome, plan, spending, attach.");
         const string Box = "────────────────────────────";
         string[] Empty = ["● done", Box, "❯ Message @agent…", Box, "  ? for shortcuts"];
         Require(ClaudeTerminalAccessory.Prompt(Empty) == PromptState.Empty && ClaudeTerminalAccessory.Prompt(["", Box, "❯ ", Box]) == PromptState.Empty &&
@@ -1328,13 +1327,12 @@ internal static class ClaudeCodeChecks
         Require((Click(Empty, ClaudeCodeStatus.Running)).Terminal.Writes.Count == 0 && (Click(Empty, current: false)).Terminal.Writes.Count == 0, "A running turn or a changed tab types nothing.");
         Require(((Border)Ui.Icon("chrome")).OpacityMask is Avalonia.Media.DrawingBrush, "The Chrome chip's icon is a vector asset.");
         var plainRun = Launch("continue");
-        Require(!plainRun.Contains("--advisor") && !plainRun.Contains("--chrome") && !plainRun.Contains("--no-chrome"), "No advisor and Chrome off add no flags.");
-        Settings(new { enabled = true, command = fake, disableAgentView = false, appendSystemPrompt = false, advisor = "sonnet", chrome = true });
+        Require(!plainRun.Contains("--chrome") && !plainRun.Contains("--no-chrome"), "Chrome off adds no flags.");
+        Settings(new { enabled = true, command = fake, disableAgentView = false, appendSystemPrompt = false, chrome = true });
         var always = Launch("continue");
-        Require(always[^4..].SequenceEqual(["--advisor", "sonnet", "--chrome", "--continue"]), "Saved advisor and Chrome reach every launch: " + string.Join(" ", always));
+        Require(always[^2..].SequenceEqual(["--chrome", "--continue"]) && !always.Contains("--advisor"), "Saved Chrome reaches every launch, and no --advisor: " + string.Join(" ", always));
         var withoutChrome = Launch("chrome");
         Require(withoutChrome.Contains("--no-chrome") && !withoutChrome.Contains("--chrome"), "With Chrome always on, the toggle turns it off for one run.");
-        Require(!Launch("advisor-none").Contains("--advisor"), "None omits the advisor for one run.");
         Console.WriteLine("PASS fork plugins/claude-code/claude-launcher.spec.ts: the launcher starts Claude Code in its own group, and offers per-run flags on right-click");
 
         Settings(new { enabled = true, command = "claude" });
@@ -1372,13 +1370,10 @@ internal static class ClaudeCodeChecks
             "Settings warns while the default skips permission checks.");
         Require(app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new()).Contains("--permission-mode bypassPermissions", StringComparison.Ordinal),
             "The saved default applies to the generic launcher too.");
-        var advisorPicker = window.GetLogicalDescendants().OfType<ComboBox>().Single(control => control.Name == "ClaudeDefaultAdvisor");
-        advisorPicker.SelectedItem = advisorPicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, "opus"));
-        E2eWorkspace.Until(() => app.State!.Current.PluginSettings["claude-code"].TryGetProperty("advisor", out var value) && value.GetString() == "opus");
         window.GetLogicalDescendants().OfType<CheckBox>().Single(control => control.Name == "ClaudeChrome").IsChecked = true;
         E2eWorkspace.Until(() => app.State!.Current.PluginSettings["claude-code"].TryGetProperty("chrome", out var value) && value.GetBoolean());
-        Require(app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new()).Contains("--advisor opus --chrome", StringComparison.Ordinal),
-            "The saved advisor and Chrome persist and reach the generic launcher.");
+        Require(app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new()).Contains("--permission-mode bypassPermissions --chrome", StringComparison.Ordinal),
+            "The saved Chrome persists and reaches the generic launcher.");
         // Agent teams: off by default; on, the launch line sets the variable unless the user's own environment has it, with a teammate mode.
         var teamsPicker = window.GetLogicalDescendants().OfType<ComboBox>().Single(control => control.Name == "ClaudeAgentTeams");
         string GenericLaunch() => app.Workbench.PluginLoader!.Registry.LauncherList.Single(item => item.Id == "claude").TerminalCommand(new());
@@ -1397,19 +1392,19 @@ internal static class ClaudeCodeChecks
         // Further changes made before the app has the broadcast of the one before: the host's has it, the section does not.
         var chrome = window.GetLogicalDescendants().OfType<CheckBox>().Single(control => control.Name == "ClaudeChrome");
         bool Chrome() => app.State!.Current.PluginSettings["claude-code"].GetProperty("chrome").GetBoolean();
-        string? Advisor() => app.State!.Current.PluginSettings["claude-code"].GetProperty("advisor").GetString();
+        string? Mode() => app.State!.Current.PluginSettings["claude-code"].GetProperty("permissionMode").GetString();
         hold!.Arm();
-        advisorPicker.SelectedItem = advisorPicker.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, ""));
-        E2eWorkspace.Until(() => hold.Held.IsCompleted && Advisor() == "");
+        permission.SelectedItem = permission.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, ""));
+        E2eWorkspace.Until(() => hold.Held.IsCompleted && Mode() == "");
         foreach (var on in new[] { false, true, false })
         {
             chrome.IsChecked = on;
             E2eWorkspace.Until(() => Chrome() == on);
-            Require(Advisor() == "", "A later change keeps the one still on its way: " + app.State!.Current.PluginSettings["claude-code"].GetRawText());
+            Require(Mode() == "", "A later change keeps the one still on its way: " + app.State!.Current.PluginSettings["claude-code"].GetRawText());
         }
         hold.Release();
         E2eWorkspace.Until(() => app.Workbench.State.Current.Revision == app.State!.Current.Revision);
-        Require(!Chrome() && Advisor() == "" && chrome.IsChecked == false && Equals((advisorPicker.SelectedItem as ComboBoxItem)?.Tag, ""),
+        Require(!Chrome() && Mode() == "" && chrome.IsChecked == false && Equals((permission.SelectedItem as ComboBoxItem)?.Tag, ""),
             "Settings and the host agree once the broadcasts arrive: " + app.State!.Current.PluginSettings["claude-code"].GetRawText());
         permission.SelectedItem = permission.Items.OfType<ComboBoxItem>().Single(item => Equals(item.Tag, ""));
         E2eWorkspace.Until(() => app.State!.Current.PluginSettings["claude-code"].GetProperty("permissionMode").GetString() == "");
@@ -1670,7 +1665,7 @@ internal static class ClaudeCodeChecks
         // The overridden-settings list is the launcher's truth: every default flag it passes is listed, and every listed flag is passed.
         var fixedFlags = new[] { "--append-system-prompt-file", "--plugin-dir", "--add-dir", "--session-id" };
         var passed = new[] { true, false }.SelectMany(withChrome => System.Text.RegularExpressions.Regex.Matches(
-            ClaudeLaunch.SessionCommand("claude", "", false, true, model: "opus", effort: "high", sessionId: "s", permissionMode: "plan", advisor: "fable", chrome: withChrome), @"(?<= )--[A-Za-z-]+"))
+            ClaudeLaunch.SessionCommand("claude", "", false, true, model: "opus", effort: "high", sessionId: "s", permissionMode: "plan", chrome: withChrome), @"(?<= )--[A-Za-z-]+"))
             .Select(match => match.Value).Where(flag => !fixedFlags.Contains(flag)).ToHashSet();
         var listed = ClaudeLaunchOverrides.All.SelectMany(entry => entry.Flags).Where(flag => flag != "--settings").ToHashSet();
         Require(passed.SetEquals(listed), $"The launcher's default flags match the overridden-settings list: {string.Join(' ', passed.Except(listed).Concat(listed.Except(passed)))}.");
@@ -1879,8 +1874,8 @@ internal static class ClaudeCodeChecks
             ClaudePermissionModes.Parse("no such option").Count == 0, "Permission modes are read from the help's choices, wrapped or not.");
         Require(AgentResume.ResumeCommand("claude --permission-mode plan --model opus", "11111111-2222-3333-4444-555555555555")!.Contains("--permission-mode plan --model opus --resume", StringComparison.Ordinal),
             "A revived session keeps the permission mode it was started with.");
-        Require(AgentResume.ResumeCommand("claude --advisor opus --no-chrome", "11111111-2222-3333-4444-555555555555") == "claude --advisor opus --no-chrome --resume 11111111-2222-3333-4444-555555555555",
-            "A revived session keeps its advisor and Chrome choice.");
+        Require(AgentResume.ResumeCommand("claude --effort high --no-chrome", "11111111-2222-3333-4444-555555555555") == "claude --effort high --no-chrome --resume 11111111-2222-3333-4444-555555555555",
+            "A revived session keeps its effort and Chrome choice.");
         Require((await Call(ClaudeCodeContract.PermissionModesGet, new NoParams())) is { FromCli: false } fallback && fallback.Modes.SequenceEqual(ClaudePermissionModes.Fallback),
             "A CLI whose help cannot be read gets the fallback modes.");
         await IdeProtocol(runtime, project);
