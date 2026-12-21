@@ -1019,13 +1019,11 @@ internal static class ClaudeContextChecks
         Console.WriteLine("PASS Claude Code capabilities: marketplaces and their plugins form one tree with the Instructions connectors, fold, and keep their menus");
     }
 
-    // The five add actions: labeled buttons in a wide pane, one row of named icon buttons in a narrow one, switched with a gap between the widths.
+    // The five add actions: one named "+" button whose menu lists them, each label ending in an ellipsis because each opens a dialog.
     private static void CompactAddActions()
     {
-        Require(!ClaudeCapabilitiesSurface.CompactAdd(320, false) && ClaudeCapabilitiesSurface.CompactAdd(320, true) && ClaudeCapabilitiesSurface.CompactAdd(299, false) && !ClaudeCapabilitiesSurface.CompactAdd(340, true),
-            "The add actions change form only across the gap between 300 and 340.");
         string[] kinds = ["mcp", "skill", "hook", "plugin", "marketplace"];
-        string[] tips = ["Add MCP server", "Add skill", "Add hook", "Add plugin", "Add marketplace"];
+        string[] labels = ["MCP server…", "Skill…", "Hook…", "Plugin…", "Marketplace…"];
         foreach (var width in new[] { 260.0, 700 })
         {
             var host = new FakeCapabilityHost();
@@ -1035,21 +1033,20 @@ internal static class ClaudeContextChecks
             try
             {
                 E2eWorkspace.Settle();
-                var narrow = width < 300;
-                var labeled = view.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeAddLabeled");
-                var icons = view.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeAddCompact");
-                Require(labeled.IsVisible == !narrow && icons.IsVisible == narrow, $"At {width} px the add actions are {(narrow ? "icons" : "labeled buttons")}.");
-                var shown = narrow ? kinds.Select(kind => view.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeAddIcon_" + kind)).ToArray()
-                    : kinds.Select(kind => view.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeAdd_" + kind)).ToArray();
-                Require(shown.All(button => button.IsEffectivelyVisible && button.Bounds.Width > 0 && button.Bounds.Right <= width), $"All five add actions are visible and inside the pane at {width} px.");
-                if (narrow)
-                {
-                    Require(shown.Select(button => Avalonia.Automation.AutomationProperties.GetName(button)).SequenceEqual(tips) && shown.All(button => ToolTip.GetTip(button) is string) &&
-                        shown.Select(button => button.Bounds.Top).Distinct().Count() == 1, "The icons sit on one row, each named and with a tooltip.");
-                    host.Calls.Clear();
-                    foreach (var button in shown.Take(4)) button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-                    Require(host.Calls.SequenceEqual(["add mcp", "add skill", "add hook", "add plugin"]), "Each icon adds its own kind. Got: " + string.Join(", ", host.Calls));
-                }
+                var buttons = view.GetLogicalDescendants().OfType<Button>().Where(button => button.Name?.StartsWith("ClaudeAdd", StringComparison.Ordinal) == true).ToArray();
+                Require(buttons.Length == 1 && buttons[0].Name == "ClaudeAdd" && buttons[0].IsEffectivelyVisible && buttons[0].Bounds.Right <= width,
+                    $"One add button, visible and inside the pane at {width} px. Got: {string.Join(", ", buttons.Select(button => button.Name))}");
+                Require(Avalonia.Automation.AutomationProperties.GetName(buttons[0]) == "Add to Claude" && ToolTip.GetTip(buttons[0]) is "Add to Claude",
+                    "The add button has an accessible name and a tooltip.");
+                buttons[0].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                var menu = buttons[0].ContextMenu ?? throw new InvalidOperationException("The add button opens no menu.");
+                var items = menu.Items.OfType<MenuItem>().ToArray();
+                Require(items.Select(item => item.Name).SequenceEqual(kinds.Select(kind => "ClaudeAdd_" + kind)) && items.Select(item => item.Header as string).SequenceEqual(labels),
+                    "The menu lists the five add actions, each ending in an ellipsis. Got: " + string.Join(", ", items.Select(item => item.Header)));
+                host.Calls.Clear();
+                foreach (var item in items) item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Require(host.Calls.SequenceEqual(["add mcp", "add skill", "add hook", "add plugin", "marketplace"]), "Each item adds its own kind. Got: " + string.Join(", ", host.Calls));
+                menu.Close();
             }
             finally { window.Close(); }
         }
