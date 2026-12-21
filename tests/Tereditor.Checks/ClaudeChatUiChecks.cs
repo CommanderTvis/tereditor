@@ -5200,6 +5200,26 @@ internal static partial class ClaudeChatUiChecks
             Require(queueStrip.IsVisible && queueStrip.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("do this next", StringComparison.Ordinal) == true),
                 "Messages queued behind the turn are listed above the composer.");
 
+            // The queued-message editor: a full-width box with Send and Cancel in a row under it, inside the view at a narrow and a wide pane.
+            foreach (var paneWidth in new[] { 300, 700 })
+            {
+                window.Width = paneWidth; Frame(window); Frame(window);
+                queueStrip.GetVisualDescendants().OfType<Button>().First(button => button.Name == "ChatQueueEditButton").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Frame(window); Frame(window);
+                var editBox = view.QueueEditBox!;
+                var editButtons = queueStrip.GetVisualDescendants().OfType<StackPanel>().Single(panel => panel.Name == "ChatQueueEditButtons");
+                var boxTop = editBox.TranslatePoint(default, view)!.Value;
+                var rowTop = editButtons.TranslatePoint(default, view)!.Value;
+                Require(boxTop.X >= 0 && boxTop.X + editBox.Bounds.Width <= view.Bounds.Width + 0.5 && editBox.Bounds.Width >= editButtons.Bounds.Width && editBox.Bounds.Height >= 40,
+                    $"The queued editor's box lies inside the view and is at least as wide as its buttons at {paneWidth}px (x {boxTop.X}, width {editBox.Bounds.Width}, view {view.Bounds.Width}).");
+                Require(rowTop.Y >= boxTop.Y + editBox.Bounds.Height - 0.5 && rowTop.X >= 0 && rowTop.X + editButtons.Bounds.Width <= view.Bounds.Width + 0.5 && rowTop.Y + editButtons.Bounds.Height <= view.Bounds.Height + 0.5,
+                    $"The queued editor's Send and Cancel sit under the box, inside the view at {paneWidth}px.");
+                editButtons.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "ChatQueueCancel").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Frame(window);
+                Require(view.GetVisualDescendants().OfType<TextBox>().All(box => box.Name != "ChatQueueEdit"), "Cancel closes the queued editor.");
+            }
+            window.Width = 900; Frame(window); Frame(window);
+
             // Each queued message can be edited or removed; a message the CLI already took up stays, with a plain note.
             chat.FailQueue = true;
             Await(view.Dequeue((ChatUserItem)transcript.Item("queued")!));

@@ -354,7 +354,7 @@ Every chat host registers a handler for each `ChatContract` command the view sen
 
 ## Queued messages
 
-A message queued behind the running turn shows only in the queue strip above the composer (text, attachment names, Edit, Remove, Send now), never as a bubble. The view keeps it out of the rows; when the host releases it (`Queued` cleared: sent to the agent, or echoed by a steering backend) it gets its row at the end of the list, once, with its images. A removal push or a reset drops it from the queue.
+A message queued behind the running turn shows only in the queue strip above the composer (text, attachment names, Edit, Remove, Send now), never as a bubble. The view keeps it out of the rows; when the host releases it (`Queued` cleared: sent to the agent, or echoed by a steering backend) it gets its row at the end of the list, once, with its images. A removal push or a reset drops it from the queue. Editing a queued message opens a full-width box (Enter sends, Escape cancels) with Send and Cancel in a right-aligned row under it, inside the strip's margins at any pane width.
 
 ## Code is monospaced
 

@@ -693,12 +693,44 @@ internal sealed partial class ChatView
             var row = new DockPanel { Name = "ChatQueueItem", Margin = new Thickness(0, 1) };
             if (editingQueued == message.Id)
             {
-                var box = new TextBox { Name = "ChatQueueEdit", Text = message.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 120 };
+                // A full-width box with Send and Cancel in a row under it, so the editor fits any pane width and nothing is clipped.
+                var box = new TextBox
+                {
+                    Name = "ChatQueueEdit",
+                    Text = message.Text,
+                    AcceptsReturn = true,
+                    TextWrapping = TextWrapping.Wrap,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    MinHeight = 56,
+                    MaxHeight = 160,
+                    Padding = new Thickness(8, 6),
+                    FontSize = 13,
+                    BorderBrush = Ui.ControlBorder,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8)
+                };
+                Avalonia.Automation.AutomationProperties.SetName(box, "Edit the queued message");
+                void Cancel() { editingQueued = null; ShowQueue(); }
                 var save = Ui.Button("Send", () => _ = EditQueued(message, box.Text ?? ""));
                 save.Name = "ChatQueueSave";
-                var cancel = Ui.Button("Cancel", () => { editingQueued = null; ShowQueue(); });
-                DockPanel.SetDock(cancel, Dock.Right); DockPanel.SetDock(save, Dock.Right);
-                row.Children.Add(cancel); row.Children.Add(save); row.Children.Add(box);
+                var cancel = Ui.Button("Cancel", Cancel);
+                cancel.Name = "ChatQueueCancel";
+                foreach (var button in new[] { save, cancel }) { button.MinHeight = SendSize; button.VerticalContentAlignment = VerticalAlignment.Center; }
+                // Same keys as the main composer: Enter sends, Shift+Enter breaks the line, Escape leaves.
+                box.KeyDown += (_, e) =>
+                {
+                    if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) { Cancel(); e.Handled = true; }
+                    else if (e.Key == Key.Enter && SendsOnKeys(e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta), e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+                    {
+                        _ = EditQueued(message, box.Text ?? "");
+                        e.Handled = true;
+                    }
+                };
+                var buttons = new StackPanel { Name = "ChatQueueEditButtons", Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+                buttons.Children.Add(save); buttons.Children.Add(cancel);
+                var editor = new StackPanel { Name = "ChatQueueEditor", Spacing = 8, Margin = new Thickness(0, 2, 0, 4) };
+                editor.Children.Add(box); editor.Children.Add(buttons);
+                row.Children.Add(editor);
                 editBox = box;
             }
             else
