@@ -112,9 +112,13 @@ public static partial class CodexLaunch
         var parts = new List<string> { options.Contributions.Count > 0 ? Tereditor.Plugins.Api.AgentLaunchComposition.Apply(executable, "codex", options.Contributions, options.Windows) : executable };
         if (options.Resume) parts.AddRange(["resume", options.ResumeSessionId is { Length: > 0 } id ? ShellQuote(id) : "--last"]);
         else if (options.Preset?.Subcommand is { } subcommand) parts.Add(subcommand);
-        if (options.Daemon is { } daemon && !ArgumentWord().Matches(options.Preset?.Args ?? "").Any(match =>
-                match.Value is "--no-daemon" or "--remote" || match.Value.StartsWith("--remote=", StringComparison.Ordinal)))
+        static bool IsRemote(Match match) => match.Value is "--remote" || match.Value.StartsWith("--remote=", StringComparison.Ordinal);
+        var remote = ArgumentWord().Matches(executable + " " + options.Preset?.Args).Any(IsRemote);
+        if (options.Daemon is { } daemon && !ArgumentWord().Matches(options.Preset?.Args ?? "").Any(match => match.Value is "--no-daemon" || IsRemote(match)))
+        {
+            remote |= daemon == CodexDaemonMode.Shared && !options.Windows;
             parts.Add(daemon == CodexDaemonMode.Shared && !options.Windows ? "--remote unix://" : "--no-daemon");
+        }
         if (options.Mcp && !options.Windows) parts.Add(McpOverride);
         if (options.Model is { Length: > 0 } model && !ArgumentWord().Matches(options.Preset?.Args ?? "").Any(match =>
                 match.Value is "--model" or "-m" || match.Value.StartsWith("--model=", StringComparison.Ordinal) ||
@@ -134,7 +138,8 @@ public static partial class CodexLaunch
         }
         else if (options.SystemPrompt is { Length: > 0 } system) parts.Add(ConfigArg("developer_instructions", system));
         // A config override, not --add-dir: Codex exits with an error on --add-dir under a read-only sandbox, and ignores this there.
-        if (append && ScratchRootsOverride(options.WritableRoots) is { } scratchRoots) parts.Add(scratchRoots);
+        // Codex rejects this override together with --remote; the server's own config holds the roots then.
+        if (append && !remote && ScratchRootsOverride(options.WritableRoots) is { } scratchRoots) parts.Add(scratchRoots);
         foreach (var image in options.Images) parts.AddRange(["--image", ShellQuote(image)]);
         if (options.InitialPrompt is { Length: > 0 } prompt && !options.Resume)
         {

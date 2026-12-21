@@ -58,7 +58,7 @@
   <CheckBox x:Name="CodexSharedDaemonToggle" AutomationProperties.Name="Use the shared Codex daemon">
     <StackPanel Spacing="2">
       <TextBlock Text="Use the shared Codex daemon" />
-      <TextBlock Classes="detail" Text="Attaches new sessions to the Codex daemon that is already running (codex --remote unix://) instead of each starting an embedded server. tereditor never starts the daemon: if it is missing, stopped or a different version, the session starts standalone. Off launches codex --no-daemon." />
+      <TextBlock Classes="detail" Text="Attaches new sessions to the Codex daemon that is already running (codex --remote unix://) instead of each starting an embedded server. tereditor never starts the daemon: if it is missing, stopped or a different version, the session starts standalone. Off launches codex --no-daemon. Shared sessions cannot add the workspace scratch folder as a writable folder, because Codex does not allow that with --remote. Turn this off if you need it." />
     </StackPanel>
   </CheckBox>
 </StackPanel>

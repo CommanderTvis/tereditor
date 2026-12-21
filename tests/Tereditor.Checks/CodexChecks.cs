@@ -453,6 +453,13 @@ internal static class CodexChecks
         Require(!CodexLaunch.Line("codex", new(false, false) { AppendSystemPrompt = true, WritableRoots = new(shapes, false) }).Contains(CodexLaunch.ScratchRootsKey, StringComparison.Ordinal),
             "an answer that cannot add passes no roots override");
         Require(!CodexLaunch.Line("codex", new(false, true) { AppendSystemPrompt = true, WritableRoots = roots }).Contains(CodexLaunch.ScratchRootsKey, StringComparison.Ordinal), "Windows adds none");
+        Require(CodexLaunch.Line("codex", new(false, false) { AppendSystemPrompt = true, Daemon = CodexDaemonMode.Standalone, WritableRoots = roots }).Contains(CodexLaunch.ScratchRootsKey, StringComparison.Ordinal), "standalone keeps the roots override");
+        foreach (var remote in new[] {
+            CodexLaunch.Line("codex", new(false, false) { AppendSystemPrompt = true, Daemon = CodexDaemonMode.Shared, WritableRoots = roots }),
+            CodexLaunch.Line("codex", new(false, false) { AppendSystemPrompt = true, Daemon = CodexDaemonMode.Standalone, WritableRoots = roots, Preset = new("custom", "Custom") { Args = "--remote ws://h:1" } }),
+            CodexLaunch.Line("codex", new(false, false) { AppendSystemPrompt = true, Daemon = CodexDaemonMode.Shared, WritableRoots = roots, Preset = new("custom", "Custom") { Args = "--remote=ws://h:1" } }),
+            CodexLaunch.Line("codex --remote ws://h:1", new(false, false) { AppendSystemPrompt = true, WritableRoots = roots }) })
+            Require(remote.Contains("--remote", StringComparison.Ordinal) && !remote.Contains(CodexLaunch.ScratchRootsKey, StringComparison.Ordinal), "no writable_roots override with --remote: " + remote);
         if (!OperatingSystem.IsWindows())
         {
             string[] Run(CodexWritableRoots? answer)

@@ -35,6 +35,9 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   wait, so they use the last answer (standalone before the first) and refresh it in the background. Revival drops
   an old `--no-daemon` or `--remote unix://` and re-decides; other `--remote` endpoints and a custom-argument
   `--remote`/`--no-daemon` are kept and not doubled. Windows has no Unix socket and always stays standalone.
+  Codex rejects a `sandbox_workspace_write.writable_roots` override together with `--remote`, so a launch with `--remote`
+  (the shared daemon, or `--remote` in the command or preset arguments) passes no such override; the daemon's own
+  `config.toml` holds the writable roots, and the scratch folder is not granted there. Turn the daemon off (`--no-daemon`) to get it.
 
 - Codex fills the Agent pane (`AgentPaneRegistration` `codex`, owned by Codex terminals; the focused terminal is the session the tabs describe, through `Focus`) with the Context, Settings, Capabilities and Account tabs; the pane draws the switcher. Trust gates the
   project TOML layer; source provenance and shadowed values remain visible. Edits preserve comments
@@ -121,7 +124,7 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   No file or no key means the scratch folder alone. The override is left out, and the scratch folder is then not granted,
   when the file is too large or cannot be parsed, when the key is not a list of strings, when the profile in use (`--profile` or
   the config's `profile`) sets its own `writable_roots` (how Codex layers profiles is not relied on), and when you already list the
-  scratch folder. A launch made before the first answer arrives, such as the first click after startup, passes no override too.
+  scratch folder, and when the launch uses `--remote`. A launch made before the first answer arrives, such as the first click after startup, passes no override too.
   Project `.codex/config.toml` roots are not read. Revival strips the override with the rest and builds it again. Each terminal
   gets the file's text as the JSON string `TEREDITOR_CODEX_PROMPT_JSON`, which the launch line expands
   into Codex's additional `developer_instructions`; a launcher-supplied prompt continues the same
