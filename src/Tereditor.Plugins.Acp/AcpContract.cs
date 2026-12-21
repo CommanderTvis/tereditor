@@ -181,6 +181,11 @@ public static class AcpContract
     public static readonly PluginMethod<AcpChildParams, AcpChildInfo> Child = new("child");
     /// <summary>Creates a file the agent's child offered and answers its path.</summary>
     public static readonly PluginMethod<AcpChildCreateParams, AcpChildInfo> ChildCreate = new("childCreate");
+    /// <summary>
+    /// Check usage: runs the agent's program with its child's usage arguments once (never twice at once), has the child read the output and answers
+    /// what <see cref="Child"/> answers with the new reading. Only the pane's button calls it.
+    /// </summary>
+    public static readonly PluginMethod<AcpChildParams, AcpChildInfo> ChildUsage = new("childUsage");
     /// <summary>ACP asks a child about an agent's files; only the child it names answers.</summary>
     public static readonly PluginChannel<AcpChildAsk> ChildAsk = PluginChannel<AcpChildAsk>.Event("childAsk");
     /// <summary>A child plugin came or went: the agent list's <see cref="AcpAgentList.Children"/> changed.</summary>
@@ -190,7 +195,7 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged],
         AcpJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
 
@@ -228,4 +233,6 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpChildParams))]
 [JsonSerializable(typeof(AcpChildInfo))]
 [JsonSerializable(typeof(AcpChildCreateParams))]
+[JsonSerializable(typeof(AcpChildUsageOutput))]
+[JsonSerializable(typeof(AcpChildUsage))]
 internal sealed partial class AcpJson : JsonSerializerContext;

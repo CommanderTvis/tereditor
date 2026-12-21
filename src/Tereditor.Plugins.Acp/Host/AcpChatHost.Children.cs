@@ -32,6 +32,13 @@ internal sealed partial class AcpChatHost
     {
         var entry = ListAgents().Agents.FirstOrDefault(agent => agent.Id == agentId);
         if (entry is null || Children.Of(entry.Id, entry.AgentName) is not { } child) return new("", null);
+        var info = await AskChildAsync(entry, child, workspaceId, null, cancellationToken);
+        var unavailable = UsageProgram(entry, child);
+        return info with { CanCheckUsage = child.UsageArgs.Count > 0 && unavailable is null, UsageUnavailable = unavailable ?? "", Usage = usages.GetValueOrDefault(entry.Id) };
+    }
+
+    private async Task<AcpChildInfo> AskChildAsync(AcpAgentEntry entry, AcpChildProfile child, string workspaceId, AcpChildUsageOutput? usage, CancellationToken cancellationToken)
+    {
         var root = (await context.WorkspaceAsync(workspaceId, cancellationToken))?.Path ?? workspaceId;
         var folder = entry.Cwd.Length > 0 ? entry.Cwd : root;
         var variables = new Dictionary<string, string>();
@@ -45,7 +52,7 @@ internal sealed partial class AcpChatHost
         childAsks[id] = reply;
         try
         {
-            context.Publish(AcpContract.ChildAsk, new AcpChildAsk(id, child.PluginId, entry.Id, workspaceId, folder, variables) { WorkspaceRoot = root, SetVariables = set });
+            context.Publish(AcpContract.ChildAsk, new AcpChildAsk(id, child.PluginId, entry.Id, workspaceId, folder, variables) { WorkspaceRoot = root, SetVariables = set, UsageOutput = usage });
             return new(child.Label, await reply.Task.WaitAsync(ChildTimeout, cancellationToken));
         }
         catch (TimeoutException) { return new(child.Label, null, child.Label + " did not answer in time. Try again."); }
@@ -79,6 +86,7 @@ internal sealed partial class AcpChatHost
         });
         context.Method(AcpContract.Child, async (p, _, ct) => await ChildInfoAsync(p.WorkspaceId, p.AgentId, ct));
         context.Method(AcpContract.ChildCreate, async (p, _, ct) => await ChildCreateAsync(p, ct));
+        context.Method(AcpContract.ChildUsage, async (p, _, ct) => await ChildUsageAsync(p.WorkspaceId, p.AgentId, ct));
         context.Method(AcpContract.ChildRegister, (p, _, _) =>
         {
             Children.Register(p);

@@ -25,7 +25,7 @@ level of the Claude Code plugin. Antigravity (`antigravity-acp`) is the first ch
 | Slash commands | Listed from files | `ChatHeader.Commands` | Generic: `available_commands_update` |
 | MCP servers | `.mcp.json`, connectors, add and toggle | Tereditor's own server; `AgentToolsSection` | The child lists the agent's own config; user-added servers come from the ACP MCP feature |
 | Plugins | Marketplaces through the `claude` CLI | `AgentCapabilities` (Pi, omp) | The child lists them when the agent loads them |
-| Account and usage | `claude auth status`, usage poller | `Account`, `AccountFrames` | Generic sign-in list; the child adds credential sources and plan facts |
+| Account and usage | `claude auth status`, usage poller | `Account`, `AccountFrames` | Generic sign-in list; the child adds credential sources and plan facts, and may name the program's own usage command (Check usage) |
 | Notifications | From hook status | `AgentAttention`, `NotifyAttention` | Generic from chat status (built: `AcpAttention`) |
 | IDE bridge | Claude's lock file and WebSocket MCP | `EditorContextTracker` | ACP's `fs/*`, `terminal/*` and prompt selections already cover it |
 | Sessions | Resume, revive | `ChatSessionPicker` | Generic: `session/list`, `load`, `resume` |
@@ -55,7 +55,7 @@ https://antigravity.google/docs/rules-workflows). The agent was not run and nobo
 | Model, mode, thought level | Config options with `thought_level` | `config_options.py` | Wire, generic |
 | Slash commands | `/plan`, `/usage`, `/logout` | `server.py`, `usage.py`, `logout.py` | Wire, generic |
 | Account | Methods: Log in with Google, Gemini Enterprise, Gemini API key (`GEMINI_API_KEY`), Agent Platform (`GOOGLE_API_KEY`, or `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` with application default credentials). Logins: a real Google sign-in wrote `<home>/antigravity-cli/antigravity-oauth-token`; the ACP code names `<home>/antigravity-acp/acp_token.json` and `acp_business_token.json` (a macOS keychain module also exists). The plan arrives as `_meta.antigravity.tier` (`name`, `id`, `upgradeUri`) on the answers to `authenticate`, `session/new`, `load` and `resume`. Advertises `auth.logout` | `server.py`, `tier_info.py`, `paths.py`, `oauth/` | Wire, file existence |
-| Usage | `usage_update` with `used` and `size` (no cost). Quota only as the text of `/usage` | `token_usage_tracker.py`, `usage.py` | Wire, generic |
+| Usage | `usage_update` with `used` and `size` (no cost). Over ACP, quota only as the text of `/usage`. Antigravity CLI 1.5.32 (`antigravity acp`) also has `antigravity usage --json` | `token_usage_tracker.py`, `usage.py`; CLI help and changelog | Wire, generic; Check usage |
 | Sessions | `loadSession`, `list`, `resume`, `additionalDirectories`; stored under `<home>/antigravity-acp/conversations` | `session_store.py` | Wire, generic |
 | Errors | An exception the server does not handle answers -32603 "Internal error" with `data.details` set to the exception text, and the traceback goes to stderr; a pydantic validation failure of the request answers -32602 with `data.errors`; an unknown session in `session/load` or `resume` answers -32002 with `data.details`, `geminiHome` and `expectedPath`. Tereditor shows all of it (ACP `SPEC.md`, "Failures") | bundled `acp/connection.py`, `server.py` `_restore_session` | Wire, generic |
 | Subagents | A browser subagent runs inside the agent; its steps are not sent with a parent id | `server.py` | Not reachable |
@@ -92,6 +92,12 @@ What ACP provides for every child:
 
 - Matching an agent to a child, and sending the instructions where the profile says when the agent advertises it (support then reads `both`).
 - The plan name from session answers on the Account tab.
+- Check usage, when the profile names `UsageArgs` (and the launch arguments start with `UsageFirstArg`, when set): the Account tab shows a
+  Check usage button; a press calls `childUsage`, which runs the agent's own program with those arguments (the entry's environment, standard
+  input closed, 30 seconds, both streams cut at 64 KiB, never twice at once per agent) and hands the output to the child in a `childAsk` with
+  `UsageOutput`. The child answers `AcpChildAnswer.Usage` (quotas with percent used or a value, reset times, else the output as plain text, or a
+  problem). ACP stamps the time and keeps the last reading in memory for this run of the app; a failed check keeps the last numbers with the
+  reason. Nothing runs when a tab is read, and nothing runs in the background. Another program form says why and shows no button.
 - The pane: Context draws the files with `AgentContextList`, Capabilities the skills, hooks, MCP servers and plugins, Settings the values,
   Account the sign-in list with the child's sources. Each row opens its file in an editor. With no child, or the child off, the pane is as before.
 - Writes the agent makes through `fs/write_text_file` to the child's folders ask first, like `.claude` today.
@@ -115,7 +121,7 @@ Each slice builds, is checked and is committed on its own. Sizes are rough.
    by name; the plan name.
 6. Generic ACP (small): attention notifications from chat status for every ACP agent; the security warning on the permission card.
 
-Not built, and why: subagent threads (no parent id on the wire), quota numbers (only `/usage` text), a status line and plugin install
+Not built, and why: subagent threads (no parent id on the wire), quota numbers over ACP (only `/usage` text; Check usage asks the CLI instead, see Built 7), a status line and plugin install
 (Antigravity CLI only), editing Antigravity's files from forms (Open in the editor first; forms later if wanted), and the tool filter.
 
 ## Built
@@ -142,6 +148,10 @@ Defaults taken: every open question's default below. Status by slice:
 6. Built. Away notifications for every ACP agent from chat activity (`AcpAttention`, the workbench now holds and reveals plugin document
    tabs), and `AcpChildProfile.OptionWarningKey`: the warning on a permission option reaches the card as `ChatPermissionOption.Warning`.
    Checks: `--acp`, `--terminal-signals`, `--claude-chat-ui`.
+7. Built. Check usage: `AcpChildProfile.UsageArgs` and `UsageFirstArg`, `AcpContract.ChildUsage`, `AcpChildAsk.UsageOutput`,
+   `AcpChildAnswer.Usage` and `AcpChildInfo.CanCheckUsage`, `UsageUnavailable` and `Usage` (`AcpChatHost.Usage.cs`). The Account tab draws the
+   quotas with `Account.UsageWindow` (a count as an `Account.Row`), the reading's age with `Account.ReadingLabel`, the text fallback and the
+   problem, and the button ("Checking…" while it runs, off the UI thread). The answer to `/usage` in a chat is not read: it is chat text only.
 
 ## Open questions
 

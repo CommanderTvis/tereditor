@@ -27,7 +27,7 @@ namespace Tereditor.Checks;
 /// with ACP when both are on and withdraws when either goes off; a chat with an agent that advertises the child's instruction field gets the text
 /// there on new and load (never twice), the plan name reaches the sign-in list, and a write to the child's folders asks first.
 /// </summary>
-internal static class AcpChildrenChecks
+internal static partial class AcpChildrenChecks
 {
     private static void Require(bool condition, string message)
     {
@@ -168,6 +168,8 @@ internal static class AcpChildrenChecks
         CapabilityItems(Path.Combine(root, "capabilities"));
         SettingsValues(Path.Combine(root, "settings"));
         await Warnings(Path.Combine(root, "warnings"));
+        UsageParsing();
+        if (!OperatingSystem.IsWindows()) await Usage(Path.Combine(root, "usage"));
     }
 
     /// <summary>A UI context whose host answers each method from <paramref name="answers"/> by name and records the names asked.</summary>
@@ -256,6 +258,7 @@ internal static class AcpChildrenChecks
             var logins = account.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").ToList();
             Require(logins.Select(control => (string)control.Tag!).SequenceEqual(answer.Values.Where(value => value.Tab == "account").Select(value => value.Label)), "The Account tab draws the sign-in sources.");
             Require(!logins.SelectMany(control => control.GetLogicalDescendants()).OfType<Control>().Any(control => control.Name == "AcpChildValueOpen"), "No login file is a link.");
+            UsageUi(window, answer);
             lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
             window.Content = plain;

@@ -29,6 +29,9 @@ internal static class AntigravityProfile
         InstructionsPath = "_meta.antigravity.systemPrompt.append",
         PlanPath = "_meta.antigravity.tier.name",
         ProtectedFolders = [".agents", ".agent", "_agents", "_agent", ".gemini", ".aiexclude", ".antigravityignore"],
-        ProtectedWhy = "These hold Antigravity's hooks, rules, skills, settings and ignore rules. Hooks run commands."
+        ProtectedWhy = "These hold Antigravity's hooks, rules, skills, settings and ignore rules. Hooks run commands.",
+        // Antigravity CLI 1.5.32 serves ACP as `antigravity acp` and prints the account's quota with `antigravity usage --json`.
+        UsageArgs = ["usage", "--json"],
+        UsageFirstArg = "acp"
     };
 }

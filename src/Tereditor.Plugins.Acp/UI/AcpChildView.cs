@@ -21,6 +21,8 @@ internal sealed class AcpChildView : StackPanel
     private readonly string workspaceId;
     private readonly string tab;
     private bool retired;
+    // What the tab shows now, so a failed usage check can keep it.
+    private AcpChildInfo? shown;
 
     /// <param name="tab">The tab: <c>context</c>, <c>capabilities</c>, <c>settings</c> or <c>account</c>.</param>
     public AcpChildView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string label, string tab)
@@ -53,6 +55,7 @@ internal sealed class AcpChildView : StackPanel
     private void Show(AcpChildInfo info)
     {
         if (retired) return;
+        shown = info;
         Children.Clear();
         if (info.Answer is not { } answer)
         {
@@ -63,7 +66,10 @@ internal sealed class AcpChildView : StackPanel
         {
             case "context": Context(answer); break;
             case "capabilities": Capabilities(answer); break;
-            default: Values(answer); break;
+            default:
+                Values(answer);
+                if (tab == "account") Usage(info);
+                break;
         }
         foreach (var note in answer.Notes.Where(note => note.Tab == tab)) Children.Add(Note(note.Text, "Gap", hint: true));
     }
@@ -145,6 +151,70 @@ internal sealed class AcpChildView : StackPanel
             Children.Add(row);
         }
     }
+
+    // The Account tab's usage: the last reading's quotas (a bar each, or a count), its text when it had no numbers, why the last check failed,
+    // and the Check usage button. Nothing runs until the button is pressed.
+    private void Usage(AcpChildInfo info)
+    {
+        if (!info.CanCheckUsage && info.UsageUnavailable.Length == 0 && info.Usage is null) return;
+        var section = new StackPanel { Name = Prefix + "Usage", Spacing = 8, Margin = new Thickness(0, 10, 0, 4) };
+        section.Children.Add(Agent.UI.Account.Heading("Usage"));
+        if (info.Usage is { } usage)
+        {
+            var index = 0;
+            foreach (var window in usage.Windows)
+            {
+                if (window.PercentUsed is { } used)
+                    section.Children.Add(Agent.UI.Account.UsageWindow("quota" + index++, window.Label, used, window.ResetsAt, Prefix));
+                else
+                {
+                    var row = new StackPanel { Name = Prefix + "UsageCount", Tag = window.Label, Spacing = 2 };
+                    row.Children.Add(Agent.UI.Account.Row(window.Label, window.Value));
+                    if (window.ResetsAt is { } at && Agent.UI.Account.ResetLabel(at) is { } reset) row.Children.Add(Note(reset, "UsageReset", hint: true));
+                    section.Children.Add(row);
+                }
+            }
+            if (usage.Text.Length > 0)
+            {
+                var text = Note(usage.Text, "UsageText");
+                text.FontFamily = Ui.CodeFont;
+                section.Children.Add(text);
+            }
+            if (usage.Problem.Length > 0) section.Children.Add(Note(usage.Problem, "UsageProblem"));
+            if (usage.Windows.Count > 0 || usage.Text.Length > 0) section.Children.Add(Note(Agent.UI.Account.ReadingLabel(info.Label, usage.FetchedAt), "UsageRead", hint: true));
+        }
+        else if (info.CanCheckUsage) section.Children.Add(Note("Press Check usage to ask " + info.Label + " for its quota. Nothing runs until you press it.", "UsageHint", hint: true));
+        if (info.UsageUnavailable.Length > 0) section.Children.Add(Note(info.UsageUnavailable, "UsageUnavailable", hint: true));
+        if (info.CanCheckUsage)
+        {
+            Button check = null!;
+            check = Ui.Button("Check usage", () =>
+            {
+                check.IsEnabled = false;
+                if (check.Content is TextBlock label) label.Text = "Checking…";
+                CheckUsage();
+            });
+            check.Name = Prefix + "UsageCheck";
+            check.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            section.Children.Add(check);
+        }
+        Children.Add(section);
+    }
+
+    // The program runs in ACP's host, off this thread; the view redraws with the answer unless a newer tab replaced it.
+    private void CheckUsage() => _ = Task.Run(async () =>
+    {
+        AcpChildInfo? info = null;
+        var problem = "";
+        try { info = await context.RequestAsync(AcpContract.ChildUsage, new AcpChildParams(workspaceId, entry.Id)); }
+        catch (Exception error) when (error is not OperationCanceledException) { problem = "Couldn't check usage: " + error.Message; }
+        // A failed request keeps the tab and says why under the last reading.
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (info is { Answer: not null }) Show(info);
+            else if (shown is { } last) Show(last with { Usage = (last.Usage ?? new()) with { Problem = problem.Length > 0 ? problem : info?.Error is { Length: > 0 } error ? error : "ACP sent nothing." } });
+        });
+    });
 
     private void Create(AcpChildOffer offer) => _ = Task.Run(async () =>
     {

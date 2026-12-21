@@ -42,6 +42,13 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     /// the child installs) reads it. Empty for none.
     /// </summary>
     public string InstructionsVariable { get; init; } = "";
+    /// <summary>
+    /// Arguments that make the agent's own program print the account's usage (for example <c>usage --json</c>); empty for none. ACP runs the
+    /// program with them only when the user presses Check usage on the Account tab, never in the background, and hands the output to the child.
+    /// </summary>
+    public IReadOnlyList<string> UsageArgs { get; init; } = [];
+    /// <summary>The first launch argument the agent's program must have for <see cref="UsageArgs"/> to apply (the program that serves ACP as a subcommand); empty for any.</summary>
+    public string UsageFirstArg { get; init; } = "";
 }
 
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>
@@ -56,6 +63,37 @@ public sealed record AcpChildAsk(string QueryId, string PluginId, string AgentId
     public string WorkspaceRoot { get; init; } = "";
     /// <summary>Which of the profile's credential variables are set and not empty in the agent's environment: names only.</summary>
     public IReadOnlyList<string> SetVariables { get; init; } = [];
+    /// <summary>Set when the user pressed Check usage: what the agent's program printed for the profile's usage arguments. The child answers with <see cref="AcpChildAnswer.Usage"/> only.</summary>
+    public AcpChildUsageOutput? UsageOutput { get; init; }
+}
+
+/// <summary>What the agent's program printed for its usage arguments: its exit code and both streams, each cut at <see cref="Limit"/> characters.</summary>
+public sealed record AcpChildUsageOutput(int ExitCode, string Output, string Error)
+{
+    public const int Limit = 64 * 1024;
+}
+
+/// <summary>
+/// One quota on the Account tab. <see cref="PercentUsed"/> draws a bar (0 to 100); without it the row shows <see cref="Value"/> (a count left, or
+/// that the agent has no number). <see cref="ResetsAt"/> is when the quota refills, when the agent said.
+/// </summary>
+public sealed record AcpChildUsageWindow(string Label)
+{
+    public double? PercentUsed { get; init; }
+    public string Value { get; init; } = "";
+    public DateTimeOffset? ResetsAt { get; init; }
+}
+
+/// <summary>
+/// The account's usage as the child read it from the program's output: the quotas, or the output as plain text when it could not read numbers,
+/// or a <see cref="Problem"/> in one sentence. ACP stamps <see cref="FetchedAt"/> and keeps the last reading in memory for this run of the app.
+/// </summary>
+public sealed record AcpChildUsage
+{
+    public IReadOnlyList<AcpChildUsageWindow> Windows { get; init; } = [];
+    public string Text { get; init; } = "";
+    public string Problem { get; init; } = "";
+    public DateTimeOffset FetchedAt { get; init; }
 }
 
 /// <summary>One file the agent reads as instructions: <see cref="Scope"/> is <c>user</c> or <c>project</c>; <see cref="Note"/> says what the agent does with it, or is empty.</summary>
@@ -101,6 +139,8 @@ public sealed record AcpChildAnswer(string QueryId)
     public IReadOnlyList<AcpChildValue> Values { get; init; } = [];
     public IReadOnlyList<AcpChildOffer> Offers { get; init; } = [];
     public IReadOnlyList<AcpChildNote> Notes { get; init; } = [];
+    /// <summary>The usage read from <see cref="AcpChildAsk.UsageOutput"/>; null for an ordinary ask.</summary>
+    public AcpChildUsage? Usage { get; init; }
 }
 
 /// <summary>The pane asks for what an agent's child says about it in a workspace.</summary>
@@ -110,7 +150,15 @@ public sealed record AcpChildParams(string WorkspaceId, string AgentId);
 /// What ACP shows for an agent's child: its label (empty when no child serves the agent), its answer, or a plain sentence when it did not
 /// answer. The pane draws it; nothing here is written by the child's own UI.
 /// </summary>
-public sealed record AcpChildInfo(string Label, AcpChildAnswer? Answer, string Error = "");
+public sealed record AcpChildInfo(string Label, AcpChildAnswer? Answer, string Error = "")
+{
+    /// <summary>Whether the Account tab offers Check usage: the child names usage arguments and the agent's program takes them.</summary>
+    public bool CanCheckUsage { get; init; }
+    /// <summary>Why Check usage is not offered for this agent although its child reads usage, or empty.</summary>
+    public string UsageUnavailable { get; init; } = "";
+    /// <summary>The last usage reading of this run of the app, or null before the first press.</summary>
+    public AcpChildUsage? Usage { get; init; }
+}
 
 /// <summary>Creates a file the agent's child offered (an empty instructions file), inside the workspace only.</summary>
 public sealed record AcpChildCreateParams(string WorkspaceId, string AgentId, string Path);

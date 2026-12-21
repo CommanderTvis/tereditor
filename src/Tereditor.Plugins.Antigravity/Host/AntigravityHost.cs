@@ -32,16 +32,20 @@ public sealed class AntigravityHost : PluginHostModule
             _ = Task.Run(async () =>
             {
                 AcpChildAnswer answer;
-                try { answer = Answer(ask, UserHome); }
+                try { answer = ask.UsageOutput is { } usage ? new(ask.QueryId) { Usage = AntigravityUsage.Read(usage, DateTimeOffset.Now) } : Answer(ask, UserHome); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     context.Log.Warn("could not read Antigravity's files: " + error.Message);
                     answer = new(ask.QueryId) { Notes = [new("context", "Antigravity's files could not be read: " + error.Message)] };
                 }
-                IReadOnlyList<string> paths = [.. answer.Files.Select(file => file.Path).Concat(answer.Items.Select(item => item.Path))
-                    .Concat(answer.Values.Where(value => value.Open && value.Path.Length > 0).Select(value => value.Path)).Distinct()];
-                listed[ask.WorkspaceId] = paths;
-                if (ask.WorkspaceRoot.Length > 0) listed[ask.WorkspaceRoot] = paths;
+                // A usage answer lists no files: the files the last read listed stay open-able.
+                if (ask.UsageOutput is null)
+                {
+                    IReadOnlyList<string> paths = [.. answer.Files.Select(file => file.Path).Concat(answer.Items.Select(item => item.Path))
+                        .Concat(answer.Values.Where(value => value.Open && value.Path.Length > 0).Select(value => value.Path)).Distinct()];
+                    listed[ask.WorkspaceId] = paths;
+                    if (ask.WorkspaceRoot.Length > 0) listed[ask.WorkspaceRoot] = paths;
+                }
                 try { await acp.RequestAsync(AcpContract.ChildAnswer, answer); }
                 catch (PluginCallException error) { context.Log.Debug("ACP did not take the answer: " + error.Message); }
             });

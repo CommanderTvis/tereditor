@@ -89,14 +89,39 @@ Antigravity's docs say the CLI keeps a login in the system keychain; a login kep
 Nothing is marked as tried first: the agent picks the method. The plan name is slice 1's. The sign-in buttons and list lines use the method
 names the agent gives ("Log in with Google"), with no words added.
 
+### Usage (`AntigravityUsage`)
+
+Facts from Antigravity CLI 1.5.32 (`cli_linux_x64.tar.gz` from the ACP registry, SHA-256 checked; its help and changelog were run with an empty
+home and nobody signed in, its program's strings read). The registry now ships this Go CLI, which serves ACP as `antigravity acp
+--process-per-session`; the facts above are from the older Python `antigravity-acp` 1.5.2.
+
+- Over ACP the quota is only text: `/usage` in a chat answers context use, token counts and the account's quota "without making a model call"
+  (changelog). Tereditor does not read that chat text.
+- `antigravity usage [--json | --output-format text|json|stream-json]` is the CLI's own command, "Show account quota usage". Signed out it
+  prints `Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.` on the error stream and exits 1. Even
+  then it wrote logs, an installation id and updater files under `<home>/antigravity-cli`. The CLI asks Google's quota service with its own
+  login; tereditor never sees the token and calls no Google address itself. Whether a check counts against a quota is not confirmed (the
+  ACP `/usage` makes no model call).
+- The JSON shape is not seen signed in. The changelog names `remaining_fraction` and `remaining_amount` (left out when the server has none);
+  the program's quota summary has groups (`display_name`, `buckets`) of buckets (`display_name`, `remaining_fraction` or `remaining_amount`,
+  `reset_time`, `window`, `disabled`). The reader goes by field name, never by a value's size: any object with a remaining or used field, or
+  any object in a `buckets` list, is a quota. `remaining_fraction` (0 to 1), `remaining_percentage` and `used_percentage` give a bar; a count
+  reads "N left"; a bucket with neither reads "No number given"; disabled buckets are left out. Names come from `display_name` (camel case
+  too, then `name`, `label`, `model`, `bucket_id`), with the window in brackets and the group's name in front when two share a name. A reset
+  is an RFC 3339 time, Unix seconds or milliseconds, a protobuf timestamp or `reset_in_seconds`. JSON with no quota, or output that is not
+  JSON, shows as plain text (control and format characters out, 2,000 characters at most); a failure shows the program's first error line.
+
+The profile names `usage --json` for programs launched with `acp` first, so a registry install gets Check usage and a wrapper or the old
+Python server says to type /usage instead and runs nothing.
+
 ## Gaps against the Claude Code plugin
 
 `AntigravityGaps` is the one list; the pane shows each under its tab. Context: ACP does not confirm that Antigravity reads the rule files; imported files are
 not listed. Capabilities: workspace hooks wait for trust; no subagents and no tool filter, and tereditor cannot turn items on or off (edit the
 files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
 to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize`, and no
-code in its archive calls `settings.read_telemetry`, so the `telemetry.*` settings may not turn it off (not confirmed: the Go harness was not read). Account: no quota numbers and no cost (only the text of `/usage`); a login in
-the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
+code in its archive calls `settings.read_telemetry`, so the `telemetry.*` settings may not turn it off (not confirmed: the Go harness was not read). Account: no quota numbers and no cost over ACP (only the text of `/usage`; Check usage asks
+the CLI instead, and its JSON is not confirmed); a login in the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
 browser subagent's steps carry no parent id), the tool filter (`_meta.antigravity.enabledTools`), a status line and plugin install
 (Antigravity CLI only), and forms to edit its files (Open in the editor instead). The plugin shows a generic code glyph, not
 Antigravity's own mark, which tereditor does not ship.
@@ -114,4 +139,9 @@ every argument, value, header and address part that reaches no answer, and the h
 files, the values with comments and trailing commas, no values from an Hjson-only file, the trust verdict, `.aiexclude`, a protected
 `.aiexclude` write, and the headless tab's rows. Account: a login file with a sentinel token shows as signed in with its change time and never opens (the CLI token in the real layout and the older ACP file), no file shows not signed in, `GEMINI_HOME`
 moves it, a key in the entry's environment shows as set with its value nowhere, the host's environment is empty in the fixture, and the
-headless tab draws no link for a login file.
+headless tab draws no link for a login file. Usage: the reader over JSON inferred from 1.5.32 (bars, counts, no number, a disabled bucket,
+shared names, every reset form, camel case, the real signed-out answer, a silent failure, plain text with control characters, JSON without a
+quota, the cut); over a fake `antigravity` in the real runtime (Unix), reading the tab runs nothing, a press runs `usage --json` once and later
+reads reuse it, a failure keeps the numbers and their time with the reason, a slow program is stopped, two presses share one run, and a
+program without `acp` gets no button and is never run; the headless tab's hint, the button while it runs, bars and count rows, the reading's
+age, the text fallback, a failed press that keeps the tab, and the reason without a button.
