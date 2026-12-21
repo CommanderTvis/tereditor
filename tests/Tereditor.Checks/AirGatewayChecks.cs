@@ -771,6 +771,11 @@ internal static partial class AirGatewayChecks
             E2eWorkspace.Until(() => fake.Subscriptions > idle && Find<TextBlock>("AirCentralLine").Text?.Contains("not installed", StringComparison.Ordinal) == true);
             Require(Find<StackPanel>("AirInstall").IsVisible && Find<TextBox>("AirInstallCommand").Text!.Contains("install.sh", StringComparison.Ordinal) && !Find<Button>("AirSignIn").IsEnabled,
                 "A missing CLI shows the install command and offers no action.");
+            var about = Find<Button>("AirAboutLink");
+            Require(about.Classes.Contains("link") && about.Content as string == "What is Air Gateway? ↗" && AirLaunch.AboutUrl == "https://www.jetbrains.com/air/gateway/",
+                "The pane links to the official Air Gateway page with the web link control, no ellipsis.");
+            Require(Find<TextBlock>("AirCentralLine").FontSize <= 13 && !settings.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("Choose JetBrains (Air Gateway) as the Model source", StringComparison.Ordinal) == true),
+                "The status line is body size and the intro is said once.");
             Require(!settings.GetLogicalDescendants().OfType<RadioButton>().Any() && !settings.GetLogicalDescendants().OfType<CheckBox>().Any(), "The pane has no AI source choice and no agent list: that is each agent's Model source.");
 
             fake.Push("air-gateway", "status", Status("supported", "unknown"));

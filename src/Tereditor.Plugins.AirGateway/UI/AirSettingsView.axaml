@@ -10,39 +10,37 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
   </UserControl.Styles>
-  <StackPanel Spacing="12">
-    <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}"
-               Text="Choose JetBrains (Air Gateway) as the Model source of an agent to run it through the Central CLI. This only changes the command of terminals and chats you start afterwards. tereditor checks the sign-in when this pane opens and when the window regains focus." />
-    <TextBlock x:Name="AirCentralLine" TextWrapping="Wrap" Text="Checking Central…" />
-    <TextBlock x:Name="AirCredits" TextWrapping="Wrap" IsVisible="False" Foreground="{x:Static kit:Ui.TextBrush}" />
+  <StackPanel Spacing="8">
+    <TextBlock x:Name="AirCentralLine" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.TextBrush}" Text="Checking Central…" />
+    <TextBlock x:Name="AirCredits" TextWrapping="Wrap" FontSize="12" IsVisible="False" Foreground="{x:Static kit:Ui.TextBrush}" />
     <StackPanel x:Name="AirInstall" Spacing="4" IsVisible="False">
       <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" Text="Install the JetBrains Central CLI (central) yourself, then recheck:" />
       <TextBox x:Name="AirInstallCommand" IsReadOnly="True" FontFamily="{x:Static kit:Ui.CodeFont}" />
     </StackPanel>
     <WrapPanel Orientation="Horizontal">
-      <Button x:Name="AirSignIn" Content="Sign in" Margin="0,0,8,8" />
-      <Button x:Name="AirSignOut" Content="Sign out" Margin="0,0,8,8" />
-      <Button x:Name="AirStartProxy" Content="Start proxy" Margin="0,0,8,8" IsVisible="False" />
-      <Button x:Name="AirUpdate" Content="Update Central" Margin="0,0,8,8" IsVisible="False" />
+      <Button x:Name="AirSignIn" Content="Sign in" Margin="0,0,8,0" />
+      <Button x:Name="AirSignOut" Content="Sign out" Margin="0,0,8,0" />
+      <Button x:Name="AirStartProxy" Content="Start proxy" Margin="0,0,8,0" IsVisible="False" />
+      <Button x:Name="AirUpdate" Content="Update Central" Margin="0,0,8,0" IsVisible="False" />
     </WrapPanel>
     <StackPanel x:Name="AirPiPanel" Spacing="4" IsVisible="False">
-      <TextBlock Text="Pi" Foreground="{x:Static kit:Ui.TextBrush}" />
+      <TextBlock Text="Pi" FontSize="13" Foreground="{x:Static kit:Ui.TextBrush}" />
       <TextBlock x:Name="AirPiLine" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
       <WrapPanel Orientation="Horizontal">
-        <Button x:Name="AirPiConnect" Content="Connect Pi to JetBrains AI" Margin="0,0,8,8" />
-        <Button x:Name="AirPiDisconnect" Content="Disconnect Pi" Margin="0,0,8,8" />
+        <Button x:Name="AirPiConnect" Content="Connect Pi to JetBrains AI" Margin="0,0,8,0" />
+        <Button x:Name="AirPiDisconnect" Content="Disconnect Pi" Margin="0,0,8,0" />
       </WrapPanel>
     </StackPanel>
-    <StackPanel Spacing="6">
-      <TextBlock x:Name="AirLaunchNote" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
-      <TextBlock x:Name="AirResult" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
+    <StackPanel Spacing="4">
+      <TextBlock x:Name="AirLaunchNote" IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
+      <TextBlock x:Name="AirResult" IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
     </StackPanel>
-    <StackPanel Spacing="6">
-      <TextBlock Text="JetBrains AI access source" Foreground="{x:Static kit:Ui.TextBrush}" />
+    <StackPanel Spacing="4">
+      <TextBlock Text="JetBrains AI access source" FontSize="13" Foreground="{x:Static kit:Ui.TextBrush}" />
       <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" Text="Which organization, workspace or license Central bills. The sources are listed automatically with your signed-in Central session; switching restarts its proxy." />
       <TextBlock x:Name="AirAccessScope" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" Text="Switching changes the source for every app that uses this computer user's Central, not only tereditor." />
       <StackPanel x:Name="AirAccessSources" Spacing="4" />
-      <TextBlock x:Name="AirAccessNote" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
+      <TextBlock x:Name="AirAccessNote" IsVisible="{Binding Text, RelativeSource={RelativeSource Self}, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
     </StackPanel>
   </StackPanel>
 </UserControl>

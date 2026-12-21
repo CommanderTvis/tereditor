@@ -60,14 +60,19 @@ internal sealed class JetBrainsAiRow : StackPanel
     public JetBrainsAiRow(IPluginUIContext context)
     {
         Name = "ModelProvider-" + ProviderCatalog.JetBrainsAi;
-        Spacing = 4;
+        Spacing = 8;
         var agents = ProviderMatching.AgentNames(AirLaunch.Provider, context.Host().Roster.Where(entry => entry.AgentRouting is not null).Select(entry => (entry.Id, entry.Label, entry.AgentRouting)));
         var title = Ui.Text(AirLaunch.Provider.Name + "  ·  Works with " + string.Join(", ", agents.Count > 0 ? agents : AirLaunch.Agents.Select(agent => agent.Label)), Ui.TextBrush, 13);
         title.Name = "JetBrainsAiTitle";
         var note = Ui.Text(AirLaunch.Provider.Note!, Ui.Muted, 12);
         note.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        title.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
+        Button about = null!;
+        about = Ui.WebLink("What is Air Gateway?", () => TopLevel.GetTopLevel(about)?.Launcher.LaunchUriAsync(new Uri(AirLaunch.AboutUrl)));
+        about.Name = "AirAboutLink";
         Children.Add(title);
         Children.Add(note);
+        Children.Add(about);
         Children.Add(new AirSettingsView(context));
     }
 }

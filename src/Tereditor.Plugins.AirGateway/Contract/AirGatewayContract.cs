@@ -64,12 +64,15 @@ public static class AirLaunch
         new("pi", "pi", "Pi", "pi")
     ];
 
+    /// <summary>The official JetBrains page that explains Air Gateway; the pane's "What is Air Gateway?" link opens it.</summary>
+    public const string AboutUrl = "https://www.jetbrains.com/air/gateway/";
+
     /// <summary>The provider the plugin adds to Model providers: no key, no API, wired to exactly <see cref="Agents"/>.</summary>
     public static ProviderDefinition Provider { get; } = new(ProviderCatalog.JetBrainsAi, "JetBrains (Air Gateway)", ProviderGroup.JetBrainsAi, [])
     {
         NeedsKey = false,
         Links = new("https://www.jetbrains.com/air/"),
-        Note = "Starts the agent through JetBrains Central with your JetBrains AI access. It applies to terminals and chats you start afterwards.",
+        Note = "Runs an agent through JetBrains Central with your JetBrains AI access. Choose it as the agent's Model source. It applies to terminals and chats you start afterwards.",
         WiredAgents = [.. Agents.Select(agent => agent.AgentId)]
     };
 
