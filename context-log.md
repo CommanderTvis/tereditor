@@ -9,6 +9,10 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-21 — Fixes: Tailscale, Cmd+, in terminal, Codex, Air Gateway, Claude pane, Freehand, Advisor
+
+Tailscale pairing shows the CLI's own message instead of a JSON error. Bound app chords such as Cmd+, win over a focused terminal (not proven on a real Mac). Codex skips the writable-roots override when launched with `--remote`. Air Gateway settings page tidied, with a "What is Air Gateway?" link. The Claude pane has one + button with an add menu. Freehand download used `uv tool run tool install`; now only uv's program is used. Claude Code's Advisor is removed (Omp keeps its own); the two Claude reads skip unknown keys so old profiles keep settings and chats. Checked in the cloud (focused modes) and CI. Open: agent teams check drifts against Claude Code 2.1.353; the settings reference is behind the live docs.
+
 ## 2026-12-21 — Public website: one designed home page and Launch button
 
 `scripts/mise run site:build` (`scripts/tasks/site.cs`) assembles `artifacts/site` from the authored page in `src/Tereditor.Browser/pages/site` (layout of commandertvis.github.io, IBM Plex Sans self-hosted, sections: one 1100px page width, a flat near-black Launch button, what it does with the README highlights as text-and-framed-screenshot rows, screenshots, install with nightly links, links). It copies repository images, sends repository links to GitHub and fails on a missing one. After previews the user dropped the README render and the separate download page. `pages.yml` publishes the site at the root and the browser client under `app/`, with the COOP/COEP worker scoped to `app/`. Checked in the cloud: build, light/dark/phone screenshots, worker scope and 404 redirect on a stub app. Not run: the workflow and the real WASM bundle under `app/`.
