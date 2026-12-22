@@ -200,7 +200,7 @@ Moving the components preserves control names, callbacks, formatting, theme brus
 and compiled layouts. Release compilation checks both consumers and the public
 surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--agent-consistency` measures the
 Capabilities tabs of omp, Pi and Codex beside the real Claude Code surface at the same width (`--acp` does it for the Antigravity pane): the title row's
-height, rule and text, the "+" size and place, the band, and the first row's name must be equal. It also checks both Account tabs' `Account.Version`, Pi's start button `AgentLaunchMenu` (omp's uses the same presets), Pi's package
+height, rule and text, the "+" size, the band, and the first row's name must be equal. It also checks both Account tabs' `Account.Version`, Pi's start button `AgentLaunchMenu` (omp's uses the same presets), Pi's package
 confirmation end to end, and renders each tab of the three panes side by side. `--pi` checks the shared parts through Pi's pane and settings
 page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's. The gate case `agent-effort-pickers` (also in `--pi`) builds the Claude Code,
 Codex and Pi settings pages over fake hosts and checks that each level is one `EffortPicker` with the agent's own levels, the same

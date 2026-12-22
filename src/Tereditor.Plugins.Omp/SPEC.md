@@ -260,9 +260,9 @@ no network: the rows (off by lock file and by project overrides, link, non-omp p
 folder not deletable, link, project file, settings path), no omp started by listing, the profile choice and folders (environment order,
 XDG, project folder), install argv as one word with no shell, refused option-like and blank sources, a stale profile refused, omp's error
 without color codes, cancel kills the tree, the time bound, one change at a time, uninstall, enable and disable only for listed ids,
-deletion of a file or a link only; and end to end the profile line, the rows and labels, the refused option before any dialog,
+deletion of a file or a link only; and end to end the profile line, the rows and labels, the refused option in the add dialog,
 the install confirmation (its words; Cancel runs nothing), the error shown, Cancel of a running install, delete and uninstall
-confirmations, and Enable. It renders the tab empty and with items to `artifacts/omp-extensions/`. Checked once by hand against the
+confirmations, and Turn on. It renders the tab empty and with items to `artifacts/omp-extensions/`. Checked once by hand against the
 real omp 19.2.1 in an isolated home: a folder install links it, the reader's row matches `omp plugin list --json`, disable shows as
 off, uninstall removes only the link.
 
