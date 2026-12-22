@@ -18,6 +18,8 @@ internal interface IClaudeCapabilityHost
     string? ProjectRoot { get; }
     /// <summary>The shared tereditor tools row, which reads its list when the tab is shown.</summary>
     Control TereditorTools();
+    /// <summary>The pane's refresh button, free of any parent, for the heading row; null when there is none.</summary>
+    Button? RefreshButton();
     void Open(string path, IReadOnlyList<string>? keyPath);
     void Review(PendingEdit pending);
     void Uninstall(PluginUninstallTarget target);
@@ -105,7 +107,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         get
         {
             var list = new StackPanel();
-            var adding = new DockPanel { Margin = new Thickness(8, 4) };
+            var adding = new DockPanel { Name = "ClaudeReachHeader", Margin = new Thickness(8, 4) };
             Button? addButton = null;
             addButton = Ui.IconButton("add", "Add to Claude", () =>
             {
@@ -126,9 +128,20 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
             });
             addButton.Name = "ClaudeAdd";
             addButton.Width = addButton.Height = 24;
+            addButton.Padding = new Thickness(4);
+            addButton.VerticalAlignment = VerticalAlignment.Top;
             DockPanel.SetDock(addButton, Dock.Right);
             adding.Children.Add(addButton);
-            adding.Children.Add(Ui.Text("WHAT CLAUDE CAN REACH", Ui.Muted, 11));
+            // Docked after "+", so it sits to its left.
+            if (pane.RefreshButton() is { } refresh)
+            {
+                DockPanel.SetDock(refresh, Dock.Right);
+                adding.Children.Add(refresh);
+            }
+            var reach = Ui.Text("WHAT CLAUDE CAN REACH", Ui.Muted, 11);
+            reach.TextWrapping = TextWrapping.Wrap;
+            reach.VerticalAlignment = VerticalAlignment.Center;
+            adding.Children.Add(reach);
             list.Children.Add(new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = adding });
             list.Children.Add(pane.TereditorTools());
             if (capabilities.Count == 0)

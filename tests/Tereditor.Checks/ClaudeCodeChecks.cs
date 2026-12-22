@@ -177,7 +177,7 @@ internal static class ClaudeCodeChecks
         var claudeTools = app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == TereditorToolsRow.OpenName);
         Require(System.Text.RegularExpressions.Regex.IsMatch(Avalonia.Automation.AutomationProperties.GetName(claudeTools)!, @"^([3-9]|\d\d+) tools…$"),
             "Claude capabilities count the host's tools, at least the three language tools: " + Avalonia.Automation.AutomationProperties.GetName(claudeTools));
-        AgentPaneChecks.RefreshSharesHeading(app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeConfigPanel"), "ClaudeConfigRefresh", "WHAT CLAUDE CAN REACH");
+        AgentPaneChecks.ReachHeaderHoldsButtons(app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeConfigPanel"));
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_context"));
         var contextButton = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "AgentTab_context");
         var tabStrip = contextButton.GetVisualAncestors().OfType<ScrollViewer>().First();

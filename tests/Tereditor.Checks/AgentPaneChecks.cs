@@ -265,22 +265,31 @@ internal static class AgentPaneChecks
     }
 
     /// <summary>
-    /// On a tab with no title block of its own the refresh button floats on the first row of the tab, at its right end: it shares
-    /// the vertical range of that row's heading, to its right, so no row holds the button alone.
+    /// The capabilities heading row holds the pane's refresh button and "+" together at its right end: same size, inside
+    /// the row and the pane, clear of the heading and of the list's scrollbar, at a narrow and an ordinary width.
     /// </summary>
-    internal static void RefreshSharesHeading(Control panel, string refreshName, string headingText)
+    internal static void ReachHeaderHoldsButtons(Control panel)
     {
-        var button = panel.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == refreshName);
-        var heading = panel.GetLogicalDescendants().OfType<TextBlock>().First(control => control.Text == headingText && control.IsEffectivelyVisible);
+        Button Named(string name) => panel.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == name);
+        var row = panel.GetLogicalDescendants().OfType<DockPanel>().Single(control => control.Name == "ClaudeReachHeader");
+        var refresh = Named("ClaudeConfigRefresh");
+        var add = Named("ClaudeAdd");
+        var heading = row.GetLogicalDescendants().OfType<TextBlock>().Single(control => control.Text == "WHAT CLAUDE CAN REACH");
+        var list = panel.GetLogicalDescendants().OfType<ScrollViewer>().Single(control => control.Name == "ClaudeConfigBody");
+        Avalonia.Rect Box(Control control) => new(control.TranslatePoint(default, panel)!.Value, control.Bounds.Size);
         foreach (var width in new double[] { 260, 420 })
         {
-            panel.Measure(new Avalonia.Size(width, 600));
-            panel.Arrange(new Avalonia.Rect(0, 0, width, 600));
-            var origin = new Avalonia.Point(0, 0);
-            var buttonBox = new Avalonia.Rect(button.TranslatePoint(origin, panel)!.Value, button.Bounds.Size);
-            var headingBox = new Avalonia.Rect(heading.TranslatePoint(origin, panel)!.Value, heading.Bounds.Size);
-            Require(buttonBox.Top < headingBox.Bottom && buttonBox.Bottom > headingBox.Top, $"At {width}px {refreshName} sits in the row of '{headingText}' (button {buttonBox}, heading {headingBox}).");
-            Require(headingBox.Right <= buttonBox.Left + 0.5 && buttonBox.Right <= width, $"At {width}px {refreshName} does not overlap '{headingText}' (button {buttonBox}, heading {headingBox}).");
+            // Short enough that the list scrolls.
+            panel.Measure(new Avalonia.Size(width, 60));
+            panel.Arrange(new Avalonia.Rect(0, 0, width, 60));
+            var (rowBox, refreshBox, addBox, headingBox) = (Box(row), Box(refresh), Box(add), Box(heading));
+            var bar = list.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Single(control => control.Orientation == Avalonia.Layout.Orientation.Vertical && control.TemplatedParent == list);
+            var barBox = Box(bar);
+            var boxes = $"row {rowBox}, heading {headingBox}, refresh {refreshBox}, add {addBox}, scrollbar {barBox}";
+            Require(rowBox.Contains(refreshBox) && rowBox.Contains(addBox) && rowBox.Right <= width, $"At {width}px both buttons are inside the heading row ({boxes}).");
+            Require(refreshBox.Size == addBox.Size && Math.Abs(refreshBox.Top - addBox.Top) < 0.5, $"At {width}px both buttons have one size and line ({boxes}).");
+            Require(headingBox.Right <= refreshBox.Left + 0.5 && Math.Abs(refreshBox.Right - addBox.Left) < 0.5, $"At {width}px refresh sits just left of \"+\", clear of the heading ({boxes}).");
+            Require(bar.IsVisible && addBox.Right <= barBox.Left + 0.5, $"At {width}px the buttons stay clear of the scrollbar ({boxes}).");
         }
         panel.InvalidateMeasure();
         Dispatcher.UIThread.RunJobs();

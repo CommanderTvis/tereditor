@@ -41,6 +41,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private readonly StackPanel scopeBlock = new() { Name = "ClaudeConfigScope", Margin = new Thickness(8, 0, 8, 4) };
     private readonly StackPanel notices = new();
     private readonly DockPanel headerRow = new() { Margin = new Thickness(0, 4, 8, 0), ZIndex = 1 };
+    // One button for every surface: it sits in headerRow, except on Capabilities, whose heading row takes it.
+    private readonly Button refresh;
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private Surface surface = Surface.Context;
     private ClaudeConfigSnapshot? snapshot;
@@ -72,7 +74,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         var header = headerRow;
         auto = new ClaudeAutoRefresh(() => DateTimeOffset.UtcNow, () => TopLevel.GetTopLevel(this) is Window { IsActive: true, WindowState: not WindowState.Minimized } && IsEffectivelyVisible,
             () => usagePending || contextUsage?.Running == true || account?.Busy == true, LastRead, Refresh);
-        var refresh = Ui.IconButton("refresh", "Refresh usage and context (also runs hourly)", Refresh);
+        refresh = Ui.IconButton("refresh", "Refresh usage and context (also runs hourly)", Refresh);
         refresh.Name = "ClaudeConfigRefresh";
         refresh.Width = refresh.Height = 24;
         refresh.Padding = new Thickness(4);
@@ -331,12 +333,6 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         renderedScope = key;
         scopeBlock.Children.Clear();
         scopeBlock.IsVisible = surface == Surface.Context;
-        // Without the title block the button would sit alone on a row: the row takes no height, so the button floats over
-        // the first row of the surface, which leaves room for it at its right end.
-        headerRow.Margin = new Thickness(0, 4, 8, scopeBlock.IsVisible ? 0 : -24);
-        var reserve = new Thickness(0, 0, scopeBlock.IsVisible ? 0 : 32, 0);
-        notices.Margin = reserve;
-        body.Padding = reserve;
         scopeBlock.Tag = session is not null ? "session" : "workspace";
         if (session is not null)
         {
@@ -370,6 +366,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         var key = (surface, snapshotKey, nestedKey, reachedKey, error, settingsQuery, memoryKey);
         if (rendered == key) return;
         rendered = key;
+        PlaceRefresh();
         notices.Children.Clear();
         if (error is not null)
         {
@@ -403,6 +400,31 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
                 Surface.Account => Account(),
                 _ => new ClaudeCapabilitiesSurface(this, [.. snapshot.Capabilities, .. reached]).View
             };
+    }
+
+    // The Context surface has the title's row for the button, and the capabilities list has its heading row. On the
+    // other surfaces the button would sit alone on a row: the row takes no height, so the button floats over the first
+    // row of the surface, which leaves room for it at its right end.
+    private void PlaceRefresh()
+    {
+        var inList = surface == Surface.Capabilities && snapshot is not null;
+        if (!inList && refresh.Parent != headerRow)
+        {
+            (refresh.Parent as Panel)?.Children.Remove(refresh);
+            headerRow.Children.Insert(0, refresh);
+        }
+        var floats = !inList && surface != Surface.Context;
+        headerRow.IsVisible = !inList;
+        headerRow.Margin = new Thickness(0, 4, 8, floats ? -24 : 0);
+        var reserve = new Thickness(0, 0, floats ? 32 : 0, 0);
+        notices.Margin = reserve;
+        body.Padding = reserve;
+    }
+
+    Button IClaudeCapabilityHost.RefreshButton()
+    {
+        (refresh.Parent as Panel)?.Children.Remove(refresh);
+        return refresh;
     }
 
     private ClaudeAccountSurface Account()
