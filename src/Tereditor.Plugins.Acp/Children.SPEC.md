@@ -135,22 +135,22 @@ Defaults taken: every open question's default below. Status by slice:
 2. Built. `childAsk` (an event channel: query id, child id, agent id, workspace id and root, the agent's folder, the values of the named
    launch variables, the entry's own before the host's) and `childAnswer`; the pane's `child` read waits 5 seconds, then says the child did
    not answer. `AcpAgentList.Children` names the child of each agent and `childrenChanged` tells the UI to read the list again, so a tab asks
-   the host only for an agent with a child. The Context tab (`AcpChildView`) draws the files with `AgentContextList`, the offer to create a
+   the host only for an agent with a child. The Context tab (`AcpContextTab`) draws the files with `AgentContextList`, the offer to create a
    missing file (`childCreate`: only a path the child offers now, inside the agent's folder, created empty, then opened) and the child's notes.
    The child exposes the files it listed to the editor (`ExternalFiles`, by workspace id and root).
 3. Built. `AcpChildAnswer.Items` (`AcpChildItem`: kind skill, hook, mcp or plugin, name, path, scope, detail lines and a mark: `off`,
-   `needs trust`, `not loaded`, `not confirmed`). The Capabilities tab draws a section per kind below ACP's own tool list with the shared
-   `AgentCapabilities` rows, read-only, each opening its file; the item files are exposed to the editor too.
-4. Built. `AcpChildAnswer.Values` (`AcpChildValue`: tab, label, value, the file, whether it may open, a note). The Settings tab draws each as
-   an `Account.Row` with the file as a link (or plain text when it must not open) and the note.
+   `needs trust`, `not loaded`, `not confirmed`). The Capabilities tab draws one band per kind in the shared layout (`AgentCapabilities`), the agent's own MCP
+   servers in the same band as those the user added in tereditor. Its rows are read-only, each opening its file; the item files are exposed to the editor too.
+4. Built. `AcpChildAnswer.Values` (`AcpChildValue`: tab, label, value, the file, whether it may open, a note). The Settings tab (`AcpSettingsTab`) lists
+   them after the agent's mode, command and folder in the shared `AgentSettingsList`, the file as a link (or plain text when it must not open).
 5. Built. `AcpChildProfile.CredentialVariables` and `AcpChildAsk.SetVariables` (names of those set and not empty, never values); the
-   Account tab draws the child's values below the sign-in list the same way. Login files show as text and are never exposed to the editor.
+   Account tab (`AcpAccountTab`) draws the child's values as `Account.Row`s below the sign-in list. Login files show as text and are never exposed to the editor.
 6. Built. Away notifications for every ACP agent from chat activity (`AcpAttention`, the workbench now holds and reveals plugin document
    tabs), and `AcpChildProfile.OptionWarningKey`: the warning on a permission option reaches the card as `ChatPermissionOption.Warning`.
    Checks: `--acp`, `--terminal-signals`, `--claude-chat-ui`.
 7. Built. Check usage: `AcpChildProfile.UsageArgs` and `UsageFirstArg`, `AcpContract.ChildUsage`, `AcpChildAsk.UsageOutput`,
    `AcpChildAnswer.Usage` and `AcpChildInfo.CanCheckUsage`, `UsageUnavailable` and `Usage` (`AcpChatHost.Usage.cs`). The Account tab draws the
-   quotas with `Account.UsageWindow` (a count as an `Account.Row`), the reading's age with `Account.ReadingLabel`, the text fallback and the
+   quotas with `Account.UsageWindow` (a count as an `Account.Row`), the reading's age with `Account.Reading`, the text fallback and the
    problem, and the button ("Checking…" while it runs, off the UI thread). The answer to `/usage` in a chat is not read: it is chat text only.
 
 ## Open questions

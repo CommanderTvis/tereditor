@@ -178,12 +178,13 @@ byte count, ordered instruction rows, user/project scope, full source-path toolt
 that open the reported relative path. Offer creation still opens project files and refreshes the
 snapshot. The offers, heading and instruction rows are the shared Agent UI Context list (`AgentContextList`), so
 they look as Claude Code's do; C# supplies snapshot values and callbacks. Offers for files that exist are not drawn. Sizes stay bytes, since Codex reports no tokens.
-Capability templates preserve hook installation/trust messages and the install action, each configured
-MCP server's target, scope and source link, and the launcher's own MCP explanation. Static geometry
+The Capabilities tab uses the shared layout (`AgentCapabilities`): the title row without a "+" (Codex takes servers and hooks from its own files;
+the refresh button sits in that slot), the tools row, MCP SERVERS (target, scope and source link of each) and HOOKS (tereditor's status hooks, with
+the installation and trust messages and Install). Static geometry
 and fixed copy belong in compiled XAML; installing hooks still refreshes the host snapshot.
 
-Static layouts are compiled XAML: the settings section, the pane header, the instruction offers, totals and rows, the capability
-frames, configuration value cells, row actions, the trust line, the no-match line, notices and the terminal accessory row (the
+Static layouts are compiled XAML: the settings section, the pane header, the instruction offers, totals and rows,
+configuration value cells, row actions, the trust line, the no-match line, notices and the terminal accessory row (the
 model-and-effort chip, slots for the kit's usage, plan, IDE and attach chips). Account rows, usage windows, setting rows and chips
 stay in the shared kits. Context checks cover all three offers, override precedence, user scope and external source links;
 capability checks cover installation, manual trust and configured MCP targets and source links. The settings list reads as words like

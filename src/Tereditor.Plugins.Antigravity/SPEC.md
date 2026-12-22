@@ -48,7 +48,7 @@ Imported files are not listed.
 What the ACP server loads besides rules, in its order, each row opening its file:
 
 - Skills (`resolve_skills_paths`): `<home>/config/skills`, `<folder>/.gemini/skills`, `<home>/antigravity-cli/skills`, `<folder>/.agents/skills`;
-  each `<name>/SKILL.md`, named by its front matter `name` (else the folder) with its `description`.
+  each `<name>/SKILL.md`, named by its front matter `name` (else the folder) with its `description` (a YAML block over several lines reads as one).
 - Hooks (`hooks.py`): `<home>/config/hooks.json` (user), then `<folder>/{.agents,.agent,_agents,_agent}/hooks.json` (project, no walk up).
   Named hooks with `enabled` and the events `PreInvocation`, `PostInvocation`, `PreToolUse`, `PostToolUse` (matcher groups) and `Stop`; the
   Gemini form `{"hooks": {"BeforeTool": [...]}}` is one hook named `default` on `PreToolUse`. A row shows the event, the matcher and the

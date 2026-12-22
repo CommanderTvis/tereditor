@@ -32,18 +32,34 @@ the module owns no session, account or terminal state.
   action. Cancel has the focus; Escape, Cancel and closing answer no.
 - `TereditorToolsRow` is the one row every agent's Capabilities tab (Claude Code, Codex, Pi, omp, ACP agents and their child plugins) uses for the tools tereditor itself provides; no agent draws its own. It is compact and drawn like an MCP server row: the header "tereditor tools · MCP", a colored status word (`TereditorToolsState`: Provided green, Off and Not confirmed muted, Unavailable amber), the one-line provenance ("Provided by tereditor in every session it starts." or the reason it is off or unavailable), and one button with the tool count ("29 tools…", `TereditorToolsRow.OpenName`) that opens `TereditorToolsPopup`. No tool name or description is ever drawn in the tab. The popup is a dialog (`TereditorToolsPopup.Tag`) that says how many tools come from how many sources, then lists the tools by source with the shared `AgentToolsSection` (name, first sentence of the description, at most 110 characters), in a scroller. An agent passes the state, an optional list of `AgentToolGroup`, a reason and its name; without groups the row offers `DefaultGroups` (the three language tools under "Code intelligence (LSP)"); an empty list shows no button. Claude Code, Codex, Pi and omp do not build the row themselves: they add `TereditorToolsView`, which reads the list through the one host call `AgentToolsContract.Tools` (`tools`, served by each agent's host with `AgentToolsReader.Serve` from `Tereditor.Plugins.Agent.Host`; ACP serves the same method and adds the agent's recorded support) and shows the same row and count for all of them. The view reads nothing while it is built and nothing at startup: the request goes out off the UI thread the first time the tab is shown (`Refresh()` asks again when the workspace shown changed), an answer for a workspace that is no longer shown, or from a view that was replaced, is dropped, and a failed read shows its sentence with no button and is asked again at the next showing. Only an agent in the `Provided` state lists tools; `Off` and `Unavailable` show the row with their reason and ask nothing. The list is the server's own `tools/list` for a session of that workspace, so a disabled plugin's tools are not in it. Controls are named `TereditorTools` (the row, class `TereditorToolsRow.RowClass`, tagged with the state), `…Name`, `…Status`, `…Provenance` and `…Open`; the popup's are prefixed `TereditorTool`. `--agent-consistency` scans the plugin UI sources for a copy of the words and for an agent plugin that does not use the row or whose host does not serve the shared call, drives `TereditorToolsView` (nothing asked while built or for Off and Unavailable, one request when shown, a stale answer dropped, a failed read without a button) and checks that Pi's and omp's tabs count the host's list, asked once, fails when a tool name appears as text in a Pi or omp tab or in a row built with any groups, and checks the one button and the popup's grouped list.
 - `AgentToolsSection` is the list of the tools with a one-line description each, grouped by the plugin that contributes them, shown in ACP's tools popup (the shared row names the tools; the popup, opened from the row's details button, describes them): a TEREDITOR TOOLS heading with the count, each tool with its name in code type and a description from `ShortDescription`.
-- `AgentMcpForm` is the MCP server form shared by Claude Code's Add an MCP server dialog and ACP's Add and Edit popup: name, How it runs (Command, HTTP, SSE), command and arguments or URL and `Name: value` headers, `KEY=value` environment (for remote servers too unless `envWithRemote` is false); control names take a prefix; a malformed header or environment line is named, not dropped. `AgentCapabilityItem.Edit` adds an Edit… action and `ActionsBelow` puts the actions under the text for a narrow pane.
-- `AgentCapabilities` and `AgentInstallForm` are the Capabilities tab parts omp and Pi share: the small-capitals heading, one row per thing the
-  agent would load (name, version, the scope chip, OFF when it does not load, further chips, the path as a link for a file the editor opens or as
-  trimmed text, a line of detail, and the row's actions on the right: a toggle and a removal whose label ends with an ellipsis, since it asks
-  first), the empty note, and the add form (heading, source box, tool options such as Pi's Project settings, Install…, Cancel while a change runs,
-  the hint, the last result in code type, red for a failure). Control names come from the tool's prefix (`OmpExtension…`, `PiPackage…`); every row
-  carries `AgentCapabilities.RowClass`. The owner checks the source, asks with `AgentConfirm` and runs the change; the form only draws.
+- `AgentMcpForm` is the MCP server form shared by Claude Code's Add an MCP server dialog and ACP's Add and Edit popup: name, How it runs (Command, HTTP, SSE), command and arguments or URL and `Name: value` headers, `KEY=value` environment (for remote servers too unless `envWithRemote` is false); control names take a prefix; a malformed header or environment line is named, not dropped. `AgentCapabilityItem.Edit` adds an Edit… entry to a row's menu.
+- Every agent's pane is laid out like Claude Code's, tab by tab, with these parts. What an agent cannot do is left out; it is never drawn another way.
+- `AgentCapabilities` is the Capabilities tab of every agent but Claude Code, which draws the same look itself (`ClaudeCapabilitiesSurface`):
+  - `Header`: the title row "WHAT PI CAN REACH" (33 high, a rule under it) with one 24 px "+" button at its right end when the agent can take an
+    addition. Its menu holds one entry per kind; an entry that opens a dialog ends with an ellipsis. The tereditor tools row comes next.
+  - `Section`: a band (`Band`: header background, small capitals, 11 px) over the rows of one kind. A kind with nothing in it has no band. The order
+    is MCP servers, Plugins or Packages, Skills, then what only some agents have, then Hooks. `Fill` shows the bands or, with none, the one
+    sentence "No additional capabilities are configured here." (`NothingText`).
+  - `Row` (`RowClass`): the name (13 px) with OFF and the "…" menu at its right; under it the version and chips, the path (a link when the editor
+    opens it, else text) with the scope chip, exact words in code type (`Detail`) and prose (`Description`); a rule under the row. The menu has Edit…,
+    Turn off or Turn on (`ToggleLabel`, no ellipsis: it acts at once) and a removal, which asks first.
+  - `Hint`: remarks about the whole tab (which files a change touches, what tereditor gives the agent) go at its foot.
+- `AgentInstallDialog` is the add dialog of omp and Pi, opened from the "+" menu: the source, an option such as Pi's Project settings, the
+  hint, Cancel and Install…. A refused source keeps it open with the reason. It returns what was typed; the owner asks with `AgentConfirm`
+  and runs the change. A source that was canceled or failed is there again the next time. `AgentChangeStatus`, under the tools row, shows a
+  running change with Cancel, then the last result in code type (red for a failure). Control names come from the tool's prefix
+  (`OmpExtension…`, `PiPackage…`).
+- `AgentSettingsList` is the Settings tab of agents whose settings tereditor only shows (ACP agents, omp, Pi): one line about where to change them,
+  the filter, then the kit's `ScopedSetting.SettingRow` for each.
 - `AgentLaunchMenu` is the right-click menu of an agent's start button: shared presets (`Continue`: "Continue the last session",
   `Resume`: "Resume a session…" (the ellipsis is there because it opens tereditor's list of the workspace's sessions, `ChatSessionPicker` in Chat.UI, before anything starts), `AgentTeams`: "With agent teams", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
   screen a tap that opens the menu with a plain start first (as Codex's button). Pi and omp use it. Claude Code
   and Codex keep their own menus, which add models, forks and permissions; Claude Code's takes the `AgentTeams` preset's label.
-- `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "v1.2.3", with "(pinned, managed by
+- `Account.Surface` and `Account.Section` lay out every agent's Account tab: small capital headings, 16 between sections, 4 between rows, in the order
+  ACCOUNT, USAGE, then the program ("PI CLI") with its Version row. `Account.UsageWindow` shows "42%" beside its label. `Account.Reading` is the age of a
+  usage reading ("Codex read this 5m ago.") with the exact time as its tip.
+- `AgentContextList.Intro` is the first line of a Context tab without a session to name: "Showing what a new Pi session here would load".
+- `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "1.2.3", with "(pinned, managed by
   tereditor)" for the copy tereditor downloads; while the program is missing, the download's progress or error, that the pinned copy is not
   downloaded, or that the command is not installed with its reason, then where the program comes from.
 - `PresentationChoice` is the Presentation setting of an agent that starts in a terminal tab or in the chat view (Claude Code, Pi): two
@@ -148,15 +164,15 @@ press can be submitted together with such a draft; Claude Code's box border make
 
 ## Pi and omp: differences that stay
 
-Pi and omp share the pane base, the badge, the Context list, the Capabilities rows and add form, the confirmation, the Account words, the settings
+Pi and omp share the pane base, the badge, the Context list, the Capabilities layout and add dialog, the Settings list, the confirmation, the Account words, the settings
 page with its source and download section, and the start menu. Labels, order, spacing and wording match. What differs comes
 from the tools:
 
 | Part | omp | Pi | Why |
 | --- | --- | --- | --- |
-| Context tab | token estimates, imports nested, offers to create AGENTS.md or RULES.md | no totals; extensions, skills, prompt templates and MCP servers listed; trust line | omp's reader follows imports and counts bytes / 4; Pi's files have no imports, and trust is Pi's own gate |
-| Settings tab | code intelligence and profile notes | the keys of Pi's settings files | omp has no settings file tereditor reads; Pi has two |
-| Capabilities: list | plugins (Enable/Disable, Uninstall…), extension files (Delete…) | packages (Remove…), the open chat's commands | omp's `plugin enable/disable` exist; Pi turns resources on and off only in its interactive `pi config`; only Pi has an RPC chat that lists commands |
+| Context tab | token estimates, imports nested, offers to create AGENTS.md or RULES.md | no totals and no offers | omp's reader follows imports and counts bytes / 4; Pi's files have no imports |
+| Settings tab | code intelligence and profile, from Settings, omp | the project's trust and the keys of Pi's settings files | omp has no settings file tereditor reads; Pi has two |
+| Capabilities: list | plugins (Turn on/off, Uninstall…), extension files (Delete…) | MCP servers, packages (Remove…), skills, extensions, prompt templates, the open chat's commands | omp's `plugin enable/disable` exist; Pi turns resources on and off only in its interactive `pi config`; only Pi has an RPC chat that lists commands |
 | Capabilities: add | profile line, a folder is linked, inner blanks, 500 characters | Project settings (`-l`), no blanks, 300 characters | omp acts on a profile; Pi writes the source into a settings file |
 | Account | Use my omp sign-in (profile import) | trust state | only omp runs a separate tereditor profile; only Pi has project trust |
 | Badge tip | basic support | early support | the support levels the project states |
@@ -182,9 +198,10 @@ The public surface is recorded in `PublicAPI.Unshipped.txt` and checked by
 
 Moving the components preserves control names, callbacks, formatting, theme brushes
 and compiled layouts. Release compilation checks both consumers and the public
-surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--agent-consistency` checks that Pi's and omp's Capabilities
-tabs use `AgentCapabilities` and `AgentInstallForm`, both Account tabs `Account.Version`, Pi's start button `AgentLaunchMenu` (omp's uses the same presets), Pi's package
-confirmation end to end, and renders each tab of both panes side by side. `--pi` checks the shared parts through Pi's pane and settings
+surface; `--codex` and `--claude-code` exercise the provider UI integrations. `--agent-consistency` measures the
+Capabilities tabs of omp, Pi and Codex beside the real Claude Code surface at the same width (`--acp` does it for the Antigravity pane): the title row's
+height, rule and text, the "+" size and place, the band, and the first row's name must be equal. It also checks both Account tabs' `Account.Version`, Pi's start button `AgentLaunchMenu` (omp's uses the same presets), Pi's package
+confirmation end to end, and renders each tab of the three panes side by side. `--pi` checks the shared parts through Pi's pane and settings
 page (`AgentUiChecks`, the Presentation cards included), and `--omp` through omp's. The gate case `agent-effort-pickers` (also in `--pi`) builds the Claude Code,
 Codex and Pi settings pages over fake hosts and checks that each level is one `EffortPicker` with the agent's own levels, the same
 label, box size and order, a keyboard pick saved once and broadcasts saving nothing; with `TEREDITOR_CHECKS_KEEP=1` it also

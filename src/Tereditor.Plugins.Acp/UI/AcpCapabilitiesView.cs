@@ -21,7 +21,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
     private readonly ContentControl list = new() { Name = "AcpToolsList" };
     private readonly StackPanel sections = new() { Name = "AcpCapabilitySections" };
     private readonly StackPanel foot = new();
-    private readonly TextBlock support;
+    private readonly TextBlock support, applies = AgentCapabilities.Hint(AcpMcpDialog.AppliesNote, "AcpMcpApplies");
     private readonly AcpMcpServers servers;
     private AcpChildInfo? child;
 
@@ -34,6 +34,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
         Children.Add(sections);
         support = AgentCapabilities.Hint(AcpEntryText.SupportLine(entry.TereditorSupport), "AcpAgentSupport");
         Children.Add(support);
+        Children.Add(applies);
         Children.Add(foot);
         Sections();
         servers.Read();
@@ -89,10 +90,12 @@ internal sealed class AcpCapabilitiesView : AcpTab
     {
         if (Retired) return;
         var shown = new List<Control?>();
+        var added = servers.Rows().ToArray();
+        applies.IsVisible = added.Length > 0;
         if (servers.Problem.Length > 0) shown.Add(AgentCapabilities.Line(servers.Problem, "AcpMcpStatus", error: true));
         if (child is { Answer: null } failed) shown.Add(Problem(failed));
         foreach (var (kind, title) in Kinds)
-            shown.Add(AgentCapabilities.Section(title, [.. kind == "mcp" ? servers.Rows() : [], .. Own(kind)], Prefix));
+            shown.Add(AgentCapabilities.Section(title, [.. kind == "mcp" ? added : [], .. Own(kind)], Prefix));
         if (shown.All(part => part is null) && (!servers.Loaded || childLabel is not null && child is null))
             shown.Add(AgentCapabilities.Line("Reading the capabilities…", "AcpCapabilitiesReading"));
         AgentCapabilities.Fill(sections, "AcpCapabilities", shown);

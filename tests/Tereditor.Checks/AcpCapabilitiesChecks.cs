@@ -281,6 +281,7 @@ internal static class AcpCapabilitiesChecks
         var shown = string.Join("\n", pane.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text));
         Require(shown.Contains("Environment: FILES_TOKEN", StringComparison.Ordinal) && shown.Contains("Headers: Authorization", StringComparison.Ordinal) && !shown.Contains(Secret, StringComparison.Ordinal),
             "Rows name the environment variables and headers but never show their values.");
+        Require(Texts(pane, "AcpMcpApplies").Single() == AcpMcpDialog.AppliesNote, "The tab says when a change takes effect: " + Texts(pane, "AcpMcpApplies").Single());
 
         AgentConsistencyChecks.Choose(Row("files"), AcpMcpServers.RowPrefix + "Menu", AcpMcpServers.RowPrefix + "Toggle");
         Until(() => { lock (servers) return servers.Saved.Count == 1; });

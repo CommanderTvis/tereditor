@@ -139,7 +139,7 @@ environment: Freehand reads a key only from a variable or its own `auth.json`, a
 - Context: tereditor's instructions (`instructions.md`, with how a chat and a terminal get them), the home's `AGENTS.md`, then each project
   `AGENTS.md` or `CLAUDE.md` from the repository root down, marked when the folder is not trusted; a folder with neither is offered an empty
   `AGENTS.md`.
-- Capabilities: ACP's support line and the shared tereditor tools row, then skills (`<home>/skills`, and in a trusted folder `.agents/skills` and
+- Capabilities, in ACP's pane and the shared layout: skills (`<home>/skills`, and in a trusted folder `.agents/skills` and
   `.freehand/skills` of the repository root and the folder), the home's MCP servers (program or scheme, host and port, and variable or header
   names only; `tereditor` named as tereditor's) and hooks (event and program only).
 - Settings: the home, provider, model, reasoning effort, the API address's host, the project's trust and "Commands: Run without asking", each with

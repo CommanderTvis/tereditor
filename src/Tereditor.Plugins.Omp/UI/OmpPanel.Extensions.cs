@@ -18,7 +18,7 @@ internal sealed partial class OmpPanel
     private static readonly AgentInstallWords InstallWords = new(ExtensionPrefix, "Add a plugin", "npm package, github:user/repo, git URL, name@marketplace or ./folder", "Plugin source",
         "Installs with omp plugin install. A folder path is linked, relative to the workspace. Start a new omp session to load a change.");
 
-    private TextBlock extensionsProfile = null!, extensionsBlocked = null!;
+    private TextBlock extensionsProfile = null!, extensionsBlocked = null!, filesNote = null!;
     private PathText extensionsFolder = null!;
     private StackPanel extensionSections = null!;
     private AgentChangeStatus extensionStatus = null!;
@@ -42,6 +42,7 @@ internal sealed partial class OmpPanel
         extensionsProfile = frame.FindControl<TextBlock>("OmpExtensionsProfile")!;
         extensionsFolder = frame.FindControl<PathText>("OmpExtensionsFolder")!;
         extensionsBlocked = frame.FindControl<TextBlock>("OmpExtensionsBlocked")!;
+        filesNote = frame.FindControl<TextBlock>("OmpFilesNote")!;
         extensionSections = frame.FindControl<StackPanel>("OmpExtensionSections")!;
         frame.FindControl<ContentControl>("OmpExtensionHeaderHost")!.Content = AgentCapabilities.Header("omp", ExtensionPrefix,
             new AgentAddItem("plugin", "Plugin…", () => _ = InstallAsync(), () => !changing && extensions is { Blocked.Length: 0 }));
@@ -60,7 +61,7 @@ internal sealed partial class OmpPanel
         AgentCapabilities.Fill(extensionSections, ExtensionPrefix, AgentCapabilities.Line("Reading omp's extensions…", "OmpExtensionsReading"));
         extensionStatus.Show("", ok: true);
         extensionsProfile.Text = null;
-        extensionsProfile.IsVisible = extensionsFolder.IsVisible = extensionsBlocked.IsVisible = false;
+        extensionsProfile.IsVisible = extensionsFolder.IsVisible = extensionsBlocked.IsVisible = filesNote.IsVisible = false;
     }
 
     // The read runs off the UI thread: the embedded host would otherwise start the work on the caller's thread.
@@ -84,6 +85,7 @@ internal sealed partial class OmpPanel
         extensionsProfile.Text = ProfileLine(snapshot.Profile);
         extensionsFolder.Path = ScopedSetting.AbbreviateHomePath(snapshot.PluginsDirectory);
         extensionsProfile.IsVisible = extensionsFolder.IsVisible = true;
+        filesNote.IsVisible = snapshot.Items.Any(item => item.Kind is OmpExtensionKinds.File or OmpExtensionKinds.Setting);
         ToolTip.SetTip(extensionsFolder, snapshot.PluginsDirectory);
         extensionsBlocked.Text = snapshot.Blocked;
         extensionsBlocked.IsVisible = snapshot.Blocked.Length > 0;
@@ -94,7 +96,6 @@ internal sealed partial class OmpPanel
             extensionsKey = key;
             AgentCapabilities.Fill(extensionSections, ExtensionPrefix,
                 Section("Plugins", snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.Plugin or OmpExtensionKinds.Marketplace)),
-                // omp loads these unless its disabledExtensions setting turns them off.
                 Section("Extension files", snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.File or OmpExtensionKinds.Setting)));
         }
         extensionStatus.SetChanging(changing);

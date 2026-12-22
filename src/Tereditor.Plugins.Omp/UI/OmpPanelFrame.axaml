@@ -19,6 +19,8 @@
         <ContentControl x:Name="OmpExtensionStatusHost" HorizontalContentAlignment="Stretch" />
         <TextBlock x:Name="OmpExtensionsBlocked" Margin="8,4" FontSize="13" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Danger}" IsVisible="False" />
         <StackPanel x:Name="OmpExtensionSections" />
+        <TextBlock x:Name="OmpFilesNote" Margin="8,4" FontSize="12" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Hint}" IsVisible="False"
+                   Text="omp loads extension files unless its disabledExtensions setting turns them off." />
         <TextBlock x:Name="OmpExtensionsProfile" Margin="8,4" FontSize="12" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Hint}" />
         <kit:PathText x:Name="OmpExtensionsFolder" Margin="8,4" Prefix="Plugins folder: " Foreground="{x:Static kit:Ui.Hint}" IsVisible="False" />
       </StackPanel>
