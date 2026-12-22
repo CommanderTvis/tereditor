@@ -32,6 +32,9 @@ internal static class AntigravityProfile
         ProtectedWhy = "These hold Antigravity's hooks, rules, skills, settings and ignore rules. Hooks run commands.",
         // Antigravity CLI 1.5.32 serves ACP as `antigravity acp` and prints the account's quota with `antigravity usage --json`.
         UsageArgs = ["usage", "--json"],
-        UsageFirstArg = "acp"
+        UsageFirstArg = "acp",
+        // Without it the CLI starts a background update that replaces its own program (seen: 1.5.32 became 1.6.1), which would swap the
+        // checked registry install behind ACP's back.
+        UsageVariables = new Dictionary<string, string> { ["AGY_CLI_DISABLE_AUTO_UPDATE"] = "true" }
     };
 }

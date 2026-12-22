@@ -104,15 +104,20 @@ home and nobody signed in, its program's strings read). The registry now ships t
   ACP `/usage` makes no model call).
 - The JSON shape is not seen signed in. The changelog names `remaining_fraction` and `remaining_amount` (left out when the server has none);
   the program's quota summary has groups (`display_name`, `buckets`) of buckets (`display_name`, `remaining_fraction` or `remaining_amount`,
-  `reset_time`, `window`, `disabled`). The reader goes by field name, never by a value's size: any object with a remaining or used field, or
-  any object in a `buckets` list, is a quota. `remaining_fraction` (0 to 1), `remaining_percentage` and `used_percentage` give a bar; a count
+  `reset_time`, `window`, `disabled`). The reader goes by field name, never by a value's size: an object with `remaining_fraction` or
+  `remaining_amount` (camel case too), or any object in a `buckets` list, is a quota; a percent field elsewhere (the status line's
+  `context_window` has `used_percentage`) is not. `remaining_fraction` (0 to 1), and inside a bucket `remaining_percentage` or `used_percentage`, give a bar; a count
   reads "N left"; a bucket with neither reads "No number given"; disabled buckets are left out. Names come from `display_name` (camel case
   too, then `name`, `label`, `model`, `bucket_id`), with the window in brackets and the group's name in front when two share a name. A reset
   is an RFC 3339 time, Unix seconds or milliseconds, a protobuf timestamp or `reset_in_seconds`. JSON with no quota, or output that is not
   JSON, shows as plain text (control and format characters out, 2,000 characters at most); a failure shows the program's first error line.
 
-The profile names `usage --json` for programs launched with `acp` first, so a registry install gets Check usage and a wrapper or the old
-Python server says to type /usage instead and runs nothing.
+The profile names `usage --json` for programs launched with `acp` first, so a registry install gets Check usage, and a wrapper or the old
+Python server runs nothing and says to update or reinstall the agent in Settings › ACP with its default arguments, or to type /usage in a
+chat. The host log gets the number of quotas and the exit code only, never the program's words. The run sets
+`AGY_CLI_DISABLE_AUTO_UPDATE=true` (unless the agent's entry sets it): without it the CLI starts a background update that replaced its own
+program in place (1.5.32 became 1.6.1 here), which would change the checked registry install. Whether a chat's `antigravity acp` updates itself
+too was not checked.
 
 ## Gaps against the Claude Code plugin
 
@@ -142,6 +147,6 @@ moves it, a key in the entry's environment shows as set with its value nowhere, 
 headless tab draws no link for a login file. Usage: the reader over JSON inferred from 1.5.32 (bars, counts, no number, a disabled bucket,
 shared names, every reset form, camel case, the real signed-out answer, a silent failure, plain text with control characters, JSON without a
 quota, the cut); over a fake `antigravity` in the real runtime (Unix), reading the tab runs nothing, a press runs `usage --json` once and later
-reads reuse it, a failure keeps the numbers and their time with the reason, a slow program is stopped, two presses share one run, and a
+reads reuse it with self-update off, a failure keeps the numbers and their time with the reason and a sentinel in its output reaches no log line, a slow program is stopped, two presses share one run, and a
 program without `acp` gets no button and is never run; the headless tab's hint, the button while it runs, bars and count rows, the reading's
 age, the text fallback, a failed press that keeps the tab, and the reason without a button.

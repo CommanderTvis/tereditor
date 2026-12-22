@@ -10,8 +10,8 @@ namespace Tereditor.Plugins.Antigravity.Host;
 /// <summary>
 /// Reads what <c>antigravity usage --json</c> printed into quota rows. The field names come from Antigravity CLI 1.5.32 (its changelog names
 /// <c>remaining_fraction</c> and <c>remaining_amount</c>, left out when the server has no number; its quota summary has groups of buckets with a
-/// display name and a reset time). No signed-in output has been seen, so the reader matches by field name, never by a value's size, and shows
-/// the output as plain text when it finds no quota in it.
+/// display name and a reset time). No signed-in output has been seen, so the reader matches by field name, never by a value's size, takes a
+/// percent field only inside a bucket, and shows the output as plain text when it finds no quota in it.
 /// </summary>
 internal static class AntigravityUsage
 {
@@ -62,7 +62,8 @@ internal static class AntigravityUsage
         return null;
     }
 
-    // A bucket is an object with a remaining or used field, or any object in a list named like buckets; the nearest named parent is its group.
+    // A bucket is an object with one of the two fields the changelog ties to `agy usage` (remaining_fraction, remaining_amount), or any object in a
+    // list named like buckets; the nearest named parent is its group. A percent field elsewhere (the status line's context_window) is not a quota.
     private static void Walk(JsonNode? node, string group, bool inBucketList, List<(string, AcpChildUsageWindow)> found, DateTimeOffset now)
     {
         switch (node)
@@ -71,7 +72,7 @@ internal static class AntigravityUsage
                 foreach (var item in list) Walk(item, group, inBucketList, found, now);
                 break;
             case JsonObject map:
-                if (inBucketList || Has(map, FractionKeys) || Has(map, RemainingPercentKeys) || Has(map, UsedPercentKeys) || Has(map, AmountKeys))
+                if (inBucketList || Has(map, FractionKeys) || Has(map, AmountKeys))
                 {
                     if (Window(map, now) is { } window) found.Add((group, window));
                     return;

@@ -24,7 +24,7 @@ internal sealed partial class AcpChatHost
     {
         if (child.UsageArgs.Count == 0) return null;
         if (child.UsageFirstArg.Length > 0 && entry.LaunchArgs().FirstOrDefault() != child.UsageFirstArg)
-            return $"This {entry.Name} program has no usage command tereditor knows. Type /usage in a chat to see the quota.";
+            return $"Check usage needs {entry.Name} started with \"{child.UsageFirstArg}\". Update or reinstall it in Settings › ACP and keep its default arguments. In a chat, type /usage to see the quota.";
         return null;
     }
 
@@ -58,7 +58,8 @@ internal sealed partial class AcpChatHost
         if (reading.Problem.Length > 0 && reading.Windows.Count == 0 && reading.Text.Length == 0 && usages.TryGetValue(entry.Id, out var last) && (last.Windows.Count > 0 || last.Text.Length > 0))
             reading = last with { Problem = reading.Problem };
         usages[entry.Id] = reading;
-        context.Log.Info($"{child.Label} usage read: {reading.Windows.Count} quotas" + (reading.Problem.Length > 0 ? ", " + reading.Problem : ""));
+        // Counts only: the program's own words stay out of the log.
+        context.Log.Info($"{child.Label} usage read: {reading.Windows.Count} quotas" + (output.Output is { } done ? $", exit code {done.ExitCode}" : ", not run to the end") + (reading.Problem.Length > 0 ? ", with a problem" : ""));
     }
 
     /// <summary>
@@ -75,6 +76,7 @@ internal sealed partial class AcpChatHost
         {
             var start = new ProcessStartInfo(program) { RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Directory.Exists(directory) ? directory : "" };
             foreach (var argument in child.UsageArgs) start.ArgumentList.Add(argument);
+            foreach (var (name, value) in child.UsageVariables) start.Environment[name] = value;
             foreach (var (name, value) in entry.Env) start.Environment[name] = value;
             start.Environment["NO_COLOR"] = "1";
             using var process = Process.Start(start) ?? throw new InvalidOperationException();

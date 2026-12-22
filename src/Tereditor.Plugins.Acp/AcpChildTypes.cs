@@ -49,6 +49,8 @@ public sealed record AcpChildProfile(string PluginId, string Label)
     public IReadOnlyList<string> UsageArgs { get; init; } = [];
     /// <summary>The first launch argument the agent's program must have for <see cref="UsageArgs"/> to apply (the program that serves ACP as a subcommand); empty for any.</summary>
     public string UsageFirstArg { get; init; } = "";
+    /// <summary>Variables set for the usage run only (for example one that stops the program updating itself); a value the entry sets wins.</summary>
+    public IReadOnlyDictionary<string, string> UsageVariables { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>Removes a child's profile: the child stopped. Its agents go back to what ACP gives every agent.</summary>

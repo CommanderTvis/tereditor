@@ -40,8 +40,10 @@ internal static partial class AcpChildrenChecks
         Require(read.Windows[0].ResetsAt == new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero) && read.Windows[1].ResetsAt == UsageNow.AddHours(1)
             && read.Windows[2].ResetsAt is null && read.Windows[3].ResetsAt == DateTimeOffset.FromUnixTimeSeconds(1_798_000_000), "Resets from a time, seconds from now, and a protobuf timestamp.");
         Require(read.Text.Length == 0 && read.Problem.Length == 0, "A reading with quotas has no text and no problem.");
-        Require(Rows(AntigravityUsage.Read(new(0, """{"remainingPercentage":40,"displayName":"Pro"}""", ""), UsageNow)) == "Pro=60"
-            && Rows(AntigravityUsage.Read(new(0, """[{"name":"Pro","used_percentage":130}]""", ""), UsageNow)) == "Pro=100", "Camel case and percentages work, clamped to 100.");
+        Require(Rows(AntigravityUsage.Read(new(0, """{"quotaBuckets":[{"remainingPercentage":40,"displayName":"Pro"}]}""", ""), UsageNow)) == "Pro=60"
+            && Rows(AntigravityUsage.Read(new(0, """{"buckets":[{"name":"Pro","used_percentage":130}]}""", ""), UsageNow)) == "Pro=100", "Camel case and percentages inside a bucket work, clamped to 100.");
+        Require(AntigravityUsage.Read(new(0, """{"context_window":{"used_percentage":40,"remaining_percentage":60}}""", ""), UsageNow) is { Windows.Count: 0 } context && context.Text.Contains("context_window", StringComparison.Ordinal),
+            "A percent field outside a bucket (the status line's context window) is not a quota: it shows as text.");
 
         var signedOut = AntigravityUsage.Read(new(1, "", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"), UsageNow);
         Require(signedOut is { Windows.Count: 0, Text.Length: 0 } && signedOut.Problem == "Please sign in to view account usage. Launch the CLI without arguments to sign in.",
@@ -69,7 +71,7 @@ internal static partial class AcpChildrenChecks
         {
             File.WriteAllText(output, stdout);
             File.WriteAllText(bin + ".err", stderr);
-            File.WriteAllText(bin, $"#!/bin/sh\necho \"$*\" >> '{log}'\n{(sleep > 0 ? $"sleep {sleep}\n" : "")}cat '{output}'\ncat '{bin}.err' >&2\nexit {exit}\n");
+            File.WriteAllText(bin, $"#!/bin/sh\necho \"$* update=$AGY_CLI_DISABLE_AUTO_UPDATE\" >> '{log}'\n{(sleep > 0 ? $"sleep {sleep}\n" : "")}cat '{output}'\ncat '{bin}.err' >&2\nexit {exit}\n");
             File.SetUnixFileMode(bin, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
         int Runs() => File.Exists(log) ? File.ReadAllLines(log).Length : 0;
@@ -82,16 +84,17 @@ internal static partial class AcpChildrenChecks
         var before = await fixture.Call(AcpContract.Child, key);
         Require(before is { CanCheckUsage: true, Usage: null, UsageUnavailable.Length: 0 } && Runs() == 0, "Reading the tab offers Check usage and runs nothing.");
         var checkedOnce = await fixture.Call(AcpContract.ChildUsage, key);
-        Require(checkedOnce.Usage is { Windows.Count: 4, Problem.Length: 0 } && checkedOnce.Answer is not null && File.ReadAllText(log).Trim() == "usage --json",
-            "A press runs `usage --json` once and answers the quotas with the tab's facts: " + checkedOnce.Usage?.Problem + checkedOnce.Error);
+        Require(checkedOnce.Usage is { Windows.Count: 4, Problem.Length: 0 } && checkedOnce.Answer is not null && File.ReadAllText(log).Trim() == "usage --json update=true",
+            "A press runs `usage --json` once, with the CLI's self-update off, and answers the quotas with the tab's facts: " + checkedOnce.Usage?.Problem + checkedOnce.Error);
         var fetched = checkedOnce.Usage!.FetchedAt;
         Require((await fixture.Call(AcpContract.Child, key)).Usage?.FetchedAt == fetched && Runs() == 1, "A later read shows the same reading and runs nothing.");
         Require(fixture.Runtime.AllowsExternalFile(fixture.Workspace, Path.Combine(home, ".gemini", "GEMINI.md")), "A usage answer leaves the listed files open-able.");
 
-        Fake("", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n", 1);
+        Fake("SENTINEL-USAGE-77", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in. SENTINEL-USAGE-77\n", 1);
         var failed = await fixture.Call(AcpContract.ChildUsage, key);
         Require(failed.Usage is { Windows.Count: 4 } kept && kept.FetchedAt == fetched && kept.Problem.StartsWith("Please sign in", StringComparison.Ordinal) && Runs() == 2,
             "A failed check keeps the last numbers and their time, with the agent's reason: " + failed.Usage?.Problem);
+        Require(!fixture.Log.Any(line => line.Contains("SENTINEL", StringComparison.Ordinal)), "The program's words never reach the host log.");
 
         var wait = AcpChatHost.UsageTimeout;
         AcpChatHost.UsageTimeout = TimeSpan.FromMilliseconds(500);
@@ -113,7 +116,8 @@ internal static partial class AcpChildrenChecks
         // A program that does not serve ACP as `acp` (a wrapper, an older install) is never run with the usage arguments.
         await fixture.Call(AcpContract.AddAgent, entry with { Args = ["--stdio"] });
         var wrapper = await fixture.Call(AcpContract.Child, key);
-        Require(wrapper is { CanCheckUsage: false } && wrapper.UsageUnavailable.Contains("/usage", StringComparison.Ordinal), "A program without `acp` offers no Check usage and says to type /usage.");
+        Require(wrapper is { CanCheckUsage: false } && wrapper.UsageUnavailable.Contains("/usage", StringComparison.Ordinal)
+            && wrapper.UsageUnavailable.Contains("Settings › ACP", StringComparison.Ordinal), "A program without `acp` offers no Check usage, says how to get it and to type /usage: " + wrapper.UsageUnavailable);
         var refused = false;
         try { await fixture.Call(AcpContract.ChildUsage, key); }
         catch (Exception error) when (error is not OperationCanceledException) { refused = true; }
@@ -169,7 +173,7 @@ internal static partial class AcpChildrenChecks
         Require(Texts(account, "AcpChildUsageProblem").Single().StartsWith("Couldn't check usage", StringComparison.Ordinal) && Texts(account, "AcpChildUsageText").Count == 1
             && Named(account, "AcpChildValue").Count > 0, "A failed press keeps the tab and the last reading, and says why.");
 
-        next = new("Google Antigravity", answer) { UsageUnavailable = "This Google Antigravity program has no usage command tereditor knows. Type /usage in a chat to see the quota." };
+        next = new("Google Antigravity", answer) { UsageUnavailable = "Check usage needs Google Antigravity started with \"acp\". Update or reinstall it in Settings › ACP and keep its default arguments. In a chat, type /usage to see the quota." };
         var wrapper = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Account);
         window.Content = wrapper;
         Dispatcher.UIThread.RunJobs();

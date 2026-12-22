@@ -94,7 +94,7 @@ What ACP provides for every child:
 - The plan name from session answers on the Account tab.
 - Check usage, when the profile names `UsageArgs` (and the launch arguments start with `UsageFirstArg`, when set): the Account tab shows a
   Check usage button; a press calls `childUsage`, which runs the agent's own program with those arguments (the entry's environment, standard
-  input closed, 30 seconds, both streams cut at 64 KiB, never twice at once per agent) and hands the output to the child in a `childAsk` with
+  input closed, the profile's `UsageVariables` under the entry's own, 30 seconds, both streams cut at 64 KiB, never twice at once per agent) and hands the output to the child in a `childAsk` with
   `UsageOutput`. The child answers `AcpChildAnswer.Usage` (quotas with percent used or a value, reset times, else the output as plain text, or a
   problem). ACP stamps the time and keeps the last reading in memory for this run of the app; a failed check keeps the last numbers with the
   reason. Nothing runs when a tab is read, and nothing runs in the background. Another program form says why and shows no button.
