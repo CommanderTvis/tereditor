@@ -315,7 +315,8 @@ internal static class PluginStressChecks
         Require(slowestInput < 250, $"The app takes each input at once while the plugin lags: the slowest took {slowestInput} ms.");
         Typed(app);
         var spamSlowest = Responsive(app, runtime, "input spam during a lag");
-        E2eWorkspace.Until(() => Ping(runtime));
+        E2eWorkspace.Until(() => Row(app, Stress) is { Status: PluginStatus.Failed } || Ping(runtime));
+        Require(Row(app, Stress) is { Status: PluginStatus.Active }, "The plugin keeps running through input spam: " + Row(app, Stress)?.Reason);
         PluginSurfaceChecks.Settle(stress, "the stress panel after input spam");
         Console.WriteLine($"METRIC input spam: 3,000 pointer moves and 300 keys delivered in {spamTook} ms (each also runs the app's queued jobs; slowest {slowestInput} ms); the app's UI thread answered within {spamSlowest} ms during the plugin's lag");
         Console.WriteLine("PASS plugin stress input spam: thousands of inputs while the plugin lags never hold up the app, typing in its window works, and the plugin catches up and answers");
