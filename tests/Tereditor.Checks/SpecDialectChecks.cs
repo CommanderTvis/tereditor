@@ -55,6 +55,7 @@ internal static class SpecDialectChecks
     public static async Task Run(string root)
     {
         var directory = Path.Combine(root, "spec-dialect");
+        HostileFrontmatter();
         await Host(directory);
         await GitIgnored(Path.Combine(directory, "git-ignored"));
         await SpecToolChecks.Run(directory);
@@ -64,6 +65,11 @@ internal static class SpecDialectChecks
         await Sync();
         Migration();
     }
+
+    // A key that contains itself overflows the stack in YamlDotNet before 18.1.2, which ends the whole app (GHSA-r5w3-c3gf-w53h).
+    private static void HostileFrontmatter() => Require(
+        Plugins.SpecDialect.SpecFrontmatter.Parse("---\nid: hostile\ntype: module-design\n? &a [*a]\n: x\n---\n")?.Fields.Scalar("id") == "hostile",
+        "A self-referencing key is read past.");
 
     // A repository's ignored folders (fixtures, build output) can hold thousands of specs that are not its own; the index
     // lists what Git does not ignore, untracked files included, and keeps no file text.
