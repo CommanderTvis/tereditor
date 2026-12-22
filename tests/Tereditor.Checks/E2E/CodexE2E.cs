@@ -664,6 +664,8 @@ internal static class CodexE2E
         var terminal = app.Window.Layout.Tabs(app.Center).Single(tab => tab.Kind == "terminal");
         // The shell may name its tab at any time, so the title is the one the tab has now.
         string Title() => app.Window.Layout.Tabs(app.Center).Single(tab => tab.Id == terminal.Id).Title;
+        _ = app.Workbench.State.ChangeAsync(HostStateChange.TitleTerminal(new Tereditor.Plugins.Api.TerminalRef(app.Root, terminal.Id), "Named later"));
+        E2eWorkspace.Until(() => Title() == "Named later");
         app.Window.Layout.Open(new("file:notes.txt", "notes.txt", "file", "notes.txt"), true, app.Center);
         E2eWorkspace.Until(() => !Has(panel, "CodexLaunchSource"));
         app.Window.Layout.GroupTabs(app.Center, terminal.Id, "file:notes.txt", "horizontal");
