@@ -540,7 +540,8 @@ cursor and a focus wash, a read-only one is plain; unknown keys keep the free sh
 The documented keys come from Claude Code's settings reference, https://code.claude.com/docs/en/settings-reference,
 pinned in the generated `ClaudeSettingsReference.cs` (shared by host and UI). Per key it
 keeps the anchor the page's index links to, the index's one-line summary, the files it may go in, the first clause of
-its type and default, and the closed value set when the type lists one; it also pins every heading id of the page.
+its type and default, and the closed value set when the type lists one (inline, or as bullets after "one of:" or a bare
+"string"); it also pins every heading id of the page.
 This module's `scripts/GenerateSettingsReference.cs` (`src/Tereditor.Plugins.ClaudeCode/scripts/`; its lock file is
 rewritten by `scripts/mise run restore:update`) refreshes it when run by hand from that folder (`dotnet run --file GenerateSettingsReference.cs`,
 `-- --check` to compare) and its diff read. It reads the page's `.md` form for the text and the page itself for the

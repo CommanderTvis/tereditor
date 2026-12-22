@@ -78,8 +78,8 @@ foreach (Match row in index)
     List<string>? values = null;
     if (kind == "string")
     {
-        // A closed set is listed as bullets after "one of:", or inline as quoted literals with nothing open beside them.
-        if (type.EndsWith("one of:", StringComparison.Ordinal))
+        // A closed set is listed as bullets after "one of:" or a bare "string", or inline as quoted literals with nothing open beside them.
+        if (type == "string" || type.EndsWith("one of:", StringComparison.Ordinal))
         {
             var after = entry[(typeLine.Index + typeLine.Length)..];
             values = [.. after.Split('\n').Skip(1).TakeWhile(line => line.StartsWith("  * ", StringComparison.Ordinal))
