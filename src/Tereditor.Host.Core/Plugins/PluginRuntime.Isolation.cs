@@ -84,17 +84,17 @@ public sealed partial class PluginRuntime : IIsolatedUIHost
             await runner.DisposeAsync();
             return;
         }
-        _ = runner.Exited.ContinueWith(exited =>
+        _ = Task.Run(async () =>
         {
+            var reason = await runner.ExitReasonAsync();
             lock (gate)
             {
                 if (!ReferenceEquals(entry.Activation, tables) || runner.Requested) return;
-                tables.Exit = runner.Stopped ?? runner.Crashed ?? (exited.Result is { } code ? $"The plugin's process exited with code {code}." : "The plugin's process ended.");
+                tables.Exit = reason;
             }
             _ = Schedule();
-        }, TaskScheduler.Default);
+        });
     }
-
 
     // The host half in its process: its contract arrives as names, so the host routes its methods, channels and tools as JSON
     // through an ordinary host context, while the typed handlers stay in the process.

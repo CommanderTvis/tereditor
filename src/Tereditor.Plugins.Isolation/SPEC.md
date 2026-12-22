@@ -21,7 +21,7 @@ lent across it, and the process at its other end. [the Plugin API spec](../Tered
   handles duplicated into the runner. `FdTransport.Loopback` gives the checks a host end and a raw stream.
 - `IsolationPeer`: one end of the channel, the same code on both sides (`IsolationRole` decides id parity and
   whether descriptors are accepted). `HandleTable` holds what this side lent, with tombstones.
-- `ChildProcess`: spawn with exactly the channel, null standard input and a rate-limited log pipe; exit watch;
+- `ChildProcess`: spawn with exactly the channel, null standard input and a rate-limited log pipe, whose end (`LogEnded`) comes apart from the exit; exit watch;
   reaping; kill of the session's group when the runner exits or is killed, or of the job. `RunnerSession`: the host's hold on one runner, with the handshake, and the
   kill on a protocol violation.
 - `RunnerProbe`: the member ids of the runner's `probe echo` mode. `RunnerPlugin`: the members of its `plugin` mode

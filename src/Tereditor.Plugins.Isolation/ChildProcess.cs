@@ -37,6 +37,7 @@ public sealed class ChildProcess : IAsyncDisposable
 
     private readonly Lock gate = new();
     private readonly TaskCompletionSource<int?> exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource logEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly SafeFileHandle? process, job;
     private bool reaped;
     private long dropped;
@@ -56,6 +57,13 @@ public sealed class ChildProcess : IAsyncDisposable
 
     /// <summary>The exit code (128 plus the signal on Unix), or null when something else reaped the process first.</summary>
     public Task<int?> Exited => exited.Task;
+
+    /// <summary>
+    /// Completes once all the output was logged: every process that held the log pipe closed it. The exit says nothing
+    /// about it, since another thread reads the pipe: what the process wrote last may still wait there. A child that
+    /// left the process's group can hold the pipe open, so bound the wait.
+    /// </summary>
+    public Task LogEnded => logEnded.Task;
 
     /// <summary>Output bytes dropped by the rate limit.</summary>
     public long DroppedLogBytes => Interlocked.Read(ref dropped);
@@ -160,6 +168,7 @@ public sealed class ChildProcess : IAsyncDisposable
                 }
                 Emit();
             }
+            logEnded.TrySetResult();
         })
         { IsBackground = true, Name = "tereditor plugin runner output " + Pid }.Start();
     }

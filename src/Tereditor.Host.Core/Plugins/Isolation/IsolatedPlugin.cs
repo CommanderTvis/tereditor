@@ -95,6 +95,17 @@ internal sealed class IsolatedPlugin : IAsyncDisposable
     public string Id { get; }
     public int Pid => runner!.Process.Pid;
     public Task<int?> Exited => runner!.Process.Exited;
+    // How long the output of an exited process may take to end: a child it left behind can hold the pipe open.
+    private static readonly TimeSpan OutputGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>Why the process ended, once it did and its last output was read: a crash's exception is there.</summary>
+    public async Task<string> ExitReasonAsync()
+    {
+        var code = await Exited.ConfigureAwait(false);
+        if (Stopped is null) await Task.WhenAny(runner!.Process.LogEnded, Task.Delay(OutputGrace)).ConfigureAwait(false);
+        return Stopped ?? Crashed ?? (code is { } exit ? $"The plugin's process exited with code {exit}." : "The plugin's process ended.");
+    }
+
     /// <summary>Set before the host ends the process, so the exit is not a crash.</summary>
     public bool Requested => Volatile.Read(ref requested) != 0;
 

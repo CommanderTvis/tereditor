@@ -223,7 +223,8 @@ which `App.cs`, `RemoteServer.Create` and headless tereditor's `Program.cs` set 
   the reason and releases the activation. The reason is the host's own when it stopped the process ("The plugin used
   more than N MiB of memory and was stopped.", "The plugin did not respond for N seconds and was stopped.", or that it
   broke the plugin protocol, with the violation), else the plugin's unhandled exception as the .NET runtime reported it
-  ("The plugin crashed: …"), else "The plugin's process exited with code N.". The host watches each process
+  ("The plugin crashed: …"), else "The plugin's process exited with code N.". The host reads the exited process's
+  output to its end first, for at most 2 seconds, so a crash's exception is not lost. The host watches each process
   (`PluginIsolation.WatchInterval`, 1 s): its working set past `MemoryLimit` (2 GiB) stops it, and so does a UI thread
   that has not answered a ping (`plugin.ping`, answered on that thread) for `UnresponsiveLimit` (15 s). A host half
   that does not describe itself and activate within `ActivateTimeout` (30 s) fails the plugin; retry starts a new process. An exit the

@@ -48,6 +48,8 @@ internal static class PluginChannelChecks
         Console.WriteLine("PASS plugin runner probe: handshake with the member tables' hash, stdio, no inherited handles, a child of the runner does not hold the channel, calls, cancel, deadline, handles, credits, one-way order, descriptor passing, callbacks, clean exit, reaped");
         await Refusals(runner);
         Console.WriteLine("PASS plugin runner refusals: a runner generated from other member tables, a sent descriptor, a never-lent handle and a misnumbered call kill the runner; an exit code is captured; nothing is left unreaped; a runner's child dies with it");
+        await LateOutput(runner);
+        Console.WriteLine("PASS plugin runner late output: an exit does not wait for the output, and the log ends only after its last line");
         await AvaloniaPrivate(runner);
         Console.WriteLine("PASS plugin runner avalonia-private: a stub IWindowingPlatform registers and resolves");
     }
@@ -471,6 +473,34 @@ internal static class PluginChannelChecks
         Require(session.Peer.Violation is null, "An exiting runner breaks no protocol rule: " + session.Peer.Violation);
         Gone(pid);
         await Until(() => Task.FromResult(!Alive(child)), $"Child {child} of a runner that exited on its own must not outlive it.");
+    }
+
+    /// <summary>A process can exit before its last output is read; the end of its log comes after the last line.</summary>
+    private static async Task LateOutput(RunnerLaunch runner)
+    {
+        var log = new ConcurrentQueue<string>();
+        using var gate = new ManualResetEventSlim();
+        var start = Start(runner, RunnerProbe.EchoMode, log);
+        await using var session = await RunnerSession.StartAsync(new()
+        {
+            Program = start.Program,
+            Arguments = start.Arguments,
+            Environment = start.Environment,
+            WorkingDirectory = start.WorkingDirectory,
+            Log = line =>
+            {
+                gate.Wait(Patience);
+                log.Enqueue(line);
+            }
+        }, HostOptions(), new RunnerInit("probe"), Patience);
+        var exiting = session.Peer.CallAsync(RunnerProbe.Exit, "7");
+        Require(await session.Process.Exited.WaitAsync(Patience) == 7, "The exit must not wait for the output.");
+        Require(!session.Process.LogEnded.IsCompleted, "The log must not end while a line waits to be read.");
+        gate.Set();
+        await session.Process.LogEnded.WaitAsync(Patience);
+        Require(log.Contains(RunnerProbe.StandardOutputLine) && log.Contains(RunnerProbe.StandardErrorLine), "The log must hold every line once it ended: " + string.Join(" | ", log));
+        try { await exiting.WaitAsync(Patience); }
+        catch (IOException) { }
     }
 
     private static async Task Killed(RunnerLaunch runner, int member, string payload, string reason)
