@@ -304,6 +304,18 @@ internal static class AgentConsistencyChecks
                 Require(button.Name == TereditorToolsRow.OpenName && Avalonia.Automation.AutomationProperties.GetName(button) == "3 tools…", $"{state}: the button reads \"{Avalonia.Automation.AutomationProperties.GetName(button)}\"");
             }
         }
+        // The block is compact: name, status and the count chip share one line, and the note sits right under it. At a normal pane width it is at
+        // most 44 px tall (one line, one note line); at a narrow one it may wrap, but the chip stays on the first line and the cap is 72 px.
+        foreach (var (width, cap) in new[] { (420.0, 44.0), (280.0, 72.0) })
+        {
+            var sized = (Border)TereditorToolsRow.Create(TereditorToolsState.Provided, many);
+            sized.Measure(new Size(width, double.PositiveInfinity));
+            Require(sized.DesiredSize.Height <= cap, $"the tereditor tools row is {sized.DesiredSize.Height:0} px tall at {width:0} px wide; the cap is {cap:0}");
+            sized.Arrange(new Rect(sized.DesiredSize));
+            var chip = sized.GetLogicalDescendants().OfType<Button>().Single();
+            var name = sized.GetLogicalDescendants().OfType<TextBlock>().First(text => text.Name == "TereditorToolsName");
+            Require(chip.Bounds.Right <= width + 0.5 && chip.TranslatePoint(default, sized)!.Value.Y < name.Bounds.Bottom + 4, $"the count chip stays on the first line at {width:0} px");
+        }
         var popup = TereditorToolsPopup.Content(many);
         var listed = popup.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.Name == "TereditorToolToolName").Select(text => text.Text).ToArray();
         Require(listed.SequenceEqual(["workspace_create", "set_title", "spec_search"]), "the popup lists the tools by source: " + string.Join(",", listed));

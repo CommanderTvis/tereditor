@@ -21,8 +21,7 @@ public enum TereditorToolsState
 }
 
 /// <summary>
-/// The one row every agent's Capabilities tab uses for the tools tereditor itself provides: the header with its status word, the line that says
-/// where they come from, and one button with the tool count ("29 tools…") that opens a popup (<see cref="TereditorToolsPopup"/>) listing the
+/// The one row every agent's Capabilities tab uses for the tools tereditor itself provides: one line with the name, the status word and a small chip with the tool count ("29 tools…") at the right end, then a short muted note on where they come from. The chip opens a popup (<see cref="TereditorToolsPopup"/>) listing the
 /// tools by source. No tool name is ever drawn in the tab. It is drawn like an MCP server row (name, colored status word, muted detail), so
 /// Claude Code, Codex, Pi, omp and ACP agents (with their child plugins) show it identically. An agent supplies only the state and, when it
 /// has them, the tool groups; the words and layout live here.
@@ -90,8 +89,11 @@ public static class TereditorToolsRow
     /// <param name="agentName">The agent's name, for the popup's first line; empty says "every chat".</param>
     public static Control Create(TereditorToolsState state, IReadOnlyList<AgentToolGroup>? groups = null, string reason = "", string agentName = "")
     {
-        var column = new StackPanel { Spacing = 2 };
-        var title = new WrapPanel { ItemSpacing = 6 };
+        // One line: name, status word, and the count chip docked at the right end. The left part wraps inside its own space when the pane is
+        // narrow, so the chip never leaves the line. The provenance is a small muted note right under it, with no gap.
+        var column = new StackPanel { Spacing = 0 };
+        var line = new DockPanel { LastChildFill = true };
+        var title = new WrapPanel { ItemSpacing = 6, LineSpacing = 0, VerticalAlignment = VerticalAlignment.Center };
         var name = Ui.Text(Title, state == TereditorToolsState.Provided ? Ui.TextBrush : Ui.Muted, 13);
         name.Name = ControlName + "Name";
         title.Children.Add(name);
@@ -101,30 +103,30 @@ public static class TereditorToolsRow
         badge.Tag = state;
         badge.VerticalAlignment = VerticalAlignment.Center;
         title.Children.Add(badge);
-        column.Children.Add(title);
-        var provenance = Ui.Note(Provenance(state, reason), Ui.Muted, 12);
-        provenance.Name = ControlName + "Provenance";
-        column.Children.Add(provenance);
         var shown = groups ?? DefaultGroups;
         if (shown.Any(group => group.Tools.Count > 0))
         {
-            var open = Ui.Button(CountLabel(shown), () => { });
-            open.Name = OpenName;
-            open.HorizontalAlignment = HorizontalAlignment.Left;
-            open.Margin = new Thickness(0, 2, 0, 0);
-            ToolTip.SetTip(open, $"Show {CountLine(shown)}, and what each does");
-            Avalonia.Automation.AutomationProperties.SetName(open, CountLabel(shown));
+            var label = CountLabel(shown);
+            var open = Chips.Button(OpenName, Chips.Label(label), $"Show {CountLine(shown)}, and what each does", () => { });
+            open.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(open, Dock.Right);
+            Avalonia.Automation.AutomationProperties.SetName(open, label);
             open.Click += (_, _) =>
             {
                 if (TopLevel.GetTopLevel(open) is Window owner) _ = TereditorToolsPopup.ShowAsync(owner, agentName, shown);
             };
-            column.Children.Add(open);
+            line.Children.Add(open);
         }
+        line.Children.Add(title);
+        column.Children.Add(line);
+        var provenance = Ui.Note(Provenance(state, reason), Ui.Muted, 11);
+        provenance.Name = ControlName + "Provenance";
+        column.Children.Add(provenance);
         var row = new Border
         {
             Name = ControlName,
             Tag = state,
-            Padding = new Thickness(8, 4),
+            Padding = new Thickness(8, 2, 8, 4),
             BorderBrush = Ui.BorderBrush,
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = column

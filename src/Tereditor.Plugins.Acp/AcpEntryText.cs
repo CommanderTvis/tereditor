@@ -6,7 +6,7 @@ public static class AcpEntryText
     private static readonly IReadOnlyDictionary<string, string> SupportLines = new Dictionary<string, string>
     {
         ["both"] = "Gets tereditor's tools and instructions.",
-        ["tools"] = "Gets tereditor's tools. It takes no instructions from tereditor.",
+        ["tools"] = "Tools only. No instructions from tereditor.",
         ["instructions"] = "Gets tereditor's instructions. It cannot connect to tereditor's tools.",
         ["none"] = "Gets neither tereditor's tools nor its instructions. This agent has no way to take them."
     };
