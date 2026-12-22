@@ -41,24 +41,35 @@ internal static class AntigravityCapabilities
         }
     }
 
-    /// <summary>The <c>name</c> and <c>description</c> of a Markdown file's front matter; empty when absent.</summary>
+    /// <summary>
+    /// The <c>name</c> and <c>description</c> of a Markdown file's front matter; empty when absent. A value that goes on over indented lines
+    /// (a YAML block such as <c>description: &gt;-</c>, or a plain wrapped one) reads as one line.
+    /// </summary>
     internal static (string Name, string Description) FrontMatter(string file)
     {
-        string name = "", description = "";
+        string name = "", description = "", key = "", value = "";
         using var reader = new StreamReader(file);
         if (reader.ReadLine()?.Trim() != "---") return (name, description);
         for (var line = reader.ReadLine(); line is not null && line.Trim() != "---"; line = reader.ReadLine())
         {
+            if (line.Length == 0) continue;
+            if (char.IsWhiteSpace(line[0])) { value = (value + " " + line.Trim()).Trim(); continue; }
             var colon = line.IndexOf(':');
-            if (colon <= 0 || char.IsWhiteSpace(line[0])) continue;
-            var value = line[(colon + 1)..].Trim().Trim('"', '\'');
-            switch (line[..colon].Trim())
-            {
-                case "name": name = value; break;
-                case "description": description = value; break;
-            }
+            if (colon <= 0) continue;
+            Take();
+            key = line[..colon].Trim();
+            value = line[(colon + 1)..].Trim();
+            if (value is ">" or "|" or ">-" or "|-" or ">+" or "|+") value = "";
         }
+        Take();
         return (name, description);
+
+        void Take()
+        {
+            var text = value.Trim('"', '\'');
+            if (key == "name") name = text;
+            else if (key == "description") description = text;
+        }
     }
 
     private static string Short(string text) => text.Length <= 200 ? text : text[..199] + "…";
