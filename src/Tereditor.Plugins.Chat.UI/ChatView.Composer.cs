@@ -858,7 +858,7 @@ internal sealed partial class ChatView
         };
         Fill();
         var panel = ChatPopup.Container("ChatSkillsPopup", "Skills", filter, list);
-        panel.Width = composerShell.Bounds.Width;
+        panel.Width = ComposerWidth;
         return panel;
     }
 
@@ -1824,10 +1824,13 @@ internal sealed partial class ChatView
         return row;
     }
 
+    // The composer box's width; before the first layout, the chat's width less the composer's side margins.
+    private double ComposerWidth => composerShell.Bounds.Width > 0 ? composerShell.Bounds.Width : Math.Max(240, ZoomedWidth - 24);
+
     // The menu is as wide as the composer and no taller than two fifths of the chat.
     private void SizeMenu()
     {
-        menuFrame.Width = composerShell.Bounds.Width > 0 ? composerShell.Bounds.Width : Math.Max(240, ZoomedWidth - 24);
+        menuFrame.Width = ComposerWidth;
         menuList.MaxHeight = Math.Max(96, Bounds.Height * 0.4 - 2 * (ChatPopup.ContainerPadding.Top + 1));
     }
 

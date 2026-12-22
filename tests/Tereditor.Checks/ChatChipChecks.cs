@@ -125,6 +125,13 @@ internal static partial class ClaudeChatUiChecks
             Require(Math.Abs(bottom - side) <= 0.5, $"With no skill, the space under the filter equals the side inset ({bottom:0.#}, {side:0.#}).");
             Aligned(panel, "Empty Skills");
             flyout.Hide();
+
+            view.SetZoom(1.25);
+            Settle();
+            view.ShowSkills();
+            Settle();
+            Aligned((Control)ChatPopup.Shown[^1].Content!, "Zoomed Skills");
+            ChatPopup.CloseAll();
         }
         finally { view.SetZoom(1); ChatPopup.CloseAll(); window.Close(); }
     }

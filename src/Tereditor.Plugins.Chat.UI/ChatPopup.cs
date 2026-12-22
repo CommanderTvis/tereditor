@@ -328,6 +328,8 @@ internal static class ChatPopup
     {
         flyout.Placement = PlacementMode.Top;
         flyout.VerticalOffset = -AnchorGap;
+        // The theme caps a flyout narrower than the composer can be.
+        flyout.Opened += (_, _) => { if (flyout.Content is Control { Parent: FlyoutPresenter presenter }) presenter.MaxWidth = double.PositiveInfinity; };
         Show(flyout, composer);
     }
 
@@ -339,7 +341,5 @@ internal static class ChatPopup
         presenter.Background = Brushes.Transparent;
         presenter.BorderThickness = new Thickness(0);
         presenter.MinWidth = 0;
-        // The theme caps a flyout narrower than the composer can be.
-        presenter.MaxWidth = double.PositiveInfinity;
     }
 }

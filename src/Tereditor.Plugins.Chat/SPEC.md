@@ -42,7 +42,7 @@ serves the wire contract from its host half and registers its own editor documen
   never re-sent; every chat of the agent, on every client, applies the choice on the settings broadcast. An ACP chat whose agent this
   client does not know yet asks the host (`chatAgents`), shows the defaults until the answer, and refuses a save until then rather than
   storing it under another agent. `--chat-chips` checks the popups per agent, an ACP chat whose agent arrives late, and the choices in
-  host state through a real workbench.
+  host state through a real workbench. It also checks that the slash menu and the Skills list share the composer box's edges.
   The strip behind the chips has no fill of its own: the chat footer's chip row (`ChatChips`) sits on the chat page (`Ui.Surface`) and only the chips are
   drawn (`Ui.ChipFill`). A terminal's accessory strip is the one exception, because it is part of the terminal and fills with the terminal's own
   canvas (`Ui.Terminal`); the rows on it (Claude Code, Codex, environment) paint nothing. `--chat-chips` compares the strip's pixels with the surface
