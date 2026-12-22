@@ -662,12 +662,14 @@ internal static class CodexE2E
             "the launch file is tereditor's instructions entry, not a separate file row");
         var app = codex.App;
         var terminal = app.Window.Layout.Tabs(app.Center).Single(tab => tab.Kind == "terminal");
+        // The shell may name its tab at any time, so the title is the one the tab has now.
+        string Title() => app.Window.Layout.Tabs(app.Center).Single(tab => tab.Id == terminal.Id).Title;
         app.Window.Layout.Open(new("file:notes.txt", "notes.txt", "file", "notes.txt"), true, app.Center);
         E2eWorkspace.Until(() => !Has(panel, "CodexLaunchSource"));
         app.Window.Layout.GroupTabs(app.Center, terminal.Id, "file:notes.txt", "horizontal");
         app.Window.Layout.Select(app.Center, "file:notes.txt");
         E2eWorkspace.Until(() => Has(panel, "CodexLaunchSource") &&
-            One<TextBlock>(panel, "CodexConfigScopeHeading").Text == "Context of Codex in tab “" + terminal.Title + "”");
+            One<TextBlock>(panel, "CodexConfigScopeHeading").Text == "Context of Codex in tab “" + Title() + "”");
         Require(app.Window.Layout.Selected(app.Center)?.Id == "file:notes.txt", "Codex context follows a visible terminal beside the selected editor.");
         AgentPaneChecks.RefreshSharesTitle(panel, "CodexConfigScope", "CodexConfigRefresh");
         File.WriteAllText(Path.Combine(app.Root, "other.txt"), "another editor");
