@@ -84,8 +84,9 @@ internal static class AgentConsistencyChecks
         var title = shown.SingleOrDefault(text => text.Text == $"WHAT {agent.ToUpperInvariant()} CAN REACH") ??
             throw new InvalidOperationException($"agent consistency: {agent}'s tab has no title: {string.Join(" | ", shown.Select(text => text.Text))}");
         var head = Ruled(title);
-        var add = head.GetVisualDescendants().OfType<Button>().ToArray();
-        Require(add.Length == (adds ? 1 : 0), $"{agent}: {add.Length} buttons in the title row");
+        // Another button, such as a refresh, may share the row: only the add button is compared.
+        var add = head.GetVisualDescendants().OfType<Button>().Where(button => button.Name?.EndsWith("Add", StringComparison.Ordinal) == true).ToArray();
+        Require(add.Length == (adds ? 1 : 0), $"{agent}: {add.Length} add buttons in the title row");
         var band = root.GetVisualDescendants().OfType<Border>().First(border => border.Padding == new Thickness(8, 2) && border.Child is TextBlock && border.IsEffectivelyVisible);
         Require(ReferenceEquals(band.Background, Ui.Header), $"{agent}: the band has the header color");
         var heading = (TextBlock)band.Child!;
@@ -95,7 +96,7 @@ internal static class AgentConsistencyChecks
         var name = row.GetVisualDescendants().OfType<TextBlock>().First(text => text.FontSize == 13);
         var rowTop = row.TranslatePoint(default, root)!.Value.Y;
         return new($"{head.Bounds.Height} high, rule {head.BorderThickness.Bottom} {head.BorderBrush}, text {Text(title)} at {Left(title)}",
-            add.Length == 0 ? "" : $"{add[0].Bounds.Width}x{add[0].Bounds.Height}, {Right(add[0])} from the right",
+            add.Length == 0 ? "" : $"{add[0].Bounds.Width}x{add[0].Bounds.Height}, {Math.Round(add[0].TranslatePoint(default, head)!.Value.Y, 1)} down",
             $"{band.Bounds.Height} high, {Left(band)}..{Right(band)}, text {Text(heading)} at {Left(heading)}",
             $"text {Text(name)} at {Left(name)}, {Math.Round(name.TranslatePoint(default, root)!.Value.Y - rowTop, 1)} down, rule {Ruled(name).BorderThickness.Bottom} {Ruled(name).BorderBrush}");
     }
@@ -119,6 +120,11 @@ internal static class AgentConsistencyChecks
             var expected = Measure(claude, "Claude", adds: true);
             var actual = Measure(tab, agent, adds);
             if (!adds) expected = expected with { Add = "" };
+            else
+            {
+                var add = tab.GetVisualDescendants().OfType<Button>().First(button => button.Name?.EndsWith("Add", StringComparison.Ordinal) == true);
+                Require(Math.Abs(tab.Bounds.Width - 8 - add.TranslatePoint(new Point(add.Bounds.Width, 0), tab)!.Value.X) < 0.5, $"{agent}: the add button ends at the pane's inset of 8");
+            }
             Require(actual == expected, $"{agent}'s Capabilities tab is laid out like Claude Code's:\n  Claude Code: {expected}\n  {agent}: {actual}");
         }
         finally { window.Close(); }
