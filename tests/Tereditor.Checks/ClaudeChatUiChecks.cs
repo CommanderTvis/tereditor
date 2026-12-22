@@ -2489,7 +2489,8 @@ internal static partial class ClaudeChatUiChecks
             var frame = view.MenuFrame;
             var rows = view.Menu.GetVisualDescendants().OfType<ListBoxItem>().ToList();
             Require(rows.Count is > 0 and < 40, $"Only the rows in view are realized with 500 commands ({rows.Count}).");
-            Require(frame.Bounds.Width <= ChatView.MenuMaxWidth + 0.5 && frame.Bounds.Width <= view.Input.Bounds.Width + 0.5, $"The menu is no wider than the composer or {ChatView.MenuMaxWidth}px ({frame.Bounds.Width:0}).");
+            var composer = view.GetVisualDescendants().OfType<Border>().First(border => border.Name == "ChatComposerShell");
+            Require(Math.Abs(frame.Bounds.Width - composer.Bounds.Width) <= 0.5, $"The menu is as wide as the composer ({frame.Bounds.Width:0}, {composer.Bounds.Width:0}).");
             Require(frame.Bounds.Height <= view.Bounds.Height * 0.4 + 2, $"The menu is no taller than two fifths of the chat ({frame.Bounds.Height:0} of {view.Bounds.Height:0}).");
             var entryRows = rows.Where(row => row.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("/skill-", StringComparison.Ordinal) == true)).ToList();
             Require(entryRows.Count > 3 && entryRows.Select(row => Math.Round(row.Bounds.Height)).Distinct().Count() == 1 && entryRows[0].Bounds.Height <= 30, "Every entry row has the same one-line height.");

@@ -35,11 +35,98 @@ internal static partial class ClaudeChatUiChecks
     internal static void RunChips(string root)
     {
         T(nameof(ChipsPerAgent), ChipsPerAgent);
+        T(nameof(PopupsAboveTheComposer), PopupsAboveTheComposer);
         T(nameof(ChipStripsShareTheirSurface), () => ChipStripsShareTheirSurface(root));
         T(nameof(AcpChipsFollowLateAgent), AcpChipsFollowLateAgent);
         T(nameof(ChipChoiceWritesItsMemberAlone), ChipChoiceWritesItsMemberAlone);
         T(nameof(ChipChoicesInHostState), () => ChipChoicesInHostState(root));
         Console.WriteLine("PASS chat chips per agent");
+    }
+
+    // The popups above the composer (the slash menu and the Skills list) share its left and right edges and sit one gap above it, at two
+    // window widths, resized while open and zoomed. The empty message is one row with the same inset on all four sides.
+    private static void PopupsAboveTheComposer()
+    {
+        var header = new ChatHeader(ChatStatus.Idle) { Commands = [new ChatCommand("review", "Review the changes") { Source = "skill" }, new ChatCommand("compact", "Compact the conversation")] };
+        var chat = new FakeChat { Header = header };
+        chat.Snapshot.Add(new ChatHeaderPush(Workspace, Chat, header));
+        var view = new ChatView(new ChatEnvironment(chat, TestAgent), Workspace, Chat);
+        var window = new Window { Width = 900, Height = 700, Content = view, Background = Ui.Surface };
+        window.Show();
+        try
+        {
+            Frame(window); Frame(window);
+            var shell = view.GetVisualDescendants().OfType<Border>().First(border => border.Name == "ChatComposerShell");
+            Rect In(Visual visual, Visual? target = null) => new Rect(visual.Bounds.Size).TransformToAABB(visual.TransformToVisual(target ?? window)!.Value);
+            void Settle() { for (var i = 0; i < 4; i++) Frame(window); }
+            void Aligned(Control popup, string when)
+            {
+                var (above, box) = (In(popup), In(shell));
+                Require(Math.Abs(above.Left - box.Left) <= 0.5 && Math.Abs(above.Right - box.Right) <= 0.5, $"{when}: the popup has the composer's edges ({above.Left:0.#}..{above.Right:0.#}, composer {box.Left:0.#}..{box.Right:0.#}).");
+                Require(Math.Abs(box.Top - above.Bottom - ChatPopup.AnchorGap * view.Zoom) <= 0.6, $"{when}: the popup sits one gap above the composer ({box.Top - above.Bottom:0.#}).");
+            }
+            Thickness Insets(TextBlock text)
+            {
+                var (inner, outer) = (In(text, view.MenuFrame), view.MenuFrame.Bounds.Size);
+                return new Thickness(inner.Left, inner.Top, outer.Width - inner.Right, outer.Height - inner.Bottom);
+            }
+            TextBlock MenuText(string text) => view.Menu.GetVisualDescendants().OfType<TextBlock>().First(block => block.Text == text);
+            void Type(string text)
+            {
+                view.Input.Text = text;
+                view.Input.CaretIndex = text.Length;
+                E2eWorkspace.Until(() => view.MenuOpen);
+                Settle();
+            }
+            void Empty(string when)
+            {
+                var insets = Insets(MenuText("NO MATCHING COMMANDS"));
+                Require(Math.Abs(insets.Top - insets.Bottom) <= 0.5 && Math.Abs(insets.Left - insets.Top) <= 0.5 && Math.Abs(insets.Right - insets.Left) <= 0.5, $"{when}: the empty message has the same space on all four sides ({insets}).");
+                Aligned(view.MenuFrame, when);
+            }
+            view.Input.Focus();
+            foreach (var width in new[] { 900, 520 })
+            {
+                // The first width opens the menu at its size; the second also resizes it while it is open.
+                window.Width = width;
+                Settle();
+                Type("/mcp");
+                Empty($"Empty menu at {width}");
+                window.Width = width + 300;
+                Settle();
+                Empty($"Empty menu resized from {width}");
+                window.Width = width;
+                Settle();
+                Type("/");
+                var insets = Insets(MenuText("CONTEXT"));
+                Require(Math.Abs(insets.Left - insets.Top) <= 0.5, $"List at {width}: the first title is as far from the top as from the side ({insets}).");
+                Aligned(view.MenuFrame, $"List at {width}");
+                view.Input.Text = "";
+                Settle();
+            }
+            view.SetZoom(1.25);
+            Settle();
+            Type("/mcp");
+            Aligned(view.MenuFrame, "Zoomed");
+            view.Input.Text = "";
+            view.SetZoom(1);
+            Settle();
+
+            view.ShowSkills();
+            var flyout = ChatPopup.Shown[^1];
+            var panel = (Control)flyout.Content!;
+            Settle();
+            Aligned(panel, "Skills");
+            var filter = panel.GetVisualDescendants().OfType<TextBox>().Single();
+            filter.Text = "nothing matches this";
+            Settle();
+            var bottom = panel.Bounds.Height - In(filter, panel).Bottom;
+            var side = In(filter, panel).Left;
+            Require(Math.Abs(bottom - side) <= 0.5, $"With no skill, the space under the filter equals the side inset ({bottom:0.#}, {side:0.#}).");
+            Aligned(panel, "Empty Skills");
+            flyout.Hide();
+        }
+        finally { view.SetZoom(1); ChatPopup.CloseAll(); window.Close(); }
     }
 
     // The strip behind the chips has no color of its own: its pixels are the surface around it (the chat page, or the terminal's canvas), in both

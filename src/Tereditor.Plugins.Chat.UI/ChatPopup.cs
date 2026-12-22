@@ -42,6 +42,9 @@ internal static class ChatPopup
 
     internal static readonly Thickness RowPadding = new(RowInset, 2);
 
+    /// <summary>The space between the composer and a popup above it.</summary>
+    internal const double AnchorGap = 4;
+
     /// <summary>The one surface every popup of the chat is drawn on; lists and rows inside it have none of their own.</summary>
     internal static IBrush Surface => Ui.Surface;
 
@@ -312,6 +315,22 @@ internal static class ChatPopup
         IsHitTestVisible = false
     };
 
+    /// <summary>Places a popup one gap above the composer, centered on it: given the composer's width (<see cref="Frame"/>'s width) it has the composer's edges.</summary>
+    internal static void Above(Popup popup, Control composer)
+    {
+        popup.PlacementTarget = composer;
+        popup.Placement = PlacementMode.Top;
+        popup.VerticalOffset = -AnchorGap;
+    }
+
+    /// <summary><see cref="Above(Popup, Control)"/> for a flyout, shown at the composer.</summary>
+    internal static void ShowAbove(Flyout flyout, Control composer)
+    {
+        flyout.Placement = PlacementMode.Top;
+        flyout.VerticalOffset = -AnchorGap;
+        Show(flyout, composer);
+    }
+
     /// <summary>Takes the flyout presenter's own frame away once it opens, so the container above is the only surface, border and padding.</summary>
     internal static void Bare(Flyout flyout)
     {
@@ -320,5 +339,7 @@ internal static class ChatPopup
         presenter.Background = Brushes.Transparent;
         presenter.BorderThickness = new Thickness(0);
         presenter.MinWidth = 0;
+        // The theme caps a flyout narrower than the composer can be.
+        presenter.MaxWidth = double.PositiveInfinity;
     }
 }

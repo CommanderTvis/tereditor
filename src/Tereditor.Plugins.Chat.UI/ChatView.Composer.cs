@@ -38,6 +38,7 @@ internal sealed partial class ChatView
     private TextBox input = null!;
     private Button send = null!;
     private Popup menu = null!;
+    private Border composerShell = null!;
     private ListBox menuList = null!;
     private WrapPanel attachmentRow = null!;
     private readonly List<ChatAttachment> attachments = [];
@@ -89,6 +90,8 @@ internal sealed partial class ChatView
     {
         /// <summary>A section title in the slash menu: shown, never chosen.</summary>
         public bool IsHeader { get; init; }
+        /// <summary>A title at the top of the menu, or the message of an empty one: no title's space above it, only the side inset.</summary>
+        public bool IsFirst { get; init; }
         /// <summary>For a built-in action: what choosing it does instead of inserting text.</summary>
         public Action? Run { get; init; }
         /// <summary>A directory in path completion: choosing it inserts the path and opens the next level.</summary>
@@ -146,8 +149,6 @@ internal sealed partial class ChatView
         menu = new Popup
         {
             Name = "ChatMenuPopup",
-            PlacementTarget = input,
-            Placement = PlacementMode.Top,
             // The menu keeps its rows' height: where it cannot fit it slides or flips, and is never resized to the room the positioner finds.
             PlacementConstraintAdjustment = MenuConstraintAdjustment,
             IsLightDismissEnabled = false,
@@ -227,6 +228,9 @@ internal sealed partial class ChatView
                 new Setter(Border.BorderThicknessProperty, new Thickness(0)), new Setter(Border.CornerRadiusProperty, new CornerRadius(0))
             }
         };
+        composerShell = shell;
+        ChatPopup.Above(menu, shell);
+        shell.SizeChanged += (_, _) => { if (menu.IsOpen) SizeMenu(); };
         shell.Styles.Add(Bare(box => box));
         shell.Styles.Add(Bare(box => box.Class(":pointerover")));
         shell.Styles.Add(Bare(box => box.Class(":focus")));
@@ -821,11 +825,11 @@ internal sealed partial class ChatView
         ShowQueue();
     }
 
-    private void ShowSkills()
+    internal void ShowSkills()
     {
-        var flyout = new Flyout { Placement = PlacementMode.TopEdgeAlignedLeft };
+        var flyout = new Flyout();
         flyout.Content = BuildSkills(flyout);
-        ChatPopup.Show(flyout, input);
+        ChatPopup.ShowAbove(flyout, composerShell);
     }
 
     internal Control BuildSkills(Flyout flyout)
@@ -834,13 +838,14 @@ internal sealed partial class ChatView
         var filter = ChatPopup.Search(new TextBox { Name = "ChatSkillsFilter", PlaceholderText = "Filter skills" });
         var list = MenuList("ChatSkillsList");
         list.MaxHeight = Math.Max(120, Bounds.Height * 0.4);
-        var width = Math.Clamp(Bounds.Width - 48, 280, MenuMaxWidth);
         void Fill()
         {
             var query = filter.Text ?? "";
             list.ItemsSource = header is null ? [] : header.Commands.Where(command => command.Source is "skill" || command.Source is null)
                 .Where(command => command.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || (command.Description ?? "").Contains(query, StringComparison.OrdinalIgnoreCase))
                 .Select(command => new MenuEntry("/" + command.Name, command.Description ?? "", "/" + command.Name + " ", 0, 0)).ToList();
+            // An empty list would still take the space between it and the filter.
+            list.IsVisible = list.ItemCount > 0;
         }
         filter.TextChanged += (_, _) => Fill();
         list.PointerReleased += (_, _) =>
@@ -853,7 +858,7 @@ internal sealed partial class ChatView
         };
         Fill();
         var panel = ChatPopup.Container("ChatSkillsPopup", "Skills", filter, list);
-        panel.Width = width;
+        panel.Width = composerShell.Bounds.Width;
         return panel;
     }
 
@@ -1768,7 +1773,7 @@ internal sealed partial class ChatView
         return up ? text.IndexOf('\n') is var first && (first < 0 || caret <= first) : text.LastIndexOf('\n') is var last && caret > last;
     }
 
-    /// <summary>The widest a command, mention or skills menu is, whatever the window.</summary>
+    /// <summary>The widest the past-conversations flyout is, whatever the window.</summary>
     internal const double MenuMaxWidth = 640;
     private const double MenuNameWidth = 168, MenuRowHeight = ChatPopup.RowHeight;
 
@@ -1795,7 +1800,9 @@ internal sealed partial class ChatView
         FontWeight = FontWeight.SemiBold,
         Foreground = Ui.Muted,
         IsHitTestVisible = false,
-        Margin = new Thickness(0, Space.Inset + Space.Gap, 0, 2),
+        // At the top, the space above (frame and row) equals the frame and row inset at the sides; a message alone has the same below.
+        Margin = entry.IsFirst ? new Thickness(0, ChatPopup.RowInset - ChatPopup.RowPadding.Top, 0, entry.Label == NoCommands ? ChatPopup.RowInset - ChatPopup.RowPadding.Bottom : 2)
+            : new Thickness(0, Space.Inset + Space.Gap, 0, 2),
         MaxLines = 1,
         TextTrimming = TextTrimming.CharacterEllipsis
     };
@@ -1817,10 +1824,10 @@ internal sealed partial class ChatView
         return row;
     }
 
-    // The menu is as wide as the composer, never over MenuMaxWidth, and no taller than two fifths of the chat.
+    // The menu is as wide as the composer and no taller than two fifths of the chat.
     private void SizeMenu()
     {
-        menuFrame.Width = Math.Clamp(input.Bounds.Width > 0 ? input.Bounds.Width : Bounds.Width - 48, 240, MenuMaxWidth);
+        menuFrame.Width = composerShell.Bounds.Width > 0 ? composerShell.Bounds.Width : Math.Max(240, ZoomedWidth - 24);
         menuList.MaxHeight = Math.Max(96, Bounds.Height * 0.4 - 2 * (ChatPopup.ContainerPadding.Top + 1));
     }
 
@@ -1843,6 +1850,8 @@ internal sealed partial class ChatView
         menu.IsOpen = false;
         entry.Run?.Invoke();
     }
+
+    private const string NoCommands = "No matching commands";
 
     /// <summary>The sections of the slash menu, in the extension's order; sections the host names that are not here follow Slash Commands.</summary>
     internal static readonly string[] SlashSections = ["Context", "Model", "Customize", "Settings", "Slash Commands", "Support", "MCP servers"];
@@ -1874,10 +1883,10 @@ internal sealed partial class ChatView
         foreach (var section in SlashSections.Take(5).Concat(groups.Keys.Except(SlashSections)).Concat(SlashSections.Skip(5)))
             if (groups.TryGetValue(section, out var list) && list.Count > 0)
             {
-                entries.Add(new MenuEntry(section, "", "", from, to) { IsHeader = true });
+                entries.Add(new MenuEntry(section, "", "", from, to) { IsHeader = true, IsFirst = entries.Count == 0 });
                 entries.AddRange(list.Take(50));
             }
-        if (entries.Count == 0) entries.Add(new MenuEntry("No matching commands", "", "", from, to) { IsHeader = true });
+        if (entries.Count == 0) entries.Add(new MenuEntry(NoCommands, "", "", from, to) { IsHeader = true, IsFirst = true });
         return entries;
     }
 
