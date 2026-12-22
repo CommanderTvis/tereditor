@@ -438,8 +438,10 @@ internal static class AcpChecks
             Require(!Items(session).Skip(before).Any(item => item is ChatAssistantItem assistant && assistant.Text.Contains("by the client", StringComparison.Ordinal) || item is ChatNoticeItem notice && notice.Text.Contains("by the client", StringComparison.Ordinal)),
                 script + ": the echo of the user's stop is not shown next to \"Interrupted\".");
         }
+        // Only this turn's "holding" counts: the turns above left theirs, and a stop sent before the agent has the message is a different case.
+        var beforeReal = Items(session).Count();
         await session.SendAsync("wait-real", null);
-        await Until(() => Items(session).OfType<ChatAssistantItem>().Any(item => item.Text == "holding" && item.Id != "x") && Items(session).OfType<ChatAssistantItem>().Count(item => item.Text == "holding") >= 1, "The real-words turn starts.");
+        await Until(() => Items(session).Skip(beforeReal).OfType<ChatAssistantItem>().Any(item => item.Text == "holding"), "The real-words turn starts.");
         await session.InterruptAsync();
         await Until(() => Items(session).OfType<ChatAssistantItem>().Any(item => item.Text.Contains("Stopped before I edited a.txt.", StringComparison.Ordinal)), "The agent's real words after a stop stay.");
         await Until(() => session.Header.Status == ChatStatus.Idle, "The chat is idle again.");
