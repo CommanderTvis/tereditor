@@ -201,17 +201,29 @@ internal static class PluginStressChecks
         stress.PresentGaps.Clear();
         var frames = stress.Frames;
         var timing = Stopwatch.StartNew();
+        // The app's own display pace: the frames its renderer runs, counted by animation frame callbacks.
+        var displayFrames = 0;
+        var counting = true;
+        void Count(TimeSpan _)
+        {
+            displayFrames++;
+            if (counting) window.RequestAnimationFrame(Count);
+        }
+        window.RequestAnimationFrame(Count);
         E2eWorkspace.Until(() => timing.Elapsed > TimeSpan.FromSeconds(3));
         var gaps = stress.PresentGaps.Order().ToArray();
         var rate = (stress.Frames - frames) / timing.Elapsed.TotalSeconds;
-        Require(rate > 10 && gaps.Length > 20, $"An animation reaches the app as a stream of frames: {rate:0.0} a second.");
+        counting = false;
+        var displayRate = displayFrames / timing.Elapsed.TotalSeconds;
+        // Held to the app's own pace, not to a rate the machine may not reach.
+        Require(rate > 5 && rate >= displayRate * 0.6 && gaps.Length > 10, $"An animation reaches the app as a stream of frames: {rate:0.0} a second, with the app's renderer at {displayRate:0.0}.");
         Shot(window, "animating");
         // A running animation draws a new frame every 16 ms, so its presented frame and a fresh render need not ever agree:
         // stop it where the check box was (the layout does not move), and only then compare pixels.
         PluginSurfaceChecks.Click(window, stress, shown.Bounds["StressAnimate"]);
         PluginSurfaceChecks.Settle(stress, "the stress panel after its animation stopped");
         var memory = runtime.RunnerMemory(Stress) ?? 0;
-        Console.WriteLine($"METRIC plugin frames: {rate:0.0} per second while animating; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms, max {gaps.LastOrDefault()} ms; " +
+        Console.WriteLine($"METRIC plugin frames: {rate:0.0} per second while animating, with the app's renderer at {displayRate:0.0}; gap median {Percentile(gaps, 0.5)} ms, p95 {Percentile(gaps, 0.95)} ms, max {gaps.LastOrDefault()} ms; " +
             $"surface {stress.Bounds.Width * window.RenderScaling:0}x{stress.Bounds.Height * window.RenderScaling:0} device pixels; click to frame {clickToFrame} ms");
         Console.WriteLine($"METRIC memory: stress plugin process {memory / (1024 * 1024)} MiB, hello {(runtime.RunnerMemory(Hello) ?? 0) / (1024 * 1024)} MiB, app process {Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024)} MiB");
         Console.WriteLine("PASS plugin stress timing: an animation in the plugin streams frames to the app");
@@ -243,21 +255,15 @@ internal static class PluginStressChecks
         timing = Stopwatch.StartNew();
         var allocated = GC.GetTotalAllocatedBytes();
         var fullCollections = GC.CollectionCount(2);
-        // The app's own display pace: the frames its renderer runs, counted by animation frame callbacks.
-        var displayFrames = 0;
-        var counting = true;
-        void Count(TimeSpan _)
-        {
-            displayFrames++;
-            if (counting) window.RequestAnimationFrame(Count);
-        }
+        // The last count's callback has run by now, so this starts the only one.
+        (displayFrames, counting) = (0, true);
         window.RequestAnimationFrame(Count);
         E2eWorkspace.Until(() => timing.Elapsed > TimeSpan.FromSeconds(2.5));
         var repaintRate = (stress.Frames - frames) / timing.Elapsed.TotalSeconds;
         var perFrame = (GC.GetTotalAllocatedBytes() - allocated) / Math.Max(1, stress.Frames - frames);
         fullCollections = GC.CollectionCount(2) - fullCollections;
         counting = false;
-        var displayRate = displayFrames / timing.Elapsed.TotalSeconds;
+        displayRate = displayFrames / timing.Elapsed.TotalSeconds;
         gaps = [.. stress.PresentGaps.Order()];
         long[] drawWaits;
         lock (stress.DrawWaits) drawWaits = [.. stress.DrawWaits.Order()];
