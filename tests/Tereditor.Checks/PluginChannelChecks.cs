@@ -32,6 +32,8 @@ internal static class PluginChannelChecks
         Console.WriteLine("PASS plugin channel codec: every IsoFrame field round-trips behind its length; oversized and malformed frames are refused");
         await Violations();
         Console.WriteLine("PASS plugin channel protocol: oversized, malformed, misnumbered, unknown and never-lent traffic ends the channel; tombstones answer Released or Denied");
+        await Bursts();
+        Console.WriteLine("PASS plugin channel bursts: a burst past 1,024 frames reaches a plugin that reads late, whole and in order; a plugin that stops reading is cut off after the stall limit or at the most frames; a runner takes a burst faster than it runs it");
         if (!OperatingSystem.IsWindows())
         {
             Descriptors();
@@ -123,6 +125,91 @@ internal static class PluginChannelChecks
             reply = await Receive(raw);
             Require(reply is { Kind: IsoFrameKind.Pong, Id: 8 }, "A ping must be answered.");
             Require(!peer.Completion.IsCompleted, "Releasing a released handle again is no violation: " + peer.Violation);
+        }
+    }
+
+    /// <summary>How fast the host sends never ends the channel; a runner that takes nothing does.</summary>
+    private static async Task Bursts()
+    {
+        const int burst = 4 * IsoWire.QueueFrames;
+        // Together far more than a socket or pipe holds, so the queue passes its frames before anything is read.
+        static string Payload(int index) => index + ":" + new string('p', 500);
+
+        var (transport, raw) = FdTransport.Loopback();
+        var peer = new IsolationPeer(transport, IsolationRole.Host, new());
+        await using (peer)
+        await using (raw)
+        {
+            peer.Start();
+            for (var index = 0; index < burst; index++) peer.OneWay(1, Payload(index));
+            for (var index = 0; index < burst; index++)
+                Require((await Receive(raw)).Payload == Payload(index), $"Frame {index} of a burst must reach a plugin that reads late, in order.");
+            Require(!peer.Completion.IsCompleted, "A burst must not end the channel of a plugin that reads late: " + peer.Violation);
+        }
+
+        var limit = TimeSpan.FromMilliseconds(300);
+        await CutOff("a plugin that stops reading", limit, async (stuck, clock) =>
+        {
+            while (true)
+            {
+                Require(clock.Elapsed < Patience, "A plugin that stops reading must be cut off.");
+                for (var index = 0; index < 100; index++) stuck.OneWay(1, Payload(index));
+                await Task.Delay(20);
+            }
+        });
+        await CutOff("a plugin that leaves the most frames unread", TimeSpan.Zero, (stuck, _) =>
+        {
+            for (var index = 0; index < 2 * IsoWire.MostQueueFrames; index++) stuck.OneWay(1, "");
+            return Task.CompletedTask;
+        });
+
+        // The runner's end: the host's one-ways arrive while the first still runs.
+        (transport, raw) = FdTransport.Loopback();
+        using var gate = new ManualResetEventSlim();
+        var ran = new ConcurrentQueue<string>();
+        var runner = new IsolationPeer(transport, IsolationRole.Runner, new()
+        {
+            OneWays = call =>
+            {
+                gate.Wait(Patience);
+                ran.Enqueue(call.Payload);
+            }
+        });
+        await using (runner)
+        await using (raw)
+        {
+            runner.Start();
+            for (var index = 0; index < burst; index++) Send(raw, new IsoFrame { Kind = IsoFrameKind.OneWay, Member = 1, Payload = index.ToString() });
+            // The answer shows the runner read past the whole burst.
+            Send(raw, new IsoFrame { Kind = IsoFrameKind.Ping, Id = 1 });
+            Require(await Receive(raw) is { Kind: IsoFrameKind.Pong, Id: 1 }, "A runner must keep reading while its one-ways wait.");
+            gate.Set();
+            await Until(() => Task.FromResult(ran.Count == burst), "A runner must run every one-way of a burst.");
+            Require(ran.SequenceEqual(Enumerable.Range(0, burst).Select(index => index.ToString())), "A runner must run a burst in arrival order.");
+        }
+
+        // A zero limit keeps the default one.
+        static async Task CutOff(string what, TimeSpan limit, Func<IsolationPeer, Stopwatch, Task> send)
+        {
+            var (transport, raw) = FdTransport.Loopback();
+            var peer = new IsolationPeer(transport, IsolationRole.Host, limit > TimeSpan.Zero ? new() { StallLimit = limit } : new());
+            await using (peer)
+            await using (raw)
+            {
+                peer.Start();
+                var clock = Stopwatch.StartNew();
+                try
+                {
+                    await send(peer, clock);
+                    Require(false, $"The channel must end for {what}.");
+                }
+                catch (IsolationProtocolException stalled)
+                {
+                    Require(stalled.Message.Contains("stopped reading", StringComparison.Ordinal), $"The channel ended for {what} for another reason: {stalled.Message}");
+                }
+                Require(clock.Elapsed >= limit, $"The channel ended for {what} after {clock.ElapsedMilliseconds} ms, before the stall limit.");
+                Require(peer.Violation is not null, $"The host must record why it cut off {what}.");
+            }
         }
     }
 

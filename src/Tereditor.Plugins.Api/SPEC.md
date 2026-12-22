@@ -1048,7 +1048,11 @@ speaks another version, or was generated from other member tables, is refused.
   reply or a fault, can be canceled, and can carry a deadline that both sides enforce. One-ways run one at a time in
   arrival order. A stream sends at most 16 items ahead of the reader's credit. Objects lent across are handles; a
   released or revoked handle answers `Released` or `Denied` with its permission, and only an id never lent on that
-  connection is a violation. Each side queues at most 1,024 frames or 32 MiB; a runner that stops reading is cut off.
+  connection is a violation. A runner queues at most 1,024 frames or 32 MiB. The host cuts off a runner that stops
+  reading: past 1,024 queued frames once the runner has left one frame untaken for 15 seconds, and at 65,536 frames or
+  32 MiB in any case. How fast the host sends is never the runner's fault: a burst of input waits in the queue, and a
+  runner takes one-ways faster than it runs them without ending the channel. The host does end it for a runner that
+  has more than 1,024 one-ways waiting to run.
 - Descriptors travel with a frame as SCM_RIGHTS on Unix; on Windows the host duplicates a handle into the runner,
   which holds no handle to the host and so cannot send one. Any descriptor the host receives is closed as it
   arrives, even inside a frame that never completes, so a runner cannot fill the host's descriptor table. The runner

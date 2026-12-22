@@ -82,7 +82,8 @@ lent across it, and the process at its other end. [the Plugin API spec](../Tered
 ## Checks
 
 Each mode below is also a suite case. `--plugin-channel` covers the codec, protocol violations against the loopback, descriptors sent
-beside an unfinished frame on the Unix transport, and the runner's `probe echo` and `probe avalonia-private` modes,
+beside an unfinished frame on the Unix transport, bursts past 1,024 frames (a late reader gets them all in order, one
+that stops reading is cut off), and the runner's `probe echo` and `probe avalonia-private` modes,
 including the tables' hash in `Hello`, the refusal of a runner with another, and a child of the runner that does not
 hold its channel. `--plugin-isolated-ui` runs the outsider fixture in `plugin` mode through the host and the app,
 and `--plugin-surface` checks the tile codec, moves and the relay's caps, then its views as pixels in the app. `--plugin-crossing` pins the

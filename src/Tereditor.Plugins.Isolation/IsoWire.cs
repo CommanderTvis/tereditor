@@ -14,9 +14,17 @@ public static class IsoWire
     public const int FrameBytes = 4 * 1024 * 1024;
     /// <summary>Items a stream may send ahead of the receiver's credit.</summary>
     public const int StreamWindow = 16;
-    /// <summary>Each side's outbound queue holds at most this many frames and <see cref="QueueBytes"/>.</summary>
+    /// <summary>
+    /// The runner's outbound queue holds at most this many frames. The host's may hold more, up to <see cref="MostQueueFrames"/>,
+    /// while the runner takes them: it cuts the runner off once one frame waits for <see cref="StallLimit"/>.
+    /// </summary>
     public const int QueueFrames = 1024;
+    /// <summary>The frames the host's outbound queue holds at most, however the runner reads: small ones cost more than their bytes.</summary>
+    public const int MostQueueFrames = 64 * 1024;
+    /// <summary>The bytes each side's outbound queue holds at most.</summary>
     public const long QueueBytes = 32L * 1024 * 1024;
+    /// <summary>How long a runner may leave the host's next frame untaken, past <see cref="QueueFrames"/> queued: as long as its UI thread may stop answering.</summary>
+    public static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(15);
     /// <summary>Descriptors one frame may carry.</summary>
     public const int FrameDescriptors = 16;
 

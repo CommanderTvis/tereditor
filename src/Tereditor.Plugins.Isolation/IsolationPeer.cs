@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -81,6 +82,8 @@ public sealed class IsolationPeerOptions
     /// <summary>Handshake and push frames, in the same order as one-ways. Throw <see cref="IsolationProtocolException"/> to end the channel.</summary>
     public Action<ReceivedFrame>? Control { get; init; }
     public Action<string>? Log { get; init; }
+    /// <summary>How long the other side may leave a full queue's next frame untaken before the host cuts it off.</summary>
+    public TimeSpan StallLimit { get; init; } = IsoWire.StallLimit;
 }
 
 /// <summary>
@@ -101,6 +104,8 @@ public sealed class IsolationPeer : IAsyncDisposable
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private long lastId;
     private long queuedFrames, queuedBytes;
+    // When the write under way started (Stopwatch timestamp); 0 between writes.
+    private long writingSince;
     private int serialBacklog;
     private int finished;
     private int started;
@@ -141,7 +146,7 @@ public sealed class IsolationPeer : IAsyncDisposable
         var prepared = transport.Prepare(frame, descriptors ?? []);
         var frames = Interlocked.Increment(ref queuedFrames);
         var bytes = Interlocked.Add(ref queuedBytes, prepared.Length);
-        if (frames > IsoWire.QueueFrames || bytes > IsoWire.QueueBytes)
+        if (bytes > IsoWire.QueueBytes || frames > IsoWire.MostQueueFrames || frames > IsoWire.QueueFrames && (role == IsolationRole.Runner || Stalled))
         {
             Interlocked.Decrement(ref queuedFrames);
             Interlocked.Add(ref queuedBytes, -prepared.Length);
@@ -164,6 +169,10 @@ public sealed class IsolationPeer : IAsyncDisposable
             throw new IOException("The plugin channel closed.");
         }
     }
+
+    // A full queue alone says how fast this side sends, not that the other stopped reading: only a write it has left
+    // waiting for the whole limit does. Between writes the wait is this side's own.
+    private bool Stalled => Interlocked.Read(ref writingSince) is not 0 and var since && Stopwatch.GetElapsedTime(since) > options.StallLimit;
 
     private void TrySend(IsoFrame frame)
     {
@@ -280,11 +289,14 @@ public sealed class IsolationPeer : IAsyncDisposable
         {
             try
             {
-                if (Volatile.Read(ref finished) == 0) transport.Write(frame);
+                if (Volatile.Read(ref finished) != 0) continue;
+                Interlocked.Exchange(ref writingSince, Stopwatch.GetTimestamp());
+                transport.Write(frame);
             }
             catch (Exception error) { Fail(error is IOException ? null : error); }
             finally
             {
+                Interlocked.Exchange(ref writingSince, 0);
                 foreach (var descriptor in referenced) descriptor.DangerousRelease();
                 Interlocked.Decrement(ref queuedFrames);
                 Interlocked.Add(ref queuedBytes, -frame.Length);
@@ -305,7 +317,8 @@ public sealed class IsolationPeer : IAsyncDisposable
 
     private void Serially(Action action)
     {
-        if (Interlocked.Increment(ref serialBacklog) > IsoWire.QueueFrames)
+        // The runner trusts the host, whose burst of input may arrive before its first one-way gets to run.
+        if (Interlocked.Increment(ref serialBacklog) > IsoWire.QueueFrames && role == IsolationRole.Host)
             throw new IsolationProtocolException("The plugin sent one-way calls faster than they could run.");
         serial.Writer.TryWrite(action);
     }
