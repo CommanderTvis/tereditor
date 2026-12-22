@@ -23,7 +23,7 @@ public static class IsoWire
     public const int MostQueueFrames = 64 * 1024;
     /// <summary>The bytes each side's outbound queue holds at most.</summary>
     public const long QueueBytes = 32L * 1024 * 1024;
-    /// <summary>How long a runner may leave the host's next frame untaken, past <see cref="QueueFrames"/> queued: as long as its UI thread may stop answering.</summary>
+    /// <summary>How long a runner may leave the host's next frame untaken, past <see cref="QueueFrames"/> queued. A host gives a plugin's UI thread as long to answer by default.</summary>
     public static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(15);
     /// <summary>Descriptors one frame may carry.</summary>
     public const int FrameDescriptors = 16;
