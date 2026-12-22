@@ -180,6 +180,8 @@ internal static class ClaudeCodeChecks
         AgentPaneChecks.ReachHeaderHoldsButtons(app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeConfigPanel"));
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_context"));
         var contextButton = app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "AgentTab_context");
+        // Back on the Context tab the button leaves the heading row for the title's row.
+        AgentPaneChecks.RefreshSharesTitle(app.Window.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "ClaudeConfigPanel"), "ClaudeConfigScope", "ClaudeConfigRefresh");
         var tabStrip = contextButton.GetVisualAncestors().OfType<ScrollViewer>().First();
         tabStrip.Width = 180;
         E2eWorkspace.Settle();

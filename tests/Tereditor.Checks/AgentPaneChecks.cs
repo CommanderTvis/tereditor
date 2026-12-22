@@ -284,7 +284,8 @@ internal static class AgentPaneChecks
             panel.Arrange(new Avalonia.Rect(0, 0, width, 60));
             var (rowBox, refreshBox, addBox, headingBox) = (Box(row), Box(refresh), Box(add), Box(heading));
             var bar = list.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Single(control => control.Orientation == Avalonia.Layout.Orientation.Vertical && control.TemplatedParent == list);
-            var barBox = Box(bar);
+            // The bar's layout slot: the theme's render transform on a resting bar would move a translated origin.
+            var barBox = new Avalonia.Rect(((Visual)bar.GetVisualParent()!).TranslatePoint(bar.Bounds.Position, panel)!.Value, bar.Bounds.Size);
             var boxes = $"row {rowBox}, heading {headingBox}, refresh {refreshBox}, add {addBox}, scrollbar {barBox}";
             Require(rowBox.Contains(refreshBox) && rowBox.Contains(addBox) && rowBox.Right <= width, $"At {width}px both buttons are inside the heading row ({boxes}).");
             Require(refreshBox.Size == addBox.Size && Math.Abs(refreshBox.Top - addBox.Top) < 0.5, $"At {width}px both buttons have one size and line ({boxes}).");
