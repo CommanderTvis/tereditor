@@ -153,8 +153,8 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
   You can still install them.
 - Switch on "Start this agent when the New ACP chat button is clicked" in an agent's pane to make it the default. A click on the ACP button in the workspace's tab strip starts it at once. Right-click the button to list
   every agent, with the default marked, and start any of them. With no default the click asks (or starts the only agent).
-- In the Agent pane, each ACP agent has its own chip with its name and icon, next to Claude Code, Pi and omp. Its tabs show that agent's details
-  and link to Settings › ACP. The plus button after the chips opens Settings › ACP to add an agent. A focused ACP chat selects its agent's chip.
+- In the Agent pane, each ACP agent has its own chip with its name and icon, next to Claude Code, Pi and omp. Its tabs show that agent's details,
+  and its Settings tab links to Settings › ACP. The plus button after the chips opens Settings › ACP to add an agent. A focused ACP chat selects its agent's chip.
   An agent with "Offer this agent in the New ACP chat button and the Agent pane" switched off has no chip.
 - Start a chat with the ACP button in the workspace's tab strip. It runs in the workspace folder; it can read and write
   files and run commands there, and every permission it asks for is shown to you.
@@ -176,7 +176,7 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
   there is no terminal for it, so Pi always opens as a chat there.
 - The chat shows replies, thinking, tool calls with their output, and the model and thinking level, which you can change.
   Earlier Pi sessions of the directory are listed and can be resumed.
-- The Pi pane (side tool) lists what a Pi session here loads: instruction files, extensions, skills, prompt templates and MCP servers, each marked USER or PROJECT. It shows the project trust state, the open chat's commands, model and thinking level, and installs or removes packages with `pi install` and `pi remove`. Change trust with `/trust` in Pi; the pane does not change it.
+- The Pi pane (side tool) lists what a Pi session here loads: instruction files, extensions, skills, prompt templates and MCP servers, each marked USER or PROJECT. It shows the project trust state and the open chat's commands. On the Capabilities tab, "+" adds a package with `pi install`, and a package's menu removes it with `pi remove`. Change trust with `/trust` in Pi; the pane does not change it.
 - Pi asks no permission for its tools, so there is nothing to approve. Rewind, fork and extension dialogs are not available yet.
 - It is not available in a browser tab.
 
