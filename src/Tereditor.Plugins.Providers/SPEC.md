@@ -87,6 +87,8 @@ The Air Gateway plugin depends on this one, has no settings page of its own (its
   Pi and omp `!command`. A real key is never put into an argument, an environment variable, a wrapper, a revive line, host state, a log,
   a settings file or a report. The one exception is Freehand (Freehand launch seam above): its program puts the key the helper prints into Freehand's own process environment, because Freehand reads keys from nothing else.
 
+- `<state>/providers/mcp` beside it holds the sign-ins of MCP servers, with the same rights. It belongs to Agent.Host (`McpTokenStore`, see its [SPEC](../Tereditor.Plugins.Agent.Host/SPEC.md)); this plugin and the `provider-key` helper never read it, and no key id can name it.
+
 ## Launch seams (Pi and omp)
 
 - A chosen source writes the agent's models file first; a source whose file cannot be written is not recorded. The file names the provider's

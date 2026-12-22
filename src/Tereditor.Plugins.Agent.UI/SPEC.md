@@ -41,7 +41,8 @@ the module owns no session, account or terminal state.
     is MCP servers, Plugins or Packages, Skills, then what only some agents have, then Hooks. `Fill` shows the bands or, with none, the one
     sentence "No additional capabilities are configured here." (`NothingText`).
   - `Row` (`RowClass`): the name (13 px) with OFF and the "…" menu at its right; under it the version and chips, the path (a link when the editor
-    opens it, else text) with the scope chip, exact words in code type (`Detail`) and prose (`Description`); a rule under the row. The menu has Edit…,
+    opens it, else text) with the scope chip, exact words in code type (`Detail`) and prose (`Description`); a rule under the row. The menu has a
+    remote server's sign-in first when it has one (`SignIn`), Edit…,
     Turn off or Turn on (`ToggleLabel`, no ellipsis: it acts at once) and a removal, which asks first.
   - `Hint`: remarks about the whole tab (which files a change touches, what tereditor gives the agent) go at its foot.
 - `AgentInstallDialog` is the add dialog of omp and Pi, opened from the "+" menu: the source, an option such as Pi's Project settings, the

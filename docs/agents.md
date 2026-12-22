@@ -165,6 +165,11 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
   `copilot login`".
 - If the agent offers a sign-in in the terminal, press "Run in terminal". It opens a terminal tab with the command shown in the tooltip. Sign in there, then
   press "Check again". A chat that fails because the agent needs a sign-in shows the same list and button.
+- Some remote MCP servers need you to sign in. On the agent's Capabilities tab, such a server says "Needs sign-in". Open its "…" menu and choose "Sign in…". Your browser opens,
+  and tereditor waits for you to finish there. A chat that fails for this reason names the server and has a "Sign in…" button. After you sign in, the chat continues.
+  "Sign out" in the same menu deletes the sign-in from this computer.
+- tereditor keeps the sign-in in a private folder on this computer, next to your model provider keys. It gives the agent the access token when a chat starts.
+  If the token ends during a long chat, press "Try again" on the message. If you set your own Authorization header, tereditor uses that and offers no sign-in.
 
 ## Pi
 

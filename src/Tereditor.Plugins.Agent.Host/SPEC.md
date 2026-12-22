@@ -11,7 +11,7 @@ tags: [plugins, host]
 
 Host code that agent plugins share lives in `Tereditor.Plugins.Agent.Host`: `AgentToolsReader` is the one host call behind every agent's Capabilities tab (`AgentToolsContract.Tools` in the plugin API, merged into each agent's contract; one `tools/list` to the address a session of the workspace gets, grouped by the `tereditor/source` each tool names, so a disabled plugin's tools are absent; a missing or bad server is a plain sentence, never a throw); Pi and omp share the download, version probe,
 file writes, the runner of the pane's changes and the session-file reader for the resume list; Codex, omp and Pi (its terminal presentation)
-share the process poll. The host projects of these three plugins reference this module; none depends on another plugin. It is a library, not a plugin: it has no contract, settings or stored state of its own.
+share the process poll. The host projects of these three plugins reference this module; none depends on another plugin. It is a library, not a plugin: it has no contract and no settings of its own. The only thing it stores is the sign-ins of MCP servers (below).
 
 ## Boundary
 
@@ -50,6 +50,29 @@ Every type is internal and opened to the three host halves and the checks.
   descendant with the agent's name. Sweeps never overlap and arming never sweeps inline. A plugin that runs a downloaded
   copy on Bun also passes a test that says whether a `bun` process is that copy.
 
+## MCP server sign-in (OAuth)
+
+`McpSignIns` signs the user in to a remote MCP server that tereditor hands to an agent. ACP uses it; Pi and omp do not take servers from
+tereditor, and Claude Code and Codex sign in to theirs themselves. It follows the MCP authorization specification, revision 2026-07-28.
+
+- Nothing runs by itself. `StartAsync` runs on the user's click, `TokenAsync` when a chat starts, `RefusedAsync` when a chat failed. There is no timer.
+  The host never opens a browser: `StartAsync` answers the address, and the client that asked opens it.
+- Flow (`McpOAuth`): one request to the server; on a 401, protected resource metadata (the challenge's `resource_metadata`, else the two
+  well-known places), authorization server metadata (OAuth and OpenID forms), dynamic client registration as a native app, then authorization code
+  with PKCE S256, `state` and `resource`. Scopes come from the challenge, else from the metadata. A service that does not say it takes S256, or has no registration
+  endpoint, is refused with a plain sentence.
+- Addresses: https only. Plain http passes only between loopback addresses, so a server on the web cannot name a local service. The
+  resource metadata must be on the server's own origin and name the server; the issuer must match its document exactly. Redirects are not
+  followed. A request has 15 s and an answer 256 KB.
+- Callback (`McpCallbackListener`): 127.0.0.1 only, a random port, one exact path. It takes one answer, then closes; it also closes on Cancel and
+  after five minutes. Requests for another path, method or host name do not count as the answer. `state` is checked first, then `iss`, then the
+  code. The pages are fixed text.
+- Tokens (`McpTokenStore`): `<state>/providers/mcp/<SHA-256 of the address>`, beside the model provider keys and with the same rights (0700 and
+  0600, written atomically). The address is the key: two servers with one address share a sign-in, and a changed address never gets the old
+  token. Tokens are never in plugin state, a log, an address or a message; messages name a host, a status and a short error code at most.
+- Refresh: an agent cannot renew its token, so a chat's start renews one past half of its life. One refresh at a time per address. A refused
+  refresh deletes the tokens. Sign out deletes them on this computer only; the service is not told.
+
 Not shared, on purpose: Pi's chat over RPC (omp has no chat), the configuration and context readers (Pi and omp discover files by
 different rules), the Claude Code plugin's process poll (its own `AgentWatch` in `src/Tereditor.Plugins.ClaudeCode/Host`: it also
 reads Windows, runs on a steppable timer and reports changed workspaces) and the launch lines.
@@ -59,4 +82,5 @@ reads Windows, runs on a steppable timer and reports changed workspaces) and the
 `--pi` and `--omp` run `ManagedAgentChecks.Download` against a fixture `bun` for each pin. `--codex` and `--omp` cover
 process rows, zombies, nested tereditor apps, agents started by agents and the managed Bun copy; `--agent-launches` reads
 the UI launch marker from real processes and follows a replaced agent. `--agent-resume` covers `AgentSessionScan` (the
-line cap, sub-folders skipped, the file limit and cancellation) through Pi's and omp's resume lists.
+line cap, sub-folders skipped, the file limit and cancellation) through Pi's and omp's resume lists. `--acp-mcp-sign-in` covers the MCP
+sign-in against an OAuth server on loopback (`FakeOAuthServer`).

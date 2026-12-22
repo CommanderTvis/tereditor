@@ -94,9 +94,15 @@ internal sealed class McpSignIns(McpTokenStore store, Action changed, Action<str
             if (End(key, flow)) Note(key, null);
             throw new McpSignInException("The sign-in was canceled.");
         }
-        catch (Exception error) when (error is McpSignInException or System.Net.Sockets.SocketException)
+        catch (Exception error)
         {
-            var problem = error is McpSignInException ? error.Message : "tereditor could not open a port on this computer for the browser's answer.";
+            // Whatever a server's documents cause, the row never stays at waiting.
+            var problem = error switch
+            {
+                McpSignInException => error.Message,
+                System.Net.Sockets.SocketException => "tereditor could not open a port on this computer for the browser's answer.",
+                _ => Unexpected(error)
+            };
             if (End(key, flow)) Note(key, new(McpSignInStatus.Needed, problem));
             throw new McpSignInException(problem);
         }
@@ -126,11 +132,19 @@ internal sealed class McpSignIns(McpTokenStore store, Action changed, Action<str
             catch (OperationCanceledException) { return; }
             catch (McpSignInException error) { problem = error.Message; }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { problem = "tereditor could not store the sign-in on this computer."; }
+            catch (Exception error) { problem = Unexpected(error); }
         }
         if (!End(key, flow)) return;
         if (problem is not null) log("the sign-in to an MCP server did not work: " + problem);
         Note(key, problem is null ? null : new(McpSignInStatus.Needed, problem));
         ended(key, problem);
+    }
+
+    // The type only: the message may repeat what a server sent.
+    private string Unexpected(Exception error)
+    {
+        log("a sign-in to an MCP server ended with " + error.GetType().Name);
+        return "The sign-in did not work. Try again.";
     }
 
     // True when this flow was still the one in charge.
