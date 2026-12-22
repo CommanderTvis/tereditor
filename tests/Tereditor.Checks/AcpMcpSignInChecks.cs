@@ -415,6 +415,7 @@ internal static class AcpMcpSignInChecks
         await Refused(Edited("issuer", "token_endpoint", "http://auth.example.com/token"), "does not use https", "A token service without https is not used.", "/register");
         await Refused(Edited("issuer", "registration_endpoint", null), "register themselves", "A service without registration is named as the reason.");
         await Refused(Answered("/meta/mcp", new(200, new string(' ', 300_000))), "too large", "An answer that is too large is dropped.");
+        await Refused(Answered("/meta/mcp", new(200, """{"resource":"a","resource":"b"}""")), "does not say where", "A document that names a field twice is not used.");
         await Refused(Answered("/meta/mcp", new(302, Location: "/.well-known/oauth-protected-resource/mcp")), "does not say where", "A redirect is not followed.", "/.well-known/oauth-protected-resource/mcp");
         await Refused(Answered("/register", new(400, """{"error":"invalid_redirect_uri","error_description":"SENTINEL"}""")), "invalid_redirect_uri)", "A refused registration gives its short reason.");
         await Refused(Answered("/mcp", new(500)), "status 500", "A server that fails is not taken for one that asks for a sign-in.");

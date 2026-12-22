@@ -299,7 +299,7 @@ internal static partial class McpOAuth
             buffer.Write(chunk, 0, read);
             if (buffer.Length > MaxBody) throw new McpSignInException(request.RequestUri!.Host + " sent an answer that is too large.");
         }
-        try { return ((int)response.StatusCode, JsonNode.Parse(buffer.ToArray(), documentOptions: new() { MaxDepth = 32 }) as JsonObject); }
+        try { return ((int)response.StatusCode, JsonNode.Parse(buffer.ToArray(), documentOptions: new() { MaxDepth = 32, AllowDuplicateProperties = false }) as JsonObject); }
         catch (JsonException) { return ((int)response.StatusCode, null); }
     }, cancellationToken);
 
