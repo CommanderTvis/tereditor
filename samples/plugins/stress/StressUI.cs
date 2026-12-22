@@ -49,6 +49,7 @@ public sealed class StressUI : PluginUIModule
         Add("StressHang", "Hang the host half", () => _ = Call(context, StressContract.Hang));
         Add("StressLoop", "Loop forever", () => _ = Call(context, StressContract.Loop));
         Add("StressThrow", "Throw", () => Dispatcher.UIThread.Post(() => throw new InvalidOperationException("The stress test threw on purpose.")));
+        Add("StressThrowDrawing", "Throw while drawing", () => DispatcherTimer.RunOnce(ThrowDrawing, TimeSpan.FromMilliseconds(300)));
         Add("StressExit", "Exit", () => Environment.Exit(3));
         Add("StressMemory", "Use all memory", Devour);
         Add("StressHuge", "Huge view", () => panel.Children.Add(new Border { Name = "StressHugeBox", Width = 8000, Height = 30000, Background = Ui.Accent }));
@@ -94,6 +95,13 @@ public sealed class StressUI : PluginUIModule
         panel.Children.Add(Spinner());
 
         return new ScrollViewer { Name = "StressScroll", Content = panel };
+    }
+
+    // Holds the thread until the next frame is due, so the frame's own pass is what runs the job that throws.
+    private static void ThrowDrawing()
+    {
+        Spin(TimeSpan.FromMilliseconds(400));
+        Dispatcher.UIThread.Post(() => throw new InvalidOperationException("The stress test threw while drawing."), DispatcherPriority.SystemIdle);
     }
 
     private static MenuFlyout Menu()

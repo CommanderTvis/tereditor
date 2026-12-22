@@ -44,7 +44,7 @@ internal static class PluginSurfaceChecks
     private const string Id = "outsider-ui";
     private static readonly string[] Names = ["OutsiderClick", "OutsiderList", "OutsiderNote", "OutsiderFlood", "OutsiderMenuTarget", "OutsiderMore", "OutsiderTip",
         "OutsiderMenuCount", "OutsiderFlyoutCount", "OutsiderLink", "OutsiderIme", "OutsiderAsk", "OutsiderDialogYes", "HelloAdd", "HelloCounter", "HelloSketch",
-        "StressButtons", "StressLag", "StressFreeze", "StressHang", "StressLoop", "StressThrow", "StressExit", "StressMemory", "StressHuge", "StressSpam", "StressText", "StressPaste", "StressCopy",
+        "StressButtons", "StressLag", "StressFreeze", "StressHang", "StressLoop", "StressThrow", "StressThrowDrawing", "StressExit", "StressMemory", "StressHuge", "StressSpam", "StressText", "StressPaste", "StressCopy",
         "StressCombo", "StressCheck", "StressSlider", "StressSliderValue", "StressDragThumb", "StressDrag", "StressDropped", "StressDrop", "StressAnimate", "StressFrames",
         "StressHugePopup", "StressRepaint", "StressSlow", "StressQuick", "StressMenu", "StressPicked", "StressMenuFirst", "StressMenuMore", "StressMenuDeep", "StressHugePopupBox", "StressIme", "StressList", "StressDragOut"];
 

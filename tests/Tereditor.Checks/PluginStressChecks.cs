@@ -331,6 +331,7 @@ internal static class PluginStressChecks
         Misbehave(app, ref stress, "StressSpam", "a flood", recovers: null);
         Misbehave(app, ref stress, "StressFreeze", "a frozen UI thread", recovers: false, reason: "did not respond");
         Misbehave(app, ref stress, "StressThrow", "a throw", recovers: false, reason: "The plugin crashed: System.InvalidOperationException: The stress test threw on purpose.");
+        Misbehave(app, ref stress, "StressThrowDrawing", "a throw while drawing", recovers: false, reason: "The plugin crashed: System.InvalidOperationException: The stress test threw while drawing.");
         Misbehave(app, ref stress, "StressExit", "an exit", recovers: false, reason: "exited with code 3");
         Misbehave(app, ref stress, "StressMemory", "a memory blowup", recovers: false, reason: "more than 768 MiB");
 

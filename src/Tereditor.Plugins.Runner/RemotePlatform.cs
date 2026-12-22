@@ -84,12 +84,28 @@ internal static class RemotePlatform
         var dispatcher = Dispatcher.UIThread;
         for (var round = 0; round < 10; round++)
         {
-            dispatcher.RunJobs();
+            RunJobs(dispatcher);
             timer?.ForceTick();
             if (!dispatcher.HasJobsWithPriority(DispatcherPriority.SystemIdle)) return;
         }
-        dispatcher.RunJobs();
+        RunJobs(dispatcher);
     }
+
+    private static Exception? thrown;
+
+    // A job is the plugin's own work, wherever it happens to run.
+    private static void RunJobs(Dispatcher dispatcher)
+    {
+        try { dispatcher.RunJobs(); }
+        catch (Exception error)
+        {
+            thrown = error;
+            throw;
+        }
+    }
+
+    /// <summary>Whether <paramref name="error"/> came out of a dispatcher job that <see cref="Settle"/> ran: unhandled, as it is when the main loop runs the job.</summary>
+    public static bool Unhandled(Exception error) => ReferenceEquals(error, thrown);
 
     private sealed class RemoteWindowingPlatform : IWindowingPlatform
     {

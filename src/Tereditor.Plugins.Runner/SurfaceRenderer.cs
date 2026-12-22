@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.ExceptionServices;
 
 using Avalonia;
 using Avalonia.Controls;
@@ -230,6 +231,13 @@ internal sealed class SurfaceRenderer
             {
                 using var focus = RemotePlatform.Enter(view.Context);
                 view.Tick();
+            }
+            catch (Exception error) when (RemotePlatform.Unhandled(error))
+            {
+                // A plugin's job that throws while a pass runs it crashes the process, as it does at any other time. It
+                // is thrown from a job of its own: Avalonia drops what a timer's tick throws, and the timer runs passes.
+                Dispatcher.UIThread.Post(() => ExceptionDispatchInfo.Throw(error), DispatcherPriority.Send);
+                return;
             }
             catch (Exception error)
             {

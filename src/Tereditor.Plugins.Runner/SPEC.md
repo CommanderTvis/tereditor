@@ -37,6 +37,8 @@ nothing it starts holds it.
   slot, with the changed tiles as damage, when the host lent one for the top-level's size; it asks once per size and
   sends tiles while it waits or after a refusal), sends
   scrolling as moves (a `ScrollViewer.ScrollChanged` class handler) and applies the client's input, focus and size.
+  A pass that cannot send its frame closes its surface; a job of the plugin that throws while a pass runs it crashes
+  the process, as it does at any other time.
   `RemoteDragSource` (the backend's drag source) sends a drag the plugin starts to the client of its surface.
   A keyframe request (`surface.keyframe`, from a client that reconnected) stops waiting for the frame in flight and
   sends the next frame whole, from transparent, marked as a keyframe; the surface's popups do the same.
