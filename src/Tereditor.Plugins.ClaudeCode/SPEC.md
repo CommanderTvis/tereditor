@@ -1079,7 +1079,20 @@ Inside a real tmux pane the teammate itself then sees `TMUX` and calls `show -gv
 tab-separated fields; a tereditor teammate terminal has no `TMUX`, so it makes neither call. Read from the CLI's bundle, not
 traced: a second teammate calls `list-windows -t claude-swarm -F #{window_name}`, `split-window -d -t <pane> -v|-h -P -F
 #{pane_id} -- cat` and `select-layout … tiled`, and some paths call `show-options -Av -t <pane> default-shell`,
-`new-window` and `resize-pane`. The drift check lists the 14 commands the installed CLI's tmux backend names.
+`new-window` and `resize-pane`.
+
+Traced again from 2.1.353 and 2.1.355 (Linux x64, 2026-12-22) with a scripted model API and two teammates, `scout` and
+`critic`: both send the calls above with the same arguments, the second teammate's `list-windows`, `split-window` and
+`select-layout` included, and `kill-pane` after a teammate shuts down. Claude Code still drives tmux.
+
+The drift check reads the installed CLI in one of two forms. 2.1.335 has JavaScript source with a module that exports
+`TmuxBackend`: the check reads the 14 commands that module names. 2.1.353 and 2.1.355 are bytecode: no module export and
+no quoted command names, only one string table that holds each string once. There the check knows the backend by the text
+`TmuxBackend not registered` and looks for every tmux 3.4 command name in the whole binary (23 found). It fails on a name
+that is not emulated, not in `KnownNotEmulated` and not one the CLI has for other work (`list-clients`, `load-buffer`,
+`rename-session`). So it cannot see the backend starting to send one of those names: only a new trace can. With neither
+form, it skips when the CLI names no `split-window` or `respawn-pane`, and fails otherwise. The versions between 2.1.335
+and 2.1.353, and the macOS binary, were not read.
 
 `TmuxEmulator` keeps sessions, windows and panes per lead and server (numbers are never reused) and answers these and
 `display-message`, `send-keys` (key names typed), `capture-pane` (empty), `resize-pane`, `last-pane`,
@@ -1123,8 +1136,8 @@ everyone) with its summary, a protocol message's type or its text, and `TaskCrea
 changes. Claude Code 2.1.348 has no TeamCreate tool: the team is named from the session (`session-<first 8 of its id>`).
 `--claude-chat-host` replays the recorded frame live and from a transcript.
 
-Fragile: the protocol is Claude Code's internal one (the version-drift check reads the installed CLI's tmux backend and fails
-on a command the emulator does not know); teams live in host memory and are lost on a host restart; a teammate whose
+Fragile: the protocol is Claude Code's internal one (the version-drift check reads the installed CLI and fails on a tmux
+command the emulator does not know); teams live in host memory and are lost on a host restart; a teammate whose
 process exits by itself leaves a shell in its terminal. Checks: `--agent-teams` (trace replay byte for byte, a real tmux
 oracle when tmux is installed, the shim and host end to end with fake teammates, version drift, the workbench companion and
 header, light and dark renders under `artifacts/agent-teams`); `--claude-code` covers the setting and the launcher item.

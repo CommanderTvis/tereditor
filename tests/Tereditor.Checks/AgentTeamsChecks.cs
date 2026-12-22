@@ -399,8 +399,15 @@ internal static partial class AgentTeamsChecks
     };
 
     /// <summary>
-    /// Reads the installed CLI's tmux backend (the module that exports <c>TmuxBackend</c>, plus the backend registry's
-    /// <c>tmux -V</c> probe) and fails when it builds a tmux command the emulator does not answer.
+    /// Commands a bytecode CLI names for work that is not teams. Only the whole-binary scan needs them: its strings are
+    /// not grouped by module, so a use of these cannot be told apart from the backend's.
+    /// </summary>
+    private static readonly HashSet<string> NamedElsewhereInCli = new(StringComparer.Ordinal) { "list-clients", "load-buffer", "rename-session" };
+
+    /// <summary>
+    /// Fails when the installed CLI names a tmux command the emulator does not answer. A CLI with JavaScript source is read
+    /// at its tmux backend (the module that exports <c>TmuxBackend</c>, plus the backend registry's <c>tmux -V</c> probe). A
+    /// bytecode CLI (2.1.353) has no modules to read, only one table that holds each string once, so all of it is scanned.
     /// </summary>
     private static void DriftCheck()
     {
@@ -410,18 +417,38 @@ internal static partial class AgentTeamsChecks
             Console.WriteLine("SKIP agent teams version drift: no claude CLI on PATH.");
             return;
         }
-        var text = Encoding.Latin1.GetString(File.ReadAllBytes(path));
+        var bytes = File.ReadAllBytes(path);
+        var text = Encoding.Latin1.GetString(bytes);
         var backend = Regex.Match(text, @"export\{\w+ as TmuxBackend\}");
-        if (!backend.Success)
-            throw new InvalidOperationException($"The claude CLI at {path} has no TmuxBackend module: Claude Code changed how it drives tmux; trace it again (SPEC.md, Agent teams).");
-        var start = text.LastIndexOf("// @bun", backend.Index, StringComparison.Ordinal);
-        var module = text[Math.Max(0, start)..(backend.Index + backend.Length)];
-        var used = CommandLiteral().Matches(module).Select(match => match.Groups[1].Value).Where(TmuxVocabulary.Contains).ToHashSet();
-        var unknown = used.Where(command => !TmuxEmulator.Commands.Contains(command) && !TmuxEmulator.KnownNotEmulated.Contains(command)).ToArray();
-        Require(unknown.Length == 0, $"The installed claude CLI ({path}) sends tmux commands the shim does not know: {string.Join(", ", unknown)}. Add them to TmuxEmulator and the trace in SPEC.md.");
+        HashSet<string> used;
+        string source;
+        if (backend.Success)
+        {
+            var start = text.LastIndexOf("// @bun", backend.Index, StringComparison.Ordinal);
+            var module = text[Math.Max(0, start)..(backend.Index + backend.Length)];
+            used = CommandLiteral().Matches(module).Select(match => match.Groups[1].Value).Where(TmuxVocabulary.Contains).ToHashSet();
+            source = "the CLI's tmux backend uses";
+        }
+        else
+        {
+            used = TmuxVocabulary.Where(command => bytes.AsSpan().IndexOf(Encoding.ASCII.GetBytes(command)) >= 0).ToHashSet();
+            if (!text.Contains("TmuxBackend not registered", StringComparison.Ordinal))
+            {
+                if (!used.Contains("split-window") && !used.Contains("respawn-pane"))
+                {
+                    Console.WriteLine($"SKIP agent teams version drift: the claude CLI at {path} has no tmux backend and names no command that starts a teammate pane.");
+                    return;
+                }
+                throw new InvalidOperationException($"The claude CLI at {path} starts tmux panes, but its TmuxBackend is not found in either known form: trace it again (SPEC.md, Agent teams).");
+            }
+            used.ExceptWith(NamedElsewhereInCli);
+            source = "the CLI's binary names";
+        }
+        var unknown = used.Where(command => !TmuxEmulator.Commands.Contains(command) && !TmuxEmulator.KnownNotEmulated.Contains(command)).Order().ToArray();
+        Require(unknown.Length == 0, $"The installed claude CLI ({path}) names tmux commands the shim does not know: {string.Join(", ", unknown)}. Trace what it sends (SPEC.md, Agent teams), then add them to TmuxEmulator.");
         Require(used.Contains("respawn-pane") && used.Contains("split-window") && used.Contains("kill-pane"),
             "The CLI's tmux backend still launches teammates by split-window, respawn-pane and kill-pane: " + string.Join(", ", used.Order()));
-        Console.WriteLine($"PASS agent teams version drift: the CLI's tmux backend uses {used.Count} commands, all answered ({string.Join(", ", used.Order())})");
+        Console.WriteLine($"PASS agent teams version drift: {source} {used.Count} commands, none unknown to the shim ({string.Join(", ", used.Order())})");
     }
 
     private static string? FindClaude()
