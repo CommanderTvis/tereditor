@@ -47,7 +47,8 @@ flowchart LR
 ```
 
 A spec has nonempty scalar `id` and `type` frontmatter fields. YAML supports flow/block lists,
-quoted values, BOM and CRLF; malformed frontmatter is ignored. Unknown types are accepted on
+quoted values, BOM and CRLF; malformed frontmatter is ignored, and a key that contains itself never
+ends the process (`--specs` checks it). Unknown types are accepted on
 reads. In a Git worktree the candidates are the Markdown files Git does not ignore, tracked or
 untracked (`git ls-files --cached --others --exclude-standard`), so ignored fixtures and build
 output never enter the graph; a folder without Git is walked instead. Either way symlinks are
