@@ -9,13 +9,17 @@ what changed, checks run, what was not verified). Keep roughly the last twenty e
 oldest, and delete any entry whose facts have moved into a spec or STATUS.md or that a later entry supersedes. No
 build logs, step-by-step progress or rebase notes.
 
+## 2026-12-22 — Claude settings reference regenerated
+
+The reference matches the live docs: 264 keys, 16 new, none dropped; `advisorModel` stays omitted. `feedbackDrafts` is now a removed key, so it is not offered. The generator also reads closed values listed under a bare "string". Checked in the cloud: build, `--setting-words`, `--claude-code`, `--settings`, format. Not seen in the running app.
+
 ## 2026-12-21 — Antigravity usage and chat layout fixes
 
 Antigravity's Account tab has a Check usage button that runs `antigravity usage --json` (never on its own, self-update off) and shows quota bars or the raw text; the parser follows the CLI's changelog, real output not seen. Chat: background subagents and shells fold into one capped, compact list; Effort and More models share one submenu chevron; the queued-message editor fits any pane width. Checked in the cloud (focused modes) and CI; none seen in the running app.
 
 ## 2026-12-21 — Fixes: Tailscale, Cmd+, in terminal, Codex, Air Gateway, Claude pane, Freehand, Advisor
 
-Tailscale pairing shows the CLI's own message instead of a JSON error. Bound app chords such as Cmd+, win over a focused terminal (not proven on a real Mac). Codex skips the writable-roots override when launched with `--remote`. Air Gateway settings page tidied, with a "What is Air Gateway?" link. The Claude pane has one + button with an add menu. Freehand download used `uv tool run tool install`; now only uv's program is used. Claude Code's Advisor is removed (Omp keeps its own); the two Claude reads skip unknown keys so old profiles keep settings and chats. Checked in the cloud (focused modes) and CI. Open: agent teams check drifts against Claude Code 2.1.353; the settings reference is behind the live docs.
+Tailscale pairing shows the CLI's own message instead of a JSON error. Bound app chords such as Cmd+, win over a focused terminal (not proven on a real Mac). Codex skips the writable-roots override when launched with `--remote`. Air Gateway settings page tidied, with a "What is Air Gateway?" link. The Claude pane has one + button with an add menu. Freehand download used `uv tool run tool install`; now only uv's program is used. Claude Code's Advisor is removed (Omp keeps its own); the two Claude reads skip unknown keys so old profiles keep settings and chats. Checked in the cloud (focused modes) and CI. Open: agent teams check drifts against Claude Code 2.1.353.
 
 ## 2026-12-21 — Public website: one designed home page and Launch button
 
@@ -92,7 +96,3 @@ The chat footer lays out through `ChatFooterPanel`: chips drop under the "+" in 
 ## 2026-12-09 — ACP/Pi chat rename, Changes hash check, one tereditor-tools row
 
 Renaming an ACP chat (every ACP child agent) and a Pi chat now has a handler; `--chat-commands` fails when a command the chat view sends has none. Every agent page shows tereditor's own tools through one shared row (`--agent-consistency`). The Changes commit-hash click could not be reproduced: only a regression check landed, the suspects are a stuck git-loading state and a slow commit read. Not verified live: Pi's `set_session_name` against a real Pi; the macOS native popup.
-
-## 2026-12-09 — Forge: Gitea and Forgejo over tea
-
-New builtin plugin Gitea shows Gitea and Forgejo repositories in the Forge pane through `tea` (only hosts with a tea login; issues, pull requests with writes and merge, runs on Gitea, releases, labels, notifications). The Forge contract gained forge-neutral extension points. Also a watchdog fix for a stale runtime socket. The job's AGENTS.md line about forges was not merged. Checked in the cloud: build, format, focused modes, full suite but agent-teams (this VM's Claude CLI differs); live tests against Gitea 28.4 and Forgejo 11.0.7. Not verified: macOS, packaging, NativeAOT, Android, Browser, a real https server.
