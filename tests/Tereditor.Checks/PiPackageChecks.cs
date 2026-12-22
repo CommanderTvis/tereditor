@@ -130,23 +130,35 @@ internal static class PiPackageChecks
             static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
             Wait(() => panel.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "PiPackageRow" && Equals(control.Tag, "npm:@user/pkg")), "the listed package shows");
-            Require(panel.GetLogicalDescendants().OfType<AgentInstallForm>().Count() == 1, "the add form is the shared AgentInstallForm");
-            var source = Named<TextBox>("PiPackageSource");
-            var install = Named<Button>("PiPackageInstall");
             var result = Named<SelectableTextBlock>("PiPackageResult");
-            Require(AutomationName(install) == "Install…" && AutomationName(Named<Button>("PiPackageRemove")) == "Remove…", "both actions end with an ellipsis, since they ask first");
-            Wait(() => install.IsEnabled, "Install… is available once the status is read");
+            var cancel = Named<Button>("PiPackageCancel");
+            T InDialog<T>(string name) where T : Control => (((Control?)Dialog("PiPackageDialog")!.Surface ?? Dialog("PiPackageDialog")!).GetVisualDescendants().OfType<T>()).Single(control => control.Name == name);
+            bool Idle() => !Named<Button>("PiPackageCancel").IsVisible && AgentConsistencyChecks.Entry(panel, "PiPackageAdd", "PiPackageAdd_package").IsEnabled;
+            // Opens the add dialog from the title row's menu; the box starts with what was typed before.
+            void Open(string startsWith)
+            {
+                AgentConsistencyChecks.Choose(panel, "PiPackageAdd", "PiPackageAdd_package");
+                Wait(() => Dialog("PiPackageDialog") is not null, "Package… opens the add dialog");
+                Require((InDialog<TextBox>("PiPackageSource").Text ?? "") == startsWith, "the add dialog starts with \"" + startsWith + "\", not " + InDialog<TextBox>("PiPackageSource").Text);
+            }
+            Require(Equals(AgentConsistencyChecks.Entry(panel, "PiPackageAdd", "PiPackageAdd_package").Header, "Package…") && Equals(AgentConsistencyChecks.Entry(panel, "PiPackageMenu", "PiPackageRemove").Header, "Remove…"),
+                "both actions end with an ellipsis, since a dialog opens");
+            Wait(Idle, "Package… is available once the status is read");
 
             // An option-like source is refused before any dialog.
-            source.Text = "--force";
-            Click(install);
-            Wait(() => result.IsVisible && result.Text!.Contains("option", StringComparison.Ordinal), "an option-like source is refused in the pane");
+            Open("");
+            Require(InDialog<Button>("PiPackageInstall").GetVisualDescendants().OfType<TextBlock>().Single().Text == "Install…", "Install… asks before it runs");
+            var hint = InDialog<TextBlock>("PiPackageHint");
+            Require(hint.Text!.StartsWith("Installs with pi install.", StringComparison.Ordinal) && hint.TextWrapping == Avalonia.Media.TextWrapping.Wrap && hint.TextTrimming == Avalonia.Media.TextTrimming.None, "the hint is whole and wraps");
+            InDialog<TextBox>("PiPackageSource").Text = "--force";
+            Click(InDialog<Button>("PiPackageInstall"));
+            Wait(() => InDialog<TextBlock>("PiPackageProblem") is { IsVisible: true } problem && problem.Text!.Contains("option", StringComparison.Ordinal), "an option-like source is refused in the add dialog");
             Require(Dialog("PiInstallDialog") is null && Calls().Length == 0, "a refused source opens no dialog and runs nothing");
 
             // The dialog names the source, the command, where it lands and the risk; Cancel runs nothing.
-            source.Text = "npm:@s/p";
-            Named<CheckBox>("PiPackageLocal").IsChecked = true;
-            Click(install);
+            InDialog<TextBox>("PiPackageSource").Text = "npm:@s/p";
+            InDialog<CheckBox>("PiPackageLocal").IsChecked = true;
+            Click(InDialog<Button>("PiPackageInstall"));
             Wait(() => Dialog("PiInstallDialog") is not null, "Install… asks first");
             var words = Words(Dialog("PiInstallDialog")!);
             Require(words.Contains("Source: npm:@s/p", StringComparison.Ordinal) && words.Contains("Runs: pi install npm:@s/p -l", StringComparison.Ordinal) &&
@@ -158,38 +170,41 @@ internal static class PiPackageChecks
             for (var pass = 0; pass < 20; pass++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(10); }
             Require(Calls().Length == 0, "Cancel installs nothing");
 
-            // Install in the dialog runs exactly what it named.
-            Click(install);
+            // Install in the confirmation runs exactly what it named. The add dialog kept the source and the scope.
+            Open("npm:@s/p");
+            Require(InDialog<CheckBox>("PiPackageLocal").IsChecked == true, "the add dialog keeps Project settings");
+            Click(InDialog<Button>("PiPackageInstall"));
             Wait(() => Dialog("PiInstallDialog") is not null, "Install… asks again");
             Press("PiInstallDialog", AgentConfirm.AcceptName);
-            Wait(() => result.Text?.Contains("done install npm:@s/p", StringComparison.Ordinal) == true && install.IsEnabled, "the confirmed install runs");
-            Require(Calls() == "install npm:@s/p -l\n" && source.Text?.Length is null or 0 && result.Text!.Contains("Start a new Pi session", StringComparison.Ordinal),
+            Wait(() => result.Text?.Contains("done install npm:@s/p", StringComparison.Ordinal) == true && Idle(), "the confirmed install runs");
+            Require(Calls() == "install npm:@s/p -l\n" && result.Text!.Contains("Start a new Pi session", StringComparison.Ordinal),
                 "the confirmed install ran pi install with the source and -l only: " + Calls());
 
             // A failure is shown in red with Pi's words.
-            source.Text = "fail-source";
-            Named<CheckBox>("PiPackageLocal").IsChecked = false;
-            Click(install);
+            Open("");
+            Require(InDialog<CheckBox>("PiPackageLocal").IsChecked == false, "a finished install clears the add dialog");
+            InDialog<TextBox>("PiPackageSource").Text = "fail-source";
+            Click(InDialog<Button>("PiPackageInstall"));
             Wait(() => Dialog("PiInstallDialog") is not null, "Install… asks first");
             Press("PiInstallDialog", AgentConfirm.AcceptName);
-            Wait(() => result.Text?.Contains("404 Not Found", StringComparison.Ordinal) == true && install.IsEnabled, "Pi's error is shown");
+            Wait(() => result.Text?.Contains("404 Not Found", StringComparison.Ordinal) == true && Idle(), "Pi's error is shown");
             Require(result.Foreground == Ui.Danger, "a failure reads as an error");
 
             // Cancel stops a running install from the pane.
-            source.Text = "hang-source";
-            Click(install);
+            Open("fail-source");
+            InDialog<TextBox>("PiPackageSource").Text = "hang-source";
+            Click(InDialog<Button>("PiPackageInstall"));
             Wait(() => Dialog("PiInstallDialog") is not null, "Install… asks first");
             Press("PiInstallDialog", AgentConfirm.AcceptName);
-            var cancel = Named<Button>("PiPackageCancel");
-            Wait(() => cancel.IsVisible && !install.IsEnabled && Calls().Contains("hang-source", StringComparison.Ordinal), "the install runs and offers Cancel");
+            Wait(() => cancel.IsVisible && !Idle() && Calls().Contains("hang-source", StringComparison.Ordinal), "the install runs and offers Cancel");
             Click(cancel);
-            Wait(() => result.Text == "Canceled." && install.IsEnabled && !cancel.IsVisible, "Cancel stops the install");
+            Wait(() => result.Text == "Canceled." && Idle() && !cancel.IsVisible, "Cancel stops the install");
             Require(!PiChecks.SleepRuns("sleep 293"), "the canceled Pi's process tree is gone");
 
             // Remove… asks first and names the package, the command and the settings file.
             var before = Calls();
             Control Row() => panel.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == "PiPackageRow" && Equals(control.Tag, "npm:@user/pkg"));
-            Click(Row().GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PiPackageRemove"));
+            AgentConsistencyChecks.Choose(Row(), "PiPackageMenu", "PiPackageRemove");
             Wait(() => Dialog("PiRemoveDialog") is not null, "Remove… asks first");
             var removal = Words(Dialog("PiRemoveDialog")!);
             Require(removal.Contains("Package: npm:@user/pkg", StringComparison.Ordinal) && removal.Contains("Runs: pi remove npm:@user/pkg", StringComparison.Ordinal) &&
@@ -197,11 +212,11 @@ internal static class PiPackageChecks
             Press("PiRemoveDialog", AgentConfirm.CancelName);
             Wait(() => Dialog("PiRemoveDialog") is null, "Cancel closes the dialog");
             Require(Calls() == before, "Cancel removes nothing");
-            Click(Row().GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "PiPackageRemove"));
+            AgentConsistencyChecks.Choose(Row(), "PiPackageMenu", "PiPackageRemove");
             Wait(() => Dialog("PiRemoveDialog") is not null, "Remove… asks again");
             Press("PiRemoveDialog", AgentConfirm.AcceptName);
-            Wait(() => Calls().EndsWith("remove npm:@user/pkg\n", StringComparison.Ordinal) && install.IsEnabled, "the confirmed removal runs pi remove");
-            Console.WriteLine("PASS pi packages: host refusals, shared form, refused source, confirmation words, cancel runs nothing, install, error, cancel of a running install, remove with confirmation");
+            Wait(() => Calls().EndsWith("remove npm:@user/pkg\n", StringComparison.Ordinal) && Idle(), "the confirmed removal runs pi remove");
+            Console.WriteLine("PASS pi packages: host refusals, add dialog, refused source, confirmation words, cancel runs nothing, install, error, cancel of a running install, remove with confirmation");
         }
         finally
         {

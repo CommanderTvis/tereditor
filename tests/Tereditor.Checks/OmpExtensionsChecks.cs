@@ -313,7 +313,7 @@ internal static class OmpExtensionsChecks
             AgentPaneChecks.Tab(app, "capabilities");
             var profileLine = Find<TextBlock>(panel, "OmpExtensionsProfile").Single();
             E2eWorkspace.Until(() => profileLine.Text == Tereditor.Plugins.Omp.UI.OmpUI.ExtensionsProfileLine(OmpLaunch.Profile));
-            E2eWorkspace.Until(() => Find<Control>(panel, "OmpExtensionsEmpty").Count == 2);
+            E2eWorkspace.Until(() => Find<TextBlock>(panel, "OmpExtensionNothing").SingleOrDefault()?.Text == AgentCapabilities.NothingText);
             Render(panel, "omp-capabilities-empty.png");
 
             // With MCP off and no model source, the default profile is named and changes pass no --profile.
@@ -327,26 +327,33 @@ internal static class OmpExtensionsChecks
             E2eWorkspace.Until(() => Find<Control>(panel, "OmpExtensionRow").Count >= 8);
             Require(Calls(home).Length == 0, "showing the tab starts no omp");
             Control RowOf(string id) => Find<Control>(panel, "OmpExtensionRow").Single(row => Equals(row.Tag, id));
-            Require(Find<Border>(RowOf("alpha"), "OmpExtensionOff").Count == 1 && Find<Button>(RowOf("alpha"), "OmpExtensionToggle").Single() is { } toggle &&
-                AutomationName(toggle) == "Enable", "an off plugin shows OFF and offers Enable");
-            Require(AutomationName(Find<Button>(RowOf("alpha"), "OmpExtensionRemove").Single()) == "Uninstall…", "removing a plugin is Uninstall…, since it asks first");
+            string? Offers(string id, string entry) => AgentConsistencyChecks.Entry(RowOf(id), "OmpExtensionMenu", entry).Header as string;
+            Require(Find<TextBlock>(RowOf("alpha"), "OmpExtensionOff").Single().Text == "OFF" && Offers("alpha", "OmpExtensionToggle") == "Turn on", "an off plugin shows OFF and offers Turn on");
+            Require(Offers("alpha", "OmpExtensionRemove") == "Uninstall…", "removing a plugin is Uninstall…, since it asks first");
             var userExtensions = Path.Combine(home, ".omp", "profiles", "tereditor", "agent", "extensions");
-            Require(AutomationName(Find<Button>(RowOf(Path.Combine(userExtensions, "hello.ts")), "OmpExtensionRemove").Single()) == "Delete…", "a loose file offers Delete…");
-            Require(Find<Button>(RowOf(Path.Combine(userExtensions, "folder-ext")), "OmpExtensionRemove").Count == 0, "a folder extension offers no deletion");
+            Require(Offers(Path.Combine(userExtensions, "hello.ts"), "OmpExtensionRemove") == "Delete…", "a loose file offers Delete…");
+            Require(Find<Button>(RowOf(Path.Combine(userExtensions, "folder-ext")), "OmpExtensionMenu").Count == 0, "a folder extension offers no deletion");
             Render(panel, "omp-capabilities-items.png");
 
-            var source = Find<TextBox>(panel, "OmpExtensionSource").Single();
-            var install = Find<Button>(panel, "OmpExtensionInstall").Single();
+            var cancel = Find<Button>(panel, "OmpExtensionCancel").Single();
+            bool Idle() => !cancel.IsVisible && AgentConsistencyChecks.Entry(panel, "OmpExtensionAdd", "OmpExtensionAdd_plugin").IsEnabled;
+            T InDialog<T>(string name) where T : Control => ((Control?)Dialog(app, "OmpExtensionDialog")!.Surface ?? Dialog(app, "OmpExtensionDialog")!).GetVisualDescendants().OfType<T>().Single(control => control.Name == name);
+            // Opens the add dialog from the title row's menu, types a source when given one, and presses Install….
+            void Install(string? typed)
+            {
+                if (Dialog(app, "OmpExtensionDialog") is null) AgentConsistencyChecks.Choose(panel, "OmpExtensionAdd", "OmpExtensionAdd_plugin");
+                E2eWorkspace.Until(() => Dialog(app, "OmpExtensionDialog") is not null);
+                if (typed is not null) InDialog<TextBox>("OmpExtensionSource").Text = typed;
+                Click(InDialog<Button>("OmpExtensionInstall"));
+            }
             var result = Find<SelectableTextBlock>(panel, "OmpExtensionResult").Single();
             // An option-like source is refused before any dialog.
-            source.Text = "--force";
-            Click(install);
-            E2eWorkspace.Until(() => result.IsVisible && result.Text!.Contains("option", StringComparison.Ordinal));
+            Install("--force");
+            E2eWorkspace.Until(() => InDialog<TextBlock>("OmpExtensionProblem") is { IsVisible: true } problem && problem.Text!.Contains("option", StringComparison.Ordinal));
             Require(Dialog(app, "OmpInstallDialog") is null && Calls(home).Length == 0, "an option-like source opens no dialog and runs nothing");
 
             // Cancel in the confirmation installs nothing; the dialog names the exact source and that code runs on this computer.
-            source.Text = "./my-plugin";
-            Click(install);
+            Install("./my-plugin");
             E2eWorkspace.Until(() => Dialog(app, "OmpInstallDialog") is not null);
             var words = DialogText(Dialog(app, "OmpInstallDialog")!);
             Require(words.Contains("Source: ./my-plugin", StringComparison.Ordinal) && words.Contains("runs its code on this computer", StringComparison.Ordinal) &&
@@ -354,53 +361,50 @@ internal static class OmpExtensionsChecks
             Press(app, "OmpInstallDialog", AgentConfirm.CancelName);
             E2eWorkspace.Until(() => Dialog(app, "OmpInstallDialog") is null);
             Require(Calls(home).Length == 0, "Cancel installs nothing");
-            Click(install);
+            Install(null); // The add dialog kept the source.
             E2eWorkspace.Until(() => Dialog(app, "OmpInstallDialog") is not null);
             Press(app, "OmpInstallDialog", AgentConfirm.AcceptName);
-            E2eWorkspace.Until(() => result.Text?.Contains("Done install ./my-plugin", StringComparison.Ordinal) == true && install.IsEnabled);
-            Require(LastCall(home).Words.SequenceEqual(["plugin", "install", "./my-plugin"]) && LastCall(home).Cwd == workspace && source.Text?.Length is null or 0, "the confirmed install ran on the host in the workspace");
+            E2eWorkspace.Until(() => result.Text?.Contains("Done install ./my-plugin", StringComparison.Ordinal) == true && Idle());
+            Require(LastCall(home).Words.SequenceEqual(["plugin", "install", "./my-plugin"]) && LastCall(home).Cwd == workspace, "the confirmed install ran on the host in the workspace");
 
             // An error from omp is shown.
-            source.Text = "fail-source";
-            Click(install);
+            Install("fail-source");
             E2eWorkspace.Until(() => Dialog(app, "OmpInstallDialog") is not null);
             Press(app, "OmpInstallDialog", AgentConfirm.AcceptName);
-            E2eWorkspace.Until(() => result.Text?.Contains("404 Not Found", StringComparison.Ordinal) == true && install.IsEnabled);
+            E2eWorkspace.Until(() => result.Text?.Contains("404 Not Found", StringComparison.Ordinal) == true && Idle());
             Require(result.Foreground == Ui.Danger, "a failure reads as an error");
 
             // Cancel stops a running install from the pane.
-            source.Text = "hang-source";
-            Click(install);
+            Install("hang-source");
             E2eWorkspace.Until(() => Dialog(app, "OmpInstallDialog") is not null);
             Press(app, "OmpInstallDialog", AgentConfirm.AcceptName);
-            var cancel = Find<Button>(panel, "OmpExtensionCancel").Single();
-            E2eWorkspace.Until(() => cancel.IsVisible && !install.IsEnabled && Calls(home).Contains("hang-source", StringComparison.Ordinal));
+            E2eWorkspace.Until(() => cancel.IsVisible && !Idle() && Calls(home).Contains("hang-source", StringComparison.Ordinal));
             Click(cancel);
-            E2eWorkspace.Until(() => result.Text == "Canceled." && install.IsEnabled && !cancel.IsVisible);
+            E2eWorkspace.Until(() => result.Text == "Canceled." && Idle() && !cancel.IsVisible);
 
             // Removing asks first; the delete dialog names the path.
             var hello = Path.Combine(userExtensions, "hello.ts");
-            Click(Find<Button>(RowOf(hello), "OmpExtensionRemove").Single());
+            AgentConsistencyChecks.Choose(RowOf(hello), "OmpExtensionMenu", "OmpExtensionRemove");
             E2eWorkspace.Until(() => Dialog(app, "OmpDeleteDialog") is not null);
             Require(DialogText(Dialog(app, "OmpDeleteDialog")!).Contains("Path: " + hello, StringComparison.Ordinal), "the delete confirmation names the path");
             Press(app, "OmpDeleteDialog", AgentConfirm.CancelName);
             E2eWorkspace.Until(() => Dialog(app, "OmpDeleteDialog") is null);
             Require(File.Exists(hello), "Cancel deletes nothing");
-            Click(Find<Button>(RowOf(hello), "OmpExtensionRemove").Single());
+            AgentConsistencyChecks.Choose(RowOf(hello), "OmpExtensionMenu", "OmpExtensionRemove");
             E2eWorkspace.Until(() => Dialog(app, "OmpDeleteDialog") is not null);
             Press(app, "OmpDeleteDialog", AgentConfirm.AcceptName);
             E2eWorkspace.Until(() => !File.Exists(hello) && !Find<Control>(panel, "OmpExtensionRow").Any(row => Equals(row.Tag, hello)));
 
-            Click(Find<Button>(RowOf("linked-tool"), "OmpExtensionRemove").Single());
+            AgentConsistencyChecks.Choose(RowOf("linked-tool"), "OmpExtensionMenu", "OmpExtensionRemove");
             E2eWorkspace.Until(() => Dialog(app, "OmpUninstallDialog") is not null);
             Press(app, "OmpUninstallDialog", AgentConfirm.AcceptName);
-            E2eWorkspace.Until(() => !Find<Control>(panel, "OmpExtensionRow").Any(row => Equals(row.Tag, "linked-tool")) && install.IsEnabled);
+            E2eWorkspace.Until(() => !Find<Control>(panel, "OmpExtensionRow").Any(row => Equals(row.Tag, "linked-tool")) && Idle());
             Require(LastCall(home).Words.SequenceEqual(["plugin", "uninstall", "linked-tool"]), "the confirmed uninstall ran");
 
-            // Enable needs no confirmation: it only edits omp's records.
-            Click(Find<Button>(RowOf("alpha"), "OmpExtensionToggle").Single());
-            E2eWorkspace.Until(() => LastCall(home).Words.SequenceEqual(["plugin", "enable", "alpha"]) && install.IsEnabled);
-            Console.WriteLine("PASS omp extensions UI: profile line, rows, refused option, install with confirmation and cancel, error shown, running install canceled, delete and uninstall confirmed, enable");
+            // Turn on needs no confirmation: it only edits omp's records.
+            AgentConsistencyChecks.Choose(RowOf("alpha"), "OmpExtensionMenu", "OmpExtensionToggle");
+            E2eWorkspace.Until(() => LastCall(home).Words.SequenceEqual(["plugin", "enable", "alpha"]) && Idle());
+            Console.WriteLine("PASS omp extensions UI: profile line, rows, refused option, install with confirmation and cancel, error shown, running install canceled, delete and uninstall confirmed, turn on");
         }
         finally
         {

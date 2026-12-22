@@ -266,14 +266,14 @@ internal static class CodexE2E
             !Texts(One<Control>(panel, "CodexAccountSection")).Contains("Version", StringComparison.Ordinal), "the account section has labeled rows, no version");
         Require(Texts(One<Control>(panel, "CodexCliSection")).Contains("Version", StringComparison.Ordinal) && Texts(One<Control>(panel, "CodexCliSection")).Contains("1.0.0", StringComparison.Ordinal),
             "the CLI version has its own section");
-        Require(Texts(windows[0]).Contains("25% used", StringComparison.Ordinal) && windows[0].GetLogicalDescendants().OfType<ProgressBar>().Single().Value == 25 &&
+        Require(Texts(windows[0]).Contains("25%", StringComparison.Ordinal) && windows[0].GetLogicalDescendants().OfType<ProgressBar>().Single().Value == 25 &&
             Texts(windows[0]).Contains(Units.Pair("5", "hr"), StringComparison.Ordinal) && Texts(windows[0]).Contains("Resets", StringComparison.Ordinal), "the first window: " + Texts(windows[0]));
-        Require(Texts(windows[1]).Contains("80% used", StringComparison.Ordinal), "the second window");
+        Require(Texts(windows[1]).Contains("80%", StringComparison.Ordinal), "the second window");
         var pid = LastPid(log);
 
         Set(new() { Account = identity, Limits = Limits(40) });
         codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
-        E2eWorkspace.Until(() => All<Control>(panel, "CodexUsageWindow") is { Count: > 0 } now && Texts(now[0]).Contains("40% used", StringComparison.Ordinal));
+        E2eWorkspace.Until(() => All<Control>(panel, "CodexUsageWindow") is { Count: > 0 } now && Texts(now[0]).Contains("40%", StringComparison.Ordinal));
         Require(All<Control>(panel, "CodexUsageWindow")[0].GetLogicalDescendants().OfType<ProgressBar>().Single().Value == 40, "the bar follows");
         Require(LastPid(log) == pid, "refresh reuses the server");
 
@@ -438,12 +438,12 @@ internal static class CodexE2E
         var panel = codex.Panel();
         codex.Surface("capabilities");
         E2eWorkspace.Until(() => Has(panel, "CodexInstallHooks"));
-        Control Hooks() => All<Control>(panel, "CodexCapability").Single(row => Equals(row.Tag, "hooks"));
-        Control Server() => All<Control>(panel, "CodexCapability").Single(row => Equals(row.Tag, "mcp"));
+        Control Hooks() => All<Control>(panel, "CodexCapabilityRow").Single(row => Equals(row.Tag, "hooks"));
+        Control Server() => All<Control>(panel, "CodexCapabilityRow").Single(row => Equals(row.Tag, "mcp"));
         Require(Texts(Hooks()).Contains("Inert outside a tereditor terminal", StringComparison.Ordinal), "uninstalled hooks explain their terminal ownership");
         Require(Texts(Server()).Contains("reader", StringComparison.Ordinal) && Texts(Server()).Contains("fixture-reader", StringComparison.Ordinal) &&
-            One<Border>(Server(), "ScopeChip").Tag as string == "user", "configured MCP capability has its target and scope");
-        Require(Equals(ToolTip.GetTip(One<Button>(Server(), "SourcePath")), config), "the capability's source path has the full tooltip");
+            One<Border>(Server(), "CodexCapabilityScope").Tag as string == "user", "configured MCP capability has its target and scope");
+        Require(Equals(ToolTip.GetTip(One<Button>(Server(), "CodexCapabilityPath")), config), "the capability's source path has the full tooltip");
         // The list is read from the host when the tab is shown, so the row first says it is reading, then shows the one count button for the whole list.
         E2eWorkspace.Until(() => Has(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.OpenName));
         Require(All<Control>(panel, Tereditor.Plugins.Agent.UI.TereditorToolsRow.ControlName).Count == 1 && Texts(panel).Contains("Provided", StringComparison.Ordinal), "the shared tereditor tools row shows its status");
@@ -452,14 +452,14 @@ internal static class CodexE2E
             "Codex capabilities count the host's tools, at least the three language tools: " + Avalonia.Automation.AutomationProperties.GetName(codexTools));
         codex.App.Click(One<Button>(Hooks(), "CodexInstallHooks"));
         E2eWorkspace.Until(() => !Has(panel, "CodexInstallHooks") && Texts(Hooks()).Contains("Installed; waiting", StringComparison.Ordinal));
-        Require(One<Border>(Hooks(), "ScopeChip").Tag as string == "user" && Has(panel, "CodexConfigProblem"), "installed hooks retain the trust warning and user scope");
+        Require(One<Border>(Hooks(), "CodexCapabilityScope").Tag as string == "user" && Has(panel, "CodexConfigProblem"), "installed hooks retain the trust warning and user scope");
         Require(One<Control>(panel, "CodexConfigProblem").GetType().Name == "CodexProblemNotice", "configuration notices are compiled frames");
         var hookPath = Path.Combine(codex.Home, "hooks.json");
         Require(File.Exists(hookPath) && !File.ReadAllText(config).Contains("hooks.state", StringComparison.Ordinal), "installing hooks does not grant trust");
         File.AppendAllText(config, "\n[hooks.state]\n" + JsonSerializer.Serialize(hookPath + ":fixture") + " = \"trusted\"\n");
         codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => Texts(Hooks()).Contains("Installed and trusted.", StringComparison.Ordinal) && !Has(panel, "CodexConfigProblem"));
-        codex.App.Click(One<Button>(Server(), "SourcePath"));
+        codex.App.Click(One<Button>(Server(), "CodexCapabilityPath"));
         E2eWorkspace.Until(() => codex.App.Window.Layout.Selected(codex.App.Center)?.Path == config);
     }
 

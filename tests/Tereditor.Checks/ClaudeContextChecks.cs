@@ -800,7 +800,7 @@ internal static class ClaudeContextChecks
         finally { host.Close(); }
     }
 
-    private sealed class FakeCapabilityHost : IClaudeCapabilityHost
+    internal sealed class FakeCapabilityHost : IClaudeCapabilityHost
     {
         public HashSet<string> Collapsed { get; } = [];
         public List<string> Calls { get; } = [];

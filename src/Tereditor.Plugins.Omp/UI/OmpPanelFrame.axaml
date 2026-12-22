@@ -1,66 +1,28 @@
 <DockPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
            xmlns:kit="using:Tereditor.Plugins.UI.Kit"
            x:Class="Tereditor.Plugins.Omp.UI.OmpPanelFrame" x:ClassModifier="internal">
-  <DockPanel.Styles>
-    <Style Selector="TextBlock">
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-  </DockPanel.Styles>
-  <TextBlock x:Name="OmpError" DockPanel.Dock="Top" Margin="8,4" IsVisible="False" FontSize="13" Foreground="{x:Static kit:Ui.Danger}" />
+  <TextBlock x:Name="OmpError" DockPanel.Dock="Top" Margin="8,4" IsVisible="False" FontSize="13" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Danger}" />
+  <!-- One page per tab. Their content is the shared Agent.UI layout, built in OmpPanel.cs and OmpPanel.Extensions.cs. -->
   <Panel>
     <ScrollViewer x:Name="OmpContextTab" HorizontalScrollBarVisibility="Disabled">
       <StackPanel>
+        <ContentControl x:Name="OmpContextIntroHost" HorizontalContentAlignment="Stretch" />
         <StackPanel x:Name="OmpOffers" />
         <StackPanel x:Name="OmpContextRows" />
       </StackPanel>
     </ScrollViewer>
-    <StackPanel x:Name="OmpSettingsTab" Margin="8,4" Spacing="4" IsVisible="False">
-      <StackPanel x:Name="OmpNotes" Spacing="4">
-        <TextBlock x:Name="OmpCodeIntelligence" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
-        <TextBlock x:Name="OmpProfileNote" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" />
-      </StackPanel>
-      <TextBlock x:Name="OmpSettingsNothing" FontSize="12" Foreground="{x:Static kit:Ui.Hint}"
-                 Text="omp has no other settings here. Change them in Settings, omp." />
-    </StackPanel>
-    <!-- Extensions omp would load here, and the form that adds a plugin; rows are built in OmpPanel.Extensions.cs. -->
+    <ScrollViewer x:Name="OmpSettingsTab" HorizontalScrollBarVisibility="Disabled" IsVisible="False" />
     <ScrollViewer x:Name="OmpCapabilitiesTab" HorizontalScrollBarVisibility="Disabled" IsVisible="False">
-      <StackPanel Margin="8,4" Spacing="8">
+      <StackPanel>
+        <ContentControl x:Name="OmpExtensionHeaderHost" HorizontalContentAlignment="Stretch" />
         <ContentControl x:Name="TereditorToolsHost" HorizontalContentAlignment="Stretch" />
-        <StackPanel Spacing="2">
-          <TextBlock x:Name="OmpExtensionsProfile" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" Text="Reading omp's extensions…" />
-          <TextBlock x:Name="OmpExtensionsFolder" FontSize="12" Foreground="{x:Static kit:Ui.Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-        </StackPanel>
-        <TextBlock x:Name="OmpExtensionsBlocked" FontSize="12" Foreground="{x:Static kit:Ui.Danger}" IsVisible="False" />
-        <StackPanel Spacing="2">
-          <TextBlock Text="PLUGINS" FontSize="10" Foreground="{x:Static kit:Ui.Hint}" />
-          <StackPanel x:Name="OmpPluginRows" Spacing="2" />
-        </StackPanel>
-        <StackPanel Spacing="2">
-          <TextBlock Text="EXTENSION FILES" FontSize="10" Foreground="{x:Static kit:Ui.Hint}" />
-          <StackPanel x:Name="OmpFileRows" Spacing="2" />
-          <TextBlock x:Name="OmpFilesNote" FontSize="12" Foreground="{x:Static kit:Ui.Hint}"
-                     Text="omp loads these unless the disabledExtensions setting turns them off." />
-        </StackPanel>
-        <!-- The shared add form (AgentInstallForm), built in OmpPanel.Extensions.cs. -->
-        <ContentControl x:Name="OmpExtensionAdd" HorizontalContentAlignment="Stretch" />
+        <ContentControl x:Name="OmpExtensionStatusHost" HorizontalContentAlignment="Stretch" />
+        <TextBlock x:Name="OmpExtensionsBlocked" Margin="8,4" FontSize="13" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Danger}" IsVisible="False" />
+        <StackPanel x:Name="OmpExtensionSections" />
+        <TextBlock x:Name="OmpExtensionsProfile" Margin="8,4" FontSize="12" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Hint}" />
+        <kit:PathText x:Name="OmpExtensionsFolder" Margin="8,4" Prefix="Plugins folder: " Foreground="{x:Static kit:Ui.Hint}" IsVisible="False" />
       </StackPanel>
     </ScrollViewer>
-    <StackPanel x:Name="OmpAccountTab" Margin="8,4" Spacing="4" IsVisible="False">
-      <ContentControl x:Name="OmpProviderHost" HorizontalContentAlignment="Stretch" />
-      <TextBlock x:Name="OmpVersion" FontSize="12" Foreground="{x:Static kit:Ui.Hint}" />
-      <StackPanel x:Name="OmpMissing" Spacing="4" IsVisible="False">
-        <TextBlock x:Name="OmpMissingText" FontSize="13" Foreground="{x:Static kit:Ui.Danger}" />
-        <TextBlock x:Name="OmpMissingNote" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" Text="tereditor uses the omp on your PATH and does not install it." />
-        <ContentControl x:Name="OmpInstallLink" />
-      </StackPanel>
-      <StackPanel x:Name="OmpSignIn" Spacing="4" IsVisible="False">
-        <Button x:Name="OmpImportSignIn" HorizontalAlignment="Left" Content="Use my omp sign-in in tereditor"
-                ToolTip.Tip="Runs omp auth export into omp --profile tereditor auth import on the host; tereditor never stores the credentials."
-                AutomationProperties.Name="Use my omp sign-in in tereditor" />
-        <TextBlock x:Name="OmpSignInResult" FontSize="12" Foreground="{x:Static kit:Ui.Muted}" IsVisible="False" />
-      </StackPanel>
-      <TextBlock x:Name="OmpAccountNothing" FontSize="12" Foreground="{x:Static kit:Ui.Hint}" IsVisible="False"
-                 Text="omp keeps its own sign-in. Turn on MCP in Settings, omp to copy it." />
-    </StackPanel>
+    <ScrollViewer x:Name="OmpAccountTab" HorizontalScrollBarVisibility="Disabled" IsVisible="False" />
   </Panel>
 </DockPanel>

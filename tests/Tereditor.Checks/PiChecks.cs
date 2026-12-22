@@ -33,37 +33,27 @@ internal static class PiChecks
         if (!condition) throw new InvalidOperationException("pi: " + message);
     }
 
-    // The Capabilities tab's add form at a 260 px pane: the install hint is whole and wraps, and the tab keeps omp's spacing (8 between parts).
+    // The Capabilities and Settings tabs at a 260 px pane: packages only on the first, and no row or remark wider than the pane.
     internal static void PackagesLayout()
     {
-        const string hintText = "Installs with pi install. Without Project settings, the package goes to your user settings. Start a new Pi session to load a change.";
         var config = new PiConfigPanel(null!, "workspace");
         var snapshot = new PiConfigSnapshot("/work", "/agent", "trusted", "/agent/trust.json",
             [new PiConfigItem(PiConfigKinds.Package, PiScopes.User, "npm:@user/pkg", "/agent/settings.json", true, "")],
             [new PiConfigSetting("theme", PiScopes.User, "dark", true)], [], false);
         var content = config.CapabilitiesSurface(snapshot);
-        var window = new Window { Width = 260, Height = 800, Content = new ScrollViewer { Content = content } };
+        var window = new Window { Width = 260, Height = 800, Content = new ScrollViewer { Content = content, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
         window.Show();
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
-        var hint = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == "PiPackageHint");
-        var list = window.GetVisualDescendants().OfType<StackPanel>().Single(stack => stack.Name == "PiCapabilities");
-        Require(hint.Text == hintText && hint.TextTrimming == TextTrimming.None && hint.TextWrapping == TextWrapping.Wrap,
-            "The install hint keeps its whole text: no ellipsis, and it wraps.");
-        Require(hint.Bounds.Width <= 260, "The install hint fits the 260 px pane.");
-        var wide = Ui.Text(hintText, Ui.Hint, 12);
-        wide.TextWrapping = TextWrapping.Wrap;
-        wide.TextTrimming = TextTrimming.None;
-        var probe = new Window { Width = 2000, Height = 200, Content = wide };
-        probe.Show();
-        Dispatcher.UIThread.RunJobs();
-        probe.UpdateLayout();
-        var oneLine = wide.Bounds.Height;
-        Require(hint.Bounds.Height > oneLine * 1.5, "At 260 px the install hint wraps to several lines.");
-        probe.Close();
-        Require(list.Spacing == 8, "The Capabilities parts are 8 apart, as on omp's tab.");
+        foreach (var name in new[] { "PiCommandsHint", "PiPackagesWhere" })
+        {
+            var hint = window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Name == name);
+            Require(hint.TextTrimming == TextTrimming.None && hint.Bounds.Height > hint.FontSize * 2, $"{name} wraps at 260 px instead of ending in an ellipsis: {hint.Bounds}");
+        }
+        Require(window.GetVisualDescendants().OfType<Control>().Where(control => control.Name is "PiPackageRow" or "PiPackageHeader").All(control => control.Bounds.Width is > 200 and <= 260),
+            "The title row and the package row span the pane.");
         Require(window.GetVisualDescendants().OfType<Control>().Count(control => control.Name == "PiPackageRow") == 1 &&
-            !config.SettingsSurface(snapshot).GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "PiPackageRow" or "PiPackageSource"),
+            !config.SettingsSurface(snapshot).GetLogicalDescendants().OfType<Control>().Any(control => control.Name is "PiPackageRow" or "PiPackageAdd"),
             "Packages are listed and added on the Capabilities tab only, as omp's plugins are.");
         window.Close();
     }
@@ -536,9 +526,9 @@ internal static class PiChecks
         var texts = panel.GetVisualDescendants().OfType<TextBlock>().ToArray();
         Require(!texts.Any(text => (text.Text ?? "").StartsWith("Model", StringComparison.Ordinal) || (text.Text ?? "").StartsWith("Thinking", StringComparison.Ordinal)),
             "The Account tab has no model or thinking row; the chat header shows them.");
-        Require(texts.Single(text => text.Name == "PiVersion").Text == "v1.9.0", "The Account tab shows the Pi version as omp's does.");
-        var pinned = PiConfigPanel.AccountSurface(snapshot, new PiStatus(true, "managed") { Version = "1.7.0", Source = PiSources.Managed }).GetVisualDescendants().OfType<TextBlock>();
-        Require(pinned.Single(text => text.Name == "PiVersion").Text == "v1.7.0 (pinned, managed by tereditor)", "The pinned Pi's version says so, as omp's does.");
+        Require(Shown(panel, "PiVersion") == "1.9.0", "The Account tab shows the Pi version as omp's does.");
+        var pinned = PiConfigPanel.AccountSurface(snapshot, new PiStatus(true, "managed") { Version = "1.7.0", Source = PiSources.Managed });
+        Require(Shown(pinned, "PiVersion") == "1.7.0 (pinned, managed by tereditor)", "The pinned Pi's version says so, as omp's does.");
         var absent = PiConfigPanel.AccountSurface(snapshot, new PiStatus(false, "pi") { Detail = "pi was not found." }).GetLogicalDescendants().OfType<Control>().ToArray();
         Require(absent.OfType<TextBlock>().Single(text => text.Name == "PiMissingText").Text == "Pi is not installed. pi was not found." &&
             absent.OfType<TextBlock>().Any(text => text.Text == "tereditor uses the pi on your PATH and does not install it.") && absent.Any(control => control.Name == "PiInstall"),
@@ -547,8 +537,12 @@ internal static class PiChecks
         var pane = new PiConfigPanel(null!, "workspace");
         Require(pane.GetVisualDescendants().OfType<Border>().Count(border => border.Name == "PiEarlyBadge") == 1 && pane.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Early support"),
             "The pane header shows the early-support badge above every tab, as omp's does.");
-        Require(texts.Single(text => text.Name == "PiAccountTrust").Text == "Trust: not decided (set with /trust in Pi)", "The Account tab shows the trust state and where to change it.");
+        Require(Shown(panel, "PiAccountTrust") == "not decided" && texts.Any(text => text.Text == "Set the trust with /trust in a Pi chat."), "The Account tab shows the trust state and where to change it.");
     }
+
+    // The value of an Account row.
+    private static string? Shown(Control root, string name) =>
+        root.GetLogicalDescendants().OfType<Control>().Single(control => control.Name == name).GetLogicalDescendants().OfType<TextBlock>().Last().Text;
 
     internal static void Config(string root)
     {
@@ -741,7 +735,7 @@ internal static class PiChecks
     }
 
     // The pane over the real plugin host and a fixture pi. Opened before any chat, it follows without a click a chat that opens,
-    // ends, comes back and closes, and a workspace switch. Its hint wraps under the heading.
+    // ends, comes back and closes, and a workspace switch. Its hint wraps.
     internal static void PaneLive(string root)
     {
         if (OperatingSystem.IsWindows()) return;
@@ -811,17 +805,13 @@ internal static class PiChecks
 
             Wait(NoChat, "With no chat the Capabilities tab says to open one.");
             var hint = Hint()!;
-            var heading = Texts().Single(text => text.Text == "COMMANDS");
-            var gap = hint.TranslatePoint(default, panel)!.Value.Y - heading.TranslatePoint(new Point(0, heading.Bounds.Height), panel)!.Value.Y;
             Require(hint.TextWrapping == TextWrapping.Wrap && hint.TextTrimming == TextTrimming.None && hint.Bounds.Height > 24, "The hint wraps instead of ending in an ellipsis.");
-            Require(gap is >= 0 and <= 16, $"The hint sits under the COMMANDS heading, not {gap} below it.");
+            Require(!Texts().Any(text => text.Text == "COMMANDS"), "With no commands there is no COMMANDS band.");
             var versions = Volatile.Read(ref versionReads);
 
             Call(ChatContract.Open, new ChatOpenParams(project, "chat-pane"));
             Wait(Listed, "A chat that opens lists its commands in the pane already shown.");
-            panel.ShowTab(AgentPaneTab.Context);
-            Wait(() => Texts().Any(text => text.Text?.StartsWith("Added by tereditor", StringComparison.Ordinal) == true), "The Context tab shows the open chat's tereditor server.");
-            panel.ShowTab(AgentPaneTab.Capabilities);
+            Wait(() => Texts().Any(text => text.Text?.StartsWith("Added by tereditor", StringComparison.Ordinal) == true), "The Capabilities tab shows the open chat's tereditor server.");
 
             try { Call(ChatContract.Send, new ChatSendParams(project, "chat-pane", "quit-now")); }
             catch (Exception error) when (error is PluginCallException or InvalidOperationException) { }
@@ -910,8 +900,7 @@ internal static class PiChecks
         finally { PiLinks.InTab = previous; }
     }
 
-    // Every text row of the Context tab starts at its row title's left edge (the trust value on the right excepted), and the
-    // section headers and notes sit at the pane's inset of 8.
+    // Every text row of the Context tab starts at its row title's left edge, and the heading and notes sit at the pane's inset of 8.
     internal static void ContextInsets()
     {
         UiChecks.EnsureHeadlessApp();
@@ -924,7 +913,7 @@ internal static class PiChecks
         var window = new Window { Width = 420, Height = 600, Content = panel };
         window.Show();
         var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!panel.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Project trust") && DateTime.UtcNow < deadline)
+        while (!panel.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "AGENTS.md") && DateTime.UtcNow < deadline)
         {
             Dispatcher.UIThread.RunJobs();
             Thread.Sleep(5);
@@ -934,8 +923,8 @@ internal static class PiChecks
 
         double LeftOf(Visual visual) => visual.TranslatePoint(default, panel)!.Value.X;
         var body = panel.GetVisualDescendants().OfType<ScrollViewer>().Single(scroll => scroll.Name == "PiConfigBody");
-        var rows = panel.GetVisualDescendants().OfType<DockPanel>().Where(row => row.Name is "PiTrust" or "PiConfigItem").ToList();
-        Require(rows.Count == 3, "The Context tab shows the trust line and one row per item.");
+        var rows = panel.GetVisualDescendants().OfType<DockPanel>().Where(row => row.Name == "PiConfigItem").ToList();
+        Require(rows.Count == 1, "The Context tab lists the instruction files only; the skill is on the Capabilities tab.");
         foreach (var row in rows)
         {
             var title = row.GetVisualDescendants().OfType<TextBlock>().First(text => DockPanel.GetDock(text) != Dock.Right);
@@ -947,8 +936,6 @@ internal static class PiChecks
                     $"The text \"{text.Text}\" starts at {LeftOf(text)}, not under its row title \"{title.Text}\" at {LeftOf(title)}.");
             }
         }
-        var detail = body.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text!.StartsWith("Pi loads project extensions", StringComparison.Ordinal));
-        Require(detail.TextWrapping == Avalonia.Media.TextWrapping.Wrap, "The trust description wraps instead of ending in an ellipsis.");
         var inRows = rows.SelectMany(row => row.GetVisualDescendants().OfType<TextBlock>()).ToHashSet();
         foreach (var text in body.GetVisualDescendants().OfType<TextBlock>().Where(text => !string.IsNullOrEmpty(text.Text) && !inRows.Contains(text)))
             Require(Math.Abs(LeftOf(text) - 8) < 0.5, $"The text \"{text.Text}\" starts at {LeftOf(text)}, not at the pane's inset of 8.");

@@ -5,6 +5,6 @@
     <TextBlock x:Name="Label" Foreground="{x:Static kit:Ui.TextBrush}" FontSize="13" />
     <TextBlock x:Name="Percent" Grid.Column="1" Foreground="{x:Static kit:Ui.TextBrush}" FontSize="13" />
   </Grid>
-  <ProgressBar x:Name="Usage" Minimum="0" Maximum="100" Height="4" MinHeight="4" CornerRadius="2" Background="{x:Static kit:Ui.Hover}" />
+  <ProgressBar x:Name="Usage" Minimum="0" Maximum="100" Height="4" MinHeight="4" CornerRadius="2" Background="{x:Static kit:Ui.Elevated}" />
   <TextBlock x:Name="Reset" Foreground="{x:Static kit:Ui.Hint}" FontSize="12" />
 </StackPanel>

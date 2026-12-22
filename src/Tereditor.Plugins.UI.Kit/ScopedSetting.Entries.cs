@@ -11,7 +11,7 @@ namespace Tereditor.Plugins.UI.Kit;
 
 /// <summary>
 /// One set key as a pane shows it: the exact key (the row's tag, its tooltip and what Copy key copies), the plain title or
-/// line label people read, the value control and where the value comes from. Everything but the key and the value is optional.
+/// line label people read, the value control and where the value comes from (an empty scope shows no chip). Everything but the key and the value is optional.
 /// </summary>
 public sealed record SettingEntry(string Key, Control Value, ScopedSettingSource Source)
 {
@@ -261,7 +261,7 @@ public static partial class ScopedSetting
         foreach (var action in actions) end.Children.Add(action);
         DockPanel.SetDock(end, Dock.Right);
         meta.Children.Add(end);
-        if (chip)
+        if (chip && source.Scope.Length > 0)
         {
             var pill = ScopeChip(source.Scope, namePrefix + "ScopeChip");
             pill.Margin = new Thickness(4, 0, 4, 0);
@@ -269,7 +269,10 @@ public static partial class ScopedSetting
             DockPanel.SetDock(pill, Dock.Right);
             meta.Children.Add(pill);
         }
-        if (path && source.Path is { } file) meta.Children.Add(SourcePath(file, onOpen ?? (_ => { }), namePrefix + "OpenSource"));
+        if (path && source.Path is { } file) meta.Children.Add(onOpen is not null
+            ? SourcePath(file, onOpen, namePrefix + "OpenSource")
+            // Nothing opens this file from here, so its path is text to read and copy, not a link.
+            : new PathText { Name = namePrefix + "Source", Path = AbbreviateHomePath(file), FontFamily = Ui.CodeFont, Foreground = Ui.Muted });
         return meta;
     }
 
@@ -298,7 +301,7 @@ public static partial class ScopedSetting
             if (entry.Hint is { Length: > 0 } hint) row.Children.Add(Muted(namePrefix + "SettingHint", hint, Ui.Hint, 11));
             if (entry.Fallback is { Length: > 0 } fallback) row.Children.Add(Muted(namePrefix + "SettingDefault", "Default: " + fallback, Ui.Hint, 11));
         }
-        row.Children.Add(Footer(namePrefix, entry.Source, entry.Actions, entry.OnOpen));
+        if (entry.Source.Path is not null || entry.Source.Scope.Length > 0 || entry.Actions.Count > 0) row.Children.Add(Footer(namePrefix, entry.Source, entry.Actions, entry.OnOpen));
         foreach (var shadow in entry.Shadowed) row.Children.Add(Shadow(namePrefix, shadow));
         AutomationProperties.SetName(row, (entry.Title ?? entry.Key) + (entry.Words is { } words ? ": " + words : ""));
         var border = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = row, Background = Brushes.Transparent };
@@ -335,7 +338,7 @@ public static partial class ScopedSetting
         if (shared is not null)
         {
             var first = lines.First(line => line.Source == shared);
-            var source = Footer(namePrefix + "Group", shared, [], path => (group.OnOpen ?? first.OnOpen)?.Invoke(path));
+            var source = Footer(namePrefix + "Group", shared, [], group.OnOpen ?? first.OnOpen);
             source.Name = namePrefix + "SettingGroupSource";
             block.Children.Add(source);
         }

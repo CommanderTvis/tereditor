@@ -66,7 +66,6 @@ Tereditor.Plugins.Agent.UI.AccountSeverity.Critical = 2 -> Tereditor.Plugins.Age
 Tereditor.Plugins.Agent.UI.AccountSeverity.Normal = 0 -> Tereditor.Plugins.Agent.UI.AccountSeverity
 Tereditor.Plugins.Agent.UI.AccountSeverity.Warning = 1 -> Tereditor.Plugins.Agent.UI.AccountSeverity
 static Tereditor.Plugins.Agent.UI.Account.Heading(string! text) -> Avalonia.Controls.TextBlock!
-static Tereditor.Plugins.Agent.UI.Account.ReadingLabel(string! provider, System.DateTimeOffset fetchedAt) -> string!
 static Tereditor.Plugins.Agent.UI.Account.ResetLabel(System.DateTimeOffset at) -> string?
 static Tereditor.Plugins.Agent.UI.Account.Row(string! label, string! value) -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.Account.UsageWindow(string! id, string! label, double percent, System.DateTimeOffset? resetsAt, string! namePrefix, Tereditor.Plugins.Agent.UI.AccountSeverity severity = Tereditor.Plugins.Agent.UI.AccountSeverity.Normal) -> Avalonia.Controls.Control!
@@ -318,15 +317,6 @@ Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Toggle.get -> (string! Label, Sys
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Toggle.init -> void
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Version.get -> string!
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Version.init -> void
-Tereditor.Plugins.Agent.UI.AgentInstallForm
-Tereditor.Plugins.Agent.UI.AgentInstallForm.AddOption(Avalonia.Controls.Control! option) -> void
-Tereditor.Plugins.Agent.UI.AgentInstallForm.AgentInstallForm(string! prefix, string! title, string! placeholder, string! accessibleName, string! hint) -> void
-Tereditor.Plugins.Agent.UI.AgentInstallForm.CancelClicked -> System.Action?
-Tereditor.Plugins.Agent.UI.AgentInstallForm.InstallClicked -> System.Action?
-Tereditor.Plugins.Agent.UI.AgentInstallForm.SetState(bool changing, bool blocked) -> void
-Tereditor.Plugins.Agent.UI.AgentInstallForm.ShowResult(string! text, bool ok) -> void
-Tereditor.Plugins.Agent.UI.AgentInstallForm.Source.get -> string!
-Tereditor.Plugins.Agent.UI.AgentInstallForm.Source.set -> void
 Tereditor.Plugins.Agent.UI.AgentLaunchMenu
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset
 Tereditor.Plugins.Agent.UI.AgentLaunchPreset.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentLaunchPreset!
@@ -345,7 +335,6 @@ override Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ToString() -> string!
 override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.Equals(object? obj) -> bool
 override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.GetHashCode() -> int
 override Tereditor.Plugins.Agent.UI.AgentLaunchPreset.ToString() -> string!
-static Tereditor.Plugins.Agent.UI.AgentCapabilities.Fill(Avalonia.Controls.Panel! host, System.Collections.Generic.IEnumerable<Tereditor.Plugins.Agent.UI.AgentCapabilityItem!>! items, string! prefix, string! empty) -> void
 static Tereditor.Plugins.Agent.UI.AgentCapabilities.Heading(string! title) -> Avalonia.Controls.TextBlock!
 static Tereditor.Plugins.Agent.UI.AgentCapabilities.Row(Tereditor.Plugins.Agent.UI.AgentCapabilityItem! item, string! prefix) -> Avalonia.Controls.Control!
 static Tereditor.Plugins.Agent.UI.AgentCapabilityItem.operator !=(Tereditor.Plugins.Agent.UI.AgentCapabilityItem? left, Tereditor.Plugins.Agent.UI.AgentCapabilityItem? right) -> bool
@@ -471,8 +460,6 @@ static Tereditor.Plugins.Agent.UI.AgentMcpDraft.operator !=(Tereditor.Plugins.Ag
 static Tereditor.Plugins.Agent.UI.AgentMcpDraft.operator ==(Tereditor.Plugins.Agent.UI.AgentMcpDraft? left, Tereditor.Plugins.Agent.UI.AgentMcpDraft? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentMcpForm.Lines(string? text) -> System.Collections.Generic.IReadOnlyList<string!>!
 static Tereditor.Plugins.Agent.UI.AgentMcpForm.Pairs(string? text, string! separator) -> System.Collections.Generic.Dictionary<string!, string!>!
-Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ActionsBelow.get -> bool
-Tereditor.Plugins.Agent.UI.AgentCapabilityItem.ActionsBelow.init -> void
 const Tereditor.Plugins.Agent.UI.TereditorToolsRow.ControlName = "TereditorTools" -> string!
 const Tereditor.Plugins.Agent.UI.TereditorToolsRow.RowClass = "tereditor-tools-row" -> string!
 const Tereditor.Plugins.Agent.UI.TereditorToolsRow.Title = "tereditor tools · MCP" -> string!
@@ -500,3 +487,74 @@ Tereditor.Plugins.Agent.UI.TereditorToolsView.Refresh() -> void
 virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.RuntimeFirst.get -> string?
 virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.RuntimeName.get -> string!
 virtual Tereditor.Plugins.Agent.UI.AgentSettingsPage<TSettings, TParams, TStatus>.Failed(TStatus? state, string! error) -> TStatus!
+Tereditor.Plugins.Agent.UI.AgentAddItem
+Tereditor.Plugins.Agent.UI.AgentAddItem.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentAddItem!
+Tereditor.Plugins.Agent.UI.AgentAddItem.AgentAddItem(string! Id, string! Label, System.Action! Run, System.Func<bool>? Enabled = null) -> void
+Tereditor.Plugins.Agent.UI.AgentAddItem.Deconstruct(out string! Id, out string! Label, out System.Action! Run, out System.Func<bool>? Enabled) -> void
+Tereditor.Plugins.Agent.UI.AgentAddItem.Enabled.get -> System.Func<bool>?
+Tereditor.Plugins.Agent.UI.AgentAddItem.Enabled.init -> void
+Tereditor.Plugins.Agent.UI.AgentAddItem.Equals(Tereditor.Plugins.Agent.UI.AgentAddItem? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentAddItem.Id.get -> string!
+Tereditor.Plugins.Agent.UI.AgentAddItem.Id.init -> void
+Tereditor.Plugins.Agent.UI.AgentAddItem.Label.get -> string!
+Tereditor.Plugins.Agent.UI.AgentAddItem.Label.init -> void
+Tereditor.Plugins.Agent.UI.AgentAddItem.Run.get -> System.Action!
+Tereditor.Plugins.Agent.UI.AgentAddItem.Run.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Detail.get -> string!
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Detail.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Trailing.get -> Avalonia.Controls.Control?
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Trailing.init -> void
+Tereditor.Plugins.Agent.UI.AgentChangeStatus
+Tereditor.Plugins.Agent.UI.AgentChangeStatus.AgentChangeStatus(string! prefix, System.Action! onCancel) -> void
+Tereditor.Plugins.Agent.UI.AgentChangeStatus.SetChanging(bool changing) -> void
+Tereditor.Plugins.Agent.UI.AgentChangeStatus.Show(string! text, bool ok) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallDialog
+Tereditor.Plugins.Agent.UI.AgentInstallWords
+Tereditor.Plugins.Agent.UI.AgentInstallWords.<Clone>$() -> Tereditor.Plugins.Agent.UI.AgentInstallWords!
+Tereditor.Plugins.Agent.UI.AgentInstallWords.AccessibleName.get -> string!
+Tereditor.Plugins.Agent.UI.AgentInstallWords.AccessibleName.init -> void
+Tereditor.Plugins.Agent.UI.AgentInstallWords.AgentInstallWords(string! Prefix, string! Title, string! Placeholder, string! AccessibleName, string! Hint) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Deconstruct(out string! Prefix, out string! Title, out string! Placeholder, out string! AccessibleName, out string! Hint) -> void
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Equals(Tereditor.Plugins.Agent.UI.AgentInstallWords? other) -> bool
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Hint.get -> string!
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Hint.init -> void
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Placeholder.get -> string!
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Placeholder.init -> void
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Prefix.get -> string!
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Prefix.init -> void
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Title.get -> string!
+Tereditor.Plugins.Agent.UI.AgentInstallWords.Title.init -> void
+Tereditor.Plugins.Agent.UI.AgentSettingsList
+Tereditor.Plugins.Agent.UI.AgentSettingsList.AgentSettingsList(string! prefix, string! intro, System.Action<string!>? onCopy = null) -> void
+Tereditor.Plugins.Agent.UI.AgentSettingsList.Intro.get -> string?
+Tereditor.Plugins.Agent.UI.AgentSettingsList.Intro.set -> void
+Tereditor.Plugins.Agent.UI.AgentSettingsList.Show(System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.UI.Kit.SettingEntry!>! next) -> void
+const Tereditor.Plugins.Agent.UI.AgentCapabilities.BandClass = "agent-capability-band" -> string!
+const Tereditor.Plugins.Agent.UI.AgentCapabilities.HeaderClass = "agent-capability-header" -> string!
+const Tereditor.Plugins.Agent.UI.AgentCapabilities.NothingText = "No additional capabilities are configured here." -> string!
+const Tereditor.Plugins.Agent.UI.AgentContextList.OpenHint = "Click a file path to open it" -> string!
+const Tereditor.Plugins.Agent.UI.AgentInstallDialog.CancelName = "AgentInstallDialogCancel" -> string!
+override Tereditor.Plugins.Agent.UI.AgentAddItem.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentAddItem.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentAddItem.ToString() -> string!
+override Tereditor.Plugins.Agent.UI.AgentInstallWords.Equals(object? obj) -> bool
+override Tereditor.Plugins.Agent.UI.AgentInstallWords.GetHashCode() -> int
+override Tereditor.Plugins.Agent.UI.AgentInstallWords.ToString() -> string!
+static Tereditor.Plugins.Agent.UI.Account.Reading(string! provider, System.DateTimeOffset fetchedAt, string! name) -> Avalonia.Controls.TextBlock!
+static Tereditor.Plugins.Agent.UI.Account.Section(string! title, params System.Collections.Generic.IEnumerable<Avalonia.Controls.Control?>! content) -> Avalonia.Controls.StackPanel!
+static Tereditor.Plugins.Agent.UI.Account.Surface(params System.Collections.Generic.IEnumerable<Avalonia.Controls.Control?>! content) -> Avalonia.Controls.StackPanel!
+static Tereditor.Plugins.Agent.UI.AgentAddItem.operator !=(Tereditor.Plugins.Agent.UI.AgentAddItem? left, Tereditor.Plugins.Agent.UI.AgentAddItem? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentAddItem.operator ==(Tereditor.Plugins.Agent.UI.AgentAddItem? left, Tereditor.Plugins.Agent.UI.AgentAddItem? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Band(string! title) -> Avalonia.Controls.Border!
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Fill(Avalonia.Controls.Panel! host, string! prefix, params System.Collections.Generic.IEnumerable<Avalonia.Controls.Control?>! sections) -> void
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Header(string! agent, string! prefix, params System.Collections.Generic.IReadOnlyList<Tereditor.Plugins.Agent.UI.AgentAddItem!>! add) -> Avalonia.Controls.Control!
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Hint(string! text, string! name) -> Avalonia.Controls.TextBlock!
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Line(string! text, string! name, bool error = false) -> Avalonia.Controls.TextBlock!
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Section(string! title, System.Collections.Generic.IEnumerable<Avalonia.Controls.Control!>! content, string! prefix) -> Avalonia.Controls.StackPanel?
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.Section(string! title, System.Collections.Generic.IEnumerable<Tereditor.Plugins.Agent.UI.AgentCapabilityItem!>! items, string! prefix) -> Avalonia.Controls.StackPanel?
+static Tereditor.Plugins.Agent.UI.AgentCapabilities.ToggleLabel(bool enabled) -> string!
+static Tereditor.Plugins.Agent.UI.AgentContextList.Intro(string! title, string! hint, string! name) -> Avalonia.Controls.StackPanel!
+static Tereditor.Plugins.Agent.UI.AgentInstallDialog.ShowAsync(Avalonia.Controls.Window! owner, Tereditor.Plugins.Agent.UI.AgentInstallWords! words, string! initial, System.Func<string!, string?>! problem, Avalonia.Controls.Control? option = null) -> System.Threading.Tasks.Task<string?>!
+static Tereditor.Plugins.Agent.UI.AgentInstallWords.operator !=(Tereditor.Plugins.Agent.UI.AgentInstallWords? left, Tereditor.Plugins.Agent.UI.AgentInstallWords? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentInstallWords.operator ==(Tereditor.Plugins.Agent.UI.AgentInstallWords? left, Tereditor.Plugins.Agent.UI.AgentInstallWords? right) -> bool
+static Tereditor.Plugins.Agent.UI.AgentSettingsList.Entry(string! key, string? title, string! value, string! scope = "", string? path = null) -> Tereditor.Plugins.UI.Kit.SettingEntry!

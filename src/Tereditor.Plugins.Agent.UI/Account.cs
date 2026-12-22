@@ -16,17 +16,37 @@ public enum AccountSeverity
 /// <summary>The common agent account presentation: labelled rows, usage windows and the reading's timestamp.</summary>
 public static class Account
 {
-    /// <summary>"<paramref name="provider"/> read this 5m ago, on …": the reading's age and absolute time.</summary>
-    public static string ReadingLabel(string provider, DateTimeOffset fetchedAt)
+    /// <summary>"<paramref name="provider"/> read this 5m ago." as a small line; its tooltip has the absolute local time.</summary>
+    public static TextBlock Reading(string provider, DateTimeOffset fetchedAt, string name)
     {
         var minutes = Math.Max(0, (int)Math.Round((DateTimeOffset.Now - fetchedAt).TotalMinutes, MidpointRounding.AwayFromZero));
         var hours = (int)Math.Round(minutes / 60.0, MidpointRounding.AwayFromZero);
         var age = minutes < 1 ? "just now" : minutes < 60 ? $"{minutes}m ago" : hours < 48 ? $"{hours}h ago" : $"{(int)Math.Round(hours / 24.0, MidpointRounding.AwayFromZero)}d ago";
-        return $"{provider} read this {age}, on {fetchedAt.ToLocalTime():G}.";
+        var line = Ui.Note($"{provider} read this {age}.", Ui.Hint, 12);
+        line.Name = name;
+        ToolTip.SetTip(line, fetchedAt.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture));
+        return line;
     }
 
-    /// <summary>The Account tab's version line for omp and Pi: "v1.2.3", with "(pinned, managed by tereditor)" for the copy tereditor downloads.</summary>
-    public static string Version(string version, bool managed) => "v" + version + (managed ? " (pinned, managed by tereditor)" : "");
+    /// <summary>One group of the Account tab: the heading, then its rows 4 apart. Groups are 16 apart (<see cref="Surface"/>).</summary>
+    public static StackPanel Section(string title, params IEnumerable<Control?> content)
+    {
+        var section = new StackPanel { Spacing = 4 };
+        section.Children.Add(Heading(title));
+        section.Children.AddRange(content.OfType<Control>());
+        return section;
+    }
+
+    /// <summary>The Account tab's page: 8 from every edge, its groups 16 apart.</summary>
+    public static StackPanel Surface(params IEnumerable<Control?> content)
+    {
+        var surface = new StackPanel { Margin = new Avalonia.Thickness(8), Spacing = 16 };
+        surface.Children.AddRange(content.OfType<Control>());
+        return surface;
+    }
+
+    /// <summary>The Account tab's version line for omp and Pi: "1.2.3", with "(pinned, managed by tereditor)" for the copy tereditor downloads.</summary>
+    public static string Version(string version, bool managed) => version + (managed ? " (pinned, managed by tereditor)" : "");
 
     /// <summary>
     /// What the Account tab says while omp's or Pi's program is missing, red: the download's progress or error, that the pinned copy is not
@@ -90,12 +110,7 @@ public static class Account
     }
 
     /// <summary>A section heading in the account surface's eyebrow style.</summary>
-    public static TextBlock Heading(string text)
-    {
-        var heading = Ui.Text(text.ToUpperInvariant(), Ui.Muted, 11);
-        heading.FontWeight = FontWeight.SemiBold;
-        return heading;
-    }
+    public static TextBlock Heading(string text) => AgentCapabilities.Heading(text);
 
     /// <summary>
     /// The credits line of a governed account: "16.27 of 20.00 credits remaining, refills 2026-11-01 (plus 5.00 top-up credits)".

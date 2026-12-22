@@ -417,7 +417,7 @@ internal static class OmpChecks
             E2eWorkspace.Until(() => Find<Control>(app.Window, "OmpPanel").Any());
             var panel = Find<Control>(app.Window, "OmpPanel").Single();
             AgentPaneChecks.Tab(app, "account");
-            E2eWorkspace.Until(() => Find<TextBlock>(panel, "OmpVersion").Single().Text == "v9.8.7");
+            E2eWorkspace.Until(() => Find<Control>(panel, "OmpVersion").Single().GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "9.8.7"));
             AgentPaneChecks.Tab(app, "settings");
             var badge = Find<Border>(panel, "OmpEarlyBadge").Single();
             var reload = Find<Button>(panel, "OmpRefresh").Single();
@@ -429,7 +429,7 @@ internal static class OmpChecks
                 "the Account tab names the model provider omp runs under");
             AgentPaneChecks.Tab(app, "settings");
             Require(Find<TextBlock>(panel, "OmpCodeIntelligence").Single().Text!.Contains("tereditor", StringComparison.Ordinal), "the pane says sessions use tereditor's code intelligence");
-            Require(Find<TextBlock>(panel, "OmpProfileNote").Single().IsEffectivelyVisible, "the pane notes what the profile keeps apart");
+            Require(Find<TextBlock>(panel, "OmpSettingSummary").Single().Text == Tereditor.Plugins.Omp.UI.OmpPanel.ProfileNote(new() { Mcp = true }), "the pane notes what the profile keeps apart");
             AgentPaneChecks.Tab(app, "context");
             E2eWorkspace.Until(() => Find<Control>(panel, "OmpContextRow").Count >= 3);
             var rows = Find<Control>(panel, "OmpContextRow");

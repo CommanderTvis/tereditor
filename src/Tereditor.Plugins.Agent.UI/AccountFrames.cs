@@ -32,7 +32,7 @@ internal sealed partial class AccountUsageWindow : StackPanel
         var used = Math.Clamp(percent, 0, 100);
         var shown = this.FindControl<TextBlock>("Percent")!;
         shown.Name = prefix + "UsagePercent";
-        shown.Text = used.ToString("0.##", CultureInfo.InvariantCulture) + "% used";
+        shown.Text = used.ToString("0.##", CultureInfo.InvariantCulture) + "%";
         var bar = this.FindControl<ProgressBar>("Usage")!;
         bar.Value = used;
         bar.Foreground = severity switch

@@ -219,10 +219,22 @@ internal static partial class AcpChildrenChecks
         var answers = new Dictionary<string, Func<object>>
         {
             [AcpContract.Child.Name] = () => new AcpChildInfo("Google Antigravity", answer),
-            [AcpContract.SignIn.Name] = () => new AcpSignInInfo(Agy.Id, [], "", [])
+            [AcpContract.SignIn.Name] = () => new AcpSignInInfo(Agy.Id, [], "", []),
+            [AcpContract.McpServers.Name] = () => new AcpMcpServerList([]),
+            [AgentToolsContract.Tools.Name] = () => new ListedTools([], "No tools here.")
         };
-        var window = new Window { Width = 360, Height = 700 };
+        var window = new Window { Width = 360, Height = 700, Background = Tereditor.Plugins.UI.Kit.Ui.Surface };
         window.Show();
+        // Each tab as a picture, for a person to compare with the other agents' panes (--agent-consistency).
+        void Picture(string name)
+        {
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            using var frame = Avalonia.Headless.HeadlessWindowExtensions.CaptureRenderedFrame(window);
+            var path = CheckRoot.Artifact("acp-children", $"antigravity-{name}.png");
+            frame?.Save(path, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            Console.WriteLine("RENDER " + path);
+        }
         try
         {
             var pane = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Context);
@@ -234,22 +246,28 @@ internal static partial class AcpChildrenChecks
             Require(Texts(pane, "AcpChildGap").Any(text => text.Contains("ACP does not confirm it", StringComparison.Ordinal)), "The tab names what ACP does not confirm.");
             lock (requests) Require(requests.SequenceEqual([AcpContract.Child.Name]), "The tab asks the host once: " + string.Join(",", requests));
 
+            Picture("context");
             lock (requests) requests.Clear();
             var tools = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Capabilities);
             window.Content = tools;
             Dispatcher.UIThread.RunJobs();
-            E2E.E2eWorkspace.Until(() => Texts(tools, "AcpChildSection").Count > 0);
-            Require(Texts(tools, "AcpChildSection").SequenceEqual(["SKILLS", "HOOKS", "MCP SERVERS", "PLUGINS"]), "The Capabilities tab has a section per kind: " + string.Join(", ", Texts(tools, "AcpChildSection")));
+            List<string> Sections() => [.. tools.GetLogicalDescendants().OfType<StackPanel>().Where(section => section.Name == "AcpChildSection").Select(section => (string)section.Tag!)];
+            E2E.E2eWorkspace.Until(() => Sections().Count > 0);
+            Require(Sections().SequenceEqual(["MCP servers", "Plugins", "Skills", "Hooks"]), "The Capabilities tab has one section per kind, in Claude Code's order: " + string.Join(", ", Sections()));
             var rows = tools.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildItemRow").ToList();
             Require(rows.Count == answer.Items.Count && rows.All(row => row.Classes.Contains(Tereditor.Plugins.Agent.UI.AgentCapabilities.RowClass)), "Each item is a shared capability row.");
+            Require(Texts(tools, "AcpChildItemDescription").Contains("Reviews a diff before you commit."), "A skill's description over several lines reads as one: " + string.Join(" | ", Texts(tools, "AcpChildItemDescription")));
+            AgentConsistencyChecks.LikeClaude("Google Antigravity", tools, window.Width, adds: true);
             Require(Texts(tools, "AcpChildGap").Any(text => text.Contains("needs trust", StringComparison.Ordinal)), "The tab explains the trust mark.");
+            Picture("capabilities");
             lock (requests) requests.Clear();
             var settings = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Settings);
             window.Content = settings;
             Dispatcher.UIThread.RunJobs();
-            E2E.E2eWorkspace.Until(() => settings.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "AcpChildValue"));
-            var values = settings.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").Select(control => (string)control.Tag!).ToList();
-            Require(values.SequenceEqual(answer.Values.Where(value => value.Tab == "settings").Select(value => value.Label)), "The Settings tab draws the child's values: " + string.Join(", ", values));
+            E2E.E2eWorkspace.Until(() => settings.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "AcpAgentSetting" && Equals(control.Tag, answer.Values.First(value => value.Tab == "settings").Label)));
+            var values = settings.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpAgentSetting").Select(control => (string)control.Tag!).ToList();
+            Require(values.Take(3).SequenceEqual(["mode", "command", "folder"]) && values.Skip(3).SequenceEqual(answer.Values.Where(value => value.Tab == "settings").Select(value => value.Label)), "The Settings tab lists how tereditor starts the agent, then the child's values: " + string.Join(", ", values));
+            Picture("settings");
             lock (requests) requests.Clear();
             var account = Pane(UiContext(requests, answers), Listed(), Agy.Id, AgentPaneTab.Account);
             window.Content = account;
@@ -258,6 +276,7 @@ internal static partial class AcpChildrenChecks
             var logins = account.GetLogicalDescendants().OfType<Control>().Where(control => control.Name == "AcpChildValue").ToList();
             Require(logins.Select(control => (string)control.Tag!).SequenceEqual(answer.Values.Where(value => value.Tab == "account").Select(value => value.Label)), "The Account tab draws the sign-in sources.");
             Require(!logins.SelectMany(control => control.GetLogicalDescendants()).OfType<Control>().Any(control => control.Name == "AcpChildValueOpen"), "No login file is a link.");
+            Picture("account");
             UsageUi(window, answer);
             lock (requests) requests.Clear();
             var plain = Pane(UiContext(requests, answers), Listed(), "plain", AgentPaneTab.Context);
@@ -322,7 +341,7 @@ internal static partial class AcpChildrenChecks
     /// <summary>Skills, hooks, servers and plugins where Antigravity looks; every secret-shaped value holds <see cref="Secret"/>.</summary>
     private static void Capabilities(string gemini, string folder)
     {
-        Write(Path.Combine(gemini, "config", "skills", "review", "SKILL.md"), "---\nname: code-review\ndescription: Reviews a diff.\n---\nbody " + Secret);
+        Write(Path.Combine(gemini, "config", "skills", "review", "SKILL.md"), "---\nname: code-review\ndescription: >-\n  Reviews a diff\n  before you commit.\n---\nbody " + Secret);
         Write(Path.Combine(gemini, "config", "skills", "nofile", "README.md"), "not a skill");
         Write(Path.Combine(folder, ".agents", "skills", "deploy", "SKILL.md"), "no front matter");
         Write(Path.Combine(gemini, "config", "hooks.json"), $$$$$"""
@@ -356,7 +375,7 @@ internal static partial class AcpChildrenChecks
         var items = answer.Items;
         string Line(AcpChildItem item) => item.Kind + " " + item.Name + " " + item.Scope + " [" + item.Mark + "] " + string.Join(" | ", item.Detail);
         var config = Path.Combine(home, ".gemini", "config");
-        Require(items.Where(item => item.Kind == "skill").Select(Line).SequenceEqual(["skill code-review user [] Reviews a diff.", "skill deploy project [] "]),
+        Require(items.Where(item => item.Kind == "skill").Select(Line).SequenceEqual(["skill code-review user [] Reviews a diff before you commit.", "skill deploy project [] "]),
             "Skills: front matter names, the folder name without one, user before project: " + string.Join("; ", items.Where(item => item.Kind == "skill").Select(Line)));
         var hooks = items.Where(item => item.Kind == "hook").Select(Line).ToList();
         Require(hooks.SequenceEqual([

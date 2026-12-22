@@ -181,11 +181,12 @@ public static class CodexPanel
             scope.IsVisible = surface == Surface.Context;
             // Without the title block the button would sit alone on a row: the row takes no height, so the button floats over
             // the first row of the surface, which leaves room for it at its right end.
-            header.Margin = new Thickness(0, 4, 8, scope.IsVisible ? 0 : -24);
+            header.Margin = new Thickness(0, 4, 8, scope.IsVisible ? 0 : surface == Surface.Capabilities ? -28 : -24);
             var reserve = new Thickness(0, 0, scope.IsVisible ? 0 : 32, 0);
             notices.Margin = reserve;
             errorText.Margin = reserve;
-            body.Padding = reserve;
+            // The Capabilities title row has its button slot right where the refresh button is, so that tab keeps its full width.
+            body.Padding = surface == Surface.Capabilities ? default : reserve;
             scope.Tag = session is not null ? "session" : "workspace";
             if (session is not null)
             {
@@ -290,29 +291,37 @@ public static class CodexPanel
 
         Control CapabilitiesSurface(CodexConfigSnapshot current)
         {
-            var frame = new CodexCapabilitiesFrame();
-            frame.FindControl<ContentControl>("TereditorToolsHost")!.Content = context.Host().HostPlatform == HostPlatform.Windows
+            var frame = new StackPanel { Name = "CodexCapabilities" };
+            // Codex takes servers and hooks from its own files, so there is nothing to add from here.
+            frame.Children.Add(AgentCapabilities.Header("Codex", "CodexCapability"));
+            frame.Children.Add(context.Host().HostPlatform == HostPlatform.Windows
                 ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Unavailable, "tereditor cannot add its server to Codex launches on Windows.", "Codex")
                 : context.Settings<CodexSettings>().Mcp
                 ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Provided, agentName: "Codex")
-                : new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Off, "Off for new launches. Turn on MCP in Codex Settings.", "Codex");
-            frame.FindControl<ContentControl>("HooksAction")!.Content = current.HooksInstalled
-                ? ScopedSetting.ScopeChip("user")
-                : ScopedSetting.RowAction("CodexInstallHooks", "Install",
-                    () => Run(async () => await context.RequestAsync(CodexContract.InstallHooks, Scope())));
-            frame.FindControl<TextBlock>("HooksDetail")!.Text = current.HooksInstalled
-                ? current.HooksTrusted ? "Installed and trusted." : "Installed; waiting for you to trust them in Codex."
-                : "Report running, waiting and done to tereditor. Inert outside a tereditor terminal.";
-            var rows = frame.FindControl<StackPanel>("Servers")!;
-            foreach (var server in current.McpServers)
+                : new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Off, "Off for new launches. Turn on MCP in Codex Settings.", "Codex"));
+            var servers = current.McpServers.Select(server => new AgentCapabilityItem
             {
-                var row = new CodexMcpRow();
-                row.FindControl<TextBlock>("ServerName")!.Text = server.Name;
-                row.FindControl<TextBlock>("Target")!.Text = server.Target;
-                row.FindControl<ContentControl>("Scope")!.Content = ScopedSetting.ScopeChip(server.Scope.ToString().ToLowerInvariant());
-                row.FindControl<ContentControl>("Source")!.Content = ScopedSetting.SourcePath(server.Path, Open);
-                rows.Children.Add(row);
-            }
+                Id = "mcp",
+                Name = server.Name,
+                Scope = server.Scope.ToString().ToLowerInvariant(),
+                Path = server.Path,
+                OpenPath = Open,
+                Detail = server.Target
+            });
+            var hooks = new AgentCapabilityItem
+            {
+                Id = "hooks",
+                Name = "tereditor status hooks",
+                Scope = current.HooksInstalled ? "user" : "",
+                Description = !current.HooksInstalled ? "Report running, waiting and done to tereditor. Inert outside a tereditor terminal."
+                    : current.HooksTrusted ? "Installed and trusted." : "Installed; waiting for you to trust them in Codex.",
+                Trailing = current.HooksInstalled ? null : ScopedSetting.RowAction("CodexInstallHooks", "Install",
+                    () => Run(async () => await context.RequestAsync(CodexContract.InstallHooks, Scope())))
+            };
+            var sections = new StackPanel();
+            AgentCapabilities.Fill(sections, "CodexCapabilities", AgentCapabilities.Section("MCP servers", servers, "CodexCapability"),
+                AgentCapabilities.Section("Hooks", [hooks], "CodexCapability"));
+            frame.Children.Add(sections);
             return frame;
         }
 

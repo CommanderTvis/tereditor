@@ -13,9 +13,17 @@ namespace Tereditor.Plugins.Omp.UI;
 /// </summary>
 internal sealed partial class OmpPanel
 {
-    private TextBlock extensionsProfile = null!, extensionsFolder = null!, extensionsBlocked = null!;
-    private StackPanel pluginRows = null!, fileRows = null!;
-    private AgentInstallForm extensionForm = null!;
+    private const string ExtensionPrefix = "OmpExtension";
+
+    private static readonly AgentInstallWords InstallWords = new(ExtensionPrefix, "Add a plugin", "npm package, github:user/repo, git URL, name@marketplace or ./folder", "Plugin source",
+        "Installs with omp plugin install. A folder path is linked, relative to the workspace. Start a new omp session to load a change.");
+
+    private TextBlock extensionsProfile = null!, extensionsBlocked = null!;
+    private PathText extensionsFolder = null!;
+    private StackPanel extensionSections = null!;
+    private AgentChangeStatus extensionStatus = null!;
+    // What the add dialog starts with: the source of an install that was canceled or failed.
+    private string typedSource = "";
     private OmpExtensionsSnapshot? extensions;
     private string? extensionsKey;
     private bool changing;
@@ -32,31 +40,27 @@ internal sealed partial class OmpPanel
     private void InitExtensions()
     {
         extensionsProfile = frame.FindControl<TextBlock>("OmpExtensionsProfile")!;
-        extensionsFolder = frame.FindControl<TextBlock>("OmpExtensionsFolder")!;
+        extensionsFolder = frame.FindControl<PathText>("OmpExtensionsFolder")!;
         extensionsBlocked = frame.FindControl<TextBlock>("OmpExtensionsBlocked")!;
-        pluginRows = frame.FindControl<StackPanel>("OmpPluginRows")!;
-        fileRows = frame.FindControl<StackPanel>("OmpFileRows")!;
-        extensionForm = new AgentInstallForm("OmpExtension", "ADD A PLUGIN", "npm package, github:user/repo, git URL, name@marketplace or ./folder", "Plugin source",
-            "Installs with omp plugin install. A folder path is linked, relative to the workspace. Start a new omp session to load a change.");
-        frame.FindControl<ContentControl>("OmpExtensionAdd")!.Content = extensionForm;
-        extensionForm.InstallClicked += () => _ = InstallAsync();
-        extensionForm.CancelClicked += () => _ = Task.Run(async () =>
+        extensionSections = frame.FindControl<StackPanel>("OmpExtensionSections")!;
+        frame.FindControl<ContentControl>("OmpExtensionHeaderHost")!.Content = AgentCapabilities.Header("omp", ExtensionPrefix,
+            new AgentAddItem("plugin", "Plugin…", () => _ = InstallAsync(), () => !changing && extensions is { Blocked.Length: 0 }));
+        extensionStatus = new AgentChangeStatus(ExtensionPrefix, () => _ = Task.Run(async () =>
         {
             try { await context.RequestAsync(OmpContract.CancelExtensionChange, new OmpNoParams()); }
             catch (Exception failed) when (failed is not OperationCanceledException) { }
-        });
+        }));
+        frame.FindControl<ContentControl>("OmpExtensionStatusHost")!.Content = extensionStatus;
     }
 
     private void ForgetExtensions()
     {
         extensions = null;
         extensionsKey = null;
-        pluginRows.Children.Clear();
-        fileRows.Children.Clear();
-        extensionForm.ShowResult("", ok: true);
-        extensionsProfile.Text = "Reading omp's extensions…";
-        extensionsFolder.Text = null;
-        UpdateExtensionButtons();
+        AgentCapabilities.Fill(extensionSections, ExtensionPrefix, AgentCapabilities.Line("Reading omp's extensions…", "OmpExtensionsReading"));
+        extensionStatus.Show("", ok: true);
+        extensionsProfile.Text = null;
+        extensionsProfile.IsVisible = extensionsFolder.IsVisible = extensionsBlocked.IsVisible = false;
     }
 
     // The read runs off the UI thread: the embedded host would otherwise start the work on the caller's thread.
@@ -78,7 +82,8 @@ internal sealed partial class OmpPanel
     {
         extensions = snapshot;
         extensionsProfile.Text = ProfileLine(snapshot.Profile);
-        extensionsFolder.Text = "Plugins folder: " + ScopedSetting.AbbreviateHomePath(snapshot.PluginsDirectory);
+        extensionsFolder.Path = ScopedSetting.AbbreviateHomePath(snapshot.PluginsDirectory);
+        extensionsProfile.IsVisible = extensionsFolder.IsVisible = true;
         ToolTip.SetTip(extensionsFolder, snapshot.PluginsDirectory);
         extensionsBlocked.Text = snapshot.Blocked;
         extensionsBlocked.IsVisible = snapshot.Blocked.Length > 0;
@@ -87,14 +92,15 @@ internal sealed partial class OmpPanel
         if (key != extensionsKey)
         {
             extensionsKey = key;
-            Rows(pluginRows, snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.Plugin or OmpExtensionKinds.Marketplace), "No plugins are installed.");
-            Rows(fileRows, snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.File or OmpExtensionKinds.Setting), "No extension files are found.");
+            AgentCapabilities.Fill(extensionSections, ExtensionPrefix,
+                Section("Plugins", snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.Plugin or OmpExtensionKinds.Marketplace)),
+                // omp loads these unless its disabledExtensions setting turns them off.
+                Section("Extension files", snapshot.Items.Where(item => item.Kind is OmpExtensionKinds.File or OmpExtensionKinds.Setting)));
         }
-        UpdateExtensionButtons();
+        extensionStatus.SetChanging(changing);
     }
 
-    private void Rows(StackPanel host, IEnumerable<OmpExtensionItem> items, string empty) =>
-        AgentCapabilities.Fill(host, items.Select(Capability), "OmpExtension", empty);
+    private StackPanel? Section(string title, IEnumerable<OmpExtensionItem> items) => AgentCapabilities.Section(title, items.Select(Capability), ExtensionPrefix);
 
     private AgentCapabilityItem Capability(OmpExtensionItem item)
     {
@@ -116,7 +122,7 @@ internal sealed partial class OmpPanel
             OpenPath = file && (item.Path.EndsWith(".ts", StringComparison.Ordinal) || item.Path.EndsWith(".js", StringComparison.Ordinal)) ? path => OpenFile(context, path) : null,
             Description = detail,
             Toggle = item.CanToggle
-                ? (item.Enabled ? "Disable" : "Enable", () => Change(item.Enabled ? OmpExtensionActions.Disable : OmpExtensionActions.Enable, item.Id, item.Enabled ? $"Disabling {item.Name}…" : $"Enabling {item.Name}…"), idle)
+                ? (AgentCapabilities.ToggleLabel(item.Enabled), () => Change(item.Enabled ? OmpExtensionActions.Disable : OmpExtensionActions.Enable, item.Id, item.Enabled ? $"Turning off {item.Name}…" : $"Turning on {item.Name}…"), idle)
                 : null,
             Remove = item.CanRemove ? (file ? "Delete…" : "Uninstall…", () => _ = RemoveAsync(item), file ? !changing : idle) : null
         };
@@ -124,30 +130,25 @@ internal sealed partial class OmpPanel
         static string Join(string first, string second) => first.Length > 0 ? first + " " + second : second;
     }
 
-    private void UpdateExtensionButtons()
-    {
-        extensionForm.SetState(changing, blocked: extensions is null || extensions.Blocked.Length > 0);
-    }
+    private void ShowResult(string text, bool ok) => extensionStatus.Show(text, ok);
 
-    private void ShowResult(string text, bool ok) => extensionForm.ShowResult(text, ok);
-
+    // The add dialog, then the confirmation that names what runs; both can be left without a change.
     private async Task InstallAsync()
     {
-        if (changing || extensions is not { } shown) return;
-        var source = extensionForm.Source;
-        if (!OmpExtensionSources.Valid(source))
-        {
-            ShowResult(source.Length == 0 ? "Type where the plugin comes from first."
-                : "omp would read this as an option or cannot take it as one word. Type an npm package, github:user/repo, a git URL, name@marketplace or a folder path.", ok: false);
-            return;
-        }
-        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (changing || extensions is not { } shown || TopLevel.GetTopLevel(this) is not Window owner) return;
+        var workspace = WorkspaceId;
+        if (await AgentInstallDialog.ShowAsync(owner, InstallWords, typedSource, SourceProblem) is not { } source) return;
+        typedSource = source;
         var confirmed = await AgentConfirm.ShowAsync(owner, "Install this omp plugin?",
             "omp downloads the plugin, or links the folder, and runs its code on this computer: Bun's package manager installs it, then omp loads its extensions to check them. Install only plugins you trust.",
             [("Source", source), ("Runs", CommandLine(shown.Profile, OmpExtensionActions.Install, source)), ("Profile", ProfileWords(shown.Profile)), ("Plugins folder", shown.PluginsDirectory)],
             "Install", "OmpInstallDialog");
-        if (confirmed) Change(OmpExtensionActions.Install, source, $"Installing {source}…");
+        if (confirmed && workspace == WorkspaceId) Change(OmpExtensionActions.Install, source, $"Installing {source}…");
     }
+
+    private static string? SourceProblem(string source) => OmpExtensionSources.Valid(source) ? null
+        : source.Length == 0 ? "Type where the plugin comes from first."
+        : "omp would read this as an option or cannot take it as one word. Type an npm package, github:user/repo, a git URL, name@marketplace or a folder path.";
 
     private async Task RemoveAsync(OmpExtensionItem item)
     {
@@ -187,12 +188,12 @@ internal sealed partial class OmpPanel
             {
                 changing = false;
                 extensionsKey = null;
-                if (owner != WorkspaceId) { UpdateExtensionButtons(); return; }
-                if (result.Ok && action == OmpExtensionActions.Install) extensionForm.Source = "";
+                extensionStatus.SetChanging(false);
+                if (result.Ok && action == OmpExtensionActions.Install) typedSource = "";
+                if (owner != WorkspaceId) { if (extensions is { } other) ShowExtensions(other); return; }
                 ShowResult(result.Ok && action is OmpExtensionActions.Install or OmpExtensionActions.Uninstall
                     ? result.Output + "\nStart a new omp session to load the change." : result.Output, result.Ok);
-                if (result.Snapshot is { } snapshot) ShowExtensions(snapshot);
-                else UpdateExtensionButtons();
+                ShowExtensions(result.Snapshot ?? extensions ?? shown);
             });
         });
     }

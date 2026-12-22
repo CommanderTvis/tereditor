@@ -21,21 +21,31 @@ internal sealed partial class OmpPanel : AgentConfigPane
 {
     private readonly IPluginUIContext context;
     private readonly OmpPanelFrame frame = new();
-    private readonly TextBlock version, missingText, missingNote, codeIntelligence, profileNote, error, signInResult;
-    private readonly StackPanel missing, signIn, rows;
-    private readonly ContentControl install, provider;
-    private readonly Button importSignIn;
-    private readonly StackPanel offers;
+    private readonly TextBlock error;
+    private readonly StackPanel rows, offers;
+    // The Account tab, built once; the reads fill it in.
+    private readonly TextBlock missingText = Ui.Note("", Ui.Danger, 13), missingNote = Ui.Note("", Ui.Muted, 12), signInResult = Ui.Note("", Ui.Muted, 12), nothing = Ui.Note("", Ui.Hint, 12);
+    private readonly StackPanel missing = new() { Name = "OmpMissing", Spacing = 4, IsVisible = false }, signIn = new() { Name = "OmpSignIn", Spacing = 4, IsVisible = false };
+    private readonly ContentControl version = new() { Name = "OmpVersion", HorizontalContentAlignment = HorizontalAlignment.Stretch },
+        provider = new() { Name = "OmpProviderHost", HorizontalContentAlignment = HorizontalAlignment.Stretch };
+    private readonly Button install, importSignIn;
+    private readonly AgentSettingsList settingsList = new("Omp", "omp has no other settings here. Change these in Settings, omp.");
     private bool installed, importing;
     // What the rows and offers last drawn were built from: an identical snapshot (every refresh, settings change and
     // re-attach asks again) leaves the controls, and the reader's place among them, alone.
     private string? rowsKey, offersKey;
 
-    public static string CodeIntelligenceNote(OmpSettings settings) =>
-        settings.OwnCodeIntelligence ? "Code intelligence: omp's own language servers" : "Code intelligence: tereditor's lsp_* tools";
+    private static string CodeIntelligence(OmpSettings settings) => settings.OwnCodeIntelligence ? "omp's own language servers" : "tereditor's lsp_* tools";
+
+    private static SettingEntry Setting(string key, string title, string value, string name)
+    {
+        var entry = AgentSettingsList.Entry(key, title, value);
+        entry.Value.Name = name;
+        return entry;
+    }
 
     public static string? ProfileNote(OmpSettings settings) => settings.Mcp
-        ? $"omp runs with its own \"{OmpLaunch.Profile}\" profile and sign-in. Copy your default sign-in below or run /login once in a tereditor omp tab."
+        ? $"omp runs with its own \"{OmpLaunch.Profile}\" profile and sign-in. Copy your default sign-in on the Account tab or run /login once in a tereditor omp tab."
         : null;
 
     public OmpPanel(IPluginUIContext context, string workspaceId)
@@ -43,24 +53,30 @@ internal sealed partial class OmpPanel : AgentConfigPane
     {
         this.context = context;
         Name = "OmpPanel";
-        version = frame.FindControl<TextBlock>("OmpVersion")!;
-        provider = frame.FindControl<ContentControl>("OmpProviderHost")!;
-        missing = frame.FindControl<StackPanel>("OmpMissing")!;
-        missingText = frame.FindControl<TextBlock>("OmpMissingText")!;
-        install = frame.FindControl<ContentControl>("OmpInstallLink")!;
-        missingNote = frame.FindControl<TextBlock>("OmpMissingNote")!;
-        codeIntelligence = frame.FindControl<TextBlock>("OmpCodeIntelligence")!;
-        profileNote = frame.FindControl<TextBlock>("OmpProfileNote")!;
         error = frame.FindControl<TextBlock>("OmpError")!;
-        signIn = frame.FindControl<StackPanel>("OmpSignIn")!;
-        importSignIn = frame.FindControl<Button>("OmpImportSignIn")!;
-        signInResult = frame.FindControl<TextBlock>("OmpSignInResult")!;
         rows = frame.FindControl<StackPanel>("OmpContextRows")!;
         offers = frame.FindControl<StackPanel>("OmpOffers")!;
-        var link = Ui.WebLink("Install from omp.sh", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(OmpLaunch.InstallUrl)));
-        link.Name = "OmpInstall";
-        install.Content = link;
-        importSignIn.Click += (_, _) => _ = ImportSignInAsync();
+        frame.FindControl<ContentControl>("OmpContextIntroHost")!.Content =
+            AgentContextList.Intro("Showing what a new omp session here would load", AgentContextList.OpenHint, "OmpContextIntro");
+        frame.FindControl<ScrollViewer>("OmpSettingsTab")!.Content = settingsList;
+
+        install = Ui.WebLink("Install from omp.sh", () => TopLevel.GetTopLevel(this)?.Launcher.LaunchUriAsync(new Uri(OmpLaunch.InstallUrl)));
+        install.Name = "OmpInstall";
+        missingText.Name = "OmpMissingText";
+        missingNote.Name = "OmpMissingNote";
+        missing.Children.AddRange([missingText, missingNote, install]);
+        importSignIn = Ui.Button("Use my omp sign-in in tereditor", () => _ = ImportSignInAsync());
+        importSignIn.Name = "OmpImportSignIn";
+        importSignIn.HorizontalAlignment = HorizontalAlignment.Left;
+        ToolTip.SetTip(importSignIn, "Runs omp auth export into omp --profile tereditor auth import on the host; tereditor never stores the credentials.");
+        signInResult.Name = "OmpSignInResult";
+        signInResult.IsVisible = false;
+        signIn.Children.AddRange([importSignIn, signInResult]);
+        nothing.Name = "OmpAccountNothing";
+        nothing.Text = "omp keeps its own sign-in. Turn on MCP in Settings, omp to copy it.";
+        frame.FindControl<ScrollViewer>("OmpAccountTab")!.Content = Account.Surface(
+            Account.Section("Account", provider, signIn, nothing),
+            Account.Section("omp CLI", version, missing));
         InitExtensions();
         Children.Add(frame);
     }
@@ -108,7 +124,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
                     installed = status.Installed;
                     Notes(context.Settings<OmpSettings>());
                     var managed = status.Source == OmpSources.Managed;
-                    version.Text = status.Installed ? Account.Version(status.Version ?? "", managed) : null;
+                    version.Content = status.Installed ? Account.Row("Version", Account.Version(status.Version ?? "", managed)) : null;
                     missing.IsVisible = !status.Installed;
                     // A managed omp that cannot run (no Bun) says why instead of offering the download.
                     missingText.Text = status.Installed ? null
@@ -145,9 +161,10 @@ internal sealed partial class OmpPanel : AgentConfigPane
 
     private void Notes(OmpSettings settings)
     {
-        codeIntelligence.Text = CodeIntelligenceNote(settings);
-        profileNote.Text = ProfileNote(settings);
-        profileNote.IsVisible = profileNote.Text is not null;
+        settingsList.Show([
+            Setting("ownCodeIntelligence", "Code intelligence", CodeIntelligence(settings), "OmpCodeIntelligence"),
+            Setting("mcp", "Profile", settings.Mcp ? $"\"{OmpLaunch.Profile}\"" : "Your default omp profile", "OmpProfile") with { Description = ProfileNote(settings) }
+        ]);
         // Every refresh comes here; the row is built again only when MCP is switched, so the list is not asked for twice.
         var tools = frame.FindControl<ContentControl>("TereditorToolsHost")!;
         if (tools.Content is null || toolsMcp != settings.Mcp)
@@ -159,7 +176,7 @@ internal sealed partial class OmpPanel : AgentConfigPane
         }
         (tools.Content as TereditorToolsView)?.Refresh();
         signIn.IsVisible = installed && settings.Mcp;
-        frame.FindControl<TextBlock>("OmpAccountNothing")!.IsVisible = !signIn.IsVisible;
+        nothing.IsVisible = !signIn.IsVisible;
     }
 
     // Runs only on this click: the host pipes omp auth export into the tereditor profile's import.

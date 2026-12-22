@@ -125,6 +125,18 @@ public static class AgentContextList
     /// <summary>The style class of the heading row.</summary>
     public const string HeadingClass = "agent-context-heading";
 
+    /// <summary>The words above the list: what the tab shows, then a hint such as how to open a file.</summary>
+    public static StackPanel Intro(string title, string hint, string name)
+    {
+        var intro = new StackPanel { Name = name, Margin = new Thickness(8, 4) };
+        intro.Children.Add(Ui.Note(title, Ui.Muted, 13));
+        intro.Children.Add(Ui.Note(hint, Ui.Hint, 12));
+        return intro;
+    }
+
+    /// <summary>The hint of <see cref="Intro"/> where the rows open their files.</summary>
+    public const string OpenHint = "Click a file path to open it";
+
     /// <summary>A flat row that offers to create a file the agent reads but that does not exist yet: a title and a line saying what it is for.</summary>
     /// <param name="name">The button's name.</param>
     /// <param name="title">The title, such as <c>Add AGENTS.md</c>.</param>

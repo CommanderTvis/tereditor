@@ -15,10 +15,13 @@ internal sealed class AcpSignInSection : StackPanel
 {
     private readonly IPluginUIContext context;
     private readonly string agentId;
+    private readonly double size;
     private int generation;
 
-    internal AcpSignInSection(IPluginUIContext context, string agentId)
+    /// <param name="size">The text size: 12 on the settings page, 13 on the Account tab.</param>
+    internal AcpSignInSection(IPluginUIContext context, string agentId, double size = 12)
     {
+        this.size = size;
         this.context = context;
         this.agentId = agentId;
         Name = "AcpSignIn_" + agentId;
@@ -47,8 +50,8 @@ internal sealed class AcpSignInSection : StackPanel
         await Dispatcher.UIThread.InvokeAsync(() => { if (mine == generation) Show(info, null); });
     }
 
-    private static TextBlock Line(string text, bool muted = false) =>
-        new() { Text = text, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = muted ? Ui.Muted : Ui.TextBrush };
+    private TextBlock Line(string text, bool muted = false) =>
+        new() { Text = text, FontSize = size, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = muted ? Ui.Muted : Ui.TextBrush };
 
     private void Show(AcpSignInInfo? info, string? failure)
     {

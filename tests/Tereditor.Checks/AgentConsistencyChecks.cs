@@ -5,10 +5,15 @@ using Avalonia.LogicalTree;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
+using Tereditor.Plugins.ClaudeCode;
+using Tereditor.Plugins.ClaudeCode.UI;
+using Tereditor.Plugins.Codex;
+using Tereditor.Plugins.Codex.UI;
 using Tereditor.Plugins.Omp;
 using Tereditor.Plugins.Omp.UI;
 using Tereditor.Plugins.Pi;
@@ -18,8 +23,8 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Checks;
 
 /// <summary>
-/// Pi and omp keep one pane: both Capabilities tabs draw their rows and add form with the shared Agent.UI parts, both Account tabs use the
-/// shared version and missing-state words, and Pi's start button carries the shared launch menu with what Pi supports. Each tab of the two panes
+/// Every agent's Capabilities tab is laid out like Claude Code's: its title row, add button, bands and rows are measured beside the real Claude
+/// Code surface (Pi, omp and Codex here, an ACP agent in <see cref="AcpChildrenChecks"/>). Pi and omp add through the shared dialog, and Pi's start button carries the shared launch menu with what Pi supports. Each tab of the three panes
 /// is rendered side by side, light and dark, wide and narrow, under the checks' artifacts (<c>agent-consistency/</c>).
 /// </summary>
 internal static class AgentConsistencyChecks
@@ -45,6 +50,79 @@ internal static class AgentConsistencyChecks
         new("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]),
         new("Processes", [new("processes_status", "Lists processes.")]),
         new("Code intelligence", [new("lsp_navigate", "Jumps."), new("lsp_status", "Shows servers.")])]);
+
+    /// <summary>The entry <paramref name="entry"/> of the menu that the one button <paramref name="button"/> under <paramref name="root"/> opens.</summary>
+    internal static MenuItem Entry(Control root, string button, string entry)
+    {
+        var opener = Find<Button>(root, candidate => candidate.Name == button).First();
+        opener.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        var menu = opener.ContextMenu ?? throw new InvalidOperationException("agent consistency: " + button + " opens no menu");
+        menu.Close();
+        return menu.Items.OfType<MenuItem>().SingleOrDefault(item => item.Name == entry) ??
+            throw new InvalidOperationException($"agent consistency: {button} has no {entry}: {string.Join(", ", menu.Items.OfType<MenuItem>().Select(item => item.Name))}");
+    }
+
+    /// <summary>Picks that entry, as a click on it does; it must be enabled.</summary>
+    internal static void Choose(Control root, string button, string entry)
+    {
+        var item = Entry(root, button, entry);
+        Require(item.IsEnabled, entry + " can be picked");
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+    }
+
+    // What a person sees of the layout, measured in a window: the title row, its add button, the first band and the first row under a band.
+    private sealed record Look(string Title, string Add, string Band, string Row);
+
+    private static Look Measure(Control root, string agent, bool adds)
+    {
+        string Text(TextBlock text) => $"{text.FontSize} {text.FontWeight} {text.Foreground}";
+        double Left(Visual part) => Math.Round(part.TranslatePoint(default, root)!.Value.X, 1);
+        double Right(Visual part) => Math.Round(root.Bounds.Width - part.TranslatePoint(new Point(part.Bounds.Width, 0), root)!.Value.X, 1);
+        Border Ruled(Visual part) => part.GetVisualAncestors().OfType<Border>().First(border => border.BorderThickness.Bottom > 0);
+
+        var shown = root.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible).ToArray();
+        var title = shown.SingleOrDefault(text => text.Text == $"WHAT {agent.ToUpperInvariant()} CAN REACH") ??
+            throw new InvalidOperationException($"agent consistency: {agent}'s tab has no title: {string.Join(" | ", shown.Select(text => text.Text))}");
+        var head = Ruled(title);
+        var add = head.GetVisualDescendants().OfType<Button>().ToArray();
+        Require(add.Length == (adds ? 1 : 0), $"{agent}: {add.Length} buttons in the title row");
+        var band = root.GetVisualDescendants().OfType<Border>().First(border => border.Padding == new Thickness(8, 2) && border.Child is TextBlock && border.IsEffectivelyVisible);
+        Require(ReferenceEquals(band.Background, Ui.Header), $"{agent}: the band has the header color");
+        var heading = (TextBlock)band.Child!;
+        Require(heading.Text == heading.Text!.ToUpperInvariant(), $"{agent}: the band's title is in capitals: {heading.Text}");
+        // The row right under the band: its name is its first 13 px line.
+        var row = ((Panel)band.GetVisualParent()!).Children[1];
+        var name = row.GetVisualDescendants().OfType<TextBlock>().First(text => text.FontSize == 13);
+        var rowTop = row.TranslatePoint(default, root)!.Value.Y;
+        return new($"{head.Bounds.Height} high, rule {head.BorderThickness.Bottom} {head.BorderBrush}, text {Text(title)} at {Left(title)}",
+            add.Length == 0 ? "" : $"{add[0].Bounds.Width}x{add[0].Bounds.Height}, {Right(add[0])} from the right",
+            $"{band.Bounds.Height} high, {Left(band)}..{Right(band)}, text {Text(heading)} at {Left(heading)}",
+            $"text {Text(name)} at {Left(name)}, {Math.Round(name.TranslatePoint(default, root)!.Value.Y - rowTop, 1)} down, rule {Ruled(name).BorderThickness.Bottom} {Ruled(name).BorderBrush}");
+    }
+
+    /// <summary>Compares an agent's Capabilities tab, shown in a window, with Claude Code's own surface at the same width.</summary>
+    internal static void LikeClaude(string agent, Control tab, double width, bool adds)
+    {
+        // A row with a menu is as high as its button, in Claude Code's tab too, so the row beside it has a menu exactly when this one does. Claude
+        // Code gives a server that no file declares none.
+        var band = tab.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains(AgentCapabilities.BandClass));
+        var menu = ((Panel)band.GetVisualParent()!).Children[1].GetVisualDescendants().OfType<Button>().Any(button => button.Name?.EndsWith("Menu", StringComparison.Ordinal) == true);
+        var claude = new ClaudeCapabilitiesSurface(new ClaudeContextChecks.FakeCapabilityHost(),
+            [new ClaudeCapability(ClaudeCapabilityKind.Mcp, "files", new(ClaudeConfigScope.Project, menu ? Work + "/.mcp.json" : null), true)]).View;
+        var window = new Window { Width = width, Height = 700, Content = claude };
+        window.Show();
+        try
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            (TopLevel.GetTopLevel(tab) as Window)?.UpdateLayout();
+            var expected = Measure(claude, "Claude", adds: true);
+            var actual = Measure(tab, agent, adds);
+            if (!adds) expected = expected with { Add = "" };
+            Require(actual == expected, $"{agent}'s Capabilities tab is laid out like Claude Code's:\n  Claude Code: {expected}\n  {agent}: {actual}");
+        }
+        finally { window.Close(); }
+    }
 
     private static readonly Dictionary<string, AgentContextChecks.Fixture> Fixtures = [];
 
@@ -83,6 +161,17 @@ internal static class AgentConsistencyChecks
         return new PiConfigPanel(fixture.Context(), "ws");
     }
 
+    private static Control Codex()
+    {
+        var fixture = new AgentContextChecks.Fixture();
+        fixture.Answers[typeof(CodexConfigSnapshot)] = new CodexConfigSnapshot(Work, Home + "/.codex", [], [],
+            [new("files", CodexScope.User, Home + "/.codex/config.toml", "npx files")], [], true, false, false);
+        fixture.Answers[typeof(ListedTools)] = Listed;
+        fixture.Answers[typeof(CodexAccount)] = new CodexAccount(true, true, [new("primary", "5h limit", 42), new("secondary", "Weekly limit", 80)])
+        { Version = "0.99.0", AuthMethod = "chatgpt", Email = "dev@example.com", Plan = "pro", UsageFetchedAt = DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O") };
+        return CodexPanel.Create(fixture.Context(), "ws");
+    }
+
     internal static void Run()
     {
         UiChecks.EnsureHeadlessApp();
@@ -90,7 +179,7 @@ internal static class AgentConsistencyChecks
         ToolsRow();
         Launcher();
         Render();
-        Console.WriteLine("PASS agent consistency: shared Capabilities rows and form, one shared tereditor tools row, shared Account words, Pi launch menu, side-by-side renders");
+        Console.WriteLine("PASS agent consistency: Capabilities laid out like Claude Code's, shared add dialog, one shared tereditor tools row, shared Account words, Pi launch menu, side-by-side renders");
     }
 
     // Both Capabilities tabs are built from the same parts, and so are both Account version lines.
@@ -106,7 +195,7 @@ internal static class AgentConsistencyChecks
             {
                 Pump(() => Find<Control>(pane, control => control.Classes.Contains(AgentCapabilities.RowClass)).Count >= 2);
                 var rows = Find<Control>(pane, control => control.Classes.Contains(AgentCapabilities.RowClass));
-                Require(rows.Count >= 2 && rows.All(row => row.Name == prefix + "Row"), $"{name}: the rows are the shared AgentCapabilities rows, found {rows.Count}");
+                Require(rows.Count >= 2 && rows.Count(row => row.Name == prefix + "Row") == 2, $"{name}: the rows are the shared AgentCapabilities rows, found {rows.Count}");
                 Require(Find<Control>(pane, control => control.Classes.Contains(TereditorToolsRow.RowClass)).Count == 1, $"{name}: the Capabilities tab has the one shared tereditor tools row");
                 var inline = Find<TextBlock>(pane, text => ToolNames.Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)).Select(text => text.Text).ToArray();
                 Require(inline.Length == 0, $"{name}: no tereditor tool name is listed in the tab: {string.Join(" | ", inline)}");
@@ -116,19 +205,36 @@ internal static class AgentConsistencyChecks
                 Require(Avalonia.Automation.AutomationProperties.GetName(open[0]) == "5 tools…", $"{name}: the button counts the host's list, not the three defaults: {Avalonia.Automation.AutomationProperties.GetName(open[0])}");
                 var asked = Fixtures[name == "omp" ? nameof(Omp) : nameof(Pi)].Asked;
                 lock (asked) Require(asked.Count(method => method == AgentToolsContract.Tools.Name) == 1, $"{name}: the tab asked the host once for the tools (shown, not built): {string.Join(",", asked)}");
-                var forms = Find<AgentInstallForm>(pane, _ => true);
-                Require(forms.Count == 1 && forms[0].Name == prefix + "Form", $"{name}: one shared add form");
-                Require(Find<Button>(forms[0], button => button.Name == prefix + "Install").Single().Content as string == "Install…", $"{name}: Install… asks first");
-                Require(rows.All(row => Find<Button>(row, button => button.Name == prefix + "Remove").All(button => Avalonia.Automation.AutomationProperties.GetName(button)!.EndsWith('…'))),
+                LikeClaude(name == "omp" ? "omp" : "Pi", pane, 420, adds: true);
+                Require(Entry(pane, prefix + "Add", prefix + (name == "omp" ? "Add_plugin" : "Add_package")).Header is string add && add.EndsWith('…'), $"{name}: the add entry opens a dialog, so it ends with an ellipsis");
+                Require(rows.Where(row => row.Name == prefix + "Row").All(row => Find<Button>(row, button => button.Name == prefix + "Menu").Count == 0 || Entry(row, prefix + "Menu", prefix + "Remove").Header is string remove && remove.EndsWith('…')),
                     $"{name}: every removal ends with an ellipsis, since it asks first");
-                Require(rows.All(row => Find<Border>(row, chip => chip.Name == prefix + "Scope").Single().Tag is "user" or "project"), $"{name}: scope chips carry the plain scope, colored alike");
+                Require(rows.Where(row => row.Name == prefix + "Row").All(row => Find<Border>(row, chip => chip.Name == prefix + "Scope").Single().Tag is "user" or "project"), $"{name}: scope chips carry the plain scope, colored alike");
                 pane.ShowTab(AgentPaneTab.Account);
-                Pump(() => Find<TextBlock>(pane, text => text.Text?.StartsWith('v') == true).Count > 0);
-                var version = Find<TextBlock>(pane, text => text.Text?.StartsWith('v') == true && text.IsEffectivelyVisible).Single().Text;
+                var versionRow = name == "omp" ? "OmpVersion" : "PiVersion";
+                List<TextBlock> Version() => Find<TextBlock>(pane, text => text.GetLogicalAncestors().OfType<Control>().Any(parent => parent.Name == versionRow));
+                Pump(() => Version().Count == 2);
+                var version = Version()[1].Text;
                 Require(version == Account.Version(name == "omp" ? "19.2.1" : "1.7.0", managed: true), $"{name}: the Account version line is the shared one: {version}");
             }
             finally { window.Close(); }
         }
+        // Codex has nothing to add from here, so its title row has no button; the rest is the same.
+        var codex = Codex();
+        CodexPanel.ShowTab(codex, AgentPaneTab.Capabilities);
+        var codexWindow = new Window { Width = 420, Height = 900, Content = codex };
+        codexWindow.Show();
+        try
+        {
+            Pump(() => Find<Control>(codex, control => control.Name == "CodexCapabilityRow").Count == 2);
+            LikeClaude("Codex", codex, 420, adds: false);
+            // Codex's refresh button takes the slot the add button has in the other panes' title row.
+            var refresh = Find<Button>(codex, button => button.Name == "CodexConfigRefresh").Single();
+            var title = Find<Border>(codex, border => border.Classes.Contains(AgentCapabilities.HeaderClass)).Single();
+            var at = refresh.TranslatePoint(default, title)!.Value;
+            Require(at == new Point(title.Bounds.Width - 32, 4) && refresh.Bounds.Size == new Size(24, 24), $"Codex: refresh sits in the title row's button slot, not at {at} {refresh.Bounds.Size}");
+        }
+        finally { codexWindow.Close(); }
     }
 
     // Names of tools that must never show inline in a tab; they live in the popup only.
@@ -281,7 +387,7 @@ internal static class AgentConsistencyChecks
     private static readonly (AgentPaneTab Tab, string Name)[] Tabs =
         [(AgentPaneTab.Context, "context"), (AgentPaneTab.Settings, "settings"), (AgentPaneTab.Capabilities, "capabilities"), (AgentPaneTab.Account, "account")];
 
-    // Each tab of omp's pane (left) and Pi's (right), for a person to compare.
+    // Each tab of omp's pane, Pi's and Codex's from left to right, for a person to compare.
     private static void Render()
     {
         var original = Ui.Theme;
@@ -305,24 +411,28 @@ internal static class AgentConsistencyChecks
     {
         var omp = Omp();
         var pi = Pi();
+        var codex = Codex();
+        CodexPanel.ShowTab(codex, tab);
         omp.ShowTab(tab);
         pi.ShowTab(tab);
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*"), Background = Ui.Surface };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,16,*,16,*"), Background = Ui.Surface };
         Grid.SetColumn(omp, 0);
         Grid.SetColumn(pi, 2);
+        Grid.SetColumn(codex, 4);
         grid.Children.Add(omp);
         grid.Children.Add(pi);
-        var window = new Window { Width = width * 2 + 16, Height = 760, Content = grid, Background = Ui.Surface };
+        grid.Children.Add(codex);
+        var window = new Window { Width = width * 3 + 32, Height = 760, Content = grid, Background = Ui.Surface };
         window.Show();
         try
         {
-            Pump(() => Find<TextBlock>(pi, text => text.Text == "Reading Pi's configuration…").Count == 0 &&
+            Pump(() => (tab != AgentPaneTab.Capabilities || Find<Control>(codex, control => control.Name == "CodexCapabilityRow").Count > 0) && Find<TextBlock>(pi, text => text.Text == "Reading Pi's configuration…").Count == 0 &&
                 (tab != AgentPaneTab.Capabilities || Find<Control>(omp, control => control.Classes.Contains(AgentCapabilities.RowClass)).Count > 0));
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
             Dispatcher.UIThread.RunJobs();
             using var frame = window.CaptureRenderedFrame();
             Require(frame is not null, "the panes rendered");
-            var path = CheckRoot.Artifact("agent-consistency", "omp-beside-pi-" + file);
+            var path = CheckRoot.Artifact("agent-consistency", "omp-pi-codex-" + file);
             frame!.Save(path, PngBitmapEncoderOptions.Default);
             Console.WriteLine("RENDER " + path);
         }

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
@@ -59,7 +60,7 @@ internal sealed class AcpAgents
 
 /// <summary>
 /// One ACP agent's content in the Agent pane, under its own chip: what its entry says, under the four tabs, and the sign-in the settings
-/// page runs. Adding agents, the registry and each entry's editing stay in Settings › ACP, which every tab links to.
+/// page runs. Adding agents, the registry and each entry's editing stay in Settings › ACP, which the Settings tab links to.
 /// </summary>
 internal sealed class AcpAgentPane : DockPanel
 {
@@ -70,8 +71,7 @@ internal sealed class AcpAgentPane : DockPanel
     private string? agentId;
     private AgentPaneTab tab = AgentPaneTab.Context;
     private string rendered = "";
-    private AcpCapabilitiesView? capabilities;
-    private AcpChildView? child;
+    private AcpTab? shown;
 
     public AcpAgentPane(IPluginUIContext context, AcpAgents agents, string workspaceId)
     {
@@ -98,73 +98,36 @@ internal sealed class AcpAgentPane : DockPanel
 
     internal void ShowTab(AgentPaneTab next) { if (tab == next) return; tab = next; Render(); }
 
-    private static TextBlock Line(string text, bool hint = false, string? name = null) =>
-        new() { Text = text, Name = name, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = hint ? Ui.Hint : Ui.Muted };
-
-    // A path or command prints on one line, cut in the middle to the pane's width; the tooltip has the whole text.
-    private static PathText PathLine(string prefix, string path, string name) =>
-        new() { Name = name, Prefix = prefix, Path = path, Foreground = Ui.Hint };
-
     private void Render()
     {
         var entry = agents.Find(agentId);
         var childLabel = agents.ChildOf(entry?.Id);
-        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded + "|" + childLabel;
+        var key = tab + "|" + entry?.Id + "|" + entry?.Name + "|" + entry?.Version + "|" + entry?.DefaultMode + "|" + entry?.Command + "|" + (entry is null ? "" : string.Join('\u001f', entry.Args)) + "|" + entry?.Cwd + "|" + entry?.Description + "|" + entry?.TereditorSupport + "|" + (entry is null ? "" : string.Join(',', entry.McpTransports)) + "|" + workspaceId + "|" + agents.Loaded + "|" + childLabel;
         if (key == rendered) return;
         rendered = key;
-        capabilities?.Retire();
-        capabilities = null;
-        child?.Retire();
-        child = null;
-        var panel = new StackPanel { Margin = new Thickness(8, 4), Spacing = 6 };
+        shown?.Retire();
+        shown = null;
         if (entry is null)
         {
-            panel.Children.Add(Line(agents.Loaded ? "This agent is no longer set up. Add one in Settings › ACP." : "Reading the ACP agents…", name: "AcpAgentNone"));
-            panel.Children.Add(SettingsLink());
-            body.Content = panel;
+            var missing = new StackPanel();
+            missing.Children.Add(AgentCapabilities.Line(agents.Loaded ? "This agent is no longer set up. Add one in Settings › ACP." : "Reading the ACP agents…", "AcpAgentNone"));
+            var link = SettingsLink(context);
+            link.Margin = new Thickness(8, 0);
+            missing.Children.Add(link);
+            body.Content = missing;
             return;
         }
-        switch (tab)
+        body.Content = shown = tab switch
         {
-            case AgentPaneTab.Context:
-                panel.Children.Add(Ui.Text(entry.Name, Ui.TextBrush, 13));
-                if (entry.Description is { Length: > 0 } description) panel.Children.Add(Line(description));
-                // The Runs line names the package (npx pkg@1.2.3, for example); the version line is left out where it already does.
-                var runs = string.Join(' ', new[] { entry.CommandOverride.Length > 0 ? entry.CommandOverride : entry.Command }.Concat(entry.Args));
-                if (entry.Version is { Length: > 0 } version && !AcpRows.NamesVersion(runs, version)) panel.Children.Add(Line("Version " + version, hint: true));
-                panel.Children.Add(PathLine("Runs: ", runs, "AcpAgentRuns"));
-                panel.Children.Add(PathLine("Folder: ", entry.Cwd.Length > 0 ? entry.Cwd : ScopedSetting.AbbreviateHomePath(workspaceId), "AcpAgentFolder"));
-                // A child plugin reads the agent's own instruction files; without one the agent reports its context only in the chat.
-                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "context"));
-                else panel.Children.Add(Line("The agent reports its own context in the chat."));
-                panel.Children.Add(SettingsLink());
-                break;
-            case AgentPaneTab.Settings:
-                var mode = entry.DefaultMode.Length > 0 ? entry.KnownModes.FirstOrDefault(known => known.Id == entry.DefaultMode)?.Name ?? entry.DefaultMode : "the agent's default";
-                panel.Children.Add(Line("A new chat with " + entry.Name + " starts in " + mode + ".", name: "AcpAgentMode"));
-                panel.Children.Add(Line("Change the mode, the launch command and the folder in Settings › ACP. Adding agents and the registry are there too.", hint: true));
-                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "settings"));
-                panel.Children.Add(SettingsLink());
-                break;
-            case AgentPaneTab.Capabilities:
-                var view = new AcpCapabilitiesView(context, entry, workspaceId);
-                capabilities = view;
-                panel.Children.Add(view);
-                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "capabilities"));
-                panel.Children.Add(SettingsLink());
-                break;
-            default:
-                panel.Children.Add(new AcpSignInSection(context, entry.Id));
-                if (childLabel is not null) panel.Children.Add(Child(entry, childLabel, "account"));
-                panel.Children.Add(SettingsLink());
-                break;
-        }
-        body.Content = panel;
+            AgentPaneTab.Context => new AcpContextTab(context, entry, workspaceId, childLabel),
+            AgentPaneTab.Settings => new AcpSettingsTab(context, entry, workspaceId, childLabel),
+            AgentPaneTab.Capabilities => new AcpCapabilitiesView(context, entry, workspaceId, childLabel),
+            _ => new AcpAccountTab(context, entry, workspaceId, childLabel)
+        };
     }
 
-    private AcpChildView Child(AcpAgentEntry entry, string label, string part) => child = new AcpChildView(context, entry, workspaceId, label, part);
-
-    private Control SettingsLink()
+    /// <summary>The button that opens Settings › ACP, where agents are added and edited.</summary>
+    internal static Button SettingsLink(IPluginUIContext context)
     {
         var link = Ui.Button("Open ACP settings", () => context.OpenSettings(UiPages.PluginSection(AcpManifest.Id)));
         link.Name = "AcpAgentSettings";

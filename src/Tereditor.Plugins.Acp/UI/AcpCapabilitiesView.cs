@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 
@@ -10,33 +9,39 @@ using Tereditor.Plugins.UI.Kit;
 namespace Tereditor.Plugins.Acp.UI;
 
 /// <summary>
-/// The Capabilities tab of one ACP agent: what tereditor gives its sessions (the line the settings page shows); tereditor's tools as the
-/// shared row whose count button opens a popup listing them by plugin (<see cref="TereditorToolsPopup"/>), or a plain note when the agent cannot take
-/// them; then the MCP servers the user added for this agent or for every ACP agent (<see cref="AcpMcpSection"/>). Both lists are read off
-/// the UI thread when the tab is built and dropped when a newer tab replaced this one.
+/// The Capabilities tab of one ACP agent, in the shared layout (<see cref="AgentCapabilities"/>): the title with the add button; tereditor's tools
+/// row, whose count button opens a popup (<see cref="TereditorToolsPopup"/>), or its plain note when the agent cannot take them; one band per kind
+/// of thing, the MCP servers the user added in tereditor (<see cref="AcpMcpServers"/>) with those of the agent's own files; and at the foot what
+/// tereditor gives the agent and what its child plugin remarks. Every list is read off the UI thread when the tab is built.
 /// </summary>
-internal sealed class AcpCapabilitiesView : StackPanel
+internal sealed class AcpCapabilitiesView : AcpTab
 {
-    private readonly ContentControl list = new() { Name = "AcpToolsList" };
-    private readonly TextBlock support;
-    private readonly AcpMcpSection servers;
-    private bool retired;
+    private static readonly (string Kind, string Title)[] Kinds = [("mcp", "MCP servers"), ("plugin", "Plugins"), ("skill", "Skills"), ("hook", "Hooks")];
 
-    public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId)
+    private readonly ContentControl list = new() { Name = "AcpToolsList" };
+    private readonly StackPanel sections = new() { Name = "AcpCapabilitySections" };
+    private readonly StackPanel foot = new();
+    private readonly TextBlock support;
+    private readonly AcpMcpServers servers;
+    private AcpChildInfo? child;
+
+    public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
     {
         Name = "AcpCapabilities";
-        Spacing = 8;
-        support = Ui.Note(AcpEntryText.SupportLine(entry.TereditorSupport), Ui.Muted, 13);
-        support.Name = "AcpAgentSupport";
-        Children.Add(support);
+        servers = new AcpMcpServers(context, entry, this, () => Retired, Sections);
+        Children.Add(AgentCapabilities.Header(entry.Name, "Acp", new AgentAddItem("mcp", "MCP server…", servers.Add, () => servers.Ready)));
         Children.Add(list);
-        servers = new AcpMcpSection(context, entry, () => retired);
-        servers.Margin = new Thickness(0, 6, 0, 0);
-        Children.Add(servers);
+        Children.Add(sections);
+        support = AgentCapabilities.Hint(AcpEntryText.SupportLine(entry.TereditorSupport), "AcpAgentSupport");
+        Children.Add(support);
+        Children.Add(foot);
+        Sections();
+        servers.Read();
+        ReadChild();
         // An agent that takes neither server form gets no tools from tereditor: no request, only the plain note.
         if (entry.TereditorSupport is "instructions" or "none")
         {
-            list.Content = NoTools(entry);
+            list.Content = NoTools();
             return;
         }
         list.Content = TereditorToolsRow.Create(TereditorToolsState.Unconfirmed, [], "Reading the tools…");
@@ -45,32 +50,70 @@ internal sealed class AcpCapabilitiesView : StackPanel
             ListedTools read;
             try { read = await context.RequestAsync(AgentToolsContract.Tools, new AgentToolsParams(workspaceId, entry.Id)) ?? new([], "tereditor sent no tool list."); }
             catch (Exception error) when (error is not OperationCanceledException) { read = new([], "The tools could not be read: " + error.Message); }
-            Dispatcher.UIThread.Post(() => Show(entry, read));
+            Dispatcher.UIThread.Post(() => ShowTools(read));
         });
     }
 
-    /// <summary>Stops a late answer from changing a tab that was replaced.</summary>
-    public void Retire() => retired = true;
+    private Control NoTools() =>
+        TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], $"tereditor gives {Entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.");
 
-    private static Control NoTools(AcpAgentEntry entry) =>
-        TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], $"tereditor gives {entry.Name} no tools of its own. The agent takes no tereditor server, or this host has none to give it.");
-
-    private void Show(AcpAgentEntry entry, ListedTools read)
+    private void ShowTools(ListedTools read)
     {
-        if (retired) return;
+        if (Retired) return;
         // A chat may have started since the pane read its agents: the host's answer says what the agent last took.
-        if (read.Support is { } current && current != entry.TereditorSupport)
+        if (read.Support is { } current && current != Entry.TereditorSupport)
         {
-            entry = entry with { TereditorSupport = current };
+            Entry = Entry with { TereditorSupport = current };
             support.Text = AcpEntryText.SupportLine(current);
         }
-        if (entry.TereditorSupport is "instructions" or "none") { list.Content = NoTools(entry); return; }
+        if (Entry.TereditorSupport is "instructions" or "none") { list.Content = NoTools(); return; }
         if (read.Error.Length > 0) { list.Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], read.Error); return; }
         if (read.Groups.Count == 0) { list.Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], "tereditor lists no tools for this project."); return; }
         IReadOnlyList<AgentToolGroup> groups = [.. read.Groups.Select(group => new AgentToolGroup(group.Source, [.. group.Tools.Select(tool => new AgentTool(tool.Name, tool.Description))]))];
         // The shared row shows the count button; the list with descriptions is in its popup, so the tab stays short. Before the first chat
         // nobody knows whether the agent takes the tools, and the row says so.
-        var state = entry.TereditorSupport.Length == 0 ? TereditorToolsState.Unconfirmed : TereditorToolsState.Provided;
-        list.Content = TereditorToolsRow.Create(state, groups, agentName: entry.Name);
+        var state = Entry.TereditorSupport.Length == 0 ? TereditorToolsState.Unconfirmed : TereditorToolsState.Provided;
+        list.Content = TereditorToolsRow.Create(state, groups, agentName: Entry.Name);
     }
+
+    protected override void Show(AcpChildInfo info)
+    {
+        child = info;
+        foot.Children.Clear();
+        if (info.Answer is { } answer) foot.Children.AddRange(Gaps(answer, "capabilities"));
+        Sections();
+    }
+
+    // The bands, from whatever has been read: "nothing is configured" is said only once every list has answered.
+    private void Sections()
+    {
+        if (Retired) return;
+        var shown = new List<Control?>();
+        if (servers.Problem.Length > 0) shown.Add(AgentCapabilities.Line(servers.Problem, "AcpMcpStatus", error: true));
+        if (child is { Answer: null } failed) shown.Add(Problem(failed));
+        foreach (var (kind, title) in Kinds)
+            shown.Add(AgentCapabilities.Section(title, [.. kind == "mcp" ? servers.Rows() : [], .. Own(kind)], Prefix));
+        if (shown.All(part => part is null) && (!servers.Loaded || childLabel is not null && child is null))
+            shown.Add(AgentCapabilities.Line("Reading the capabilities…", "AcpCapabilitiesReading"));
+        AgentCapabilities.Fill(sections, "AcpCapabilities", shown);
+    }
+
+    // What the agent's own files hold, each row opening the file it comes from. Marks other than "off" are chips.
+    private IEnumerable<Control> Own(string kind) => (child?.Answer?.Items ?? []).Where(item => item.Kind == kind).Select(item =>
+    {
+        var words = string.Join("\n", item.Detail);
+        var prose = kind is "skill" or "plugin";
+        return AgentCapabilities.Row(new AgentCapabilityItem
+        {
+            Id = item.Kind + ":" + item.Path + "#" + item.Name,
+            Name = item.Name,
+            Scope = item.Scope,
+            Enabled = item.Mark != "off",
+            Chips = item.Mark is { Length: > 0 } mark && mark != "off" ? [(mark, Prefix + "Mark")] : [],
+            Path = item.Path,
+            OpenPath = Open,
+            Description = prose ? words : "",
+            Detail = prose ? "" : words
+        }, Prefix + "Item");
+    });
 }

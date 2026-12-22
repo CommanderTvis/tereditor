@@ -157,7 +157,7 @@ internal static partial class AcpChildrenChecks
         E2E.E2eWorkspace.Until(() => Named(account, "AcpChildUsageWindow").Count > 0);
         Require(Named(account, "AcpChildUsageWindow").Count == 2 && Named(account, "AcpChildUsageCount").Select(control => (string)control.Tag!).SequenceEqual(["Flash", "Shared pool"]),
             "The quotas with numbers are bars, the others rows.");
-        Require(Texts(account, "AcpChildUsagePercent").SequenceEqual(["75% used", "0% used"]), "Each bar shows its percent used: " + string.Join(", ", Texts(account, "AcpChildUsagePercent")));
+        Require(Texts(account, "AcpChildUsagePercent").SequenceEqual(["75%", "0%"]), "Each bar shows its percent used: " + string.Join(", ", Texts(account, "AcpChildUsagePercent")));
         Require(Texts(account, "AcpChildUsageRead").Single().StartsWith("Google Antigravity read this", StringComparison.Ordinal), "The reading says when it was read.");
         Require(Named(account, "AcpChildUsageCheck").Single().IsEnabled, "The button works again after the answer.");
         lock (requests) Require(requests.Count(name => name == AcpContract.ChildUsage.Name) == 1, "One press, one check.");

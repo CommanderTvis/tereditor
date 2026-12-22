@@ -76,7 +76,7 @@ public static class CodexAccountSurface
                     window.WindowDurationMins is { } minutes ? $"{window.Label} ({Duration(minutes)})" : window.Label,
                     window.UsedPercent, window.ResetsAt is { } at ? DateTimeOffset.FromUnixTimeSeconds(at) : null, "Codex"));
         if (account.UsageFetchedAt is { } fetched && DateTimeOffset.TryParse(fetched, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var reading))
-            usage.Children.Add(Line("CodexUsageAge", Account.ReadingLabel("Codex", reading), Ui.Hint));
+            usage.Children.Add(Account.Reading("Codex", reading, "CodexUsageAge"));
         panel.Children.Add(usage);
 
         if (account.Version is { } version)

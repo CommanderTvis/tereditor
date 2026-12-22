@@ -267,23 +267,24 @@ internal static class AgentPaneAgentsChecks
             foreach (var tab in new[] { "context", "settings", "capabilities" })
             {
                 Click(pane, "AgentTab_" + tab);
-                Require(Named<Button>(pane, "AcpAgentSettings") is { IsVisible: true }, $"The {tab} tab links to Settings › ACP.");
+                Require(Named<Button>(pane, "AcpAgentSettings") is not null == (tab == "settings"), $"Only the Settings tab links to Settings › ACP, not {tab}.");
             }
             Click(pane, "AgentTab_context");
-            Require(pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Junie"), "Junie's chip shows Junie's own content.");
+            Require(pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Showing what a new Junie chat here would load"), "Junie's chip shows Junie's own content.");
             Until(() => { lock (requests) return requests.Count > 1; });
             lock (requests) Require(requests.Order().SequenceEqual(["mcpServers", "tools"]), "Chips appearing and the Context and Settings tabs ask the host nothing; the Capabilities tab asks only for the tool list and the user's MCP servers: " + string.Join(",", requests));
             lock (requests) requests.Clear();
             Click(pane, "AgentTab_account");
             Until(() => { lock (requests) return requests.Count > 0; });
             lock (requests) Require(requests.SequenceEqual(["signIn"]), "The Account tab only reads how the agent signs in, on this computer: " + string.Join(",", requests));
+            Click(pane, "AgentTab_settings");
             Press(pane, "AcpAgentSettings");
             Require(opened.SequenceEqual(["plugin:acp:acp"]), "The tab's link opens Settings › ACP.");
             Click(pane, "AgentTab_context");
 
             agents.Take(context, new AcpAgentList([Entry("junie", "Junie Pro"), Entry("copilot", "GitHub Copilot")]));
             pane.Sync();
-            Require(Label(Named<ToggleButton>(pane, "AgentChip_acp_junie")!) == "Junie Pro" && pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Junie Pro"),
+            Require(Label(Named<ToggleButton>(pane, "AgentChip_acp_junie")!) == "Junie Pro" && pane.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text == "Showing what a new Junie Pro chat here would load"),
                 "A rename in settings renames the chip and the shown content at once.");
             agents.Take(context, new AcpAgentList([Entry("junie", "Junie Pro")]));
             pane.Sync();
@@ -297,7 +298,7 @@ internal static class AgentPaneAgentsChecks
             lock (requests) Require(requests.SequenceEqual(["signIn"]), "Nothing else was asked of the host: " + string.Join(",", requests));
         }
         finally { window.Close(); }
-        Console.WriteLine("PASS agent pane ACP: each agent its own chip, default first, tabs link to Settings › ACP, nothing asked of the host but the tool list and MCP servers on Capabilities and the Account sign-in check");
+        Console.WriteLine("PASS agent pane ACP: each agent its own chip, default first, the Settings tab links to Settings › ACP, nothing asked of the host but the tool list and MCP servers on Capabilities and the Account sign-in check");
     }
 
     // Narrow, light and dark, into the checks root's artifacts, for a person to look at.
