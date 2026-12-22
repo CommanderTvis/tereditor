@@ -95,6 +95,14 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
     /// <summary>Advertises <c>mcpCapabilities.sse</c>.</summary>
     public bool McpSse { get; init; }
     public bool SystemPrompt { get; init; }
+    /// <summary>
+    /// Connects to the session's MCP servers as a real agent does and answers the words it gives up with, or null when all of them let it in. Asked
+    /// at <c>session/new</c> and <c>session/load</c>, whose error the words then are, or with <see cref="McpFailsAs"/> at each prompt.
+    /// </summary>
+    public Func<JsonArray, Task<string?>>? McpConnect { get; init; }
+    /// <summary>"session" (an error of the session call), "prompt" (an error of session/prompt) or "reply" (Google Antigravity: the words are the turn's reply).</summary>
+    public string McpFailsAs { get; init; } = "session";
+    private JsonArray mcpServers = [];
     /// <summary>The sessions <c>session/list</c> answers (id, title, updatedAt, cwd), two to a page; null leaves <c>sessionCapabilities.list</c> out, as an agent that cannot list does.</summary>
     public IReadOnlyList<(string Id, string Title, string Updated, string Cwd)>? Listed { get; init; }
     /// <summary>Advertises <c>sessionCapabilities.resume</c> and answers <c>session/resume</c> without replaying anything.</summary>
@@ -270,6 +278,15 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
             }
             throw new AcpException(AcpException.Internal, "Internal error", FailData?.DeepClone());
         }
+        if (method is "session/new" or "session/load")
+        {
+            mcpServers = parameters?["mcpServers"]?.DeepClone() as JsonArray ?? [];
+            if (McpFailsAs == "session" && McpConnect is { } connect && await connect(mcpServers) is { } words)
+            {
+                lock (Last) Last[method] = parameters;
+                throw new AcpException(AcpException.Internal, "Internal error", new JsonObject { ["details"] = words });
+            }
+        }
         switch (method)
         {
             case "initialize" when Offer == AcpOffer.Copilot:
@@ -373,6 +390,12 @@ internal sealed class AcpFakeAgent : IAsyncDisposable
         var text = string.Concat((parameters["prompt"] as JsonArray ?? []).Select(block => block?["text"]?.GetValue<string>()));
         JsonObject Stop(string reason) => new() { ["stopReason"] = reason };
         async Task Say(string message) => await Update(id, new JsonObject { ["sessionUpdate"] = "agent_message_chunk", ["content"] = Text(message) });
+        if (McpFailsAs != "session" && McpConnect is { } connect && await connect(mcpServers) is { } refusal)
+        {
+            if (McpFailsAs == "prompt") throw new AcpException(AcpException.Internal, refusal);
+            await Say(refusal);
+            return Stop("end_turn");
+        }
         var word = text.Split(' ', 2);
         switch (word[0])
         {

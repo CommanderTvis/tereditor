@@ -38,6 +38,8 @@ public sealed record AgentCapabilityItem
     public (string Label, Action Run, bool Enabled)? Toggle { get; init; }
     /// <summary>The removal's label (it ends with an ellipsis, since it asks first) and what it does; no removal when null.</summary>
     public (string Label, Action Run, bool Enabled)? Remove { get; init; }
+    /// <summary>What the menu offers first for a server's sign-in (Sign in…, Cancel sign-in, Sign out); nothing when null.</summary>
+    public (string Label, Action Run, bool Enabled)? SignIn { get; init; }
     /// <summary>A control at the right end of the name's line, for the one action a row is there for (Codex's Install); usually null.</summary>
     public Control? Trailing { get; init; }
 }
@@ -152,13 +154,14 @@ public static class AgentCapabilities
 
     /// <summary>
     /// One row, named <c>{prefix}Row</c> and tagged with the item's id; its parts are <c>{prefix}Name</c>, <c>{prefix}Scope</c>, <c>{prefix}Off</c>,
-    /// <c>{prefix}Path</c> and the menu button <c>{prefix}Menu</c>, whose entries are <c>{prefix}Edit</c>, <c>{prefix}Toggle</c> and <c>{prefix}Remove</c>.
+    /// <c>{prefix}Path</c> and the menu button <c>{prefix}Menu</c>, whose entries are <c>{prefix}SignIn</c>, <c>{prefix}Edit</c>,
+    /// <c>{prefix}Toggle</c> and <c>{prefix}Remove</c>.
     /// </summary>
     public static Control Row(AgentCapabilityItem item, string prefix)
     {
         var column = new StackPanel { Margin = new Thickness(8, 4) };
         var head = new DockPanel();
-        var actions = new[] { ("Edit", item.Edit), ("Toggle", item.Toggle), ("Remove", item.Remove) }.Where(action => action.Item2 is not null).ToArray();
+        var actions = new[] { ("SignIn", item.SignIn), ("Edit", item.Edit), ("Toggle", item.Toggle), ("Remove", item.Remove) }.Where(action => action.Item2 is not null).ToArray();
         if (actions.Length > 0)
         {
             var button = MenuButton("more", $"Actions for {item.Name}", prefix + "Actions", () => actions.Select(action =>

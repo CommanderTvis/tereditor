@@ -144,6 +144,9 @@ internal sealed partial class AcpFolder
         if (kept.Length == 0) Remove(last.Id); else Put(last with { Text = kept });
     }
 
+    /// <summary>The agent's reply when it is all that came after the user's last message; null when the turn did anything else.</summary>
+    public ChatAssistantItem? OnlyReply() => items.Count > 1 && items[^2] is ChatUserItem ? items[^1] as ChatAssistantItem : null;
+
     public void Remove(string id)
     {
         if (!index.Remove(id, out var at)) return;

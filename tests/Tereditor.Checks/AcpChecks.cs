@@ -164,7 +164,7 @@ internal static class AcpChecks
         async Task<(AcpFakeAgent Agent, string Support)> Start(AcpFakeAgent agent, string? resume)
         {
             var support = "";
-            await using var session = new AcpChatSession("ws", "chat-setup", "/work", () => Task.FromResult<IAcpTransport>(new FakeTransport(agent)), _ => { }, _ => { }, link: new AcpSessionLink(() => setup, seen => support = seen));
+            await using var session = new AcpChatSession("ws", "chat-setup", "/work", () => Task.FromResult<IAcpTransport>(new FakeTransport(agent)), _ => { }, _ => { }, link: new AcpSessionLink(_ => Task.FromResult(setup), seen => support = seen));
             session.Begin();
             await session.StartAsync(resume);
             Require(session.Header.Status == ChatStatus.Idle, "A session with tereditor's setup starts.");
@@ -199,7 +199,7 @@ internal static class AcpChecks
         // An agent without HTTP gets the stdio form through the bridge: the address is in the environment entry, never in the arguments.
         var bridged = new AcpSessionSetup("http://127.0.0.1:1/mcp/token", "text", new AcpBridgeCommand("/app/tereditor", [AcpMcpBridge.Argument]));
         var stdioAgent = new AcpFakeAgent { SystemPrompt = true };
-        await using (var viaBridge = new AcpChatSession("ws", "chat-stdio", "/work", () => Task.FromResult<IAcpTransport>(new FakeTransport(stdioAgent)), _ => { }, _ => { }, link: new AcpSessionLink(() => bridged, _ => { })))
+        await using (var viaBridge = new AcpChatSession("ws", "chat-stdio", "/work", () => Task.FromResult<IAcpTransport>(new FakeTransport(stdioAgent)), _ => { }, _ => { }, link: new AcpSessionLink(_ => Task.FromResult(bridged), _ => { })))
         {
             viaBridge.Begin();
             await viaBridge.StartAsync(null);

@@ -111,11 +111,25 @@ internal sealed class AcpSignInSection : StackPanel
     }
 
     /// <summary>The handler of a chat's sign-in card buttons (<see cref="AcpChatSignIn"/>): null when the host took it, else what went wrong.</summary>
-    internal static Task<string?> ChatRequestAsync(IPluginUIContext context, string request) => ChatRequestAsync(
+    internal static Task<string?> ChatRequestAsync(IPluginUIContext context, string request) => AcpChatSignIn.Decode(request) is { Kind: AcpChatSignIn.McpKind } mcp ? McpAsync(context, mcp) : ChatRequestAsync(
         async sign => await Task.Run(() => context.RequestAsync(AcpContract.ChatSignIn, sign).AsTask()),
         async (workspace, command) => await context.OpenTerminalAsync(workspace, new TerminalOpenOptions { Command = command }),
         async watch => await Task.Run(() => context.RequestAsync(AcpContract.WatchSignIn, watch).AsTask()),
         request);
+
+    // Sign in… on the card of a chat that an MCP server refused: the host continues the chat when the browser comes back.
+    private static async Task<string?> McpAsync(IPluginUIContext context, AcpChatSignIn sign)
+    {
+        if (!AcpMcpSignInFlow.Here(context)) return AcpMcpSignInFlow.ElsewhereNote;
+        try
+        {
+            // A server that no longer asks for a sign-in: the chat only has to start again.
+            if (!await AcpMcpSignInFlow.StartAsync(context, sign.Value))
+                await Task.Run(() => context.RequestAsync(AcpContract.ChatSignIn, new AcpChatSignInParams(sign.WorkspaceId, sign.ChatId, "")).AsTask());
+            return null;
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { return error.Message; }
+    }
 
     /// <summary>
     /// A sign-in button of the chat's card. The agent's own sign-in and Try again go to the host, which answers at once and lets the chat

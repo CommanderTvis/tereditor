@@ -313,6 +313,8 @@ Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Remove.get -> (string! Label, Sys
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Remove.init -> void
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Scope.get -> string!
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Scope.init -> void
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.SignIn.get -> (string! Label, System.Action! Run, bool Enabled)?
+Tereditor.Plugins.Agent.UI.AgentCapabilityItem.SignIn.init -> void
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Toggle.get -> (string! Label, System.Action! Run, bool Enabled)?
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Toggle.init -> void
 Tereditor.Plugins.Agent.UI.AgentCapabilityItem.Version.get -> string!

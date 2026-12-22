@@ -116,7 +116,23 @@ public sealed record AcpMcpServer(string Name)
 /// <see cref="AcpAgentEntry.McpTransports"/> (null when the request named no known agent), so a chat that started after the pane read its
 /// agents still marks the servers it did not take.
 /// </summary>
-public sealed record AcpMcpServerList(IReadOnlyList<AcpMcpServer> Servers, IReadOnlyList<string>? Transports = null);
+public sealed record AcpMcpServerList(IReadOnlyList<AcpMcpServer> Servers, IReadOnlyList<string>? Transports = null)
+{
+    /// <summary>The sign-in of each remote server something is known of, by server name. It says where the sign-in stands and never holds a token.</summary>
+    public IReadOnlyDictionary<string, AcpMcpSignIn> SignIns { get; init; } = new Dictionary<string, AcpMcpSignIn>();
+}
+
+/// <summary>Where a server's sign-in stands: <c>needed</c> (the server asked for one), <c>waiting</c> (the browser is open) or <c>signed-in</c>. The message says what went wrong last.</summary>
+public sealed record AcpMcpSignIn(string State, string Message = "")
+{
+    public const string Needed = "needed", Waiting = "waiting", SignedIn = "signed-in";
+}
+
+/// <summary>Names the server to sign in to or out of; the host uses the address it keeps.</summary>
+public sealed record AcpMcpSignInParams(string Name);
+
+/// <summary>The address to open in the user's browser; empty when the server asks for no sign-in.</summary>
+public sealed record AcpMcpSignInStart(string Url);
 
 /// <summary>Asks for the user's servers, and for what <paramref name="AgentId"/> last took (blank: no agent).</summary>
 public sealed record AcpMcpListParams(string AgentId = "");
@@ -138,7 +154,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 6;
+    public const int WireVersion = 7;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -159,6 +175,16 @@ public static class AcpContract
     /// <summary>Adds or replaces one server; a new chat or a reopened one gets it, a running one keeps what it started with.</summary>
     public static readonly PluginMethod<AcpMcpSaveParams, AcpMcpServerList> SaveMcpServer = new("saveMcpServer");
     public static readonly PluginMethod<AcpMcpRemoveParams, AcpMcpServerList> RemoveMcpServer = new("removeMcpServer");
+    /// <summary>
+    /// Starts the OAuth sign-in of a remote server and answers the page the client opens in the browser on this computer. The host waits for the
+    /// browser itself; <see cref="McpSignInsChanged"/> and the list say how it ends.
+    /// </summary>
+    public static readonly PluginMethod<AcpMcpSignInParams, AcpMcpSignInStart> StartMcpSignIn = new("startMcpSignIn");
+    public static readonly PluginMethod<AcpMcpSignInParams, AcpMcpServerList> CancelMcpSignIn = new("cancelMcpSignIn");
+    /// <summary>Deletes the server's stored tokens.</summary>
+    public static readonly PluginMethod<AcpMcpSignInParams, AcpMcpServerList> SignOutMcp = new("signOutMcp");
+    /// <summary>The sign-in of some server changed: a shown list is read again.</summary>
+    public static readonly PluginChannel<AcpNoParams> McpSignInsChanged = PluginChannel<AcpNoParams>.Event("mcpSignInsChanged");
     /// <summary>Which agent each chat of a workspace talks to.</summary>
     public static readonly PluginMethod<AcpChatAgentsParams, AcpChatAgents> ChatAgents = new("chatAgents");
     /// <summary>Where an agent's sign-in comes from: names and accounts the host detected, never a secret.</summary>
@@ -195,7 +221,7 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged],
         AcpJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
 
@@ -219,6 +245,8 @@ public static class AcpContract
 [JsonSerializable(typeof(AcpMcpSaveParams))]
 [JsonSerializable(typeof(AcpMcpListParams))]
 [JsonSerializable(typeof(AcpMcpRemoveParams))]
+[JsonSerializable(typeof(AcpMcpSignInParams))]
+[JsonSerializable(typeof(AcpMcpSignInStart))]
 [JsonSerializable(typeof(AcpSignInParams))]
 [JsonSerializable(typeof(AcpSignInInfo))]
 [JsonSerializable(typeof(AcpAuthenticateParams))]

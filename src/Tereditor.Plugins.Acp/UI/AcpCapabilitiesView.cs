@@ -37,6 +37,8 @@ internal sealed class AcpCapabilitiesView : AcpTab
         Children.Add(applies);
         Children.Add(foot);
         Sections();
+        AttachedToVisualTree += (_, _) => servers.Watch();
+        DetachedFromVisualTree += (_, _) => servers.Unwatch();
         servers.Read();
         ReadChild();
         // An agent that takes neither server form gets no tools from tereditor: no request, only the plain note.
@@ -93,6 +95,7 @@ internal sealed class AcpCapabilitiesView : AcpTab
         var added = servers.Rows().ToArray();
         applies.IsVisible = added.Length > 0;
         if (servers.Problem.Length > 0) shown.Add(AgentCapabilities.Line(servers.Problem, "AcpMcpStatus", error: true));
+        if (servers.Note.Length > 0) shown.Add(AgentCapabilities.Line(servers.Note, "AcpMcpNote"));
         if (child is { Answer: null } failed) shown.Add(Problem(failed));
         foreach (var (kind, title) in Kinds)
             shown.Add(AgentCapabilities.Section(title, [.. kind == "mcp" ? added : [], .. Own(kind)], Prefix));

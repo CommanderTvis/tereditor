@@ -55,6 +55,9 @@ internal sealed record AcpFailure(string Step, string Line, string Detail)
 
     private static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>JSON as the agent wrote it, for searching its words: quotes and other signs are not escaped as code points.</summary>
+    internal static readonly JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     /// <summary>What was being done, as the start of the line.</summary>
     private static string What(string step) => step switch
     {

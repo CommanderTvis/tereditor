@@ -99,7 +99,7 @@ internal static partial class AcpResumeChecks
         public AcpChatHost Host { get; private set; } = null!;
         public IPluginHostContext Plugin => (IPluginHostContext)(object)Context;
 
-        public Fixture(Func<AcpFakeAgent> make, string root, Dictionary<string, object?>? state = null, string stderr = "", int? exitCode = null)
+        public Fixture(Func<AcpFakeAgent> make, string root, Dictionary<string, object?>? state = null, string stderr = "", int? exitCode = null, Func<DateTimeOffset>? clock = null, TimeSpan? browserLimit = null)
         {
             if (state is not null) Context.State = state;
             else Context.State["agents"] = new List<AcpAgentEntry> { new("fake", "Fake", "fake") };
@@ -109,7 +109,7 @@ internal static partial class AcpResumeChecks
                 lock (Agents) Agents.Add(agent);
                 return Task.FromResult<IAcpTransport>(new Transport(agent, stderr, exitCode));
             })
-            { DataDirectory = root };
+            { DataDirectory = root, StateRoot = Path.Combine(root, "state"), Clock = clock ?? (() => DateTimeOffset.UtcNow), McpBrowserLimit = browserLimit ?? TimeSpan.FromMinutes(5) };
             Host.Register();
         }
 

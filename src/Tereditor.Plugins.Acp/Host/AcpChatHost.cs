@@ -251,6 +251,49 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         }
     }
 
+    /// <summary>The state directory whose secret storage holds the MCP servers' tokens; a check sets its own.</summary>
+    public string StateRoot { get; init; } = McpTokenStore.DefaultRoot();
+
+    /// <summary>How long the user has in the browser; a check shortens it.</summary>
+    public TimeSpan McpBrowserLimit { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>The time the tokens' life is measured by; a check moves it.</summary>
+    public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
+
+    // Made by Register. The tokens are in the secret storage only, never in the plugin's state beside the servers.
+    private McpSignIns signIns = null!;
+
+    /// <summary>The list with where each remote server's sign-in stands.</summary>
+    private AcpMcpServerList WithSignIns(AcpMcpServerList list) => list with
+    {
+        SignIns = list.Servers.Where(AcpMcpRules.TakesSignIn).Select(server => (server.Name, Status: signIns.Status(server.Url))).Where(entry => entry.Status.State.Length > 0)
+            .ToDictionary(entry => entry.Name, entry => new AcpMcpSignIn(entry.Status.State, entry.Status.Message))
+    };
+
+    /// <summary>Makes a change that can drop servers, then deletes the tokens of the addresses no server has any more.</summary>
+    private async Task<T> DroppingSignInsAsync<T>(Func<T> change)
+    {
+        HashSet<string> Addresses() => [.. ListMcpServers().Servers.Where(AcpMcpRules.TakesSignIn).Select(server => McpTokenStore.Normalize(server.Url))];
+        var before = Addresses();
+        var result = change();
+        before.ExceptWith(Addresses());
+        if (before.Count > 0) await signIns.ForgetAsync(before);
+        return result;
+    }
+
+    private AcpMcpServer SignInServer(string name) =>
+        ListMcpServers().Servers.FirstOrDefault(server => string.Equals(server.Name, name, StringComparison.OrdinalIgnoreCase)) is { } found && AcpMcpRules.TakesSignIn(found)
+            ? found : throw new InvalidOperationException("tereditor cannot sign in to that MCP server.");
+
+    // A chat's copy of a server carries the token as a header; the sign-in code adds the one it means to send itself.
+    private static McpSignInTarget Target(AcpMcpServer server) => new(server.Url, server.Transport,
+        server.Headers.Where(header => !header.Key.Trim().Equals("Authorization", StringComparison.OrdinalIgnoreCase)).ToDictionary(header => header.Key, header => header.Value));
+
+    private void McpSignInEnded(string address, string? problem)
+    {
+        foreach (var session in sessions.Values) session.McpSignInEnded(url => McpTokenStore.Normalize(url) == address, problem);
+    }
+
     // The loopback server's root: the plugin's base URL names its own route under it.
     private string LoopbackRoot()
     {
@@ -262,14 +305,22 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     /// <summary>
     /// What tereditor gives this chat's session: its MCP address keyed to the chat, as a Claude Code chat gets, and the instruction
     /// text for the workspace. It reads the project's instruction file, so the session start calls it off the UI thread. A part that
-    /// cannot be made is left out and the chat still starts.
+    /// cannot be made is left out and the chat still starts. A remote server the user signed in to gets its token here, in this start's copy only.
     /// </summary>
-    private AcpSessionSetup SetupFor(string workspaceId, string chatId, AcpAgentEntry entry, AcpChildProfile? launched = null) =>
-        new(McpUrlFor(workspaceId, chatId), InstructionsFor(workspaceId), AcpBridgeCommand.Current(), info => Children.Of(entry.Id, AcpChildren.AgentName(info)))
+    private async Task<AcpSessionSetup> SetupForAsync(string workspaceId, string chatId, AcpAgentEntry entry, AcpChildProfile? launched, CancellationToken cancellationToken)
+    {
+        var servers = ListMcpServers().Servers.Where(server => server.Reaches(entry.Id)).ToArray();
+        var tokens = new Dictionary<string, string?>();
+        foreach (var (name, token) in await Task.WhenAll(servers.Where(server => server.Enabled && AcpMcpRules.TakesSignIn(server)).Select(async server => (server.Name, await signIns.TokenAsync(server.Url, cancellationToken)))))
+            tokens[name] = token;
+        return new(McpUrlFor(workspaceId, chatId), InstructionsFor(workspaceId), AcpBridgeCommand.Current(), info => Children.Of(entry.Id, AcpChildren.AgentName(info)))
         {
-            UserServers = [.. ListMcpServers().Servers.Where(server => server.Reaches(entry.Id))],
+            UserServers = [.. servers.Select(server => tokens.GetValueOrDefault(server.Name) is { } token
+                ? server with { Headers = new Dictionary<string, string>(server.Headers) { ["Authorization"] = "Bearer " + token } } : server)],
+            SignIns = tokens,
             LaunchChild = launched
         };
+    }
 
     private string? McpUrlFor(string workspaceId, string chatId)
     {
@@ -357,11 +408,23 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
     public void Register()
     {
         RegisterChildren();
+        signIns = new McpSignIns(new McpTokenStore(StateRoot), () => context.Publish(AcpContract.McpSignInsChanged, new AcpNoParams()), McpSignInEnded, message => context.Log.Warn(message)) { BrowserLimit = McpBrowserLimit, Clock = Clock };
         context.Method(AcpContract.Agents, (_, _, _) => ValueTask.FromResult(WithProblems(ListAgents())));
         context.Method(AcpContract.AddAgent, (p, _, _) => ValueTask.FromResult(WithProblems(AddAgent(p))));
-        context.Method(AcpContract.McpServers, (p, _, _) => ValueTask.FromResult(ListMcpServers() with { Transports = ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId)?.McpTransports }));
-        context.Method(AcpContract.SaveMcpServer, (p, _, _) => ValueTask.FromResult(SaveMcpServer(p)));
-        context.Method(AcpContract.RemoveMcpServer, (p, _, _) => ValueTask.FromResult(RemoveMcpServer(p.Name)));
+        context.Method(AcpContract.McpServers, (p, _, _) => ValueTask.FromResult(WithSignIns(ListMcpServers()) with { Transports = ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId)?.McpTransports }));
+        context.Method(AcpContract.SaveMcpServer, async (p, _, _) => WithSignIns(await DroppingSignInsAsync(() => SaveMcpServer(p))));
+        context.Method(AcpContract.RemoveMcpServer, async (p, _, _) => WithSignIns(await DroppingSignInsAsync(() => RemoveMcpServer(p.Name))));
+        context.Method(AcpContract.StartMcpSignIn, async (p, _, ct) => new AcpMcpSignInStart(await signIns.StartAsync(Target(SignInServer(p.Name)), ct) ?? ""));
+        context.Method(AcpContract.CancelMcpSignIn, (p, _, _) =>
+        {
+            signIns.Cancel(SignInServer(p.Name).Url);
+            return ValueTask.FromResult(WithSignIns(ListMcpServers()));
+        });
+        context.Method(AcpContract.SignOutMcp, async (p, _, _) =>
+        {
+            await signIns.ForgetAsync([SignInServer(p.Name).Url]);
+            return WithSignIns(ListMcpServers());
+        });
         context.Method(AgentToolsContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, p.AgentId, ct));
         context.Method(AcpContract.Registry, async (p, _, ct) => (await Cache.LoadAsync(p.Refresh, ct)).View);
         context.Method(AcpContract.Icons, async (p, _, ct) => await IconsAsync(p, ct));
@@ -389,7 +452,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         context.OnTerminal(OnTerminal);
         context.Method(AcpContract.InstallPlan, async (p, _, ct) => await PlanAsync(p, ct));
         context.Method(AcpContract.Install, async (p, _, ct) => WithProblems(await InstallAsync(p, ct)));
-        context.Method(AcpContract.RemoveAgent, (p, _, _) => ValueTask.FromResult(WithProblems(RemoveAgent(p.AgentId))));
+        context.Method(AcpContract.RemoveAgent, async (p, _, _) => WithProblems(await DroppingSignInsAsync(() => RemoveAgent(p.AgentId))));
         context.Method(AcpContract.ChatAgents, (p, _, _) => ValueTask.FromResult(ChatAgents(p.WorkspaceId)));
         context.Method(AcpContract.AgentIcon, async (p, _, _) =>
             ListAgents().Agents.FirstOrDefault(agent => agent.Id == p.AgentId) is { } entry && await AgentIcons.EnsureAsync(entry) is { } svg
@@ -497,6 +560,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
         var all = sessions.Values.ToArray();
         sessions.Clear();
         await Task.WhenAll(all.Select(session => session.DisposeAsync().AsTask()));
+        if (signIns is not null) await signIns.DisposeAsync();
     }
 
     private async ValueTask<ChatHeader> OpenAsync(ChatOpenParams p, PluginCall call)
@@ -530,10 +594,11 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             relative => AcpChildren.ProtectedReason(ChildOf(entry.Id), relative));
         var session = created = new AcpChatSession(p.WorkspaceId, p.ChatId, cwd, Launch, Publish, message => context.Log.Warn(message), methods,
             answer => answers[entry.Id] = answer, () => SignInAsync(entry.Id, CancellationToken.None), entry.DefaultMode, modes => RememberModes(entry.Id, modes),
-            new AcpSessionLink(() => SetupFor(p.WorkspaceId, p.ChatId, entry, launched), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
+            new AcpSessionLink(token => SetupForAsync(p.WorkspaceId, p.ChatId, entry, launched, token), support => RememberSupport(entry.Id, support), resume => RememberResume(entry.Id, resume), transports => RememberTransports(entry.Id, transports))
             {
                 Initialized = info => RememberAgentName(entry.Id, AcpChildren.AgentName(info)),
                 Opened = answer => NotePlan(entry.Id, answer),
+                McpRefused = (server, used, token) => signIns.RefusedAsync(Target(server), used, token),
                 OptionWarningKey = () => ChildOf(entry.Id)?.OptionWarningKey ?? ""
             })
         { AgentId = entry.Id, Secrets = [.. entry.Env.Values] };

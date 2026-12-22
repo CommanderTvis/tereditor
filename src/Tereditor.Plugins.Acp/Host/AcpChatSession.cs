@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using Tereditor.Plugins.Agent.Host;
 using Tereditor.Plugins.Chat;
 
 namespace Tereditor.Plugins.Acp.Host;
@@ -46,6 +47,10 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     private Action? onStarted;
     private WaitingPrompt? waiting;
     private bool waitingShown;
+    // The MCP server a refused start or prompt waits for a sign-in to; null while the chat waits for the agent's own sign-in or for nothing.
+    private AcpMcpServer? waitingMcp;
+    // The refused prompt was the session's first: nothing is lost with that session, and an agent may keep a server it gave up on out of it.
+    private bool restartFresh;
 
     private sealed record WaitingPrompt(string Text, IReadOnlyList<ChatAttachment>? Attachments, JsonArray Content);
     private sealed record QueuedPrompt(string ItemId, string Text, IReadOnlyList<ChatAttachment>? Attachments);
@@ -106,6 +111,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     }
 
     private string[] handed = [];
+    private AcpSessionSetup? given;
     // The transport of the connected agent, for the exit code and error output a failed turn reports.
     private IAcpTransport? transportOf;
 
@@ -259,7 +265,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             }
             answered?.Invoke(new AcpAnswer(info.AuthMethods, await AccountsAsync(connected, info, mine.Token)));
             link?.Initialized?.Invoke(info);
-            var setup = Handed(link?.Setup() ?? new AcpSessionSetup(null, null));
+            var setup = Handed(link is null ? new AcpSessionSetup(null, null) : await link.Setup(mine.Token));
             link?.Seen(setup.Support(info));
             link?.Resumable?.Invoke(info.ResumeSupport);
             link?.Transports?.Invoke(info.McpTransports);
@@ -274,7 +280,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                 folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name, NoResume = info.ResumeSupport == AcpResume.None });
                 if (folder.Header.Status == ChatStatus.Starting) folder.SetStatus(ChatStatus.Idle);
                 // An agent that checks the sign-in at the prompt (Junie) opens a session anyway; only a prompt that works ends the wait for it.
-                if (waiting is null) (waitingSignIn, resuming) = (false, null);
+                if (waiting is null) (waitingSignIn, waitingMcp, resuming) = (false, null, null);
                 FlushNow();
             }
             await ApplyDefaultModeAsync();
@@ -286,10 +292,12 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         catch (Exception error) when (error is AcpException or AcpVersionException or IOException or InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException)
         {
             if (mine.Over) return;
-            var needsSignIn = error is AcpException { NeedsSignIn: true };
+            var mcp = state.Step is AcpStep.New or AcpStep.Load or AcpStep.Resume ? await McpProblemAsync(Words(error, transport), reply: false, mine.Token) : null;
+            if (mine.Over) return;
+            var needsSignIn = mcp is null && error is AcpException { NeedsSignIn: true };
             var found = needsSignIn ? await FindSignInAsync() : null;
             // A sign-in refusal shows the sign-in card, not raw details: the agent's words there may carry a sign-in address.
-            var failure = needsSignIn || error is AcpRuntimeOffException ? null : await DescribeAsync(state.Step, error, transport);
+            var failure = mcp is not null || needsSignIn || error is AcpRuntimeOffException ? null : await DescribeAsync(state.Step, error, transport);
             lock (gate)
             {
                 if (Stale(mine)) return;
@@ -299,7 +307,9 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                     waitingSignIn = true;
                     if (!quietRefusal) AddSignInNotice(found);
                 }
-                if (failure is null) folder.SetStatus(ChatStatus.Failed, error.Message);
+                if (mcp is not null) AddMcpNotice(mcp);
+                if (mcp is not null) folder.SetStatus(ChatStatus.Failed, AcpMcpRefusal.Line(mcp.Server, mcp.Renewed));
+                else if (failure is null) folder.SetStatus(ChatStatus.Failed, error.Message);
                 else folder.SetStatus(ChatStatus.Failed, failure.Line, failure.Detail);
                 if (error is AcpRuntimeOffException off) folder.Update(header => header with { RuntimeOffer = new(off.Kind, off.Runtime) });
                 FlushNow();
@@ -316,8 +326,55 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
     {
         // The user's MCP servers carry their own keys in env and headers; an agent that fails may echo them back.
         IEnumerable<string> own = setup.McpUrl is { Length: > 0 } url ? [url, url.TrimEnd('/').Split('/')[^1]] : [];
+        given = setup;
         handed = [.. own, .. setup.UserServers.SelectMany(server => server.Env.Values.Concat(server.Headers.Values)).SelectMany(Parts)];
         return setup;
+    }
+
+    private sealed record McpProblem(AcpMcpServer Server, bool Renewed);
+
+    private static string Words(Exception error, IAcpTransport? transport) =>
+        error.Message + (error is AcpException { ErrorData: { } data } ? "\n" + data.ToJsonString(AcpFailure.Plain) : "") + (error is AcpClosedException ? "\n" + transport?.ErrorTail : "");
+
+    /// <summary>The MCP server that failed an agent for want of a sign-in, when the agent's words blame one and the server itself confirms it.</summary>
+    private async Task<McpProblem?> McpProblemAsync(string text, bool reply, CancellationToken cancellationToken)
+    {
+        if (link?.McpRefused is not { } ask || given is not { } setup) return null;
+        if (AcpMcpRefusal.Find(text, [.. setup.UserServers.Where(server => server.Enabled && setup.SignIns.ContainsKey(server.Name))], reply) is not { } server) return null;
+        try { return await ask(server, setup.SignIns[server.Name], cancellationToken) is var answer and not McpRefusal.None ? new(server, answer == McpRefusal.Renewed) : null; }
+        catch (OperationCanceledException) { return null; }
+    }
+
+    // The card for a server that needs a sign-in, in place of the agent's own error. Sign in… opens the browser through the client, and the chat
+    // continues when that works; Try again starts the agent again, for a sign-in made in the Capabilities tab or a server turned off there.
+    // Callers hold the gate.
+    private void AddMcpNotice(McpProblem problem)
+    {
+        (waitingSignIn, waitingMcp) = (true, problem.Server);
+        AddMcpNotice(ChatNoticeLevel.Error, AcpMcpRefusal.Line(problem.Server, problem.Renewed) + (problem.Renewed ? " Choose Try again to go on."
+            : " Choose Sign in… to do it in your browser. The chat continues by itself after that.\nTo go on without this server, turn it off under MCP SERVERS in the Capabilities tab, then choose Try again."), problem);
+    }
+
+    private void AddMcpNotice(ChatNoticeLevel level, string text, McpProblem problem)
+    {
+        ChatNoticeRequest Request(string label, string kind, string value) => new(label, new AcpChatSignIn(kind, workspaceId, chatId, AgentId ?? "agent", value).Encode());
+        folder.Notice(level, text, ChatNoticeKinds.Failure, requests: [.. problem.Renewed ? Array.Empty<ChatNoticeRequest>() : [Request("Sign in…", AcpChatSignIn.McpKind, problem.Server.Name)], Request("Try again", AcpChatSignIn.RetryKind, "")]);
+    }
+
+    /// <summary>A sign-in to an MCP server at this address ended. A chat that waits for it goes on, or says why it did not work.</summary>
+    public void McpSignInEnded(Func<string, bool> isAddress, string? problem)
+    {
+        lock (gate)
+        {
+            if (waitingMcp is not { } server || !isAddress(server.Url)) return;
+            if (problem is not null)
+            {
+                AddMcpNotice(ChatNoticeLevel.Warning, $"The sign-in to the MCP server '{server.Name}' did not work. {problem}", new(server, false));
+                FlushNow();
+                return;
+            }
+        }
+        Retry();
     }
 
     /// <summary>What is known about a failed step, logged once. The exit code is waited for briefly when the agent went away.</summary>
@@ -785,7 +842,15 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         catch (AcpException error) when (error.NeedsSignIn) { refused = true; }
         catch (AcpException error) { (failure, failed) = (error.Message, error); }
         catch (Exception error) when (error is IOException or OperationCanceledException) { (failure, failed) = (error.Message, error); }
-        var found = refused ? await FindSignInAsync() : null;
+        ChatAssistantItem? reply;
+        lock (gate) reply = failed is null && !refused && stop == "end_turn" && !cancelRequested && active == client ? folder.OnlyReply() : null;
+        // A failure that names an MCP server may be a missing sign-in, whether the agent reports it as an error or as its reply.
+        IAcpTransport? spoke;
+        lock (gate) spoke = transportOf;
+        var mcp = failed is not null ? await McpProblemAsync(Words(failed, spoke), reply: false, cancellationToken)
+            : reply is not null ? await McpProblemAsync(reply.Text, reply: true, cancellationToken) : null;
+        if (mcp is not null) (refused, failed, failure) = (true, null, null);
+        var found = refused && mcp is null ? await FindSignInAsync() : null;
         bool echo;
         lock (gate) echo = cancelRequested && failure is not null && AcpFolder.IsCancelEcho(failure);
         IAcpTransport? owner;
@@ -805,14 +870,21 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             {
                 folder.SettleOpenTools();
                 (waiting, waitingShown, waitingSignIn) = (turn, true, true);
-                if (!quietRefusal) AddSignInNotice(found);
+                waitingMcp = null;
+                if (mcp is not null)
+                {
+                    if (reply is not null) folder.Remove(reply.Id);
+                    restartFresh = folder.Items.OfType<ChatUserItem>().Count() == 1;
+                    AddMcpNotice(mcp);
+                }
+                else if (!quietRefusal) AddSignInNotice(found);
                 if (folder.Header.Status is not (ChatStatus.Exited or ChatStatus.Failed)) folder.SetStatus(ChatStatus.Idle);
                 if (resumedBy is not null && resuming == resumedBy && !restartFollows) resuming = null;
                 FlushNow();
                 return true;
             }
             if (resumedBy is not null && resuming == resumedBy) resuming = null;
-            if (failure is null) waitingSignIn = false;
+            if (failure is null) (waitingSignIn, waitingMcp, restartFresh) = (false, null, false);
             if (failure is not null || stop is "cancelled" or "refusal") folder.SettleOpenTools();
             if (failure is not null) folder.Notice(ChatNoticeLevel.Error, described?.Line ?? "The turn failed: " + failure, ChatNoticeKinds.Failure, true, detail: described?.Detail);
             else if (stop == "refusal") folder.Notice(ChatNoticeLevel.Error, "The agent refused to continue.", ChatNoticeKinds.Failure, false);
@@ -943,7 +1015,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
             try
             {
                 var info = agent!;
-                var setup = Handed(link?.Setup() ?? new AcpSessionSetup(null, null));
+                var setup = Handed(link is null ? new AcpSessionSetup(null, null) : await link.Setup(mine.Token));
                 string? stored;
                 lock (gate) stored = target;
                 if (await OpenSessionAsync(active, info, setup, stored, mine, state) is not { } session) return false;
@@ -955,7 +1027,7 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
                     folder.ApplyConfig(session["configOptions"] as JsonArray);
                     folder.Update(header => header with { SessionId = sessionId, Version = info.Version, Title = header.Title ?? info.Name, NoResume = info.ResumeSupport == AcpResume.None });
                     folder.SetStatus(ChatStatus.Idle);
-                    if (waiting is null) (waitingSignIn, resuming) = (false, null);
+                    if (waiting is null) (waitingSignIn, waitingMcp, resuming) = (false, null, null);
                     FlushNow();
                 }
                 Action? report;
@@ -993,6 +1065,8 @@ internal sealed class AcpChatSession : IAsyncDisposable, IAcpClientHandler
         string? resume;
         lock (gate)
         {
+            if (restartFresh) sessionId = target = null;
+            restartFresh = false;
             resume = sessionId ?? target;
             quietRefusal = quiet;
         }

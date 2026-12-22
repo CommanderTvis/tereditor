@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 
+using Tereditor.Plugins.Agent.Host;
+
 namespace Tereditor.Plugins.Acp.Host;
 
 /// <summary>
@@ -15,6 +17,9 @@ internal sealed record AcpSessionSetup(string? McpUrl, string? Instructions, Acp
 
     /// <summary>The servers the user added that reach this chat's agent (<see cref="AcpMcpServer.Reaches"/>), enabled or not; see <see cref="McpServers"/>.</summary>
     public IReadOnlyList<AcpMcpServer> UserServers { get; init; } = [];
+
+    /// <summary>The remote servers tereditor can sign in to, by name, with the token this start hands the agent (null for none). The token is already in the server's headers.</summary>
+    public IReadOnlyDictionary<string, string?> SignIns { get; init; } = new Dictionary<string, string?>();
 
     /// <summary>The child that served the agent when its process started: its launch variables (<see cref="AcpChildProfile.McpVariable"/>, <see cref="AcpChildProfile.InstructionsVariable"/>) were set then.</summary>
     public AcpChildProfile? LaunchChild { get; init; }
@@ -109,16 +114,18 @@ internal sealed record AcpBridgeCommand(string Command, IReadOnlyList<string> Ar
 }
 
 /// <summary>How a chat gets its <see cref="AcpSessionSetup"/> and reports what the agent can take.</summary>
-/// <param name="Setup">Computed once per start, off the UI thread; it reads the project's instruction file.</param>
+/// <param name="Setup">Computed once per start, off the UI thread; it reads the project's instruction file and renews an old sign-in of an MCP server.</param>
 /// <param name="Seen">Told the agent's support (<see cref="AcpSessionSetup.Support"/>) after <c>initialize</c>.</param>
 /// <param name="Resumable">Told what the agent can do for earlier conversations (<see cref="AcpAgentInfo.ResumeSupport"/>) after <c>initialize</c>.</param>
 /// <param name="Transports">Told the MCP server forms the agent takes (<see cref="AcpAgentInfo.McpTransports"/>) after <c>initialize</c>.</param>
-internal sealed record AcpSessionLink(Func<AcpSessionSetup> Setup, Action<string> Seen, Action<string>? Resumable = null, Action<IReadOnlyList<string>>? Transports = null)
+internal sealed record AcpSessionLink(Func<CancellationToken, Task<AcpSessionSetup>> Setup, Action<string> Seen, Action<string>? Resumable = null, Action<IReadOnlyList<string>>? Transports = null)
 {
     /// <summary>Told the agent's answer to <c>initialize</c>, before <see cref="Setup"/> is asked.</summary>
     public Action<AcpAgentInfo>? Initialized { get; init; }
     /// <summary>Told each answer to <c>session/new</c>, <c>load</c> or <c>resume</c> (a child's profile may read the plan name from it).</summary>
     public Action<JsonObject>? Opened { get; init; }
+    /// <summary>Asked when an agent's failure names an MCP server as unauthorized: the server and the token this agent has for it. The host asks the server itself.</summary>
+    public Func<AcpMcpServer, string?, CancellationToken, Task<McpRefusal>>? McpRefused { get; init; }
     /// <summary>The <c>_meta</c> key of a permission option's warning, asked at each request so it goes away when the child stops; empty for none.</summary>
     public Func<string>? OptionWarningKey { get; init; }
 }

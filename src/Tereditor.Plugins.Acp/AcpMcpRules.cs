@@ -27,6 +27,13 @@ public static class AcpMcpRules
         return null;
     }
 
+    /// <summary>
+    /// Whether tereditor can sign in to this server: a remote one the user gave no Authorization header of its own. The user's header always wins,
+    /// so no token is added beside it.
+    /// </summary>
+    public static bool TakesSignIn(AcpMcpServer server) =>
+        server.Transport is "http" or "sse" && !server.Headers.Keys.Any(name => name.Trim().Equals("Authorization", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Whether an agent that took <paramref name="transports"/> at its last start takes this server's form; true before its first start, when nobody knows.</summary>
     public static bool Takes(IReadOnlyList<string> transports, string transport) => transport == "stdio" || transports.Count == 0 || transports.Contains(transport);
 }

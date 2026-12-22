@@ -2027,6 +2027,13 @@ internal static class Program
             Console.WriteLine("PASS ACP checks");
             return;
         }
+        if (args.SequenceEqual(["--acp-mcp-sign-in"]))
+        {
+            Task.Run(() => AcpMcpSignInChecks.Run(Path.Combine(root, "acp-mcp-sign-in"))).GetAwaiter().GetResult();
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            AcpMcpSignInChecks.RunUi();
+            return;
+        }
         if (args.SequenceEqual(["--freehand"]))
         {
             Task.Run(() => FreehandChecks.Run(Path.Combine(root, "freehand"))).GetAwaiter().GetResult();
@@ -2386,6 +2393,7 @@ internal static class Program
         Gate.Case("terminal-wrapped-links", () => { TerminalWrappedLinkChecks.Run(root); TerminalWrappedLinkChecks.RunRoute(root); });
         Gate.Case("large-file-open", LargeFileOpenChecks.Run);
         Gate.Case("plugin-demo", () => PluginDemoChecks.Run(root));
+        Gate.Case("acp-mcp-sign-in", () => { Task.Run(() => AcpMcpSignInChecks.Run(Path.Combine(root, "acp-mcp-sign-in"))).GetAwaiter().GetResult(); AcpMcpSignInChecks.RunUi(); });
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
