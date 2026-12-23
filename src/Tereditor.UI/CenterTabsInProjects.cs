@@ -73,6 +73,10 @@ public sealed partial class WorkbenchWindow
         // Keep the outgoing rail intact while another workspace mounts. At startup there is no
         // outgoing workspace, so plugin refreshes must mount their current strips immediately.
         if (switchingWorkspace && workspaceRoot.Length > 0) return;
+        // The first tab of a project the host has not recorded yet has no rail row to sit under: the rail adds the pending
+        // holder now, so the strip below lands in it at once instead of waiting for the host's broadcast.
+        if (projectsTree is not null && NeedsPendingWorkspaceTabs(Layout.State.ActiveWorkspace) &&
+            !Equals(pendingWorkspaceTabs?.Tag, Layout.State.ActiveWorkspace)) UpdateRailSelection();
         foreach (var (workspace, host) in workspaceTabHosts)
         {
             if (workspace == Layout.State.ActiveWorkspace && !workspace.StartsWith("home:", StringComparison.Ordinal))

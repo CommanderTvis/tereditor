@@ -40,6 +40,7 @@ internal static class StartupChecks
         DeferredWorkspaceSwitch(root);
         RetainedFiles(root);
         DeferredDocumentChrome(root);
+        UnrecordedProjectTabs(root);
         var profilePath = Path.Combine(root, ".startup-profile");
         var host = new DelayedGitHost(root);
         var window = new WorkbenchWindow(host, root, DockFrames.Profile(profilePath), E2E.E2eTerminals.Plain);
@@ -108,6 +109,63 @@ internal static class StartupChecks
             "Git failure made an accessible workspace unusable.");
         window.Close();
         Console.WriteLine("PASS usable fresh/restored startup with pending Git, cancellation, project switching, stale results and Git failure");
+    }
+
+    /// <summary>
+    /// A file opened in a project the host has not recorded yet (its broadcast is slow) shows its tab at once, and the tab keeps
+    /// keyboard focus when the record lands and the project's rail row takes the strip.
+    /// </summary>
+    private static void UnrecordedProjectTabs(string root)
+    {
+        var profile = DockFrames.Profile(Path.Combine(root, ".unrecorded-profile"));
+        var store = profile.OpenState();
+        var held = new HeldRecord(new Tereditor.Host.Client.LocalStateAdapter(store));
+        // Git stays unanswered too: a finished Git read redraws the rail, which would hide a strip left without a holder.
+        var host = new DelayedGitHost(root);
+        using var workbench = new Workbench(profile, new Tereditor.UI.State.SharedState(held, profile.Data.Preferences, store.Current), E2eTerminals.Plain, false, null);
+        var window = workbench.Attach(new WorkbenchWindow(workbench, host, profile.Data.Windows[0], root));
+        try
+        {
+            window.Show();
+            Pump(() => window.WorkspaceMounted);
+            var other = Path.Combine(root, "unrecorded-other");
+            Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(other, "hello.txt"), "Unrecorded project");
+            held.Hold();
+            Await(window.OpenProjectAsync(other));
+            Require(window.WorkspaceRoot == other && window.WorkspaceMounted && !store.Current.Projects.Contains(other),
+                "The held record must leave the opened project unlisted.");
+            Await(window.OpenDocumentAsync("hello.txt", true));
+            Button? Tab() => window.GetLogicalDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "Tab_file_hello.txt");
+            var tab = Tab();
+            Require(tab is not null, "A file opened before the host recorded its project has no tab.");
+            tab!.Focus();
+            held.Release();
+            Pump(() => tab.GetLogicalAncestors().OfType<Control>().Any(control => control.Name == "ProjectWorkspaces" && Equals(control.Tag, other)));
+            Require(ReferenceEquals(Tab(), tab) && tab.IsFocused, "The project's rail row replaced the tab or took its keyboard focus.");
+        }
+        finally
+        {
+            window.Close(); held.Release();
+            foreach (var request in host.Requests) request.Result.TrySetResult(new(false, "", [], [], []));
+        }
+        Console.WriteLine("PASS a file opened before the host records its project shows its tab at once and keeps it when the record lands");
+    }
+
+    private sealed class HeldRecord(IHostStateService inner) : IHostStateService
+    {
+        private TaskCompletionSource? held;
+        internal void Hold() => held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal void Release() => held?.TrySetResult();
+        public ValueTask<HostHandshake> GetHandshakeAsync(CancellationToken cancellationToken = default) => inner.GetHandshakeAsync(cancellationToken);
+        public ValueTask<HostState> GetStateAsync(CancellationToken cancellationToken = default) => inner.GetStateAsync(cancellationToken);
+        public async ValueTask<HostState> ChangeAsync(IReadOnlyList<HostStateChange> changes, CancellationToken cancellationToken = default)
+        {
+            if (held is { } gate && changes.Any(change => change.Kind == HostStateChange.OpenProject("").Kind)) await gate.Task.WaitAsync(cancellationToken);
+            return await inner.ChangeAsync(changes, cancellationToken);
+        }
+        public IAsyncEnumerable<HostState> WatchAsync(CancellationToken cancellationToken = default) => inner.WatchAsync(cancellationToken);
+        public IAsyncEnumerable<LifecycleEvent> WatchLifecycleAsync(CancellationToken cancellationToken = default) => inner.WatchLifecycleAsync(cancellationToken);
     }
 
     private static void DeferredInitialPanes(string root)

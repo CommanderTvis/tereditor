@@ -141,9 +141,7 @@ public sealed partial class WorkbenchWindow
             }
         }
         var active = Layout.State.ActiveWorkspace;
-        if (active.Length > 0 && !active.StartsWith("home:", StringComparison.Ordinal) &&
-            Layout.View.Documents.Values.Any(tabs => tabs.Count > 0) &&
-            !projectRailRows.Values.Any(entry => entry.Rows.ContainsKey(active)))
+        if (NeedsPendingWorkspaceTabs(active))
         {
             if (!Equals(pendingWorkspaceTabs?.Tag, active))
             {
@@ -168,6 +166,15 @@ public sealed partial class WorkbenchWindow
         placeProjectTrailing?.Invoke();
         ShowOccupiedWorkspaces();
     }
+
+    /// <summary>
+    /// Whether the open workspace's tabs need the pending holder: it has tabs, but the host has not listed its project yet, so
+    /// the rail has no row to put them under.
+    /// </summary>
+    private bool NeedsPendingWorkspaceTabs(string active) =>
+        active.Length > 0 && !active.StartsWith("home:", StringComparison.Ordinal) &&
+        Layout.View.Documents.Values.Any(tabs => tabs.Count > 0) &&
+        !projectRailRows.Values.Any(entry => entry.Rows.ContainsKey(active));
 
     // Rows listed under a tab of the open workspace, by tab id, and filled into that tab's slot in the live strip.
     private readonly Dictionary<string, List<Control>> railTabTails = [];

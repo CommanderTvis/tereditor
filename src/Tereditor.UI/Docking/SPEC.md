@@ -457,6 +457,9 @@ Ambiguous basenames show their folder on a dimmed second line.
   the selected one draws a rounded bordered box, and a pane is one bubble with a continuous left accent.
   Other workspaces list their retained tabs read-only under their rows; choosing one selects it there
   (`SelectIn`) and switches to that workspace.
+  A project the host has not recorded yet has no row: once its workspace has a tab, its strips sit under a pending
+  heading named after the folder (`PendingWorkspaceTabs`), added in the same step that opens the tab. When the record lands,
+  the project's row takes the same strip, so the tab keeps keyboard focus (`StartupChecks`, `--startup`).
 
 Inactive workspace previews refresh their plugin icons and badges when host agent identity
 changes, even when the active workspace's decorations are unchanged. Preview caching includes
