@@ -449,7 +449,7 @@ internal sealed partial class ChatRowLayout : IDisposable
         foreach (var text in texts) text.Text.Dispose();
         Interlocked.Decrement(ref live);
         Interlocked.Add(ref liveTexts, -texts.Count);
-        texts.Clear(); fills.Clear(); overlays.Clear(); hits.Clear(); copies.Clear(); geometries.Clear();
+        texts.Clear(); fills.Clear(); overlays.Clear(); hits.Clear(); copies.Clear(); geometries.Clear(); Spinners.Clear();
     }
 
     private (string Text, double Room, double Full)? toolTitle;
@@ -947,7 +947,12 @@ internal sealed partial class ChatRowLayout : IDisposable
         }
         hits.Add(new(new Rect(left, y, inner, 22), ChatHitKind.Toggle));
         y += 24;
-        if (ToolCards.Secondary(tool) is { Length: > 0 } line)
+        if (tool.Name == "Workflow" && tool.State is not (ChatToolState.Failed or ChatToolState.Denied))
+        {
+            WorkflowProgress(tool);
+            if (!open) WorkflowChips(tool);
+        }
+        else if (ToolCards.Secondary(tool) is { Length: > 0 } line)
         {
             var lineBox = Block(line, Ui.Muted, 11, indent: 28);
             if (tool.Name is "Grep" or "Glob" or "Search" && !string.IsNullOrEmpty(tool.Output)) hits.Add(new(lineBox, ChatHitKind.OpenText, "out"));
@@ -1022,18 +1027,107 @@ internal sealed partial class ChatRowLayout : IDisposable
 
     private static string Prefixed(string prefix, string text) => prefix + text.Replace("\n", "\n" + prefix);
 
+    /// <summary>Where the turning marks of running agents go, in the row's coordinates; the list puts a <see cref="ChatSpinner"/> on each.</summary>
+    internal List<Point> Spinners { get; } = [];
+
+    private const double SpinnerSize = 8;
+
+    // The workflow's one line under its header: "3/6", a thin bar (done, then failed) and how it stands.
+    private void WorkflowProgress(ChatToolItem tool)
+    {
+        var (count, text) = ToolCards.WorkflowStatus(tool);
+        var x = left + 28;
+        var right = left + inner;
+        var height = 0.0;
+        if (count is not null)
+        {
+            var agents = tool.WorkflowAgents!;
+            var label = Make(count, Ui.TextBrush, 11, 80, maxLines: 1);
+            Place(label, x, y);
+            height = label.Height;
+            x += label.Width + 8;
+            var width = Math.Clamp(right - x - 120, 24, 96);
+            var track = new Rect(x, y + height / 2 - 2, width, 4);
+            fills.Add(new(track, Ui.BorderBrush, 2, null));
+            var done = width * agents.Count(agent => agent.State == ChatAgentState.Done) / agents.Count;
+            var failed = width * agents.Count(agent => agent.State == ChatAgentState.Failed) / agents.Count;
+            if (done > 0) fills.Add(new(new Rect(track.X, track.Y, done, track.Height), Ui.Success, 2, null));
+            if (failed > 0) fills.Add(new(new Rect(track.X + done, track.Y, failed, track.Height), Ui.Danger, 2, null));
+            x += width + 8;
+        }
+        var status = Make(text, tool.TaskStatus == ChatTaskStatus.Failed ? Ui.Danger : Ui.Muted, 11, Math.Max(20, right - x), maxLines: 1);
+        Place(status, x, y);
+        height = Math.Max(height, status.Height);
+        // The task id is for whoever asks for it, not for the line.
+        if (tool.TaskId is { Length: > 0 } id) hits.Add(new(new Rect(left + 28, y, Math.Max(1, inner - 28), height), ChatHitKind.Tip, "Task " + id));
+        y += height + 3;
+    }
+
+    /// <summary>How many agents a closed workflow card shows as chips before it counts the rest.</summary>
+    internal const int ChipLimit = 16;
+
+    // A closed card names each agent in a chip with its state, in spawn order; what failed is also said below, so no one has to open the card.
+    private void WorkflowChips(ChatToolItem tool)
+    {
+        var live = ToolCards.WorkflowLive(tool);
+        if (tool.WorkflowAgents is { Count: > 0 } agents)
+        {
+            // Past the limit the failed and running ones keep their places.
+            var shown = agents.OrderBy(agent => agent.State switch { ChatAgentState.Failed => 0, ChatAgentState.Running => 1, _ => 2 }).Take(ChipLimit).OrderBy(agent => agent.Index).ToList();
+            const double chipHeight = 18, gap = 4;
+            var from = left + 28;
+            var right = left + inner;
+            var x = from;
+            void Chip(string label, IBrush mark, string? glyph, bool spins, bool failed, string tip)
+            {
+                var lead = glyph is null && !spins ? 6 : 19;
+                var text = Make(label, failed ? Ui.Danger : Ui.TextBrush, 11, Math.Clamp(right - from - lead - 6, 20, 180), maxLines: 1);
+                var width = lead + text.Width + 6;
+                if (x > from && x + width > right) { x = from; y += chipHeight + gap; }
+                var box = new Rect(x, y, width, chipHeight);
+                fills.Add(new(box, failed ? Ui.DangerWash : Ui.Elevated, 4, new Pen(failed ? Ui.Danger : Ui.BorderBrush, 0.5)));
+                if (spins) Spinners.Add(new Point(x + 6, y + (chipHeight - SpinnerSize) / 2));
+                else if (glyph is not null)
+                {
+                    var symbol = Make(glyph, mark, 11, 14, maxLines: 1);
+                    Place(symbol, x + 5, y + (chipHeight - symbol.Height) / 2, selectable: false);
+                }
+                Place(text, x + lead, y + (chipHeight - text.Height) / 2);
+                hits.Add(new(box, ChatHitKind.Tip, tip));
+                x += width + gap;
+            }
+            foreach (var agent in shown)
+            {
+                var (mark, text) = ToolCards.AgentRow(agent, live);
+                var spins = live && agent.State == ChatAgentState.Running;
+                var brush = agent.State switch { ChatAgentState.Done => Ui.Success, ChatAgentState.Failed => Ui.Danger, _ => Ui.Muted };
+                Chip(Preview(agent.Label), brush, spins ? null : mark, spins, agent.State == ChatAgentState.Failed, text);
+            }
+            if (agents.Count > shown.Count) Chip($"+{agents.Count - shown.Count} more", Ui.Muted, null, false, false, "Open the card to see every agent.");
+            y += chipHeight + 3;
+            var failures = agents.Where(agent => agent.State == ChatAgentState.Failed).ToList();
+            foreach (var agent in failures.Take(3))
+                Block(ToolCards.AgentRow(agent, live).Text, Ui.Danger, 11, indent: 28, maxLines: 1);
+            if (failures.Count > 3) Block($"+{failures.Count - 3} more failed", Ui.Danger, 11, indent: 28, maxLines: 1);
+        }
+        // A run that failed as a whole says why even when no agent did.
+        if (tool.TaskStatus == ChatTaskStatus.Failed && tool.TaskSummary is { Length: > 0 } reason) Block(Preview(reason), Ui.Danger, 11, indent: 28, maxLines: 2);
+        y += 2;
+    }
+
     // The agents of a workflow under their phases, one line each: a status mark, the label, what it last did or its result, and how long it took.
     private void WorkflowAgents(ChatToolItem tool)
     {
         if (tool.WorkflowAgents is not { Count: > 0 } agents) return;
-        var live = tool.TaskStatus is null or ChatTaskStatus.Running;
+        var live = ToolCards.WorkflowLive(tool);
         void Rows(IEnumerable<ChatWorkflowAgent> group, double indent)
         {
             foreach (var agent in group)
             {
                 var (mark, text) = ToolCards.AgentRow(agent, live);
-                var brush = agent.State switch { ChatAgentState.Done => Ui.Success, ChatAgentState.Failed => Ui.Danger, ChatAgentState.Running when live => Ui.Accent, _ => Ui.Muted };
-                Place(Make(mark, brush, 12, 14, maxLines: 1), left + indent, y, selectable: false);
+                var brush = agent.State switch { ChatAgentState.Done => Ui.Success, ChatAgentState.Failed => Ui.Danger, _ => Ui.Muted };
+                if (live && agent.State == ChatAgentState.Running) Spinners.Add(new Point(left + indent + 2, y + 4));
+                else Place(Make(mark, brush, 12, 14, maxLines: 1), left + indent, y, selectable: false);
                 Block(text, agent.State == ChatAgentState.Failed ? Ui.Danger : Ui.TextBrush, 12, indent: indent + 16, maxLines: 2);
             }
         }

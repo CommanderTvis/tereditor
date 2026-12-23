@@ -359,6 +359,7 @@ internal static partial class ClaudeChatUiChecks
         T(nameof(QuestionPreview), QuestionPreview);
         T(nameof(ToolCardsText), ToolCardsText);
         T("CodeModeRows", ClaudeChatCodeModeChecks.Layout);
+        T(nameof(WorkflowDisplay), WorkflowDisplay);
         T(nameof(Selection), Selection);
         T(nameof(TextCursors), TextCursors);
         T(nameof(CopiesLinks), CopiesLinks);
@@ -677,9 +678,9 @@ internal static partial class ClaudeChatUiChecks
         var bare = running with { WorkflowPhases = null, WorkflowAgents = null };
         var runningClosed = Height(running, false, out _);
         var runningOpen = Height(running, true, out _);
-        Require(runningOpen > Height(bare, true, out _) && Math.Abs(runningClosed - Height(bare, false, out _)) < 1, $"An open workflow card lists its agents ({runningOpen}); collapsed it is one line like before ({runningClosed}).");
+        Require(runningOpen > Height(bare, true, out _) && runningClosed > Height(bare, false, out _) && runningClosed < runningOpen, $"An open workflow card lists its agents ({runningOpen}); collapsed it shows them as chips ({runningClosed}).");
         var updated = running with { WorkflowAgents = [agentsBefore[0], agentsBefore[1] with { State = ChatAgentState.Failed, Error = "Timed out" }, new ChatWorkflowAgent(2, "audit-b", ChatAgentState.Queued) { Phase = "Audit" }] };
-        Require(Math.Abs(Height(updated, false, out _) - runningClosed) < 30 && Height(updated, true, out _) > runningOpen, "A new agent grows the open card only.");
+        Require(Height(updated, false, out _) > runningClosed && Height(updated, true, out _) > runningOpen, "A new agent and a failure grow the card.");
         using (var many = ChatRowLayout.Build(new ChatRow(updated, 0, 1, true, null), 220, true))
             Require(many.OwnHits.All(hit => hit.Bounds.Right <= 220.5), "The agent rows stay inside a narrow pane.");
     }

@@ -54,12 +54,12 @@ internal static class ClaudeChatSemanticsChecks
         var card = (ChatToolItem)folder.Items.Single(item => item is ChatToolItem);
         Require(card.TaskId == "wf1" && card.TaskStatus == ChatTaskStatus.Running && card.State == ChatToolState.Done, "A workflow card carries its task id and runs in the background after its tool_result.");
         Require(ToolCards.Header(card) is { Name: "Workflow", Secondary: "audit-routes" } && ToolCards.MetaOf(card.Input) is { Description: "Audit every route handler", Phases: ["Discover", "Audit"] }
-            && ToolCards.StatusOf(card) == ToolCards.Dot.Progress && ToolCards.Secondary(card) == "Running in background \u00B7 task wf1", "The card reads its name, description and phases from meta, and shows the running status.");
+            && ToolCards.StatusOf(card) == ToolCards.Dot.Progress && ToolCards.Secondary(card) == "Running", "The card reads its name, description and phases from meta, and shows the running status.");
         Require(ToolCards.InText(card) == WorkflowScript && ToolCards.Rows(card) == (true, false), "The script is the collapsed IN row.");
         // The notification for that task settles the card and draws no raw row.
         folder.Apply(Frame(User("wn", Text("<task-notification><task-id>wf1</task-id><tool-use-id>toolu_wf</tool-use-id><status>completed</status><summary>Audit finished</summary><result>3 findings</result></task-notification>"), new { kind = "task-notification" })));
         card = (ChatToolItem)folder.Items.Single(item => item is ChatToolItem);
-        Require(card is { TaskStatus: ChatTaskStatus.Done, TaskSummary: "Audit finished", TaskResult: "3 findings" } && ToolCards.StatusOf(card) == ToolCards.Dot.Success && ToolCards.Secondary(card) == "Completed \u00B7 task wf1"
+        Require(card is { TaskStatus: ChatTaskStatus.Done, TaskSummary: "Audit finished", TaskResult: "3 findings" } && ToolCards.StatusOf(card) == ToolCards.Dot.Success && ToolCards.Secondary(card) == "Done"
             && !folder.Items.OfType<ChatNoticeItem>().Any() && folder.Header.Tasks.Single().Status == ChatTaskStatus.Done, "A matching notification completes the card with its summary and result and adds no notice.");
         folder.Apply(Frame(User("wn2", Text("<task-notification><task-id>wf1</task-id><status>failed</status><summary>Boom</summary></task-notification>"), new { kind = "task-notification" })));
         Require(ToolCards.StatusOf((ChatToolItem)folder.Items.Single(item => item is ChatToolItem)) == ToolCards.Dot.Failure, "A failed notification turns the dot red.");
@@ -108,17 +108,18 @@ internal static class ClaudeChatSemanticsChecks
         var shown = (ChatToolItem)live.Items.Single();
         Require(shown.Seq == seq && shown.WorkflowPhases is ["Discover", "Audit"] && shown.WorkflowAgents is [{ State: ChatAgentState.Done, Result: "12 routes", DurationMs: 3000 }, { State: ChatAgentState.Running, Activity: "Read routes.cs" }, { State: ChatAgentState.Queued }],
             "Progress adds the phases and agents to the same card.");
-        Require(ToolCards.WorkflowProgress(shown) == "1 of 3 agents done \u00B7 running: audit-a" && ToolCards.Secondary(shown) == "1 of 3 agents done \u00B7 running: audit-a \u00B7 task wf1", "The collapsed line counts done agents and names the running ones.");
+        Require(ToolCards.Secondary(shown) == "1/3 \u00B7 Running" && ToolCards.Header(shown).Secondary == "audit-routes \u00B7 Audit" && live.Header.Tasks is [{ AgentsDone: 1, AgentsFailed: 0, AgentsTotal: 3 }],
+            "The collapsed line and the task count done agents, and the title names the phase.");
         // A message without the array (throttled) keeps the agents; the next one replaces them, with a failure.
         live.Apply(Frame(Progress(null)));
         Require(((ChatToolItem)live.Items.Single()).WorkflowAgents is { Count: 3 }, "A progress message without components keeps the card's agents.");
         live.Apply(Frame(Progress([Phase(0, "Discover"), Phase(1, "Audit"), AgentEntry(0, "find-routes", "Discover", "done"), AgentEntry(1, "audit-a", "Audit", "error"), AgentEntry(2, "audit-b", "Audit", "progress")])));
         shown = (ChatToolItem)live.Items.Single();
         Require(live.Items.Count == 1 && shown.WorkflowAgents is [_, { State: ChatAgentState.Failed, Error: "Timed out" }, { State: ChatAgentState.Running }]
-            && ToolCards.WorkflowProgress(shown) == "1 of 3 agents done, 1 failed \u00B7 running: audit-b" && ToolCards.AgentRow(shown.WorkflowAgents![1], true) == ("\u2717", "audit-a: Timed out (3\u00A0s)"), "Updates replace the agents in place and a failed agent shows its error.");
-        live.Apply(Frame(User("wn", Text("<task-notification><task-id>wf1</task-id><tool-use-id>toolu_wf</tool-use-id><status>completed</status><summary>Done</summary></task-notification>"), new { kind = "task-notification" })));
+            && ToolCards.Secondary(shown) == "1/3 \u00B7 Running \u00B7 1 failed" && ToolCards.AgentRow(shown.WorkflowAgents![1], true) == ("\u2717", "audit-a: Timed out (3\u00A0s)"), "Updates replace the agents in place and a failed agent shows its error.");
+        live.Apply(Frame(User("wn", Text("<task-notification><task-id>wf1</task-id><tool-use-id>toolu_wf</tool-use-id><status>completed</status><summary>Done</summary><usage><duration_ms>65000</duration_ms></usage></task-notification>"), new { kind = "task-notification" })));
         shown = (ChatToolItem)live.Items.Single();
-        Require(shown.WorkflowAgents!.Count == 3 && ToolCards.Secondary(shown) == "Completed \u00B7 1 of 3 agents done, 1 failed \u00B7 task wf1", "Completion keeps the components and leads with the outcome.");
+        Require(shown.WorkflowAgents!.Count == 3 && ToolCards.Secondary(shown) == "1/3 \u00B7 Done \u00B7 1 failed \u00B7 1\u00A0min 5\u00A0s" && ToolCards.WorkflowLines(shown).Contains("Task wf1"), "Completion keeps the components and says the outcome and duration; the task id is in the open card.");
         // A card made after its progress picks the components up.
         var early = new ChatFolder();
         var earlyFrames = Start();

@@ -314,8 +314,10 @@ internal sealed partial class ChatFolder
             _ => tool.TaskStatus ?? ChatTaskStatus.Done
         };
         var result = Tag(text, "result");
-        if (task is not null) UpsertTask(task with { Status = status, Summary = summary });
-        Put((items.GetValueOrDefault(callId) as ChatToolItem ?? tool) with { TaskStatus = status, TaskSummary = summary, TaskResult = result.Length > 0 ? result : null });
+        long? duration = long.TryParse(Tag(text, "duration_ms"), System.Globalization.CultureInfo.InvariantCulture, out var spent) ? spent : null;
+        if (task is not null) UpsertTask(task with { Status = status, Summary = summary, DurationMs = duration ?? task.DurationMs });
+        var card = items.GetValueOrDefault(callId) as ChatToolItem ?? tool;
+        Put(card with { TaskStatus = status, TaskSummary = summary, TaskResult = result.Length > 0 ? result : null, TaskDurationMs = duration ?? card.TaskDurationMs });
         return task?.Kind is ChatTaskKind.Workflow or ChatTaskKind.Monitor || tool.Name is "Workflow" or "Monitor";
     }
 

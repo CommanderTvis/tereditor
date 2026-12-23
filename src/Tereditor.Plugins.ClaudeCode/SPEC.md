@@ -149,8 +149,11 @@ their `tool_use` id, and `parent_tool_use_id` becomes `ParentId`. A tool item ca
 edit or write, its state, and output cut at `ChatContract.OutputLimit` with the whole text served by item detail. The
 `task_started`, `task_progress`, `task_notification` and `task_updated` events become header tasks and the starting call's
 `TaskId`, `TaskStatus` and `TaskSummary`. A Workflow or Monitor call is a dedicated card: the title is the `name` argument else the script's literal
-`meta.name`, the open card lists `meta.description`, `meta.phases`, args, resume and script path, the script is the collapsed IN row, and the status
-(running in background, completed, failed, stopped) follows the task. A `<task-notification>` that names the task or the call (task id or tool-use id) settles
+`meta.name`, the open card lists `meta.description`, `meta.phases`, args, resume, script path and task id, the script is the collapsed IN row, and the status
+follows the task (a monitor's line reads running in background, completed, failed or stopped, with its task id; a workflow's is described in the Chat
+spec). The `workflow_progress` array of `task_progress` and `task_notification` gives a workflow its phases and agents: the array is cumulative and may be
+left out, so the card keeps what it has. The folder also counts the agents onto the header task (`AgentsDone`, `AgentsFailed`, `AgentsTotal`), keeps
+`workflow_name` from `task_started` when the CLI sends one, and puts the run's `duration_ms` on the card once the task ended. A `<task-notification>` that names the task or the call (task id or tool-use id) settles
 that card with its summary and `result` and adds no row for a workflow or monitor; for other tasks it stays a notice, and an unmatched one is always a notice.
 An Agent card also shows the subagent's final report as OUT; its nested activity hangs from it by `parent_tool_use_id`. A `can_use_tool` control request becomes a pending permission item; answering sends the control response with the
 edited or original input and, when remembering, the CLI's own rule suggestions as `updatedPermissions`. A result adds no row: it fills cost, tokens and context in the header (a failed one adds one failure notice); init and the `initialize` answer fill commands, models, agents and

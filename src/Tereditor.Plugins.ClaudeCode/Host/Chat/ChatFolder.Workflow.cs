@@ -58,6 +58,13 @@ internal sealed partial class ChatFolder
     {
         if (!workflows.TryGetValue(taskId, out var parts)) return;
         var task = tasks.GetValueOrDefault(taskId);
+        // The strip above the chat counts the agents from the task itself.
+        if (task is not null)
+        {
+            var (done, failed) = (parts.Agents.Count(agent => agent.State == ChatAgentState.Done), parts.Agents.Count(agent => agent.State == ChatAgentState.Failed));
+            if (parts.Agents.Count > 0 && (task.AgentsDone != done || task.AgentsFailed != failed || task.AgentsTotal != parts.Agents.Count))
+                UpsertTask(task = task with { AgentsDone = done, AgentsFailed = failed, AgentsTotal = parts.Agents.Count });
+        }
         if (task?.ToolUseId is null || items.GetValueOrDefault(task.ToolUseId) is not ChatToolItem tool) return;
         if (tool.WorkflowAgents is { } agents && agents.SequenceEqual(parts.Agents) && tool.WorkflowPhases is { } phases && phases.SequenceEqual(parts.Phases)) return;
         Put(tool with { WorkflowPhases = parts.Phases, WorkflowAgents = parts.Agents });

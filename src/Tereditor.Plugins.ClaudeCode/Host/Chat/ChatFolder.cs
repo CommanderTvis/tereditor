@@ -297,7 +297,8 @@ internal sealed partial class ChatFolder
                         TaskType = type,
                         TypeLabel = TypeLabel(type),
                         Background = Flag(message, "is_backgrounded"),
-                        Prompt = Str(message, "prompt")
+                        Prompt = Str(message, "prompt"),
+                        WorkflowName = Str(message, "workflow_name")
                     });
                     return new(Signal.None);
                 }
@@ -332,14 +333,17 @@ internal sealed partial class ChatFolder
                         _ => task.Status
                     };
                     var backgrounded = patch.ValueKind == JsonValueKind.Object && patch.TryGetProperty("is_backgrounded", out var bg) && bg.ValueKind is JsonValueKind.True or JsonValueKind.False ? bg.GetBoolean() : task.Background;
+                    var spent = message.TryGetProperty("usage", out var used) && used.ValueKind == JsonValueKind.Object ? used : default;
                     UpsertTask(task with
                     {
                         Status = status,
+                        DurationMs = Long(spent, "duration_ms") ?? task.DurationMs,
                         Summary = Str(message, "summary") ?? task.Summary,
                         Background = backgrounded,
                         Error = Str(patch, "error") ?? task.Error,
                         OutputFile = Str(message, "output_file") ?? task.OutputFile
                     });
+                    FoldWorkflowProgress(tasks[id], message);
                     return new(Signal.None);
                 }
             case "background_tasks_changed":
@@ -419,8 +423,11 @@ internal sealed partial class ChatFolder
         tasks[task.TaskId] = task;
         SetHeader(header => header with { Tasks = [.. tasks.Values] });
         // The call that started the task shows its status and summary.
-        if (task.ToolUseId is not null && items.GetValueOrDefault(task.ToolUseId) is ChatToolItem tool && (tool.TaskStatus != task.Status || tool.TaskSummary != task.Summary))
-            Put(tool with { TaskId = task.TaskId, TaskStatus = task.Status, TaskSummary = task.Summary });
+        if (task.ToolUseId is null || items.GetValueOrDefault(task.ToolUseId) is not ChatToolItem tool) return;
+        // The duration goes on the card only once the task ended: while it runs it changes with every message.
+        var duration = task.Status == ChatTaskStatus.Running ? tool.TaskDurationMs : task.DurationMs ?? tool.TaskDurationMs;
+        if (tool.TaskStatus != task.Status || tool.TaskSummary != task.Summary || tool.TaskDurationMs != duration)
+            Put(tool with { TaskId = task.TaskId, TaskStatus = task.Status, TaskSummary = task.Summary, TaskDurationMs = duration });
     }
 
     private static string? TypeLabel(string? type) => type switch
@@ -625,6 +632,7 @@ internal sealed partial class ChatFolder
             TaskStatus = existing?.TaskStatus ?? task?.Status,
             TaskSummary = existing?.TaskSummary ?? task?.Summary,
             TaskResult = existing?.TaskResult,
+            TaskDurationMs = existing?.TaskDurationMs ?? (task is { Status: not ChatTaskStatus.Running } ? task.DurationMs : null),
             WorkflowPhases = existing?.WorkflowPhases ?? (task is null ? null : workflows.GetValueOrDefault(task.TaskId).Phases),
             WorkflowAgents = existing?.WorkflowAgents ?? (task is null ? null : workflows.GetValueOrDefault(task.TaskId).Agents),
             Display = CodeModeOutput.DisplayOf(name),

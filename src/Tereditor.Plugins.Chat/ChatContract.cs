@@ -140,6 +140,8 @@ public sealed record ChatToolItem(string Id, long Seq, string Name, JsonElement 
     public string? TaskSummary { get; init; }
     /// <summary>The task's final result text from its completion notification.</summary>
     public string? TaskResult { get; init; }
+    /// <summary>How long the task ran, once it ended and the agent said.</summary>
+    public long? TaskDurationMs { get; init; }
     /// <summary>For a Workflow call: its phases in order, from the progress the CLI streams. Null when none arrived.</summary>
     public IReadOnlyList<string>? WorkflowPhases { get; init; }
     /// <summary>For a Workflow call: the agents its script has spawned so far, in spawn order. Null when no progress arrived.</summary>
@@ -441,6 +443,12 @@ public sealed record ChatTask(string TaskId, ChatTaskKind Kind, string Descripti
     public string? OutputFile { get; init; }
     public int? ToolUses { get; init; }
     public long? DurationMs { get; init; }
+    /// <summary>For a workflow: the name the agent gave the run, when it sent one.</summary>
+    public string? WorkflowName { get; init; }
+    /// <summary>For a workflow: how many of its agents are done, how many failed and how many it has started. Null before any progress.</summary>
+    public int? AgentsDone { get; init; }
+    public int? AgentsFailed { get; init; }
+    public int? AgentsTotal { get; init; }
 }
 
 public sealed record ChatUsage

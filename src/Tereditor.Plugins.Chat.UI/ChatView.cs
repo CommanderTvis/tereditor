@@ -184,7 +184,9 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             IsVisible = false
         };
         jump.Click += (_, _) => list.JumpToLatest();
-        list.StuckChanged += stuck => jump.IsVisible = !stuck && transcript.Count > 0;
+        list.StuckChanged += _ => ShowJump();
+        // The distance to the end also changes without the view letting go: rows come and go, the pane resizes.
+        list.ScrollChanged += (_, _) => ShowJump();
         transcript.HeaderChanged += OnHeader;
 
         taskScroll.Content = tasks;
@@ -489,8 +491,10 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         ShowQueue();
         UpdateRequests();
         if (list.Stuck) list.FollowEnd();
-        jump.IsVisible = !list.Stuck && transcript.Count > 0;
+        ShowJump();
     }
+
+    private void ShowJump() => jump.IsVisible = list.AwayFromEnd;
 
     // Every chip shows the header's facts; a pick is shown as pending until a returned or pushed header agrees.
     private ChatLaunches.Start? firstPrompt;
@@ -848,18 +852,30 @@ internal sealed partial class ChatView : Grid, IChatRowActions
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
             row.Children.Add(Ui.Text(mark, brush, 11));
             // A shell task's description is its whole command, newlines included: the chip shows its first line, trimmed, and the tooltip the rest.
-            var label = Ui.Text($"{task.Kind}: {ChatRowLayout.Preview(task.Description)}", Ui.Muted, 11);
+            // A workflow keeps one title, its own name, and counts its agents; the latest agent's name would change under the user's eyes.
+            var workflow = task.Kind == ChatTaskKind.Workflow ? WorkflowTitle(task) : null;
+            var label = Ui.Text($"{task.Kind}: {ChatRowLayout.Preview(workflow ?? task.Description)}", Ui.Muted, 11);
             label.TextTrimming = TextTrimming.CharacterEllipsis;
             label.MaxWidth = TaskLabelWidth;
             row.Children.Add(label);
-            if (task.LastTool is { Length: > 0 } last && task.Status == ChatTaskStatus.Running)
+            if (workflow is not null)
+            {
+                if (task.AgentsTotal is { } total)
+                {
+                    var progress = Ui.Text($"{task.AgentsDone ?? 0}/{total}", Ui.Hint, 11);
+                    progress.Name = "ChatTaskProgress_" + task.TaskId;
+                    row.Children.Add(progress);
+                }
+                if (task.AgentsFailed is > 0 and var lost) row.Children.Add(Ui.Text($"{lost} failed", Ui.Danger, 11));
+            }
+            else if (task.LastTool is { Length: > 0 } last && task.Status == ChatTaskStatus.Running)
             {
                 var tool = Ui.Text(ChatRowLayout.Preview(last), Ui.Hint, 11);
                 tool.TextTrimming = TextTrimming.CharacterEllipsis;
                 tool.MaxWidth = TaskLabelWidth;
                 row.Children.Add(tool);
             }
-            var chip = TerminalFacts.ChipButton("ChatTask_" + task.TaskId, row, task.Summary is { Length: > 0 } summary ? summary : task.Description.Length > 600 ? task.Description[..600] + "…" : task.Description, () => RevealTask(task));
+            var chip = TerminalFacts.ChipButton("ChatTask_" + task.TaskId, row, workflow is not null ? $"{ChatRowLayout.Preview(task.Description)}\nTask {task.TaskId}" : task.Summary is { Length: > 0 } summary ? summary : task.Description.Length > 600 ? task.Description[..600] + "…" : task.Description, () => RevealTask(task));
             // The chip and its stop button are one unit, so the row wraps them together and the button never lands alone on a line.
             var unit = new StackPanel { Name = "ChatTaskUnit_" + task.TaskId, Orientation = Orientation.Horizontal, Spacing = 2, Height = TaskRowHeight };
             chip.Height = TaskRowHeight - 2;
@@ -877,6 +893,11 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         }
         ApplyTaskCap();
     }
+
+    // The name the workflow's card shows, else the one the agent sent with the task, else its description.
+    private string WorkflowTitle(ChatTask task) =>
+        task.ToolUseId is { } call && transcript.Item(call) is ChatToolItem tool && ToolCards.WorkflowName(tool) is { Length: > 0 } name ? name
+        : task.WorkflowName is { Length: > 0 } sent ? sent : task.Description;
 
     private bool TasksCollapsed => runningTasks > TaskCollapseAbove && !(tasksExpanded ?? false);
 

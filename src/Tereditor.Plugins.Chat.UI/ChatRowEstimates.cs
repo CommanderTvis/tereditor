@@ -20,7 +20,9 @@ internal static class ChatRowEstimates
             ChatUserItem user => ChatRowLayout.IsEmpty(user) ? 0 : UserHeight(user, columns, row.Expanded),
             ChatAssistantItem assistant => Markdown(assistant.Text, columns),
             ChatThinkingItem thinking => row.Expanded ? 24 + Lines(thinking.Text, columns, int.MaxValue) * 17 : 26,
-            ChatToolItem tool => 28 + (row.Expanded ? 8 + Lines(tool.Output ?? "", columns, 40) * CodeLine + (tool.WorkflowAgents is { } agents ? agents.Count * 17 + (tool.WorkflowPhases?.Count ?? 0) * 15 : 0) : 0),
+            ChatToolItem tool => 28 + (row.Expanded ? 8 + Lines(tool.Output ?? "", columns, 40) * CodeLine + (tool.WorkflowAgents is { } agents ? agents.Count * 17 + (tool.WorkflowPhases?.Count ?? 0) * 15 : 0) : 0)
+                + (tool.Name != "Workflow" ? 0 : 18 + (row.Expanded || tool.WorkflowAgents is not { Count: > 0 } chips ? 0
+                    : 22 * Math.Ceiling(Math.Min(chips.Count, ChatRowLayout.ChipLimit) * 100 / Math.Max(100, width - 70)) + 15 * Math.Min(3, chips.Count(agent => agent.State == ChatAgentState.Failed)))),
             ChatActivityItem activity => 28 + (row.Expanded ? activity.Steps.Count * 17 : 0),
             ChatPermissionItem => 150,
             ChatNoticeItem notice => 8 + Lines(notice.Text, columns, int.MaxValue) * 17,

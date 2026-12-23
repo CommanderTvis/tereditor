@@ -158,6 +158,12 @@ internal sealed partial class ChatList : ScrollViewer
 
     internal event Action<bool>? StuckChanged;
 
+    /// <summary>How much of a screen the view must be above the end before "Jump to latest" is worth showing.</summary>
+    internal const double AwayFraction = 0.25;
+
+    /// <summary>True when the view let go of the end and is more than <see cref="AwayFraction"/> of a screen above it; never when the content fits.</summary>
+    internal bool AwayFromEnd => !Stuck && Extent.Height - ViewportHeight - Offset.Y > ViewportHeight * AwayFraction;
+
     /// <summary>Raised when the viewport moves, so a tall reply redraws the blocks that came into range.</summary>
     internal event Action? ViewportMoved;
 
@@ -472,9 +478,11 @@ internal sealed partial class ChatList : ScrollViewer
     {
         var index = IndexOfId(row.Id);
         if (index < 0) return;
+        EnsureTops();
+        // Nothing to scroll: every row is in view, and the view keeps following what comes next.
+        if (tops[^1] <= ViewportHeight) return;
         Stuck = false;
         StuckChanged?.Invoke(false);
-        EnsureTops();
         anchorId = row.Id;
         anchorIntra = Inset;
         programmatic = true;
@@ -1058,6 +1066,7 @@ internal sealed partial class ChatList : ScrollViewer
     {
         private readonly ChatList owner;
         private readonly List<RowStub> stubs = [];
+        private readonly List<ChatSpinner> spinners = [];
 
         private readonly Drawing drawing;
 
@@ -1136,7 +1145,25 @@ internal sealed partial class ChatList : ScrollViewer
             }
             while (stubs.Count > count) { Children.Remove(stubs[^1]); stubs.RemoveAt(stubs.Count - 1); }
             ArrangeEmbeds(first, first + count);
+            ArrangeSpinners(first, first + count);
             return finalSize;
+        }
+
+        // A drawn row cannot turn a mark, so each running agent of a workflow in range gets a spinner control over its place.
+        private void ArrangeSpinners(int from, int to)
+        {
+            var used = 0;
+            for (var i = from; i < to && i < owner.rows.Count; i++)
+            {
+                var row = owner.rows[i];
+                if (row.Item is not ChatToolItem { Name: "Workflow" }) continue;
+                foreach (var at in owner.LayoutOf(row, (row.Id, row.Revision, (int)Math.Round(owner.width))).Spinners)
+                {
+                    if (used == spinners.Count) { var added = new ChatSpinner { IsHitTestVisible = false }; spinners.Add(added); Children.Add(added); }
+                    spinners[used++].Arrange(new Rect(at.X, owner.tops[i] + at.Y, 8, 8));
+                }
+            }
+            while (spinners.Count > used) { Children.Remove(spinners[^1]); spinners.RemoveAt(spinners.Count - 1); }
         }
 
         // Rows in range place their inline surfaces in the slot their layout reserved; the rest stay alive but hidden.

@@ -79,7 +79,7 @@ internal static class ToolCards
             case "TaskUpdate": return new("Update Task", TaskChange(input));
             case "TaskGet": return new("Read Task", Str(input, "taskId") is { Length: > 0 } got ? "#" + got : "");
             case "TaskList": return new("List Tasks", "");
-            case "Workflow": return new("Workflow", WorkflowName(tool));
+            case "Workflow": return new("Workflow", string.Join(" \u00B7 ", new[] { WorkflowName(tool), WorkflowPhase(tool) }.Where(part => !string.IsNullOrEmpty(part))));
             case "Monitor": return new("Monitor", Words(Str(input, "description") is { Length: > 0 } watched ? watched : Str(input, "command") is { Length: > 0 } watch ? watch : summary));
             case "Skill": return new(Str(input, "skill").TrimStart('/') + " skill", "");
             case "TodoWrite": return new("Update Todos", "");
@@ -238,21 +238,48 @@ internal static class ToolCards
         if (Str(tool.Input, "resumeFromRunId") is { Length: > 0 } run) lines.Add("Resumes run " + run);
         if (Str(tool.Input, "scriptPath") is { Length: > 0 } path) lines.Add("Script: " + path);
         if (tool.TaskSummary is { Length: > 0 } summary) lines.Add(summary);
+        if (tool.TaskId is { Length: > 0 } id) lines.Add("Task " + id);
         return lines;
     }
 
-    /// <summary>The compact line of a workflow with agent progress: how many agents are done, any that failed, and the running ones by label. Null without agents.</summary>
-    internal static string? WorkflowProgress(ChatToolItem tool)
+    /// <summary>True while the workflow still runs, so its unfinished agents are shown as running.</summary>
+    internal static bool WorkflowLive(ChatToolItem tool) => tool.TaskStatus is null or ChatTaskStatus.Running;
+
+    /// <summary>The phase a running workflow is in: that of its latest running agent, else of its latest agent. Null once it ended.</summary>
+    internal static string? WorkflowPhase(ChatToolItem tool)
     {
-        if (tool.WorkflowAgents is not { Count: > 0 } agents) return null;
-        var done = agents.Count(agent => agent.State == ChatAgentState.Done);
-        var failed = agents.Count(agent => agent.State == ChatAgentState.Failed);
-        var line = $"{done} of {agents.Count} agents done" + (failed > 0 ? $", {failed} failed" : "");
-        var running = agents.Where(agent => agent.State == ChatAgentState.Running).Select(agent => Cut(Words(agent.Label), 28)).ToList();
-        if (running.Count > 0 && tool.TaskStatus is null or ChatTaskStatus.Running)
-            line += " \u00B7 running: " + string.Join(", ", running.Take(3)) + (running.Count > 3 ? $" +{running.Count - 3}" : "");
-        return line;
+        if (!WorkflowLive(tool) || tool.WorkflowAgents is not { Count: > 0 } agents) return null;
+        var phased = agents.Where(agent => agent.Phase is { Length: > 0 }).ToList();
+        return (phased.LastOrDefault(agent => agent.State == ChatAgentState.Running) ?? phased.LastOrDefault())?.Phase;
     }
+
+    /// <summary>
+    /// A workflow's status line: the done count ("3/6", null before any agent) and what follows the bar ("Running \u00B7 1 failed", "Done \u00B7 42 s").
+    /// </summary>
+    internal static (string? Count, string Text) WorkflowStatus(ChatToolItem tool)
+    {
+        var agents = tool.WorkflowAgents ?? [];
+        var failed = agents.Count(agent => agent.State == ChatAgentState.Failed);
+        var parts = new List<string>
+        {
+            tool.TaskStatus switch
+            {
+                ChatTaskStatus.Running => "Running",
+                ChatTaskStatus.Done => "Done",
+                ChatTaskStatus.Failed => "Failed",
+                ChatTaskStatus.Stopped => "Stopped",
+                _ => tool.State == ChatToolState.Done ? "Started in background" : "Starting"
+            }
+        };
+        if (failed > 0) parts.Add($"{failed} failed");
+        if (!WorkflowLive(tool) && tool.TaskDurationMs is { } ms) parts.Add(Took(ms));
+        return (agents.Count == 0 ? null : $"{agents.Count(agent => agent.State == ChatAgentState.Done)}/{agents.Count}", string.Join(" \u00B7 ", parts));
+    }
+
+    /// <summary>A duration as the workflow card writes it: "42 s", "2 min 5 s".</summary>
+    internal static string Took(long ms) => ms < 1000 ? Units.Pair(ms, "ms")
+        : ms < 60_000 ? Units.Pair((ms / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture), "s")
+        : $"{Units.Pair(ms / 60_000, "min")} {Units.Pair(ms / 1000 % 60, "s")}";
 
     /// <summary>The status mark and text of one agent row: running, done, failed or waiting.</summary>
     internal static (string Mark, string Text) AgentRow(ChatWorkflowAgent agent, bool live)
@@ -265,7 +292,7 @@ internal static class ToolCards
             ChatAgentState.Queued => "waiting",
             _ => agent.Activity
         };
-        var time = agent.DurationMs is { } ms ? " (" + (ms < 1000 ? Units.Pair(ms, "ms") : ms < 60_000 ? Units.Pair((ms / 1000.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture), "s") : $"{Units.Pair(ms / 60_000, "min")} {Units.Pair(ms / 1000 % 60, "s")}") + ")" : "";
+        var time = agent.DurationMs is { } ms ? " (" + Took(ms) + ")" : "";
         return (mark, Cut(Words(agent.Label), 60) + (detail is { Length: > 0 } ? ": " + Cut(Words(detail), 120) : "") + time);
     }
 
@@ -354,12 +381,14 @@ internal static class ToolCards
                     var count = (tool.Output ?? "").Split('\n').Count(line => line.Trim() is { Length: > 0 } text && text is not ("No matches found" or "No files found"));
                     return count == 0 ? "No matches found" : count == 1 ? $"{Units.Count(1, "line")} of output" : $"{Units.Count(count, "line")} of output";
                 }
-            case "Workflow" or "Monitor" when tool.State != ChatToolState.Failed && tool.State != ChatToolState.Denied:
+            case "Workflow" when tool.State is not (ChatToolState.Failed or ChatToolState.Denied):
+                {
+                    var (count, text) = WorkflowStatus(tool);
+                    return count is null ? text : count + " \u00B7 " + text;
+                }
+            case "Monitor" when tool.State != ChatToolState.Failed && tool.State != ChatToolState.Denied:
                 {
                     var word = tool.TaskStatus is { } status ? StatusWord(status) : tool.State == ChatToolState.Done ? "Started in background" : "Starting";
-                    var progress = tool.Name == "Workflow" ? WorkflowProgress(tool) : null;
-                    // While it runs the progress line says more than "Running in background"; once it ends the outcome leads.
-                    if (progress is not null) word = tool.TaskStatus is null or ChatTaskStatus.Running ? progress : word + " \u00B7 " + progress;
                     return word + (tool.TaskId is { Length: > 0 } id ? " \u00B7 task " + id : "");
                 }
             case "NotebookEdit":
