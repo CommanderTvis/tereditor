@@ -33,6 +33,7 @@ internal sealed partial class ChatView
         ChatUserItem user => user.Text,
         ChatAssistantItem assistant => assistant.Text,
         ChatToolItem tool => tool.Name + " " + tool.Summary + " " + tool.Output,
+        ChatNoticeItem { Servers.Count: > 0 } card => card.Label + " " + card.Text + " " + string.Join(" ", card.Servers.Select(server => server.Name + " " + server.State)),
         ChatNoticeItem notice => notice.Text,
         _ => ""
     };

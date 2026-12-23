@@ -211,6 +211,7 @@ internal sealed partial class ChatList : ScrollViewer
         ChatActivityItem activity => "Activity: " + ChatRowLayout.Breadcrumb(activity.Steps),
         ChatToolItem tool => tool.Name + " " + tool.Summary + " " + tool.State,
         ChatPermissionItem permission => "Permission: " + permission.ToolName + " " + permission.Decision,
+        ChatNoticeItem { Category: ChatNoticeKinds.Servers } card => card.Label + ": " + card.Text + " " + string.Join(", ", card.Servers.Select(server => server.Name + " " + server.State)),
         ChatNoticeItem notice => notice.Text,
         ChatQuestionItem question => "Question: " + string.Join(" ", question.Questions.Select(item => item.Question)),
         _ => ""

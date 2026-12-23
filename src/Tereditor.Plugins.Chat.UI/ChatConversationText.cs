@@ -78,6 +78,7 @@ internal static class ChatConversationText
             case ChatNoticeItem notice:
                 Heading(builder, "### Notice" + nested);
                 builder.Append(string.Join("\n\n", new[] { notice.Text, notice.Detail ?? "" }.Where(part => part.Trim().Length > 0).Select(part => part.TrimEnd()))).Append("\n\n");
+                if (notice.Servers.Count > 0) builder.AppendJoin('\n', notice.Servers.Select(server => "- " + server.Name + ": " + server.State)).Append("\n\n");
                 break;
         }
     }

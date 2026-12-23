@@ -436,7 +436,7 @@ internal sealed partial class ChatView : Grid, IChatRowActions
         string? problem;
         try { problem = await env.RunRequest(request); }
         catch (Exception error) when (error is not OperationCanceledException) { problem = ChatErrors.Text(error); }
-        if (problem is not null) env.Notify(PluginNotificationKind.Error, "Couldn't sign in", problem);
+        if (problem is not null) env.Notify(PluginNotificationKind.Error, "That did not work", problem);
     }
 
     private async Task Open(string? restartFrom = null)

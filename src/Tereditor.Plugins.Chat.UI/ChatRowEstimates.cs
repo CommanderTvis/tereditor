@@ -25,6 +25,7 @@ internal static class ChatRowEstimates
                     : 22 * Math.Ceiling(Math.Min(chips.Count, ChatRowLayout.ChipLimit) * 100 / Math.Max(100, width - 70)) + 15 * Math.Min(3, chips.Count(agent => agent.State == ChatAgentState.Failed)))),
             ChatActivityItem activity => 28 + (row.Expanded ? activity.Steps.Count * 17 : 0),
             ChatPermissionItem => 150,
+            ChatNoticeItem { Category: ChatNoticeKinds.Servers } servers => 40 + servers.Servers.Count * 52,
             ChatNoticeItem notice => 8 + Lines(notice.Text, columns, int.MaxValue) * 17,
             _ => 30
         };

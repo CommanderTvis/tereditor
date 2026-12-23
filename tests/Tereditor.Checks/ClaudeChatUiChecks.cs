@@ -5089,6 +5089,24 @@ internal static partial class ClaudeChatUiChecks
             view.Activate(new ChatRow(side, 0, 1, false, null), ChatHitKind.DismissSide);
             E2eWorkspace.Until(() => chat.Calls.Contains(ChatContract.DismissSide.Name));
             view.Input.Text = "";
+            // The /mcp card: each server's name and state, what went wrong, and its buttons, all inside the row at any width.
+            var servers = new ChatNoticeItem("mcp:1", 72, ChatNoticeLevel.Info, "")
+            {
+                Category = ChatNoticeKinds.Servers,
+                Label = "MCP servers",
+                Servers = [new("a-server-with-a-really-long-name-that-has-no-room", "Waiting for your browser", ChatServerTone.Warning) { Requests = [new("Cancel sign-in", "r0")] },
+                    new("sentry", "Needs sign-in", ChatServerTone.Warning) { Message = "The sign-in was not finished. Try again.", Requests = [new("Sign in…", "r1"), new("Reconnect", "r2"), new("Turn off", "r3")] }]
+            };
+            Require(!ChatRowLayout.IsEmpty(servers) && !ChatRowLayout.IsEmpty(servers with { Label = "" }), "A servers card without text still shows.");
+            foreach (var width in new[] { 700.0, 220 })
+                using (var card = ChatRowLayout.Build(new ChatRow(servers, 0, 1, false, null), width, false))
+                {
+                    var buttons = card.OwnHits.Where(hit => hit.Kind == ChatHitKind.NoticeRequest).ToArray();
+                    Require(buttons.Select(hit => hit.Arg).SequenceEqual(["r0", "r1", "r2", "r3"]) && buttons.All(hit => hit.Bounds.Left >= 0 && hit.Bounds.Right <= width && hit.Bounds.Bottom <= card.Height), $"At {width}px every server's buttons are inside the row.");
+                    Require(!buttons.SelectMany((hit, at) => buttons.Skip(at + 1).Select(other => hit.Bounds.Intersects(other.Bounds))).Any(overlap => overlap), $"At {width}px no two buttons overlap.");
+                    var said = string.Join("\n", card.Parts().Select(part => part.Text));
+                    Require(new[] { "MCP servers", "sentry", "Needs sign-in", "Waiting for your browser", "The sign-in was not finished. Try again." }.All(text => said.Contains(text, StringComparison.Ordinal)), "The card says each server's state and what went wrong: " + said);
+                }
 
             // Sending clears the draft; with the turn running the same button interrupts.
             view.Input.Text = "do it";

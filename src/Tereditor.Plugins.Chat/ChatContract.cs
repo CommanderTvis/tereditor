@@ -333,6 +333,11 @@ public static class ChatNoticeKinds
     /// It is never part of the conversation: the agent does not see it, a revival does not bring it back, and <see cref="ChatContract.DismissSide"/> drops it.
     /// </summary>
     public const string SideAnswer = "side-answer";
+    /// <summary>
+    /// The agent's servers, one row each (<see cref="ChatNoticeItem.Servers"/>) with its state and buttons; Label is the title, Text a line under it.
+    /// The host answers a command such as <c>/mcp</c> with it and keeps it current. It is never part of the conversation.
+    /// </summary>
+    public const string Servers = "servers";
 }
 
 public sealed record ChatNoticeItem(string Id, long Seq, ChatNoticeLevel Level, string Text) : ChatItem(Id, Seq)
@@ -355,6 +360,18 @@ public sealed record ChatNoticeItem(string Id, long Seq, ChatNoticeLevel Level, 
     /// <summary>For a <see cref="ChatNoticeKinds.Failure"/> card: a button that opens a terminal running <see cref="ChatNoticeAction.Command"/> (a sign-in the user starts); null for none.</summary>
     public ChatNoticeAction? Action { get; init; }
     /// <summary>For a <see cref="ChatNoticeKinds.Failure"/> card: buttons that ask the plugin to do one thing (such as an agent's own sign-in) and then start the chat again; empty for none.</summary>
+    public IReadOnlyList<ChatNoticeRequest> Requests { get; set; } = [];
+    /// <summary>For a <see cref="ChatNoticeKinds.Servers"/> card: its rows, in the agent's order.</summary>
+    public IReadOnlyList<ChatServerRow> Servers { get; set; } = [];
+}
+
+/// <summary>The color of a server's state: green, yellow, red or muted.</summary>
+public enum ChatServerTone { Quiet, Good, Warning, Bad }
+
+/// <summary>One server of a <see cref="ChatNoticeKinds.Servers"/> card: its state in words, what went wrong if anything, and the buttons the plugin handles.</summary>
+public sealed record ChatServerRow(string Name, string State, ChatServerTone Tone)
+{
+    public string? Message { get; init; }
     public IReadOnlyList<ChatNoticeRequest> Requests { get; set; } = [];
 }
 
@@ -847,7 +864,7 @@ public static class ChatContract
     public static IJsonTypeInfoResolver Json => ChatJson.Default;
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ChatStatus>), typeof(PluginJson.EnumConverter<ChatToolState>), typeof(PluginJson.EnumConverter<ChatNoticeLevel>), typeof(PluginJson.EnumConverter<ChatTaskKind>), typeof(PluginJson.EnumConverter<ChatTaskStatus>), typeof(PluginJson.EnumConverter<ChatPermissionDecision>), typeof(PluginJson.EnumConverter<ChatAgentState>), typeof(PluginJson.EnumConverter<ChatDebugDirection>), typeof(PluginJson.EnumConverter<ChatActivity>), typeof(PluginJson.EnumConverter<ChatToolDisplay>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ChatStatus>), typeof(PluginJson.EnumConverter<ChatToolState>), typeof(PluginJson.EnumConverter<ChatNoticeLevel>), typeof(PluginJson.EnumConverter<ChatServerTone>), typeof(PluginJson.EnumConverter<ChatTaskKind>), typeof(PluginJson.EnumConverter<ChatTaskStatus>), typeof(PluginJson.EnumConverter<ChatPermissionDecision>), typeof(PluginJson.EnumConverter<ChatAgentState>), typeof(PluginJson.EnumConverter<ChatDebugDirection>), typeof(PluginJson.EnumConverter<ChatActivity>), typeof(PluginJson.EnumConverter<ChatToolDisplay>)])]
 [JsonSerializable(typeof(ChatOpenParams))]
 [JsonSerializable(typeof(ChatHeader))]
 [JsonSerializable(typeof(ChatKey))]

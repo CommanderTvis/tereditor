@@ -376,7 +376,7 @@ internal sealed partial class ChatRowLayout : IDisposable
         ChatPermissionItem => true,
         ChatToolItem tool when ToolCards.Hidden(tool.Name) => true,
         ChatQuestionItem { Decision: ChatPermissionDecision.Pending } => true,
-        ChatNoticeItem notice => string.IsNullOrWhiteSpace(notice.Text) && string.IsNullOrWhiteSpace(notice.Label) && notice.Sections.Count == 0,
+        ChatNoticeItem notice => string.IsNullOrWhiteSpace(notice.Text) && string.IsNullOrWhiteSpace(notice.Label) && notice.Sections.Count == 0 && notice.Servers.Count == 0,
         _ => false
     };
 
@@ -1261,6 +1261,9 @@ internal sealed partial class ChatRowLayout : IDisposable
             case ChatNoticeKinds.SideAnswer:
                 SideCard(notice);
                 return;
+            case ChatNoticeKinds.Servers:
+                ServersCard(notice);
+                return;
         }
         Block(notice.Text, notice.Level switch { ChatNoticeLevel.Error => Ui.Danger, ChatNoticeLevel.Warning => Ui.Warning, _ => Ui.Muted }, 12, italic: notice.Level == ChatNoticeLevel.Info);
     }
@@ -1285,6 +1288,41 @@ internal sealed partial class ChatRowLayout : IDisposable
         Block("Side question. It is not added to the conversation.", Ui.Hint, 11, indent: 10, italic: true);
         y += 6;
         fills.Insert(0, new(new Rect(left, top, inner, y - top), failed ? Ui.DangerWash : Ui.InfoWash, 6, new Pen(failed ? Ui.Danger : Ui.Accent)));
+    }
+
+    // The agent's servers: a name and its state on one line, what went wrong under it, then the row's buttons, which wrap when the chat is narrow.
+    private void ServersCard(ChatNoticeItem notice)
+    {
+        var top = y;
+        y += 6;
+        if (notice.Label is { Length: > 0 } title) Block(title, Ui.Muted, 12, indent: 10);
+        if (notice.Text.Length > 0) Block(notice.Text, Ui.Muted, 12, indent: 10);
+        foreach (var server in notice.Servers)
+        {
+            y += 4;
+            var state = Make(server.State, server.Tone switch { ChatServerTone.Good => Ui.Success, ChatServerTone.Warning => Ui.Warning, ChatServerTone.Bad => Ui.Danger, _ => Ui.Muted }, 11, Math.Max(1, inner / 2), maxLines: 1);
+            var name = Make(server.Name, Ui.TextBrush, 12, Math.Max(1, inner - 32 - state.Width), maxLines: 1, bold: true);
+            Place(name, left + 10, y);
+            Place(state, left + 10 + name.Width + 8, y + 1);
+            y += Math.Max(name.Height, state.Height) + 2;
+            if (server.Message is { Length: > 0 } message) Block(message, server.Tone == ChatServerTone.Bad ? Ui.Danger : Ui.Muted, 11, indent: 10);
+            var x = left + 10;
+            var bottom = y;
+            foreach (var request in server.Requests)
+            {
+                var label = Make(request.Label, Ui.TextBrush, 12, Math.Max(40, inner - 40), maxLines: 1);
+                if (x > left + 10 && x + label.Width + 16 > left + inner - 10) (x, y) = (left + 10, bottom + 4);
+                var box = new Rect(x, y, label.Width + 16, label.Height + 6);
+                fills.Add(new(box, Ui.Elevated, 4, new Pen(Ui.BorderBrush)));
+                Place(label, box.X + 8, box.Y + 3, selectable: false);
+                hits.Add(new(box, ChatHitKind.NoticeRequest, request.Request));
+                x = box.Right + 6;
+                bottom = box.Bottom;
+            }
+            y = bottom + 4;
+        }
+        y += 4;
+        fills.Insert(0, new(new Rect(left, top, inner, y - top), Ui.Hover, 6, new Pen(Ui.BorderBrush)));
     }
 
     // A bash-mode command: "! command" with how it ended, its output below, and Stop at the right while it runs.

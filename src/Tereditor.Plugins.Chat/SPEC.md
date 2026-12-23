@@ -138,6 +138,11 @@ card apart from the conversation, with the question, the answer, a note that it 
 with the item id; the host drops the item and cancels a question still being answered. `ChatContract.SideQuestion` says whether a text is one
 (a leading `/btw` alone or followed by whitespace); the view sends such a text as typed, without the editor-selection mention in front.
 
+## Servers card
+
+A notice of category `servers` lists an agent's MCP servers: `Label` is the title, `Text` a line under it (while it reads, or when there is nothing), and each `ChatServerRow` has a name, a state in words, a `ChatServerTone` for its color, an optional
+message and its own `ChatNoticeRequest`s, which work like the ones above. The host replaces the notice in place as states change. Only Claude Code's `/mcp` sends it today.
+
 ## Mention completion
 
 `Files` searches the workspace for an `@` query. `CompletePath` (`ChatPathParams`: workspace, chat, the text as typed) lists one directory for a path query (`/`, `~`, `./`, `../`, a drive): directories first, then files, filtered by the last segment, at most 50, resolved against the chat's working directory and the host user's home; a missing directory is an empty list. A host that cannot serve it fails the call and the view uses `Files`. The method is additive, so the host protocol version does not change.
