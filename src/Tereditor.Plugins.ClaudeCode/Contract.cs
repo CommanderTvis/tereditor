@@ -640,7 +640,7 @@ public static class ClaudeCodeContract
     /// <summary>A project's <c>.tereditor/instructions.toml</c> changed; open instruction views re-read their sections.</summary>
     public static readonly PluginChannel<InstructionSectionsChanged> InstructionsChanged = PluginChannel<InstructionSectionsChanged>.Event("instructionsChanged");
 
-    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 6,
+    public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 7,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
             SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, McpAct, McpStatesSnapshot, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
             AtMention, ActionReply, StatusSnapshot, ContextUsageGet, TeammatesSnapshot, AgentTeamsGet, AgentToolsContract.Tools],
