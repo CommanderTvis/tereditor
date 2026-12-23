@@ -11,9 +11,15 @@ Claude Code and Codex get their own side panes. For Claude Code the pane has fou
   skills, with the token cost of each item.
 - Settings edits user, project or local settings with suggested values. Every change is shown as a diff to review before
   anything is written.
-- Capabilities lists what is configured. Plugin and marketplace commands show the exact command first.
+- Capabilities lists what is configured. Plugin and marketplace commands show the exact command first. The menu of an
+  MCP server signs in to it, reconnects it or turns it off.
 - Account shows your usage windows and the CLI version. When Air Gateway launches Claude Code, it shows that
   source's account instead.
+
+In a Claude Code chat, type `/mcp` to see your MCP servers with the same buttons. "Sign in…" opens the sign-in page in your
+browser, and Claude Code keeps the sign-in. The browser must run on the same computer as tereditor's host, except for
+claude.ai connectors. A Claude Code that already runs in a terminal sees the new sign-in after its own `/mcp` reconnect or
+a restart.
 
 Claude Code's code mode is experimental and off by default. Turn it on in Settings › Claude Code, or right-click the
 Claude Code start button and choose "In code mode (experimental)" to start one session in it. In code mode Claude writes
