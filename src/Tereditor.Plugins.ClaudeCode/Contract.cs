@@ -65,8 +65,8 @@ public sealed record ClaudePluginPart(ClaudePluginPartKind Kind, string Name)
     public string? Path { get; init; }
 }
 
-/// <summary>What <c>claude mcp list</c> says about a server it checked.</summary>
-public enum ClaudeMcpStatus { Connected, NeedsAuth, Pending, Failed, Disabled, Unknown }
+/// <summary>What <c>claude mcp list</c> or a session says about a server it checked; <c>Waiting</c> is a sign-in the browser has to finish.</summary>
+public enum ClaudeMcpStatus { Connected, NeedsAuth, Pending, Failed, Disabled, Unknown, Waiting }
 
 public sealed record ClaudeCapability(ClaudeCapabilityKind Kind, string Name, ClaudeConfigOrigin Origin, bool Enabled)
 {
@@ -75,6 +75,8 @@ public sealed record ClaudeCapability(ClaudeCapabilityKind Kind, string Name, Cl
     public ClaudeMcpStatus? Status { get; init; }
     /// <summary>The raw status text Claude printed; the pane shows it when the status is <c>Unknown</c>.</summary>
     public string? StatusText { get; init; }
+    /// <summary>For a server: why its last sign-in or reconnect failed; null when nothing did.</summary>
+    public string? Message { get; init; }
     /// <summary>For a plugin: what it adds, read from its installed files; null when those files are not found.</summary>
     public IReadOnlyList<ClaudePluginPart>? Parts { get; init; }
     /// <summary>The setting that switched this off, when something did.</summary>
@@ -549,7 +551,11 @@ public sealed record CommandsPlan(IReadOnlyList<IReadOnlyList<string>> Commands)
 
 public sealed record CommandOutput(string Output);
 
-public sealed record McpListResult(IReadOnlyList<ClaudeCapability> Capabilities);
+public sealed record McpListResult(IReadOnlyList<ClaudeCapability> Capabilities)
+{
+    /// <summary>The state of the servers a file does declare, whose rows come from the configuration snapshot.</summary>
+    public IReadOnlyList<ClaudeMcpState> Declared { get; init; } = [];
+}
 
 /// <summary>How a tereditor launch of Claude Code is presented: the CLI's terminal UI, or the chat view over stream-json.</summary>
 public enum ClaudeCodeMode { Terminal, Chat }
@@ -597,6 +603,9 @@ public static class ClaudeCodeContract
     public static readonly PluginMethod<MarketplaceRunParams, CommandOutput> MarketplaceRun = new("marketplaceRun");
     /// <summary>The servers Claude itself reaches (claude.ai connectors, plugin servers) that no file declares.</summary>
     public static readonly PluginMethod<WorkspaceParams, McpListResult> McpList = new("mcpList");
+    /// <summary>Signs in to, reconnects or switches one server through Claude Code's control protocol. Only a click asks for it.</summary>
+    public static readonly PluginMethod<ClaudeMcpActionParams, ClaudeMcpActionResult> McpAct = new("mcpAct");
+    public static readonly PluginMethod<StatusSnapshotParams, IReadOnlyList<ClaudeMcpStates>> McpStatesSnapshot = new("mcpStatesSnapshot");
     public static readonly PluginMethod<WorkspaceParams, ClaudeNestedRules> NestedRules = new("nestedRules");
     public static readonly PluginMethod<ReadFileParams, FileContent> ReadFile = new("readFile");
     public static readonly PluginMethod<WriteFileParams, FileWriteResult> WriteFile = new("writeFile");
@@ -621,6 +630,8 @@ public static class ClaudeCodeContract
     public static readonly PluginChannel<ClaudeCodeStatusPush> Status = PluginChannel<ClaudeCodeStatusPush>.State("status", StatusSnapshot, "workspaceId");
     /// <summary>A lead terminal's teammates changed (one opened, got its name, started or closed).</summary>
     public static readonly PluginChannel<TeammateList> Teammates = PluginChannel<TeammateList>.State("teammates", TeammatesSnapshot, "workspaceId");
+    /// <summary>A server's sign-in, reconnect or switch moved on.</summary>
+    public static readonly PluginChannel<ClaudeMcpStates> McpStates = PluginChannel<ClaudeMcpStates>.State("mcpStates", McpStatesSnapshot, "workspaceId");
     public static readonly PluginChannel<IdeActionRequest> IdeAction = PluginChannel<IdeActionRequest>.Event("ideAction");
     public static readonly PluginChannel<ContextUsageChanged> ContextUsage = PluginChannel<ContextUsageChanged>.Event("contextUsage");
     /// <summary>Every write the host makes to Claude's configuration; each open pane reads its snapshot again.</summary>
@@ -631,12 +642,12 @@ public static class ClaudeCodeContract
 
     public static readonly PluginContract Contract = PluginContract.Create<ClaudeCodeSettings>(Id, 6,
         [.. ChatContract.Methods, ChatContract.DebugLog, ChatContract.DebugClear, ConfigGet, Account, SystemPromptGet, Installed, InstructionsList, InstructionsSet, PluginUninstallPlan, PluginUninstall, PluginMovePlan, PluginMove,
-            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
+            SkillMovePlan, SkillMove, EntryDeletePlan, EntryDelete, MarketplacePlan, MarketplaceRun, McpList, McpAct, McpStatesSnapshot, NestedRules, ReadFile, WriteFile, PlanEdit, ApplyEdit, PermissionModesGet, SessionMode, SelectionChanged, DocumentClosed,
             AtMention, ActionReply, StatusSnapshot, ContextUsageGet, TeammatesSnapshot, AgentTeamsGet, AgentToolsContract.Tools],
-        [Status, Teammates, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json, AgentToolsContract.Json);
+        [Status, Teammates, McpStates, IdeAction, ContextUsage, ConfigChange, AccountUsage, InstructionsChanged, ChatContract.Updates], ClaudeCodeJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
 
-[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeEntryKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>), typeof(PluginJson.EnumConverter<ClaudeAgentTeams>)])]
+[JsonSourceGenerationOptions(Converters = [typeof(PluginJson.EnumConverter<ClaudeConfigScope>), typeof(PluginJson.EnumConverter<ClaudeWritableScope>), typeof(PluginJson.EnumConverter<ClaudeContextKind>), typeof(PluginJson.EnumConverter<ClaudeCapabilityKind>), typeof(PluginJson.EnumConverter<ClaudeMcpStatus>), typeof(PluginJson.EnumConverter<ClaudeMcpAction>), typeof(PluginJson.EnumConverter<ClaudePluginPartKind>), typeof(PluginJson.EnumConverter<ClaudeDenialKind>), typeof(PluginJson.EnumConverter<ClaudeEntryKind>), typeof(PluginJson.EnumConverter<ClaudeUsageSeverity>), typeof(PluginJson.EnumConverter<ClaudeProblemSeverity>), typeof(PluginJson.EnumConverter<ClaudeFileTemplate>), typeof(PluginJson.EnumConverter<ClaudeMcpTransport>), typeof(PluginJson.EnumConverter<ClaudeHookEvent>), typeof(PluginJson.EnumConverter<ClaudeDiffKind>), typeof(PluginJson.EnumConverter<IdeActionKind>), typeof(PluginJson.EnumConverter<ClaudeCodeStatus>), typeof(PluginJson.EnumConverter<AgentTodoStatus>), typeof(PluginJson.EnumConverter<ClaudeCodeMode>), typeof(PluginJson.EnumConverter<ClaudeAgentTeams>)])]
 [JsonSerializable(typeof(TeammateList))]
 [JsonSerializable(typeof(IReadOnlyList<TeammateList>))]
 [JsonSerializable(typeof(AgentTeamsProbe))]
@@ -684,6 +695,10 @@ public static class ClaudeCodeContract
 [JsonSerializable(typeof(WorkspaceParams))]
 [JsonSerializable(typeof(ClaudeConfigSnapshot))]
 [JsonSerializable(typeof(McpListResult))]
+[JsonSerializable(typeof(ClaudeMcpActionParams))]
+[JsonSerializable(typeof(ClaudeMcpActionResult))]
+[JsonSerializable(typeof(ClaudeMcpStates))]
+[JsonSerializable(typeof(IReadOnlyList<ClaudeMcpStates>))]
 [JsonSerializable(typeof(ClaudeNestedRules))]
 [JsonSerializable(typeof(WriteFileParams))]
 [JsonSerializable(typeof(FileWriteResult))]

@@ -17,7 +17,7 @@ using Tereditor.Plugins.ClaudeCode.Host.Chat;
 namespace Tereditor.Checks;
 
 /// <summary>Chat mode's host half, against a scripted stand-in for the claude CLI that speaks the stream-json protocol.</summary>
-internal static class ClaudeChatChecks
+internal static partial class ClaudeChatChecks
 {
     private static void Require(bool condition, string message)
     {
@@ -65,8 +65,33 @@ internal static class ClaudeChatChecks
         ok() { local body="${2:-"{}"}"; emit "{\"type\":\"control_response\",\"response\":{\"subtype\":\"success\",\"request_id\":\"$1\",\"response\":$body}}"; }
         result() { emit "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"duration_ms\":12,\"num_turns\":1,\"result\":\"done\",\"total_cost_usd\":0.25,\"uuid\":\"res-$RANDOM\",\"usage\":{\"input_tokens\":3,\"output_tokens\":4},\"modelUsage\":{\"fake-model\":{\"contextWindow\":200000}}}"; }
         emit "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"$SID\",\"model\":\"$MODEL\",\"permissionMode\":\"$MODE\",\"cwd\":\"$PWD\",\"claude_code_version\":\"9.9\",\"slash_commands\":[\"compact\",\"fix\"],\"skills\":[\"fix\"],\"agents\":[\"Explore\"],\"mcp_servers\":[{\"name\":\"m\",\"status\":\"connected\"}]}"
+        fails() { emit "{\"type\":\"control_response\",\"response\":{\"subtype\":\"error\",\"request_id\":\"$1\",\"error\":\"$2\",\"error_code\":\"$3\"}}"; }
+        # The MCP servers live in files, so every running claude sees the same ones, and a check changes a state by writing its file.
+        key() { echo "$1" | sed 's/.*"serverName":"\([^"]*\)".*/\1/' | tr -c 'a-zA-Z0-9\n' _; }
+        state() { cat "$D/mcp.$1" 2>/dev/null || echo "$2"; }
         while IFS= read -r line; do
+          case "$line" in *'"subtype":"mcp_'*) echo "$line" >> "$D/mcp.log" ;; esac
           case "$line" in
+            *'"subtype":"mcp_status"'*)
+              ok "$(rid "$line")" "{\"mcpServers\":[{\"name\":\"sentry\",\"status\":\"$(state sentry needs-auth)\",\"scope\":\"user\",\"config\":{\"type\":\"http\",\"url\":\"https://mcp.example.com/mcp?key=URLSECRET\",\"headers\":{\"X-Mine\":\"HEADERSECRET\"}}},{\"name\":\"claude.ai Linear\",\"status\":\"$(state claude_ai_Linear needs-auth)\",\"source\":\"claudeai\",\"config\":{\"type\":\"claudeai-proxy\",\"url\":\"https://mcp.linear.app/mcp\",\"id\":\"srv\"}},{\"name\":\"files\",\"status\":\"$(state files connected)\",\"config\":{\"type\":\"stdio\",\"command\":\"files\",\"env\":{\"K\":\"ENVSECRET\"}}},{\"name\":\"broken\",\"status\":\"$(state broken failed)\",\"error\":\"Connection refused\",\"config\":{\"type\":\"http\",\"url\":\"https://broken.example/mcp\"}}]}" ;;
+            *'"subtype":"mcp_authenticate"'*)
+              K=$(key "$line")
+              if [ -f "$D/auth-error" ]; then fails "$(rid "$line")" "$(cat "$D/auth-error")" "$(cat "$D/auth-code" 2>/dev/null)"
+              elif [ -f "$D/auth-url" ]; then ok "$(rid "$line")" "{\"authUrl\":\"$(cat "$D/auth-url")\",\"requiresUserAction\":true}"
+              elif [ "$K" = claude_ai_Linear ]; then ok "$(rid "$line")" '{"authUrl":"https://claude.ai/api/organizations/org/mcp/start-auth/srv?product_surface=sdk-cli","requiresUserAction":true,"callbackExpected":false}'
+              else ok "$(rid "$line")" '{"authUrl":"https://auth.example.com/authorize?state=STATESECRET&redirect_uri=http%3A%2F%2Flocalhost%3A4321%2Fcallback","requiresUserAction":true,"callbackExpected":true,"state":"STATESECRET","callbackPort":4321}'; fi ;;
+            *'"subtype":"mcp_reconnect"'*)
+              K=$(key "$line")
+              [ -f "$D/reconnect.$K" ] && mv "$D/reconnect.$K" "$D/mcp.$K"
+              case "$(state "$K" needs-auth)" in
+                connected) ok "$(rid "$line")" ;;
+                needs-auth) fails "$(rid "$line")" "Server status: needs-auth" mcp_server_needs_auth ;;
+                *) fails "$(rid "$line")" "Connection refused" mcp_server_failed ;;
+              esac ;;
+            *'"subtype":"mcp_toggle"'*)
+              K=$(key "$line")
+              case "$line" in *'"enabled":true'*) echo connected > "$D/mcp.$K" ;; *) echo disabled > "$D/mcp.$K" ;; esac
+              ok "$(rid "$line")" ;;
             # A /btw side question: answered at once, while a turn runs too, unless it asks to linger; a cancel ends a lingering one.
             *'"subtype":"side_question"'*)
               echo "$line" >> "$D/side.log"
@@ -230,7 +255,7 @@ internal static class ClaudeChatChecks
             Directory.CreateDirectory(path);
             Environment.SetEnvironmentVariable(name, path);
         }
-        try { await RunIn(directory); await SharedDraft(Path.Combine(directory, "shared-draft")); await BashMode(Path.Combine(directory, "bash-mode")); await SideQuestion(Path.Combine(directory, "side-question")); await ChromeOverride(Path.Combine(directory, "chrome")); await LeftoverAdvisor(Path.Combine(directory, "leftover-advisor")); await ExitStderr(Path.Combine(directory, "exit-stderr")); await ClearConversation(Path.Combine(directory, "clear")); await DebugLogCases(Path.Combine(directory, "debug")); }
+        try { await RunIn(directory); await SharedDraft(Path.Combine(directory, "shared-draft")); await BashMode(Path.Combine(directory, "bash-mode")); await SideQuestion(Path.Combine(directory, "side-question")); await ChromeOverride(Path.Combine(directory, "chrome")); await LeftoverAdvisor(Path.Combine(directory, "leftover-advisor")); await ExitStderr(Path.Combine(directory, "exit-stderr")); await ClearConversation(Path.Combine(directory, "clear")); await McpServers(Path.Combine(directory, "mcp")); await DebugLogCases(Path.Combine(directory, "debug")); }
         finally { foreach (var (name, value) in previous) Environment.SetEnvironmentVariable(name, value); }
     }
 

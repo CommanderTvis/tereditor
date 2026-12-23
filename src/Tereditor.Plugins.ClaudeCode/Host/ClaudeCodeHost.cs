@@ -41,6 +41,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
     private readonly TranscriptUsage usage = new();
     private IdeBridge.IdeBridge? bridge;
     private Chat.ClaudeChatHost? chat;
+    private ClaudeMcpControl? mcp;
     private AgentWatch? watch;
     private ContextUsageRunner? contextUsage;
     private FileSystemWatcher? claudeHomeWatch;
@@ -207,12 +208,14 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
         context.Method(ClaudeCodeContract.McpList, async (p, _, ct) =>
         {
             var scope = await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct);
+            var mark = mcp!.Mark();
             var declared = ClaudeResolver.Resolve(p.WorkspaceId, scope.Root, scope.PromptFiles).Capabilities
                 .Where(item => item.Kind == ClaudeCapabilityKind.Mcp).Select(item => item.Name).ToHashSet();
             // The health check reports tereditor's own MCP server broken unless it carries the token a real terminal would.
             var probe = $"{LoopbackRoot()}/mcp/{context.TerminalToken(new(p.WorkspaceId, McpListProbeTabKey))}";
             var entries = await McpList.ListAsync(Command(), scope.Root, new Dictionary<string, string> { ["THINKRAIL_MCP_URL"] = probe });
-            return new McpListResult(McpList.Capabilities(entries, declared, scope.Root));
+            mcp.Forget(p.WorkspaceId, mark);
+            return new McpListResult(McpList.Capabilities(entries, declared, scope.Root)) { Declared = McpList.Declared(entries, declared) };
         });
         context.Method(ClaudeCodeContract.NestedRules, async (p, _, ct) =>
         {
@@ -381,8 +384,20 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
             return environment;
         }
         context.TerminalEnvironment(LaunchEnvironment);
-        chat = new Chat.ClaudeChatHost(context, LaunchEnvironment, LoopbackRoot, PublishStatus, HookPluginDirectory);
+        chat = new Chat.ClaudeChatHost(context, LaunchEnvironment, LoopbackRoot, PublishStatus, HookPluginDirectory, workspaceId => mcp?.States(workspaceId) ?? []);
         chat.Register();
+        mcp = new ClaudeMcpControl(new(chat.Running,
+            (workspaceId, root, ct) => ClaudeMcpProcess.StartAsync(chat.ControlLaunch(workspaceId, root, McpListProbeTabKey), ct),
+            states => context.Publish(ClaudeCodeContract.McpStates, states),
+            // Claude Code wrote the switch to its own file, so every open pane reads its lists again.
+            workspaceId => context.Publish(ClaudeCodeContract.ConfigChange, new ConfigChanged(workspaceId)),
+            message => context.Log.Warn(message)));
+        context.Method(ClaudeCodeContract.McpAct, async (p, _, ct) =>
+        {
+            var root = (await KnownScopeAsync(p.WorkspaceId, p.TabKey, ct)).Root;
+            return await Task.Run(() => mcp.RunAsync(p, root), CancellationToken.None);
+        });
+        context.Method(ClaudeCodeContract.McpStatesSnapshot, (p, _, _) => Done<IReadOnlyList<ClaudeMcpStates>>([new(p.WorkspaceId, mcp.States(p.WorkspaceId))]));
 
         watch = new AgentWatch(
             () => [.. context.Terminals().Where(terminal => terminal.Pid is not null)
@@ -611,6 +626,7 @@ internal sealed class ClaudeCodeActivation(IPluginHostContext context)
 
     public async ValueTask DisposeAsync()
     {
+        if (mcp is not null) await mcp.DisposeAsync();
         if (chat is not null) await chat.DisposeAsync();
         watch?.Stop();
         claudeHomeWatch?.Dispose();

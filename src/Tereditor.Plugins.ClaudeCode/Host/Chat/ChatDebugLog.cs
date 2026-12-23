@@ -152,5 +152,30 @@ internal sealed class ChatDebugLog(string workspaceId, string chatId, Action<Cha
 
     internal static string Mask(string text) => ChatSecrets.Mask(text);
 
-    private static void Redact(JsonNode? node) => ChatSecrets.Redact(node);
+    private static void Redact(JsonNode? node)
+    {
+        HideMcp(node);
+        ChatSecrets.Redact(node);
+    }
+
+    // The MCP requests carry a server's sign-in page (its query names the attempt) and, in each server's configuration, header and
+    // environment values under names of the user's own: all of them go, whatever they are called.
+    private static void HideMcp(JsonNode? node)
+    {
+        if (node is JsonArray array) foreach (var item in array) HideMcp(item);
+        if (node is not JsonObject obj) return;
+        foreach (var (key, value) in obj.ToArray())
+        {
+            if (value is null) continue;
+            if (key is "authUrl" or "callbackUrl" || key == "state" && obj.ContainsKey("authUrl")) obj[key] = Hidden;
+            else if (key == "config" && value is JsonObject config)
+            {
+                foreach (var part in new[] { "headers", "env" })
+                    if (config[part] is JsonObject values) foreach (var name in values.Select(pair => pair.Key).ToArray()) values[name] = Hidden;
+                if (Text(config["url"]) is { } url && url.IndexOf('?') is var query and >= 0) config["url"] = url[..query] + "?" + Hidden;
+                if (config["args"] is JsonArray) config["args"] = Hidden;
+            }
+            else HideMcp(value);
+        }
+    }
 }

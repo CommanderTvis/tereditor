@@ -47,6 +47,23 @@ internal static class McpList
         return Parse(run.Out);
     }
 
+    private static ClaudeMcpStatus StatusOf(McpListEntry entry) => entry.Status switch
+    {
+        McpListStatus.Connected => ClaudeMcpStatus.Connected,
+        McpListStatus.NeedsAuth => ClaudeMcpStatus.NeedsAuth,
+        McpListStatus.Pending => ClaudeMcpStatus.Pending,
+        McpListStatus.Failed => ClaudeMcpStatus.Failed,
+        McpListStatus.Disabled => ClaudeMcpStatus.Disabled,
+        _ => ClaudeMcpStatus.Unknown
+    };
+
+    /// <summary>
+    /// The state of the servers a file does declare. One whose word tereditor does not know is left out, and so is one that waits for an
+    /// approval: Claude Code gives both the same mark as a server that starts, and neither is a state to act on.
+    /// </summary>
+    public static IReadOnlyList<ClaudeMcpState> Declared(IReadOnlyList<McpListEntry> entries, IReadOnlySet<string> declared) =>
+        [.. entries.Where(entry => declared.Contains(entry.Name) && entry.Status is not (McpListStatus.Unknown or McpListStatus.Pending)).Select(entry => new ClaudeMcpState(entry.Name, StatusOf(entry)))];
+
     /// <summary>
     /// The servers Claude reaches that no file in the worktree declares: claude.ai connectors and plugin servers. They
     /// wear the user scope with no path, which tells the pane there is nothing to edit; one <c>/mcp</c> disabled for this
@@ -57,15 +74,7 @@ internal static class McpList
             new(ClaudeConfigScope.User), entry.Status != McpListStatus.Disabled)
         {
             Detail = entry.Target,
-            Status = entry.Status switch
-            {
-                McpListStatus.Connected => ClaudeMcpStatus.Connected,
-                McpListStatus.NeedsAuth => ClaudeMcpStatus.NeedsAuth,
-                McpListStatus.Pending => ClaudeMcpStatus.Pending,
-                McpListStatus.Failed => ClaudeMcpStatus.Failed,
-                McpListStatus.Disabled => ClaudeMcpStatus.Disabled,
-                _ => ClaudeMcpStatus.Unknown
-            },
+            Status = StatusOf(entry),
             StatusText = entry.StatusText,
             DisabledBy = entry.Status == McpListStatus.Disabled
                 ? new(ClaudeConfigScope.Local, ClaudePaths.ClaudeStatePath()) { KeyPath = ["projects", root, "disabledMcpServers"] }

@@ -387,6 +387,10 @@ internal sealed partial class ChatFolder
         PutNotice(id, failed ? ChatNoticeLevel.Error : ChatNoticeLevel.Info, shown, ChatNoticeKinds.SideAnswer, label: question, running: running);
     }
 
+    /// <summary>Shows the MCP servers card <c>/mcp</c> asks for, or replaces its rows in place.</summary>
+    public void PutServers(string id, string text, IReadOnlyList<ChatServerRow> servers) =>
+        Put(new ChatNoticeItem(id, items.GetValueOrDefault(id)?.Seq ?? Next(), ChatNoticeLevel.Info, text) { Category = ChatNoticeKinds.Servers, Label = "MCP servers", Servers = servers });
+
     /// <summary>Gives a finished card the id its echo in the transcript will have, keeping its place before the prompt it rides on.</summary>
     public void RekeyShell(string from, string to)
     {

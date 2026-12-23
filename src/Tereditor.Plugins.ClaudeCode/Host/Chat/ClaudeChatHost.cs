@@ -22,6 +22,7 @@ internal sealed class ClaudeChatHost
     private readonly Func<string> loopbackRoot;
     private readonly Action<ClaudeCodeStatusPush> status;
     private readonly string hookPluginDirectory;
+    private readonly Func<string, IReadOnlyList<ClaudeMcpState>> mcpStates;
     private readonly ConcurrentDictionary<(string, string), ClaudeChatSession> sessions = new();
     private readonly ConcurrentDictionary<ClaudeChatSession, Task> retiring = new();
     private readonly Lock recordsGate = new();
@@ -29,8 +30,9 @@ internal sealed class ClaudeChatHost
     private readonly ChatDrafts drafts;
 
     public ClaudeChatHost(IPluginHostContext context, Func<TerminalRef, IReadOnlyDictionary<string, string>> pluginEnvironment, Func<string> loopbackRoot,
-        Action<ClaudeCodeStatusPush> status, string hookPluginDirectory)
+        Action<ClaudeCodeStatusPush> status, string hookPluginDirectory, Func<string, IReadOnlyList<ClaudeMcpState>> mcpStates)
     {
+        this.mcpStates = mcpStates;
         this.context = context;
         this.pluginEnvironment = pluginEnvironment;
         this.loopbackRoot = loopbackRoot;
@@ -63,7 +65,7 @@ internal sealed class ClaudeChatHost
     private ClaudeChatSession Create(ChatRecord record) =>
         sessions.AddOrUpdate((record.WorkspaceId, record.ChatId), _ => Build(record), (_, existing) => existing);
 
-    private ClaudeChatSession Build(ChatRecord record) => new(record, new ChatDeps(Launch, Publish, status, SaveRecord, message => context.Log.Warn(message), ShellOf));
+    private ClaudeChatSession Build(ChatRecord record) => new(record, new ChatDeps(Launch, Publish, status, SaveRecord, message => context.Log.Warn(message), ShellOf, mcpStates));
 
     // A push the wire refuses is logged, never allowed to take the session's flush down with it.
     private void Publish(ChatPush push)
@@ -366,6 +368,23 @@ internal sealed class ClaudeChatHost
             var listing = await context.GitAsync(p.WorkspaceId, ["ls-files", "--cached", "--others", "--exclude-standard"], new GitRunOptions(TimeSpan.FromSeconds(10)), token);
             return (listing.Ok, listing.Out);
         }, p.WorkspaceId, p.Query, cancellationToken);
+
+    /// <summary>The chats whose Claude Code runs now.</summary>
+    public IReadOnlyList<ClaudeChatSession> Running() => [.. sessions.Values.Where(session => session.Pid is not null)];
+
+    /// <summary>
+    /// The command line of a Claude Code that only answers control requests: what a chat in this folder gets, so it signs in with the same
+    /// account and sees the same servers, but with no saved session and without the user's hooks, which are for real sessions.
+    /// </summary>
+    public ChatLaunch ControlLaunch(string workspaceId, string root, string tabKey)
+    {
+        var launch = Launch(new ChatRecord(workspaceId, tabKey) { Cwd = root, Chrome = false }, new ChatSpawn(null, null, false, null));
+        var arguments = launch.Arguments.ToList();
+        arguments.AddRange(["-p", "--no-session-persistence"]);
+        // Two --settings may not merge, so a launch that brings its own keeps it.
+        if (!arguments.Any(word => word == "--settings" || word.StartsWith("--settings=", StringComparison.Ordinal))) arguments.AddRange(["--settings", "{\"disableAllHooks\":true}"]);
+        return launch with { Arguments = arguments, Debug = false };
+    }
 
     // The child gets what a terminal launch gets: the plugin's environment (prompt file, IDE bridge port, scratch and
     // worktree directories), the host's MCP address keyed to this chat, and every other plugin's launch contribution.

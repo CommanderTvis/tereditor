@@ -18,7 +18,8 @@ public sealed class ClaudeCodeUI : PluginUIModule
         var actions = new IdeActions(context);
         var chat = new PluginChatClient(context);
         var chatSelections = ChatDocuments.Register(context, chat, ClaudeChat.Agent(context),
-            async (workspaceId, path) => (await context.RequestAsync(ClaudeCodeContract.ReadFile, new ReadFileParams(workspaceId, path))).Content);
+            async (workspaceId, path) => (await context.RequestAsync(ClaudeCodeContract.ReadFile, new ReadFileParams(workspaceId, path))).Content,
+            request => ClaudeMcpFlow.ChatRequestAsync(context, request));
         var hydrated = new HashSet<string>();
         var disposed = false;
         // The host looks for the configured command on its PATH; until it answers, and when it cannot decide, the launcher stays available.

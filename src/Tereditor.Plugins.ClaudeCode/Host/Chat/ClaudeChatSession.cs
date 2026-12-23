@@ -39,7 +39,8 @@ internal sealed record ChatDeps(
     Action<ClaudeCodeStatusPush> Status,
     Action<ChatRecord> Save,
     Action<string> Warn,
-    Func<ChatRecord, CancellationToken, Task<(IReadOnlyDictionary<string, string> Environment, string Cwd)>> Shell);
+    Func<ChatRecord, CancellationToken, Task<(IReadOnlyDictionary<string, string> Environment, string Cwd)>> Shell,
+    Func<string, IReadOnlyList<ClaudeMcpState>> McpStates);
 
 /// <summary>
 /// One chat: the headless child, the folder that turns its messages into items, the control requests in flight and the
@@ -414,7 +415,7 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
     private void ControlResponse(JsonElement message)
     {
         if (!message.TryGetProperty("response", out var body) || ChatFolder.Str(body, "request_id") is not { } id || !controls.Remove(id, out var pending)) return;
-        if (ChatFolder.Str(body, "subtype") == "error") pending.TrySetException(new InvalidOperationException(ChatFolder.Str(body, "error") ?? "Claude Code refused the request."));
+        if (ChatFolder.Str(body, "subtype") == "error") pending.TrySetException(ClaudeControlException.From(body));
         else pending.TrySetResult(body.TryGetProperty("response", out var result) ? result.Clone() : ClaudeJson.EmptyObject());
     }
 
@@ -521,8 +522,105 @@ internal sealed class ClaudeChatSession(ChatRecord initial, ChatDeps deps)
         return ControlAsync(mine, request);
     }
 
+    /// <summary>The running child's control protocol, for one or more requests about its MCP servers; null when none runs. It ends with that child.</summary>
+    public IClaudeMcpChannel? McpChannel()
+    {
+        lock (gate) return !closed && process is not null && run is { } mine && !Stale(mine) ? new Channel(this, mine) : null;
+    }
+
+    private sealed class Channel(ClaudeChatSession session, ChatRun mine) : IClaudeMcpChannel
+    {
+        public Task<JsonElement> AskAsync(JsonObject request, TimeSpan timeout) => session.ControlAsync(mine, request, timeout);
+        // The child is the chat's: it stays.
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private string? mcpCard;
+    private long mcpReads;
+
+    // /mcp: the CLI's own reply in this mode only counts the servers and names the terminal, so the host answers with a card it keeps current.
+    private void ShowMcp()
+    {
+        lock (gate)
+        {
+            if (closed || process is null) throw new InvalidOperationException("The chat is not running.");
+            // One card is live at a time: an earlier one goes, so no old state stays on screen.
+            if (mcpCard is { } old) folder.Remove(old);
+            mcpCard = "mcp:" + Guid.NewGuid();
+            folder.PutServers(mcpCard, "Reading the servers…", []);
+            ScheduleFlush();
+        }
+        _ = life.Run(_ => RefreshMcpAsync());
+    }
+
+    /// <summary>Reads the servers of the running child again into the header and the <c>/mcp</c> card, when the chat shows one.</summary>
+    public async Task RefreshMcpAsync()
+    {
+        string? card;
+        long mine;
+        lock (gate)
+        {
+            card = mcpCard;
+            mine = ++mcpReads;
+        }
+        if (card is null || McpChannel() is not { } channel) return;
+        IReadOnlyList<ClaudeMcpRow> rows;
+        try { rows = await ClaudeMcpRow.ReadAsync(channel); }
+        catch (Exception error) when (error is InvalidOperationException or TimeoutException or IOException or OperationCanceledException)
+        {
+            lock (gate)
+            {
+                if (closed || mine != mcpReads || folder.Item(card) is not ChatNoticeItem { Servers.Count: 0 }) return;
+                folder.PutServers(card, "The servers could not be read. " + ClaudeMcpRow.Explain(error), []);
+                ScheduleFlush();
+            }
+            return;
+        }
+        var states = deps.McpStates(record.WorkspaceId).ToDictionary(state => state.Name);
+        lock (gate)
+        {
+            // A card a rewind or /clear took away does not come back, and an older read never replaces a newer one.
+            if (closed || mine != mcpReads || folder.Item(card) is null) return;
+            folder.SetHeader(header => header with { McpServers = [.. rows.Select(row => new ChatMcpServer(row.Name, row.Raw))] });
+            folder.PutServers(card, rows.Count == 0 ? "No MCP servers are configured." : "", [.. rows.Select(row => ServerRow(row, states.GetValueOrDefault(row.Name)))]);
+            ScheduleFlush();
+        }
+        // A server that still starts is read again until it settles.
+        if (rows.Any(row => row.Status == ClaudeMcpStatus.Pending && !states.ContainsKey(row.Name)))
+            _ = life.Run(async token =>
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                bool latest;
+                lock (gate) latest = mine == mcpReads;
+                if (latest) await RefreshMcpAsync();
+            });
+    }
+
+    private ChatServerRow ServerRow(ClaudeMcpRow row, ClaudeMcpState? state)
+    {
+        // A sign-in under way is known only here; everything else is what this child says now.
+        var status = state?.Status == ClaudeMcpStatus.Waiting ? ClaudeMcpStatus.Waiting : row.Status;
+        return new(row.Name, ClaudeMcpActions.Word(status, row.Raw), status switch
+        {
+            ClaudeMcpStatus.Connected => ChatServerTone.Good,
+            ClaudeMcpStatus.NeedsAuth or ClaudeMcpStatus.Waiting or ClaudeMcpStatus.Pending => ChatServerTone.Warning,
+            ClaudeMcpStatus.Failed => ChatServerTone.Bad,
+            _ => ChatServerTone.Quiet
+        })
+        {
+            Message = status is ClaudeMcpStatus.Connected or ClaudeMcpStatus.Waiting ? null : state?.Message ?? row.Error,
+            Requests = [.. ClaudeMcpActions.For(status).Select(action => new ChatNoticeRequest(ClaudeMcpActions.Label(action),
+                new ClaudeMcpActionParams(record.WorkspaceId, row.Name, action) { ChatId = record.ChatId }.Encode()))]
+        };
+    }
+
     public async Task SendAsync(string text, IReadOnlyList<ChatAttachment>? attachments)
     {
+        if (text.Trim() == "/mcp" && attachments is not { Count: > 0 })
+        {
+            ShowMcp();
+            return;
+        }
         // /btw never reaches the conversation: the CLI answers it apart, as a side_question control request.
         if (ChatContract.SideQuestion(text) is { } side)
         {

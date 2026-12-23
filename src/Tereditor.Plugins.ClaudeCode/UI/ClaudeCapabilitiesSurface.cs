@@ -36,6 +36,10 @@ internal interface IClaudeCapabilityHost
     void Add(string kind);
     bool IsCollapsed(string key);
     void SetCollapsed(string key, bool collapsed);
+    /// <summary>Whether a sign-in to this server can finish on this computer.</summary>
+    bool CanSignIn(string server);
+    /// <summary>Signs in to, reconnects or switches a server through Claude Code; its row then says where it stands.</summary>
+    void Mcp(string server, ClaudeMcpAction action);
 }
 
 /// <summary>A row that folds: its key, whether anything hangs under it, and whether it starts open (a marketplace does; a plugin, with its many parts, does not).</summary>
@@ -90,13 +94,30 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
     /// <summary>The edit a row's switch proposes, or null for a capability Claude Code gives no switch.</summary>
     private static PendingEdit? ToggleFor(ClaudeCapability item) => item.Kind switch
     {
-        // A server no file declares (a claude.ai connector, a plugin's) is switched in /mcp, not here.
-        ClaudeCapabilityKind.Mcp when item.Origin.Path is null => null,
+        // A server no file declares (a claude.ai connector, a plugin's), or one switched off in Claude Code's own list, is switched by Claude Code itself.
+        ClaudeCapabilityKind.Mcp when SwitchedByClaude(item) => null,
         ClaudeCapabilityKind.Mcp => new(new McpEdit(item.Name, !item.Enabled), item.Enabled ? $"Deny \"{item.Name}\"" : $"Allow \"{item.Name}\""),
         ClaudeCapabilityKind.Plugin => new(new PluginEdit(item.Name, !item.Enabled), item.Enabled ? $"Turn off \"{item.Name}\"" : $"Turn on \"{item.Name}\""),
         ClaudeCapabilityKind.Skill => new(new SkillEdit(item.Name, !item.Enabled), item.Enabled ? $"Turn off \"{item.Name}\"" : $"Turn on \"{item.Name}\""),
         _ => null
     };
+
+    private static bool SwitchedByClaude(ClaudeCapability item) => item.Origin.Path is null || item.Enabled && item.Status == ClaudeMcpStatus.Disabled;
+
+    /// <summary>
+    /// The rows with what a health check said about the declared servers and what a sign-in or another action has said since, which wins.
+    /// </summary>
+    internal static IReadOnlyList<ClaudeCapability> WithStates(IEnumerable<ClaudeCapability> items, IReadOnlyList<ClaudeMcpState> declared, IReadOnlyList<ClaudeMcpState> live) =>
+        [.. items.Select(item =>
+        {
+            // A server a settings file turned off is not one Claude Code dials.
+            if (item.Kind != ClaudeCapabilityKind.Mcp || !item.Enabled && item.Origin.Path is not null) return item;
+            if ((live.FirstOrDefault(state => state.Name == item.Name) ?? declared.FirstOrDefault(state => state.Name == item.Name)) is not { } state) return item;
+            var next = item with { Status = state.Status, StatusText = null, Message = state.Message };
+            if (item.Origin.Path is not null) return next;
+            var on = state.Status != ClaudeMcpStatus.Disabled;
+            return next with { Enabled = on, DisabledBy = on ? null : item.DisabledBy };
+        })];
 
     // Uninstalling and marketplace runs are Claude's own CLI against a scope it accepts; managed settings have none.
     private static ClaudeWritableScope? WritableScope(ClaudeCapability item) =>
@@ -309,6 +330,14 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
     internal IReadOnlyList<ClaudeCapabilityAction> Actions(ClaudeCapability item)
     {
         var actions = new List<ClaudeCapabilityAction>();
+        // The sign-in and the reconnect come first; they act at once. A server a settings file turned off has nothing to reconnect.
+        if (item.Kind == ClaudeCapabilityKind.Mcp && (item.Enabled || item.Origin.Path is null))
+            foreach (var action in ClaudeMcpActions.For(item.Status))
+            {
+                if (action == ClaudeMcpAction.SignIn && !pane.CanSignIn(item.Name)) continue;
+                if (action is ClaudeMcpAction.TurnOn or ClaudeMcpAction.TurnOff && !SwitchedByClaude(item)) continue;
+                actions.Add(new("ClaudeMcp" + action, ClaudeMcpActions.Label(action), () => pane.Mcp(item.Name, action)));
+            }
         if (ToggleFor(item) is { } toggle) actions.Add(new("ClaudeCapabilityToggle", item.Enabled ? "Turn off…" : "Turn on…", () => pane.Review(toggle)));
         var writable = WritableScope(item);
         // Only a server a file of the user's or the project's declares can go; a plugin's, a connector's or a managed one has no entry here.
@@ -412,6 +441,13 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
         head.Children.Add(name);
         row.Children.Add(head);
         if (tags.Children.Count > 0) row.Children.Add(tags);
+        var problem = item.Message ?? (item.Status == ClaudeMcpStatus.NeedsAuth && !pane.CanSignIn(item.Name) ? ClaudeMcpFlow.ElsewhereNote : null);
+        if (problem is { Length: > 0 })
+        {
+            var said = ClaudeParts.Wrapped(problem, item.Status == ClaudeMcpStatus.Failed ? Ui.Danger : Ui.Hint, 11);
+            said.Name = "ClaudeMcpMessage";
+            row.Children.Add(said);
+        }
         if (item.DisabledBy?.Path is { } disabledPath && disabledPath != item.Origin.Path)
             row.Children.Add(ClaudeParts.SourceButton(disabledPath, item.DisabledBy.KeyPath, pane.Open));
         if (SourceFile(item) is { } path)
@@ -444,16 +480,14 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
     /// <summary>The health of a server as a short coloured word; an unknown status shows Claude's own text, muted.</summary>
     internal static TextBlock StatusBadge(ClaudeMcpStatus status, string? raw)
     {
-        var (text, brush) = status switch
+        var brush = status switch
         {
-            ClaudeMcpStatus.Connected => ("Connected", (IBrush)Ui.Success),
-            ClaudeMcpStatus.NeedsAuth => ("Needs sign-in", Ui.Warning),
-            ClaudeMcpStatus.Pending => ("Starting", Ui.Warning),
-            ClaudeMcpStatus.Failed => ("Failed", Ui.Danger),
-            ClaudeMcpStatus.Disabled => ("Disabled", Ui.Muted),
-            _ => (raw ?? "Unknown", Ui.Muted)
+            ClaudeMcpStatus.Connected => (IBrush)Ui.Success,
+            ClaudeMcpStatus.NeedsAuth or ClaudeMcpStatus.Pending or ClaudeMcpStatus.Waiting => Ui.Warning,
+            ClaudeMcpStatus.Failed => Ui.Danger,
+            _ => Ui.Muted
         };
-        var badge = Ui.Text(text, brush, 10);
+        var badge = Ui.Text(ClaudeMcpActions.Word(status, raw), brush, 10);
         badge.Name = "ClaudeMcpStatus";
         badge.Tag = status;
         return badge;

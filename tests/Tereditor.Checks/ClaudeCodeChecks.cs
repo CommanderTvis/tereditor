@@ -2670,6 +2670,7 @@ internal static class ClaudeCodeChecks
         File.WriteAllText(fake, $"#!/bin/sh\nif [ \"$1 $2\" = \"mcp list\" ]; then\n  echo 'Checking MCP server health…'\n  echo ''\n" +
             "  echo 'claude.ai Uber Eats: https://mcp.ubereats.com/eats-claude/mcp - ⊘ Disabled for this project (re-enable via /mcp)'\n" +
             "  echo 'claude.ai Gmail: https://gmailmcp.googleapis.com/mcp/v1 - ✔ Connected'\n" +
+            "  echo 'filed: https://filed.example/mcp (HTTP) - ! Needs authentication'\n" +
             "  echo 'plugin:cloudflare:cloudflare: https://mcp.cloudflare.com/mcp (HTTP) - ! Needs authentication'\n  exit 0\nfi\n" +
             $"echo \"$@\" >> '{log}'\n");
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(fake, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
@@ -2687,7 +2688,14 @@ internal static class ClaudeCodeChecks
         Require(string.Join(" ", market.Command) == $"{fake} plugin marketplace add acme/other --scope project", "A marketplace add previews Claude's command.");
         Console.WriteLine("PASS fork plugins/claude-code/claude-config.spec.ts (host): a skill, a hook and a plugin are each composed, then written where the scope says; moves and marketplaces run Claude's CLI");
 
-        var servers = (await Call(ClaudeCodeContract.McpList, new WorkspaceParams(project))).Capabilities;
+        var filed = Path.Combine(project, ".mcp.json");
+        var filedBefore = File.Exists(filed) ? File.ReadAllText(filed) : null;
+        File.WriteAllText(filed, "{\"mcpServers\":{\"filed\":{\"type\":\"http\",\"url\":\"https://filed.example/mcp\"}}}");
+        var listed = await Call(ClaudeCodeContract.McpList, new WorkspaceParams(project));
+        if (filedBefore is null) File.Delete(filed); else File.WriteAllText(filed, filedBefore);
+        Require(listed.Declared.SequenceEqual([new("filed", ClaudeMcpStatus.NeedsAuth)]) && listed.Capabilities.All(item => item.Name != "filed"),
+            "A server a file declares gets its state from the health check, and no second row.");
+        var servers = listed.Capabilities;
         Require(servers.Single(item => item.Name == "claude.ai Gmail") is { Enabled: true } gmail && gmail.Status == ClaudeMcpStatus.Connected && !(gmail.Detail ?? "").Contains("Connected", StringComparison.Ordinal) &&
             servers.Single(item => item.Name == "claude.ai Uber Eats") is { Enabled: false } &&
             servers.Single(item => item.Name == "plugin:cloudflare:cloudflare").Status == ClaudeMcpStatus.NeedsAuth,

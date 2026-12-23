@@ -104,12 +104,12 @@ internal static class AgentConsistencyChecks
     /// <summary>Compares an agent's Capabilities tab, shown in a window, with Claude Code's own surface at the same width.</summary>
     internal static void LikeClaude(string agent, Control tab, double width, bool adds)
     {
-        // A row with a menu is as high as its button, in Claude Code's tab too, so the row beside it has a menu exactly when this one does. Claude
-        // Code gives a server that no file declares none.
+        // A row with a menu is as high as its button, in Claude Code's tab too, so the row beside it has a menu exactly when this one does. Every
+        // server has one; a hook has none.
         var band = tab.GetVisualDescendants().OfType<Border>().First(border => border.Classes.Contains(AgentCapabilities.BandClass));
         var menu = ((Panel)band.GetVisualParent()!).Children[1].GetVisualDescendants().OfType<Button>().Any(button => button.Name?.EndsWith("Menu", StringComparison.Ordinal) == true);
         var claude = new ClaudeCapabilitiesSurface(new ClaudeContextChecks.FakeCapabilityHost(),
-            [new ClaudeCapability(ClaudeCapabilityKind.Mcp, "files", new(ClaudeConfigScope.Project, menu ? Work + "/.mcp.json" : null), true)]).View;
+            [new ClaudeCapability(menu ? ClaudeCapabilityKind.Mcp : ClaudeCapabilityKind.Hook, "files", new(ClaudeConfigScope.Project, Work + "/.mcp.json"), true)]).View;
         var window = new Window { Width = width, Height = 700, Content = claude };
         window.Show();
         try

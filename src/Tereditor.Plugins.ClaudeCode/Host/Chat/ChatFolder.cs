@@ -591,6 +591,8 @@ internal sealed partial class ChatFolder
                         {
                             var id = BlockId(completed, messageId, "text");
                             var text = Str(block, "text") ?? "";
+                            // Claude Code's own reply to /mcp (in a conversation from a terminal or an older build) names a terminal the user does not need here.
+                            if (Str(body, "model") == "<synthetic>") text = text.Replace("Use `/mcp` in the terminal for details.", "Type `/mcp` to sign in or reconnect here.", StringComparison.Ordinal);
                             var seq = items.GetValueOrDefault(id)?.Seq ?? Next();
                             Put(new ChatAssistantItem(id, seq, text) { ParentId = parent, Uuid = uuid });
                             break;

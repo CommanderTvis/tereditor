@@ -504,7 +504,7 @@ internal static partial class ThreadingRaces
         var environment = new Dictionary<string, string>();
         var session = new ClaudeChatSession(new ChatRecord(directory, "race"), new ChatDeps(
             (_, _) => new ChatLaunch(fake, [], environment, directory), _ => { }, _ => { }, _ => { }, _ => { },
-            (_, _) => Task.FromResult<(IReadOnlyDictionary<string, string>, string)>((environment, directory))));
+            (_, _) => Task.FromResult<(IReadOnlyDictionary<string, string>, string)>((environment, directory)), _ => []));
         async Task RunTurn()
         {
             session.Begin();

@@ -100,11 +100,14 @@ internal sealed class ChatProcess
     }
 
     /// <summary>Closes stdin, gives the child a moment to leave, then kills what is left of its tree.</summary>
-    public async Task StopAsync()
+    public Task StopAsync() => StopAsync(TimeSpan.FromSeconds(1.5));
+
+    /// <summary>The same with a longer moment, for a child that still writes something it was told to keep.</summary>
+    public async Task StopAsync(TimeSpan leave)
     {
         if (Interlocked.Exchange(ref closing, 1) == 1) { await Exited; return; }
         try { child.StandardInput.Close(); } catch (Exception error) when (error is IOException or InvalidOperationException) { }
-        try { await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(1.5)); }
+        try { await child.WaitForExitAsync().WaitAsync(leave); }
         catch (Exception error) when (error is TimeoutException or InvalidOperationException) { }
         await TerminateAsync();
         stopped.Cancel();

@@ -51,6 +51,10 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private string nestedKey = "";
     private CancellationTokenSource? nestedRead;
     private IReadOnlyList<ClaudeCapability> reached = [];
+    // What the health check said about declared servers, and what a sign-in or another action has said since.
+    private IReadOnlyList<ClaudeMcpState> declaredStates = [], liveStates = [];
+    private IDisposable? mcpChannel;
+    private string liveKey = "";
     private string? error;
     private ClaudeAccountSurface? account;
     private int generation;
@@ -94,6 +98,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             watch?.Dispose(); watch = null;
             usageChannel?.Dispose(); usageChannel = null;
             configChannel?.Dispose(); configChannel = null;
+            mcpChannel?.Dispose(); mcpChannel = null;
             minute?.Stop(); minute = null;
             Ui.ThemeChanged -= ThemeChanged;
         };
@@ -111,7 +116,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         generation++; usageGeneration++;
         usagePending = false; requestedAt = null;
         nestedRead?.Cancel();
-        snapshot = null; nested = null; reached = []; error = null; contextUsage = null; session = activeTab = null; subject = null;
+        snapshot = null; nested = null; reached = []; declaredStates = liveStates = []; liveKey = ""; error = null; contextUsage = null; session = activeTab = null; subject = null;
         snapshotKey = nestedKey = reachedKey = memoryKey = ""; settingsQuery = ""; surface = Surface.Context;
         expandedRows.Clear();
         collapsedGroups.Clear();
@@ -165,6 +170,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         {
             if (change.WorkspaceId is null || change.WorkspaceId == workspaceId) Dispatcher.UIThread.Post(Load);
         });
+        mcpChannel ??= context.Subscribe(ClaudeCodeContract.McpStates, states => Dispatcher.UIThread.Post(() => ApplyStates(states)));
+        LoadStates();
         Ui.ThemeChanged -= ThemeChanged;
         Ui.ThemeChanged += ThemeChanged;
         if (minute is null)
@@ -189,6 +196,34 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         RenderScope();
         Load();
         LoadUsage(refresh: false);
+    }
+
+    private void ApplyStates(ClaudeMcpStates states)
+    {
+        if (states.WorkspaceId != workspaceId) return;
+        statesTurn++;
+        var key = PluginJson.Serialize(states);
+        if (key == liveKey) return;
+        liveKey = key;
+        liveStates = states.Servers;
+        if (surface == Surface.Capabilities) Render();
+    }
+
+    private int statesTurn;
+
+    // A sign-in may already wait for the browser when the pane opens. A push that arrives first is newer than this read.
+    private void LoadStates()
+    {
+        var (asked, turn) = (workspaceId, statesTurn);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var found = await context.RequestAsync(ClaudeCodeContract.McpStatesSnapshot, new StatusSnapshotParams(asked));
+                Dispatcher.UIThread.Post(() => { if (turn == statesTurn) foreach (var states in found) ApplyStates(states); });
+            }
+            catch (Exception failure) when (failure is not OperationCanceledException) { }
+        });
     }
 
     private void ThemeChanged()
@@ -278,11 +313,12 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             try
             {
                 var listed = await context.RequestAsync(ClaudeCodeContract.McpList, new WorkspaceParams(workspaceId) { TabKey = tabKey });
-                var capabilitiesKey = PluginJson.Serialize(listed.Capabilities);
+                var capabilitiesKey = PluginJson.Serialize(listed);
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (mine != generation) return;
                     reached = listed.Capabilities;
+                    declaredStates = listed.Declared;
                     reachedKey = capabilitiesKey;
                     if (surface == Surface.Capabilities) Render();
                 });
@@ -363,7 +399,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
 
     private void Render()
     {
-        var key = (surface, snapshotKey, nestedKey, reachedKey, error, settingsQuery, memoryKey);
+        var key = (surface, snapshotKey, nestedKey, reachedKey + liveKey, error, settingsQuery, memoryKey);
         if (rendered == key) return;
         rendered = key;
         PlaceRefresh();
@@ -398,7 +434,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
                 Surface.Context => ContextSurface(WithNestedRules(snapshot.Context, below?.Rules ?? [])),
                 Surface.Settings => ClaudeSettingsSurface.Create(this, snapshot),
                 Surface.Account => Account(),
-                _ => new ClaudeCapabilitiesSurface(this, [.. snapshot.Capabilities, .. reached]).View
+                _ => new ClaudeCapabilitiesSurface(this, ClaudeCapabilitiesSurface.WithStates([.. snapshot.Capabilities, .. reached], declaredStates, liveStates)).View
             };
     }
 
@@ -1080,6 +1116,15 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     Control IClaudeCapabilityHost.TereditorTools() => new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Provided, agentName: "Claude Code");
 
     string? IClaudeCapabilityHost.RevealLabel => context.RevealLabel();
+
+    bool IClaudeCapabilityHost.CanSignIn(string server) => ClaudeMcpFlow.CanSignIn(server, context.RevealLabel() is not null);
+
+    void IClaudeCapabilityHost.Mcp(string server, ClaudeMcpAction action) => _ = RunMcpAsync(new(workspaceId, server, action) { TabKey = session?.TabKey });
+
+    private async Task RunMcpAsync(ClaudeMcpActionParams action)
+    {
+        if (await ClaudeMcpFlow.RunAsync(context, action) is { } problem) context.Notify(PluginNotificationKind.Error, action.Server, problem);
+    }
 
     void IClaudeCapabilityHost.Reveal(string path) => Reveal(path);
 

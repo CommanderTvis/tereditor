@@ -816,6 +816,9 @@ internal static class ClaudeContextChecks
         public void Add(string kind) => Calls.Add("add " + kind);
         public bool IsCollapsed(string key) => Collapsed.Contains(key);
         public void SetCollapsed(string key, bool collapsed) { if (collapsed) Collapsed.Add(key); else Collapsed.Remove(key); }
+        public bool SignInHere { get; set; } = true;
+        public bool CanSignIn(string server) => ClaudeMcpFlow.CanSignIn(server, SignInHere);
+        public void Mcp(string server, ClaudeMcpAction action) => Calls.Add($"mcp {action} {server}");
         public string? RevealLabel { get; set; }
         public void Reveal(string path) => Calls.Add("reveal " + path);
         public void Delete(ClaudeEntryKind kind, string path, string name) => Calls.Add($"delete {kind} {path} {name}");
@@ -996,6 +999,7 @@ internal static class ClaudeContextChecks
         (ClaudeMcpStatus Status, string Word, IBrush Brush)[] states =
         [
             (ClaudeMcpStatus.Connected, "Connected", Tereditor.Plugins.UI.Kit.Ui.Success), (ClaudeMcpStatus.NeedsAuth, "Needs sign-in", Tereditor.Plugins.UI.Kit.Ui.Warning), (ClaudeMcpStatus.Pending, "Starting", Tereditor.Plugins.UI.Kit.Ui.Warning),
+            (ClaudeMcpStatus.Waiting, "Waiting for your browser", Tereditor.Plugins.UI.Kit.Ui.Warning),
             (ClaudeMcpStatus.Failed, "Failed", Tereditor.Plugins.UI.Kit.Ui.Danger), (ClaudeMcpStatus.Disabled, "Disabled", Tereditor.Plugins.UI.Kit.Ui.Muted), (ClaudeMcpStatus.Unknown, "? odd", Tereditor.Plugins.UI.Kit.Ui.Muted)
         ];
         var servers = states.Select(state => new ClaudeCapability(ClaudeCapabilityKind.Mcp, "claude.ai " + state.Status, new(ClaudeConfigScope.User), true)
@@ -1017,7 +1021,41 @@ internal static class ClaudeContextChecks
             "A server a file declares has \"Remove…\" in its menu, which opens the review; a connector or plugin server has none.");
         Require(McpList.Capabilities(McpList.Parse("claude.ai Gmail: https://gmail.mcp.claude.com/mcp - ✔ Connected\n"), new HashSet<string>(), "/p").Single() is { Status: ClaudeMcpStatus.Connected, Detail: "https://gmail.mcp.claude.com/mcp" },
             "The detail line keeps only the target; the status travels apart.");
+        McpActions();
+        ClaudeMcpUiChecks.Run();
         Console.WriteLine("PASS Claude Code capabilities: marketplaces and their plugins form one tree with the Instructions connectors, fold, and keep their menus");
+    }
+
+    // What an MCP server's row offers in each state, by who declares it.
+    private static void McpActions()
+    {
+        var host = new FakeCapabilityHost();
+        var surface = new ClaudeCapabilitiesSurface(host, []);
+        string[] Labels(ClaudeCapability item) => [.. surface.Actions(item).Select(action => action.Label)];
+        var file = new ClaudeCapability(ClaudeCapabilityKind.Mcp, "sentry", new(ClaudeConfigScope.User, "/home/.claude.json") { KeyPath = ["mcpServers", "sentry"] }, true);
+        var connector = new ClaudeCapability(ClaudeCapabilityKind.Mcp, "claude.ai Linear", new(ClaudeConfigScope.User), true) { Status = ClaudeMcpStatus.NeedsAuth };
+        Require(Labels(file).SequenceEqual(["Reconnect", "Turn off…", "Remove…"]) && Labels(file with { Status = ClaudeMcpStatus.NeedsAuth }).SequenceEqual(["Sign in…", "Reconnect", "Turn off…", "Remove…"]) &&
+            Labels(file with { Status = ClaudeMcpStatus.Waiting }).SequenceEqual(["Cancel sign-in", "Turn off…", "Remove…"]) && Labels(file with { Status = ClaudeMcpStatus.Disabled }).SequenceEqual(["Turn on", "Remove…"]) &&
+            Labels(file with { Enabled = false }).SequenceEqual(["Turn on…", "Remove…"]), "A server a file declares signs in and reconnects first, and keeps its reviewed switch and Remove.");
+        Require(Labels(connector).SequenceEqual(["Sign in…", "Reconnect", "Turn off"]) && Labels(connector with { Status = ClaudeMcpStatus.Connected }).SequenceEqual(["Reconnect", "Turn off"]) &&
+            Labels(connector with { Status = ClaudeMcpStatus.Disabled, Enabled = false }).SequenceEqual(["Turn on"]), "A connector is switched by Claude Code itself.");
+        foreach (var action in surface.Actions(connector)) action.Run();
+        Require(host.Calls.SequenceEqual(["mcp SignIn claude.ai Linear", "mcp Reconnect claude.ai Linear", "mcp TurnOff claude.ai Linear"]), "Each entry reaches the pane.");
+
+        // The browser comes back to the host's computer, so elsewhere only a connector, which signs in on claude.ai, offers it.
+        var remote = new FakeCapabilityHost { SignInHere = false };
+        surface = new ClaudeCapabilitiesSurface(remote, [file with { Status = ClaudeMcpStatus.NeedsAuth }]);
+        Require(Labels(file with { Status = ClaudeMcpStatus.NeedsAuth }).SequenceEqual(["Reconnect", "Turn off…", "Remove…"]) && Labels(connector)[0] == "Sign in…" &&
+            surface.View.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Name == "ClaudeMcpMessage" && text.Text == ClaudeMcpFlow.ElsewhereNote), "With the host on another computer the row says where to sign in.");
+
+        // The states a health check and a sign-in report land on the rows; the later one wins, and a server settings turned off keeps its own.
+        var denied = file with { Name = "denied", Enabled = false };
+        var rows = ClaudeCapabilitiesSurface.WithStates([file, connector, denied], [new("sentry", ClaudeMcpStatus.NeedsAuth), new("denied", ClaudeMcpStatus.Failed)],
+            [new("claude.ai Linear", ClaudeMcpStatus.Disabled), new("sentry", ClaudeMcpStatus.Failed) { Message = "Connection refused" }]);
+        Require(rows[0] is { Status: ClaudeMcpStatus.Failed, Message: "Connection refused", Enabled: true } && rows[1] is { Status: ClaudeMcpStatus.Disabled, Enabled: false } && rows[2] == denied, "States land on their rows.");
+        Require(McpList.Declared(McpList.Parse("sentry: https://x.example/mcp (HTTP) - ! Needs authentication\nother: https://y.example/mcp (HTTP) - ✔ Connected\n"), new HashSet<string> { "sentry" }).SequenceEqual([new("sentry", ClaudeMcpStatus.NeedsAuth)]),
+            "The health check gives a declared server its state, which only a server no file declares had before.");
+        Console.WriteLine("PASS Claude Code capabilities: an MCP server's row signs in, reconnects and switches it by its state");
     }
 
     // The five add actions: one named "+" button whose menu lists them, each label ending in an ellipsis because each opens a dialog.

@@ -196,6 +196,24 @@ the CLI leaves it out of `slash_commands`; without this the CLI replies `/btw is
 the public Agent SDK reference; it is what the CLI's own stdio control loop handles (seen in 2.1.325), and the docs describe its progress
 frame (`control_request_progress`, "a long-running control request that your client sent"), which the folder ignores.
 
+MCP servers. `ClaudeMcpControl` (host) signs in to, reconnects and switches MCP servers with Claude Code's own control requests; the Capabilities rows
+and the chat's `/mcp` card are its two callers, both through `mcpAct`. Only a click calls it. Requests, seen in 2.1.356: `mcp_status`, `mcp_reconnect` and `mcp_toggle` are typed in
+the public Agent SDK; `mcp_authenticate` (`{serverName}` → `{authUrl, requiresUserAction, callbackExpected}`) is in the SDK's code and the CLI but not in its types or the docs, so a CLI
+that refuses it gets "Update Claude Code". The docs' other ways are `/mcp` and `claude mcp login <name>` in a terminal.
+- Who answers: the running CLI of the chat that asked, else of a chat in the same folder, else one started for the click (`ClaudeChatHost.ControlLaunch`: a chat's own launch plus
+  `-p --no-session-persistence` and, unless the command has its own `--settings`, `disableAllHooks`). That one gets no prompt, is not logged, and is closed through stdin with ten seconds to
+  leave, since the CLI writes a switch (`projects[cwd].disabledMcpServers` in `~/.claude.json`) as it goes.
+- A server of the user's own (HTTP, SSE): the CLI listens on a loopback port, finishes the exchange, stores the tokens and connects by itself; the host only polls `mcp_status` every two seconds. A denied
+  sign-in tells the CLI's client nothing, so the row waits until Cancel or ten minutes pass. A claude.ai connector signs in on claude.ai, which tells the CLI nothing either: the host asks for `mcp_reconnect`
+  every third poll. If the CLI cannot name the connector's page (an account without an organization), `https://claude.ai/customize/connectors` opens. After a sign-in, other running chats whose server still needs one reconnect.
+- Pages: `ClaudeMcpPage.Check` runs on the host and again on the client before the browser opens. https only, no user name. A connector's page must be on `claude.ai` itself (decided by the server's `source`, not its name). Another
+  server's sign-in service can be any https site, but a `redirect_uri` in it must be loopback. The address is never shown, stored or logged; the chat's debug log hides it, and the headers, variables and arguments in `mcp_status`.
+- The browser must run on the host's computer for the loopback port, so a client elsewhere (`RevealLabel()` is null) is told to sign in there; connectors work from anywhere.
+- State: `mcpStates` (and `mcpStatesSnapshot`) carries what an action said per workspace: a status, `Waiting` included, and a sentence when something failed. It wins over the health check until a later `claude mcp list` (`ClaudeMcpControl.Mark`/`Forget`).
+- `/mcp` alone in a chat never reaches the CLI, whose answer in this mode only counts servers and names the terminal: the host shows one `servers` notice (id `mcp:<guid>`), kept current while the chat runs and gone after a revival. The CLI's old
+  sentence in a replayed conversation points at `/mcp` here instead. `/mcp` with other words goes to the CLI.
+- Not offered: signing out (`mcp_clear_auth`). A Claude Code already running in a terminal keeps its own connections: it needs its own `/mcp` or a restart.
+
 Questions. An `AskUserQuestion` `can_use_tool` request becomes a question item (questions with options, multi-select, a
 header; "Other" is free text the view puts in the answer), not a permission. `chatAnswerQuestion` replies with
 `updatedInput` equal to the CLI's own `questions` plus `answers`, keyed by question text (a multi-select answer is its
@@ -471,7 +489,8 @@ tree connectors and stem as an `@`-imported file under its importer (`UI/ClaudeT
 marketplace is not listed, or that have none, sit under a last parent row "No marketplace", so every
 plugin shows once. Marketplaces keep their listed order, plugins theirs. A click on a parent folds its
 children and its stem; the pane remembers which parents are folded until the workspace changes. A
-plugin under its marketplace does not repeat the marketplace name. The tree draws no border or separator of its own: groups are apart by spacing only, a tree line stops at its row's bottom edge, never crosses another element, and the last child's line ends at its elbow (a headless check measures this for one, several and wrapped children). Capability rows show no token counts. A server from `claude mcp list` carries its health in `ClaudeCapability.Status` (the raw text in `StatusText`), apart from `Detail`, which keeps only the target. A local server's scope chip carries its meaning in the same pill ("LOCAL · this project only"), never as a separate line, and wraps with the path at narrow widths. The row shows a small status word beside the scope chip: Connected (success), Needs sign-in and Starting (warning), Failed (danger), Disabled (muted); an unknown status shows Claude's own text, muted. The target line truncates and has the full target as its tooltip.
+plugin under its marketplace does not repeat the marketplace name. The tree draws no border or separator of its own: groups are apart by spacing only, a tree line stops at its row's bottom edge, never crosses another element, and the last child's line ends at its elbow (a headless check measures this for one, several and wrapped children). Capability rows show no token counts. A server from `claude mcp list` carries its health in `ClaudeCapability.Status` (the raw text in `StatusText`), apart from `Detail`, which keeps only the target. A local server's scope chip carries its meaning in the same pill ("LOCAL · this project only"), never as a separate line, and wraps with the path at narrow widths. The row shows a small status word beside the scope chip: Connected (success), Needs sign-in, Waiting for your browser and Starting (warning), Failed (danger), Disabled (muted); an unknown status shows Claude's own text, muted. The target line truncates and has the full target as its tooltip. A server a file declares has the same word, from `McpListResult.Declared` (its row comes from the file, its state from the health check).
+A line under a server says what went wrong. Its menu starts with what the state allows: "Sign in…" (or "Cancel sign-in"), "Reconnect", then the switch. For a server no file declares, or one off in Claude Code's own list, that is "Turn off" / "Turn on" through Claude Code at once; for a declared one it stays the reviewed "Turn off…".
 
 A plugin row says what the plugin adds. The host reads the plugin's install folder (`installed_plugins.json` names
 it; the entry for the project wins, then the user's) and lists its parts in `ClaudeCapability.Parts`: skills,
@@ -961,10 +980,11 @@ agent newline mode removal and retained accessory identity. It also runs the hos
 the configuration mutation scenarios through the plan/apply methods the pane's composers
 call (an `@`-import at depth one, an MCP server added to `.mcp.json` then denied locally, a skill,
 hook and plugin written to the project with a plugin move and marketplace add previewed and run
-through a recording CLI, connectors parsed from `claude mcp list`, a local override shadowing a
+through a recording CLI, connectors and declared servers' states read from `claude mcp list`, a local override shadowing a
 user value), both launcher scenarios through the real launcher, menu and settings, and `ClaudeContextChecks`.
 `--notifications` drives the real UI half with injected status pushes and a recording notifier: blocked, done and
 failed notify while unfocused; a focused app, a continuation Stop, an interrupted run and answered attention do not.
+`--claude-chat-host` runs the MCP server actions and the `/mcp` card against the scripted CLI, `--claude-code` the Capabilities rows and the page check on the client (`ClaudeMcpUiChecks`), `--claude-chat-ui` the card's layout. No real account was signed in.
 The native terminal probe checks agent fallback, default, kitty and modifyOtherKeys input bytes. Hook scripts have
 their own shell checks. The integrated `--plugins` runner includes these checks.
 
