@@ -45,36 +45,38 @@ internal static class StartupChecks
         var host = new DelayedGitHost(root);
         var window = new WorkbenchWindow(host, root, DockFrames.Profile(profilePath), E2E.E2eTerminals.Plain);
         window.Show();
-        Pump(() => window.WorkspaceMounted && host.Requests.Count == 1);
-        var first = host.Requests.Single();
-        Require(!first.Result.Task.IsCompleted && !window.Layout.Tools.Any(tool => tool.Id == DockState.ReviewTool) &&
+        // The workspace watcher refreshes Git for each batch it reports (this window's profile saves land in the checks root), so
+        // further reads can join the startup probe at any time; each supersedes the one before and none is answered here.
+        Pump(() => window.WorkspaceMounted && !host.Requests.IsEmpty);
+        Require(host.Requests.All(request => !request.Result.Task.IsCompleted) && !window.Layout.Tools.Any(tool => tool.Id == DockState.ReviewTool) &&
             !window.GetLogicalDescendants().OfType<TextBlock>().Any(text => text.Text?.Contains("not a Git repository", StringComparison.OrdinalIgnoreCase) == true),
             "A pending Git probe must not block mounting, expose Git panes or report an unknown repository as absent.");
         Await(window.OpenDocumentAsync("README.md", true));
         Require(window.GetLogicalDescendants().OfType<MarkdownPreview>().Any(), "Pending Git blocked opening a document.");
         window.Close();
-        Require(first.Token.IsCancellationRequested, "Closing the window did not cancel Git loading.");
-        first.Result.SetResult(new(false, "", [], [], []));
+        Require(host.Requests.All(request => request.Token.IsCancellationRequested), "Closing the window did not cancel Git loading.");
+        foreach (var request in host.Requests) request.Result.TrySetResult(new(false, "", [], [], []));
 
         host = new DelayedGitHost(root);
         window = new WorkbenchWindow(host, root, DockFrames.Profile(profilePath), E2E.E2eTerminals.Plain);
         window.Show();
-        Pump(() => window.WorkspaceMounted && host.Requests.Count == 1 && window.GetLogicalDescendants().OfType<MarkdownPreview>().Any());
-        first = host.Requests.Single();
-        Require(!first.Result.Task.IsCompleted, "Restored documents waited for Git loading.");
-        var startup = first;
+        Pump(() => window.WorkspaceMounted && !host.Requests.IsEmpty && window.GetLogicalDescendants().OfType<MarkdownPreview>().Any());
+        Require(host.Requests.All(request => !request.Result.Task.IsCompleted), "Restored documents waited for Git loading.");
+        var startup = host.Requests.First();
+        var issued = host.Requests.Count;
         var staleRefresh = window.RefreshAsync();
-        Pump(() => host.Requests.Count == 2);
+        Pump(() => host.Requests.Count > issued);
         Require(startup.Token.IsCancellationRequested, "A newer Git refresh did not cancel startup loading.");
         startup.Result.SetResult(new(false, "", [], [], []));
-        first = host.Requests.Last();
 
         var other = Path.Combine(root, "startup-other");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "hello.txt"), "Other workspace");
+        // Every read so far is of the first workspace; the newest is still pending when the switch starts.
+        var stale = host.Requests.ToArray();
         Await(window.OpenProjectAsync(other));
-        Pump(() => host.Requests.Count == 3);
-        Require(first.Token.IsCancellationRequested && window.WorkspaceRoot == other && window.WorkspaceMounted,
+        Pump(() => host.Requests.Count > stale.Length);
+        Require(stale.All(request => request.Token.IsCancellationRequested) && window.WorkspaceRoot == other && window.WorkspaceMounted,
             "A pending Git refresh blocked project switching or escaped cancellation.");
         Await(window.OpenDocumentAsync("hello.txt", true));
         var tab = window.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "Tab_file_hello.txt");
@@ -83,12 +85,12 @@ internal static class StartupChecks
         // workspace answers the same, so whichever is newest sets the branch.
         Pump(() =>
         {
-            foreach (var request in host.Requests.Skip(2).Where(request => !request.Result.Task.IsCompleted))
+            foreach (var request in host.Requests.Skip(stale.Length).Where(request => !request.Result.Task.IsCompleted))
                 request.Result.SetResult(new(true, "new-branch", [], [], []));
             return Branch(window) == "new-branch";
         });
         Require(tab.IsFocused && window.GetLogicalDescendants().Contains(tab), "Deferred Git replaced the tab strip or lost keyboard focus.");
-        first.Result.SetResult(new(true, "stale-branch", [], [], []));
+        foreach (var request in stale) request.Result.TrySetResult(new(true, "stale-branch", [], [], []));
         Await(staleRefresh);
         Await(window.OpenDocumentAsync("hello.txt", true));
         Require(Branch(window) == "new-branch", "A superseded Git result overwrote the current workspace.");
