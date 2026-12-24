@@ -1,3 +1,5 @@
+using System.Reflection;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -345,6 +347,40 @@ internal static class AgentConsistencyChecks
             Pump(() => HasButton(provided));
             Require(Asked() == 1 && Label(provided) == "5 tools…" && provided.Requested, "showing it asks once and counts the host's tools: " + (HasButton(provided) ? Label(provided) : "no button"));
             Require(Find<TextBlock>(provided, text => text.Name == "TereditorToolsStatus").Single().Text == "Provided", "an agent that gets the tools says Provided");
+
+            // Enable LSP changes under an open tab: it reads the list again.
+            var projection = context.Host();
+            Func<PluginHostProjection, bool>? lspRead = null;
+            Action<bool, bool>? lspChanged = null;
+            var watched = DispatchProxy.Create<IPluginUIContext, PiChecks.Stub>();
+            ((PiChecks.Stub)(object)watched).Handle = (method, args) =>
+            {
+                if (method.Name == nameof(IPluginUIContext.WatchHost))
+                {
+                    lspRead = (Func<PluginHostProjection, bool>)args![0]!;
+                    lspChanged = (Action<bool, bool>)args[1]!;
+                    lspRead(projection);
+                    return Stream.Null;
+                }
+                return method.Invoke(context, args);
+            };
+            var open = new TereditorToolsView(watched, () => shown, TereditorToolsState.Provided);
+            window.Content = open;
+            Pump(() => HasButton(open));
+            var read = Asked();
+            projection = projection with { AppSettings = projection.AppSettings with { LspEnabled = false } };
+            fixture.Answers[typeof(ListedTools)] = new ListedTools([new("Workspaces", [new("workspace_create", "Creates a workspace.")])]);
+            lspRead!(projection);
+            lspChanged!(false, true);
+            Pump(() => HasButton(open) && Label(open) == "1 tool…");
+            Require(Asked() == read + 1 && Label(open) == "1 tool…", "turning Enable LSP off reads the open tab's list again");
+            // Changed while the tab was away: showing it again reads again.
+            window.Content = null;
+            projection = projection with { AppSettings = projection.AppSettings with { LspEnabled = true } };
+            fixture.Answers[typeof(ListedTools)] = Listed;
+            window.Content = open;
+            Pump(() => HasButton(open) && Label(open) == "5 tools…");
+            Require(Asked() == read + 2 && Label(open) == "5 tools…", "a tab shown again after Enable LSP changed reads again");
 
             // Another workspace is shown before the answer lands: the answer is dropped, and the next showing reads for the new workspace.
             // The workspace changes the moment the request is made, so the answer always lands for a workspace that is no longer shown.

@@ -20,7 +20,9 @@ public sealed class TereditorToolsView : ContentControl
     private readonly Func<string?> workspaceId;
     private readonly TereditorToolsState state;
     private readonly string agentName;
-    private string? loadedFor;
+    private (string Workspace, bool Lsp)? loadedFor;
+    private IDisposable? watch;
+    private bool lsp = true;
     private int version;
 
     /// <param name="context">The agent plugin's context; its host half serves <see cref="AgentToolsContract.Tools"/>.</param>
@@ -41,10 +43,20 @@ public sealed class TereditorToolsView : ContentControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        // Enable LSP adds or removes tools: an open tab reads the list again.
+        // Watching reads the value at once too, so a tab shown again after a change reads again.
+        watch = context.WatchHost(host => lsp = host.AppSettings.LspEnabled, (_, _) => Refresh());
         Load();
     }
 
-    /// <summary>Reads again when the workspace shown is not the one last read; does nothing while the view is not on screen or the workspace is the same.</summary>
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        watch?.Dispose();
+        watch = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>Reads again when the workspace shown or Enable LSP is not what was last read; does nothing while the view is not on screen or neither changed.</summary>
     public void Refresh()
     {
         if (TopLevel.GetTopLevel(this) is not null) Load();
@@ -53,8 +65,10 @@ public sealed class TereditorToolsView : ContentControl
     private void Load()
     {
         var id = workspaceId();
-        if (state != TereditorToolsState.Provided || string.IsNullOrEmpty(id) || loadedFor == id) return;
-        loadedFor = id;
+        if (state != TereditorToolsState.Provided || string.IsNullOrEmpty(id)) return;
+        var wanted = (id, lsp);
+        if (loadedFor == wanted) return;
+        loadedFor = wanted;
         var mine = ++version;
         _ = Task.Run(async () =>
         {

@@ -1263,6 +1263,8 @@ Tereditor.Plugins.Api.UI.AgentPaneAgent.Label.init -> void
 Tereditor.Plugins.Api.UI.IPluginUIContext.AgentPane(Tereditor.Plugins.Api.UI.AgentPaneRegistration! registration) -> void
 Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.get -> string!
 Tereditor.Plugins.Api.UI.PluginAppSettings.DefaultAgent.init -> void
+Tereditor.Plugins.Api.UI.PluginAppSettings.LspEnabled.get -> bool
+Tereditor.Plugins.Api.UI.PluginAppSettings.LspEnabled.init -> void
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.<Clone>$() -> Tereditor.Plugins.Api.UI.RepoHostUIRegistration!
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Deconstruct(out System.Func<Tereditor.Plugins.Api.UI.IRepoHostSurface!, Avalonia.Controls.Control!>! ReviewSection) -> void
 Tereditor.Plugins.Api.UI.RepoHostUIRegistration.Equals(Tereditor.Plugins.Api.UI.RepoHostUIRegistration? other) -> bool

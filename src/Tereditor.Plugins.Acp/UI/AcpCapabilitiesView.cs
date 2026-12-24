@@ -24,6 +24,8 @@ internal sealed class AcpCapabilitiesView : AcpTab
     private readonly TextBlock support, applies = AgentCapabilities.Hint(AcpMcpDialog.AppliesNote, "AcpMcpApplies");
     private readonly AcpMcpServers servers;
     private AcpChildInfo? child;
+    private IDisposable? languageWatch;
+    private int toolsRead;
 
     public AcpCapabilitiesView(IPluginUIContext context, AcpAgentEntry entry, string workspaceId, string? childLabel) : base(context, entry, workspaceId, childLabel)
     {
@@ -37,8 +39,9 @@ internal sealed class AcpCapabilitiesView : AcpTab
         Children.Add(applies);
         Children.Add(foot);
         Sections();
-        AttachedToVisualTree += (_, _) => servers.Watch();
-        DetachedFromVisualTree += (_, _) => servers.Unwatch();
+        // Enable LSP adds or removes tools: an open tab reads the list again.
+        AttachedToVisualTree += (_, _) => { servers.Watch(); languageWatch = context.WatchHost(host => host.AppSettings.LspEnabled, (_, _) => ReadTools()); };
+        DetachedFromVisualTree += (_, _) => { servers.Unwatch(); languageWatch?.Dispose(); languageWatch = null; };
         servers.Read();
         ReadChild();
         // An agent that takes neither server form gets no tools from tereditor: no request, only the plain note.
@@ -48,12 +51,20 @@ internal sealed class AcpCapabilitiesView : AcpTab
             return;
         }
         list.Content = TereditorToolsRow.Create(TereditorToolsState.Unconfirmed, [], "Reading the tools…");
+        ReadTools();
+    }
+
+    private void ReadTools()
+    {
+        if (Retired || Entry.TereditorSupport is "instructions" or "none") return;
+        var mine = ++toolsRead;
+        var entry = Entry;
         _ = Task.Run(async () =>
         {
             ListedTools read;
             try { read = await context.RequestAsync(AgentToolsContract.Tools, new AgentToolsParams(workspaceId, entry.Id)) ?? new([], "tereditor sent no tool list."); }
             catch (Exception error) when (error is not OperationCanceledException) { read = new([], "The tools could not be read: " + error.Message); }
-            Dispatcher.UIThread.Post(() => ShowTools(read));
+            Dispatcher.UIThread.Post(() => { if (mine == toolsRead) ShowTools(read); });
         });
     }
 

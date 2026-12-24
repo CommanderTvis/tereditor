@@ -48,6 +48,9 @@ public sealed record PluginAppSettings(string ThemeId, bool IsLightTheme, int Fi
     /// plugin that has to pick an agent by itself starts this one when it can.
     /// </summary>
     public string DefaultAgent { get; init; } = "";
+
+    /// <summary>Whether the user has language servers on (Enable LSP); tereditor's lsp_* tools exist only then.</summary>
+    public bool LspEnabled { get; init; } = true;
 }
 
 /// <summary>One terminal tab a workspace has open in the app.</summary>

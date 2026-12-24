@@ -46,7 +46,7 @@ internal static class PluginProjection
             window?.ActiveEditor(),
             new(preferences.Theme, Ui.Theme?.IsLight == true, preferences.FileLineWidth, preferences.FileLineWidthBounded,
                 preferences.MarkdownLineWidth, preferences.MarkdownLineWidthBounded, state.PluginPaths)
-            { DefaultAgent = state.Settings.DefaultAgent },
+            { DefaultAgent = state.Settings.DefaultAgent, LspEnabled = state.Settings.LspEnabled },
             terminals.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<TerminalTabInfo>)pair.Value),
             shown.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value),
             workbench.WorkspaceRevisions,
