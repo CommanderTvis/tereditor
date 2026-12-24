@@ -21,7 +21,7 @@ public static class McpResources
 
         void Add(string toolName, string uri, string name, string description, JsonObject arguments)
         {
-            if (tools.FirstOrDefault(tool => tool.Name == toolName) is not { } tool) return;
+            if (tools.FirstOrDefault(tool => tool.Name == toolName && tool.Offered) is not { } tool) return;
             resources.Add(new(uri, name, description, "application/json", async token =>
             {
                 var (text, error) = await tool.Call((JsonObject)arguments.DeepClone(), token);

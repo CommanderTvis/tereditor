@@ -798,7 +798,8 @@ Host-state updates retain the accessory mount.
 
 The bundled plugin contains hooks, skills and the MCP declaration. Besides status reports, its hooks
 carry code-intelligence guidance to every session and subagent (the plugin's `code-intel.sh`; silent without
-`THINKRAIL_MCP_URL`): a short reminder naming `lsp_navigate` and `lsp_diagnostics` at session and subagent start, and a
+`THINKRAIL_MCP_URL`, and while that server lists no `lsp_navigate`, which the script asks with `tools/list` each time, so
+Enable LSP off silences running sessions too; without curl or an answer the reminder stays): a short reminder naming `lsp_navigate` and `lsp_diagnostics` at session and subagent start, and a
 rate-limited advisory note on code-symbol searches. The note never carries a permission decision and the script always exits 0.
 The Bash hook sits in its own PreToolUse group with one handler per tool the script can advise on (`rg`, `grep`, `egrep`,
 `git grep`, `sed`), each with an `if` condition (`Bash(rg *)` and so on). Claude Code evaluates `if` (permission-rule syntax, one

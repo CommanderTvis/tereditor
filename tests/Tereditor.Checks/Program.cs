@@ -1928,6 +1928,11 @@ internal static class Program
             OmpExtensionsChecks.RunUi(Path.Combine(root, "omp-extensions-ui"));
             return;
         }
+        if (args.SequenceEqual(["--lsp-switch"]))
+        {
+            LspSwitchChecks.Run(root).GetAwaiter().GetResult();
+            return;
+        }
         if (args.SequenceEqual(["--agent-consistency"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2394,6 +2399,7 @@ internal static class Program
         Gate.Case("large-file-open", LargeFileOpenChecks.Run);
         Gate.Case("plugin-demo", () => PluginDemoChecks.Run(root));
         Gate.Case("acp-mcp-sign-in", () => { Task.Run(() => AcpMcpSignInChecks.Run(Path.Combine(root, "acp-mcp-sign-in"))).GetAwaiter().GetResult(); AcpMcpSignInChecks.RunUi(); });
+        Gate.Case("lsp-switch", () => Task.Run(() => LspSwitchChecks.Run(root)).GetAwaiter().GetResult());
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 

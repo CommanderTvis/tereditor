@@ -146,11 +146,16 @@ public static class LanguageMcpTools
         return workspace;
     }
 
+    /// <summary>What a call to a language tool answers while the user has language servers off; no tool turns them back on.</summary>
+    internal const string TurnedOff = "Language servers are turned off in Settings, so the lsp_* tools are not available. Only the user can turn them on. Use text search and file reads.";
+
     public static IReadOnlyList<McpServer.McpTool> Create(HostStateStore state, string callingWorkspace)
     {
         // A host whose plugins provide no language server (a browser tab) offers agents no language tools.
         if (state.LanguageCatalog.Count == 0) return [];
-        return [Tool("lsp_diagnostics", "diagnostics"), Tool("lsp_navigate", "definition"), Tool("lsp_status", "status"), .. LanguageRefactoringTools.Create(state, callingWorkspace)];
+        Func<string?> off = () => state.Current.Settings.LspEnabled ? null : TurnedOff;
+        McpServer.McpTool[] tools = [Tool("lsp_diagnostics", "diagnostics"), Tool("lsp_navigate", "definition"), Tool("lsp_status", "status"), .. LanguageRefactoringTools.Create(state, callingWorkspace)];
+        return [.. tools.Select(tool => tool with { Off = off })];
 
         McpServer.McpTool Tool(string name, string operation) => new(name, name.Replace('_', ' '),
             (operation switch

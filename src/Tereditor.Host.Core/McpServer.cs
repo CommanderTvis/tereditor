@@ -12,13 +12,23 @@ public static class McpServer
     public const string IntelliJNote = "Java and Kotlin analysis from the Java / Kotlin (IntelliJ) server comes through the lsp_* tools. A tereditor session has no mcp__IntelliJ__* tools: they belong to JetBrains' IDE plugin, which tereditor does not run.";
 
     private const string Instructions =
-        "tereditor's workspace tools and enabled plugins' project tools for the workspace this session runs in. Use those relevant to the task and the project's workflow. set_title titles this terminal once the task is clear; workspace_delete removes a finished workspace you created. " + IntelliJNote;
+        "tereditor's workspace tools and enabled plugins' project tools for the workspace this session runs in. Use those relevant to the task and the project's workflow. set_title titles this terminal once the task is clear; workspace_delete removes a finished workspace you created.";
 
     /// <summary>
     /// A host or active plugin tool on the table; it validates its own arguments. <paramref name="Source"/> names what contributes it (the
     /// host's own group or a plugin's label); <c>tools/list</c> carries it in <c>_meta</c> under <see cref="SourceMeta"/> so a client can group the tools.
     /// </summary>
-    public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, Func<JsonObject, CancellationToken, Task<(string Text, bool Error)>> Call, string Source = "");
+    public sealed record McpTool(string Name, string Title, string Description, JsonObject InputSchema, Func<JsonObject, CancellationToken, Task<(string Text, bool Error)>> Call, string Source = "")
+    {
+        /// <summary>
+        /// Why the tool is switched off right now, or null while it is offered; asked on every request. A tool that is off is not listed, has no
+        /// resource, and a call to it (from a session that still remembers it) answers with this sentence.
+        /// </summary>
+        public Func<string?>? Off { get; init; }
+
+        /// <summary>Whether a session is offered the tool now.</summary>
+        public bool Offered => Off?.Invoke() is null;
+    }
 
     /// <summary>The <c>_meta</c> key of a listed tool that names who contributes it.</summary>
     public const string SourceMeta = "tereditor/source";
@@ -43,14 +53,14 @@ public static class McpServer
                     ["protocolVersion"] = requested is not null && KnownProtocols.Contains(requested) ? requested : LatestProtocol,
                     ["capabilities"] = new JsonObject { ["tools"] = new JsonObject { ["listChanged"] = false }, ["resources"] = new JsonObject { ["listChanged"] = false } },
                     ["serverInfo"] = new JsonObject { ["name"] = "tereditor", ["version"] = "1" },
-                    ["instructions"] = instructions ?? Instructions
+                    ["instructions"] = instructions ?? DefaultInstructions(tools)
                 });
             case "ping":
                 return Result(id, new JsonObject());
             case "tools/list":
                 return Result(id, new JsonObject
                 {
-                    ["tools"] = new JsonArray([.. tools.Select(tool =>
+                    ["tools"] = new JsonArray([.. tools.Where(tool => tool.Offered).Select(tool =>
                     {
                         var listed = new JsonObject
                         {
@@ -68,8 +78,10 @@ public static class McpServer
                 if (tools.FirstOrDefault(tool => tool.Name == name) is not { } called) return Error(id, -32602, $"Unknown tool: {name}");
                 var arguments = parameters["arguments"] as JsonObject ?? [];
                 (string Text, bool Error) reply;
-                try { reply = await called.Call(arguments, cancellationToken); }
-                catch (Exception error) when (error is not OperationCanceledException) { reply = ("Tool failed: " + error.Message, true); }
+                if (called.Off?.Invoke() is { } off) reply = (off, true);
+                else
+                    try { reply = await called.Call(arguments, cancellationToken); }
+                    catch (Exception error) when (error is not OperationCanceledException) { reply = ("Tool failed: " + error.Message, true); }
                 var result = new JsonObject { ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = reply.Text }) };
                 if (reply.Error) result["isError"] = true;
                 return Result(id, result);
@@ -101,6 +113,10 @@ public static class McpServer
                 return Error(id, -32601, $"Method not found: {method}");
         }
     }
+
+    // The note names the lsp_* tools, so it goes while they are switched off.
+    private static string DefaultInstructions(IReadOnlyList<McpTool> tools) =>
+        tools.Any(tool => tool.Name.StartsWith("lsp_", StringComparison.Ordinal) && !tool.Offered) ? Instructions : Instructions + " " + IntelliJNote;
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == System.Text.Json.JsonValueKind.String ? value.GetValue<string>() : null;

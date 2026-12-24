@@ -10,9 +10,23 @@
 #                            CODE_INTEL_EVERY-th code-symbol search) with a counter under $TMPDIR.
 #
 # POSIX sh and awk only (no jq), so it runs wherever Claude Code runs hooks (sh on macOS/Linux, Git Bash on
-# Windows). Silent without tereditor's MCP server (THINKRAIL_MCP_URL), where the tools it names do not exist.
+# Windows). Silent without tereditor's MCP server (THINKRAIL_MCP_URL), where the tools it names do not exist, and while
+# that server lists no lsp_navigate (language servers turned off in Settings). It asks each time, so the switch applies
+# to running sessions; without curl or an answer the reminder stays.
 
 [ -n "${THINKRAIL_MCP_URL:-}" ] || exit 0
+
+# True only when the server answered with a tool list that has no lsp_navigate.
+lsp_off() {
+	command -v curl >/dev/null 2>&1 || return 1
+	LISTED=$(curl --silent --fail --noproxy '*' --max-time 2 --header "Content-Type: application/json" \
+		--data-binary '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$THINKRAIL_MCP_URL" 2>/dev/null) || return 1
+	case $LISTED in
+		*'"name":"lsp_navigate"'*) return 1 ;;
+		*'"tools":['*) return 0 ;;
+		*) return 1 ;;
+	esac
+}
 
 # The session's appended prompt (TEREDITOR_CLAUDE_PROMPT_FILE) names this project's servers and a real example; the
 # reminder repeats those, or stays generic before the host has read the project's languages.
@@ -30,8 +44,8 @@ context() {
 }
 
 case "${1:-}" in
-	session) context SessionStart "$REMINDER"; exit 0 ;;
-	subagent) context SubagentStart "$REMINDER Report how many lsp_navigate and lsp_diagnostics calls you made."; exit 0 ;;
+	session) lsp_off || context SessionStart "$REMINDER"; exit 0 ;;
+	subagent) lsp_off || context SubagentStart "$REMINDER Report how many lsp_navigate and lsp_diagnostics calls you made."; exit 0 ;;
 	pretool) ;;
 	*) exit 0 ;;
 esac
@@ -116,6 +130,7 @@ END {
 }' 2>/dev/null) || exit 0
 
 [ -n "$VERDICT" ] || exit 0
+! lsp_off || exit 0
 TAB=$(printf '\t')
 KEY=${VERDICT%%"$TAB"*}; REST=${VERDICT#*"$TAB"}
 NAME=${REST%%"$TAB"*}; REST=${REST#*"$TAB"}

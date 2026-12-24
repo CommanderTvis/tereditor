@@ -147,6 +147,7 @@ internal static partial class CiCoverageChecks
         ["--loopback-terminals"] = Cases("loopback-terminals"),
         ["--lsp"] = Cases("language-services"),
         ["--lsp-catalog"] = Cases("language-catalog"),
+        ["--lsp-switch"] = Cases("lsp-switch"),
         ["--lsp-dependencies"] = Cases("lsp-dependencies"),
         ["--lsp-icons"] = Cases("lsp-settings"),
         ["--lsp-limits"] = Cases("language-limits", "language-limits-ui"),

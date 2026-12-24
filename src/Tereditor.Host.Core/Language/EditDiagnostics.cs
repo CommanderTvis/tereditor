@@ -9,7 +9,7 @@ namespace Tereditor.Host.Core.Language;
 /// What an agent's edit hook hears after it edits a file (Claude Code's PostToolUse on Edit, Write and NotebookEdit): the
 /// diagnostics of the edited files from the language servers already running for their checkout, errors first, then
 /// warnings, at most <see cref="Cap"/> lines, plus one line per file whose server is not running. It never starts a server
-/// and answers within <see cref="Deadline"/>. Nothing to say is <see langword="null"/>, so clean edits stay quiet.
+/// and answers within <see cref="Deadline"/>. It says nothing while language servers are off. Nothing to say is <see langword="null"/>, so clean edits stay quiet.
 /// </summary>
 public static class EditDiagnostics
 {
@@ -30,6 +30,7 @@ public static class EditDiagnostics
     /// </summary>
     public static async Task<string?> ContextAsync(HostStateStore state, string terminalWorkspace, JsonNode? input, CancellationToken token)
     {
+        if (!state.Current.Settings.LspEnabled) return null;
         var edited = EditedPaths(input);
         if (edited.Count == 0) return null;
         var reports = new List<(string Workspace, LanguageResult Result)>();

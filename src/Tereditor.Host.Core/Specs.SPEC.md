@@ -64,7 +64,8 @@ headless stdio host: see the [Remote spec](../Tereditor.Host.Remote/SPEC.md).
 - `initialize` echoes `2024-11-05`, `2025-03-26` or `2025-06-18`, else answers `2025-06-18`. It
   advertises tools and resources, both without `listChanged`. Its default instructions are
   plugin-neutral and never require a spec workflow; a caller may pass its own.
-- `ping`, `tools/list` and `tools/call`. A listed tool carries its `Source` (the host's group or the
+- `ping`, `tools/list` and `tools/call`. A tool whose `Off` gives a reason is not listed, has no resource and
+  answers a call with that reason as an `isError` result (the `lsp_*` tools while Enable LSP is off). A listed tool carries its `Source` (the host's group or the
   plugin's label) as `_meta["tereditor/source"]` when the source is not empty.
 - `resources/list`, `resources/read` and an empty `resources/templates/list`. `McpResources.Create`
   builds the resources from the tool table: each reads a tool's data (`lsp_status` servers,

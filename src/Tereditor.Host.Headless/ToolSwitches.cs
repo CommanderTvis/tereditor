@@ -77,7 +77,7 @@ internal sealed class ToolSwitches(McpConfig config, CallLog? log)
     /// <summary>The initialize text, generated from the tools that exist, so an arm never hears about a tool it does not have.</summary>
     internal static string Instructions(IReadOnlyList<McpServer.McpTool> offered, string languages = "", string terms = "", IReadOnlyList<string>? enabled = null, string root = "")
     {
-        var names = offered.Select(tool => tool.Name).ToHashSet();
+        var names = offered.Where(tool => tool.Offered).Select(tool => tool.Name).ToHashSet();
         if (names.Count == 0) return "tereditor with every tool switched off for this run.";
         List<string> areas = [];
         if (names.Any(name => name.StartsWith("lsp_", StringComparison.Ordinal))) areas.Add("language");

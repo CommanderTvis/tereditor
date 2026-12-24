@@ -506,6 +506,15 @@ the previous one.
 
 The agent tools are compared with OMP's LSP tool and the JetBrains MCP in [Refactoring.SPEC.md](Refactoring.SPEC.md#comparison-with-omp-and-the-jetbrains-mcp). Call hierarchy, the capability dump, read-only raw requests, diagnostic globs with `minSeverity` and a late-diagnostics wait, and file renames through `workspace/willRenameFiles` are operations of the existing tools.
 
+**Enable LSP off** (`HostSettings.LspEnabled`) takes the agent tools away, decided in one place
+(`McpServer.McpTool.Off`, set by `LanguageMcpTools.Create` and asked on every request, so no restart is needed):
+`tools/list` omits every `lsp_*` tool (the agents' Capabilities tabs read that list), the language resource and the
+IntelliJ note in the initialize text go with them, a call from a session that still remembers one is an `isError`
+result saying language servers are turned off in Settings (`lsp_status` included: no tool turns the switch back on),
+`workspace_create` stops naming them, the edit hook answers nothing and the Claude Code reminder hook stays silent.
+The server has no `listChanged`: an agent that cached a list sees the change when it lists again, and text already
+in a running session's prompt stays. Check: `--lsp-switch`.
+
 Terminal-authenticated MCP exposes `lsp_navigate`, `lsp_diagnostics` and `lsp_status` (read-only) and the write tools
 `lsp_code_actions`, `lsp_rename` and `lsp_format` (preview by default, `apply` writes inside the workspace),
 specified in [Refactoring.SPEC.md](Refactoring.SPEC.md). The MCP initialize instructions and the descriptions of `lsp_navigate` and `lsp_diagnostics` say that the Java / Kotlin (IntelliJ) server is reached through the `lsp_*` tools and that a tereditor session has no `mcp__IntelliJ__*` tools (the IntelliJ server speaks LSP only; those tools belong to JetBrains' IDE plugin). A result names the answering server in `server`. Check: `--lsp-on-demand`. An omitted
