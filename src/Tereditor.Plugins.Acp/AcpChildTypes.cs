@@ -77,13 +77,16 @@ public sealed record AcpChildUsageOutput(int ExitCode, string Output, string Err
 
 /// <summary>
 /// One quota on the Account tab. <see cref="PercentUsed"/> draws a bar (0 to 100); without it the row shows <see cref="Value"/> (a count left, or
-/// that the agent has no number). <see cref="ResetsAt"/> is when the quota refills, when the agent said.
+/// that the agent has no number). <see cref="ResetsAt"/> is when the quota refills, when the agent said. Rows next to each other with the same
+/// <see cref="Group"/> sit under it as a heading, with <see cref="GroupNote"/> (what the group covers).
 /// </summary>
 public sealed record AcpChildUsageWindow(string Label)
 {
     public double? PercentUsed { get; init; }
     public string Value { get; init; } = "";
     public DateTimeOffset? ResetsAt { get; init; }
+    public string Group { get; init; } = "";
+    public string GroupNote { get; init; } = "";
 }
 
 /// <summary>

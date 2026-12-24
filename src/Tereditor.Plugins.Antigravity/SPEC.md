@@ -102,15 +102,13 @@ home and nobody signed in, its program's strings read). The registry now ships t
   then it wrote logs, an installation id and updater files under `<home>/antigravity-cli`. The CLI asks Google's quota service with its own
   login; tereditor never sees the token and calls no Google address itself. Whether a check counts against a quota is not confirmed (the
   ACP `/usage` makes no model call).
-- The JSON shape is not seen signed in. The changelog names `remaining_fraction` and `remaining_amount` (left out when the server has none);
-  the program's quota summary has groups (`display_name`, `buckets`) of buckets (`display_name`, `remaining_fraction` or `remaining_amount`,
-  `reset_time`, `window`, `disabled`). The reader goes by field name, never by a value's size: an object with `remaining_fraction` or
-  `remaining_amount` (camel case too), or any object in a `buckets` list, is a quota; a percent field elsewhere (the status line's
-  `context_window` has `used_percentage`) is not. `remaining_fraction` (0 to 1), and inside a bucket `remaining_percentage` or `used_percentage`, give a bar; a count
-  reads "N left"; a bucket with neither reads "No number given"; disabled buckets are left out. Names come from `display_name` (camel case
-  too, then `name`, `label`, `model`, `bucket_id`), with the window in brackets and the group's name in front when two share a name. A reset
-  is an RFC 3339 time, Unix seconds or milliseconds, a protobuf timestamp or `reset_in_seconds`. JSON with no quota, or output that is not
-  JSON, shows as plain text (control and format characters out, 2,000 characters at most); a failure shows the program's first error line.
+- Signed in, `agy usage --json` prints one line: `status`, a `response` with a tab-separated summary, token counts in `usage`, and
+  `command.data.groups[]` (`name`, `description` naming the models, `buckets[]`). A bucket has `id`, `name`, `window` (`weekly` or `5h`),
+  `remaining_fraction` (0 to 1) and, for a group in use, `reset_time` (RFC 3339). Captured on a real account; `AcpChildrenChecks.Usage.cs`
+  holds that output. The reader takes only `command.data.groups[]`. Each group is a heading with its models, each bucket a row: "Weekly" or
+  "Five hours" (another window keeps the bucket's name), "N% left" or "No number given", and the reset when there is one. A missing or
+  reshaped field is left out. JSON with no quota shows its `response` text, else all of it, as does output that is not JSON (control and
+  format characters out, 2,000 characters at most); a failure shows the program's first error line.
 
 The profile names `usage --json` for programs launched with `acp` first, so a registry install gets Check usage, and a wrapper or the old
 Python server runs nothing and says to update or reinstall the agent in Settings › ACP with its default arguments, or to type /usage in a
@@ -126,7 +124,7 @@ not listed. Capabilities: workspace hooks wait for trust; no subagents and no to
 files); plugins are not confirmed for ACP; servers from the IDE's own settings are not listed. User-configured MCP servers that ACP passes
 to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize`, and no
 code in its archive calls `settings.read_telemetry`, so the `telemetry.*` settings may not turn it off (not confirmed: the Go harness was not read). Account: no quota numbers and no cost over ACP (only the text of `/usage`; Check usage asks
-the CLI instead, and its JSON is not confirmed); a login in the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
+the CLI instead); a login in the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
 browser subagent's steps carry no parent id), the tool filter (`_meta.antigravity.enabledTools`), a status line and plugin install
 (Antigravity CLI only), and forms to edit its files (Open in the editor instead). The plugin shows a generic code glyph, not
 Antigravity's own mark, which tereditor does not ship.
@@ -144,9 +142,9 @@ every argument, value, header and address part that reaches no answer, and the h
 files, the values with comments and trailing commas, no values from an Hjson-only file, the trust verdict, `.aiexclude`, a protected
 `.aiexclude` write, and the headless tab's rows. Account: a login file with a sentinel token shows as signed in with its change time and never opens (the CLI token in the real layout and the older ACP file), no file shows not signed in, `GEMINI_HOME`
 moves it, a key in the entry's environment shows as set with its value nowhere, the host's environment is empty in the fixture, and the
-headless tab draws no link for a login file. Usage: the reader over JSON inferred from 1.5.32 (bars, counts, no number, a disabled bucket,
-shared names, every reset form, camel case, the real signed-out answer, a silent failure, plain text with control characters, JSON without a
-quota, the cut); over a fake `antigravity` in the real runtime (Unix), reading the tab runs nothing, a press runs `usage --json` once and later
+headless tab draws no link for a login file. Usage: the reader over the captured output (groups, models, remaining percent, reset times and
+their absence), missing and reshaped fields, the `response` fallback, the real signed-out answer, a silent failure, plain text with control
+characters, JSON without a quota, the cut; over a fake `antigravity` in the real runtime (Unix), reading the tab runs nothing, a press runs `usage --json` once and later
 reads reuse it with self-update off, a failure keeps the numbers and their time with the reason and a sentinel in its output reaches no log line, a slow program is stopped, two presses share one run, and a
-program without `acp` gets no button and is never run; the headless tab's hint, the button while it runs, bars and count rows, the reading's
+program without `acp` gets no button and is never run; the headless tab's hint, the button while it runs, group headings, rows and bars, the reading's
 age, the text fallback, a failed press that keeps the tab, and the reason without a button.

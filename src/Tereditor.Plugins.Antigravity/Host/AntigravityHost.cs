@@ -32,7 +32,7 @@ public sealed class AntigravityHost : PluginHostModule
             _ = Task.Run(async () =>
             {
                 AcpChildAnswer answer;
-                try { answer = ask.UsageOutput is { } usage ? new(ask.QueryId) { Usage = AntigravityUsage.Read(usage, DateTimeOffset.Now) } : Answer(ask, UserHome); }
+                try { answer = ask.UsageOutput is { } usage ? new(ask.QueryId) { Usage = AntigravityUsage.Read(usage) } : Answer(ask, UserHome); }
                 catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
                 {
                     context.Log.Warn("could not read Antigravity's files: " + error.Message);

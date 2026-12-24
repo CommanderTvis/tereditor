@@ -13,47 +13,43 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// Antigravity's Check usage: <c>antigravity usage --json</c> read into quota rows, run by ACP only when the button is pressed. The JSON below is
-/// inferred from Antigravity CLI 1.5.32 (its changelog and the field names in its program), not captured from a signed-in account.
+/// what a signed-in <c>agy usage --json</c> printed, unchanged.
 /// </summary>
 internal static partial class AcpChildrenChecks
 {
     private const string UsageJson = """
-        {"groups":[
-          {"display_name":"Gemini models","buckets":[
-            {"bucket_id":"gemini-pro","display_name":"Gemini 3 Pro","remaining_fraction":0.25,"reset_time":"2026-12-22T00:00:00Z"},
-            {"display_name":"Flash","remaining_amount":"12","reset_in_seconds":3600},
-            {"display_name":"Shared pool"},
-            {"display_name":"Old","remaining_fraction":0.5,"disabled":true}]},
-          {"display_name":"Claude models","buckets":[
-            {"display_name":"Gemini 3 Pro","remaining_fraction":1,"reset_time":{"seconds":"1798000000"}}]}]}
+        {"conversation_id":"","status":"SUCCESS","response":"Gemini Models\tWeekly Limit Remaining\t90%\t2026-12-28T12:17:01Z\nGemini Models\tFive Hour Limit Remaining\t100%\t2026-12-24T16:42:55Z\nClaude and GPT models\tWeekly Limit Remaining\t100%\t\nClaude and GPT models\tFive Hour Limit Remaining\t100%\t\n","duration_seconds":0,"num_turns":0,"usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},"command":{"name":"usage","data":{"description":"Within each group, models share a weekly limit and a 5-hour limit. Quota is consumed proportionally to the cost of the tokens. ...","groups":[{"name":"Gemini Models","description":"Models within this group: Gemini Neon, Gemini Carbon, Gemini Helium, Gemini Hydrogen, Orchestrator (Neon), Orchestrator (Carbon)","buckets":[{"id":"gemini-weekly","name":"Weekly Limit Remaining","description":"You have used some of your weekly limit, it will fully refresh in 4 days.","window":"weekly","remaining_fraction":0.8996492624282837,"reset_time":"2026-12-28T12:17:01Z"},{"id":"gemini-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1,"reset_time":"2026-12-24T16:42:55Z"}]},{"name":"Claude and GPT models","description":"Models within this group: Claude Opus 5.5, Claude Sonnet 5.5","buckets":[{"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1},{"id":"3p-5h","name":"Five Hour Limit Remaining","window":"5h","remaining_fraction":1}]}]}}}
         """;
 
-    private static readonly DateTimeOffset UsageNow = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
-
-    /// <summary>The reader alone: quotas by field name, labels, resets, the sign-in error, text that is not JSON, and JSON with no quota in it.</summary>
+    /// <summary>The reader alone: the captured output, missing and reshaped fields, the sign-in error, text that is not JSON, and JSON with no quota in it.</summary>
     private static void UsageParsing()
     {
-        var read = AntigravityUsage.Read(new(0, "loading…\n" + UsageJson, ""), UsageNow);
-        static string Rows(AcpChildUsage usage) => string.Join("; ", usage.Windows.Select(window => $"{window.Label}={window.PercentUsed?.ToString("0", System.Globalization.CultureInfo.InvariantCulture) ?? window.Value}"));
-        Require(Rows(read) == "Gemini models: Gemini 3 Pro=75; Flash=12 left; Shared pool=No number given; Claude models: Gemini 3 Pro=0",
-            "Buckets read by field name, a shared name gets its group, a count shows as left, no number says so, a disabled bucket is left out: " + Rows(read));
-        Require(read.Windows[0].ResetsAt == new DateTimeOffset(2026, 12, 22, 0, 0, 0, TimeSpan.Zero) && read.Windows[1].ResetsAt == UsageNow.AddHours(1)
-            && read.Windows[2].ResetsAt is null && read.Windows[3].ResetsAt == DateTimeOffset.FromUnixTimeSeconds(1_798_000_000), "Resets from a time, seconds from now, and a protobuf timestamp.");
-        Require(read.Text.Length == 0 && read.Problem.Length == 0, "A reading with quotas has no text and no problem.");
-        Require(Rows(AntigravityUsage.Read(new(0, """{"quotaBuckets":[{"remainingPercentage":40,"displayName":"Pro"}]}""", ""), UsageNow)) == "Pro=60"
-            && Rows(AntigravityUsage.Read(new(0, """{"buckets":[{"name":"Pro","used_percentage":130}]}""", ""), UsageNow)) == "Pro=100", "Camel case and percentages inside a bucket work, clamped to 100.");
-        Require(AntigravityUsage.Read(new(0, """{"context_window":{"used_percentage":40,"remaining_percentage":60}}""", ""), UsageNow) is { Windows.Count: 0 } context && context.Text.Contains("context_window", StringComparison.Ordinal),
-            "A percent field outside a bucket (the status line's context window) is not a quota: it shows as text.");
+        var read = AntigravityUsage.Read(new(0, "loading…\n" + UsageJson, ""));
+        static string Rows(AcpChildUsage usage) => string.Join("; ", usage.Windows.Select(window => $"{window.Group}/{window.Label}={window.Value}"));
+        Require(Rows(read) == "Gemini Models/Weekly=90% left; Gemini Models/Five hours=100% left; Claude and GPT models/Weekly=100% left; Claude and GPT models/Five hours=100% left",
+            "Each group's weekly and five-hour quota shows what remains: " + Rows(read));
+        Require(read.Windows.Select(window => window.ResetsAt).SequenceEqual(new DateTimeOffset?[]
+            { new(2026, 12, 28, 12, 17, 1, TimeSpan.Zero), new(2026, 12, 24, 16, 42, 55, TimeSpan.Zero), null, null }), "A group not in use has no reset time, and none is made up.");
+        Require(read.Windows[2].GroupNote == "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5" && read.Windows.All(window => window.PercentUsed is null)
+            && read.Text.Length == 0 && read.Problem.Length == 0, "A group says which models it covers, and a reading with quotas has no text and no problem.");
 
-        var signedOut = AntigravityUsage.Read(new(1, "", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"), UsageNow);
+        var reshaped = AntigravityUsage.Read(new(0, """
+            {"command":{"data":{"groups":[7,{"buckets":{}},{"name":3,"buckets":[null,"x",{"name":"Daily","window":"1d","remaining_fraction":"half","reset_time":12},{}]}]}}}
+            """, ""));
+        Require(Rows(reshaped) == "/Daily=No number given; /Quota=No number given" && reshaped.Windows.All(window => window.ResetsAt is null),
+            "Missing and reshaped fields are left out without a failure: " + Rows(reshaped));
+        foreach (var other in new[] { """{"command":"usage"}""", """{"command":{"data":[]}}""", """{"command":{"data":{"groups":{}}}}""", "{}", "[1]" })
+            Require(AntigravityUsage.Read(new(0, other, "")) is { Windows.Count: 0, Problem.Length: 0 } none && none.Text == other, "JSON with no quota shows as text, never as rows: " + other);
+        Require(AntigravityUsage.Read(new(0, """{"response":"Gemini Models\tWeekly\t90%"}""", "")).Text == "Gemini Models Weekly 90%", "Without groups, the program's own summary shows.");
+
+        var signedOut = AntigravityUsage.Read(new(1, "", "Error: Please sign in to view account usage. Launch the CLI without arguments to sign in.\n"));
         Require(signedOut is { Windows.Count: 0, Text.Length: 0 } && signedOut.Problem == "Please sign in to view account usage. Launch the CLI without arguments to sign in.",
             "The real signed-out answer (exit 1, error stream) is one problem line: " + signedOut.Problem);
-        Require(AntigravityUsage.Read(new(2, "", ""), UsageNow).Problem == "Antigravity printed no usage (exit code 2).", "A silent failure says so.");
-        var text = AntigravityUsage.Read(new(0, "Gemini 3 Pro: 25% left\u001b[0m\r\nresets in 3h\u202e", ""), UsageNow);
+        Require(AntigravityUsage.Read(new(2, "", "")).Problem == "Antigravity printed no usage (exit code 2).", "A silent failure says so.");
+        var text = AntigravityUsage.Read(new(0, "Gemini 3 Pro: 25% left\u001b[0m\r\nresets in 3h\u202e", ""));
         Require(text is { Windows.Count: 0, Problem.Length: 0 } && text.Text == "Gemini 3 Pro: 25% left[0m\nresets in 3h", "Text that is not JSON shows as plain text, control and format characters out: " + text.Text);
-        Require(AntigravityUsage.Read(new(0, "{}", ""), UsageNow).Text == "{}", "JSON with no quota shows as text, never as rows.");
-        Require(AntigravityUsage.Read(new(0, new string('x', 10_000), ""), UsageNow).Text.Length == AntigravityUsage.TextLimit, "The text is cut.");
-        Console.WriteLine("PASS ACP children: Antigravity's usage JSON read into quotas by field name, with resets, the sign-in error and the text fallback");
+        Require(AntigravityUsage.Read(new(0, new string('x', 10_000), "")).Text.Length == AntigravityUsage.TextLimit, "The text is cut.");
+        Console.WriteLine("PASS ACP children: Antigravity's captured usage JSON read into each group's remaining quota and reset, with the sign-in error and the text fallback");
     }
 
     /// <summary>
@@ -130,7 +126,9 @@ internal static partial class AcpChildrenChecks
     {
         var requests = new List<string>();
         AcpChildInfo next = new("Google Antigravity", answer) { CanCheckUsage = true };
-        var reading = AntigravityUsage.Read(new(0, UsageJson, ""), DateTimeOffset.Now) with { FetchedAt = DateTimeOffset.Now };
+        var reading = AntigravityUsage.Read(new(0, UsageJson, "")) with { FetchedAt = DateTimeOffset.Now };
+        // A child may also give a percent used, drawn as a bar.
+        reading = reading with { Windows = [.. reading.Windows, new("Bar") { PercentUsed = 75 }] };
         Func<object> usage = () => next with { Usage = reading };
         var answers = new Dictionary<string, Func<object>>
         {
@@ -155,9 +153,12 @@ internal static partial class AcpChildrenChecks
 
         Press(account);
         E2E.E2eWorkspace.Until(() => Named(account, "AcpChildUsageWindow").Count > 0);
-        Require(Named(account, "AcpChildUsageWindow").Count == 2 && Named(account, "AcpChildUsageCount").Select(control => (string)control.Tag!).SequenceEqual(["Flash", "Shared pool"]),
-            "The quotas with numbers are bars, the others rows.");
-        Require(Texts(account, "AcpChildUsagePercent").SequenceEqual(["75%", "0%"]), "Each bar shows its percent used: " + string.Join(", ", Texts(account, "AcpChildUsagePercent")));
+        Require(Named(account, "AcpChildUsageCount").Select(control => (string)control.Tag!).SequenceEqual(["Weekly", "Five hours", "Weekly", "Five hours"])
+            && Named(account, "AcpChildUsageWindow").Count == 1 && Texts(account, "AcpChildUsagePercent").SequenceEqual(["75%"]), "Quotas are rows, a percent used is a bar.");
+        Require(Texts(account, "AcpChildUsageGroup").SequenceEqual(["Gemini Models", "Claude and GPT models"]) && Texts(account, "AcpChildUsageGroupNote").Count == 2,
+            "Each group has one heading with its models.");
+        // The sample's reset times are fixed dates, so their words depend on today; the unused group has none.
+        Require(Texts(account, "AcpChildUsageReset").Count(text => text.Length > 0) == 2, "Only a quota with a reset time says when it resets.");
         Require(Texts(account, "AcpChildUsageRead").Single().StartsWith("Google Antigravity read this", StringComparison.Ordinal), "The reading says when it was read.");
         Require(Named(account, "AcpChildUsageCheck").Single().IsEnabled, "The button works again after the answer.");
         lock (requests) Require(requests.Count(name => name == AcpContract.ChildUsage.Name) == 1, "One press, one check.");

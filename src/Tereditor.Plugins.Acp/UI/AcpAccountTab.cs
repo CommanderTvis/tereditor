@@ -77,8 +77,16 @@ internal sealed class AcpAccountTab : AcpTab
         if (info.Usage is { } usage)
         {
             var index = 0;
+            var group = "";
             foreach (var window in usage.Windows)
             {
+                if (window.Group != group && (group = window.Group).Length > 0)
+                {
+                    var heading = Note(group, "UsageGroup");
+                    heading.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+                    section.Children.Add(heading);
+                    if (window.GroupNote.Length > 0) section.Children.Add(Note(window.GroupNote, "UsageGroupNote", hint: true));
+                }
                 if (window.PercentUsed is { } used)
                     section.Children.Add(Agent.UI.Account.UsageWindow("quota" + index++, window.Label, used, window.ResetsAt, Prefix));
                 else

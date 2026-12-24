@@ -95,7 +95,7 @@ What ACP provides for every child:
 - Check usage, when the profile names `UsageArgs` (and the launch arguments start with `UsageFirstArg`, when set): the Account tab shows a
   Check usage button; a press calls `childUsage`, which runs the agent's own program with those arguments (the entry's environment, standard
   input closed, the profile's `UsageVariables` under the entry's own, 30 seconds, both streams cut at 64 KiB, never twice at once per agent) and hands the output to the child in a `childAsk` with
-  `UsageOutput`. The child answers `AcpChildAnswer.Usage` (quotas with percent used or a value, reset times, else the output as plain text, or a
+  `UsageOutput`. The child answers `AcpChildAnswer.Usage` (quotas with percent used or a value, reset times, an optional group with a note, else the output as plain text, or a
   problem). ACP stamps the time and keeps the last reading in memory for this run of the app; a failed check keeps the last numbers with the
   reason. Nothing runs when a tab is read, and nothing runs in the background. Another program form says why and shows no button.
 - The pane: Context draws the files with `AgentContextList`, Capabilities the skills, hooks, MCP servers and plugins, Settings the values,
@@ -150,7 +150,7 @@ Defaults taken: every open question's default below. Status by slice:
    Checks: `--acp`, `--terminal-signals`, `--claude-chat-ui`.
 7. Built. Check usage: `AcpChildProfile.UsageArgs` and `UsageFirstArg`, `AcpContract.ChildUsage`, `AcpChildAsk.UsageOutput`,
    `AcpChildAnswer.Usage` and `AcpChildInfo.CanCheckUsage`, `UsageUnavailable` and `Usage` (`AcpChatHost.Usage.cs`). The Account tab draws the
-   quotas with `Account.UsageWindow` (a count as an `Account.Row`), the reading's age with `Account.Reading`, the text fallback and the
+   quotas with `Account.UsageWindow` (a value as an `Account.Row`, a group as a heading), the reading's age with `Account.Reading`, the text fallback and the
    problem, and the button ("Checking…" while it runs, off the UI thread). The answer to `/usage` in a chat is not read: it is chat text only.
 
 ## Open questions

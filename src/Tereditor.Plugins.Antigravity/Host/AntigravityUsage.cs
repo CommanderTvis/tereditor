@@ -8,35 +8,24 @@ using Tereditor.Plugins.Acp;
 namespace Tereditor.Plugins.Antigravity.Host;
 
 /// <summary>
-/// Reads what <c>antigravity usage --json</c> printed into quota rows. The field names come from Antigravity CLI 1.5.32 (its changelog names
-/// <c>remaining_fraction</c> and <c>remaining_amount</c>, left out when the server has no number; its quota summary has groups of buckets with a
-/// display name and a reset time). No signed-in output has been seen, so the reader matches by field name, never by a value's size, takes a
-/// percent field only inside a bucket, and shows the output as plain text when it finds no quota in it.
+/// Reads what <c>antigravity usage --json</c> printed into quota rows: <c>command.data.groups[].buckets[]</c>, each bucket with a <c>window</c>
+/// (<c>weekly</c> or <c>5h</c>), a <c>remaining_fraction</c> and, for a group in use, a <c>reset_time</c>. A missing or reshaped field is left
+/// out. Output with no quota in it shows as plain text: its <c>response</c> string, else the whole output.
 /// </summary>
 internal static class AntigravityUsage
 {
     /// <summary>The longest text fallback or problem kept; the program wrote it, so it is cut, not trusted.</summary>
     internal const int TextLimit = 2000;
 
-    private static readonly string[] NameKeys = ["display_name", "displayName", "name", "label", "title", "model", "bucket_id", "bucketId", "id"];
-    private static readonly string[] FractionKeys = ["remaining_fraction", "remainingFraction"];
-    private static readonly string[] RemainingPercentKeys = ["remaining_percentage", "remainingPercentage", "remaining_percent", "remainingPercent"];
-    private static readonly string[] UsedPercentKeys = ["used_percentage", "usedPercentage", "used_percent", "usedPercent"];
-    private static readonly string[] AmountKeys = ["remaining_amount", "remainingAmount", "remaining_count", "remainingCount"];
-    private static readonly string[] ResetKeys = ["reset_time", "resetTime", "resets_at", "resetsAt", "reset_at", "resetAt", "quota_reset_time", "quotaResetTime"];
-    private static readonly string[] ResetInKeys = ["reset_in_seconds", "resetInSeconds"];
-    private static readonly string[] BucketLists = ["buckets", "quota_buckets", "quotaBuckets"];
-
-    /// <summary>The reading for one run's output. <paramref name="now"/> turns a "resets in N seconds" into a time.</summary>
-    public static AcpChildUsage Read(AcpChildUsageOutput output, DateTimeOffset now)
+    /// <summary>The reading for one run's output.</summary>
+    public static AcpChildUsage Read(AcpChildUsageOutput output)
     {
         var stdout = output.Output.Trim();
         if (Parse(stdout) is { } root)
         {
-            var windows = new List<(string Group, AcpChildUsageWindow Window)>();
-            Walk(root, "", false, windows, now);
-            if (windows.Count > 0) return new() { Windows = Label(windows) };
-            return new() { Text = Plain(stdout) };
+            var windows = Windows(root);
+            if (windows.Count > 0) return new() { Windows = windows };
+            return new() { Text = Plain(Text(root, "response") is { Length: > 0 } response ? response : stdout) };
         }
         if (output.ExitCode != 0 || stdout.Length == 0)
         {
@@ -47,104 +36,55 @@ internal static class AntigravityUsage
         return new() { Text = Plain(stdout) };
     }
 
-    // The whole output as JSON, else the part from its first brace (a line of noise before it); null when neither is an object or array.
-    private static JsonNode? Parse(string text)
+    // The whole output as a JSON object, else the part from its first brace (a line of noise before it); null when neither is one.
+    private static JsonObject? Parse(string text)
     {
         foreach (var candidate in new[] { text, text.IndexOf('{') is var at and > 0 ? text[at..] : "" })
         {
             if (candidate.Length == 0) continue;
             try
             {
-                if (JsonNode.Parse(candidate) is { } node && node is JsonObject or JsonArray) return node;
+                if (JsonNode.Parse(candidate) is JsonObject node) return node;
             }
             catch (JsonException) { }
         }
         return null;
     }
 
-    // A bucket is an object with one of the two fields the changelog ties to `agy usage` (remaining_fraction, remaining_amount), or any object in a
-    // list named like buckets; the nearest named parent is its group. A percent field elsewhere (the status line's context_window) is not a quota.
-    private static void Walk(JsonNode? node, string group, bool inBucketList, List<(string, AcpChildUsageWindow)> found, DateTimeOffset now)
+    private static List<AcpChildUsageWindow> Windows(JsonObject root)
     {
-        switch (node)
+        var windows = new List<AcpChildUsageWindow>();
+        if (root["command"] is not JsonObject command || command["data"] is not JsonObject data || data["groups"] is not JsonArray groups) return windows;
+        foreach (var group in groups.OfType<JsonObject>())
         {
-            case JsonArray list:
-                foreach (var item in list) Walk(item, group, inBucketList, found, now);
-                break;
-            case JsonObject map:
-                if (inBucketList || Has(map, FractionKeys) || Has(map, AmountKeys))
+            if (group["buckets"] is not JsonArray buckets) continue;
+            var name = Line(group, "name");
+            var models = Line(group, "description");
+            foreach (var bucket in buckets.OfType<JsonObject>())
+            {
+                var label = Text(bucket, "window") switch
                 {
-                    if (Window(map, now) is { } window) found.Add((group, window));
-                    return;
-                }
-                var name = Text(map, NameKeys) ?? group;
-                foreach (var (key, child) in map)
-                    Walk(child, name, BucketLists.Contains(key, StringComparer.Ordinal) && child is JsonArray, found, now);
-                break;
+                    "weekly" => "Weekly",
+                    "5h" => "Five hours",
+                    _ => Line(bucket, "name") is { Length: > 0 } own ? own : "Quota"
+                };
+                double? left = bucket["remaining_fraction"] is JsonValue value && value.TryGetValue<double>(out var fraction) && double.IsFinite(fraction)
+                    ? Math.Clamp(fraction, 0, 1) * 100 : null;
+                windows.Add(new(label)
+                {
+                    Group = name,
+                    GroupNote = models,
+                    Value = left is { } percent ? percent.ToString("0", CultureInfo.InvariantCulture) + "% left" : "No number given",
+                    ResetsAt = DateTimeOffset.TryParse(Text(bucket, "reset_time"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at) ? at : null
+                });
+            }
         }
+        return windows;
     }
 
-    private static AcpChildUsageWindow? Window(JsonObject bucket, DateTimeOffset now)
-    {
-        if (Value(bucket, ["disabled"]) is JsonValue off && off.TryGetValue<bool>(out var disabled) && disabled) return null;
-        var label = Text(bucket, NameKeys) ?? "";
-        if (Text(bucket, ["window"]) is { } span) label = label.Length > 0 ? $"{label} ({span})" : span;
-        double? used = Number(bucket, FractionKeys) is { } fraction ? (1 - fraction) * 100
-            : Number(bucket, RemainingPercentKeys) is { } left ? 100 - left
-            : Number(bucket, UsedPercentKeys);
-        var amount = Number(bucket, AmountKeys);
-        return new(label)
-        {
-            PercentUsed = used is { } percent ? Math.Clamp(percent, 0, 100) : null,
-            Value = used is not null ? "" : amount is { } count ? count.ToString("0.##", CultureInfo.InvariantCulture) + " left" : "No number given",
-            ResetsAt = Reset(bucket, now)
-        };
-    }
+    private static string? Text(JsonObject map, string key) => map[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 
-    // A bucket without a name takes its group's; a name two buckets share gets its group's name in front.
-    private static List<AcpChildUsageWindow> Label(List<(string Group, AcpChildUsageWindow Window)> found)
-    {
-        var named = found.Select(pair => (pair.Group, Window: pair.Window.Label.Length > 0 ? pair.Window : pair.Window with { Label = pair.Group.Length > 0 ? pair.Group : "Quota" })).ToList();
-        var shared = named.GroupBy(pair => pair.Window.Label, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
-        return [.. named.Select(pair => shared.Contains(pair.Window.Label) && pair.Group.Length > 0 && pair.Group != pair.Window.Label
-            ? pair.Window with { Label = pair.Group + ": " + pair.Window.Label } : pair.Window)];
-    }
-
-    private static DateTimeOffset? Reset(JsonObject bucket, DateTimeOffset now)
-    {
-        switch (Value(bucket, ResetKeys))
-        {
-            case JsonValue value when value.TryGetValue<string>(out var text):
-                if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)) return at;
-                break;
-            case JsonValue value when value.TryGetValue<double>(out var unix) && unix > 0:
-                return unix > 1e12 ? DateTimeOffset.FromUnixTimeMilliseconds((long)unix) : DateTimeOffset.FromUnixTimeSeconds((long)unix);
-            case JsonObject stamp when stamp["seconds"] is JsonValue seconds:
-                if (seconds.TryGetValue<long>(out var s) || (seconds.TryGetValue<string>(out var t) && long.TryParse(t, CultureInfo.InvariantCulture, out s)))
-                    return s > 0 ? DateTimeOffset.FromUnixTimeSeconds(s) : null;
-                break;
-        }
-        return Number(bucket, ResetInKeys) is { } after and > 0 ? now.AddSeconds(after) : null;
-    }
-
-    private static bool Has(JsonObject map, string[] keys) => keys.Any(map.ContainsKey);
-
-    private static JsonNode? Value(JsonObject map, string[] keys) => keys.Select(key => map[key]).FirstOrDefault(node => node is not null);
-
-    private static string? Text(JsonObject map, string[] keys) =>
-        keys.Select(key => map[key] is JsonValue value && value.TryGetValue<string>(out var text) ? Plain(text).Replace('\n', ' ').Trim() : null).FirstOrDefault(text => text is { Length: > 0 });
-
-    // A number, or a string holding one (protobuf JSON writes 64-bit counts as strings).
-    private static double? Number(JsonObject map, string[] keys)
-    {
-        foreach (var key in keys)
-        {
-            if (map[key] is not JsonValue value) continue;
-            if (value.TryGetValue<double>(out var number) && double.IsFinite(number)) return number;
-            if (value.TryGetValue<string>(out var text) && double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && double.IsFinite(number)) return number;
-        }
-        return null;
-    }
+    private static string Line(JsonObject map, string key) => Plain(Text(map, key) ?? "").Replace('\n', ' ');
 
     /// <summary>Text the program wrote, as plain lines: control and format characters out (tabs become spaces), cut at <see cref="TextLimit"/>.</summary>
     internal static string Plain(string text)
