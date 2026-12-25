@@ -431,7 +431,7 @@ observes half a palette. That makes the brush names, and the manifest color keys
 
 ## Agent visualizations
 
-`VisualizationCard` renders raw JSON diagram, SVG or comparison arguments, with tolerant comparison reads. Hand-written SVG goes through `SvgSanitizer` (refusals and theme placeholders: the Visualize spec) into `MermaidView.FromSvg`.
+`VisualizationCard` renders raw JSON diagram, SVG or comparison arguments, with tolerant comparison reads. Hand-written SVG goes through `SvgSanitizer` (refusals and theme placeholders: the Visualize spec) into `MermaidView.FromSvg`. `WhenDrawn` says when every diagram in a card shows, and `Keep` carries zoom, pan, scroll position, keyboard focus and marked comparison text from a card to the one that replaces it (used by the Visualize pane).
 Its frames, options, bullet rows, loading/error states and pan/zoom chrome are compiled XAML. Interactive
 diagrams fill a companion; inline diagrams are capped and offer a fullscreen button. The kit owns no
 terminal or plugin state. A consumer supplies a render-verdict callback. Comparisons settle immediately;

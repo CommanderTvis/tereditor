@@ -300,6 +300,8 @@ public sealed partial class A2uiSurfaceView : Grid
 
     private void Act(Entry entry)
     {
+        // The keyboard still reaches a held picture; it stands for a surface the agent no longer has.
+        if (HoldsLast) return;
         // The action runs now, from this view's click, so an openUrl it calls asks here.
         var previous = session.OpenUrlHandler;
         session.OpenUrlHandler = AskToOpen;
@@ -391,7 +393,7 @@ public sealed partial class A2uiSurfaceView : Grid
     /// <summary>Writes a two-way bound value: into the local session (the view refreshes) and to the host.</summary>
     private void Write(Entry entry, string property, JsonNode? value)
     {
-        if (entry.Updating || entry.Node[property] is not JsonObject binding || binding["@path"]?.GetValue<string>() is not { } path) return;
+        if (entry.Updating || HoldsLast || entry.Node[property] is not JsonObject binding || binding["@path"]?.GetValue<string>() is not { } path) return;
         string absolute;
         try { absolute = JsonPointer.Resolve(path, entry.Node.Context.Scope); }
         catch (A2uiException) { return; }

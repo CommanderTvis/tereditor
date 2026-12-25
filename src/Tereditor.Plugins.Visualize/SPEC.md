@@ -32,19 +32,34 @@ The plugin is builtin and on by default.
   by the item that changed last, with "· N visualizations" when there are several (`CompanionRegistration.ShowsAllItems`).
 - `VisualizeItems` merges both state channels into one ordered list per tab: `drawing` and `surface:<id>`. An item keeps the place
   of its first appearance; a drawing the host already held when the client looked leads. An update never moves an item.
+- An item the user pressed, scrolled to, zoomed, typed or selected in is chosen (`VisualizeItems.Choose`; the choice outlives a
+  closed pane). While it is listed no update of another item moves the view, and no first drawing or surface takes the pane from
+  another companion. A button at the edge the changed item is beyond says "Updated: <title>" and goes there, which chooses that
+  item. It names the last change not seen yet and goes once half a pane of the item (or all of a smaller one) shows.
+- An item that is deleted keeps its place for a while, because agents often delete and create again under the same key: while the
+  turn that deleted it runs (`AgentPrompts` status busy or dialog), and 20 s when no such turn is known. The end of the turn ends
+  the wait. Meanwhile the chosen item, and whatever would leave an open pane empty, stays on screen as it was, takes no input and
+  reports no selection; other items go at once. Created again, it has its place, is still chosen, and is not a tab's "first". One
+  the user closes with its × is not waited for. When a chosen item is really gone its neighbor shows and the choice ends.
 - `VisualizationPane` holds one `PaneItem` per entry in one scrollable column (`ItemColumn`): `DrawingItem` or `SurfaceItem`. Items
   are never moved to another parent, so a value being typed, focus, caret, a diagram's zoom and scroll positions survive every
   other item's update.
 - One item fills the pane and the column does not scroll: a diagram pans and zooms at full height, a surface scrolls by itself.
   With several, each takes the height it needs. A diagram or SVG, and a surface's Source view, take at most 70% of the pane's height
   (at least 200 px), so a neighbor stays in sight. Comparisons and Markdown show whole.
-- The item that changed last comes into sight: the column scrolls to its top when less than half a pane of it (or all of a
+- A new revision of the drawing is laid out unseen (`DrawingStack`) until its diagrams are drawn, and then takes over in one step
+  with the zoom, pan, scroll position and keyboard focus (`VisualizationCard.Keep`). When the middle of the view no longer lies on
+  the new diagram it is fitted. A comparison's options are matched by name: an option keeps its diagram's zoom, and marked text
+  that still reads the same stays marked and is reported for the new revision. Zoom of a diagram inside a Markdown drawing and
+  marked Markdown text are not kept. A revision that does not render leaves the picture up for the host's rollback; if none comes
+  within a second the error shows. A surface keeps its controls while it is gone or has no root (`A2uiSurfaceView.KeepsLast`).
+- Without a choice the item that changed last comes into sight: the column scrolls to its top when less than half a pane of it (or all of a
   smaller one) shows. It is followed while it still grows (a diagram draws late) until the user presses, scrolls or types. While a
   text field in the pane has focus nothing scrolls away from it. When an item above changes its height, what the user looks at stays
   where it is.
 - One × at a time closes "the pane": a lone surface's header holds it (it deletes the surface, `CompanionChrome.OwnsClose`);
   for a drawing or a column the frame draws it and it only hides the pane. In a column each surface's own × deletes that surface.
-- A tab's first drawing and a tab's first surface each open the pane. Later updates leave it as the user left it.
+- A tab's first drawing and a tab's first surface each open the pane, except as said above. Later updates leave it as the user left it.
 - A selection in any item is the agent's current selection, one at a time: the last one made, also when the user goes back to one
   that is still marked. Each item reports as an editor of its own (`visualize:<workspace>:<tab>`, plus `:<surface>`), and one that
   ended is reported before the new one.
@@ -130,7 +145,7 @@ The plugin is builtin and on by default.
   `changed`; the UI half keeps its own per-workspace map built from that.
 - UI half: the companion's availability predicate subscribes to both state channels for the workspace it is asked about. A tab's first drawing calls
   `FocusCompanion`, so it opens the pane; a later revision only calls `Invalidate`, so the companion's
-  title follows the drawing and a pane the user closed stays closed. The pane renders the card interactively (a diagram pans and
+  title follows the drawing and a pane the user closed stays closed. One cleared and drawn again soon is a later revision here. The pane renders the card interactively (a diagram pans and
   zooms in place) and reports the verdict back through `report` once per shown revision, and the selected text (the kit's
   `VisualizationCard.SelectedText`: diagram labels or card text) through `select` after each pointer release or key
   when it changed. A publish for another
@@ -286,7 +301,8 @@ inline through `A2uiChatRenderer`; an `a2ui` call's surfaces show in the pane.
 ## Checks
 
 `--visualize-pane` (both kinds in one column: filling, bounds, order, coming into sight, typing, clearing, closing, selections),
-`--visualize-host`, `--visualize`, `--visualize-selection` (drawings), `--a2ui-conformance` (engine), `--a2ui-render` (renderer),
+`--visualize-choice` (the chosen item, the Updated button, drawing again, deleting and creating again, the first item and other
+companions, marked text), `--visualize-host`, `--visualize`, `--visualize-selection` (drawings), `--a2ui-conformance` (engine), `--a2ui-render` (renderer),
 `--a2ui-submit` (sending a press: idle, busy, dialog, draft, unknown, discard, chats, user presses only), `--a2ui-plugin` (surfaces in
 this plugin, and `A2uiToggleE2E`: all five tools off and on again in a workbench through the Settings › Plugins switch) and the chat
 checks `PromptInsert` and `InlineA2ui` (plain text without the renderer) in `claude-chat-ui-transcript`.
