@@ -616,3 +616,13 @@ Tereditor.Plugins.Agent.UI.AgentTabStatus.None = 0 -> Tereditor.Plugins.Agent.UI
 Tereditor.Plugins.Agent.UI.AgentTabStatus.Running = 1 -> Tereditor.Plugins.Agent.UI.AgentTabStatus
 Tereditor.Plugins.Agent.UI.AgentSettingsStyles
 Tereditor.Plugins.Agent.UI.AgentSettingsStyles.AgentSettingsStyles() -> void
+Tereditor.Plugins.Agent.UI.RefreshHost
+Tereditor.Plugins.Agent.UI.RefreshHost.RefreshHost() -> void
+Tereditor.Plugins.Agent.UI.RefreshHost.RefreshHost(Avalonia.Controls.Control! content) -> void
+Tereditor.Plugins.Agent.UI.RefreshHost.Take(Tereditor.Plugins.Agent.UI.RefreshButton! button) -> void
+Tereditor.Plugins.Agent.UI.RefreshSlot
+Tereditor.Plugins.Agent.UI.RefreshSlot.RefreshSlot() -> void
+Tereditor.Plugins.Agent.UI.RefreshSlot.RefreshSlot(Avalonia.Controls.Control! content) -> void
+static Tereditor.Plugins.Agent.UI.RefreshSlot.Claim(Avalonia.Controls.Panel! section) -> void
+static Tereditor.Plugins.Agent.UI.RefreshSlot.Title(Avalonia.Controls.Control! title) -> Tereditor.Plugins.Agent.UI.RefreshSlot!
+static Tereditor.Plugins.Agent.UI.RefreshSlot.ClaimToolbar(Avalonia.Controls.Control! toolbar) -> void

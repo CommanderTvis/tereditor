@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Plugins.ClaudeCode.UI;
@@ -77,6 +78,7 @@ internal static class ClaudeSettingsSurface
         }
         var toolbar = ScopedSetting.SettingsToolbar("Claude", host.Query, query => { host.Query = query; Fill(); },
             () => host.Compose("", null, current.KnownSettingKeys));
+        RefreshSlot.ClaimToolbar(toolbar);
         DockPanel.SetDock(toolbar, Dock.Top);
         view.Children.Add(toolbar);
         view.Children.Add(rows);

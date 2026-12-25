@@ -136,7 +136,7 @@ internal static class AgentConsistencyChecks
 
     private static readonly Dictionary<string, AgentContextChecks.Fixture> Fixtures = [];
 
-    private static AgentConfigPane Omp()
+    internal static AgentConfigPane Omp()
     {
         var fixture = new AgentContextChecks.Fixture();
         fixture.Answers[typeof(OmpStatus)] = new OmpStatus(true, "omp") { Version = "19.2.1", Source = OmpSources.Managed, Usable = true };
@@ -153,7 +153,7 @@ internal static class AgentConsistencyChecks
         return new OmpPanel(fixture.Context(), "ws");
     }
 
-    private static AgentConfigPane Pi()
+    internal static AgentConfigPane Pi()
     {
         var fixture = new AgentContextChecks.Fixture();
         fixture.Answers[typeof(PiStatus)] = new PiStatus(true, "managed") { Version = "1.7.0", Source = PiSources.Managed };
@@ -171,7 +171,7 @@ internal static class AgentConsistencyChecks
         return new PiConfigPanel(fixture.Context(), "ws");
     }
 
-    private static Control Codex()
+    internal static Control Codex()
     {
         var fixture = new AgentContextChecks.Fixture();
         fixture.Answers[typeof(CodexConfigSnapshot)] = new CodexConfigSnapshot(Work, Home + "/.codex", [], [],

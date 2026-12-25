@@ -127,18 +127,20 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
         {
             var text = Ui.Text(error, Ui.Danger, 13);
             text.Name = "ClaudeAccountError";
-            Children.Add(text);
+            Children.Add(new RefreshSlot(text));
             return;
         }
         if (account is null)
         {
-            Children.Add(Ui.Text("Reading account…", Ui.Muted, 13));
+            Children.Add(new RefreshSlot(Ui.Text("Reading account…", Ui.Muted, 13)));
             return;
         }
         if (account.Provider is { } provider) Children.Add(Account.Provider(provider, "Claude"));
         if (account.Governed is { } governed)
         {
-            Children.Add(Account.Governed(governed.Source, governed.Identity, governed.Plan, governed.Remaining, governed.Total, governed.TopUp, governed.RefillNext, governed.Problem, "Claude"));
+            var group = (Panel)Account.Governed(governed.Source, governed.Identity, governed.Plan, governed.Remaining, governed.Total, governed.TopUp, governed.RefillNext, governed.Problem, "Claude");
+            RefreshSlot.Claim((Panel)group.Children[0]);
+            Children.Add(group);
             return;
         }
         var identity = new StackPanel { Spacing = 4 };
@@ -187,6 +189,8 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
         }
         // The usage is Claude's own sign-in's; under another model source it does not apply.
         if (account.ProviderInternal) Children.Add(usage);
+        // The reload button is at the usage, which a press reads again; without usage, at the account.
+        RefreshSlot.Claim(account.ProviderInternal ? usage : identity);
 
         if (account.Version is { } version)
         {

@@ -31,7 +31,7 @@ public static class CodexAccountSurface
     /// <summary>The surface and its re-read, which keeps what is shown until the answer; <paramref name="reading"/> hears when a read starts and ends, on the UI thread.</summary>
     internal static (Control View, Action Reload) Create(IPluginUIContext context, Action<bool> reading)
     {
-        var host = new ContentControl { Content = Line("CodexAccountReading", "Reading account…", Ui.Muted), Margin = new Thickness(8) };
+        var host = new ContentControl { Content = new RefreshSlot(Line("CodexAccountReading", "Reading account…", Ui.Muted)), Margin = new Thickness(8) };
         var running = false;
         Reload();
         return (host, Reload);
@@ -56,7 +56,7 @@ public static class CodexAccountSurface
             // A canceled read leaves what is shown.
             catch (Exception error) when (error is not OperationCanceledException)
             {
-                next = () => Line("CodexAccountError", error.Message, Ui.Danger);
+                next = () => new RefreshSlot(Line("CodexAccountError", error.Message, Ui.Danger));
             }
             finally
             {
@@ -73,7 +73,11 @@ public static class CodexAccountSurface
     private static Control Render(CodexAccount account)
     {
         if (account.Governed is { } governed)
-            return Account.Governed(governed.Source, governed.Identity, governed.Plan, governed.Remaining, governed.Total, governed.TopUp, governed.RefillNext, governed.Problem, "Codex");
+        {
+            var group = (Panel)Account.Governed(governed.Source, governed.Identity, governed.Plan, governed.Remaining, governed.Total, governed.TopUp, governed.RefillNext, governed.Problem, "Codex");
+            RefreshSlot.Claim((Panel)group.Children[0]);
+            return group;
+        }
         var panel = new StackPanel { Name = "CodexAccount", Spacing = 16 };
         var identity = new StackPanel { Name = "CodexAccountSection", Spacing = 4 };
         identity.Children.Add(Account.Heading("Account"));
@@ -102,6 +106,8 @@ public static class CodexAccountSurface
         if (account.UsageFetchedAt is { } fetched && DateTimeOffset.TryParse(fetched, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var reading))
             usage.Children.Add(Account.Reading("Codex", reading, "CodexUsageAge"));
         panel.Children.Add(usage);
+        // The reload button is at the usage, which a press reads again.
+        RefreshSlot.Claim(usage);
 
         if (account.Version is { } version)
         {

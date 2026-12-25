@@ -42,8 +42,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private string workspaceId;
     private readonly StackPanel scopeBlock = new() { Name = "ClaudeConfigScope", Margin = new Thickness(8, 0, 8, 4) };
     private readonly StackPanel notices = new();
-    private readonly DockPanel headerRow = new() { Margin = new Thickness(0, 4, 8, 0), ZIndex = 1 };
-    // One button for every surface: it sits in headerRow, except on Capabilities, whose heading row takes it.
+    private readonly RefreshHost headerHost, bodyHost;
+    // One button for every surface: the title's host holds it on Context, the body's host elsewhere, over the one RefreshSlot in there.
     private readonly RefreshButton refresh;
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private Surface surface = Surface.Context;
@@ -77,21 +77,19 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         usageView.RetryRequested += () => LoadUsage(refresh: true);
         Name = "ClaudeConfigPanel";
         Background = Ui.Sidebar;
-        var header = headerRow;
         auto = new ClaudeAutoRefresh(() => DateTimeOffset.UtcNow, () => TopLevel.GetTopLevel(this) is Window { IsActive: true, WindowState: not WindowState.Minimized } && IsEffectivelyVisible,
             () => usagePending || contextUsage?.Running == true || account?.Busy == true, LastRead, Refresh);
         refresh = new RefreshButton { Name = "ClaudeConfigRefresh", Tip = "Refresh usage and context (also runs hourly)" };
         refresh.Click += (_, _) => Refresh();
-        refresh.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel.SetDock(refresh, Dock.Right);
-        header.Children.Add(refresh);
-        // The button shares the title's row; the title wraps to its left.
-        header.Children.Add(scopeBlock);
-        SetDock(header, Dock.Top);
-        Children.Add(header);
+        headerHost = new RefreshHost(scopeBlock);
+        headerHost.Take(refresh);
+        headerHost.Margin = new Thickness(0, 4, 0, 0);
+        SetDock(headerHost, Dock.Top);
+        Children.Add(headerHost);
         SetDock(notices, Dock.Top);
         Children.Add(notices);
-        Children.Add(new ScrollViewer { Name = "ClaudeConfigBody", Content = body, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        bodyHost = new RefreshHost(body);
+        Children.Add(new ScrollViewer { Name = "ClaudeConfigBody", Content = bodyHost, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         AttachedToVisualTree += (_, _) => Start();
         DetachedFromVisualTree += (_, _) =>
         {
@@ -426,12 +424,12 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         scopeBlock.Tag = session is not null ? "session" : "workspace";
         if (session is not null)
         {
-            scopeBlock.Children.Add(Wrapped(Ui.Text($"Context of Claude in tab {TabNames.Quote(session.Title)}", Ui.Muted, 13)));
+            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text($"Context of Claude in tab {TabNames.Quote(session.Title)}", Ui.Muted, 13))));
             scopeBlock.Children.Add(new PathLine { Path = snapshot?.Root });
         }
         else
         {
-            scopeBlock.Children.Add(Wrapped(Ui.Text(activeTab is not null ? $"No Claude in tab {TabNames.Quote(activeTab.Title)}" : "No terminal open", Ui.Muted, 13)));
+            scopeBlock.Children.Add(RefreshSlot.Title(Wrapped(Ui.Text(activeTab is not null ? $"No Claude in tab {TabNames.Quote(activeTab.Title)}" : "No terminal open", Ui.Muted, 13))));
             scopeBlock.Children.Add(Ui.Note("Showing what a new session here would load", Ui.Hint, 12));
         }
         var rightClick = Ui.Text("Right-click to turn off tool/skill to save tokens", Ui.Hint, 12);
@@ -456,7 +454,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         var key = (surface, snapshotKey, nestedKey, reachedKey + liveKey, error, settingsQuery, memoryKey);
         if (rendered == key) return;
         rendered = key;
-        PlaceRefresh();
+        (surface == Surface.Context ? headerHost : bodyHost).Take(refresh);
+        headerHost.IsVisible = surface == Surface.Context;
         notices.Children.Clear();
         if (error is not null)
         {
@@ -482,7 +481,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             notices.Children.Add(row);
         }
         body.Content = snapshot is null
-            ? Padded(Ui.Note("Reading configuration…", Ui.Muted, 13))
+            ? Padded(new RefreshSlot(Ui.Note("Reading configuration…", Ui.Muted, 13)))
             : surface switch
             {
                 Surface.Context => ContextSurface(WithNestedRules(snapshot.Context, below?.Rules ?? [])),
@@ -492,30 +491,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             };
     }
 
-    // The Context surface has the title's row for the button, and the capabilities list has its heading row. On the
-    // other surfaces the button would sit alone on a row: the row takes no height, so the button floats over the first
-    // row of the surface, which leaves room for it at its right end.
-    private void PlaceRefresh()
-    {
-        var inList = surface == Surface.Capabilities && snapshot is not null;
-        if (!inList && refresh.Parent != headerRow)
-        {
-            (refresh.Parent as Panel)?.Children.Remove(refresh);
-            headerRow.Children.Insert(0, refresh);
-        }
-        var floats = !inList && surface != Surface.Context;
-        headerRow.IsVisible = !inList;
-        headerRow.Margin = new Thickness(0, 4, 8, floats ? -24 : 0);
-        var reserve = new Thickness(0, 0, floats ? 32 : 0, 0);
-        notices.Margin = reserve;
-        body.Padding = reserve;
-    }
-
-    Button IClaudeCapabilityHost.RefreshButton()
-    {
-        (refresh.Parent as Panel)?.Children.Remove(refresh);
-        return refresh;
-    }
+    RefreshSlot? IClaudeCapabilityHost.RefreshSlot() => new();
 
     private ClaudeAccountSurface Account()
     {

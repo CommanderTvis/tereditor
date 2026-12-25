@@ -806,7 +806,7 @@ internal static class ClaudeContextChecks
         public List<string> Calls { get; } = [];
         public string? ProjectRoot { get; set; } = "/work/project";
         public Avalonia.Controls.Control TereditorTools() => Tereditor.Plugins.Agent.UI.TereditorToolsRow.Create(Tereditor.Plugins.Agent.UI.TereditorToolsState.Provided);
-        public Avalonia.Controls.Button? RefreshButton() => null;
+        public Tereditor.Plugins.Agent.UI.RefreshSlot? RefreshSlot() => null;
         public void Open(string path, IReadOnlyList<string>? keyPath) => Calls.Add("open " + path);
         public void Review(PendingEdit pending) => Calls.Add("review");
         public void Uninstall(PluginUninstallTarget target) => Calls.Add("uninstall " + target.Name);

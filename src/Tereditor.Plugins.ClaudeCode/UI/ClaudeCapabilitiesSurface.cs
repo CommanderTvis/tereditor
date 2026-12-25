@@ -19,7 +19,7 @@ internal interface IClaudeCapabilityHost
     /// <summary>The shared tereditor tools row, which reads its list when the tab is shown.</summary>
     Control TereditorTools();
     /// <summary>The pane's refresh button, free of any parent, for the heading row; null when there is none.</summary>
-    Button? RefreshButton();
+    RefreshSlot? RefreshSlot();
     void Open(string path, IReadOnlyList<string>? keyPath);
     void Review(PendingEdit pending);
     void Uninstall(PluginUninstallTarget target);
@@ -154,7 +154,7 @@ internal sealed class ClaudeCapabilitiesSurface(IClaudeCapabilityHost pane, IRea
             DockPanel.SetDock(addButton, Dock.Right);
             adding.Children.Add(addButton);
             // Docked after "+", so it sits to its left.
-            if (pane.RefreshButton() is { } refresh)
+            if (pane.RefreshSlot() is { } refresh)
             {
                 DockPanel.SetDock(refresh, Dock.Right);
                 adding.Children.Add(refresh);

@@ -37,6 +37,7 @@ internal static class RefreshButtonChecks
         Codex();
         Pi();
         Omp();
+        RefreshLayoutChecks.Run();
         Console.WriteLine("PASS agent refresh button");
     }
 
@@ -90,8 +91,13 @@ internal static class RefreshButtonChecks
 
     private static ClaudeConfigSnapshot Config() => new("w", "/work", [], [], [], [], [], []);
 
-    private static void AnswerClaude(Host host, ClaudeContextUsage usage)
+    // The pane sends each read from the thread pool, so one can arrive after another. An answer given before its request is lost.
+    private static void Asked(Shown shown, Host host, params PluginMethodSpec[] methods) =>
+        shown.Until(() => methods.All(method => host.Pending(method) > 0), "The pane asks for " + string.Join(", ", methods.Select(method => method.Name)) + ".");
+
+    private static void AnswerClaude(Shown shown, Host host, ClaudeContextUsage usage)
     {
+        Asked(shown, host, ClaudeCodeContract.ContextUsageGet, ClaudeCodeContract.ConfigGet, ClaudeCodeContract.NestedRules);
         host.Answer(ClaudeCodeContract.ContextUsageGet, usage);
         host.Answer(ClaudeCodeContract.ConfigGet, Config());
         host.Answer(ClaudeCodeContract.McpList, new McpListResult([]));
@@ -108,7 +114,7 @@ internal static class RefreshButtonChecks
         var measured = Measured();
         var measuring = Measured(running: true);
 
-        shown.Until(() => host.Pending(ClaudeCodeContract.ContextUsageGet) == 1, "The pane asks for the context when shown.");
+        Asked(shown, host, ClaudeCodeContract.ContextUsageGet, ClaudeCodeContract.ConfigGet);
         Require(button.Turning && button.Work == "Measuring", "The first measurement turns the icon.");
         Require(Equals(host.Scope(ClaudeCodeContract.ContextUsage), new StatusSnapshotParams("w")) && ClaudeCodeContract.ContextUsage.Snapshot == ClaudeCodeContract.ContextUsageSnapshot.Name,
             "The usage channel is a keyed state channel, so a run that ends while the pane subscribes is read again, not lost.");
@@ -118,7 +124,11 @@ internal static class RefreshButtonChecks
         Require(button.Turning, "The icon turns beside that text.");
         host.Publish(ClaudeCodeContract.ContextUsage, new ContextUsageChanged("w"));
         shown.Until(() => host.Pending(ClaudeCodeContract.ContextUsageGet) == 1, "The host's news makes the pane read again.");
-        AnswerClaude(host, measured);
+        // The news reads only the context. The first read's configuration was answered above and its nested rules are still held.
+        Asked(shown, host, ClaudeCodeContract.ContextUsageGet, ClaudeCodeContract.NestedRules, ClaudeCodeContract.McpList);
+        host.Answer(ClaudeCodeContract.ContextUsageGet, measured);
+        host.Answer(ClaudeCodeContract.NestedRules, new ClaudeNestedRules("/work", [], []));
+        host.Answer(ClaudeCodeContract.McpList, new McpListResult([]));
         shown.Until(() => button.Work is null && !button.Turning, "Success stops the icon.");
         Require(!status().IsVisible, "A finished measurement has no line.");
         var idle = shown.Layout(panel, button);
@@ -132,7 +142,7 @@ internal static class RefreshButtonChecks
         shown.Press(button);
         Require(host.Asked(ClaudeCodeContract.ContextUsageGet) == asked && host.Asked(ClaudeCodeContract.ConfigGet) == configs, "A second press starts nothing.");
         // The request returns at once while the host measures on.
-        AnswerClaude(host, measuring);
+        AnswerClaude(shown, host, measuring);
         shown.Run(1200);
         Require(button.Turning && button.Work == "Measuring", "The icon turns for as long as the host measures, past the first turn.");
         Require(!status().IsVisible && !Texts(panel).Any(text => text.StartsWith("Measuring", StringComparison.Ordinal)), "No text line repeats what the icon shows.");
@@ -151,8 +161,10 @@ internal static class RefreshButtonChecks
         shown.Until(() => host.Pending(ClaudeCodeContract.ContextUsageGet) == 1, "Retry asks the host.");
         Require(button.Turning && button.Work == "Measuring", "Retry turns the icon.");
         host.Answer(ClaudeCodeContract.ContextUsageGet, Measured(running: true, error: "no report"));
-        shown.Until(() => !retry.IsEnabled, "Retry cannot start a second run.");
-        Require(retry.IsVisible && shown.Layout(panel, button) == failed, "The failure stays in place while measuring again.");
+        // A pressed button shrinks for a moment, and its label with it: the places are compared once Retry is back at full size.
+        shown.Until(() => !retry.IsEnabled && !retry.GetVisualDescendants().Any(Animated), "Retry cannot start a second run.");
+        var again = shown.Layout(panel, button);
+        Require(retry.IsVisible && again == failed, $"The failure stays in place while measuring again. Retry shown: {retry.IsVisible}.\nBefore:\n{failed}\nAfter:\n{again}");
         host.Publish(ClaudeCodeContract.ContextUsage, new ContextUsageChanged("w"));
         shown.Until(() => host.Pending(ClaudeCodeContract.ContextUsageGet) == 1, "The end of the retry is read.");
         host.Cancel(ClaudeCodeContract.ContextUsageGet);
@@ -160,7 +172,7 @@ internal static class RefreshButtonChecks
 
         // A canceled configuration read stops it too.
         shown.Press(button);
-        shown.Until(() => host.Pending(ClaudeCodeContract.ConfigGet) == 1, "A press reads the configuration.");
+        Asked(shown, host, ClaudeCodeContract.ContextUsageGet, ClaudeCodeContract.ConfigGet, ClaudeCodeContract.NestedRules);
         host.Answer(ClaudeCodeContract.ContextUsageGet, measured);
         host.Cancel(ClaudeCodeContract.ConfigGet);
         host.Cancel(ClaudeCodeContract.NestedRules);
@@ -174,7 +186,7 @@ internal static class RefreshButtonChecks
         using var shown = new Shown(panel, 360);
         var button = Find<RefreshButton>(panel, "ClaudeConfigRefresh");
         var account = new ClaudeAccount(true, [new("five_hour", "Session", 30, ClaudeUsageSeverity.Normal)]) { ProviderInternal = true, UsageFetchedAt = "2026-01-01T00:00:00Z" };
-        AnswerClaude(host, Measured());
+        AnswerClaude(shown, host, Measured());
         shown.Until(() => !button.Turning, "The pane is idle once read.");
         panel.ShowTab(AgentPaneTab.Account);
         shown.Until(() => host.Pending(ClaudeCodeContract.Account) == 1, "The Account tab reads the account.");
@@ -182,12 +194,17 @@ internal static class RefreshButtonChecks
         host.Answer(ClaudeCodeContract.Account, account);
         shown.Until(() => !button.Turning, "The account read stops it.");
         var idle = shown.Layout(panel, button);
+        var host0 = button.Parent;
         // A failure comes last: the tab then shows its error in place of the reading.
         foreach (var end in new[] { "success", "cancel", "failure" })
         {
             shown.Press(button);
             shown.Until(() => host.Pending(ClaudeCodeContract.Account) == 1, "A press reads the account again.");
-            AnswerClaude(host, Measured());
+            button.Focus(NavigationMethod.Tab);
+            // On the Account tab a press reads the configuration and the account, and no context.
+            Asked(shown, host, ClaudeCodeContract.ConfigGet, ClaudeCodeContract.NestedRules);
+            host.Answer(ClaudeCodeContract.ConfigGet, Config());
+            host.Answer(ClaudeCodeContract.NestedRules, new ClaudeNestedRules("/work", [], []));
             shown.Run(100);
             Require(button.Turning && button.Work == "Refreshing", "The icon turns while the account is read.");
             Require(Texts(panel).Any(text => text.StartsWith("Claude Code read this ", StringComparison.Ordinal)) && !Texts(panel).Any(text => text.StartsWith("Asking", StringComparison.Ordinal)),
@@ -196,6 +213,9 @@ internal static class RefreshButtonChecks
             if (end == "success") host.Answer(ClaudeCodeContract.Account, account);
             else if (end == "failure") host.Fail(ClaudeCodeContract.Account);
             else host.Cancel(ClaudeCodeContract.Account);
+            shown.Run(100);
+            Require(button.Parent == host0 && button.IsFocused && Equals(ToolTip.GetTip(button), "Refresh usage and context (also runs hourly)") == (button.Work is null),
+                "A new reading builds the rows again and leaves the button, its focus and its tooltip.");
             shown.Until(() => !button.Turning && button.Work is null, "The icon stops after a " + end + ".");
         }
     }

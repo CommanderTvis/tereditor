@@ -88,13 +88,14 @@ public static class CodexPanel
         string? error = null;
         var surface = Surface.Context;
         var root = new CodexPanelFrame();
-        var refresh = root.FindControl<RefreshButton>("CodexConfigRefresh")!;
+        var refresh = new RefreshButton { Name = "CodexConfigRefresh" };
         bool reading = false, readingAccount = false;
         var notices = root.FindControl<StackPanel>("Notices")!;
         var errorText = root.FindControl<TextBlock>("CodexConfigError")!;
-        var body = root.FindControl<ScrollViewer>("Body")!;
+        var body = root.FindControl<ContentControl>("BodyContent")!;
+        var headerHost = root.FindControl<RefreshHost>("HeaderHost")!;
+        var bodyHost = root.FindControl<RefreshHost>("BodyHost")!;
         var scope = root.FindControl<StackPanel>("CodexConfigScope")!;
-        var header = root.FindControl<DockPanel>("CodexConfigHeader")!;
         var scopeHeading = root.FindControl<TextBlock>("CodexConfigScopeHeading")!;
         var scopeDetail = root.FindControl<TextBlock>("CodexConfigScopeDetail")!;
         var scopeFolder = root.FindControl<ContentControl>("CodexConfigScopeFolder")!;
@@ -180,14 +181,9 @@ public static class CodexPanel
             Spin();
 
             scope.IsVisible = surface == Surface.Context;
-            // Without the title block the button would sit alone on a row: the row takes no height, so the button floats over
-            // the first row of the surface, which leaves room for it at its right end.
-            header.Margin = new Thickness(0, 4, 8, scope.IsVisible ? 0 : surface == Surface.Capabilities ? -28 : -24);
-            var reserve = new Thickness(0, 0, scope.IsVisible ? 0 : 32, 0);
-            notices.Margin = reserve;
-            errorText.Margin = reserve;
-            // The Capabilities title row has its button slot right where the refresh button is, so that tab keeps its full width.
-            body.Padding = surface == Surface.Capabilities ? default : reserve;
+            // The title's host holds the button on Context, the body's host elsewhere.
+            headerHost.IsVisible = scope.IsVisible;
+            (scope.IsVisible ? headerHost : bodyHost).Take(refresh);
             scope.Tag = session is not null ? "session" : "workspace";
             if (session is not null)
             {
@@ -225,7 +221,7 @@ public static class CodexPanel
             }
 
             body.Content = surface == Surface.Account ? (account ??= CodexAccountSurface.Create(context, ReadingAccount)).View
-                : snapshot is null ? Padded(Ui.Note("Reading Codex configuration…", Ui.Muted, 13))
+                : snapshot is null ? Padded(new RefreshSlot(Ui.Note("Reading Codex configuration…", Ui.Muted, 13)))
                 : surface switch
                 {
                     Surface.Context => ContextSurface(snapshot),
@@ -288,13 +284,22 @@ public static class CodexPanel
             return frame;
         }
 
-        Control SettingsSurface(CodexConfigSnapshot current) => CodexSettingsSurface.Create(current.ProjectTrusted, current.Settings, Save, Open, text => context.CopyText(text, "Copied"));
+        Control SettingsSurface(CodexConfigSnapshot current)
+        {
+            var view = CodexSettingsSurface.Create(current.ProjectTrusted, current.Settings, Save, Open, text => context.CopyText(text, "Copied"));
+            RefreshSlot.ClaimToolbar((Control)view.FindControl<ContentControl>("Toolbar")!.Content!);
+            return view;
+        }
 
         Control CapabilitiesSurface(CodexConfigSnapshot current)
         {
             var frame = new StackPanel { Name = "CodexCapabilities" };
             // Codex takes servers and hooks from its own files, so there is nothing to add from here.
-            frame.Children.Add(AgentCapabilities.Header("Codex", "CodexCapability"));
+            var title = (Border)AgentCapabilities.Header("Codex", "CodexCapability");
+            var slot = new RefreshSlot();
+            DockPanel.SetDock(slot, Dock.Right);
+            ((DockPanel)title.Child!).Children.Insert(0, slot);
+            frame.Children.Add(title);
             frame.Children.Add(context.Host().HostPlatform == HostPlatform.Windows
                 ? new TereditorToolsView(context, () => workspaceId, TereditorToolsState.Unavailable, "tereditor cannot add its server to Codex launches on Windows.", "Codex")
                 : context.Settings<CodexSettings>().Mcp
