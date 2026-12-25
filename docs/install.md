@@ -18,7 +18,7 @@ brew install --cask commandertvis/homebrew/tereditor
 The cask always downloads the current nightly, so update it with
 `brew upgrade --cask --greedy commandertvis/homebrew/tereditor`.
 
-If you downloaded the disk image, macOS blocks the first launch. Move tereditor to Applications, then run this command in Terminal. It tells macOS to allow this download. Homebrew does this for you.
+If you use the `.dmg`, move the app to Applications, then run this in Terminal:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/tereditor.app

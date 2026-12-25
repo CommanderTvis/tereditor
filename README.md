@@ -5,7 +5,7 @@
 <img src="docs/screenshots/desktop-workbench.png" alt="The tereditor workbench: projects and agent worktrees with their diff counts on the left, an orchestrating Claude Code terminal and its task board in the center, the file tree and the Claude Code context pane on the right" width="900">
 
 > [!NOTE]
-> tereditor is an alpha version. The desktop app targets macOS first, and Windows, Linux, Android and web builds ship too.
+> Alpha. macOS first. Windows, Linux, Android and web builds ship too.
 
 ## Highlights
 
@@ -13,7 +13,7 @@
 <tr>
 <td width="38%" valign="top">
 <b>Claude Code without the configuration chaos</b><br><br>
-Instructions, skills, tools and settings are scattered across files and layers. The Claude Code pane’s Context tab lists everything a new session starts with and what each item costs in tokens, and Settings edits go through a diff you review first.<br><br>
+See everything a new session starts with, and what each item costs in tokens. Review every settings change as a diff.<br><br>
 <a href="docs/agents.md#panes">Docs →</a>
 </td>
 <td width="62%">
@@ -23,7 +23,7 @@ Instructions, skills, tools and settings are scattered across files and layers. 
 <tr>
 <td width="38%" valign="top">
 <b>Worktrees that are ready to work</b><br><br>
-Create a <a href="https://git-scm.com/docs/git-worktree">Git worktree</a> for a task yourself, or hand an agent several tasks at once and it creates a separate worktree for each through <a href="https://modelcontextprotocol.io">MCP</a> tools. Agents work in the workspace you prepared when a task needs no isolation, and they remove the worktrees they made once the work is preserved. New worktrees start with your <a href="https://mise.jdx.dev">mise</a>, <a href="https://direnv.net">direnv</a> and Python environments applied, and chips under each terminal show what was applied.<br><br>
+You or your agent create a <a href="https://git-scm.com/docs/git-worktree">Git worktree</a> per task. Your <a href="https://mise.jdx.dev">mise</a>, <a href="https://direnv.net">direnv</a> and Python environments are already applied.<br><br>
 <a href="docs/agents.md#worktrees">Docs →</a>
 </td>
 <td width="62%">
@@ -33,7 +33,7 @@ Create a <a href="https://git-scm.com/docs/git-worktree">Git worktree</a> for a 
 <tr>
 <td width="38%" valign="top">
 <b>See what your agents are running</b><br><br>
-The Processes pane shows language servers, agents and everything they started as a tree, with CPU and memory for each row. You can stop one process or a whole group. tereditor also guards against runaway programs, because macOS has no out-of-memory killer of its own. It warns when a terminal nears its memory limit, then stops the biggest program and tells you what it stopped and why. Your shell stays alive, and your agent is the last thing it stops.<br><br>
+Agents, language servers and everything they started, with CPU and memory. Stop one process or a whole group. A memory limit stops runaway programs.<br><br>
 <a href="docs/agents.md#processes">Docs →</a>
 </td>
 <td width="62%">
@@ -43,7 +43,7 @@ The Processes pane shows language servers, agents and everything they started as
 <tr>
 <td width="38%" valign="top">
 <b>Your PC from your phone</b><br><br>
-The Android app is a client for tereditor on your PC. You can browse and edit files, read Markdown and diffs, and use the host's terminals and agents while the work keeps running there. The phone needs only a free Tailscale account (Tailscale app not needed).<br><br>
+Files, diffs, terminals and agents from your PC, on Android. Needs a free Tailscale account, not the Tailscale app.<br><br>
 <a href="docs/android.md">Docs →</a>
 </td>
 <td width="62%">
@@ -53,7 +53,7 @@ The Android app is a client for tereditor on your PC. You can browse and edit fi
 <tr>
 <td width="38%" valign="top">
 <b>Agents show, not just tell</b><br><br>
-Diagrams, option comparisons, tables, forms and choices, in one pane beside the terminal or chat. You can answer there, and the answer goes back to the agent. Forms and layouts use <a href="https://a2ui.org">A2UI</a> 1.0.<br><br>
+Diagrams, comparisons and <a href="https://a2ui.org">A2UI</a> forms beside the terminal. Your answers go back to the agent.<br><br>
 <a href="docs/agents.md#visualize">Docs →</a>
 </td>
 <td width="62%">
@@ -63,7 +63,7 @@ Diagrams, option comparisons, tables, forms and choices, in one pane beside the 
 <tr>
 <td width="38%" valign="top">
 <b>Language servers for cloud Claude Code</b><br><br>
-Headless tereditor runs inside a cloud session of Claude Code on <a href="https://claude.ai/code">claude.ai/code</a>. The cloud agent gets the same code tools as an agent on your desktop: go to definition, find references and diagnostics from real language servers, so it does not have to guess with grep. Paste one setup script into a cloud environment.<br><br>
+Definitions, references and diagnostics on <a href="https://claude.ai/code">claude.ai/code</a>, instead of grep. Paste one setup script.<br><br>
 <a href="docs/headless-cloud.md">Docs →</a>
 </td>
 <td width="62%">
@@ -74,21 +74,19 @@ Headless tereditor runs inside a cloud session of Claude Code on <a href="https:
 
 ### Agents
 
-- <img src="docs/icons/claude.svg" alt="" height="20" align="top"> [Claude Code](https://code.claude.com/docs/en/overview) runs in a workspace terminal, or as a chat over its stream-json protocol. Its pane shows the context it starts with, settings, capabilities and account.
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codex-dark.svg"><img src="docs/icons/codex-light.svg" alt="" height="20" align="top"></picture> [Codex](https://github.com/openai/codex) runs in a workspace terminal, with launchers, resume and status. It has no chat view yet.
-- [Pi](https://github.com/earendil-works/pi) has early support. It opens as a chat over Pi's RPC mode, or runs Pi's own interface in a terminal when you choose Terminal. Settings › Pi can download a pinned Pi, which runs on Bun. Its pane installs and removes Pi packages.
-- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/omp-dark.svg"><img src="docs/icons/omp-light.svg" alt="" height="20" align="top"></picture> [omp](https://omp.sh) has basic early support. It runs in a workspace terminal, from a pinned copy that runs on Bun or from your own command.
-- Agents over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP) have early support, in the chat view. Each ACP agent has its own chip in the Agent pane. Each agent handles its own sign-in, and tereditor does not ask for credentials.
-- Model providers keeps your provider API keys. It can start Claude Code, Codex, Pi and omp with a provider, when the agent takes that provider's API.
+- <img src="docs/icons/claude.svg" alt="" height="20" align="top"> [Claude Code](https://code.claude.com/docs/en/overview): terminal or chat.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/codex-dark.svg"><img src="docs/icons/codex-light.svg" alt="" height="20" align="top"></picture> [Codex](https://github.com/openai/codex): terminal.
+- [Pi](https://github.com/earendil-works/pi): terminal or chat. Early support.
+- <picture><source media="(prefers-color-scheme: dark)" srcset="docs/icons/omp-dark.svg"><img src="docs/icons/omp-light.svg" alt="" height="20" align="top"></picture> [omp](https://omp.sh): terminal. Early support.
+- Any [Agent Client Protocol](https://agentclientprotocol.com) (ACP) agent: chat. Early support.
+
+Claude Code, Codex, Pi and omp can also use your own model provider.
 
 ## Install
 
-Nightly builds are on the [releases page](https://github.com/CommanderTvis/tereditor/releases/tag/nightly).
-Intel and AMD computers need an x86-64-v2 processor (SSE4.2 and POPCNT).
-Every night also gets a dated release, such as [nightly-2026-11-15](https://github.com/CommanderTvis/tereditor/releases/tag/nightly-2026-11-15), whose links never change. Old days stay.
+Get the [nightly build](https://github.com/CommanderTvis/tereditor/releases/tag/nightly).
 
-- On macOS, use [Homebrew](https://brew.sh) through the
-  [tap](https://github.com/CommanderTvis/homebrew), or download the disk image:
+- macOS (Apple silicon): the `.dmg`, or [Homebrew](https://brew.sh):
 
   ```sh
   brew trust --tap commandertvis/homebrew
@@ -96,32 +94,28 @@ Every night also gets a dated release, such as [nightly-2026-11-15](https://gith
   brew install --cask commandertvis/homebrew/tereditor
   ```
 
-  If you downloaded the disk image, macOS blocks the first launch. Move tereditor to Applications, then run this command in Terminal. It tells macOS to allow this download. Homebrew does this for you.
+  If you use the `.dmg`, move the app to Applications, then run:
 
   ```sh
   xattr -dr com.apple.quarantine /Applications/tereditor.app
   ```
 
-- On Windows, download the x64 or ARM64 ZIP, right-click it and choose Extract All. Then open `client\tereditor.exe`.
-  Windows may show “Windows protected your PC”, because the app has no publisher signature. Click More info, then Run anyway.
-  WinGet also works through the
-  [WinGet source](https://github.com/CommanderTvis/winget). First
-  right-click the Start button and choose Terminal (Admin) or Windows PowerShell (Admin):
+- Windows: extract the ZIP and open `client\tereditor.exe`. If Windows blocks it, click More info, then Run anyway.
+  Or use WinGet in Terminal (Admin):
 
   ```powershell
   winget source add --name commandertvis --arg https://commandertvis-winget.vercel.app --type Microsoft.Rest
   winget install --id CommanderTvis.Tereditor --exact --source commandertvis --scope user
   ```
 
-- On Linux, download the AppImage for x64 or ARM64 (Ubuntu 22.04 or newer, glibc 2.35+).
-- On Android, install the APK, a client for a tereditor host on another machine ([Remote hosts and clients](docs/android.md)). It even works in Android's desktop mode, with the same layout as the macOS app.
+- Linux: the AppImage (Ubuntu 22.04 or newer).
+- Android: the APK, a [client](docs/android.md) for tereditor on another computer.
 
-To build from source, see [Building](docs/develop/building.md).
+[Details](docs/install.md) · [Build from source](docs/develop/building.md)
 
 ## More
 
-The [documentation index](docs/README.md) lists every page. Start with [Install](docs/install.md), [Using tereditor](docs/using.md)
-and [Agents](docs/agents.md).
+[Documentation](docs/README.md) · [Using tereditor](docs/using.md) · [Agents](docs/agents.md)
 
 Inspired by ThinkRail. Thank you.
 
