@@ -6,6 +6,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Threading;
 
+using Tereditor.Plugins.Agent.UI;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.UI.Kit;
 
@@ -24,6 +25,8 @@ internal sealed partial class AcpSettingsView : Grid
     private readonly TextBlock status;
     private readonly TextBox search;
     private readonly StackPanel notesPanel = new() { Spacing = 4 };
+    // Turns while the registry is read. It is also what says a read runs, so only one does.
+    private readonly RefreshButton refresh = new() { Name = "AcpRefresh", Tip = "Refresh the agent registry" };
     private readonly Control page;
     private AcpRegistryView? registry;
     private string? registryError;
@@ -82,7 +85,7 @@ internal sealed partial class AcpSettingsView : Grid
         {
             settingsWatch ??= context.OnSettings<AcpSettings>(_ => RenderAll(false));
             _ = RunAsync(() => context.RequestAsync(AcpContract.Agents, new AcpNoParams()).AsTask(), agents => Apply(agents, true), "Couldn't list the agents");
-            if (registry is null) LoadRegistry(false);
+            if (registry is null) _ = LoadRegistryAsync(false);
         };
         RenderAll(true);
     }
@@ -415,22 +418,24 @@ internal sealed partial class AcpSettingsView : Grid
     {
         var panel = new Grid { Name = "AcpBrowser", RowSpacing = 8, RowDefinitions = new RowDefinitions("Auto,Auto,*") };
         panel.Children.Add(TrustNotice("AcpBrowserTrust"));
-        // The search is pinned at the top of the agents rail and the list scrolls under it; Refresh and Add custom agent sit under the list.
+        // The search is pinned at the top of the agents rail and the list scrolls under it; Add custom agent sits under the list.
         master.Header.Children.Add(search);
         master.Header.Children.Add(notesPanel);
         var controls = master.Footer;
         controls.Orientation = Orientation.Horizontal;
         controls.Spacing = 8;
-        var refresh = new Button { Name = "AcpRefresh", Content = "Refresh" };
-        Avalonia.Automation.AutomationProperties.SetName(refresh, "refresh registry");
-        refresh.Click += (_, _) => LoadRegistry(true);
-        controls.Children.Add(refresh);
+        refresh.Click += (_, _) => _ = LoadRegistryAsync(true);
         var add = new Button { Name = "AcpAddCustom", Content = "Add custom agent…" };
         Avalonia.Automation.AutomationProperties.SetName(add, "add custom agent");
         add.Click += (_, _) => AddCustom();
         controls.Children.Add(add);
-        Grid.SetRow(status, 1);
-        panel.Children.Add(status);
+        var statusRow = new DockPanel { Name = "AcpRegistryRow" };
+        DockPanel.SetDock(refresh, Dock.Right);
+        statusRow.Children.Add(refresh);
+        status.VerticalAlignment = VerticalAlignment.Center;
+        statusRow.Children.Add(status);
+        Grid.SetRow(statusRow, 1);
+        panel.Children.Add(statusRow);
         Grid.SetRow(master, 2);
         panel.Children.Add(master);
         return panel;
@@ -449,12 +454,32 @@ internal sealed partial class AcpSettingsView : Grid
         return at.ToLocalTime().ToString("MMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
     }
 
-    private void LoadRegistry(bool refresh)
+    /// <summary>
+    /// Reads the registry, from the network again when <paramref name="again"/>. The refresh button turns meanwhile and what is on screen
+    /// stays as it is, so nothing moves; a failure is said in text when the read ends.
+    /// </summary>
+    private async Task LoadRegistryAsync(bool again)
     {
-        registryError = null;
-        status.Text = refresh ? "Refreshing…" : "Loading the registry…";
-        _ = RunAsync(() => context.RequestAsync(AcpContract.Registry, new AcpRegistryParams(refresh)).AsTask(), view => { registry = view; RenderAll(true); LoadIcons(refresh); }, "Couldn't read the registry",
-            message => { registryError = message; RenderList(false); });
+        if (refresh.Work is not null) return;
+        refresh.Work = "Refreshing the agent registry";
+        // Only a first read has nothing to show.
+        if (registry is null && registryError is null) status.Text = "Loading the registry…";
+        try
+        {
+            await RunAsync(() => context.RequestAsync(AcpContract.Registry, new AcpRegistryParams(again)).AsTask(), view => { registry = view; registryError = null; RenderAll(true); LoadIcons(again); }, "Couldn't read the registry",
+                message => { registryError = message; RenderList(false); });
+        }
+        catch (OperationCanceledException)
+        {
+            // A canceled read leaves what is shown. With nothing to show, the page must not keep saying that it loads.
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (registry is not null) return;
+                registryError = "the read was canceled";
+                RenderList(false);
+            });
+        }
+        finally { await Dispatcher.UIThread.InvokeAsync(() => refresh.Work = null); }
     }
 
     /// <summary>Asks the host for the icons after the list is on screen. Rows show the generic glyph meanwhile, and keep it when no icon comes.</summary>
@@ -475,7 +500,7 @@ internal sealed partial class AcpSettingsView : Grid
                 "network" => "Fetched " + Ago(registry.FetchedAt, DateTimeOffset.Now),
                 "cache" => "Saved copy from " + Ago(registry.FetchedAt, DateTimeOffset.Now),
                 _ => "Built-in list"
-            } + (registry.Note is { } note ? ". " + note : "");
+            } + (registry.Note is { } note ? ". " + note : "") + (registryError is null ? "" : ". Couldn't refresh: " + registryError);
         else if (registryError is not null) status.Text = "";
         var defaultId = context.Settings<AcpSettings>().DefaultAgent;
         var combined = AcpRows.Combined(configured, registry, problems, defaultId, search.Text);
@@ -488,7 +513,7 @@ internal sealed partial class AcpSettingsView : Grid
             rows.AddRange(combined.Available.Select(RegistryAgentRow));
         }
         var notes = new List<string>();
-        if (registryError is not null && registry is null) notes.Add("The registry could not be read (" + registryError + "). Installed agents are listed; press Refresh to try again.");
+        if (registryError is not null && registry is null) notes.Add("The registry could not be read (" + registryError + "). Installed agents are listed; press the refresh button to try again.");
         else if (registry is null) notes.Add("Loading the registry…");
         if (combined.Installed.Count == 0 && string.IsNullOrWhiteSpace(search.Text)) notes.Add("No agents installed. Install one from the registry, or add a custom agent.");
         if (registry is not null && combined.Available.Count == 0) notes.Add(string.IsNullOrWhiteSpace(search.Text) ? "Every registry agent is installed." : "No agent matches the search.");

@@ -1431,10 +1431,14 @@ internal static class AcpChecks
         internal static TaskCompletionSource Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         internal static bool Fail;
         private static AcpAgentList current = new([]);
+        // What the next registry read does: it waits for the gate when there is one, then returns or throws.
+        internal static TaskCompletionSource? RegistryGate;
+        internal static Exception? RegistryFailure;
 
         internal static Avalonia.Controls.Control Create(out AcpSettingsViewHandle handle)
         {
             Requests = [];
+            (RegistryGate, RegistryFailure) = (null, null);
             Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
             current = new([
                 new AcpAgentEntry("junie", "Junie", "npx") { Origin = "registry", Version = "4020.10.0" },
@@ -1474,6 +1478,9 @@ internal static class AcpChecks
                         {
                             case "agents": result = current; break;
                             case "registry":
+                                lock (Requests) if (((AcpRegistryParams)args[1]!).Refresh) Requests.Add("registry");
+                                if (RegistryGate is { } gate && !gate.Task.Wait(TimeSpan.FromSeconds(20))) throw new InvalidOperationException("acp: the check never released the registry read");
+                                if (RegistryFailure is { } failure) throw failure;
                                 result = registryView;
                                 break;
                             case "installPlan":
@@ -1641,6 +1648,83 @@ internal static class AcpChecks
             }
             finally { window.Close(); }
         }
+    }
+
+    // Settings > ACP: the refresh button on the registry's status line turns while the registry is fetched, takes one press at a time, stops on
+    // success, failure and cancel, and moves nothing while it turns. A failure says so in text.
+    internal static void RegistryRefresh()
+    {
+        UiChecks.EnsureHeadlessApp();
+        var previousContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext(Avalonia.Threading.Dispatcher.UIThread, Avalonia.Threading.DispatcherPriority.Normal));
+        try { RegistryRefreshRounds(); }
+        finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
+    }
+
+    private static void RegistryRefreshRounds()
+    {
+        var view = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.Create(out _);
+        var first = UpdateHost.RegistryGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var window = new Avalonia.Controls.Window { Width = 900, Height = 600, Content = view };
+        window.Show();
+        T? Named<T>(string name) where T : Avalonia.Controls.Control => view.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
+        void Until(Func<bool> done, string what)
+        {
+            phase = "RegistryRefresh waiting for: " + what;
+            E2E.E2eWorkspace.Until(() => { window.UpdateLayout(); return done(); }, what);
+        }
+        int Reads() { lock (UpdateHost.Requests) return UpdateHost.Requests.Count(request => request == "registry"); }
+        try
+        {
+            var button = Named<Tereditor.Plugins.Agent.UI.RefreshButton>("AcpRefresh")!;
+            var status = Named<Avalonia.Controls.TextBlock>("AcpRegistryStatus")!;
+            Require(button.Turning && button.Work is not null && status.Text == "Loading the registry…", "the first read turns the icon and, with nothing to show, says that it loads");
+            first.SetResult();
+            Until(() => !button.Turning && status.Text == "Built-in list" && Named<Avalonia.Controls.Control>("MasterRow_junie") is not null, "the icon stops when the registry is read");
+
+            const string Tip = "Refresh the agent registry";
+            Require(Avalonia.Controls.ToolTip.GetTip(button) as string == Tip && Avalonia.Automation.AutomationProperties.GetName(button) == Tip, "the idle button says what it refreshes");
+            Avalonia.Rect Bounds(Avalonia.Controls.Control control) => new(Avalonia.VisualExtensions.TranslatePoint(control, new Avalonia.Point(0, 0), window)!.Value, control.Bounds.Size);
+            string Layout() => string.Join(" ", new[] { "AcpRegistryStatus", "AcpRefresh", "AcpAgents", "AcpAgentsRail", "AcpSearch", "MasterRow_junie", "AcpAddCustom" }.Select(name => $"{name}={Bounds(Named<Avalonia.Controls.Control>(name)!)}"));
+            window.UpdateLayout();
+            var (still, line, row) = (Layout(), Bounds(status), Bounds(button));
+            Require(row.Left >= line.Right && row.Center.Y > line.Top && row.Center.Y < line.Bottom, $"the button is on the status line's row, after its text: {line} {row}");
+            void Press()
+            {
+                var at = Bounds(button).Center;
+                window.MouseDown(at, Avalonia.Input.MouseButton.Left);
+                window.MouseUp(at, Avalonia.Input.MouseButton.Left);
+            }
+
+            var rounds = new (string Name, Exception? Failure, string Status)[]
+            {
+                ("success", null, "Built-in list"),
+                ("failure", new InvalidOperationException("The network is down."), "Built-in list. Couldn't refresh: The network is down."),
+                ("cancel", new OperationCanceledException(), "Built-in list. Couldn't refresh: The network is down."),
+                ("success after a failure", null, "Built-in list")
+            };
+            foreach (var (name, failure, after) in rounds)
+            {
+                var gate = UpdateHost.RegistryGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                UpdateHost.RegistryFailure = failure;
+                var (asked, shown) = (Reads(), status.Text);
+                Press();
+                Until(() => Reads() == asked + 1, name + ": a press asks the host to fetch the registry");
+                Press();
+                Require(button.Turning && button.Work == "Refreshing the agent registry" && Avalonia.Automation.AutomationProperties.GetName(button) == button.Work && Avalonia.Controls.ToolTip.GetTip(button) as string == button.Work, name + ": the icon turns and says what it refreshes");
+                Require(status.Text == shown && !view.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Any(text => text.Text?.Contains("Refreshing", StringComparison.Ordinal) == true), name + ": no text repeats the icon");
+                window.UpdateLayout();
+                // After a failure the status line is longer, so its own width differs; every place stays.
+                if (shown == "Built-in list") Require(Layout() == still, $"{name}: nothing moves while the icon turns: {still} / {Layout()}");
+                Require(Bounds(button) == row, name + ": the button stays put");
+                gate.SetResult();
+                Until(() => button.Work is null && !button.Turning, name + ": the icon stops");
+                Require(Reads() == asked + 1, name + ": the second press started nothing");
+                Require(status.Text == after, $"{name}: the status line reads '{after}', not '{status.Text}'");
+                Require(Bounds(button) == row, name + ": the button is where it was");
+            }
+        }
+        finally { window.Close(); }
     }
 
     // A right click on a row of Settings > ACP selects it and opens what the pane can do with that agent; so do the menu key, Shift+F10 and a long press.
@@ -1876,7 +1960,7 @@ internal static class AcpChecks
                 var before = Bounds(box);
                 var railBox = Bounds(rail);
                 Require(box.GetVisualAncestors().Contains(rail.GetVisualParent()!) && before.Left >= railBox.Left - 1 && before.Right <= railBox.Right + 1 && before.Bottom <= railBox.Top + 1, "the search sits at the top of the agents rail, inside its width and above the list");
-                Require(Find<Avalonia.Controls.Button>("AcpRefresh") is not null && Find<Avalonia.Controls.Button>("AcpAddCustom") is not null && Bounds(Find<Avalonia.Controls.Button>("AcpAddCustom")!).Top >= railBox.Bottom - 1, "Refresh and Add custom agent are under the list");
+                Require(Find<Avalonia.Controls.Button>("AcpAddCustom") is not null && Bounds(Find<Avalonia.Controls.Button>("AcpAddCustom")!).Top >= railBox.Bottom - 1, "Add custom agent is under the list");
                 var scroller = rail.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
                 Require(scroller.Extent.Height > scroller.Viewport.Height, "the check's window is short enough for the list to scroll");
                 scroller.Offset = new Avalonia.Vector(0, scroller.Extent.Height);

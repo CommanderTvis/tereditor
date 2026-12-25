@@ -381,6 +381,7 @@
         "dependencies": {
           "Avalonia": "[12.2.1, )",
           "Tereditor.Plugins.Acp": "[1.0.0, )",
+          "Tereditor.Plugins.Agent.UI": "[1.0.0, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Chat.UI": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"

@@ -27,7 +27,7 @@ the module owns no session, account or terminal state.
   and, when given, its documents.
   It also has the terminal-ownership test (`Runs`) and the workspace strip's start button (`StartButton`).
 - `RefreshButton` is the refresh button of every agent pane (the first row of Pi's and omp's, Claude Code's and Codex's own; ACP agents'
-  panes have none). The owner sets `Work` ("Refreshing", or "Measuring" for Claude Code's context) while what the shown tab draws is being
+  panes have none; Settings > ACP uses it on its registry status line). The owner sets `Work` ("Refreshing", or "Measuring" for Claude Code's context) while what the shown tab draws is being
   read, and clears it when that succeeds, fails or is canceled. Meanwhile the 16 px icon turns about its center, the tooltip and
   accessible name say the work, a press does nothing, and no text line repeats it: the values already shown stay in place. A first read with
   nothing to show may keep its text. The turn is a style animation, which Avalonia pauses while the icon is not visible; after the work the
