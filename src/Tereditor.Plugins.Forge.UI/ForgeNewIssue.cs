@@ -66,8 +66,8 @@ internal sealed class ForgeNewIssue : Border
         submit = Ui.Button("Create", CreateAsync);
         submit.Name = "ForgeIssueCreate"; submit.Background = ForgeListTab.Open; submit.Foreground = Brushes.White;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, submit } };
-        labelsButton = Ui.Button("Labels ▾", () => { }); labelsButton.Name = "ForgeIssueLabels"; labelsButton.Flyout = new Flyout { Content = LabelList };
-        peopleButton = Ui.Button("Assignees ▾", () => { }); peopleButton.Name = "ForgeIssueAssignees"; peopleButton.Flyout = new Flyout { Content = PeopleList };
+        labelsButton = Ui.Button("Labels ▾", () => { }); labelsButton.Name = "ForgeIssueLabels"; labelsButton.Flyout = new Flyout { Content = LabelList, Placement = PlacementMode.BottomEdgeAlignedLeft };
+        peopleButton = Ui.Button("Assignees ▾", () => { }); peopleButton.Name = "ForgeIssueAssignees"; peopleButton.Flyout = new Flyout { Content = PeopleList, Placement = PlacementMode.BottomEdgeAlignedLeft };
         var pickers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { labelsButton, peopleButton } };
         extras.Children.Add(pickers); extras.Children.Add(chosen);
         foreach (var name in Split(ForgeDrafts.Get(LabelsKey(workspace)))) chosenLabels.Add(name);

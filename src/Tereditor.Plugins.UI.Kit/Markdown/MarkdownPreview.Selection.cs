@@ -156,7 +156,7 @@ public sealed partial class MarkdownPreview
         // A menu left attached from an earlier open would otherwise answer this click with actions that are gone.
         if (copied is null && actions.Count == 0) { ContextMenu = null; return; }
         var text = SelectedText;
-        var menu = ContextMenu ??= new ContextMenu { Name = "MarkdownPreviewActions" };
+        var menu = ContextMenu ??= new ContextMenu { Name = "MarkdownPreviewActions", Placement = PlacementMode.Pointer };
         menu.Items.Clear();
         if (copied is not null) menu.Items.Add(Ui.Menu("Copy link", () => _ = CopyAsync(copied)));
         menu.Items.Add(Ui.Menu("Copy", () => _ = CopyAsync(text), text.Length > 0));

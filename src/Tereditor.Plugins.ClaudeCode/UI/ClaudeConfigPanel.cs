@@ -771,7 +771,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     internal static void AttachRowActions(DockPanel line, IReadOnlyList<RowAction> actions, Action<PendingEdit> edit, Action<ClaudeConfigOrigin>? open = null)
     {
         if (actions.Count == 0) return;
-        var menu = new ContextMenu { Name = "ClaudeContextRowMenu" };
+        var menu = new ContextMenu { Name = "ClaudeContextRowMenu", Placement = PlacementMode.Pointer };
         foreach (var action in actions)
         {
             var item = Ui.Menu(action.Label, () =>

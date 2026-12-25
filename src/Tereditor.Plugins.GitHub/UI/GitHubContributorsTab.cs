@@ -238,7 +238,7 @@ internal sealed class GitHubContributorsTab : Border
     private Button Dropdown(string name, Func<string> current, IEnumerable<(string Label, Action Choose)> options)
     {
         var button = new Button { Name = name, Background = Brushes.Transparent, Padding = new Thickness(8, 4) };
-        var flyout = new MenuFlyout();
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         foreach (var (label, choose) in options) flyout.Items.Add(Ui.Menu(label, choose));
         button.Flyout = flyout;
         void Update() => button.Content = Typography.Apply(Ui.Text(current() + " ▾", Ui.TextBrush), Typography.UiAction);
@@ -251,7 +251,7 @@ internal sealed class GitHubContributorsTab : Border
     private Button IconMenu(string icon, string tooltip, IEnumerable<(string Label, Action Choose)> options)
     {
         var button = Ui.IconButton(icon, tooltip, () => { });
-        var flyout = new MenuFlyout();
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         foreach (var (label, choose) in options) flyout.Items.Add(Ui.Menu(label, choose));
         button.Flyout = flyout;
         return button;
@@ -369,11 +369,11 @@ internal sealed class GitHubContributorCard : Border
         Grid.SetColumn(text, 1); top.Children.Add(text);
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         var more = Ui.IconButton(ForgeIcons.More, "More", () => { });
-        var menu = new MenuFlyout();
+        var menu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         menu.Items.Add(Ui.Menu("Open profile on GitHub", () => open(entry.Author.Url)));
         more.Flyout = menu;
         var settings = Ui.IconButton(ForgeIcons.Settings, "Period", () => { });
-        var periodMenu = new MenuFlyout();
+        var periodMenu = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
         foreach (var (label, choose) in periods) periodMenu.Items.Add(Ui.Menu(label, choose));
         settings.Flyout = periodMenu;
         tools.Children.Add(more); tools.Children.Add(settings);

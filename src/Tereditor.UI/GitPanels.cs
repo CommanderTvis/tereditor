@@ -269,7 +269,7 @@ public sealed partial class WorkbenchWindow
             CornerRadius = new CornerRadius(4),
             Background = Avalonia.Media.Brushes.Transparent,
             VerticalAlignment = VerticalAlignment.Center,
-            ContextMenu = new ContextMenu { Placement = PlacementMode.Bottom }
+            ContextMenu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft }
         };
         AutomationProperties.SetName(button, description);
         ToolTip.SetTip(button, label);

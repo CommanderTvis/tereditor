@@ -717,7 +717,7 @@ public sealed partial class DockSurface
     {
         // A terminal's title changes in place (Retitle), so its actions read the tab as it is now.
         DockTab Current() => Session.Tabs(group.Id).FirstOrDefault(item => item.Id == tab.Id) ?? tab;
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         var closeItem = Ui.IconMenu("Close", () => Session.Close(group.Id, tab.Id), ActionIcon.Close);
         // Mod+W closes the active tab, so only that tab's menu advertises it.
         if (!tab.IsTool && Session.Selected(group.Id)?.Id == tab.Id && WindowShortcuts.Close is { Key: not Key.None } closeChord) closeItem.InputGesture = closeChord;
@@ -895,7 +895,7 @@ public sealed partial class DockSurface
 
     private ContextMenu GroupMenu(DockGroup group)
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         // The main column keeps one group, its tabs arranged as tab groups: it has no split actions.
         if (group.Region != "center")
         {

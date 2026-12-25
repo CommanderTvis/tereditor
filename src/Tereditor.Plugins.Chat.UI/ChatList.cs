@@ -951,7 +951,7 @@ internal sealed partial class ChatList : ScrollViewer
     {
         var items = MenuItemsAt(point);
         if (items.Count == 0) return;
-        var menu = new ContextMenu { ItemsSource = items };
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer, ItemsSource = items };
         menu.Closed += (_, _) => { if (ReferenceEquals(OpenedMenu, menu)) OpenedMenu = null; };
         OpenedMenu = menu;
         menu.Open(surface);

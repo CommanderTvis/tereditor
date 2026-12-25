@@ -61,7 +61,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     private readonly bool unified;
     /// <summary>Whether this window has no top bar (see <see cref="Tereditor.UI.UnifiedChrome"/>); a phone-sized workbench keeps its own pages.</summary>
     internal bool HasUnifiedChrome => unified;
-    private ContextMenu viewMenu = new();
+    private ContextMenu viewMenu = new() { Placement = PlacementMode.Pointer };
     /// <summary>The View menu as the header's context menu opens it.</summary>
     internal ContextMenu ViewMenu => viewMenu;
     internal bool RequestClose() => surface.RequestClose();
@@ -347,7 +347,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
         var connection = this.FindControl<Button>("ConnectionButton")!;
         connection.Click += (_, _) =>
         {
-            var menu = new ContextMenu();
+            var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedRight };
             if (status.Text == "Error" && errorText.Text is { } problem)
             {
                 menu.Items.Add(Ui.Menu("Error details…", () => _ = Dialogs.Notice(this, "Host operation failed", problem)));
@@ -485,7 +485,7 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
     /// </summary>
     private ContextMenu NewViewMenu()
     {
-        var view = new ContextMenu();
+        var view = new ContextMenu { Placement = PlacementMode.Pointer };
         view.Opening += (_, _) => FillViewMenu(view);
         return view;
     }

@@ -293,7 +293,7 @@ public sealed partial class A2uiSurfaceView : Grid
     /// <summary>Opens "Copy link" and "Open link" for an address; Open link asks first, like a click does.</summary>
     private void OfferLinkMenu(Control owner, string url, ContextRequestedEventArgs args)
     {
-        var menu = LinkMenu = new ContextMenu { Name = "A2uiLinkMenu" };
+        var menu = LinkMenu = new ContextMenu { Name = "A2uiLinkMenu", Placement = PlacementMode.Pointer };
         menu.Items.Add(Ui.Menu("Copy link", () => _ = CopyLinkAsync(url)));
         menu.Items.Add(Ui.Menu("Open link", () => AskToOpen(url), owner.IsEnabled));
         menu.Open(owner);

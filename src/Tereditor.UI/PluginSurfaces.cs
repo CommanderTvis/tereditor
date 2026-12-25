@@ -1004,7 +1004,7 @@ public sealed partial class WorkbenchWindow
     {
         if (Path.IsPathRooted(path)) return;
         var workspace = workspaceRoot;
-        var menu = new ContextMenu { Name = "EditorFileActions" };
+        var menu = new ContextMenu { Name = "EditorFileActions", Placement = PlacementMode.Pointer };
         menu.Opening += (_, e) =>
         {
             var selection = editor.Selection;

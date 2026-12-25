@@ -190,7 +190,7 @@ public sealed partial class WorkbenchWindow
         // New creates inside a folder row and beside a file row; a compact chain's row stands for its deepest folder.
         var parent = HostPaths.Parent(file.Path);
         var into = file.IsDirectory ? file.Path : parent;
-        var menu = new ContextMenu { Name = "FileNodeActions" };
+        var menu = new ContextMenu { Name = "FileNodeActions", Placement = PlacementMode.Pointer };
         // The menu is built as it opens, so its actions belong to the workspace whose row was asked.
         var at = Target();
         // Only some rows carry an icon; the menu's shared icon column keeps every label on the same edge.

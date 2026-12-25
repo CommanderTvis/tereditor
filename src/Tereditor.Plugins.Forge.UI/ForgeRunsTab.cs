@@ -157,7 +157,7 @@ internal sealed class ForgeRunsTab : Border
     private void UpdateRefreshButton()
     {
         refreshButton.Content = Ui.Text("Auto-refresh: " + (refreshSeconds > 0 ? refreshSeconds + "s" : "off") + " ▾", Ui.TextBrush, 13);
-        var flyout = new MenuFlyout();
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         flyout.Items.Add(Ui.Menu("30s", () => SetAutoRefresh(30)));
         flyout.Items.Add(Ui.Menu("60s", () => SetAutoRefresh(60)));
         flyout.Items.Add(Ui.Menu("Off", () => SetAutoRefresh(0)));
@@ -348,7 +348,7 @@ internal sealed class ForgeRunsTab : Border
             Padding = new Thickness(8, 4),
             Content = Ui.Text(filter.Label + (value.Length > 0 ? ": " + value : "") + " ▾", Ui.TextBrush, 13)
         };
-        var flyout = new MenuFlyout();
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         flyout.Items.Add(Ui.Menu("Clear " + filter.Label.ToLowerInvariant(), () => Choose(filter.Key, "")));
         foreach (var option in filter.Options)
         {
@@ -465,7 +465,7 @@ internal sealed class ForgeRunsTab : Border
         if (run.FileUrl.Length > 0 && site.Allows(run.FileUrl))
         {
             var more = new Button { Name = "ForgeRunMore", Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4), Content = Ui.Icon(ForgeIcons.MoreHorizontal, Ui.Muted, 16), VerticalAlignment = VerticalAlignment.Top };
-            var flyout = new MenuFlyout();
+            var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedRight };
             flyout.Items.Add(Ui.Menu("View " + site.Forge.Words.RunGroup + " file", () => site.Open(run.FileUrl)));
             more.Flyout = flyout;
             Grid.SetColumn(more, 4); grid.Children.Add(more);

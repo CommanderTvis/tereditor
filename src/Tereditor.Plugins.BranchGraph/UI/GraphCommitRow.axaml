@@ -7,7 +7,7 @@
         HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
   <Button.Resources>
     <DataTemplate x:Key="GraphMenuTemplate">
-    <ContextMenu Name="GraphCommitMenu" Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}"
+    <ContextMenu Name="GraphCommitMenu" Placement="Pointer" Background="{x:Static kit:Ui.Elevated}" BorderBrush="{x:Static kit:Ui.BorderBrush}"
                  BorderThickness="1" CornerRadius="6" Padding="4" Foreground="{x:Static kit:Ui.TextBrush}" FontFamily="{x:Static kit:Ui.InterfaceFont}">
       <ContextMenu.Resources>
         <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="{Binding Color, Source={x:Static kit:Ui.Hover}}" />

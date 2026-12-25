@@ -36,8 +36,9 @@ public static class AgentLaunchMenu
     /// <param name="startLabel">The plain start's label on a touch screen, such as "Start Pi".</param>
     public static ContextMenu Attach(Button button, string menuName, string startLabel, Func<IReadOnlyList<AgentLaunchPreset>> presets, Action<AgentLaunchPreset?> start, bool? touch = null)
     {
-        var menu = new ContextMenu { Name = menuName };
         var tapOpens = touch ?? OperatingSystem.IsAndroid();
+        // A tap opens it under the button; a right click keeps it at the pointer.
+        var menu = new ContextMenu { Name = menuName, Placement = tapOpens ? PlacementMode.BottomEdgeAlignedLeft : PlacementMode.Pointer };
         if (tapOpens) button.Click += (_, _) => menu.Open(button);
         else
         {

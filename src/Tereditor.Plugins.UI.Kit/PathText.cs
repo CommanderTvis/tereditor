@@ -27,7 +27,7 @@ public sealed class PathText : Control
         VisualChildren.Add(text);
         LogicalChildren.Add(text);
         ClipToBounds = true;
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         menu.Items.Add(Ui.Menu("Copy path", () => _ = CopyAsync()));
         ContextMenu = menu;
     }

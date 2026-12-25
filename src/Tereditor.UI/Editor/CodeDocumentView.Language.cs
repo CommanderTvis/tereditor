@@ -63,7 +63,7 @@ internal sealed partial class CodeDocumentView
             Editor.SetDiagnostics([], Ui.Danger.Color, Ui.Warning.Color, Ui.Accent.Color);
             results.Status.Text = "Analysis pending…";
         };
-        Editor.ContextMenu = new ContextMenu();
+        Editor.ContextMenu = new ContextMenu { Placement = PlacementMode.Pointer };
         AddLanguageMenu(Editor.ContextMenu);
         LanguageKeys.Attach(Editor, LanguageOperations, () => ServesLanguage, RunLanguageOperation);
         Editor.CommandClicked += (_, _) => { if (ServesLanguage) RunLanguageOperation("definition"); };

@@ -291,7 +291,7 @@ public sealed partial class WorkbenchWindow
         {
             var rename = Ui.Menu("Rename…", () => RenameTerminal(workspace, tab));
             rename.Name = "TerminalRename";
-            var menu = new ContextMenu { Items = { rename } };
+            var menu = new ContextMenu { Placement = PlacementMode.Pointer, Items = { rename } };
             DockSurface.AddLazyItems(menu, () => TabMenuItems(tab, workspace));
             button.ContextMenu = menu;
         }

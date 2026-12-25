@@ -304,7 +304,7 @@ internal sealed class ForgeListTab : Border
         var chipText = Ui.Text(label + (current.Success ? ": " + current.Groups[2].Value.Trim('"') : "") + " ▾", Ui.TextBrush, 13);
         var button = new Button { Name = "ForgeChip" + label, Content = chipText, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 8, 0) };
         HoverLink.Apply(chipText, button);
-        var flyout = new MenuFlyout();
+        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         flyout.Items.Add(Ui.Menu("Clear " + label.ToLowerInvariant(), () => SetQualifier(qualifier, null)));
         foreach (var option in options)
         {

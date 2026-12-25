@@ -348,3 +348,4 @@ plugin-demo
 acp-mcp-sign-in
 lsp-switch
 companion-header
+menu-placement

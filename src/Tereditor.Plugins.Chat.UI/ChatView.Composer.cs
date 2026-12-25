@@ -827,7 +827,7 @@ internal sealed partial class ChatView
 
     internal void ShowSkills()
     {
-        var flyout = new Flyout();
+        var flyout = new Flyout { Placement = PlacementMode.Top };
         flyout.Content = BuildSkills(flyout);
         ChatPopup.ShowAbove(flyout, composerShell);
     }
@@ -1749,7 +1749,7 @@ internal sealed partial class ChatView
         var paste = Item("ChatInputPaste", "Paste", () => _ = PasteAttachments());
         var plain = Item("ChatInputPastePlain", "Paste as plain text", () => _ = PasteAttachments(plain: true));
         var expand = Item("ChatExpandPasted", "Expand pasted text", () => ExpandPasted());
-        var flyout = new MenuFlyout { Items = { cut, copy, paste, plain, expand } };
+        var flyout = new MenuFlyout { Placement = PlacementMode.Pointer, Items = { cut, copy, paste, plain, expand } };
         flyout.Opening += (_, _) =>
         {
             cut.IsEnabled = input.CanCut;

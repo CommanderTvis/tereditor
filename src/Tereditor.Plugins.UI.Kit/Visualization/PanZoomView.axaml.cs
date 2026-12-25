@@ -128,7 +128,7 @@ internal sealed partial class PanZoomView : Grid
         {
             if (text.Length == 0 && source is null) return;
             var selected = SelectedText;
-            var menu = new ContextMenu { Name = "MermaidDiagramActions" };
+            var menu = new ContextMenu { Name = "MermaidDiagramActions", Placement = PlacementMode.Pointer };
             menu.Items.Add(Ui.Menu("Copy", () => _ = CopyAsync(selected), selected.Length > 0));
             menu.Items.Add(Ui.Menu("Select All", SelectAll, text.Length > 0));
             menu.Items.Add(Ui.Menu("Copy All Text", () => _ = CopyAsync(text.Text(0, text.Length)), text.Length > 0));

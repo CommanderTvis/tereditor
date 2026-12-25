@@ -54,6 +54,7 @@ internal static partial class CiCoverageChecks
         ["--host-launch"] = Cases("host-launch"),
         ["--change-actions"] = Cases("ChangeActionChecks"),
         ["--companion-header"] = Cases("companion-header"),
+        ["--menu-placement"] = Cases("menu-placement"),
         ["--changes"] = Cases("changes", "ChangesE2E", "ChangesScopeE2E"),
         ["--changes-branch-switch"] = Cases("ChangesBranchSwitchChecks"),
         ["--changes-menu"] = Cases("ChangesScopeE2E"),

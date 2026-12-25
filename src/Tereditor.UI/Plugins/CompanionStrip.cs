@@ -172,7 +172,7 @@ internal static class CompanionStrip
         {
             var hide = new MenuItem { Name = name + "Close", Header = "Close Pane" };
             hide.Click += (_, _) => close();
-            strip.ContextMenu = new ContextMenu { Items = { hide } };
+            strip.ContextMenu = new ContextMenu { Placement = PlacementMode.Pointer, Items = { hide } };
         }
         return strip;
     }

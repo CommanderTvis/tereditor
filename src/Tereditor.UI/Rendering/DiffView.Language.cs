@@ -63,7 +63,7 @@ internal sealed partial class DiffView
         languageEditors[editor] = (frame, rows);
         void Run(string operation) => _ = RunLanguageAsync(frame, rows, operation);
         LanguageKeys.Attach(editor, CodeDocumentView.NavigationOperations, () => ServesLanguage, Run);
-        var menu = new ContextMenu { Name = "DiffLanguageMenu" };
+        var menu = new ContextMenu { Name = "DiffLanguageMenu", Placement = PlacementMode.Pointer };
         menu.Opening += (_, e) =>
         {
             LanguageKeys.Remove(menu);

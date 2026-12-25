@@ -466,7 +466,7 @@ public sealed partial class GhosttySkiaView
         paste.Click += (_, _) => _ = ClipboardAsync(true);
         var all = new MenuItem { Header = "Select All" };
         all.Click += (_, _) => { SelectAll(); Dispatcher.UIThread.Post(ShowClipboardMenu); };
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer };
         menu.Items.Add(copy); menu.Items.Add(paste); menu.Items.Add(all);
         if (MenuExtras?.Invoke() is { } extras) foreach (var extra in extras) menu.Items.Add(extra);
         ClipboardMenu = menu;

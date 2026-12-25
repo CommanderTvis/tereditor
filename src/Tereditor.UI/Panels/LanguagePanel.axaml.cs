@@ -535,7 +535,7 @@ internal sealed partial class LanguagePanel : UserControl
         logs.Click += (_, _) => ShowLogs(row);
         var hide = new MenuItem { Header = row.Hidden ? "Unhide" : row.IsRunning ? "Stop and hide" : "Hide" };
         hide.Click += async (_, _) => await SetHiddenAsync(row, !row.Hidden);
-        var menu = new ContextMenu { ItemsSource = new[] { start, stop, logs, hide } };
+        var menu = new ContextMenu { Placement = PlacementMode.Pointer, ItemsSource = new[] { start, stop, logs, hide } };
         menu.Closed += (_, _) => container.ContextMenu = null;
         container.ContextMenu = menu;
         menu.Open(container);

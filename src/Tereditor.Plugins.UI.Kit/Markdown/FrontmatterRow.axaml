@@ -15,7 +15,7 @@
     </Style>
   </UserControl.Styles>
   <UserControl.ContextMenu>
-    <ContextMenu>
+    <ContextMenu Placement="Pointer">
       <MenuItem x:Name="FrontmatterTypeText" Header="Convert to text" Tag="Text" />
       <MenuItem x:Name="FrontmatterTypeSequence" Header="Convert to list" Tag="Sequence" />
       <MenuItem x:Name="FrontmatterTypeMapping" Header="Convert to mapping" Tag="Mapping" />

@@ -756,6 +756,7 @@ public sealed partial class SettingsView : UserControl
         AutomationProperties.SetName(trigger, $"{label}: {resolution.Theme.Label}");
         var menu = new ContextMenu
         {
+            Placement = PlacementMode.BottomEdgeAlignedLeft,
             Background = Ui.Elevated,
             BorderBrush = Ui.BorderBrush,
             BorderThickness = new Thickness(1),

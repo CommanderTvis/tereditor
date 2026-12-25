@@ -38,9 +38,9 @@ public static class CodexLauncher
             BorderThickness = new Thickness(0)
         };
         AutomationProperties.SetName(button, "Start Codex");
-        var menu = new ContextMenu { Name = "CodexLaunchMenu" };
         // A touch screen has no right click: a tap opens the options, and the plain start is the first of them.
         var touch = OperatingSystem.IsAndroid();
+        var menu = new ContextMenu { Name = "CodexLaunchMenu", Placement = touch ? PlacementMode.BottomEdgeAlignedLeft : PlacementMode.Pointer };
         if (touch) button.Click += (_, _) => menu.Open(button);
         else
         {

@@ -142,7 +142,7 @@ public static partial class ScopedSetting
         }
         if (entry.OnOpen is { } open && entry.Source.Path is { } path) items.Add(MenuItem("SettingOpenAtKey", "Open in file at this key", () => open(path)));
         if (items.Count == 0) return null;
-        var menu = new ContextMenu { Name = "SettingMenu" };
+        var menu = new ContextMenu { Name = "SettingMenu", Placement = PlacementMode.Pointer };
         foreach (var item in items) menu.Items.Add(item);
         return menu;
     }

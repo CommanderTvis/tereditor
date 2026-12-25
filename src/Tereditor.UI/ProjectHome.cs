@@ -212,7 +212,8 @@ public sealed partial class WorkbenchWindow
 
     private ContextMenu ProjectMenu()
     {
-        var menu = new ContextMenu();
+        // Both openers are buttons: Open project and the rail's add button.
+        var menu = new ContextMenu { Placement = PlacementMode.BottomEdgeAlignedLeft };
         FillProjectMenu(menu);
         menu.Opening += (_, _) => FillProjectMenu(menu);
         return menu;
@@ -273,7 +274,7 @@ public sealed partial class WorkbenchWindow
 
     private ContextMenu ProjectActions(string project)
     {
-        var menu = new ContextMenu { Name = "ProjectActions" };
+        var menu = new ContextMenu { Name = "ProjectActions", Placement = PlacementMode.Pointer };
         var create = Ui.IconMenu("Start work…", () => _ = CreateWorkspaceForAsync(project), ActionIcon.Add);
         create.Name = "ProjectMenuCreateWorkspace";
         // Copying neither selects the project nor activates a workspace.
@@ -596,6 +597,7 @@ public sealed partial class WorkbenchWindow
     {
         var menu = new ContextMenu
         {
+            Placement = PlacementMode.Pointer,
             Name = "WorkspaceActions",
             // A menu wider than the room beside the pointer slides along the screen edge instead of flipping over the row.
             PlacementConstraintAdjustment = Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.SlideX | Avalonia.Controls.Primitives.PopupPositioning.PopupPositionerConstraintAdjustment.FlipY
