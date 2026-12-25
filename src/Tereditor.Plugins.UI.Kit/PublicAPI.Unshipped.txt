@@ -710,6 +710,8 @@ static Tereditor.Plugins.UI.Kit.RegistryRow.Create(string! name, Avalonia.Contro
 Tereditor.Plugins.UI.Kit.MasterDetail
 Tereditor.Plugins.UI.Kit.MasterDetail.MasterDetail(string! name, double railWidth = 280) -> void
 Tereditor.Plugins.UI.Kit.MasterDetail.Rail.get -> Avalonia.Controls.ListBox!
+Tereditor.Plugins.UI.Kit.MasterDetail.RowMenu.get -> System.Func<string!, Avalonia.Controls.ContextMenu?>?
+Tereditor.Plugins.UI.Kit.MasterDetail.RowMenu.set -> void
 Tereditor.Plugins.UI.Kit.MasterDetail.Detail.get -> Avalonia.Controls.ContentControl!
 Tereditor.Plugins.UI.Kit.MasterDetail.Selected -> System.Action<string?>?
 Tereditor.Plugins.UI.Kit.MasterDetail.SelectedId.get -> string?

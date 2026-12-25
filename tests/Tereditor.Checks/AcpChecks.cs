@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input.Platform;
 using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
@@ -9,6 +11,7 @@ using Tereditor.Plugins.Acp.Host;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Chat;
+using Tereditor.Plugins.UI.Kit;
 
 namespace Tereditor.Checks;
 
@@ -1490,6 +1493,20 @@ internal static class AcpChecks
                                     result = current;
                                     break;
                                 }
+                            case "addAgent":
+                                {
+                                    var saved = (AcpAgentEntry)args[1]!;
+                                    lock (Requests) Requests.Add($"save {saved.Id} {saved.Enabled}");
+                                    result = current = new([.. current.Agents.Select(entry => entry.Id == saved.Id ? saved : entry)]);
+                                    break;
+                                }
+                            case "removeAgent":
+                                {
+                                    var id = ((AcpChooseParams)args[1]!).AgentId;
+                                    lock (Requests) Requests.Add("remove " + id);
+                                    result = current = new([.. current.Agents.Where(entry => entry.Id != id)]);
+                                    break;
+                                }
                             default: throw new NotSupportedException(name);
                         }
                         return Activator.CreateInstance(method.ReturnType, result);
@@ -1624,6 +1641,192 @@ internal static class AcpChecks
             }
             finally { window.Close(); }
         }
+    }
+
+    // A right click on a row of Settings > ACP selects it and opens what the pane can do with that agent; so do the menu key, Shift+F10 and a long press.
+    internal static void RowMenus()
+    {
+        UiChecks.EnsureHeadlessApp();
+        var previousContext = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new Avalonia.Threading.AvaloniaSynchronizationContext(Avalonia.Threading.Dispatcher.UIThread, Avalonia.Threading.DispatcherPriority.Normal));
+        var opened = new List<Avalonia.Controls.ContextMenu>();
+        using var watch = Avalonia.Controls.ContextMenu.IsOpenProperty.Changed.Subscribe(new Watch(opened));
+        try { RowMenuRounds(opened); }
+        finally { SynchronizationContext.SetSynchronizationContext(previousContext); }
+    }
+
+    private sealed class Watch(List<Avalonia.Controls.ContextMenu> opened) : IObserver<Avalonia.AvaloniaPropertyChangedEventArgs<bool>>
+    {
+        public void OnNext(Avalonia.AvaloniaPropertyChangedEventArgs<bool> change) { if (change.Sender is Avalonia.Controls.ContextMenu menu && change.NewValue.Value) opened.Add(menu); }
+        public void OnCompleted() { }
+        public void OnError(Exception error) { }
+    }
+
+    private static void RowMenuRounds(List<Avalonia.Controls.ContextMenu> opened)
+    {
+        var view = (Tereditor.Plugins.Acp.UI.AcpSettingsView)UpdateHost.CreateWith(
+            [
+                new AcpAgentEntry("junie", "Junie", "npx") { Origin = "registry", Version = "4020.10.0" },
+                new AcpAgentEntry("github-copilot-cli", "GitHub Copilot", "npx") { Origin = "registry", Version = "1.0.112" },
+                new AcpAgentEntry("freehand", "Freehand", "/x/freehand") { Args = ["acp"], Description = "Set up by the Freehand plugin." }],
+            new AcpRegistryView([
+                new("junie", "Junie", "4100.8.0", "JetBrains agent") { Installable = true, Kinds = ["npx"] },
+                new("github-copilot-cli", "GitHub Copilot", "1.0.112", "GitHub agent") { Installable = true, Kinds = ["npx"] },
+                new("goose", "goose", "1.57.0", "Goose agent") { Installable = true, Kinds = ["binary"], Website = "https://example.invalid/", Repository = "https://example.invalid/goose" },
+                new("elsewhere", "Elsewhere", "1.0.0", "Not for this machine") { Kinds = ["binary"] }], "built-in"));
+        view.Confirm = _ => Task.FromResult(false);
+        var window = new Avalonia.Controls.Window { Width = 900, Height = 900, Content = view };
+        window.Show();
+        void Settle() { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
+        void Until(Func<bool> done, string what)
+        {
+            phase = "RowMenus waiting for: " + what;
+            for (var tries = 0; tries < 500 && !done(); tries++) { Settle(); Thread.Sleep(10); }
+            Require(done(), what);
+        }
+        T? Named<T>(string name) where T : Avalonia.Controls.Control => view.GetVisualDescendants().OfType<T>().FirstOrDefault(control => control.Name == name);
+        string[] Seen() { lock (UpdateHost.Requests) return [.. UpdateHost.Requests]; }
+        void Forget() { lock (UpdateHost.Requests) UpdateHost.Requests.Clear(); }
+        Avalonia.Controls.ListBox Rail() => Named<Avalonia.Controls.ListBox>("AcpAgentsRail")!;
+        Avalonia.Controls.Control Item(string id) => (Avalonia.Controls.Control)Named<Avalonia.Controls.Control>("MasterRow_" + id)!.GetVisualAncestors().OfType<Avalonia.Controls.ListBoxItem>().First();
+        string Selected() => (Rail().SelectedItem as Avalonia.Controls.Control)?.Tag as string ?? "";
+        void CloseMenus() { foreach (var menu in opened) menu.Close(); opened.Clear(); Settle(); }
+        Avalonia.Controls.ContextMenu? RightClick(string id)
+        {
+            CloseMenus();
+            var row = Named<Avalonia.Controls.Control>("MasterRow_" + id)!;
+            row.BringIntoView();
+            Settle();
+            var at = Avalonia.VisualExtensions.TranslatePoint(row, new Avalonia.Point(40, row.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(at, Avalonia.Input.MouseButton.Right);
+            window.MouseUp(at, Avalonia.Input.MouseButton.Right);
+            Settle();
+            Require(opened.Count <= 1, "one right click opens one menu");
+            return opened.SingleOrDefault();
+        }
+        static string Shown(Avalonia.Controls.ContextMenu menu) => string.Join(" | ", menu.Items.Select(item => item is Avalonia.Controls.MenuItem entry ? entry.Header + (entry.IsEnabled ? "" : " (off)") : "-"));
+        void Menu(string id, string expected)
+        {
+            var menu = RightClick(id);
+            Require(menu is not null && Shown(menu) == expected, $"the menu of {id} is '{expected}', not '{(menu is null ? "none" : Shown(menu))}'");
+            Require(Selected() == id && menu!.Placement == Avalonia.Controls.PlacementMode.Pointer, "a right click selects the row and opens at the pointer: " + id);
+        }
+        void Pick(string id, string item)
+        {
+            var menu = RightClick(id)!;
+            var entry = menu.Items.OfType<Avalonia.Controls.MenuItem>().Single(entry => entry.Name == item);
+            entry.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.MenuItem.ClickEvent));
+            CloseMenus();
+        }
+        try
+        {
+            Until(() => Named<Avalonia.Controls.Control>("MasterRow_registry:goose") is not null && Named<Avalonia.Controls.Control>("MasterRow_junie") is not null, "the page lists the agents");
+            Menu("junie", "Update to 4100.8.0… | Stop offering this agent | Copy command | - | Remove…");
+            string Words(string name) => (Named<Avalonia.Controls.Button>(name)?.Content as Avalonia.Controls.TextBlock)?.Text ?? "";
+            Require(Words("AcpUpdatePane") == "Update to 4100.8.0…" && Words("AcpRemove") == "Remove…", "the pane's buttons say the same words");
+            Menu("github-copilot-cli", "Reinstall… | Stop offering this agent | Copy command | - | Remove…");
+            Menu("freehand", "Edit | Stop offering this agent | Copy command | - | Remove…");
+            Menu("registry:goose", "Install… | Website ↗ | Source repository ↗");
+            Require(RightClick("registry:elsewhere") is null && Selected() == "registry:elsewhere", "an agent with nothing to do has no menu, but is selected");
+            var heading = Named<Avalonia.Controls.Control>("MasterGroup_Installed")!;
+            heading.BringIntoView();
+            Settle();
+            CloseMenus();
+            var beside = Avalonia.VisualExtensions.TranslatePoint(heading, new Avalonia.Point(5, heading.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(beside, Avalonia.Input.MouseButton.Right);
+            window.MouseUp(beside, Avalonia.Input.MouseButton.Right);
+            Settle();
+            Require(opened.Count == 0, "a heading has no menu");
+            Require(Seen().Length == 0, "opening a menu asks the host for nothing: " + string.Join(", ", Seen()));
+
+            Pick("junie", "AcpMenuOffer");
+            Until(() => Seen().Length > 0, "the menu turns the offer off");
+            Until(() => Named<Avalonia.Controls.CheckBox>("AcpEnabled")?.IsChecked == false, "the pane's checkbox follows");
+            Menu("junie", "Update to 4100.8.0… | Offer this agent | Copy command | - | Remove…");
+            Require(Seen().SequenceEqual(["save junie False"]), "one save: " + string.Join(", ", Seen()));
+            Forget();
+
+            Pick("github-copilot-cli", "AcpMenuReinstall");
+            Until(() => Seen().Length > 0, "Reinstall asks for the plan");
+            CloseMenus();
+            Require(Seen().SequenceEqual(["plan github-copilot-cli"]), "one plan: " + string.Join(", ", Seen()));
+            Forget();
+            // The install and update confirmations open in a window the check does not own, so each is closed or answered here.
+            IReadOnlyList<Avalonia.Controls.Window> Dialogs() => DialogWindow.On(window);
+            void Answer(string button)
+            {
+                Until(() => Dialogs().Count == 1, "a dialog asks first");
+                var dialog = Dialogs()[0];
+                Settle();
+                dialog.GetLogicalDescendants().OfType<Avalonia.Controls.Button>().Single(entry => entry.Name == button).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                Until(() => Dialogs().Count == 0, "the dialog closes");
+            }
+            // Reinstall's confirmation is still open.
+            Until(() => Dialogs().Count == 1, "Reinstall asks before it installs");
+            Dialogs()[0].Close();
+            Until(() => Dialogs().Count == 0, "the dialog closes");
+
+            Pick("junie", "AcpMenuUpdate");
+            Until(() => Seen().Length > 0 && Named<Avalonia.Controls.TextBlock>("AcpUpdating_junie") is null, "Update runs and ends when the plan is refused");
+            Require(Seen().SequenceEqual(["plan junie"]), "one plan, no install: " + string.Join(", ", Seen()));
+            Forget();
+
+            Pick("registry:goose", "AcpMenuInstall");
+            Until(() => Dialogs().Count == 1, "Install asks first");
+            Require(Seen().SequenceEqual(["plan goose"]), "one plan: " + string.Join(", ", Seen()));
+            Dialogs()[0].Close();
+            Until(() => Dialogs().Count == 0, "the dialog closes");
+            Forget();
+
+            Pick("freehand", "AcpMenuCopy");
+            var clipboard = window.Clipboard!;
+            Until(() => clipboard.TryGetTextAsync() is { IsCompletedSuccessfully: true } read && read.Result == "/x/freehand acp", "Copy command copies the command line");
+            Pick("freehand", "AcpMenuEdit");
+            Until(() => Named<Avalonia.Controls.TextBox>("AcpDetailName")?.IsFocused == true, "Edit puts the caret in the agent's name");
+            Require(Seen().Length == 0, "copying and editing ask the host for nothing: " + string.Join(", ", Seen()));
+
+            Pick("freehand", "AcpMenuRemove");
+            Answer("AcpRemoveCancel");
+            Require(Seen().Length == 0, "Cancel removes nothing: " + string.Join(", ", Seen()));
+            Pick("freehand", "AcpMenuRemove");
+            Answer("AcpRemoveConfirm");
+            Until(() => Named<Avalonia.Controls.Control>("MasterRow_freehand") is null, "the removed agent leaves the list");
+            Require(Seen().SequenceEqual(["remove freehand"]), "one removal: " + string.Join(", ", Seen()));
+            Forget();
+
+            // The menu key and Shift+F10 open the selected row's menu under it; a long press opens the pressed row's.
+            foreach (var (key, physical, modifiers) in new[] {
+                (Avalonia.Input.Key.Apps, Avalonia.Input.PhysicalKey.ContextMenu, Avalonia.Input.RawInputModifiers.None),
+                (Avalonia.Input.Key.F10, Avalonia.Input.PhysicalKey.F10, Avalonia.Input.RawInputModifiers.Shift) })
+            {
+                RightClick("junie");
+                CloseMenus();
+                Item("junie").Focus();
+                Settle();
+                window.KeyPress(key, modifiers, physical, null);
+                Settle();
+                window.KeyRelease(key, modifiers, physical, null);
+                Settle();
+                Require(opened.Count == 1 && opened[0].IsOpen && opened[0].PlacementTarget == Item("junie") && Shown(opened[0]).StartsWith("Update to", StringComparison.Ordinal), $"{key} opens the selected row's menu once, under it: {opened.Count} {opened.FirstOrDefault()?.IsOpen} {opened.FirstOrDefault()?.PlacementTarget} {opened.FirstOrDefault()?.Placement} {(opened.Count > 0 ? Shown(opened[0]) : "")}");
+            }
+            CloseMenus();
+            var pressed = Named<Avalonia.Controls.Control>("MasterRow_github-copilot-cli")!;
+            // A finger held still: the touch press goes through Avalonia's own holding recognizer and its timer.
+            var finger = new Avalonia.Input.Pointer(Avalonia.Input.Pointer.GetNextFreeId(), Avalonia.Input.PointerType.Touch, true);
+            var spot = Avalonia.VisualExtensions.TranslatePoint(pressed, new Avalonia.Point(40, pressed.Bounds.Height / 2), window)!.Value;
+            pressed.RaiseEvent(new Avalonia.Input.PointerPressedEventArgs(pressed, finger, window, spot, (ulong)Environment.TickCount64, new(Avalonia.Input.RawInputModifiers.LeftMouseButton, Avalonia.Input.PointerUpdateKind.LeftButtonPressed), Avalonia.Input.KeyModifiers.None));
+            // The recognizer's timer needs a running dispatcher loop.
+            var wait = new Avalonia.Threading.DispatcherFrame();
+            Avalonia.Threading.DispatcherTimer.RunOnce(() => wait.Continue = false, TimeSpan.FromSeconds(2));
+            Avalonia.Threading.Dispatcher.UIThread.PushFrame(wait);
+            Settle();
+            Until(() => opened.Count > 0, "a long press opens the pressed row's menu");
+            Settle();
+            for (var tries = 0; tries < 30; tries++) { Settle(); Thread.Sleep(10); }
+            Require(opened.Count == 1 && opened[0].IsOpen && Selected() == "github-copilot-cli", "a long press opens the pressed row's menu once: " + opened.Count);
+            Require(Seen().Length == 0 && Dialogs().Count == 0, "opening a menu from the keys or by touch runs nothing");
+        }
+        finally { window.Close(); }
     }
 
     // The safety warning is on Settings > ACP once: the banner above the list. Neither the intro nor an agent's pane repeats it.

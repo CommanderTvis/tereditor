@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 
 namespace Tereditor.Plugins.UI.Kit;
 
@@ -15,6 +17,7 @@ public sealed class MasterDetail : Grid
 {
     private bool setting;
     private object? previous;
+    private ContextMenu? menu;
 
     private sealed class GroupHeading : TextBlock;
 
@@ -54,6 +57,17 @@ public sealed class MasterDetail : Grid
             previous = Rail.SelectedItem;
             Selected?.Invoke(SelectedId);
         };
+        Rail.AddHandler(ContextRequestedEvent, (_, e) =>
+        {
+            var pointer = e.TryGetPosition(Rail, out var at);
+            e.Handled = OpenRowMenu(e.Source, pointer) || e.Handled;
+        });
+        // On release, as Avalonia's own context menu keys: an open menu closes itself on the release of these keys.
+        Rail.KeyUp += (_, e) =>
+        {
+            if (e.Key == Key.Apps || e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Shift)
+                e.Handled = OpenRowMenu(e.Source, false);
+        };
         var divider = new Border { BorderBrush = Ui.BorderBrush, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(0, 0, 8, 0), Child = RailColumn() };
         Detail = new ContentControl { Name = name + "Detail", Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
         var detailScroll = new ScrollViewer { Name = name + "DetailScroll", HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = Detail };
@@ -63,6 +77,25 @@ public sealed class MasterDetail : Grid
         Children.Add(divider);
         Children.Add(splitter);
         Children.Add(detailScroll);
+    }
+
+    // A right click or a long press names the row under it. The keys name the selected row, and the menu opens under that row.
+    private bool OpenRowMenu(object? source, bool pointer)
+    {
+        if (RowMenu is null) return false;
+        var item = (source as Visual)?.FindAncestorOfType<ListBoxItem>(true)
+            ?? (pointer || Rail.SelectedItem is not { } selected ? null : Rail.ContainerFromItem(selected) as ListBoxItem);
+        if (item is null || Rail.ItemFromContainer(item) is not Control { Tag: string id } row || row is GroupHeading) return false;
+        menu?.Close();
+        Rail.SelectedItem = row;
+        if ((menu = RowMenu(id)) is null) return false;
+        if (!pointer)
+        {
+            menu.PlacementTarget = item;
+            menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        }
+        menu.Open(Rail);
+        return true;
     }
 
     /// <summary>Header and Footer keep their size and the list takes the rest and scrolls on its own, so the page around it does not move.</summary>
@@ -99,6 +132,12 @@ public sealed class MasterDetail : Grid
     public event Action<string?>? Selected;
 
     public string? SelectedId => (Rail.SelectedItem as Control)?.Tag as string;
+
+    /// <summary>
+    /// The context menu of a row, asked for with the row's id after that row is selected; null for a row without one. It opens on a right click,
+    /// a long press, the menu key and Shift+F10. A list that does not set this has no menu.
+    /// </summary>
+    public Func<string, ContextMenu?>? RowMenu { get; set; }
 
     /// <summary>Replaces the rows and keeps <paramref name="select"/> selected (the first row when it is absent, none when <paramref name="none"/>). Does not raise <see cref="Selected"/>.</summary>
     public void SetRows(IReadOnlyList<Control> rows, string? select, bool none = false)

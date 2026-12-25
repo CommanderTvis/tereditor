@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
@@ -36,6 +37,8 @@ internal sealed partial class AcpSettingsView : Grid
     // Whether the user chose a row. Until then the default selection follows the installed agents, see RenderList.
     private bool pickedByUser;
     private string? paneId;
+    // What can be done with the pane's agent now, in the menu's order; null in the list is a separator. The pane's buttons and the row's menu share it.
+    private Func<IReadOnlyList<PaneAction?>>? paneActions;
     // Agents being updated right now, and why the last update of an agent failed.
     private readonly HashSet<string> updating = [];
     private readonly Dictionary<string, string> updateErrors = [];
@@ -49,12 +52,23 @@ internal sealed partial class AcpSettingsView : Grid
     /// <summary>Asks whether to install a plan; null shows the dialog over this window. A check sets it so no window is needed.</summary>
     internal Func<AcpInstallPlan, Task<bool>>? Confirm { get; set; }
 
+    private sealed record PaneAction(string Key, string Label, Action Run, bool Enabled = true)
+    {
+        public Button Button(string name)
+        {
+            var button = Ui.Button(Label, Run);
+            button.Name = name;
+            button.IsEnabled = Enabled;
+            return button;
+        }
+    }
+
     internal AcpSettingsView(IPluginUIContext context)
     {
         AvaloniaXamlLoader.Load(this);
         this.context = context;
         defaultNote = this.FindControl<TextBlock>("AcpDefaultNote")!;
-        master = new MasterDetail("AcpAgents");
+        master = new MasterDetail("AcpAgents") { RowMenu = RowMenu };
         master.Selected += id => { selectedId = id; pickedByUser = true; ShowPane(true); };
         status = new TextBlock { Name = "AcpRegistryStatus", FontSize = 12, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap };
         search = new TextBox { Name = "AcpSearch", PlaceholderText = "Search agents", FontSize = 12 };
@@ -133,6 +147,7 @@ internal sealed partial class AcpSettingsView : Grid
     {
         if (!rebuild && paneId == selectedId && master.Detail.Content is not null) return;
         paneId = selectedId;
+        paneActions = null;
         Control pane;
         if (selectedId is null) pane = Text("Choose an agent in the list.", detail: true);
         else if (selectedId.StartsWith(RegistryPrefix, StringComparison.Ordinal))
@@ -150,6 +165,20 @@ internal sealed partial class AcpSettingsView : Grid
 
     private const string RegistryPrefix = "registry:";
 
+    private ContextMenu? RowMenu(string id)
+    {
+        if (id != paneId || paneActions?.Invoke() is not { Count: > 0 } actions) return null;
+        var menu = new ContextMenu { Name = "AcpAgentRowMenu", Placement = PlacementMode.Pointer };
+        foreach (var action in actions)
+        {
+            if (action is null) { menu.Items.Add(new Separator()); continue; }
+            var item = Ui.Menu(action.Label, action.Run, action.Enabled);
+            item.Name = "AcpMenu" + action.Key;
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
+
     /// <summary>The pane of a registry agent that is not installed: what it is, where it comes from and Install. The trust notice is the one above the list.</summary>
     private Control BuildRegistryDetail(AcpRegistryAgent agent)
     {
@@ -160,6 +189,7 @@ internal sealed partial class AcpSettingsView : Grid
         panel.Children.Add(Text("Version " + agent.Version + " · " + string.Join(", ", agent.Kinds), detail: true));
         if (agent.NotRecommended is { } why) panel.Children.Add(Text("Not recommended: " + why, detail: true));
         var links = new WrapPanel { Name = "AcpLinks" };
+        var actions = new List<PaneAction?>();
         if (Link(agent.Website, "Website ↗") is { } website) links.Children.Add(website);
         if (Link(agent.Repository, "Source repository ↗") is { } repository) links.Children.Add(repository);
         if (links.Children.Count > 0) panel.Children.Add(links);
@@ -167,10 +197,14 @@ internal sealed partial class AcpSettingsView : Grid
         if (model is not null) panel.Children.Add(Text(model.StatusText, detail: true));
         if (model is { CanInstall: true })
         {
-            var install = Ui.Button(model.ActionLabel, () => Install(agent.Id));
-            install.Name = "AcpInstallPane";
-            panel.Children.Add(install);
+            // The plan's confirmation always opens first, hence the ellipsis.
+            var install = new PaneAction("Install", model.Status == "update" ? "Update…" : "Install…", () => Install(agent.Id));
+            actions.Add(install);
+            panel.Children.Add(install.Button("AcpInstallPane"));
         }
+        foreach (var link in links.Children.OfType<Button>())
+            actions.Add(new PaneAction(link.Name!, (string)link.Content!, () => link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent))));
+        paneActions = () => actions;
         return panel;
     }
 
@@ -193,12 +227,14 @@ internal sealed partial class AcpSettingsView : Grid
             Save(current);
         }
 
+        TextBox? nameBox = null;
         if (detail.IsRegistry) panel.Children.Add(new TextBlock { Text = entry.Name, FontSize = 16, FontWeight = FontWeight.SemiBold, Foreground = Ui.TextBrush });
         else
         {
             var name = new TextBox { Name = "AcpDetailName", Text = entry.Name, FontSize = 14, FontWeight = FontWeight.SemiBold };
             name.LostFocus += (_, _) => { if (!string.IsNullOrWhiteSpace(name.Text) && name.Text.Trim() != current.Name) Edit(item => item with { Name = name.Text.Trim() }); };
             panel.Children.Add(name);
+            nameBox = name;
         }
         panel.Children.Add(Text(string.Join(" · ", AcpRows.Agents([entry], registry, problems, defaultId)[0].Tags), detail: true));
         if (detail.Description.Length > 0) panel.Children.Add(Text(detail.Description));
@@ -260,18 +296,26 @@ internal sealed partial class AcpSettingsView : Grid
         panel.Children.Add(runs);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        // Each opens a confirmation first, hence the ellipses.
+        var changes = new List<PaneAction>();
         if (detail.CanUpdate)
         {
             var isUpdating = updating.Contains(entry.Id);
-            var update = Ui.Button(isUpdating ? "Updating…" : "Update to " + detail.UpdateTo, () => Update(entry.Id));
-            update.Name = "AcpUpdatePane";
-            update.IsEnabled = !isUpdating;
-            actions.Children.Add(update);
+            changes.Add(new("Update", isUpdating ? "Updating…" : "Update to " + detail.UpdateTo + "…", () => Update(entry.Id), !isUpdating));
         }
-        if (detail.CanReinstall) actions.Children.Add(Ui.Button("Reinstall", () => Install(entry.Id)));
-        var remove = Ui.Button("Remove", () => _ = RemoveAsync(entry));
-        remove.Name = "AcpRemove";
-        actions.Children.Add(remove);
+        if (detail.CanReinstall) changes.Add(new("Reinstall", "Reinstall…", () => Install(entry.Id)));
+        var remove = new PaneAction("Remove", "Remove…", () => _ = RemoveAsync(entry));
+        foreach (var action in changes.Append(remove)) actions.Children.Add(action.Button("Acp" + action.Key + (action.Key == "Update" ? "Pane" : "")));
+        paneActions = () =>
+        [
+            // A custom agent is edited in its pane's fields, which the right click has just shown.
+            .. nameBox is { } box ? [new PaneAction("Edit", "Edit", () => Dispatcher.UIThread.Post(() => box.Focus(), DispatcherPriority.Background))] : Array.Empty<PaneAction>(),
+            .. changes,
+            new PaneAction("Offer", enabled.IsChecked == true ? "Stop offering this agent" : "Offer this agent", () => enabled.IsChecked = enabled.IsChecked != true),
+            new PaneAction("Copy", "Copy command", () => _ = TopLevel.GetTopLevel(this)?.Clipboard?.SetTextAsync(AcpEntryText.CommandLine(current))),
+            null,
+            remove,
+        ];
         panel.Children.Add(actions);
         if (updateErrors.GetValueOrDefault(entry.Id) is { } updateFailed)
         {
@@ -318,7 +362,7 @@ internal sealed partial class AcpSettingsView : Grid
     private static Control? Link(string? url, string label)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
-        var button = new Button { Content = label, Classes = { "link" }, Margin = new Thickness(0, 0, 16, 0) };
+        var button = new Button { Name = label.StartsWith('W') ? "Website" : "Repository", Content = label, Classes = { "link" }, Margin = new Thickness(0, 0, 16, 0) };
         ToolTip.SetTip(button, url);
         button.Click += (_, _) => _ = TopLevel.GetTopLevel(button)?.Launcher.LaunchUriAsync(uri);
         return button;
