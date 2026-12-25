@@ -125,9 +125,11 @@ internal static partial class HostLaunchChecks
 
         public async ValueTask DisposeAsync()
         {
+            // The output ends once the shell has exited. Detaching before that would leave it running after the check.
             await session.WriteAsync("exit\r"u8.ToArray());
-            stop.Cancel();
+            stop.CancelAfter(TimeSpan.FromSeconds(30));
             await reader;
+            Require(!stop.IsCancellationRequested, "The terminal's shell did not exit.");
             await session.DisposeAsync();
             stop.Dispose();
         }
