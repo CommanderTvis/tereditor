@@ -88,43 +88,49 @@ internal static class CodexChecks
                 File.WriteAllText(path, text);
             }
             Require(Directory.GetDirectories(shipped).Select(Path.GetFileName).Order().SequenceEqual(
-                ["add-highlighting", "asking-user-questions", "brainstorming", "choosing-a-workflow", "importing-a-codebase", "setting-up-a-project", "shipping-a-pr", "spec-graph", "starting-a-new-project", "writing-specs"]), "the shipped skills");
+                ["add-highlighting", "asking-user-questions", "shipping-a-pr"]), "the shipped skills");
+            // Two more skills give the install steps below one to restore and one to drop.
+            var build = Path.Combine(root, "build");
+            foreach (var file in Directory.GetFiles(shipped, "*", SearchOption.AllDirectories)) Write(Path.Combine(build, Path.GetRelativePath(shipped, file)), File.ReadAllText(file));
+            Write(Path.Combine(build, "restored", "SKILL.md"), "restored\n");
+            Write(Path.Combine(build, "dropped", "SKILL.md"), "dropped\n");
+            shipped = build;
 
             // A skill of the same name that tereditor never wrote is the user's, as is every other skill.
             Write(Installed("shipping-a-pr/SKILL.md"), "mine\n");
             Write(Installed("my-skill/SKILL.md"), "also mine\n");
             CodexSkills.Install(shipped);
-            Equal(File.ReadAllText(Installed("writing-specs/SKILL.md")), Shipped("writing-specs/SKILL.md"), "a skill is installed where Codex discovers it");
+            Equal(File.ReadAllText(Installed("asking-user-questions/SKILL.md")), Shipped("asking-user-questions/SKILL.md"), "a skill is installed where Codex discovers it");
             Require(File.ReadAllText(Installed("shipping-a-pr/SKILL.md")) == "mine\n" && !File.Exists(Installed("shipping-a-pr/body.md")), "the user's own skill of that name is left whole");
 
             // Installing again writes nothing; an edited file stays the user's and a deleted one comes back.
-            var written = File.GetLastWriteTimeUtc(Installed("setting-up-a-project/SKILL.md"));
-            Write(Installed("writing-specs/SKILL.md"), "edited\n");
-            File.Delete(Installed("importing-a-codebase/SKILL.md"));
+            var written = File.GetLastWriteTimeUtc(Installed("add-highlighting/SKILL.md"));
+            Write(Installed("asking-user-questions/SKILL.md"), "edited\n");
+            File.Delete(Installed("restored/SKILL.md"));
             CodexSkills.Install(shipped);
-            Equal(File.GetLastWriteTimeUtc(Installed("setting-up-a-project/SKILL.md")), written, "an unchanged skill is not rewritten");
-            Equal(File.ReadAllText(Installed("writing-specs/SKILL.md")), "edited\n", "the user's edit survives a reinstall");
-            Require(File.Exists(Installed("importing-a-codebase/SKILL.md")), "a missing file is restored");
+            Equal(File.GetLastWriteTimeUtc(Installed("add-highlighting/SKILL.md")), written, "an unchanged skill is not rewritten");
+            Equal(File.ReadAllText(Installed("asking-user-questions/SKILL.md")), "edited\n", "the user's edit survives a reinstall");
+            Require(File.Exists(Installed("restored/SKILL.md")), "a missing file is restored");
 
             // A later build's text replaces what tereditor wrote and takes away what it no longer ships.
             var next = Path.Combine(root, "next");
-            Write(Path.Combine(next, "setting-up-a-project", "SKILL.md"), "newer\n");
-            Write(Path.Combine(next, "writing-specs", "SKILL.md"), "newer\n");
+            Write(Path.Combine(next, "add-highlighting", "SKILL.md"), "newer\n");
+            Write(Path.Combine(next, "asking-user-questions", "SKILL.md"), "newer\n");
             CodexSkills.Install(next);
-            Equal(File.ReadAllText(Installed("setting-up-a-project/SKILL.md")), "newer\n", "an unedited skill follows the shipped text");
-            Equal(File.ReadAllText(Installed("writing-specs/SKILL.md")), "edited\n", "an edited one does not");
-            Require(!Directory.Exists(Installed("importing-a-codebase")) && !Directory.Exists(Installed("starting-a-new-project")), "skills no longer shipped are removed");
+            Equal(File.ReadAllText(Installed("add-highlighting/SKILL.md")), "newer\n", "an unedited skill follows the shipped text");
+            Equal(File.ReadAllText(Installed("asking-user-questions/SKILL.md")), "edited\n", "an edited one does not");
+            Require(!Directory.Exists(Installed("restored")) && !Directory.Exists(Installed("dropped")), "skills no longer shipped are removed");
 
             // Disabling removes tereditor's files and nothing of the user's.
             CodexSkills.Install(shipped);
-            Require(File.Exists(Installed("starting-a-new-project/SKILL.md")), "skills return with the build that ships them");
+            Require(File.Exists(Installed("dropped/SKILL.md")), "skills return with the build that ships them");
             CodexSkills.Remove();
             Require(Directory.GetFiles(Path.Combine(home, "skills"), "*", SearchOption.AllDirectories).Select(file => Path.GetRelativePath(Path.Combine(home, "skills"), file)).Order()
-                .SequenceEqual([Path.Combine("my-skill", "SKILL.md"), Path.Combine("shipping-a-pr", "SKILL.md"), Path.Combine("writing-specs", "SKILL.md")]) &&
+                .SequenceEqual([Path.Combine("asking-user-questions", "SKILL.md"), Path.Combine("my-skill", "SKILL.md"), Path.Combine("shipping-a-pr", "SKILL.md")]) &&
                 Directory.GetDirectories(Path.Combine(home, "skills")).Length == 3, "removal leaves only the user's skills and edits");
             CodexSkills.Install(shipped);
-            Equal(File.ReadAllText(Installed("writing-specs/SKILL.md")), "edited\n", "the edit is still the user's after disabling and enabling");
-            File.Delete(Installed("writing-specs/SKILL.md"));
+            Equal(File.ReadAllText(Installed("asking-user-questions/SKILL.md")), "edited\n", "the edit is still the user's after disabling and enabling");
+            File.Delete(Installed("asking-user-questions/SKILL.md"));
             CodexSkills.Remove();
             Require(Directory.GetDirectories(Path.Combine(home, "skills")).Length == 2 && !File.Exists(Path.Combine(root, "state", "codex", "skills.tereditor-default")),
                 "nothing of tereditor's remains once the user's edit is gone");
@@ -1103,7 +1109,7 @@ internal static class CodexChecks
         var tagged = new FakeHostContext(root);
         var stopTagged = await new CodexHost().ActivateAsync(tagged);
         Equal(File.ReadAllText(Path.Combine(home, "codex", "thinkrail-prompt-codex.md")), CodexSystemPrompt.Text, "the instructions file is written");
-        var skill = Path.Combine(CodexSkills.Root(), "writing-specs", "SKILL.md");
+        var skill = Path.Combine(CodexSkills.Root(), "asking-user-questions", "SKILL.md");
         Require(File.Exists(skill), "activation installs the workflow skills");
         var instructions = Path.Combine(home, "codex", "thinkrail-prompt-codex.md");
         Require(OperatingSystem.IsWindows() || File.GetAttributes(instructions).HasFlag(FileAttributes.ReadOnly), "the instructions file is read-only on disk");

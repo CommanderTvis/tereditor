@@ -2103,20 +2103,18 @@ internal static class ClaudeCodeChecks
     {
         var assets = Path.Combine(AppContext.BaseDirectory, "plugins", ClaudeCodeContract.Id, "assets");
         var skills = Path.Combine(assets, "marketplace", "claude-plugin", "skills");
-        string[] names = ["add-highlighting", "asking-user-questions", "brainstorming", "choosing-a-workflow", "importing-a-codebase", "setting-up-a-project", "shipping-a-pr", "spec-graph", "starting-a-new-project", "writing-specs"];
-        Require(Directory.GetDirectories(skills).Select(Path.GetFileName).Order().SequenceEqual(names), "The plugin ships the ported workflow skills and custom highlighting skill.");
+        string[] names = ["add-highlighting", "asking-user-questions", "shipping-a-pr"];
+        Require(Directory.GetDirectories(skills).Select(Path.GetFileName).Order().SequenceEqual(names), "The plugin ships the ported skills and the custom highlighting skill.");
         foreach (var name in names)
         {
             var lines = File.ReadAllLines(Path.Combine(skills, name, "SKILL.md"));
             Require(lines is ["---", _, _, "---", ..] && lines[1] == "name: " + name && lines[2].StartsWith("description: \"Use ", StringComparison.Ordinal) &&
                 lines[2].EndsWith('"') && lines[2].Length <= 1024, $"The {name} skill opens with the name and one-line description both CLIs read.");
-            Require(name is "shipping-a-pr" or "add-highlighting" || lines[2].Contains("Use only when", StringComparison.Ordinal) || lines[2].Contains("Not for projects without specs", StringComparison.Ordinal),
-                $"The {name} skill does not offer itself for ordinary work in a project without specs.");
+            Require(name is "shipping-a-pr" or "add-highlighting" || lines[2].Contains("Use only when", StringComparison.Ordinal),
+                $"The {name} skill does not offer itself for ordinary work.");
         }
         Require(new[] { "body.md", "checks.md", "creating.md", "review-comments.md", "screenshots.md", "syncing.md" }.All(file => File.Exists(Path.Combine(skills, "shipping-a-pr", file))),
             "Shipping a PR carries its phase documents.");
-        Require(new[] { "amending-specs.md", "fixing-a-bug.md" }.All(file => File.Exists(Path.Combine(skills, "brainstorming", file))),
-            "Brainstorming carries its bug branch and spec amendment documents.");
         var text = string.Concat(Directory.GetFiles(skills, "*.md", SearchOption.AllDirectories).Select(File.ReadAllText));
         Require(!new[] { "thinkrail", "ask_user_question", "todo_", "set_title", "request_review", "web_search" }
             .Any(absent => text.Contains(absent, StringComparison.OrdinalIgnoreCase)), "The skills name no tool or skill these sessions lack.");
