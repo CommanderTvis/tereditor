@@ -146,16 +146,6 @@
                 "IsTool": true
               },
               {
-                "Id": "plugin:spec-dialect:specs",
-                "Title": "Specs",
-                "Kind": "tool",
-                "Path": "",
-                "Preview": false,
-                "Scope": "",
-                "Comparison": "",
-                "IsTool": true
-              },
-              {
                 "Id": "plugin:review:review",
                 "Title": "Review",
                 "Kind": "tool",

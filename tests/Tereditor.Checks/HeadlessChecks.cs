@@ -38,7 +38,6 @@ internal static partial class HeadlessChecks
         await GitRepository.RunAsync(workspace, default, "init");
         await File.WriteAllTextAsync(Path.Combine(workspace, ".gitignore"), ".tools/\n");
         await File.WriteAllTextAsync(Path.Combine(workspace, "code.ts"), "😀 target");
-        await File.WriteAllTextAsync(Path.Combine(workspace, "SPEC.md"), "---\nid: goal\ntitle: Project goal\ntype: product-goal\n---\n# Goal\n");
         var executable = Environment.ProcessPath!;
         string[] arguments = Path.GetFileNameWithoutExtension(executable) == "dotnet" ? [typeof(HeadlessChecks).Assembly.Location, "--fake-lsp"] : ["--fake-lsp"];
         await File.WriteAllTextAsync(Path.Combine(state, "language", "servers.json"), JsonSerializer.Serialize(new { typescript = new { command = executable, arguments } }));
@@ -212,7 +211,7 @@ internal static partial class HeadlessChecks
         host.Send("""{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":999}}""");
         host.Send("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\",\"params\":{\"pad\":\"" + big + "\"}}");
         host.Send("""{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"lsp_status","arguments":{"workspace":"/somewhere/else"}}}""");
-        host.Send("""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"spec_validate","arguments":{}}}""");
+        host.Send("""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"blueprint_check","arguments":{"reference":true}}}""");
         host.Send("""{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"lsp_diagnostics","arguments":{"paths":["code.ts"]}}}""");
         host.Send("""{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"set_title","arguments":{"title":"x"}}}""");
         // Overlapping calls: every answer arrives once, in any order.
@@ -222,7 +221,7 @@ internal static partial class HeadlessChecks
                 ["jsonrpc"] = "2.0",
                 ["id"] = id,
                 ["method"] = "tools/call",
-                ["params"] = new JsonObject { ["name"] = id % 2 == 0 ? "spec_get" : "lsp_status", ["arguments"] = id % 2 == 0 ? new JsonObject { ["id"] = "goal" } : new JsonObject() }
+                ["params"] = new JsonObject { ["name"] = id % 2 == 0 ? "blueprint_check" : "lsp_status", ["arguments"] = id % 2 == 0 ? new JsonObject { ["reference"] = true } : new JsonObject() }
             }.ToJsonString());
         var ids = new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9 }.Concat(Enumerable.Range(20, 16)).ToArray();
         var replies = await host.ReplyAsync(ids, TimeSpan.FromSeconds(90));
@@ -240,9 +239,9 @@ internal static partial class HeadlessChecks
         Require(replies[5]["result"] is JsonObject, "A 2 MB request line was not answered.");
 
         var tools = replies[3]["result"]!["tools"]!.AsArray().ToDictionary(tool => tool!["name"]!.GetValue<string>(), tool => tool!);
-        string[] required = ["lsp_diagnostics", "lsp_navigate", "lsp_status", "lsp_code_actions", "lsp_rename", "lsp_format", "spec_grep", "spec_get", "spec_graph", "spec_create", "spec_update", "spec_delete", "spec_validate", "blueprint_check"];
-        Require(required.All(tools.ContainsKey) && tools.Keys.All(name => name.StartsWith("lsp_", StringComparison.Ordinal) || name.StartsWith("spec_", StringComparison.Ordinal) || name == "blueprint_check") && tools.Count == 14,
-            "The headless tool table is not exactly the 14 language, spec and Blueprint tools (accept_terms exists only when IntelliJ is asked for): " + string.Join(", ", tools.Keys));
+        string[] required = ["lsp_diagnostics", "lsp_navigate", "lsp_status", "lsp_code_actions", "lsp_rename", "lsp_format", "blueprint_check"];
+        Require(required.All(tools.ContainsKey) && tools.Keys.All(name => name.StartsWith("lsp_", StringComparison.Ordinal) || name == "blueprint_check") && tools.Count == 7,
+            "The headless tool table is not exactly the 7 language and Blueprint tools (accept_terms exists only when IntelliJ is asked for): " + string.Join(", ", tools.Keys));
         var desktop = LanguageMcpTools.Create(new HostStateStore(Path.Combine(Path.GetDirectoryName(state)!, "desktop-state")), workspace);
         Require(desktop.Count == 6 && desktop.All(tool => tools[tool.Name]["inputSchema"]!.ToJsonString() == tool.InputSchema.ToJsonString()), "A language tool's schema differs from the desktop's.");
         Require(replies[9]["error"]?["code"]?.GetValue<int>() == -32602, "A terminal-only tool must not exist headless.");
@@ -250,10 +249,10 @@ internal static partial class HeadlessChecks
         string Text(int id) => replies[id]["result"]!["content"]![0]!["text"]!.GetValue<string>();
         bool Failed(int id) => replies[id]["result"]!["isError"]?.GetValue<bool>() ?? false;
         Require(!Failed(6) && Text(6).Contains("\"state\"", StringComparison.Ordinal), "lsp_status failed or did not ignore a foreign workspace argument: " + Text(6));
-        Require(!Failed(7) && Text(7).Contains("valid", StringComparison.Ordinal), "spec_validate failed: " + Text(7));
+        Require(!Failed(7) && Text(7).Contains("!control", StringComparison.Ordinal), "blueprint_check failed: " + Text(7));
         Require(!Failed(8) && Text(8).Contains("code.ts", StringComparison.Ordinal), "lsp_diagnostics did not report the fixture file through the fake server: " + Text(8));
         for (var id = 20; id < 36; id++)
-            Require(!Failed(id) && (id % 2 == 0 ? Text(id).Contains("Project goal", StringComparison.Ordinal) : Text(id).Contains("\"state\"", StringComparison.Ordinal)), $"Overlapping call {id} was lost or failed: {Text(id)}");
+            Require(!Failed(id) && (id % 2 == 0 ? Text(id).Contains("!control", StringComparison.Ordinal) : Text(id).Contains("\"state\"", StringComparison.Ordinal)), $"Overlapping call {id} was lost or failed: {Text(id)}");
 
         host.CloseInput();
         var exit = await host.ExitAsync(TimeSpan.FromSeconds(30));
@@ -269,7 +268,7 @@ internal static partial class HeadlessChecks
 
     private static readonly string[] LanguageTools = ["lsp_diagnostics", "lsp_navigate", "lsp_status", "lsp_code_actions", "lsp_rename", "lsp_format"];
 
-    /// <summary>Spec and Blueprint are off by default: a cold start offers the language tools only and says how to opt in; opted in, spec alone or with Blueprint, the tools appear.</summary>
+    /// <summary>Blueprint is off by default: a cold start offers the language tools only and says how to opt in; opted in, its tool appears.</summary>
     private static async Task ColdStart(string workspace, string state)
     {
         async Task<(string[] Tools, string Instructions, JsonNode Call)> Session(Dictionary<string, string> environment, string[]? extra = null)
@@ -277,7 +276,7 @@ internal static partial class HeadlessChecks
             await using var host = Host.Start(["mcp", "--workspace", workspace, .. extra ?? []], state, environment);
             host.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}""");
             host.Send("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
-            host.Send("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"spec_validate","arguments":{}}}""");
+            host.Send("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"blueprint_check","arguments":{"reference":true}}}""");
             var replies = await host.ReplyAsync([1, 2, 3], TimeSpan.FromSeconds(90));
             host.CloseInput();
             Require(await host.ExitAsync(TimeSpan.FromSeconds(30)) == 0, "A headless run did not exit 0. stderr:\n" + host.Errors);
@@ -285,25 +284,22 @@ internal static partial class HeadlessChecks
         }
         var cold = await Session(new() { ["TEREDITOR_TOOLS_ENABLE"] = "" });
         Require(cold.Tools.SequenceEqual(LanguageTools.Order(StringComparer.Ordinal)), "A cold start must offer only the six language tools: " + string.Join(", ", cold.Tools));
-        Require(cold.Instructions.Contains("lsp_navigate", StringComparison.Ordinal) && !cold.Instructions.Contains("spec_", StringComparison.Ordinal) && !cold.Instructions.Contains("blueprint_check", StringComparison.Ordinal)
-            && cold.Instructions.Contains("TEREDITOR_TOOLS_ENABLE=spec,blueprint", StringComparison.Ordinal), "The cold-start instructions must name only offered tools and the opt-in: " + cold.Instructions);
-        Require(cold.Call["error"]?["code"]?.GetValue<int>() == -32602, "A spec tool must be unknown on a cold start: " + cold.Call.ToJsonString());
+        Require(cold.Instructions.Contains("lsp_navigate", StringComparison.Ordinal)
+            && cold.Instructions.Contains("blueprint_check tool is off by default: start the server with TEREDITOR_TOOLS_ENABLE=blueprint", StringComparison.Ordinal), "The cold-start instructions must name the offered tools and the opt-in: " + cold.Instructions);
+        Require(cold.Call["error"]?["code"]?.GetValue<int>() == -32602, "blueprint_check must be unknown on a cold start: " + cold.Call.ToJsonString());
 
-        var all = await Session(new() { ["TEREDITOR_TOOLS_ENABLE"] = "spec,blueprint" });
-        Require(all.Tools.Length == 14 && all.Tools.Contains("blueprint_check") && all.Tools.Count(name => name.StartsWith("spec_", StringComparison.Ordinal)) == 7, "Opted in, the table must hold all 14 tools: " + string.Join(", ", all.Tools));
-        Require(all.Instructions.Contains("language, spec and Blueprint tools", StringComparison.Ordinal) && !all.Instructions.Contains("TEREDITOR_TOOLS_ENABLE", StringComparison.Ordinal), "The opted-in instructions must not offer an opt-in: " + all.Instructions);
-        Require(all.Call["result"]?["isError"] is null, "An opted-in spec tool failed: " + all.Call.ToJsonString());
+        var all = await Session(new() { ["TEREDITOR_TOOLS_ENABLE"] = "blueprint" });
+        Require(all.Tools.Length == 7 && all.Tools.Contains("blueprint_check"), "Opted in, the table must hold all 7 tools: " + string.Join(", ", all.Tools));
+        Require(all.Instructions.Contains("language and Blueprint tools", StringComparison.Ordinal) && !all.Instructions.Contains("TEREDITOR_TOOLS_ENABLE", StringComparison.Ordinal), "The opted-in instructions must not offer an opt-in: " + all.Instructions);
+        Require(all.Call["result"]?["isError"] is null, "The opted-in tool failed: " + all.Call.ToJsonString());
 
         var byFlag = await Session(new() { ["TEREDITOR_TOOLS_ENABLE"] = "" }, ["--enable-tools", "blueprint"]);
-        Require(byFlag.Tools.Length == 14, "--enable-tools blueprint must bring the spec graph along: " + string.Join(", ", byFlag.Tools));
-
-        var specOnly = await Session(new() { ["TEREDITOR_TOOLS_ENABLE"] = "spec" });
-        Require(specOnly.Tools.Length == 13 && !specOnly.Tools.Contains("blueprint_check") && specOnly.Instructions.Contains("TEREDITOR_TOOLS_ENABLE=blueprint", StringComparison.Ordinal), "Spec alone must leave Blueprint off and say so: " + string.Join(", ", specOnly.Tools));
+        Require(byFlag.Tools.SequenceEqual(all.Tools), "--enable-tools blueprint must offer what the environment variable does: " + string.Join(", ", byFlag.Tools));
 
         var config = await CheckConfig(workspace, state, [], new() { ["TEREDITOR_TOOLS_ENABLE"] = "" });
         Require(Offered(config).Length == 6 && Offered(config).All(name => name.StartsWith("lsp_", StringComparison.Ordinal)), "check-config must list the six language tools on a cold start: " + config.ToJsonString());
-        await using var bad = Host.Start(["check-config", "--workspace", workspace], state, new() { ["TEREDITOR_TOOLS_ENABLE"] = "specs" });
-        Require(await bad.ExitAsync(TimeSpan.FromSeconds(30)) == 2 && bad.Errors.Contains("TEREDITOR_TOOLS_ENABLE: unknown group \"specs\"", StringComparison.Ordinal), "An unknown group must exit 2: " + bad.Errors);
+        await using var bad = Host.Start(["check-config", "--workspace", workspace], state, new() { ["TEREDITOR_TOOLS_ENABLE"] = "spec" });
+        Require(await bad.ExitAsync(TimeSpan.FromSeconds(30)) == 2 && bad.Errors.Contains("TEREDITOR_TOOLS_ENABLE: unknown group \"spec\"", StringComparison.Ordinal), "An unknown group must exit 2: " + bad.Errors);
     }
 
     /// <summary>What an agent sees when the server starts above its project: the root is stated, paths work absolute and relative, a path under the one child that has it is suggested,
@@ -314,7 +310,7 @@ internal static partial class HeadlessChecks
         Directory.CreateDirectory(demo);
         await File.WriteAllTextAsync(Path.Combine(demo, "shapes.ts"), "  messy");
         await File.WriteAllTextAsync(Path.Combine(workspace, "BLUEPRINT.md"), "# Plan\n\nControl: database = sqlite\n");
-        await using var host = Host.Start(["mcp", "--workspace", workspace], state, new() { ["TEREDITOR_TOOLS_ENABLE"] = "spec,blueprint" });
+        await using var host = Host.Start(["mcp", "--workspace", workspace], state, new() { ["TEREDITOR_TOOLS_ENABLE"] = "blueprint" });
         host.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}""");
         host.Send("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
         host.Send("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lsp_status","arguments":{}}}""");
@@ -393,6 +389,7 @@ internal static partial class HeadlessChecks
         tools.disable = ["lsp_navigate", "lsp_diagnostics", "lsp_status", "lsp_code_actions", "lsp_rename", "lsp_format"]
 
         [arms.narrow]
+        tools.disable = ["lsp_format"]
         tools.lsp_diagnostics.enabled = false
         tools.lsp_navigate.operations = ["references", "hover"]
         tools.lsp_code_actions.operations = ["list", "preview"]
@@ -418,19 +415,18 @@ internal static partial class HeadlessChecks
         Directory.CreateDirectory(Path.Combine(project, ".tereditor"));
         var file = Path.Combine(project, ".tereditor", "mcp.toml");
         await File.WriteAllTextAsync(file, ProjectFile);
-        await File.WriteAllTextAsync(Path.Combine(project, "SPEC.md"), "---\nid: goal\ntitle: Project goal\ntype: product-goal\n---\n# Goal\n");
 
         // Precedence: defaults, file, arm, environment, flags.
         var plain = await CheckConfig(project, state, []);
         Require(plain["arm"] is null && !Offered(plain).Contains("blueprint_check") && Offered(plain).Contains("lsp_navigate") && plain["log"]!["enabled"]!.GetValue<bool>() == false && plain["log"]!["level"]!.GetValue<string>() == "args", "The top level of mcp.toml did not apply: " + plain.ToJsonString());
         var nolsp = await CheckConfig(project, state, [], new() { ["TEREDITOR_ARM"] = "nolsp" });
-        Require(Offered(nolsp).All(name => !name.StartsWith("lsp_", StringComparison.Ordinal)) && Offered(nolsp).Contains("spec_get") && Offered(nolsp).Contains("blueprint_check"),
+        Require(Offered(nolsp).All(name => !name.StartsWith("lsp_", StringComparison.Ordinal)) && Offered(nolsp).Contains("blueprint_check"),
             "An arm must replace the top-level disable list: " + nolsp.ToJsonString());
-        var byEnvironment = await CheckConfig(project, state, [], new() { ["TEREDITOR_ARM"] = "nolsp", ["TEREDITOR_TOOLS_DISABLE"] = "spec_get, spec_grep", ["TEREDITOR_LOG"] = "1", ["TEREDITOR_LOG_LEVEL"] = "meta", ["TEREDITOR_RUNS_DIR"] = "elsewhere" });
-        Require(Offered(byEnvironment).Contains("lsp_navigate") && !Offered(byEnvironment).Contains("spec_get") && byEnvironment["log"]!["enabled"]!.GetValue<bool>() && byEnvironment["log"]!["level"]!.GetValue<string>() == "meta"
+        var byEnvironment = await CheckConfig(project, state, [], new() { ["TEREDITOR_ARM"] = "nolsp", ["TEREDITOR_TOOLS_DISABLE"] = "lsp_rename, lsp_format", ["TEREDITOR_LOG"] = "1", ["TEREDITOR_LOG_LEVEL"] = "meta", ["TEREDITOR_RUNS_DIR"] = "elsewhere" });
+        Require(Offered(byEnvironment).Contains("lsp_navigate") && !Offered(byEnvironment).Contains("lsp_rename") && byEnvironment["log"]!["enabled"]!.GetValue<bool>() && byEnvironment["log"]!["level"]!.GetValue<string>() == "meta"
             && byEnvironment["log"]!["dir"]!.GetValue<string>() == Path.Combine(project, "elsewhere"), "Environment variables must beat the arm: " + byEnvironment.ToJsonString());
-        var byFlag = await CheckConfig(project, state, ["--arm", "narrow", "--disable-tools=spec_graph"], new() { ["TEREDITOR_ARM"] = "nolsp", ["TEREDITOR_TOOLS_DISABLE"] = "spec_get" });
-        Require(byFlag["arm"]!.GetValue<string>() == "narrow" && Offered(byFlag).Contains("spec_get") && !Offered(byFlag).Contains("spec_graph") && !Offered(byFlag).Contains("lsp_diagnostics") && Offered(byFlag).Contains("lsp_navigate"),
+        var byFlag = await CheckConfig(project, state, ["--arm", "narrow", "--disable-tools=lsp_rename"], new() { ["TEREDITOR_ARM"] = "nolsp", ["TEREDITOR_TOOLS_DISABLE"] = "lsp_navigate" });
+        Require(byFlag["arm"]!.GetValue<string>() == "narrow" && !Offered(byFlag).Contains("lsp_rename") && !Offered(byFlag).Contains("lsp_diagnostics") && Offered(byFlag).Contains("lsp_navigate"),
             "Flags must beat the environment: " + byFlag.ToJsonString());
         Require(!Directory.Exists(Path.Combine(project, ".tereditor", "runs")), "check-config must not create the run directory.");
 
@@ -466,7 +462,7 @@ internal static partial class HeadlessChecks
             host.Send("""{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}""");
             host.Send("""{"jsonrpc":"2.0","id":2,"method":"tools/list"}""");
             host.Send("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lsp_status","arguments":{}}}""");
-            host.Send("""{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"spec_validate","arguments":{}}}""");
+            host.Send("""{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"blueprint_check","arguments":{"reference":true}}}""");
             var replies = await host.ReplyAsync([1, 2, 3, 4], TimeSpan.FromSeconds(90));
             var listed = replies[2]["result"]!["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>()).ToArray();
             Require(listed.Length > 0 && listed.All(name => !name.StartsWith("lsp_", StringComparison.Ordinal)) && listed.Contains("blueprint_check"), "tools/list still shows the language tools: " + string.Join(", ", listed));
@@ -491,7 +487,7 @@ internal static partial class HeadlessChecks
             host.Send("""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"lsp_navigate","arguments":{"operation":"definition","query":"x"}}}""");
             host.Send("""{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"lsp_diagnostics","arguments":{"paths":["code.ts"]}}}""");
             host.Send("""{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"lsp_navigate","arguments":{"query":"x"}}}""");
-            host.Send("""{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"spec_get","arguments":{"id":"goal","workspace":"/not/logged"}}}""");
+            host.Send("""{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"blueprint_check","arguments":{"reference":true,"workspace":"/not/logged"}}}""");
             host.Send("""{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"lsp_code_actions","arguments":{"operation":"apply","id":"ca1.0"}}}""");
             var early = await host.ReplyAsync([1, 2, 3, 4, 5, 6, 7], TimeSpan.FromSeconds(90));
             var tools = early[2]["result"]!["tools"]!.AsArray().ToDictionary(tool => tool!["name"]!.GetValue<string>(), tool => tool!);
@@ -507,7 +503,7 @@ internal static partial class HeadlessChecks
             Require(early[4]["error"]?["code"]?.GetValue<int>() == -32602, "A switched-off tool must be unknown.");
             Require(early[5]["result"]?["isError"]?.GetValue<bool>() != true, "The default operation, references, was refused: " + early[5].ToJsonString());
             // Enough calls to pass 16 KB: the log stops once, the calls keep working.
-            for (var id = 100; id < 300; id++) host.Send("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"spec_get\",\"arguments\":{\"id\":\"goal\"}}}");
+            for (var id = 100; id < 300; id++) host.Send("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"tools/call\",\"params\":{\"name\":\"blueprint_check\",\"arguments\":{\"reference\":true}}}");
             var later = await host.ReplyAsync([.. Enumerable.Range(100, 200)], TimeSpan.FromSeconds(90));
             Require(later.Where(pair => pair.Key >= 100).All(pair => pair.Value["result"]?["isError"] is null), "A call failed while the log hit its limit.");
             host.CloseInput();
@@ -529,8 +525,8 @@ internal static partial class HeadlessChecks
                 && call["isError"] is not null && call["resultChars"] is not null && call["resultLines"] is not null && call["args"] is JsonObject, "A call line lacks a documented field: " + call.ToJsonString());
         var first = calls.Single(call => call["tool"]!.GetValue<string>() == "lsp_navigate" && call["isError"]!.GetValue<bool>());
         Require(first["tool"]!.GetValue<string>() == "lsp_navigate" && first["operation"]!.GetValue<string>() == "definition" && first["isError"]!.GetValue<bool>() && first["error"]!.GetValue<string>().Contains("not available", StringComparison.Ordinal), "The refused call is not in the log: " + first.ToJsonString());
-        var spec = calls.First(call => call["tool"]!.GetValue<string>() == "spec_get");
-        Require(spec["operation"] is null && spec["args"]!["workspace"] is null && spec["args"]!["id"]!.GetValue<string>() == "goal" && spec["result"]!.GetValue<string>().Length <= 51 && spec["resultChars"]!.GetValue<int>() > 0, "A spec_get line is wrong: " + spec.ToJsonString());
+        var plan = calls.First(call => call["tool"]!.GetValue<string>() == "blueprint_check");
+        Require(plan["operation"] is null && plan["args"]!["workspace"] is null && plan["args"]!["reference"]!.GetValue<bool>() && plan["result"]!.GetValue<string>().Length <= 51 && plan["resultChars"]!.GetValue<int>() > 0, "A blueprint_check line is wrong: " + plan.ToJsonString());
         Require(!Directory.Exists(Path.Combine(project, ".tereditor", "runs")), "TEREDITOR_RUNS_DIR was ignored.");
     }
 
@@ -580,8 +576,8 @@ internal static partial class HeadlessChecks
             foreach (var name in new[] { "TEREDITOR_ACCEPT_TERMS", "INTELLIJ_REGION", "INTELLIJ_DATA_SHARING" }) start.Environment.Remove(name);
             start.Environment["TEREDITOR_STATE_DIR"] = state;
             foreach (var name in start.Environment.Keys.Where(name => name is "TEREDITOR_ARM" or "TEREDITOR_LOG" or "TEREDITOR_LOG_LEVEL" or "TEREDITOR_RUNS_DIR" || name.StartsWith("TEREDITOR_TOOLS_", StringComparison.Ordinal)).ToArray()) start.Environment.Remove(name);
-            // Spec and Blueprint are off by default; the checks that use their tools opt in, and the cold-start check passes an empty value.
-            start.Environment["TEREDITOR_TOOLS_ENABLE"] = "spec,blueprint";
+            // Blueprint is off by default; the checks that use its tool opt in, and the cold-start check passes an empty value.
+            start.Environment["TEREDITOR_TOOLS_ENABLE"] = "blueprint";
             foreach (var (name, value) in environment ?? new Dictionary<string, string>()) start.Environment[name] = value;
             return new(Process.Start(start)!);
         }

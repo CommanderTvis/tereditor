@@ -9,7 +9,6 @@ namespace Tereditor.Plugins.UI.Kit.Markdown;
 
 public sealed partial class MarkdownPreview
 {
-    private readonly List<(MarkdownLink Button, string Id)> specLinks = [];
     private Border? propertiesRows;
     private Control? propertiesChevron;
 
@@ -56,33 +55,6 @@ public sealed partial class MarkdownPreview
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0)
         };
-
-    // A [[id]] inside a spec resolves through the context when clicked; an id it cannot resolve renders disabled.
-    private MarkdownLink SpecLink(string id, string label, FontWeight weight, FontStyle style)
-    {
-        var button = LinkButton(label, weight, style);
-        button.Name = "SpecLink";
-        ToolTip.SetTip(button, id);
-        button.Click += (_, _) =>
-        {
-            if (context.ResolveSpecLink(id) is { } target) context.Navigate(target, null);
-        };
-        button.CopyTarget = () => context.ResolveSpecLink(id);
-        specLinks.Add((button, id));
-        return button;
-    }
-
-    /// <summary>Asks the context again which <c>[[id]]</c> links resolve, after what it resolves against changed.</summary>
-    public void RefreshSpecLinks()
-    {
-        foreach (var (button, id) in specLinks)
-        {
-            var known = context.ResolveSpecLink(id) is not null;
-            button.IsEnabled = known;
-            ToolTip.SetTip(button, known ? id : $"No spec with id {id} in this workspace");
-            ToolTip.SetShowOnDisabled(button, !known);
-        }
-    }
 
     // Read-only, Obsidian-style: key/value rows with list values as chips, collapsible. With a previous block (a
     // rendered diff), added, removed and changed values carry the same ins/del marks as the prose.

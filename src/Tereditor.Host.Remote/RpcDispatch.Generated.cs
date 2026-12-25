@@ -87,13 +87,6 @@ internal static class RpcDispatch
                 await stream.Send(await service.FindFilesAsync(request, context));
                 break;
             }
-            case "IProjectRpc/ListSpecsAsync":
-            {
-                var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
-                var request = await ReadOne<ProjectRequest>(stream);
-                await stream.Send(await service.ListSpecsAsync(request, context));
-                break;
-            }
             case "IProjectRpc/GetGitAsync":
             {
                 var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
@@ -288,20 +281,6 @@ internal static class RpcDispatch
                 var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
                 var request = await ReadOne<ProjectRequest>(stream);
                 await stream.Send(await service.PrewarmWorkspaceAsync(request, context));
-                break;
-            }
-            case "IProjectRpc/GetSpecGraphAsync":
-            {
-                var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
-                var request = await ReadOne<ProjectRequest>(stream);
-                await stream.Send(await service.GetSpecGraphAsync(request, context));
-                break;
-            }
-            case "IProjectRpc/HasDurableSpecsAsync":
-            {
-                var service = ActivatorUtilities.CreateInstance<ProjectRpc>(services);
-                var request = await ReadOne<ProjectRequest>(stream);
-                await stream.Send(await service.HasDurableSpecsAsync(request, context));
                 break;
             }
             case "IPluginRpc/ListAsync":
@@ -522,7 +501,6 @@ internal static class RpcDispatch
         "IProjectRpc/ReadFileAsync",
         "IProjectRpc/SearchAsync",
         "IProjectRpc/FindFilesAsync",
-        "IProjectRpc/ListSpecsAsync",
         "IProjectRpc/GetGitAsync",
         "IProjectRpc/ListCommitsAsync",
         "IProjectRpc/GetCommitAsync",
@@ -551,8 +529,6 @@ internal static class RpcDispatch
         "IProjectRpc/ListHostDirectoryAsync",
         "IProjectRpc/InspectProjectPathAsync",
         "IProjectRpc/PrewarmWorkspaceAsync",
-        "IProjectRpc/GetSpecGraphAsync",
-        "IProjectRpc/HasDurableSpecsAsync",
         "IPluginRpc/ListAsync",
         "IPluginRpc/RescanAsync",
         "IPluginRpc/RetryAsync",

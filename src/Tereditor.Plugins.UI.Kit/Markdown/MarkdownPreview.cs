@@ -93,7 +93,6 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
             rest = RenderBlocks(Document, chunk: true).GetEnumerator();
             if (!RenderSlice(rest, body.Children)) { rest.Dispose(); rest = null; }
         }
-        RefreshSpecLinks();
         var lastBottom = body.Children.Count > 0 ? body.Children[^1].Margin.Bottom : 0;
         CollapseMargins(body);
         Content = body.Children.Count > VirtualizeAbove || chunked || rest is not null ? new MarkdownBlockList(body, lastBottom) : body;
@@ -135,7 +134,6 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         if (added.Count > 0)
         {
             list.Append(added);
-            RefreshSpecLinks();
             selectionCatalog = null;
             foreach (var text in added.SelectMany(control => control.GetLogicalDescendants().Prepend(control)).OfType<SelectableTextBlock>())
                 if (observedSelection.Add(text)) text.PropertyChanged += SelectionMoved;
@@ -157,9 +155,8 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
         SelectionChanged?.Invoke(Words(text));
     }
 
-    /// <summary>Parses Markdown; inside a spec, <c>[[id]]</c> links become spec links. Ordinary Markdown keeps them as text.</summary>
-    public static MarkdownDocument Parse(string text) =>
-        Markdig.Markdown.Parse(Frontmatter.Spec(Frontmatter.Parse(text)) is null ? text : Frontmatter.LinkifyWikiLinks(text), Pipeline);
+    /// <summary>Parses Markdown with the pipeline every preview uses.</summary>
+    public static MarkdownDocument Parse(string text) => Markdig.Markdown.Parse(text, Pipeline);
 
     public SpecIdentity? Spec { get; }
 
@@ -407,9 +404,6 @@ public sealed partial class MarkdownPreview : ScrollViewer, IDisposable
                     var holder = new Border { Child = Ui.Text(Plain(link)), Margin = new Thickness(0, 8), MaxWidth = 800 };
                     target.Add(new InlineUIContainer(holder));
                     _ = LoadImageAsync(holder, link.Url ?? "");
-                    break;
-                case LinkInline link when link.Url?.StartsWith(Frontmatter.SpecScheme, StringComparison.Ordinal) == true:
-                    target.Add(new InlineUIContainer(MarkLink(SpecLink(Uri.UnescapeDataString(link.Url[Frontmatter.SpecScheme.Length..]), Plain(link), weight, style), strike)));
                     break;
                 case LinkInline link when ResolveLink(path, link.Url ?? "") is null:
                     // A target outside the worktree, or one that does not decode, is shown as the text it is.

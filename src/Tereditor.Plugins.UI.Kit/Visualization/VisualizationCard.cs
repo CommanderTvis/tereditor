@@ -27,7 +27,7 @@ public static class VisualizationCard
             var title = VisualizationArgs.String(args, "title");
             if (title.Length > 0 && !interactive) text = "# " + title + "\n\n" + text;
             var markdown = new VisualizationCardFrame(text.Length == 0 ? null : new MarkdownPreview(text, "visualize.md",
-                new(static (_, _) => ValueTask.FromResult<byte[]?>(null), static _ => null, static (_, _) => { }, Ui.FontSize, 100, false)), false, text.Length == 0 ? "(no markdown)" : null);
+                new(static (_, _) => ValueTask.FromResult<byte[]?>(null), static (_, _) => { }, Ui.FontSize, 100, false)), false, text.Length == 0 ? "(no markdown)" : null);
             onRender?.Invoke(null);
             return markdown;
         }

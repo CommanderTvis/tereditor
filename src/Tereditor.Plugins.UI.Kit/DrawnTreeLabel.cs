@@ -11,20 +11,18 @@ internal sealed class DrawnTreeLabel : Decorator
 {
     private readonly DrawnTree tree;
     internal DrawnTreeEntry Entry { get; private set; }
-    private TextLayout? title, role, badge;
+    private TextLayout? title, badge;
     private (IBrush? Tint, string? Badge, bool Dot, bool Muted) mark;
-    private double textWidth = -1;
     private bool selected;
     private bool dropTarget;
     private double activationX;
     private Control? icon;
     private object? iconKey;
-    internal bool RoleVisible => Entry.Role is not null && (IsPointerOver || this.FindAncestorOfType<ListBoxItem>()?.IsFocused == true);
 
     internal DrawnTreeLabel(DrawnTree tree, DrawnTreeEntry entry)
     {
         this.tree = tree; Entry = entry;
-        Height = tree.SpecColors ? 28 : 24;
+        Height = 24;
         ClipToBounds = true;
         DataContextChanged += (_, _) =>
         {
@@ -72,10 +70,6 @@ internal sealed class DrawnTreeLabel : Decorator
             OpenMenu();
             e.Handled = true;
         };
-        PointerEntered += (_, _) => InvalidateMeasure();
-        PointerExited += (_, _) => InvalidateMeasure();
-        GotFocus += (_, _) => InvalidateMeasure();
-        LostFocus += (_, _) => InvalidateMeasure();
         ToolTip.SetTip(this, entry.Tip);
     }
 
@@ -91,9 +85,7 @@ internal sealed class DrawnTreeLabel : Decorator
     private void Reset()
     {
         title?.Dispose(); title = null;
-        role?.Dispose(); role = null;
         badge?.Dispose(); badge = null;
-        textWidth = -1;
         InvalidateMeasure();
     }
 
@@ -148,19 +140,13 @@ internal sealed class DrawnTreeLabel : Decorator
     protected override Size MeasureOverride(Size availableSize)
     {
         icon?.Measure(new Size(double.PositiveInfinity, Height));
-        var width = tree.SpecColors ? Math.Max(1, availableSize.Width - Entry.Depth * 12 - TextOffset) : double.PositiveInfinity;
-        if (title is not null && textWidth == width && (role is not null) == RoleVisible)
-            return new Size(Entry.Depth * 12 + TextOffset + title.Width + (role is null ? 0 : role.Width + 8) + MarkWidth, Height);
-        title?.Dispose(); role?.Dispose(); badge?.Dispose();
+        if (title is not null) return new Size(Entry.Depth * 12 + TextOffset + title.Width + MarkWidth, Height);
+        badge?.Dispose();
         var face = new Typeface(Ui.InterfaceFont, Entry.Italic ? FontStyle.Italic : FontStyle.Normal, Ui.InterfaceWeight);
-        role = RoleVisible
-            ? new TextLayout(Entry.Role, face, 12, Entry.Main || selected ? Ui.Accent : Ui.Hint) : null;
-        textWidth = width;
         badge = Entry.Badge is { Length: > 0 } letter ? new TextLayout(letter, new Typeface(Ui.InterfaceFont, FontStyle.Normal, FontWeight.SemiBold), 12, Entry.Tint ?? Ui.Muted) : null;
         title = new TextLayout(Entry.Text, face, Ui.FontSize,
-            Entry.Muted ? Ui.Hint : Entry.Tint ?? (tree.SpecColors && !selected ? Ui.Muted : Ui.TextBrush),
-            textTrimming: TextTrimming.CharacterEllipsis, maxWidth: Math.Max(1, width - (role is null ? 0 : role.Width + 8)), maxLines: 1);
-        return new Size(Entry.Depth * 12 + TextOffset + title.Width + (role is null ? 0 : role.Width + 8) + MarkWidth, Height);
+            Entry.Muted ? Ui.Hint : Entry.Tint ?? Ui.TextBrush, maxLines: 1);
+        return new Size(Entry.Depth * 12 + TextOffset + title.Width + MarkWidth, Height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -180,8 +166,6 @@ internal sealed class DrawnTreeLabel : Decorator
         }
         if (title is null) return;
         var x = Entry.Depth * 12d;
-        if (tree.SpecColors && selected)
-            context.DrawRectangle(Ui.PrimarySubtle, new Pen(Ui.PrimaryMuted), new Rect(Bounds.Size).Deflate(.5), 4, 4);
         if (Entry.CanExpand)
         {
             var pen = new Pen(Ui.Muted, 1.3);
@@ -198,8 +182,7 @@ internal sealed class DrawnTreeLabel : Decorator
         }
         title.Draw(context, new Point(x + TextOffset, (Bounds.Height - title.Height) / 2));
         var end = Bounds.Width - MarkWidth;
-        role?.Draw(context, new Point(Math.Max(x + TextOffset + title.Width + 8, end - role.Width), (Bounds.Height - role.Height) / 2));
-        var markX = Math.Max(x + TextOffset + title.Width + (role is null ? 0 : role.Width + 8), end);
+        var markX = Math.Max(x + TextOffset + title.Width, end);
         if (badge is not null) badge.Draw(context, new Point(markX + 4, (Bounds.Height - badge.Height) / 2));
         else if (Entry.Dot && Entry.Tint is { } dot) context.DrawEllipse(dot, null, new Point(markX + 8, Bounds.Height / 2), 3, 3);
     }

@@ -101,7 +101,6 @@ internal static class UiChecks
         Gate.Case("RailGroupingE2E", () => E2E.RailGroupingE2E.Run(root));
         Gate.Case("RailEdgePillE2E", () => E2E.RailEdgePillE2E.Run(root));
         Gate.Case("WelcomeE2E", () => E2E.WelcomeE2E.Run(root));
-        Gate.Case("SpecsPanelE2E", () => E2E.SpecsPanelE2E.Run(root));
         Gate.Case("DefaultWorkspaceE2E", () => E2E.DefaultWorkspaceE2E.Run(root));
         Gate.Case("WorkspaceLifecycleE2E", () => E2E.WorkspaceLifecycleE2E.Run(root));
         Gate.Case("WorkspaceResponsivenessE2E", () => E2E.WorkspaceResponsivenessE2E.Run(root));
@@ -216,7 +215,7 @@ internal static class UiChecks
             ("hello.txt", File.ReadAllText(Path.Combine(root, "hello.txt"))));
         Directory.CreateDirectory(Path.Combine(root, "src"));
         var store = DockFrames.Profile(Path.Combine(root, ".profile"));
-        E2E.E2eWorkspace.EnableSpecPlugins(store.OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(store.OpenState());
         var host = new LocalProjectAdapter(new ProjectServices(root));
         using (var frontmatterPreview = new MarkdownPreview("---\nid: private-metadata\ntitle: Internal title\n---\n\n# Visible heading\n\nVisible paragraph.",
             "metadata.md", MarkdownContexts.For(host, store.Data.Preferences, (_, _) => { })))
@@ -271,35 +270,13 @@ internal static class UiChecks
                 "Mouse-wheel input did not scroll the Markdown preview.");
             scrollingWindow.Close();
         }
-        File.WriteAllText(Path.Combine(root, "SPEC.md"), "---\nid: ui-smoke-goal\ntitle: Project goal\ntype: product-goal\n---\n# Goal\n");
-        File.WriteAllText(Path.Combine(root, "src", "SPEC.md"), "---\nid: ui-smoke-architecture\ntitle: Architecture — components\nparent: ui-smoke-goal\ntype: module-design\n---\n# Architecture\n");
-        Directory.CreateDirectory(Path.Combine(root, "earlier-fixture"));
-        File.WriteAllText(Path.Combine(root, "earlier-fixture", "architecture.md"), "---\nid: architecture\ntitle: Separate architecture fixture\ntype: task-spec\n---\n# Fixture\n");
-        File.WriteAllText(Path.Combine(root, "independent.md"), "---\nid: independent-leaf\ntype: task-spec\ntitle: An independent leaf\n---\n# Independent\n");
+        File.WriteAllText(Path.Combine(root, "SPEC.md"), "# Goal\n");
+        File.WriteAllText(Path.Combine(root, "src", "SPEC.md"), "# Architecture\n");
         var window = new WorkbenchWindow(host, root, store, E2E.E2eTerminals.Plain);
         window.Width = 1352; window.Height = 848;
         window.Show();
         Pump(() => window.WorkspaceMounted && window.Layout.Tools.Any(tool => tool.Id == DockState.ReviewTool), "The Git workspace did not mount.");
-        Pump(() => window.GetLogicalDescendants().OfType<DrawnTree>().Any(tree => tree.Name == "SpecsTree"), "The spec dialect's Specs panel did not mount.");
-        Pump(() => Find<DrawnTree>(window, "SpecsTree").Roots.Any(item => Equals(item.Tag, "SPEC.md") &&
-            item.Children.Any(child => Equals(child.Tag, "src/SPEC.md"))), "Spec hierarchy did not render.");
-        var specRoots = Find<DrawnTree>(window, "SpecsTree").Roots.ToArray();
-        Require(Array.FindIndex(specRoots, item => Equals(item.Tag, "independent.md")) < Array.FindIndex(specRoots, item => Equals(item.Tag, "SPEC.md")) &&
-            specRoots.Single(item => Equals(item.Tag, "independent.md")).Children.Count == 0,
-            "An independent leaf sorts before the project hierarchy without hiding it.");
-        {
-            var specs = Find<DrawnTree>(window, "SpecsTree");
-            var panel = (Control)specs.GetVisualParent()!;
-            var rootItem = specRoots.Single(item => Equals(item.Tag, "SPEC.md"));
-            var nested = rootItem.Children.Single(item => Equals(item.Tag, "src/SPEC.md"));
-            var rootLabel = E2E.E2eWorkspace.TreeRow(specs, rootItem.Id);
-            var nestedLabel = E2E.E2eWorkspace.TreeRow(specs, nested.Id);
-            var rootIcon = rootLabel.Child!;
-            var nestedIcon = nestedLabel.Child!;
-            double X(Visual visual) => visual.TranslatePoint(default, panel)!.Value.X;
-            Require(Math.Abs(X(rootIcon) - 28) <= 1 && X(nestedIcon) - X(rootIcon) == 12,
-                "Spec icons retain the row inset and each level indents 12px.");
-        }
+        Pump(() => window.Layout.IsToolShowing(DockFrames.TopTool), "Code Intelligence did not show in the upper right pane.");
         var controls = window.GetLogicalDescendants().OfType<Control>().Distinct().ToArray();
         Require(controls.Length > 100, "UI was flattened.");
         Require(Find<Control>(window, "ProjectsPanel").Bounds.Width > 200, "Projects geometry differs.");
@@ -330,19 +307,6 @@ internal static class UiChecks
         Require(workspaceRows.IsEffectivelyVisible && Equals(ToolTip.GetTip(Find<Button>(window, "ProjectExpand")), "Collapse project"),
             "Keyboard project expansion did not restore its workspaces.");
         Capture(window, "prototype-empty-headless.png");
-        var specNode = Find<DrawnTree>(window, "SpecsTree").Roots.Single(item => Equals(item.Tag, "SPEC.md"));
-        var child = specNode.Children.Single(item => Equals(item.Tag, "src/SPEC.md"));
-        Require(child.Text == "Architecture · components", "Spec titles must compact spaced em dashes to middle dots.");
-        // The entry already pressed would fold its pane.
-        if (Find<ToggleButton>(window, "Tab_plugin_spec-dialect_specs").IsChecked != true) Click(window, Find<Button>(window, "Tab_plugin_spec-dialect_specs"));
-        window.UpdateLayout();
-        var specHeader = E2E.E2eWorkspace.TreeRow(Find<DrawnTree>(window, "SpecsTree"), specNode.Id);
-        Require(!specHeader.RoleVisible && specNode.Role == "PRODUCT GOAL", "Spec type must initially be hidden.");
-        window.MouseMove(Center(window, specHeader)); Dispatcher.UIThread.RunJobs();
-        Require(specHeader.RoleVisible, "Spec type must be shown while hovering the row.");
-        Click(window, specHeader);
-        Pump(() => window.Layout.State.Workspaces[root].Documents.Values.SelectMany(tabs => tabs)
-            .Any(tab => tab.Path == "SPEC.md" && tab.Preview), "Single-clicking a spec did not preview its Markdown.");
 
         // Rail entries are a toolbar's toggle buttons: toggling the unchecked one shows its tool.
         var filesPeer = ControlAutomationPeer.CreatePeerForElement(Find<Button>(window, "Tab_files"))!;
@@ -453,7 +417,7 @@ internal static class UiChecks
         window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
         Find<Button>(window, "Tab_files").Focus();
         window.KeyPress(Key.Up, RawInputModifiers.None, PhysicalKey.ArrowUp, null); Dispatcher.UIThread.RunJobs();
-        Require(Find<Button>(window, "Tab_plugin_spec-dialect_specs").IsFocused, "Arrow keys must rove between a rail's entries.");
+        Require(Find<Button>(window, "Tab_lsp").IsFocused, "Arrow keys must rove between a rail's entries.");
         var originalFocus = window.Layout.View.FocusedGroup;
         window.KeyPress(Key.F6, RawInputModifiers.Control, PhysicalKey.F6, null); Dispatcher.UIThread.RunJobs();
         window.KeyPress(Key.F6, RawInputModifiers.Control | RawInputModifiers.Shift, PhysicalKey.F6, null); Dispatcher.UIThread.RunJobs();

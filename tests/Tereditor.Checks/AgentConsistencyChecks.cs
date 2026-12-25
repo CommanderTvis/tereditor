@@ -292,7 +292,7 @@ internal static class AgentConsistencyChecks
                 Require(!text.Contains(own, StringComparison.Ordinal), $"{child}: no {own} of its own; ACP's pane draws it");
         }
         // The row reads the same for every state: header, status word and provenance, then one count button. No tool name is drawn in it.
-        var many = new[] { new AgentToolGroup("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]), new AgentToolGroup("Spec", [new("spec_search", "Searches the specs.")]) };
+        var many = new[] { new AgentToolGroup("Workspaces", [new("workspace_create", "Creates a workspace."), new("set_title", "Titles a terminal.")]), new AgentToolGroup("Blueprint", [new("blueprint_check", "Checks a blueprint.")]) };
         foreach (var state in Enum.GetValues<TereditorToolsState>())
         {
             foreach (var groups in new[] { null, many })
@@ -301,7 +301,7 @@ internal static class AgentConsistencyChecks
                 var parts = row.GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Name).Where(part => part is not null).ToArray();
                 Require(parts.SequenceEqual(["TereditorToolsName", "TereditorToolsStatus", "TereditorToolsProvenance"]), $"{state}: the row's parts are {string.Join(",", parts)}");
                 Require(row.Classes.Contains(TereditorToolsRow.RowClass) && row.Name == TereditorToolsRow.ControlName, $"{state}: the row is named and classed");
-                Require(!row.GetLogicalDescendants().OfType<TextBlock>().Any(text => ToolNames.Concat(["spec_search"]).Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)), $"{state}: the row lists no tool name inline");
+                Require(!row.GetLogicalDescendants().OfType<TextBlock>().Any(text => ToolNames.Concat(["blueprint_check"]).Any(tool => text.Text?.Contains(tool, StringComparison.Ordinal) == true)), $"{state}: the row lists no tool name inline");
                 var button = row.GetLogicalDescendants().OfType<Button>().Single();
                 Require(button.Name == TereditorToolsRow.OpenName && Avalonia.Automation.AutomationProperties.GetName(button) == "3 tools…", $"{state}: the button reads \"{Avalonia.Automation.AutomationProperties.GetName(button)}\"");
             }
@@ -320,7 +320,7 @@ internal static class AgentConsistencyChecks
         }
         var popup = TereditorToolsPopup.Content(many);
         var listed = popup.GetLogicalDescendants().OfType<TextBlock>().Where(text => text.Name == "TereditorToolToolName").Select(text => text.Text).ToArray();
-        Require(listed.SequenceEqual(["workspace_create", "set_title", "spec_search"]), "the popup lists the tools by source: " + string.Join(",", listed));
+        Require(listed.SequenceEqual(["workspace_create", "set_title", "blueprint_check"]), "the popup lists the tools by source: " + string.Join(",", listed));
         Require(TereditorToolsRow.Create(TereditorToolsState.Off, []).GetLogicalDescendants().OfType<Button>().Count() == 0, "an empty tool list shows no button");
         ToolsView();
     }

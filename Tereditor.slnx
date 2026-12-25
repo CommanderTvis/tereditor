@@ -120,9 +120,6 @@
     <Project Path="src/Tereditor.Plugins.Lsp.Shell/Tereditor.Plugins.Lsp.Shell.csproj" />
     <Project Path="src/Tereditor.Plugins.Lsp.Swift/Tereditor.Plugins.Lsp.Swift.csproj" />
     <Project Path="src/Tereditor.Plugins.Lsp.TypeScript/Tereditor.Plugins.Lsp.TypeScript.csproj" />
-    <Project Path="src/Tereditor.Plugins.SpecDialect/Contract/Tereditor.Plugins.SpecDialect.csproj" />
-    <Project Path="src/Tereditor.Plugins.SpecDialect/Host/Tereditor.Plugins.SpecDialect.Host.csproj" />
-    <Project Path="src/Tereditor.Plugins.SpecDialect/UI/Tereditor.Plugins.SpecDialect.UI.csproj" />
     <Project Path="src/Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
     <Project Path="src/Tereditor.Plugins.A2ui/Contract/Tereditor.Plugins.A2ui.csproj" />
     <Project Path="src/Tereditor.Plugins.A2ui/Host/Tereditor.Plugins.A2ui.Host.csproj" />

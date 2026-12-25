@@ -81,18 +81,18 @@ internal static class MarkdownDocumentE2E
     private static void DiffLinks(string root)
     {
         using var app = OpenDocument(root, "markdown-diff-links", "diff.md",
-            "---\nid: diff-links\ntype: module-design\n---\n\n<del>Deleted [contribution](target.md) and [[missing-spec]]</del>\n\n<ins>Added [license](target.md)</ins>\n\n~~[Struck link](target.md)~~\n\n[Plain link](target.md)\n");
+            "---\nid: diff-links\ntype: module-design\n---\n\n<del>Deleted [contribution](target.md)</del>\n\n<ins>Added [license](target.md)</ins>\n\n~~[Struck link](target.md)~~\n\n[Plain link](target.md)\n");
         var labels = app.Find<MarkdownPreview>("MarkdownPreview").GetLogicalDescendants().OfType<MarkdownLink>()
             .Select(link => (TextBlock)link.Content!).ToArray();
-        foreach (var label in labels.Where(label => label.Text is "contribution" or "missing-spec"))
-            Require(label.TextDecorations == Avalonia.Media.TextDecorations.Strikethrough && label.Foreground == Ui.Danger && label.Background is not null,
-                "Deleted ordinary and spec links must retain the surrounding diff's strike, color and background.");
-        Require(labels.Length == 5 && labels.Single(label => label.Text == "license").Foreground == Ui.Success &&
+        var deleted = labels.Single(label => label.Text == "contribution");
+        Require(deleted.TextDecorations == Avalonia.Media.TextDecorations.Strikethrough && deleted.Foreground == Ui.Danger && deleted.Background is not null,
+            "A deleted link must retain the surrounding diff's strike, color and background.");
+        Require(labels.Length == 4 && labels.Single(label => label.Text == "license").Foreground == Ui.Success &&
             labels.Single(label => label.Text == "license").TextDecorations is null &&
             labels.Single(label => label.Text == "Struck link").TextDecorations == Avalonia.Media.TextDecorations.Strikethrough &&
             labels.Single(label => label.Text == "Plain link").TextDecorations is null,
             "Inserted, struck and ordinary links must retain their respective decorations.");
-        Console.WriteLine("PASS Markdown diff links inherit deletion and insertion styling, including spec links");
+        Console.WriteLine("PASS Markdown diff links inherit deletion and insertion styling");
     }
 
     private static void Properties(string root)
@@ -175,6 +175,12 @@ internal static class MarkdownDocumentE2E
             return;
         }
         FrontmatterEditor Editor() => app.Find<MarkdownPreview>("MarkdownPreview").GetLogicalDescendants().OfType<FrontmatterEditor>().Single();
+        // A refresh replaces the preview, so one that lands during the next click would take the click's target away.
+        void Refreshed()
+        {
+            Settle(250);
+            Until(() => app.Window.GetLogicalDescendants().OfType<MarkdownDocumentView>().Single().PreviewCurrent);
+        }
         void Edit(string name, string value, int index = 0, Key key = Key.Enter)
         {
             var field = All<FrontmatterField>(Editor(), name).ElementAt(index);
@@ -183,7 +189,7 @@ internal static class MarkdownDocumentE2E
             app.Window.KeyTextInput(value);
             app.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
             app.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
-            Settle(250);
+            Refreshed();
             if (key == Key.Enter && name == "FrontmatterValue")
                 Require(!input.IsFocused, "Enter commits and blurs a scalar field, as in the fork.");
         }
@@ -195,16 +201,16 @@ internal static class MarkdownDocumentE2E
         var source = app.Window.GetLogicalDescendants().OfType<MarkdownDocumentView>().Single().Source!
             .GetLogicalDescendants().OfType<Tereditor.Scintilla.ScintillaEditor>().Single();
         Require(source.IsModified, "Preview edits make the tab dirty.");
-        source.Undo(); Settle(250);
+        source.Undo(); Refreshed();
         Require(source.Text == original && !source.IsModified, "Undo restores the original save point.");
-        source.Redo(); Settle(250);
+        source.Redo(); Refreshed();
         Edit("FrontmatterValue", "Canceled", key: Key.Escape);
         Require(Source().Contains("title: Amber talk", StringComparison.Ordinal), "Escape cancels a field draft.");
         var activeField = All<FrontmatterField>(Editor(), "FrontmatterValue").First().GetVisualDescendants().OfType<TextBox>().First();
         activeField.Focus(); activeField.SelectAll(); app.Window.KeyTextInput("Pending blur");
         var nextField = All<FrontmatterField>(Editor(), "FrontmatterValue").Last().GetVisualDescendants().OfType<TextBox>().First();
         nextField.Focus(); nextField.SelectAll(); app.Window.KeyTextInput("Pending type draft");
-        Settle(250);
+        Refreshed();
         Require(nextField.IsFocused && Source().Contains("title: Pending blur", StringComparison.Ordinal),
             $"Committing on blur must preserve focus on the next field through preview refresh: focus={nextField.IsFocused}, source={Source()}.");
         Require(nextField.Text == "Pending type draft" && Frontmatter.Parse(Source())!.Properties.Single(property => property.Key == "type").Text == "module-design",
@@ -215,7 +221,7 @@ internal static class MarkdownDocumentE2E
         var blurField = All<FrontmatterField>(Editor(), "FrontmatterValue").First().GetVisualDescendants().OfType<TextBox>().First();
         blurField.Focus(); blurField.SelectAll(); app.Window.KeyTextInput("Blur committed");
         app.Click(All<Button>(app.Find<MarkdownPreview>("MarkdownPreview"), "FrontmatterToggle").Single());
-        Settle(250);
+        Refreshed();
         Require(Source().Contains("title: Blur committed", StringComparison.Ordinal) && !All<FrontmatterField>(Editor(), "FrontmatterValue").Any(),
             "Blur commits and preview refresh retains folded properties.");
         app.Click(All<Button>(app.Find<MarkdownPreview>("MarkdownPreview"), "FrontmatterToggle").Single());
@@ -229,8 +235,8 @@ internal static class MarkdownDocumentE2E
             "A list chip can be added while retaining focus to add the next chip.");
         Edit("FrontmatterListAdd", "beamer");
         Require(All<FrontmatterChip>(Editor(), "FrontmatterListItem").Count() == 4, "Duplicate chips retain separate occurrences.");
-        app.Click(All<FrontmatterChip>(Editor(), "FrontmatterListItem").Last().GetLogicalDescendants().OfType<Button>().Single()); Settle(250);
-        app.Click(All<FrontmatterChip>(Editor(), "FrontmatterListItem").First().GetLogicalDescendants().OfType<Button>().Single()); Settle(250);
+        app.Click(All<FrontmatterChip>(Editor(), "FrontmatterListItem").Last().GetLogicalDescendants().OfType<Button>().Single()); Refreshed();
+        app.Click(All<FrontmatterChip>(Editor(), "FrontmatterListItem").First().GetLogicalDescendants().OfType<Button>().Single()); Refreshed();
         Require(All<FrontmatterChip>(Editor(), "FrontmatterListItem").Count() == 2, "A list chip can be removed.");
         Edit("FrontmatterKey", "type");
         Require(Source().Contains("title: Amber talk", StringComparison.Ordinal), "Duplicate property keys are refused.");
@@ -245,29 +251,29 @@ internal static class MarkdownDocumentE2E
             var row = Editor().GetLogicalDescendants().OfType<FrontmatterRow>().First();
             row.ContextMenu!.Items.OfType<MenuItem>().Single(item => item.Name == "FrontmatterType" + shape)
                 .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-            Settle(250);
+            Refreshed();
         }
         ConvertTo("Sequence");
         Require(Frontmatter.Parse(Source())!.Properties[0].Items!.Single() == "Amber talk", "Text converts to one sequence item.");
         ConvertTo("Mapping");
         Require(Frontmatter.Parse(Source())!.Properties[0].Entries!.Single().Key == "1", "A sequence converts to ordinal mapping keys.");
         Edit("FrontmatterMapValue", "Changed mapping");
-        app.Click(All<Button>(Editor(), "FrontmatterMapAdd").Single()); Settle(250);
+        app.Click(All<Button>(Editor(), "FrontmatterMapAdd").Single()); Refreshed();
         Require(All<FrontmatterField>(Editor(), "FrontmatterMapKey").Count() == 2, "Mapping entries can be added.");
         Edit("FrontmatterMapKey", "renamed");
         Require(Source().Contains("renamed: Changed mapping", StringComparison.Ordinal), "Mapping keys and values can be edited.");
         ConvertTo("Text");
         Require(Frontmatter.Parse(Source())!.Properties[0].Text!.Contains("renamed: Changed mapping", StringComparison.Ordinal), "Mapping-to-text conversion exposes the structure.");
-        app.Click(All<Button>(Editor(), "FrontmatterAdd").Single()); Settle(250);
+        app.Click(All<Button>(Editor(), "FrontmatterAdd").Single()); Refreshed();
         Require(Frontmatter.Parse(Source())!.Properties.Last().Key == "property", "Add property creates a unique empty field.");
-        app.Click(All<Button>(Editor(), "Remove").Last()); Settle(250);
+        app.Click(All<Button>(Editor(), "Remove").Last()); Refreshed();
         app.Window.KeyPress(Key.S, Command, PhysicalKey.S, "s");
         app.Window.KeyRelease(Key.S, Command, PhysicalKey.S, "s");
         Until(() => File.ReadAllText(Path.Combine(app.Root, "props.md")) == Source());
         Require(!source.IsModified && Source().EndsWith("\n\n# Notes\n", StringComparison.Ordinal), "Save writes the preview draft and preserves the prose.");
         Edit("FrontmatterValue", "Unsaved conflict");
         File.WriteAllText(Path.Combine(app.Root, "props.md"), "# External replacement\n");
-        Settle(250);
+        Refreshed();
         var save = ((Tereditor.UI.Editor.CodeDocumentView)app.Window.GetLogicalDescendants().OfType<MarkdownDocumentView>().Single().Source!).SaveAsync();
         Until(() => save.IsCompleted);
         Require(source.IsModified && Source().Contains("Unsaved conflict", StringComparison.Ordinal) && File.ReadAllText(Path.Combine(app.Root, "props.md")) == "# External replacement\n",
@@ -286,10 +292,10 @@ internal static class MarkdownDocumentE2E
         Console.WriteLine("PASS fork frontmatter.spec.ts: a block the editor cannot speak renders read-only instead of guessing");
     }
 
-    internal static void SpecDocuments(string root)
+    private static void SpecDocuments(string root)
     {
         using var app = OpenDocument(root, "spec-documents", "module.md",
-            "---\nid: sample-module\ntype: module-design\ntitle: Sample Module\nparent: sample-root\n---\n\n## Goal\n\nPart of [[sample-root]], and [[no-such-node]] is not here.\n");
+            "---\nid: sample-module\ntype: module-design\ntitle: Sample Module\nparent: sample-root\n---\n\n## Goal\n\nPart of [[sample-root]].\n");
         var preview = app.Find<MarkdownPreview>("MarkdownPreview");
         Require(All<TextBlock>(preview, "SpecTitle").Single().Text == "Sample Module", "A spec must be titled by its frontmatter.");
         app.Click(app.Find<Button>("MarkdownOutlineToggle"));
@@ -298,19 +304,15 @@ internal static class MarkdownDocumentE2E
             "The outline must open with the spec's title, semibold and not muted.");
         Require(outlineEntries[1] is { Content: TextBlock { Text: "Goal" }, Padding.Left: var goalIndent } && goalIndent == outlineEntries[0].Padding.Left + 12 * 2,
             "Headings must nest one level under the spec title.");
-        Button Link(string label) => All<Button>(preview, "SpecLink").Single(link => link.Content is TextBlock text && text.Text == label);
-        Until(() => !Link("no-such-node").IsEnabled);
-        Require(Link("sample-root").IsEnabled, "A link naming a spec in this workspace must stay enabled.");
-        app.Click(Link("sample-root"));
-        Until(() => app.Window.Layout.Selected(app.Center)?.Path == "SPEC.md");
-        Console.WriteLine("PASS fork spec-documents.spec.ts: a spec is titled by its frontmatter and its [[links]] reach the spec they name");
+        Require(Text(preview).Contains("[[sample-root]]", StringComparison.Ordinal), "[[text]] stays as written.");
+        Console.WriteLine("PASS fork spec-documents.spec.ts: a document with an id and a type is titled by its frontmatter and keeps [[text]] as written");
     }
 
     private static void OrdinaryMarkdown(string root)
     {
         using var app = OpenDocument(root, "spec-ordinary", "notes.md", "---\ntitle: Not a spec\n---\n\n## Notes\n\nA [[bracketed]] aside.\n");
         var preview = app.Find<MarkdownPreview>("MarkdownPreview");
-        Require(Text(preview).Contains("[[bracketed]]", StringComparison.Ordinal) && !All<Button>(preview, "SpecLink").Any() &&
+        Require(Text(preview).Contains("[[bracketed]]", StringComparison.Ordinal) &&
             !All<TextBlock>(preview, "SpecTitle").Any(), "Ordinary Markdown must keep [[text]] as written and carry no spec title.");
         Console.WriteLine("PASS fork spec-documents.spec.ts: ordinary markdown keeps its own first heading and leaves [[text]] alone");
     }
@@ -357,8 +359,7 @@ internal static class MarkdownDocumentE2E
             Require(!File.ReadAllText(Path.Combine(app.Root, "README.md")).Contains("An unsaved paragraph.", StringComparison.Ordinal),
                 "Editing must keep the draft in memory until Save.");
             var view = app.Window.GetLogicalDescendants().OfType<MarkdownDocumentView>().Single();
-            var refresh = view.RefreshPreviewAsync(editor.Text, new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null),
-                _ => null, (_, _) => { }, 20, 60, true));
+            var refresh = view.RefreshPreviewAsync(editor.Text, new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 20, 60, true));
             Until(() => refresh.IsCompleted);
             Require(refresh.IsCompletedSuccessfully && editor.IsModified && ReferenceEquals(source, app.Find<Control>("MarkdownSource")) &&
                 view.Preview.GetLogicalDescendants().OfType<SelectableTextBlock>().Any(block => block.FontSize == 20),

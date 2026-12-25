@@ -48,7 +48,6 @@ public sealed partial class LocalProjectAdapter(IProjectServices host) : IProjec
     public ValueTask<BranchStatus?> GetBranchStatusAsync(bool fresh, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.GetBranchStatusAsync(fresh, cancellationToken));
     public ValueTask<BranchActionResult> ApplyBranchActionAsync(BranchAction action, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ApplyBranchActionAsync(action, cancellationToken));
     public ValueTask<PrResult> OpenPrAsync(PrRequest request, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.OpenPrAsync(request, cancellationToken));
-    public ValueTask<IReadOnlyList<SpecDocument>> ListSpecsAsync(CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListSpecsAsync(cancellationToken));
     public ValueTask<WorkspaceCatalog> ListWorkspacesAsync(string projectRoot, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ListWorkspacesAsync(projectRoot, cancellationToken));
     public ValueTask<WorkspaceRecord?> ApplyWorkspaceActionAsync(WorkspaceAction action, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.ApplyWorkspaceActionAsync(action, cancellationToken));
     public ValueTask<long?> GetWorkspaceSizeAsync(string path, CancellationToken cancellationToken = default) => OffDispatcher.Run(() => host.GetWorkspaceSizeAsync(path, cancellationToken));
@@ -122,11 +121,6 @@ public sealed partial class RemoteProjectAdapter : IProjectServices, IDisposable
     public async ValueTask<IReadOnlyList<GitCommit>> ListCommitsAsync(string comparisonBranch, CancellationToken cancellationToken = default)
         => (await service.ListCommitsAsync(new() { Branch = comparisonBranch }, Context(cancellationToken))).Commits.Select(Map).ToArray();
 
-    public async ValueTask<IReadOnlyList<SpecDocument>> ListSpecsAsync(CancellationToken cancellationToken = default)
-    {
-        var reply = await service.ListSpecsAsync(new(), Context(cancellationToken));
-        return reply.Specs.Select(Map).ToArray();
-    }
     public async ValueTask<GitCommit?> GetCommitAsync(string sha, CancellationToken cancellationToken = default)
         => (await service.GetCommitAsync(new() { Branch = sha }, Context(cancellationToken))).Commit is { } commit ? Map(commit) : null;
 

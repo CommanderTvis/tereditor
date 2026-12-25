@@ -118,14 +118,12 @@ public sealed class DockState
     };
 
     public static readonly string[] ToolNames = ["projects", "files", "lsp", "agent", "forge"];
-    /// <summary>Core tools retired from layouts: Changes became Files' Changed mode (ThinkRail #779).</summary>
-    public static readonly IReadOnlySet<string> RetiredToolIds = new HashSet<string> { "changes", "plugin:claude-code:config", "plugin:codex:config", "plugin:pi:pane", "plugin:omp:context" };
-    /// <summary>The spec dialect plugin's Specs tool, which the default layout places on the right.</summary>
-    public const string SpecsTool = "plugin:spec-dialect:specs";
+    /// <summary>Tools retired from layouts: Changes became Files' Changed mode (ThinkRail #779), and the Specs panel is gone.</summary>
+    public static readonly IReadOnlySet<string> RetiredToolIds = new HashSet<string> { "changes", "specs", "plugin:spec-dialect:specs", "plugin:claude-code:config", "plugin:codex:config", "plugin:pi:pane", "plugin:omp:context" };
     /// <summary>The Review plugin's tool, which the default layout places on the right.</summary>
     public const string ReviewTool = "plugin:review:review";
     /// <summary>Core tool ids that moved into a plugin, and the plugin tool id a persisted layout reads them as.</summary>
-    public static readonly IReadOnlyDictionary<string, string> LegacyToolIds = new Dictionary<string, string> { ["specs"] = SpecsTool, ["review"] = ReviewTool };
+    public static readonly IReadOnlyDictionary<string, string> LegacyToolIds = new Dictionary<string, string> { ["review"] = ReviewTool };
     public static DockTab Tool(string id)
     {
         var name = PluginIdentity.ParseToolId(id)?.Tool ?? id;
@@ -395,7 +393,7 @@ public sealed class DockState
     {
         var center = new DockGroup();
         var left = new DockGroup { Region = "left", Tools = [Tool("projects")] };
-        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(SpecsTool), Tool(ReviewTool), Tool("agent"), Tool("forge")] };
+        var right = new DockGroup { Region = "right", Tools = [Tool("files"), Tool(ReviewTool), Tool("agent"), Tool("forge")] };
         return new() { Center = new() { GroupId = center.Id }, Groups = [center, left, right] };
     }
 }

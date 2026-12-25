@@ -26,7 +26,7 @@ internal static partial class BrowserChecks
         {
             RestoreProseCore();
             clock.Restart();
-            var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+            var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
             prosePreview = new MarkdownPreview(document, "prose.md", context);
             var construct = clock.Elapsed.TotalMilliseconds;
             var window = Workbench.ActiveWindow!;

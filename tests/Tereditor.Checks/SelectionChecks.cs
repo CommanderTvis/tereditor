@@ -203,16 +203,16 @@ internal static class SelectionChecks
     }
 
     // A right click on a link offers Copy link above Copy and any contributed actions: a web address copies as written, a
-    // relative link as the workspace file it opens with its anchor, an anchor alone with this document's path, a spec link as
-    // the spec's path. The right click neither follows the link nor drops a selection; a left click still follows it.
+    // relative link as the workspace file it opens with its anchor, an anchor alone with this document's path.
+    // The right click neither follows the link nor drops a selection; a left click still follows it.
     internal static void CopiesLinks(IProjectServices host)
     {
         var followed = new List<string>();
         const string text = "---\nid: copy-links\ntype: task-spec\n---\n" +
-            "Read [the web](https://example.com/a?b=1#top), [the spec](../SPEC.md#intro), [jump](#later), and [[other-spec|other]].\n\n<p>An HTML <a href=\"sub/page.md\">html</a> link.</p>\n\n" +
+            "Read [the web](https://example.com/a?b=1#top), [the spec](../SPEC.md#intro), [jump](#later).\n\n<p>An HTML <a href=\"sub/page.md\">html</a> link.</p>\n\n" +
             "Plain words here.\n\n## Later\n";
         using var preview = new MarkdownPreview(MarkdownPreview.Parse(text), "docs/guide.md",
-            MarkdownContexts.For(host, new Preferences(), (path, anchor) => followed.Add(path + "#" + anchor), id => id == "other-spec" ? "specs/other.md" : null),
+            MarkdownContexts.For(host, new Preferences(), (path, anchor) => followed.Add(path + "#" + anchor)),
             frontmatter: Frontmatter.Parse(text));
         var window = new Window { Width = 900, Height = 400, Content = preview };
         window.Show(); Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
@@ -243,7 +243,7 @@ internal static class SelectionChecks
         foreach (var (label, expected) in new[]
         {
             ("the web", "https://example.com/a?b=1#top"), ("the spec", "SPEC.md#intro"), ("jump", "docs/guide.md#later"),
-            ("other", "specs/other.md"), ("html", "docs/sub/page.md")
+            ("html", "docs/sub/page.md")
         })
         {
             var copied = Copied(label);

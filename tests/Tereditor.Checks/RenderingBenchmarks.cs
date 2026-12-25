@@ -14,7 +14,6 @@ using Tereditor.Host.Abstractions;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.BranchGraph;
 using Tereditor.Plugins.BranchGraph.UI;
-using Tereditor.Plugins.SpecDialect;
 using Tereditor.Plugins.UI.Kit.Markdown;
 using Tereditor.UI;
 
@@ -32,15 +31,11 @@ internal static class RenderingBenchmarks
         using var app = surface is "files" or "files-mixed" ? new E2eWorkspace(root, profileRoot: Path.Combine(root, "profile")) : null;
         var source = string.Join("\n\n", Enumerable.Range(0, count).Select(index =>
             $"Paragraph {index}: rendering **formatted text** with a [relative link](notes.txt) and enough words to wrap across the reading column."));
-        var markdownContext = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+        var markdownContext = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
         var document = MarkdownPreview.Parse(surface == "markdown-large" ? LargeMarkdown() : source);
         var merged = MarkdownDiff.Merge(source, source.Replace("formatted text", "updated formatted text", StringComparison.Ordinal));
         var diff = MarkdownPreview.Parse(merged);
         var focus = DiffFocus.Create(source, merged, diff, new HashSet<string>());
-        var store = new SpecStore();
-        store.SetSpecs("bench", Enumerable.Range(0, count).Select(index => new SpecGraphNode(index.ToString(), "module-design",
-            $"Module {index} — rendering behavior", $"module-{index}.md", [], [], [], [])).ToArray());
-        var sync = new SpecSync(_ => ValueTask.FromResult(new SpecGraphSnapshot(store.Specs("bench")!)), store);
         string[] extensions = ["cs", "ts", "md", "json", "py"];
         var files = Enumerable.Range(0, count).Select(index =>
         {
@@ -58,9 +53,8 @@ internal static class RenderingBenchmarks
             "markdown" or "markdown-large" => new MarkdownPreview(document, "README.md", markdownContext),
             "markdown-diff" => new MarkdownPreview(diff, "README.md", markdownContext, renderDiagrams: false, focus: focus),
             "graph" => new GraphPanel(context, "bench"),
-            "specs" => (Control)Activator.CreateInstance(typeof(SpecSync).Assembly.GetType("Tereditor.Plugins.SpecDialect.SpecsPanel")!, context, sync, "bench")!,
             "files" or "files-mixed" => CreateFiles(),
-            _ => throw new ArgumentException("Expected markdown, markdown-large, markdown-diff, graph, files, files-mixed or specs.", nameof(surface))
+            _ => throw new ArgumentException("Expected markdown, markdown-large, markdown-diff, graph, files or files-mixed.", nameof(surface))
         };
         using (var warm = new MarkdownPreview("# Warmup\n\nWarm **text**", "warm.md", markdownContext))
         {

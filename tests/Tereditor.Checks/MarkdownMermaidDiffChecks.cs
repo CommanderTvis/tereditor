@@ -48,7 +48,7 @@ internal static class MarkdownMermaidDiffChecks
         Require(fences.All(block => !block.Lines.ToString().Contains("<ins>", StringComparison.Ordinal) && !block.Lines.ToString().Contains("<del>", StringComparison.Ordinal)), "Diagram syntax receives no word diff tags.");
         Require(labels.All(label => merged.Contains("**" + label + "**", StringComparison.Ordinal)), "Diagram versions carry readable labels.");
         if (before == after) Require(merged == after, "Unchanged diagrams remain unchanged and render once.");
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         using var preview = new MarkdownPreview(document, "README.md", context);
         var deadline = DateTime.UtcNow.AddSeconds(20);
         int Rendered() => preview.GetLogicalDescendants().OfType<Control>().Count(control => control.Name is "MermaidInline" or "MermaidError");

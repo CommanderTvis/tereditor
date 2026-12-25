@@ -150,7 +150,7 @@ internal static class VisualizeSelectionChecks
                 {
                     var card = new MermaidView(source);
                     Surface($"{theme} {kind} in the Visualize card", card, "DiagramImage", "MermaidFullscreen", kind == "tree view");
-                    var context = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+                    var context = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
                     using var preview = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview("```mermaid\n" + source + "```\n", "README.md", context);
                     Surface($"{theme} {kind} in Markdown preview", preview, "MermaidDiagram", "MermaidFullscreen", kind == "tree view");
                 }

@@ -19,7 +19,7 @@ internal static class MarkdownSelectionBenchmark
         var fixture = Environment.GetEnvironmentVariable("TEREDITOR_BENCH_MARKDOWN");
         var source = fixture is not null ? File.ReadAllText(fixture) : string.Join("\n\n", Enumerable.Range(0, 1900)
             .Select(index => $"Paragraph {index}: " + string.Concat(Enumerable.Repeat("Some **formatted text** to select while dragging through a large Markdown preview. ", 123))));
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
         using var preview = new MarkdownPreview(source, "large.md", context);
         var window = new Window { Width = 800, Height = 600, Content = preview, Background = Ui.Surface };
         var notifications = 0;

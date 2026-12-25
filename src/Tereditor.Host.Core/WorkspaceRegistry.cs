@@ -266,10 +266,9 @@ public sealed partial class ProjectServices
         return $"Workspace deleted: {path}. Branch {workspace.Branch} kept.";
     }
 
-    /// <summary>A removed worktree takes its spec index and its pre-warmed watcher with it.</summary>
+    /// <summary>A removed worktree takes its measured size and its pre-warmed watcher with it.</summary>
     private static void DropIndexes(string path)
     {
-        SpecCatalog.Evict(path);
         lock (WorkspaceSizes) WorkspaceSizes.Remove(path, out _);
         WorkspaceWatches.Forget(path);
     }

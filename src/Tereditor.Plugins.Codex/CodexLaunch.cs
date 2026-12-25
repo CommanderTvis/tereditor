@@ -91,10 +91,6 @@ public static partial class CodexLaunch
     // The MCP URL is minted per terminal by core, so it is left for the shell to expand.
     public const string McpOverride = "-c \"mcp_servers.tereditor.url=\\\"$THINKRAIL_MCP_URL\\\"\"" +
         " -c 'mcp_servers.tereditor.tools.set_title.approval_mode=\"approve\"'" +
-        " -c 'mcp_servers.tereditor.tools.spec_get.approval_mode=\"approve\"'" +
-        " -c 'mcp_servers.tereditor.tools.spec_graph.approval_mode=\"approve\"'" +
-        " -c 'mcp_servers.tereditor.tools.spec_grep.approval_mode=\"approve\"'" +
-        " \\\n -c 'mcp_servers.tereditor.tools.spec_validate.approval_mode=\"approve\"'" +
         " -c 'mcp_servers.tereditor.tools.blueprint_check.approval_mode=\"approve\"'" +
         " -c 'mcp_servers.tereditor.tools.lsp_navigate.approval_mode=\"approve\"'" +
         " -c 'mcp_servers.tereditor.tools.lsp_diagnostics.approval_mode=\"approve\"'" +

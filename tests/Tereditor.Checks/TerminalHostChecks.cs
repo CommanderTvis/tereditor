@@ -150,8 +150,8 @@ internal static partial class TerminalHostChecks
                 await ProgramTitles(remote, state, (HostStateStore)app.Services.GetRequiredService<IHostStateService>(), workspace, "remote");
             }
             await Reconnects(address, workspace);
-            // The spec tools come from the Specs builtin, which is off by default.
-            E2E.E2eWorkspace.EnableSpecPlugins(app.Services.GetRequiredService<IHostStateService>());
+            // blueprint_check comes from the Blueprint builtin, which is off by default.
+            E2E.E2eWorkspace.EnableOptionalPlugins(app.Services.GetRequiredService<IHostStateService>());
             await Mcp(address, workspace);
             using var rejected = new RemoteTerminalAdapter(address, "wrong-token");
             try
@@ -656,10 +656,10 @@ internal static partial class TerminalHostChecks
             await Task.Delay(50);
         }
     }
-    // An agent in a host terminal reaches the spec tools, the builtin spec dialect plugin's, over MCP at the URL stamped into its shell.
+    // An agent in a host terminal reaches a builtin plugin's tool, Blueprint's, over MCP at the URL stamped into its shell.
     private static async Task Mcp(Uri address, string workspace)
     {
-        await File.WriteAllTextAsync(Path.Combine(workspace, "SPEC.md"), "---\nid: mcp-root\ntype: module-design\ntitle: The root\n---\n\nNeedle line\n");
+        await File.WriteAllTextAsync(Path.Combine(workspace, "BLUEPRINT.md"), "# The root\n\n!control select needle\n= One\n- Two\n");
         using var terminals = new RemoteTerminalAdapter(address, "terminal-token");
         string[] claude = ["CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CONFIG_DIR"];
         var inherited = claude.Select(Environment.GetEnvironmentVariable).ToArray();
@@ -695,13 +695,11 @@ internal static partial class TerminalHostChecks
         await Until(async () =>
         {
             tools = [.. (await Call("tools/list"))!["result"]!["tools"]!.AsArray().Select(tool => tool!["name"]!.GetValue<string>())];
-            return tools.Contains("spec_get") && tools.Contains("spec_grep");
-        }, "MCP must list the spec dialect's tools");
-        var got = await Call("tools/call", new { name = "spec_get", arguments = new { id = "mcp-root" } });
-        Require(got!["result"]!["content"]![0]!["text"]!.GetValue<string>().StartsWith("mcp-root [module-design]", StringComparison.Ordinal), "spec_get must read the terminal's workspace.");
-        var grep = await Call("tools/call", new { name = "spec_grep", arguments = new { pattern = "needle" } });
-        Require(grep!["result"]!["content"]![0]!["text"]!.GetValue<string>().Contains("SPEC.md:7: Needle line", StringComparison.Ordinal), "spec_grep must find the line.");
-        var invalid = await Call("tools/call", new { name = "spec_get", arguments = new { wrong = true } });
+            return tools.Contains("blueprint_check");
+        }, "MCP must list Blueprint's tool");
+        var got = await Call("tools/call", new { name = "blueprint_check", arguments = new { } });
+        Require(got!["result"]!["content"]![0]!["text"]!.GetValue<string>().Contains("needle", StringComparison.Ordinal), "blueprint_check must read the terminal's workspace: " + got.ToJsonString());
+        var invalid = await Call("tools/call", new { name = "blueprint_check", arguments = new { reference = "wrong" } });
         Require(invalid!["result"]!["isError"]?.GetValue<bool>() == true, "A schema mismatch must be an isError result.");
         var listedResources = await Call("resources/list");
         Require(listedResources?["result"]?["resources"] is JsonArray, "The terminal MCP route must list resources.");
@@ -714,8 +712,8 @@ internal static partial class TerminalHostChecks
         await terminals.CloseAsync(id);
         using (var closed = await http.PostAsync(url, JsonContent.Create(new { jsonrpc = "2.0", id = 1, method = "ping" })))
             Require(closed.StatusCode == HttpStatusCode.NotFound, "A closed terminal's token must stop working.");
-        File.Delete(Path.Combine(workspace, "SPEC.md"));
-        Console.WriteLine("PASS host terminal MCP: the per-terminal URL is stamped into the shell and serves spec_get/spec_grep for its workspace; unknown and closed tokens are 404");
+        File.Delete(Path.Combine(workspace, "BLUEPRINT.md"));
+        Console.WriteLine("PASS host terminal MCP: the per-terminal URL is stamped into the shell and serves blueprint_check for its workspace; unknown and closed tokens are 404");
     }
 
     // A fresh view of a live full-screen program gets its alternate screen and mouse modes back after the

@@ -12,7 +12,6 @@ using Tereditor.Host.Core;
 using Tereditor.Host.Remote;
 using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Blueprint;
-using Tereditor.Plugins.SpecDialect;
 
 namespace Tereditor.Checks;
 
@@ -82,7 +81,6 @@ internal static class NativeFSEventsChecks
         var baseline = Snapshot()!;
         using var git = new IsolatedGit(Path.Combine(root, "native-fsevents-git"));
         var project = IsolatedGit.Repository(Path.Combine(root, "native-fsevents-host"),
-            ("SPEC.md", "---\nid: native-hygiene\ntype: module-design\n---\n# Native hygiene\n"),
             ("BLUEPRINT.md", "# Blueprint\n"));
         for (var cycle = 0; cycle < 3; cycle++)
         {
@@ -97,7 +95,6 @@ internal static class NativeFSEventsChecks
                 for (var reconnect = 0; reconnect < 8; reconnect++)
                 {
                     using var plugins = new RemotePluginAdapter(address, "native-hygiene");
-                    await plugins.CallAsync(new(SpecDialectContract.Id, SpecDialectContract.Graph.Name, new SpecGraphParams(project), "native-hygiene"));
                     await plugins.CallAsync(new("blueprint", BlueprintContract.Get.Name, new BlueprintScope(project), "native-hygiene"));
                     if (admitted is null)
                     {

@@ -17,9 +17,7 @@ internal sealed class DrawnTreeEntry(string id, string text)
     internal string Text { get; set; } = text;
     internal object? Tag { get; set; }
     internal string? Help { get; set; }
-    internal string? Role { get; set; }
     internal string? Tip { get; set; }
-    internal bool Main { get; set; }
     internal bool Muted { get; set; }
     /// <summary>The title's colour when it carries a mark (a changed file or a folder containing changes); null keeps the default.</summary>
     internal Avalonia.Media.IBrush? Tint { get; set; }
@@ -48,7 +46,6 @@ internal sealed class DrawnTree : ListBox
     private readonly AvaloniaList<DrawnTreeEntry> rows = [];
     internal IReadOnlyList<DrawnTreeEntry> Roots { get; private set; } = [];
     internal IReadOnlyList<DrawnTreeEntry> Rows => rows;
-    internal bool SpecColors { get; init; }
     internal Func<DrawnTreeEntry, PointerPressedEventArgs, Task>? Drag { get; set; }
 
     internal DrawnTree()

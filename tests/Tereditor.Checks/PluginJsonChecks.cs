@@ -39,18 +39,18 @@ internal static class PluginJsonChecks
 
         // Tools register at activation, which refuses a parameters type without metadata; the schema walks it to its leaves.
         var state = new HostStateStore(Path.Combine(root, "plugin-json-state"));
-        var builtins = BuiltinPlugins.All.Where(entry => entry.Manifest.Id is "spec-dialect" or "visualize" or "blueprint" or "processes" or "air-context" or "code-intelligence").ToArray();
+        var builtins = BuiltinPlugins.All.Where(entry => entry.Manifest.Id is "visualize" or "blueprint" or "processes" or "air-context" or "code-intelligence").ToArray();
         await state.ChangeAsync([.. builtins.Select(entry => HostStateChange.PluginEnabled(entry.Manifest.Id, true))]);
         await using var runtime = new PluginRuntime(new() { StateDirectory = null, State = state, Builtins = builtins });
         await runtime.Start();
         var roster = await runtime.ListAsync();
         Require(roster.All(entry => entry.Status == PluginStatus.Active), "Every plugin with tools activates: " + string.Join(", ", roster.Where(entry => entry.Status != PluginStatus.Active).Select(entry => $"{entry.Id} {entry.Status} {entry.Reason}")));
         var tools = runtime.McpTools(null, root);
-        Require(tools.Count == 17 && tools.All(tool => tool.InputSchema["type"]?.GetValue<string>() == "object"), "Every builtin tool has an object input schema: " + tools.Count);
-        var create = tools.Single(tool => tool.Name == "spec_create").InputSchema;
-        Require(create["properties"]?["type"]?["enum"]?.ToJsonString() == """["goal-and-requirements","architecture-design","module-design","submodule-design","task-spec"]""" &&
-            create["properties"]?["path"]?["description"] is not null,
-            "A tool schema carries enum member names and [Description] text: " + create.ToJsonString());
+        Require(tools.Count == 10 && tools.All(tool => tool.InputSchema["type"]?.GetValue<string>() == "object"), "Every builtin tool has an object input schema: " + tools.Count);
+        var visualize = tools.Single(tool => tool.Name == "visualize").InputSchema;
+        Require(visualize["properties"]?["type"]?["enum"]?.ToJsonString() == """["diagram","comparison","svg","markdown"]""" &&
+            visualize["properties"]?["type"]?["description"] is not null,
+            "A tool schema carries enum member names and [Description] text: " + visualize.ToJsonString());
 
         // The bytes persisted files and the wire carry: camelCase names and enum values, nulls omitted, numbers refused for enums.
         var settings = PluginJson.Serialize(new Tereditor.Plugins.ClaudeCode.ClaudeCodeSettings());

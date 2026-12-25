@@ -13,7 +13,6 @@ using Tereditor.Plugins.ClaudeCode.Host;
 using Tereditor.Plugins.Codex;
 using Tereditor.Plugins.Codex.Host;
 using Tereditor.Plugins.Processes;
-using Tereditor.Plugins.SpecDialect;
 using Tereditor.Plugins.Visualize;
 
 namespace Tereditor.Checks;
@@ -25,7 +24,7 @@ namespace Tereditor.Checks;
 internal static class PromptChecks
 {
     private static readonly string[] Optional =
-        [SpecDialectManifest.Manifest.Id, BlueprintContract.Manifest.Id, VisualizeContract.Manifest.Id, A2uiContract.Manifest.Id];
+        [BlueprintContract.Manifest.Id, VisualizeContract.Manifest.Id, A2uiContract.Manifest.Id];
 
     private static readonly string[] Traces = ["spec_", "blueprint_check", "BLUEPRINT.md", "visualize", "a2ui", "context_", "Air Context", "jbcontext"];
 
@@ -83,16 +82,14 @@ internal static class PromptChecks
         // Each plugin alone adds exactly its own text.
         var texts = new Dictionary<string, string>
         {
-            [SpecDialectManifest.Manifest.Id] = "If this project uses a spec graph and the `spec_*` tools are available, you MUST use them (`spec_graph`, `spec_get`, `spec_grep`) to read the affected specs before changing governed behavior, and maintain and validate (`spec_validate`) them in the same change. Projects without specs need no spec workflow; do not create specs unless asked.",
             [BlueprintContract.Manifest.Id] = "`blueprint_check`: you MUST call it to verify tereditor's rendered view after writing or rewriting BLUEPRINT.md.",
             [VisualizeContract.Manifest.Id] = "`visualize`: Mermaid diagrams, hand-written SVG (theme colors via currentColor/var(--fg|--bg|--accent)) or option comparisons instead of ASCII art/tables when clearer. Each call replaces the live view; `visualize_read` returns what it shows and what the user selected; `visualize_clear` removes the view.",
             [A2uiContract.Manifest.Id] = A2uiHost.Guidance,
         };
         foreach (var (id, text) in texts)
         {
-            // Blueprint depends on the spec dialect, so it never runs without its item.
-            var items = id == BlueprintContract.Manifest.Id ? new[] { texts[SpecDialectManifest.Manifest.Id], text } : [text];
-            await Only(id == BlueprintContract.Manifest.Id ? [id, SpecDialectManifest.Manifest.Id] : [id]);
+            string[] items = [text];
+            await Only(id);
             Require(runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.ToolList).SequenceEqual(items), $"{id} alone did not contribute exactly its own item.");
             var alone = Prompts(runtime);
             Require(alone.Claude == SystemPrompt.Compose(items, runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.Section)) && alone.Codex == CodexSystemPrompt.Compose(items, runtime.PromptTexts(CodexManifest.Id, PromptPlacement.Section)),
@@ -105,7 +102,7 @@ internal static class PromptChecks
         await Only(Optional);
         var all = Prompts(runtime);
         A2uiCapabilities(all);
-        string[] expected = [texts[VisualizeContract.Manifest.Id], texts[A2uiContract.Manifest.Id], texts[SpecDialectManifest.Manifest.Id], texts[BlueprintContract.Manifest.Id]];
+        string[] expected = [texts[VisualizeContract.Manifest.Id], texts[A2uiContract.Manifest.Id], texts[BlueprintContract.Manifest.Id]];
         Require(runtime.PromptTexts(ClaudeCodeContract.Id, PromptPlacement.ToolList).SequenceEqual(expected), "The order hints did not keep the old order.");
         Require(all.Claude.Contains("Prefer available tereditor MCP tools; disabled plugins may hide tools:\n\n- " + string.Join("\n- ", expected) + "\n\nCall `set_title`", StringComparison.Ordinal),
             "The list is not the old wording.");
@@ -171,7 +168,7 @@ internal static class PromptChecks
         var formatSection = "plugin." + BlueprintContract.Manifest.Id + ".blueprint-format";
         string[] ids =
         [
-            visualize, "plugin." + A2uiContract.Manifest.Id + ".a2ui", "plugin." + SpecDialectManifest.Manifest.Id + ".spec-tools", "plugin." + BlueprintContract.Manifest.Id + ".blueprint-check",
+            visualize, "plugin." + A2uiContract.Manifest.Id + ".a2ui", "plugin." + BlueprintContract.Manifest.Id + ".blueprint-check",
             "core.terminal-title", "core.pull-requests", "core.workspaces", "core.workspace-emigrate", "core.parallel-tasks", "core.workspace-cleanup", "core.push-and-signing", "core.warm-workspaces", "core.checkout", "core.code-intelligence", formatSection,
         ];
         var listed = runtime.InstructionSections(ClaudeCodeContract.Id, project);

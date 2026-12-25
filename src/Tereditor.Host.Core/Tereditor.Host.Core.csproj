@@ -6,7 +6,6 @@
     <ProjectReference Include="../Tereditor.Host.Abstractions/Tereditor.Host.Abstractions.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Api.Host/Tereditor.Plugins.Api.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Isolation/Tereditor.Plugins.Isolation.csproj" />
-    <ProjectReference Include="../Tereditor.Plugins.SpecDialect/Host/Tereditor.Plugins.SpecDialect.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.Blueprint/Host/Tereditor.Plugins.Blueprint.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.EnvMise/Host/Tereditor.Plugins.EnvMise.Host.csproj" />
     <ProjectReference Include="../Tereditor.Plugins.CodeIntelligence/Host/Tereditor.Plugins.CodeIntelligence.Host.csproj" />

@@ -35,7 +35,7 @@ internal static class TerminalChromeChecks
         var body = app.Find<Control>("TerminalSurface_" + name);
         var tab = app.Find<Button>("Tab_" + name);
         // Tools and terminals use separate panes, so the terminal moves to an empty right pane, which the menu names.
-        var specs = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tool => tool.Id == DockState.SpecsTool));
+        var specs = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tool => tool.Id == DockFrames.TopTool));
         Require(app.Window.Layout.NewGroup(specs.Id, "after"), "An empty right pane could not be created.");
         Settle();
         var side = app.Window.Layout.State.Groups.Single(group => group.Region == "right" && group.Tools.Count == 0);
@@ -44,7 +44,7 @@ internal static class TerminalChromeChecks
         app.ContextAction(tab, "Move to pane");
         var move = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to pane"));
         Until(() => move.IsSubMenuOpen);
-        Require(!move.Items.OfType<MenuItem>().Any(item => item.IsVisible && Equals(item.Header, "right pane (Specs, Files)")),
+        Require(!move.Items.OfType<MenuItem>().Any(item => item.IsVisible && Equals(item.Header, "right pane (Code Intelligence, Files)")),
             "A terminal must not be offered a tool pane.");
         app.Click(move.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "right pane (empty)")), freshGesture: false);
         Until(() => app.Window.Layout.Tabs(side.Id).Any(item => item.Id == terminal.Id));

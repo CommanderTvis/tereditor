@@ -80,7 +80,6 @@ watchers
 reconnect
 host-state
 project-paths
-specs
 air-gateway
 tailscale
 local-browser-approval
@@ -88,7 +87,6 @@ browser-pairing
 host-listener
 plugin-host
 code-intelligence-plugin
-spec-dialect
 review-plugin
 blueprint
 claude-code
@@ -152,7 +150,6 @@ WorkspaceActionsE2E
 RailGroupingE2E
 RailEdgePillE2E
 WelcomeE2E
-SpecsPanelE2E
 DefaultWorkspaceE2E
 WorkspaceLifecycleE2E
 WorkspaceResponsivenessE2E
@@ -241,7 +238,6 @@ listing-git-stall
 files-modes-ui
 plain-folder-panes
 file-actions
-spec-dialect-ui
 review-plugin-ui
 blueprint-ui
 claude-code-ui

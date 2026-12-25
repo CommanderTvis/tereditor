@@ -61,7 +61,7 @@ internal static class WelcomeE2E
         var welcome = app.Find<StackPanel>("Welcome");
         Require(!Text(welcome).Contains("Set up project", StringComparison.Ordinal) && !Text(welcome).Contains("Open project", StringComparison.Ordinal),
             "Project Home must not offer set-up or Open project.");
-        Console.WriteLine("PASS upstream welcome.spec.ts: a project with specs offers Start building over Set up, beside the project-folder fork");
+        Console.WriteLine("PASS upstream welcome.spec.ts: a project offers Create workspace beside the project folder");
     }
 
     private static void InitialiseFromWelcome(string directory)

@@ -1,8 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../../Tereditor.Plugins.Api.UI/Tereditor.Plugins.Api.UI.csproj" />
-    <ProjectReference Include="../../Tereditor.Plugins.UI.Kit/Tereditor.Plugins.UI.Kit.csproj" />
-    <ProjectReference Include="../Contract/Tereditor.Plugins.SpecDialect.csproj" />
-    <PackageReference Include="Avalonia" />
-  </ItemGroup>
-</Project>

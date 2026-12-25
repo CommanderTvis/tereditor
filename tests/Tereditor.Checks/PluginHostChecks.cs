@@ -342,33 +342,32 @@ internal static partial class PluginHostChecks
         var all = BuiltinPlugins.Create(null);
         var undeclared = all.Where(plugin => plugin.Manifest.Headless == HeadlessSupport.Undeclared).Select(plugin => plugin.Manifest.Id).ToArray();
         Require(undeclared.Length == 0, "Every builtin plugin must state its headless decision (Headless = HeadlessSupport.Yes or No): " + string.Join(", ", undeclared));
-        Require(all.Select(plugin => plugin.Manifest.Id).Distinct().Count() == all.Count && BuiltinPlugins.LanguageServers.Count == 18 && all.Count == 51, "The builtin roster changed: classify the new plugin, then update this pin.");
+        Require(all.Select(plugin => plugin.Manifest.Id).Distinct().Count() == all.Count && BuiltinPlugins.LanguageServers.Count == 18 && all.Count == 50, "The builtin roster changed: classify the new plugin, then update this pin.");
         var declared = all.Where(plugin => plugin.Manifest.Headless == HeadlessSupport.Yes).Select(plugin => plugin.Manifest.Id).Order().ToArray();
         var headless = BuiltinPlugins.Headless;
         Require(headless.Select(plugin => plugin.Manifest.Id).Order().SequenceEqual(declared), "The headless roster is not exactly the plugins that declare Headless = Yes.");
-        string[] expected = ["blueprint", "code-intelligence", "lsp-clangd", "lsp-csharp", "lsp-css", "lsp-intellij", "lsp-java", "lsp-kotlin", "lsp-php", "lsp-python", "lsp-shell", "lsp-typescript", "runtimes", "spec-dialect"];
+        string[] expected = ["blueprint", "code-intelligence", "lsp-clangd", "lsp-csharp", "lsp-css", "lsp-intellij", "lsp-java", "lsp-kotlin", "lsp-php", "lsp-python", "lsp-shell", "lsp-typescript", "runtimes"];
         Require(declared.SequenceEqual(expected), "The headless set changed: " + string.Join(", ", declared));
         var byId = all.ToDictionary(plugin => plugin.Manifest.Id, plugin => plugin.Manifest);
         foreach (var manifest in headless.Select(plugin => plugin.Manifest))
             Require(manifest.DependsOn.All(dependency => byId[dependency.Id].Headless == HeadlessSupport.Yes), $"{manifest.Id} depends on a plugin that is not headless.");
 
-        // Default enablement: the declared plugins are on except the spec graph and Blueprint, which are off here as on a desktop until a run opts in.
-        string[] optIn = ["blueprint", "spec-dialect"];
-        Require(!byId["spec-dialect"].EnabledByDefault && !byId["blueprint"].EnabledByDefault && byId["spec-dialect"].HeadlessEnabledByDefault is null && byId["blueprint"].HeadlessEnabledByDefault is null,
-            "The spec graph and Blueprint must be off by default everywhere: no EnabledByDefault, no HeadlessEnabledByDefault.");
+        // Default enablement: the declared plugins are on except Blueprint, which is off here as on a desktop until a run opts in.
+        string[] optIn = ["blueprint"];
+        Require(!byId["blueprint"].EnabledByDefault && byId["blueprint"].HeadlessEnabledByDefault is null,
+            "Blueprint must be off by default everywhere: no EnabledByDefault, no HeadlessEnabledByDefault.");
         await using (var host = await Compose(Path.Combine(directory, "defaults"), headless, seams => seams with { Kind = HostKind.Headless }))
         {
             await host.Runtime.Schedule();
             var roster = await host.Runtime.ListAsync();
-            Require(roster.Where(entry => entry.Status == PluginStatus.Active).Select(entry => entry.Id).Order().SequenceEqual(declared.Except(optIn)), "A headless host does not run exactly the declared plugins but the spec graph and Blueprint by default: " + string.Join(", ", roster.Select(entry => entry.Id + ":" + entry.Status)));
-            Require(roster.Where(entry => optIn.Contains(entry.Id)).All(entry => entry.Status == PluginStatus.Disabled), "The spec graph and Blueprint must be disabled on a fresh headless profile.");
+            Require(roster.Where(entry => entry.Status == PluginStatus.Active).Select(entry => entry.Id).Order().SequenceEqual(declared.Except(optIn)), "A headless host does not run exactly the declared plugins but Blueprint by default: " + string.Join(", ", roster.Select(entry => entry.Id + ":" + entry.Status)));
+            Require(roster.Where(entry => optIn.Contains(entry.Id)).All(entry => entry.Status == PluginStatus.Disabled), "Blueprint must be disabled on a fresh headless profile.");
             await host.Enable("lsp-css", false);
             Require((await host.Row("lsp-css")).Status == PluginStatus.Disabled, "A headless plugin still obeys an explicit disable.");
-            await host.Enable("spec-dialect");
             await host.Enable("blueprint");
-            Require((await host.Row("spec-dialect")).Status == PluginStatus.Active && (await host.Row("blueprint")).Status == PluginStatus.Active, "An explicit stored enabled state must be honored headless.");
+            Require((await host.Row("blueprint")).Status == PluginStatus.Active, "An explicit stored enabled state must be honored headless.");
         }
-        // A run that opts in (what TEREDITOR_TOOLS_ENABLE does) turns the two on in memory; a stored choice still beats it.
+        // A run that opts in (what TEREDITOR_TOOLS_ENABLE does) turns it on in memory; a stored choice still beats it.
         var optedIn = headless.Select(plugin => optIn.Contains(plugin.Manifest.Id) ? (plugin.Manifest with { HeadlessEnabledByDefault = true }, plugin.Host) : plugin).ToArray();
         await using (var host = await Compose(Path.Combine(directory, "opted-in"), optedIn, seams => seams with { Kind = HostKind.Headless }))
         {
@@ -377,13 +376,12 @@ internal static partial class PluginHostChecks
             await host.Enable("blueprint", false);
             Require((await host.Row("blueprint")).Status == PluginStatus.Disabled, "A stored disable beats the opt-in.");
         }
-        // A desktop profile with no stored setting has both off; an explicit stored enable is kept, and Blueprint needs the spec graph.
-        (PluginManifest, PluginHostModule?)[] deskPair = [.. all.Where(plugin => optIn.Contains(plugin.Manifest.Id))];
-        await using (var host = await Compose(Path.Combine(directory, "desktop-defaults"), deskPair))
+        // A desktop profile with no stored setting has it off; an explicit stored enable is kept.
+        (PluginManifest, PluginHostModule?)[] desktop = [.. all.Where(plugin => optIn.Contains(plugin.Manifest.Id))];
+        await using (var host = await Compose(Path.Combine(directory, "desktop-defaults"), desktop))
         {
             await host.Runtime.Schedule();
-            Require((await host.Runtime.ListAsync()).All(entry => entry.Status == PluginStatus.Disabled), "A fresh desktop profile must have the spec graph and Blueprint disabled.");
-            await host.Enable("spec-dialect");
+            Require((await host.Runtime.ListAsync()).All(entry => entry.Status == PluginStatus.Disabled), "A fresh desktop profile must have Blueprint disabled.");
             await host.Enable("blueprint");
             Require((await host.Runtime.ListAsync()).All(entry => entry.Status == PluginStatus.Active), "An explicit stored enabled state must be honored on a desktop.");
         }

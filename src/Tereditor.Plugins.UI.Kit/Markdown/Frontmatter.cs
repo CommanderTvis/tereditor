@@ -11,7 +11,7 @@ public sealed record FrontmatterProperty(string Key, string? Text = null, IReadO
 /// <param name="Lines">The number of source lines the block occupies, fences included.</param>
 public sealed record FrontmatterBlock(IReadOnlyList<FrontmatterProperty> Properties, string Raw, bool Readable, int Lines);
 
-/// <summary>A spec is frontmatter carrying an <c>id</c> and one of the spec graph's own <c>type</c>s.</summary>
+/// <summary>A spec is frontmatter carrying an <c>id</c> and one of the <see cref="Frontmatter.SpecTypes"/>.</summary>
 public sealed record SpecIdentity(string Id, string Type, string? Title);
 
 /// <summary>
@@ -28,9 +28,6 @@ public static partial class Frontmatter
     [GeneratedRegex(@"^([A-Za-z0-9_][A-Za-z0-9_ ./-]*):(.*)$")] private static partial Regex Key();
     [GeneratedRegex(@"^[ \t]+-[ \t]?(.*)$")] private static partial Regex ListItem();
     [GeneratedRegex(@"^[ \t]+([A-Za-z0-9_][A-Za-z0-9_ ./-]*):(.*)$")] private static partial Regex MapItem();
-    [GeneratedRegex(@"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")] private static partial Regex WikiLink();
-
-    public const string SpecScheme = "spec:";
 
     public static FrontmatterBlock? Parse(string content)
     {
@@ -108,15 +105,6 @@ public static partial class Frontmatter
         string? At(string key) => block.Properties.FirstOrDefault(property => property.Key == key)?.Text is { } text && text.Trim().Length > 0 ? text.Trim() : null;
         return At("id") is { } id && At("type") is { } type && SpecTypes.Contains(type) ? new(id, type, At("title")) : null;
     }
-
-    /// <summary>Rewrites <c>[[id]]</c> and <c>[[id|label]]</c> into ordinary links under the <c>spec:</c> scheme.</summary>
-    public static string LinkifyWikiLinks(string text) => WikiLink().Replace(text, match =>
-    {
-        var target = match.Groups[1].Value.Trim();
-        if (target.Length == 0) return match.Value;
-        var label = match.Groups[2].Success && match.Groups[2].Value.Trim().Length > 0 ? match.Groups[2].Value.Trim() : target;
-        return $"[{label}]({SpecScheme}{Uri.EscapeDataString(target)})";
-    });
 
     private static bool Quoted(string text) => text.Length >= 2 && (text[0] == '"' && text[^1] == '"' || text[0] == '\'' && text[^1] == '\'');
 

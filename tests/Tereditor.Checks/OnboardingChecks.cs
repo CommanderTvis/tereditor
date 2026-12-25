@@ -180,8 +180,8 @@ internal static class OnboardingChecks
         Entry("lsp-python", "Python language server", PluginCategories.Python),
         Entry("env-python", "Python environments", PluginCategories.Python),
         Entry("lsp-rust", "Rust language server", PluginCategories.Rust),
-        Entry("spec-dialect", "Specs", PluginCategories.Documents),
-        Entry("visualize", "Visualize", PluginCategories.Documents, dependsOn: ["spec-dialect"]),
+        Entry("diagrams", "Diagrams", PluginCategories.Documents),
+        Entry("visualize", "Visualize", PluginCategories.Documents, dependsOn: ["diagrams"]),
         Entry("tailscale", "Tailscale", PluginCategories.Integrations),
         Entry("discord", "Discord", PluginCategories.Integrations),
         Entry("windows-only", "Windows only", PluginCategories.Integrations, PluginStatus.Refused)
@@ -365,7 +365,7 @@ internal static class OnboardingChecks
         E2eWorkspace.Until(() => window.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "PluginEnableDependencies" && button.IsEffectivelyVisible));
         Require(!On(state.Current, "visualize"), "Nothing turns on while the dependency question is open.");
         Press(window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "PluginEnableDependencies"));
-        E2eWorkspace.Until(() => On(state.Current, "visualize") && On(state.Current, "spec-dialect"));
+        E2eWorkspace.Until(() => On(state.Current, "visualize") && On(state.Current, "diagrams"));
         Require(window.OpenOnboarding == view, "The guide stays open under the dependency question.");
 
         PinnedChips(view, "step 3 wide");

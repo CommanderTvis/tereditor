@@ -8,12 +8,32 @@ using Tereditor.Plugins.Api;
 using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Blueprint;
 using Tereditor.Plugins.Blueprint.Host;
-using Tereditor.Plugins.SpecDialect;
 
 namespace Tereditor.Checks;
 
 internal static class WatcherHygieneChecks
 {
+    private const string Reader = "hygiene-reader";
+    private static readonly PluginManifest ReaderManifest =
+        new(Reader, Reader, "puzzle-2-line", "1.0.0", PluginApi.Generation, 1) { EnabledByDefault = true, Host = Reader + ".dll" };
+
+    /// <summary>A second plugin that watches the workspace it reads, as Blueprint does.</summary>
+    private sealed class ReaderHost : PluginHostModule
+    {
+        private static readonly PluginMethod<BlueprintScope, BlueprintAck> Read = new("read");
+        public override PluginContract Contract { get; } = PluginContract.Create(Reader, 1, [Read], [], BlueprintContract.Contract.Json);
+        public override ValueTask<PluginDisposer?> ActivateAsync(IPluginHostContext context)
+        {
+            context.Method(Read, async (scope, call, ct) =>
+            {
+                _ = await context.WorkspaceAsync(scope.WorkspaceId, ct) ?? throw new InvalidOperationException($"Unknown workspace: {scope.WorkspaceId}");
+                await context.WatchWorkspaceAsync(scope.WorkspaceId, ct);
+                return new BlueprintAck();
+            });
+            return ValueTask.FromResult<PluginDisposer?>(null);
+        }
+    }
+
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException(message);
@@ -40,23 +60,22 @@ internal static class WatcherHygieneChecks
         Directory.CreateDirectory(project);
         var worktree = project + "-worktree";
         Directory.CreateDirectory(worktree);
-        File.WriteAllText(Path.Combine(project, "SPEC.md"), "---\nid: hygiene\ntype: module-design\n---\n# Hygiene\n");
         File.WriteAllText(Path.Combine(project, "BLUEPRINT.md"), "# Blueprint\n");
         var state = new HostStateStore(Path.Combine(root, "watcher-hygiene-state"));
-        // Specs and Blueprint are off by default; this check reads through both.
-        await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(SpecDialectContract.Id, true), HostStateChange.PluginEnabled("blueprint", true)]);
+        // Blueprint is off by default; this check reads through it and a second plugin.
+        await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled("blueprint", true)]);
         await using (var runtime = new PluginRuntime(new()
         {
             State = state,
             StateDirectory = Path.Combine(root, "watcher-hygiene-state"),
-            Builtins = [(SpecDialectManifest.Manifest, new SpecDialectHost()), (BlueprintContract.Manifest, new BlueprintHost())],
+            Builtins = [(ReaderManifest, new ReaderHost()), (BlueprintContract.Manifest, new BlueprintHost())],
             Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([new(project, "main", true, false), new(worktree, "feature", false, false)])
         }))
         {
             await runtime.Start();
             async Task Read()
             {
-                await runtime.CallAsync(new(SpecDialectContract.Id, SpecDialectContract.Graph.Name, new SpecGraphParams(project), "hygiene"));
+                await runtime.CallAsync(new(Reader, "read", new BlueprintScope(project), "hygiene"));
                 await runtime.CallAsync(new("blueprint", BlueprintContract.Get.Name, new BlueprintScope(project), "hygiene"));
             }
             await Read();
@@ -68,8 +87,8 @@ internal static class WatcherHygieneChecks
             var watched = WorkspaceWatches.Accounting();
             var workspace = watched.Roots.Single(entry => entry.Root == project);
             Require(watched.Created == admitted.Created && watched.Allocated == admitted.Allocated && workspace.Owners.Count == 2 && workspace.AllocatedPaths.Count == 1,
-                "Concurrent/repeated real Specs and Blueprint reads must plateau at one shared managed watcher and one lease per activation.");
-            Require(workspace.Owners.Any(owner => owner.StartsWith("plugin:spec-dialect:", StringComparison.Ordinal)) &&
+                "Concurrent/repeated reads through two plugins must plateau at one shared managed watcher and one lease per activation.");
+            Require(workspace.Owners.Any(owner => owner.StartsWith("plugin:hygiene-reader:", StringComparison.Ordinal)) &&
                 workspace.Owners.Any(owner => owner.StartsWith("plugin:blueprint:", StringComparison.Ordinal)), "Every retained subscription identifies its plugin activation owner.");
             using (WorkspaceWatches.Subscribe(project + Path.DirectorySeparatorChar, _ => { }, owner: "hygiene-client"))
             {
@@ -83,7 +102,7 @@ internal static class WatcherHygieneChecks
             state.ChangeWorkspaces(_ => [
                 new("default-hygiene", project, WorkspaceKinds.Default, project, "main", "main"),
                 new("external-hygiene", project, WorkspaceKinds.External, worktree, "feature", "main")]);
-            await runtime.CallAsync(new(SpecDialectContract.Id, SpecDialectContract.Graph.Name, new SpecGraphParams(worktree), "hygiene"));
+            await runtime.CallAsync(new(Reader, "read", new BlueprintScope(worktree), "hygiene"));
             Require(WorkspaceWatches.Inspect(worktree)?.Subscribers == 1, "Reading another worktree owns one named activation lease.");
             state.ChangeWorkspaces(current => current.Where(workspace => workspace.Path != worktree));
             Require(WorkspaceWatches.Inspect(worktree) is null,
@@ -92,7 +111,7 @@ internal static class WatcherHygieneChecks
             await Until(() => WorkspaceWatches.Inspect(project) is null);
             Balanced(baseline);
             await state.ChangeAsync([HostStateChange.OpenProject(project)]);
-            await runtime.CallAsync(new(SpecDialectContract.Id, SpecDialectContract.Graph.Name, new SpecGraphParams(project), "hygiene"));
+            await runtime.CallAsync(new(Reader, "read", new BlueprintScope(project), "hygiene"));
             Require(WorkspaceWatches.Inspect(project)?.Subscribers == 1, "A reopened project acquires a fresh activation lease.");
         }
         Balanced(baseline);
@@ -102,7 +121,7 @@ internal static class WatcherHygieneChecks
             "The EventSource must emit valid allocation and ownership events without provider errors: " + string.Join("; ", telemetry.Errors));
         Balanced(baseline);
         await NativeFSEventsChecks.Returned(nativeBaseline);
-        Console.WriteLine("PASS watcher hygiene: repeated/concurrent Specs and Blueprint reads plateau, client sharing, activation ownership, disable, project close/reopen and runtime teardown return to baseline");
+        Console.WriteLine("PASS watcher hygiene: repeated/concurrent reads through two plugins plateau, client sharing, activation ownership, disable, project close/reopen and runtime teardown return to baseline");
     }
 
     private sealed class RecordingContext : SynchronizationContext
@@ -154,7 +173,7 @@ internal static class WatcherHygieneChecks
         {
             State = state,
             StateDirectory = null,
-            Builtins = [(SpecDialectManifest.Manifest, new SpecDialectHost())]
+            Builtins = [(ReaderManifest, new ReaderHost())]
         });
         var previous = SynchronizationContext.Current;
         Task starting;
@@ -165,7 +184,7 @@ internal static class WatcherHygieneChecks
         }
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
         await starting.WaitAsync(TimeSpan.FromSeconds(10));
-        await state.ChangeAsync([HostStateChange.PluginEnabled(SpecDialectContract.Id, false)]);
+        await state.ChangeAsync([HostStateChange.PluginEnabled(Reader, false)]);
         await runtime.Schedule();
         await runtime.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         Require(context.Posts == 0, "Host state observation and cancellation must not capture the context used to start plugin activation.");
@@ -193,8 +212,8 @@ internal static class WatcherHygieneChecks
         var project = Path.Combine(root, "watcher-admission-" + deactivate);
         Directory.CreateDirectory(project);
         var state = new HostStateStore(Path.Combine(root, "watcher-admission-state-" + deactivate));
-        // Specs and Blueprint are off by default; this check reads through both.
-        await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(SpecDialectContract.Id, true), HostStateChange.PluginEnabled("blueprint", true)]);
+        // Blueprint is off by default; this check reads through it and a second plugin.
+        await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled("blueprint", true)]);
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
@@ -202,7 +221,7 @@ internal static class WatcherHygieneChecks
         {
             State = state,
             StateDirectory = null,
-            Builtins = [(SpecDialectManifest.Manifest, new SpecDialectHost())],
+            Builtins = [(ReaderManifest, new ReaderHost())],
             Worktrees = async (_, _) =>
             {
                 if (Interlocked.Increment(ref calls) == 2)
@@ -214,13 +233,13 @@ internal static class WatcherHygieneChecks
             }
         });
         await runtime.Start();
-        var reading = runtime.CallAsync(new(SpecDialectContract.Id, SpecDialectContract.Graph.Name, new SpecGraphParams(project), "hygiene-race")).AsTask();
+        var reading = runtime.CallAsync(new(Reader, "read", new BlueprintScope(project), "hygiene-race")).AsTask();
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await state.ChangeAsync([deactivate ? HostStateChange.PluginEnabled(SpecDialectContract.Id, false) : HostStateChange.CloseProject(project)]);
+        await state.ChangeAsync([deactivate ? HostStateChange.PluginEnabled(Reader, false) : HostStateChange.CloseProject(project)]);
         if (deactivate)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            while ((await runtime.ListAsync()).Single(entry => entry.Id == SpecDialectContract.Id).Status != PluginStatus.Disabled)
+            while ((await runtime.ListAsync()).Single(entry => entry.Id == Reader).Status != PluginStatus.Disabled)
                 await Task.Delay(20, timeout.Token);
         }
         resume.TrySetResult();

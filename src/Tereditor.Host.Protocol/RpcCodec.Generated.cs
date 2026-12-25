@@ -157,10 +157,6 @@ internal static class RpcCodec
         RpcMessage<EditorsReply>.Read = static (ref ProtoReader reader) => ReadEditorsReply(ref reader, null);
         RpcMessage<OpenInEditorRequest>.Write = WriteOpenInEditorRequest;
         RpcMessage<OpenInEditorRequest>.Read = static (ref ProtoReader reader) => ReadOpenInEditorRequest(ref reader, null);
-        RpcMessage<SpecReply>.Write = WriteSpecReply;
-        RpcMessage<SpecReply>.Read = static (ref ProtoReader reader) => ReadSpecReply(ref reader, null);
-        RpcMessage<SpecsReply>.Write = WriteSpecsReply;
-        RpcMessage<SpecsReply>.Read = static (ref ProtoReader reader) => ReadSpecsReply(ref reader, null);
         RpcMessage<CommitLookupReply>.Write = WriteCommitLookupReply;
         RpcMessage<CommitLookupReply>.Read = static (ref ProtoReader reader) => ReadCommitLookupReply(ref reader, null);
         RpcMessage<CommitsReply>.Write = WriteCommitsReply;
@@ -189,16 +185,6 @@ internal static class RpcCodec
         RpcMessage<HostDirectoryReply>.Read = static (ref ProtoReader reader) => ReadHostDirectoryReply(ref reader, null);
         RpcMessage<RpcFrame>.Write = WriteRpcFrame;
         RpcMessage<RpcFrame>.Read = static (ref ProtoReader reader) => ReadRpcFrame(ref reader, null);
-        RpcMessage<SpecEdgeReply>.Write = WriteSpecEdgeReply;
-        RpcMessage<SpecEdgeReply>.Read = static (ref ProtoReader reader) => ReadSpecEdgeReply(ref reader, null);
-        RpcMessage<SpecDuplicateReply>.Write = WriteSpecDuplicateReply;
-        RpcMessage<SpecDuplicateReply>.Read = static (ref ProtoReader reader) => ReadSpecDuplicateReply(ref reader, null);
-        RpcMessage<SpecCycleReply>.Write = WriteSpecCycleReply;
-        RpcMessage<SpecCycleReply>.Read = static (ref ProtoReader reader) => ReadSpecCycleReply(ref reader, null);
-        RpcMessage<SpecGraphReply>.Write = WriteSpecGraphReply;
-        RpcMessage<SpecGraphReply>.Read = static (ref ProtoReader reader) => ReadSpecGraphReply(ref reader, null);
-        RpcMessage<HasSpecsReply>.Write = WriteHasSpecsReply;
-        RpcMessage<HasSpecsReply>.Read = static (ref ProtoReader reader) => ReadHasSpecsReply(ref reader, null);
         RpcMessage<StateRequest>.Write = WriteStateRequest;
         RpcMessage<StateRequest>.Read = static (ref ProtoReader reader) => ReadStateRequest(ref reader, null);
         RpcMessage<StateChangeMessage>.Write = WriteStateChangeMessage;
@@ -2868,66 +2854,6 @@ internal static class RpcCodec
         return value;
     }
 
-    private static void WriteSpecReply(ProtoWriter writer, SpecReply value)
-    {
-        if (value.Id is { } field1) writer.String(1, field1);
-        if (value.Title is { } field2) writer.String(2, field2);
-        if (value.Path is { } field3) writer.String(3, field3);
-        if (value.Parent is { } field4) writer.String(4, field4);
-        if (value.Type is { } field5) writer.String(5, field5);
-        if (value.Status is { } field6) writer.String(6, field6);
-    }
-
-    private static SpecReply ReadSpecReply(ref ProtoReader reader, SpecReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1: value.Id = reader.String(); break;
-                case 2: value.Title = reader.String(); break;
-                case 3: value.Path = reader.String(); break;
-                case 4: value.Parent = reader.String(); break;
-                case 5: value.Type = reader.String(); break;
-                case 6: value.Status = reader.String(); break;
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
-    private static void WriteSpecsReply(ProtoWriter writer, SpecsReply value)
-    {
-        if (value.Specs is { } field1)
-            foreach (var item in field1)
-            {
-                var start = writer.BeginMessage(1);
-                if (item is not null) WriteSpecReply(writer, item);
-                writer.EndMessage(start);
-            }
-    }
-
-    private static SpecsReply ReadSpecsReply(ref ProtoReader reader, SpecsReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1:
-                {
-                    var outer = reader.Enter();
-                    (value.Specs ??= new()).Add(ReadSpecReply(ref reader, null));
-                    reader.Leave(outer);
-                    break;
-                }
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
     private static void WriteCommitLookupReply(ProtoWriter writer, CommitLookupReply value)
     {
         if (value.Commit is { } field1)
@@ -3345,177 +3271,6 @@ internal static class RpcCodec
                 case 7: value.Code = (StatusCode)reader.Int32(); break;
                 case 8: value.Detail = reader.String(); break;
                 case 9: value.Last = reader.Bool(); break;
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
-    private static void WriteSpecEdgeReply(ProtoWriter writer, SpecEdgeReply value)
-    {
-        if (value.From is { } field1) writer.String(1, field1);
-        if (value.To is { } field2) writer.String(2, field2);
-        if (value.Kind is { } field3) writer.String(3, field3);
-    }
-
-    private static SpecEdgeReply ReadSpecEdgeReply(ref ProtoReader reader, SpecEdgeReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1: value.From = reader.String(); break;
-                case 2: value.To = reader.String(); break;
-                case 3: value.Kind = reader.String(); break;
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
-    private static void WriteSpecDuplicateReply(ProtoWriter writer, SpecDuplicateReply value)
-    {
-        if (value.Id is { } field1) writer.String(1, field1);
-        if (value.Paths is { } field2)
-            foreach (var item in field2) writer.String(2, item ?? throw new ArgumentNullException(nameof(value), "A repeated RPC string is null."));
-    }
-
-    private static SpecDuplicateReply ReadSpecDuplicateReply(ref ProtoReader reader, SpecDuplicateReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1: value.Id = reader.String(); break;
-                case 2: (value.Paths ??= new()).Add(reader.String()); break;
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
-    private static void WriteSpecCycleReply(ProtoWriter writer, SpecCycleReply value)
-    {
-        if (value.Ids is { } field1)
-            foreach (var item in field1) writer.String(1, item ?? throw new ArgumentNullException(nameof(value), "A repeated RPC string is null."));
-    }
-
-    private static SpecCycleReply ReadSpecCycleReply(ref ProtoReader reader, SpecCycleReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1: (value.Ids ??= new()).Add(reader.String()); break;
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
-    private static void WriteSpecGraphReply(ProtoWriter writer, SpecGraphReply value)
-    {
-        if (value.Specs is { } field1)
-            foreach (var item in field1)
-            {
-                var start = writer.BeginMessage(1);
-                if (item is not null) WriteSpecReply(writer, item);
-                writer.EndMessage(start);
-            }
-        if (value.Edges is { } field2)
-            foreach (var item in field2)
-            {
-                var start = writer.BeginMessage(2);
-                if (item is not null) WriteSpecEdgeReply(writer, item);
-                writer.EndMessage(start);
-            }
-        if (value.DanglingLinks is { } field3)
-            foreach (var item in field3)
-            {
-                var start = writer.BeginMessage(3);
-                if (item is not null) WriteSpecEdgeReply(writer, item);
-                writer.EndMessage(start);
-            }
-        if (value.DuplicateIds is { } field4)
-            foreach (var item in field4)
-            {
-                var start = writer.BeginMessage(4);
-                if (item is not null) WriteSpecDuplicateReply(writer, item);
-                writer.EndMessage(start);
-            }
-        if (value.ParentCycles is { } field5)
-            foreach (var item in field5)
-            {
-                var start = writer.BeginMessage(5);
-                if (item is not null) WriteSpecCycleReply(writer, item);
-                writer.EndMessage(start);
-            }
-    }
-
-    private static SpecGraphReply ReadSpecGraphReply(ref ProtoReader reader, SpecGraphReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1:
-                {
-                    var outer = reader.Enter();
-                    (value.Specs ??= new()).Add(ReadSpecReply(ref reader, null));
-                    reader.Leave(outer);
-                    break;
-                }
-                case 2:
-                {
-                    var outer = reader.Enter();
-                    (value.Edges ??= new()).Add(ReadSpecEdgeReply(ref reader, null));
-                    reader.Leave(outer);
-                    break;
-                }
-                case 3:
-                {
-                    var outer = reader.Enter();
-                    (value.DanglingLinks ??= new()).Add(ReadSpecEdgeReply(ref reader, null));
-                    reader.Leave(outer);
-                    break;
-                }
-                case 4:
-                {
-                    var outer = reader.Enter();
-                    (value.DuplicateIds ??= new()).Add(ReadSpecDuplicateReply(ref reader, null));
-                    reader.Leave(outer);
-                    break;
-                }
-                case 5:
-                {
-                    var outer = reader.Enter();
-                    (value.ParentCycles ??= new()).Add(ReadSpecCycleReply(ref reader, null));
-                    reader.Leave(outer);
-                    break;
-                }
-                default: reader.Skip(); break;
-            }
-        }
-        return value;
-    }
-
-    private static void WriteHasSpecsReply(ProtoWriter writer, HasSpecsReply value)
-    {
-        if (value.HasSpecs) writer.Bool(1, value.HasSpecs);
-    }
-
-    private static HasSpecsReply ReadHasSpecsReply(ref ProtoReader reader, HasSpecsReply? value)
-    {
-        value ??= new();
-        while (reader.Next())
-        {
-            switch (reader.Field)
-            {
-                case 1: value.HasSpecs = reader.Bool(); break;
                 default: reader.Skip(); break;
             }
         }

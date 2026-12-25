@@ -144,16 +144,16 @@ internal static partial class PluginUiChecks
 
     private static void DependencyWalks()
     {
-        Require(PluginRegistry.ToEnable("blueprint", [Entry("blueprint", PluginStatus.Disabled, "spec-dialect"), Entry("spec-dialect", PluginStatus.Active)]).Count == 0,
+        Require(PluginRegistry.ToEnable("dependent", [Entry("dependent", PluginStatus.Disabled, "base"), Entry("base", PluginStatus.Active)]).Count == 0,
             "Nothing to enable alongside when every dependency is on.");
         Require(PluginRegistry.ToEnable("c", [Entry("c", PluginStatus.Disabled, "b"), Entry("b", PluginStatus.Disabled, "a"), Entry("a", PluginStatus.Disabled)])
             .Order().SequenceEqual(["a", "b"]), "Disabled dependencies are listed transitively.");
-        Require(PluginRegistry.ActiveDependents("spec-dialect", [Entry("spec-dialect", PluginStatus.Active), Entry("blueprint", PluginStatus.Active, "spec-dialect"),
+        Require(PluginRegistry.ActiveDependents("base", [Entry("base", PluginStatus.Active), Entry("dependent", PluginStatus.Active, "base"),
             Entry("claude-code", PluginStatus.Disabled)]).SequenceEqual(["blueprint"]), "Enabled dependents are listed transitively.");
-        Require(PluginRegistry.ActiveDependents("spec-dialect", [Entry("spec-dialect", PluginStatus.Active), Entry("blueprint", PluginStatus.Disabled, "spec-dialect")]).Count == 0,
+        Require(PluginRegistry.ActiveDependents("base", [Entry("base", PluginStatus.Active), Entry("dependent", PluginStatus.Disabled, "base")]).Count == 0,
             "A dependent that is itself disabled is not listed.");
-        Require(PluginRegistry.ToEnable("blueprint", [Entry("blueprint", PluginStatus.Disabled, "spec-dialect"), Entry("spec-dialect", PluginStatus.Disabled)]).SequenceEqual(["spec-dialect"]),
-            "Enabling Blueprint on a fresh profile, where Specs is off by default, brings Specs along.");
+        Require(PluginRegistry.ToEnable("dependent", [Entry("dependent", PluginStatus.Disabled, "base"), Entry("base", PluginStatus.Disabled)]).SequenceEqual(["base"]),
+            "Enabling Blueprint on a fresh profile, where its dependency is off, brings the dependency along.");
         Require(PluginRegistry.Unavailable("c", [Entry("c", PluginStatus.Disabled, "b"), Entry("b", PluginStatus.Disabled, "a")]) == ("a", "is not installed"),
             "A missing dependency deep in the chain blocks the enable.");
         Require(PluginRegistry.Unavailable("c", [Entry("c", PluginStatus.Disabled, "b"), Entry("b", PluginStatus.Failed)]) == ("b", "failed to load"),
@@ -440,7 +440,7 @@ internal static partial class PluginUiChecks
         // and a language server beside the plugin that activates the same language's environments.
         var names = settings.GetLogicalDescendants().OfType<Tereditor.UI.Panels.PluginsSettings>().Single().Listing().ToList();
         var headings = names.Where(name => name.StartsWith("PluginCategory_", StringComparison.Ordinal)).Select(name => name["PluginCategory_".Length..]).ToArray();
-        Require(headings.SequenceEqual(["C & C++", "C#", "CSS", "Dart", "Go", "JavaScript & TypeScript", "JVM", "PHP", "PowerShell", "Python", "R", "Ruby", "Rust", "Shell", "Swift", "Environment", "Code Intelligence", "Agents", "Model providers", "Version Control", "Specs & Documents", "Integrations", "Other", "Unavailable"]),
+        Require(headings.SequenceEqual(["C & C++", "C#", "CSS", "Dart", "Go", "JavaScript & TypeScript", "JVM", "PHP", "PowerShell", "Python", "R", "Ruby", "Rust", "Shell", "Swift", "Environment", "Code Intelligence", "Agents", "Model providers", "Version Control", "Documents", "Integrations", "Other", "Unavailable"]),
             "Plugins are grouped by category, languages first, then tool groups, with Other, then Unavailable, last: " + string.Join(", ", headings));
         int At(string name) => names.IndexOf(name);
         foreach (var category in PluginCategories.Order.Where(PluginCategories.Icons.ContainsKey))

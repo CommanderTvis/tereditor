@@ -10,7 +10,7 @@ using Tereditor.Plugins.Api;
 var frames = Console.OpenStandardOutput();
 Console.SetOut(Console.Error);
 
-const string Usage = "Usage: tereditor-headless mcp|check-config [--workspace <dir>] [--arm <name>] [--disable-tools <a,b>] [--enable-tools spec,blueprint]\n" +
+const string Usage = "Usage: tereditor-headless mcp|check-config [--workspace <dir>] [--arm <name>] [--disable-tools <a,b>] [--enable-tools blueprint]\n" +
     "       tereditor-headless warm [server ...] [--workspace <dir>]   (installs the pinned runtimes and servers, default csharp; needs network)\n" +
     "       tereditor-headless languages   (prints the language servers this build serves, one per line: id, name, extensions, and a note when its terms need the user's agreement)\n" +
     "check-config prints the effective .tereditor/mcp.toml configuration as JSON and exits 0, or 2 when it is invalid.\n" +
@@ -78,7 +78,7 @@ catch (Exception error) when (error is IOException or UnauthorizedAccessExceptio
 // Consent to the terms of servers that have them (Java and Kotlin by IntelliJ): nothing is accepted unless the user says so (LanguageConsent.cs).
 var consent = state.EnableLanguageConsent(Environment.GetEnvironmentVariable, workspace);
 var client = new ClientChannel();
-var plugins = new PluginRuntime(new PluginHostSeams { StateDirectory = stateDirectory, State = state, Builtins = [.. roster.Select(plugin => config.EnabledPlugins.Contains(plugin.Manifest.Id) ? (plugin.Manifest with { HeadlessEnabledByDefault = true }, plugin.Host) : plugin)], Kind = HostKind.Headless, Isolation = Tereditor.Host.Core.Plugins.Isolation.PluginRunnerLocation.Seam() });
+var plugins = new PluginRuntime(new PluginHostSeams { StateDirectory = stateDirectory, State = state, Builtins = [.. roster.Select(plugin => config.Groups.Contains(plugin.Manifest.Id) ? (plugin.Manifest with { HeadlessEnabledByDefault = true }, plugin.Host) : plugin)], Kind = HostKind.Headless, Isolation = Tereditor.Host.Core.Plugins.Isolation.PluginRunnerLocation.Seam() });
 await plugins.Start();
 if (command == "warm") return await WarmAsync();
 foreach (var warning in consent.EnvironmentWarnings()) Console.Error.WriteLine("tereditor-headless: " + warning);

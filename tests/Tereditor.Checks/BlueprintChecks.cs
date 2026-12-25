@@ -27,7 +27,6 @@ using Tereditor.Plugins.Api.Host;
 using Tereditor.Plugins.Api.UI;
 using Tereditor.Plugins.Blueprint;
 using Tereditor.Plugins.Blueprint.Host;
-using Tereditor.Plugins.SpecDialect;
 
 using static Tereditor.Checks.E2E.E2eWorkspace;
 using static Tereditor.Checks.E2E.WorkspaceFixture;
@@ -307,16 +306,14 @@ internal static class BlueprintChecks
         Directory.CreateDirectory(project);
         var state = new HostStateStore(Path.Combine(directory, "state"));
         var terminals = new CapturedTerminals();
-        Require(!BlueprintContract.Manifest.EnabledByDefault && !SpecDialectManifest.Manifest.EnabledByDefault,
-            "Blueprint and its Specs dependency are builtins that stay off until enabled.");
-        await state.ChangeAsync([HostStateChange.OpenProject(project),
-            HostStateChange.PluginEnabled(SpecDialectContract.Id, true), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
+        Require(!BlueprintContract.Manifest.EnabledByDefault, "Blueprint is a builtin that stays off until enabled.");
+        await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
         PluginRuntime Create() => new(new()
         {
             StateDirectory = Path.Combine(directory, "state"),
             State = state,
             Terminals = terminals,
-            Builtins = [(SpecDialectManifest.Manifest, new SpecDialectHost()), (BlueprintContract.Manifest, new BlueprintHost())],
+            Builtins = [(BlueprintContract.Manifest, new BlueprintHost())],
             Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([])
         });
         await using (var runtime = Create())
@@ -402,7 +399,41 @@ internal static class BlueprintChecks
             File.Delete(Path.Combine(project, BlueprintContract.IdeaFile));
         }
         Console.WriteLine("PASS fork Blueprint sessions: awaiting, author, selection, staged text, confirm, revert, tool, persistence and close");
+        await Alone(Path.Combine(directory, "alone"));
         await Remote(Path.Combine(directory, "remote"));
+    }
+
+    // The whole builtin roster over a profile that still holds a flag for a plugin this build no longer has, and a project whose only document is its blueprint.
+    private static async Task Alone(string directory)
+    {
+        const string removed = "spec-dialect";
+        var project = Path.Combine(directory, "project");
+        Directory.CreateDirectory(project);
+        File.WriteAllText(Path.Combine(project, BlueprintContract.File), "---\nid: cattery\ntype: goal-and-requirements\nstatus: draft\ntitle: Cattery\n---\n\n" + Document);
+        var state = new HostStateStore(Path.Combine(directory, "state"));
+        await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(removed, true), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
+        var problems = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        await using var runtime = new PluginRuntime(new()
+        {
+            StateDirectory = Path.Combine(directory, "state"),
+            State = state,
+            Terminals = new CapturedTerminals(),
+            Builtins = BuiltinPlugins.All,
+            Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([]),
+            Log = (_, message, _) => { if (message.Contains(removed, StringComparison.Ordinal)) problems.Enqueue(message); }
+        });
+        await runtime.Start();
+        await runtime.Schedule();
+        var roster = await runtime.ListAsync();
+        Require(roster.Single(entry => entry.Id == BlueprintContract.Id) is { Status: PluginStatus.Active, DependsOn.Count: 0 }, "Blueprint runs with no other plugin behind it.");
+        Require(roster.All(entry => entry.Id != removed) && problems.IsEmpty, "A stored flag for an unknown plugin is ignored: " + string.Join("; ", problems));
+        var loaded = PluginJson.Convert<BlueprintChangedPayload>(await runtime.CallAsync(new(BlueprintContract.Id, BlueprintContract.Get.Name, new BlueprintScope(project), "client"))).State;
+        Require(loaded is { Phase: BlueprintPhase.Ready } && loaded.Doc.Frontmatter.Contains("title: Cattery", StringComparison.Ordinal) && BlueprintFormat.Controls(loaded.Doc).Count == 2,
+            "A blueprint loads in a project that has no other document.");
+        var report = await runtime.McpTools(null, project).Single(tool => tool.Name == "blueprint_check").Call(new System.Text.Json.Nodes.JsonObject(), CancellationToken.None);
+        Require(!report.Error && report.Text.StartsWith("BLUEPRINT.md — 2 controls, 0 notes.", StringComparison.Ordinal) && report.Text.EndsWith("selected", StringComparison.Ordinal),
+            "blueprint_check reports the controls and nothing else: " + report.Text);
+        Console.WriteLine("PASS Blueprint alone: a BLUEPRINT.md loads and checks in a project with no other document, and a stored flag for an unknown plugin is ignored");
     }
 
     private static async Task Remote(string directory)
@@ -417,8 +448,7 @@ internal static class BlueprintChecks
             var address = new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
             using var state = new RemoteStateAdapter(address, "blueprint");
             using var plugins = new RemotePluginAdapter(address, "blueprint");
-            await state.ChangeAsync([HostStateChange.OpenProject(project),
-                HostStateChange.PluginEnabled(SpecDialectContract.Id, true), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
+            await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
             var runtime = server.Services.GetRequiredService<PluginRuntime>();
             var deadline = DateTime.UtcNow.AddSeconds(10);
             while (!(await plugins.ListAsync()).Any(entry => entry is { Id: "blueprint", Status: PluginStatus.Active }) && DateTime.UtcNow < deadline)

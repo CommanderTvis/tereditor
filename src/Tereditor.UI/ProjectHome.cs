@@ -187,22 +187,10 @@ public sealed partial class WorkbenchWindow
             open.Click += (_, _) => { FillProjectMenu(open.ContextMenu); open.ContextMenu.Open(open); };
             buttons.Children.Add(open);
         }
-        else if (!projectSpecs.TryGetValue(projectRoot, out var hasSpecs))
-        {
-            // Which card leads depends on whether the project has specs; the cards wait for that answer.
-            if (WorkspaceMounted) _ = ProbeSpecsAsync();
-        }
         else
         {
-            if (!hasSpecs && welcomeGitReady)
-            {
-                var setUp = new Panels.WelcomeCard("bookFill", "Set up project", "Draft the project's specs, starting from its goal, in an isolated workspace.", primary: true)
-                { Name = "WelcomeCta" };
-                setUp.Click += (_, _) => _ = CreateWorkspaceDialogAsync();
-                buttons.Children.Add(setUp);
-            }
-            var create = new Panels.WelcomeCard("add", "Create workspace", $"An isolated worktree on its own branch ({Shortcut(Tereditor.Host.Abstractions.KeymapActions.NewWorkspace)}).", primary: hasSpecs)
-            { Name = hasSpecs ? "WelcomeCta" : "WelcomeAction", IsVisible = welcomeGitReady };
+            var create = new Panels.WelcomeCard("add", "Create workspace", $"An isolated worktree on its own branch ({Shortcut(Tereditor.Host.Abstractions.KeymapActions.NewWorkspace)}).", primary: true)
+            { Name = "WelcomeCta", IsVisible = welcomeGitReady };
             create.Click += (_, _) => _ = CreateWorkspaceDialogAsync();
             var folder = new Panels.WelcomeCard("homeFill", "Work in project folder", KnownWithoutGit ? "Files and terminals run directly in your project folder." : "Changes and terminals run directly in your project folder — no isolation.",
                 primary: false)
@@ -211,32 +199,6 @@ public sealed partial class WorkbenchWindow
             buttons.Children.Add(create); buttons.Children.Add(folder);
             AddProjectActions(buttons);
         }
-    }
-
-    // Whether each project shown at its home has durable specs; absent while the first answer is on its way.
-    private readonly Dictionary<string, bool> projectSpecs = [];
-    private readonly HashSet<string> specProbes = [];
-
-    /// <summary>Asks the host once per change whether the project at home has specs, then refills the Welcome cards if the answer moved.</summary>
-    private async Task ProbeSpecsAsync()
-    {
-        var project = projectRoot;
-        if (!atHome || !specProbes.Add(project)) return;
-        bool has;
-        var session = host;
-        try { has = await Task.Run(async () => await session.HasDurableSpecsAsync(lifetime.Token), lifetime.Token); }
-        catch (OperationCanceledException) { return; }
-        // Without an answer Welcome offers the ordinary fork rather than a suggestion it cannot justify.
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException || RemoteErrors.IsTransport(error)) { has = true; }
-        finally { specProbes.Remove(project); }
-        // The session may have moved to a workspace or another project meanwhile; its answer would be about that root.
-        if (!atHome || projectRoot != project || lifetime.IsCancellationRequested) return;
-        if (projectSpecs.TryGetValue(project, out var known) && known == has) return;
-        projectSpecs[project] = has;
-        // The empty center is not a tab the surface re-renders, so the cards are refilled in place. Cards that are not
-        // attached now (the center showed something else meanwhile) are refilled too: when they come back no later
-        // answer refills them, and they would stay empty.
-        if (welcomeCards is { } cards) FillWelcomeCards(cards);
     }
 
     private static string Shortcut(string action) =>

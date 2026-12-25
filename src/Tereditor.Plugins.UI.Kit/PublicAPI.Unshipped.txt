@@ -20,7 +20,6 @@ const Tereditor.Plugins.UI.Kit.LineWidths.FileDefault = 120 -> int
 const Tereditor.Plugins.UI.Kit.LineWidths.MarkdownDefault = 78 -> int
 const Tereditor.Plugins.UI.Kit.LineWidths.Maximum = 240 -> int
 const Tereditor.Plugins.UI.Kit.LineWidths.Minimum = 40 -> int
-const Tereditor.Plugins.UI.Kit.Markdown.Frontmatter.SpecScheme = "spec:" -> string!
 const Tereditor.Plugins.UI.Kit.Ui.InterfaceWeight = (Avalonia.Media.FontWeight)370 -> Avalonia.Media.FontWeight
 const Tereditor.Plugins.UI.Kit.Ui.SelectionForegroundKey = "ThemeSelectionForeground" -> string!
 const Tereditor.Plugins.UI.Kit.ViewerLimits.RenderedMarkdown = 1048576 -> int
@@ -109,7 +108,7 @@ Tereditor.Plugins.UI.Kit.Markdown.FrontmatterProperty.Text.get -> string?
 Tereditor.Plugins.UI.Kit.Markdown.FrontmatterProperty.Text.init -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.<Clone>$() -> Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext!
-Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.Deconstruct(out System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]?>>! ReadImage, out System.Func<string!, string?>! ResolveSpecLink, out System.Action<string!, string?>! Navigate, out double FontSize, out int LineWidth, out bool LineWidthBounded) -> void
+Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.Deconstruct(out System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]?>>! ReadImage, out System.Action<string!, string?>! Navigate, out double FontSize, out int LineWidth, out bool LineWidthBounded) -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.Equals(Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext? other) -> bool
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.FontSize.get -> double
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.FontSize.init -> void
@@ -117,13 +116,11 @@ Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.LineWidth.get -> int
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.LineWidth.init -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.LineWidthBounded.get -> bool
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.LineWidthBounded.init -> void
-Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.MarkdownContext(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]?>>! ReadImage, System.Func<string!, string?>! ResolveSpecLink, System.Action<string!, string?>! Navigate, double FontSize, int LineWidth, bool LineWidthBounded) -> void
+Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.MarkdownContext(System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]?>>! ReadImage, System.Action<string!, string?>! Navigate, double FontSize, int LineWidth, bool LineWidthBounded) -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.Navigate.get -> System.Action<string!, string?>!
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.Navigate.init -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.ReadImage.get -> System.Func<string!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<byte[]?>>!
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.ReadImage.init -> void
-Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.ResolveSpecLink.get -> System.Func<string!, string?>!
-Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext.ResolveSpecLink.init -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownDocumentView
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownDocumentView.Dispose() -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownDocumentView.Reload(string! text) -> void
@@ -143,7 +140,6 @@ Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.Dispose() -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.Document.get -> Markdig.Syntax.MarkdownDocument!
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.Headings.get -> System.Collections.Generic.IEnumerable<(int Level, string! Text, string! Id, int Line)>!
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.MarkdownPreview(string! text, string! path, Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext! context) -> void
-Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.RefreshSpecLinks() -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.ScrollToAnchor(string? id) -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.ScrollToTitle() -> void
 Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview.SelectionChanged -> System.Action<string!>?
@@ -240,7 +236,6 @@ static Tereditor.Plugins.UI.Kit.LineWidths.Code(int columns) -> double
 static Tereditor.Plugins.UI.Kit.LineWidths.File(int width, bool bounded) -> double
 static Tereditor.Plugins.UI.Kit.LineWidths.IsValid(int columns) -> bool
 static Tereditor.Plugins.UI.Kit.LineWidths.Markdown(int width, bool bounded, double fontSize) -> double
-static Tereditor.Plugins.UI.Kit.Markdown.Frontmatter.LinkifyWikiLinks(string! text) -> string!
 static Tereditor.Plugins.UI.Kit.Markdown.Frontmatter.Parse(string! content) -> Tereditor.Plugins.UI.Kit.Markdown.FrontmatterBlock?
 static Tereditor.Plugins.UI.Kit.Markdown.Frontmatter.Spec(Tereditor.Plugins.UI.Kit.Markdown.FrontmatterBlock? block) -> Tereditor.Plugins.UI.Kit.Markdown.SpecIdentity?
 static Tereditor.Plugins.UI.Kit.Markdown.FrontmatterBlock.operator !=(Tereditor.Plugins.UI.Kit.Markdown.FrontmatterBlock? left, Tereditor.Plugins.UI.Kit.Markdown.FrontmatterBlock? right) -> bool

@@ -59,11 +59,6 @@ public sealed partial class ProjectRpc(ProjectSessions sessions, IHostApplicatio
     public ValueTask<CommitsReply> ListCommitsAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
         new CommitsReply { Commits = (await Host(context).ListCommitsAsync(request.Branch, context.CancellationToken)).Select(Map).ToList() });
 
-    public ValueTask<SpecsReply> ListSpecsAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
-    {
-        var result = await Host(context).ListSpecsAsync(context.CancellationToken);
-        return new SpecsReply { Specs = result.Select(Map).ToList() };
-    });
     public ValueTask<DocumentReply> CreateProjectAsync(ProjectRequest request, CallContext context = default) => Execute(async () =>
         new DocumentReply { Text = await Host(context).CreateProjectAsync(request.Path, request.Branch, context.CancellationToken) });
 

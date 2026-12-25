@@ -75,7 +75,6 @@ using Tereditor.Plugins.Review;
 using Tereditor.Plugins.Review.Host;
 using Tereditor.Plugins.Runtimes;
 using Tereditor.Plugins.Runtimes.Host;
-using Tereditor.Plugins.SpecDialect;
 using Tereditor.Plugins.Tailscale;
 using Tereditor.Plugins.Tailscale.Host;
 using Tereditor.Plugins.Vertex;
@@ -147,7 +146,6 @@ public static class BuiltinPlugins
 
     public static IReadOnlyList<(PluginManifest Manifest, PluginHostModule? Host)> Create(TailscaleServing? tailscale) =>
     [
-        (SpecDialectManifest.Manifest, new SpecDialectHost()),
         (BlueprintContract.Manifest, new BlueprintHost()),
         (ClaudeCodeManifest.Manifest, new ClaudeCodeHost()),
         (DiscordPlugin.Manifest, new DiscordHost()),

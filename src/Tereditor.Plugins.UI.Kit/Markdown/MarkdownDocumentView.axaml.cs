@@ -23,6 +23,7 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
     private Control? source;
     private readonly Func<string, Control>? sourceFactory;
     private int previewVersion;
+    private int shownVersion;
     private bool disposed;
     private string sourceText;
     private readonly Button previewButton;
@@ -212,6 +213,9 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
         return RefreshPreviewAsync(text);
     }
 
+    /// <summary>Whether the preview shows the latest text, with no refresh still on its way.</summary>
+    internal bool PreviewCurrent => shownVersion == previewVersion;
+
     /// <summary>Updates the live preview after an edit, parsing in the background and rejecting superseded results.</summary>
     public async Task RefreshPreviewAsync(string text)
     {
@@ -241,6 +245,7 @@ public sealed partial class MarkdownDocumentView : UserControl, IDisposable
 
     private void ReplacePreview(MarkdownPreview next, string text)
     {
+        shownVersion = previewVersion;
         var state = State;
         var focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
         var restoreFocus = focused is not null && preview.IsKeyboardFocusWithin;

@@ -30,7 +30,6 @@ internal static class LayoutE2E
         OuterWidths(root);
         OverflowFades(root);
         LayoutFrameE2E.Run(root);
-        NoSpecsOpensFiles(root);
         FoldKeepsCenter(root);
     }
 
@@ -55,22 +54,6 @@ internal static class LayoutE2E
                 "Folding a side group must keep the center editor and the terminal instead of rebuilding them.");
         }
         Console.WriteLine("PASS upstream fold-perf.spec.ts: folding a side group does not remount the center");
-    }
-
-    internal static void NoSpecsOpensFiles(string root)
-    {
-        var project = Path.Combine(root, "layout-no-specs");
-        using var app = new E2eWorkspace(project, openFiles: false, prepare: _ =>
-        {
-            File.Delete(Path.Combine(project, "SPEC.md"));
-            File.Delete(Path.Combine(project, "themes", "SPEC.md"));
-        });
-        var group = app.Window.Layout.State.Groups.Single(item => item.Tools.Any(tool => tool.Id == DockState.SpecsTool));
-        Until(() => app.Window.Layout.Selected(group.Id)?.Id == "files");
-        Require(app.Window.Layout.Tabs(group.Id).Any(tab => tab.Id == DockState.SpecsTool), "Specs must stay docked and one click away.");
-        app.ShowTool("plugin:spec-dialect:specs"); Settle();
-        Require(app.Window.Layout.Selected(group.Id)?.Id == DockState.SpecsTool, "A later choice of Specs must be the user's to keep.");
-        Console.WriteLine("PASS upstream layout.spec.ts: a project with no specs opens its rail on Files, not on the empty Specs panel");
     }
 
     private static void SideSplitTargets(string root)
@@ -133,15 +116,15 @@ internal static class LayoutE2E
             app.Window.MouseMove(target); Settle(); app.Window.MouseUp(target, MouseButton.Left); Settle();
         }
         Drop(true);
-        Require(Order().SequenceEqual(new[] { DockState.SpecsTool, "files", DockState.ReviewTool }), "Dropping above Changes must insert Files between the existing groups.");
+        Require(Order().SequenceEqual(new[] { DockFrames.TopTool, "files", DockState.ReviewTool }), "Dropping above Changes must insert Files between the existing groups.");
         Drop(false);
-        Require(Order().SequenceEqual(new[] { DockState.SpecsTool, "empty", DockState.ReviewTool, "files" }), "Dropping below Changes must retain the emptied source group.");
+        Require(Order().SequenceEqual(new[] { DockFrames.TopTool, "empty", DockState.ReviewTool, "files" }), "Dropping below Changes must retain the emptied source group.");
         var changesId = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.ReviewTool)).Id;
         app.Find<Button>("HidePane_" + changesId).Focus();
         app.Window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null); Settle();
         Require(app.Window.Layout.Group(changesId).Folded, "Enter on Hide must fold the Changes group.");
         Drop(true);
-        Require(Order().SequenceEqual(new[] { DockState.SpecsTool, "empty", "files", DockState.ReviewTool, "empty" }) && app.Window.Layout.Group(changesId).Folded,
+        Require(Order().SequenceEqual(new[] { DockFrames.TopTool, "empty", "files", DockState.ReviewTool, "empty" }) && app.Window.Layout.Group(changesId).Folded,
             "A folded group's split destination must insert Files above it and preserve its folded state.");
         Console.WriteLine("PASS upstream layout.spec.ts: side groups expose broad per-panel above and below split targets");
     }

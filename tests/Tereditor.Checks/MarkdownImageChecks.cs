@@ -41,7 +41,7 @@ internal static class MarkdownImageChecks
     private static PreviewResult Render(string? svg)
     {
         var bytes = svg is null ? null : Encoding.UTF8.GetBytes(svg);
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult(bytes is null ? null : MarkdownContexts.ImageBytes(new FileDocument("img/figure.svg", svg!) { Info = ContentClassifier.Classify(bytes, "img/figure.svg") })), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult(bytes is null ? null : MarkdownContexts.ImageBytes(new FileDocument("img/figure.svg", svg!) { Info = ContentClassifier.Classify(bytes, "img/figure.svg") })), (_, _) => { }, 14, 100, true);
         using var preview = new MarkdownPreview(MarkdownPreview.Parse("![Figure caption](img/figure.svg)\n"), "doc/README.md", context);
         var deadline = DateTime.UtcNow.AddSeconds(20);
         Control? found = null;

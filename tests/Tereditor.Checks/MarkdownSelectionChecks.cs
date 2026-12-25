@@ -36,7 +36,7 @@ internal static class MarkdownSelectionChecks
                 {
                     var navigated = false;
                     using var preview = new MarkdownPreview(source, "README.md",
-                        new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null,
+                        new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null),
                             (path, _) => navigated = path == "target.md", size, 100, false));
                     var window = new Window { Width = width, Height = 900, Content = preview };
                     window.Show();
@@ -96,7 +96,7 @@ internal static class MarkdownSelectionChecks
             foreach (var source in new[] { "sh scripts/dev.sh", new string('x', 200) })
             {
                 using var preview = new MarkdownPreview("```sh\n" + source + "\n```", "code.md",
-                    new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true));
+                    new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true));
                 var window = new Window { Width = width, Height = 300, Content = preview };
                 window.Show();
                 try
@@ -142,7 +142,7 @@ internal static class MarkdownSelectionChecks
             index % 7 == 0 ? "```csharp\nvar value = 1;\n```" :
             index % 3 == 0 ? "## Heading " + index : string.Join(" ", Enumerable.Repeat("Wrapped paragraph words.", index % 17 + 1))));
         using var preview = new MarkdownPreview(source, "scroll.md",
-            new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true));
+            new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true));
         var window = new Window { Width = 600, Height = 400, Content = preview };
         window.Show();
         try
@@ -179,7 +179,7 @@ internal static class MarkdownSelectionChecks
     private static void VirtualDrag()
     {
         var source = string.Join("\n\n", Enumerable.Range(0, 2000).Select(index => $"Paragraph {index} with a [link](target.md) and **bold text**."));
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
         using var preview = new MarkdownPreview(source, "large.md", context);
         (int Start, int End)? reported = null;
         preview.SelectionChanged += _ => reported = preview.SelectedLines;
@@ -230,7 +230,7 @@ internal static class MarkdownSelectionChecks
             {
                 Ui.Apply(theme);
                 using var preview = new MarkdownPreview("Normal **bold** and *italic* words before a [link](target.md).", "styles.md",
-                    new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true));
+                    new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true));
                 var window = new Window { Width = 600, Height = 200, Content = preview, Background = Ui.Surface };
                 window.Show();
                 try

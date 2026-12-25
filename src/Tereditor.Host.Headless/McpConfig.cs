@@ -15,7 +15,7 @@ internal sealed class McpConfigException(string message) : Exception(message);
 internal static class KnownTools
 {
     internal static readonly string[] Names =
-        ["lsp_diagnostics", "lsp_navigate", "lsp_status", "lsp_code_actions", "lsp_rename", "lsp_format", "spec_grep", "spec_get", "spec_graph", "spec_create", "spec_update", "spec_delete", "spec_validate", "blueprint_check"];
+        ["lsp_diagnostics", "lsp_navigate", "lsp_status", "lsp_code_actions", "lsp_rename", "lsp_format", "blueprint_check"];
 
     internal static readonly IReadOnlyDictionary<string, string[]> Operations = new Dictionary<string, string[]>
     {
@@ -37,14 +37,10 @@ internal sealed record McpConfig(string? Arm, string? File, IReadOnlyList<string
 
     /// <summary>Whether the tool exists for this run: allowed, not disabled and not switched off by its own table.</summary>
     internal bool Offers(string tool) =>
-        (!tool.StartsWith("spec_", StringComparison.Ordinal) || Groups.Contains("spec")) && (tool != "blueprint_check" || Groups.Contains("blueprint")) &&
-        (Allow is null || Allow.Contains(tool)) && !Disable.Contains(tool) && !(Rules.TryGetValue(tool, out var rule) && rule.Enabled == false);
+        (tool != "blueprint_check" || Groups.Contains("blueprint")) && (Allow is null || Allow.Contains(tool)) && !Disable.Contains(tool) && !(Rules.TryGetValue(tool, out var rule) && rule.Enabled == false);
 
-    /// <summary>The opt-in groups that are on. The spec graph and Blueprint plugins are off by default; Blueprint needs the spec graph, so it brings it along.</summary>
-    internal IReadOnlyList<string> Groups => Enable is null ? [] : Enable.Contains("blueprint") ? ["spec", "blueprint"] : [.. Enable];
-
-    /// <summary>The ids of the opt-in plugins this run turns on.</summary>
-    internal IEnumerable<string> EnabledPlugins => Groups.Select(group => group == "spec" ? "spec-dialect" : group);
+    /// <summary>The opt-in groups that are on, each named after its plugin. The Blueprint plugin is off by default.</summary>
+    internal IReadOnlyList<string> Groups => Enable ?? [];
 
     internal string[] Offered(IEnumerable<string> tools) => [.. tools.Where(Offers)];
 
@@ -127,12 +123,12 @@ internal sealed record McpConfig(string? Arm, string? File, IReadOnlyList<string
         return names.Count > 0 ? names : throw new McpConfigException($"{origin}: expected a comma-separated list of tool names.");
     }
 
-    private static readonly string[] OptIn = ["spec", "blueprint"];
+    private static readonly string[] OptIn = ["blueprint"];
 
     private static List<string> ParseGroups(string commaList, string origin)
     {
         var names = Names(commaList, origin);
-        return names.Find(name => !OptIn.Contains(name)) is { } unknown ? throw new McpConfigException($"{origin}: unknown group \"{unknown}\". Use spec or blueprint.") : names;
+        return names.Find(name => !OptIn.Contains(name)) is { } unknown ? throw new McpConfigException($"{origin}: unknown group \"{unknown}\". Use blueprint.") : names;
     }
 
     private sealed class ToolLayer
@@ -214,7 +210,7 @@ internal sealed record McpConfig(string? Arm, string? File, IReadOnlyList<string
                     else if (name == "enable")
                     {
                         layer.Enable = StringList(node, key, allowEmpty: true);
-                        if (layer.Enable.Find(group => !OptIn.Contains(group)) is { } unknown) throw Fail(key, $"unknown group \"{unknown}\". Use spec or blueprint.");
+                        if (layer.Enable.Find(group => !OptIn.Contains(group)) is { } unknown) throw Fail(key, $"unknown group \"{unknown}\". Use blueprint.");
                     }
                     else if (node is not JsonObject rule) throw Fail(key, "unknown key. Use disable, allow, enable, or a [tools.<tool name>] table.");
                     else

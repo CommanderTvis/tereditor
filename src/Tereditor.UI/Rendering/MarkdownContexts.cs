@@ -6,14 +6,12 @@ namespace Tereditor.UI.Rendering;
 /// <summary>Binds the kit's Markdown views to a workspace's host and the window's preferences.</summary>
 public static class MarkdownContexts
 {
-    /// <param name="resolveSpecLink">Maps a <c>[[id]]</c> to its path; without one every spec link renders disabled.</param>
-    public static MarkdownContext For(IProjectServices host, Preferences preferences, Action<string, string?> navigate, Func<string, string?>? resolveSpecLink = null) => new(
+    public static MarkdownContext For(IProjectServices host, Preferences preferences, Action<string, string?> navigate) => new(
         async (path, token) =>
         {
             var document = await host.ReadFileAsync(path, token);
             return document.ImageData ?? await Task.Run(() => ImageBytes(document), token);
         },
-        id => resolveSpecLink?.Invoke(id),
         navigate, preferences.FontSize, preferences.MarkdownLineWidth, preferences.MarkdownLineWidthBounded)
     {
         SourceWrapWidth = LineWidths.File(preferences.FileLineWidth, preferences.FileLineWidthBounded),

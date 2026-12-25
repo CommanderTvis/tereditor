@@ -342,7 +342,6 @@
           "Tereditor.Plugins.Providers.Host": "[1.0.0, )",
           "Tereditor.Plugins.Review.Host": "[1.0.0, )",
           "Tereditor.Plugins.Runtimes.Host": "[1.0.0, )",
-          "Tereditor.Plugins.SpecDialect.Host": "[1.0.0, )",
           "Tereditor.Plugins.Tailscale.Host": "[1.0.0, )",
           "Tereditor.Plugins.Vertex": "[1.0.0, )",
           "Tereditor.Plugins.Vertex.Host": "[1.0.0, )",
@@ -538,8 +537,7 @@
         "type": "Project",
         "dependencies": {
           "Tereditor.Plugins.Api.Host": "[1.0.0, )",
-          "Tereditor.Plugins.Blueprint": "[1.0.0, )",
-          "Tereditor.Plugins.SpecDialect": "[1.0.0, )"
+          "Tereditor.Plugins.Blueprint": "[1.0.0, )"
         }
       },
       "tereditor.plugins.blueprint.ui": {
@@ -547,7 +545,6 @@
         "dependencies": {
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Blueprint": "[1.0.0, )",
-          "Tereditor.Plugins.SpecDialect": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
         }
       },
@@ -1168,29 +1165,6 @@
           "Avalonia": "[12.2.1, )",
           "Tereditor.Plugins.Api.UI": "[1.0.0, )",
           "Tereditor.Plugins.Runtimes": "[1.0.0, )",
-          "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
-        }
-      },
-      "tereditor.plugins.specdialect": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.Plugins.Api": "[1.0.0, )"
-        }
-      },
-      "tereditor.plugins.specdialect.host": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.Plugins.Api.Host": "[1.0.0, )",
-          "Tereditor.Plugins.SpecDialect": "[1.0.0, )",
-          "YamlDotNet": "[18.1.2, )"
-        }
-      },
-      "tereditor.plugins.specdialect.ui": {
-        "type": "Project",
-        "dependencies": {
-          "Avalonia": "[12.2.1, )",
-          "Tereditor.Plugins.Api.UI": "[1.0.0, )",
-          "Tereditor.Plugins.SpecDialect": "[1.0.0, )",
           "Tereditor.Plugins.UI.Kit": "[1.0.0, )"
         }
       },

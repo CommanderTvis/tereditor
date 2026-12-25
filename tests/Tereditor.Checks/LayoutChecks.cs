@@ -69,10 +69,22 @@ internal static class LayoutChecks
         var left = session.State.Groups.Single(group => group.Region == "left");
         var right = session.State.Groups.Single(group => group.Region == "right");
         Require(session.State.Center.IsLeaf && session.State.Groups.Count == 3 && left.Tools.Select(tab => tab.Id).SequenceEqual(["projects"]) &&
-            right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.SpecsTool, DockState.ReviewTool, "agent", "forge"]),
+            right.Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.ReviewTool, "agent", "forge"]),
             "The default layout is Projects on the left, one center group and one right pane.");
         Require(session.State is { LeftVisible: true, RightVisible: true, LeftWidth: .18, RightWidth: .28, SideLimit: 6 } && !right.Folded &&
             session.Selected(right.Id)?.Id == "files", "The default layout shows both sides, with Files in the right pane.");
+        // A layout saved before the Specs panel went names it, under either id; it loads without that tool and keeps the rest.
+        foreach (var specs in new[] { "specs", "plugin:spec-dialect:specs" })
+        {
+            var saved = DockState.Default();
+            saved.Groups.Single(group => group.Region == "right").Tools.Insert(1, new DockTab(specs, "Specs", "tool"));
+            saved.ToolRestorePositions[specs] = 1;
+            var loaded = new LayoutSession(saved);
+            loaded.SwitchWorkspace("default");
+            Require(LayoutSession.IsValid(loaded.State) && !loaded.State.ToolRestorePositions.ContainsKey(specs) &&
+                loaded.State.Groups.Single(group => group.Region == "right").Tools.Select(tab => tab.Id).SequenceEqual(["files", DockState.ReviewTool, "agent", "forge"]),
+                $"A saved layout that names {specs} loads without it.");
+        }
         Console.WriteLine("PASS default layout: Projects on the left and one right pane showing Files");
     }
 
@@ -343,7 +355,7 @@ internal static class LayoutChecks
 
         var tools = new LayoutSession(DockFrames.TwoRightPanes());
         tools.SwitchWorkspace("tools");
-        Require(tools.IsToolShowing("projects") && tools.IsToolShowing(DockState.SpecsTool) && !tools.IsToolShowing("files"), "A tool shows only as its group's shown tab.");
+        Require(tools.IsToolShowing("projects") && tools.IsToolShowing(DockFrames.TopTool) && !tools.IsToolShowing("files"), "A tool shows only as its group's shown tab.");
         tools.Visible("left", false);
         Require(!tools.IsToolShowing("projects"), "A hidden side shows no tool.");
         Console.WriteLine("PASS fork model.test.ts tab panes: grouping, contiguity, member drops, joining, preview, exclusivity, closing, persistence; isToolShowing");
@@ -356,17 +368,17 @@ internal static class LayoutChecks
         session.SwitchWorkspace("one");
         var bottom = session.State.Center.Leaves().Single();
         session.NewTerminal(bottom);
-        var side = session.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool)).Id;
+        var side = session.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockFrames.TopTool)).Id;
         var lower = session.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.ReviewTool)).Id;
         // The rail-entry checks below need a second tool in the lower pane.
-        session.RestoreTool("lsp", lower); session.Select(lower, DockState.ReviewTool);
+        session.RestoreTool("forge", lower); session.Select(lower, DockState.ReviewTool);
         var terminal = session.Tabs(bottom).Single();
         Require(terminal is { Kind: "terminal", Title: "Terminal 1" } && session.Selected(bottom)?.Id == terminal.Id,
             "An explicit terminal must open selected in its center group.");
         var epoch = session.Epoch;
         Require(!session.Move(terminal.Id, bottom, side, 0) && !session.CanMove(terminal.Id, bottom, side, 0) && session.Epoch == epoch,
             "A terminal must not join a tool pane.");
-        Require(!session.Move(DockState.SpecsTool, side, bottom, 0) && session.Epoch == epoch, "A tool must not join a pane that shows terminals.");
+        Require(!session.Move(DockFrames.TopTool, side, bottom, 0) && session.Epoch == epoch, "A tool must not join a pane that shows terminals.");
         Require(session.Move(terminal.Id, bottom, side, 0, "after") && session.State.Groups.Where(group => group.Region == "right").Count() == 3,
             "A terminal may always create its own pane beside a tool pane.");
         var created = session.State.Workspaces["one"].Documents.Single(pair => pair.Value.Any(tab => tab.Id == terminal.Id)).Key;
@@ -417,7 +429,7 @@ internal static class LayoutChecks
         Require(!session.ActivateEntry(lower, DockState.ReviewTool) && session.Epoch == epoch + 1 && session.State.RightVisible &&
             !session.Group(lower).Folded && session.Selected(lower)?.Id == DockState.ReviewTool, "An unpressed rail entry must reveal and select in one transition.");
         Require(session.ActivateEntry(lower, DockState.ReviewTool) && session.Group(lower).Folded, "The pressed rail entry must fold its pane.");
-        Require(!session.ActivateEntry(lower, "lsp") && !session.Group(lower).Folded && session.Selected(lower)?.Id == "lsp",
+        Require(!session.ActivateEntry(lower, "forge") && !session.Group(lower).Folded && session.Selected(lower)?.Id == "forge",
             "Another entry of a folded pane must unfold it and select itself.");
         Require(!session.ActivateEntry(below.Id, null) && !session.Group(below.Id).Folded, "A terminal pane's entry must unfold it.");
 

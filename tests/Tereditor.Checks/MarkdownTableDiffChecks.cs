@@ -74,7 +74,7 @@ internal static class MarkdownTableDiffChecks
         const string metadata = "---\nid: architecture\ntype: architecture-design\nstatus: active\ntitle: Architecture\n---\n\n";
         var before = metadata + "# Architecture\n\nOld prose.\n";
         var after = metadata + "# Architecture\n\nNew prose.\n";
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         foreach (var modified in new[] { after, before, after.Replace("status: active", "status: complete", StringComparison.Ordinal) })
         {
             var sources = new List<((int Start, int End)? Old, (int Start, int End)? New)>();
@@ -109,7 +109,7 @@ internal static class MarkdownTableDiffChecks
         Require(tables.Length == tableCount && tables.Sum(table => table.Count) == rowCount,
             "The merged Markdown must preserve table structure: " + merged);
         Require(tables.SelectMany(table => table.OfType<TableRow>()).All(row => row.Count >= 2), "Rows keep separate cells.");
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         using var preview = new MarkdownPreview(document, "README.md", context, renderDiagrams: false);
         var grids = preview.GetLogicalDescendants().OfType<Grid>().Where(grid => grid.ColumnDefinitions.Count >= 2).ToArray();
         Require(grids.Length == tableCount && grids.Sum(grid => grid.RowDefinitions.Count) == rowCount, "The native preview draws table grids.");

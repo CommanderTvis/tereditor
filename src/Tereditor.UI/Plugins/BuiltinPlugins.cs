@@ -45,7 +45,6 @@ using Tereditor.Plugins.Review;
 using Tereditor.Plugins.Review.UI;
 using Tereditor.Plugins.Runtimes;
 using Tereditor.Plugins.Runtimes.UI;
-using Tereditor.Plugins.SpecDialect;
 using Tereditor.Plugins.Tailscale;
 using Tereditor.Plugins.Tailscale.UI;
 using Tereditor.Plugins.Vertex;
@@ -60,7 +59,6 @@ public static class BuiltinPlugins
 {
     public static IReadOnlyList<(PluginManifest Manifest, Func<PluginUIModule> Load)> All =
     [
-        (SpecDialectManifest.Manifest, () => new SpecDialectUI()),
         (CodeIntelligenceContract.Manifest, () => new Tereditor.Plugins.CodeIntelligence.UI.CodeIntelligenceUI()),
         (BlueprintContract.Manifest, () => new BlueprintUI()),
         (ClaudeCodeManifest.Manifest, () => new ClaudeCodeUI()),
@@ -96,7 +94,7 @@ public static class BuiltinPlugins
     /// </summary>
     public static IReadOnlyList<PluginContract> Contracts =>
     [
-        SpecDialectContract.Contract, BlueprintContract.Contract, ClaudeCodeContract.Contract, DiscordContract.Contract, BranchGraphContract.Contract, ReviewContract.Contract,
+        BlueprintContract.Contract, ClaudeCodeContract.Contract, DiscordContract.Contract, BranchGraphContract.Contract, ReviewContract.Contract,
         ProcessesContract.Contract, RuntimesContract.Contract, VisualizeContract.Contract, A2uiContract.Contract, CodexContract.Contract, OmpContract.Contract, PiContract.Contract, AcpContract.Contract, FreehandContract.Contract,
         ProvidersContract.Contract, OpenAiManifest.Contract, BedrockManifest.Contract, VertexManifest.Contract, AirGatewayContract.Contract, AirContextContract.Contract, TailscaleContract.Contract, EpubContract.Contract,
         GitHubContract.Contract, GiteaContract.Contract, EnvContract.Contract, CodeIntelligenceContract.Contract

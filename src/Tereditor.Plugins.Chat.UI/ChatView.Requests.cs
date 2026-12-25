@@ -546,7 +546,7 @@ internal sealed partial class ChatView
     private static Control PreviewBody(ChatQuestionOption option) => string.IsNullOrEmpty(option.Preview)
         ? Ui.Text("No preview for this option", Ui.Muted, 12)
         : new Tereditor.Plugins.UI.Kit.Markdown.MarkdownPreview(option.Preview, "", new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext(
-            (_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 12, 80, false))
+            (_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 12, 80, false))
         { MaxHeight = 224 };
 
     internal void QuestionPick(ChatQuestionItem item, int at, string label)

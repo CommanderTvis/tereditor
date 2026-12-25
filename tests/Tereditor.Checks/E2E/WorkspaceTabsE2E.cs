@@ -121,15 +121,15 @@ internal static class WorkspaceTabsE2E
         var first = CreateWorkspace(app, "workspace-1");
         var second = CreateWorkspace(app, "workspace-2");
         Switch(app, first, "workspace-1");
-        var specs = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool));
+        var specs = app.Window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockFrames.TopTool));
         var projects = app.Find<Button>("Tab_projects");
         var menu = projects.ContextMenu!;
         app.ContextAction(projects, "Move to pane");
         var move = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Move to pane"));
         Until(() => move.IsSubMenuOpen);
-        app.Click(move.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "right pane (Specs, Files)")), freshGesture: false);
+        app.Click(move.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "right pane (Code Intelligence, Files)")), freshGesture: false);
         app.ShowTool("projects");
-        Require(Selected(app, "projects"), "Moving Projects must leave it selected in the Specs group.");
+        Require(Selected(app, "projects"), "Moving Projects must leave it selected in the upper right group.");
         Switch(app, second, "workspace-2");
         Require(Selected(app, "projects"), "Selected side tools must follow a workspace switch.");
         Switch(app, root);

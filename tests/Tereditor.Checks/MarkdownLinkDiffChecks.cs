@@ -65,10 +65,9 @@ internal static class MarkdownLinkDiffChecks
         Require(MarkdownDiff.Merge("[^1]: old note\n", "[^1]: new note\n").Contains("<del>old</del>", StringComparison.Ordinal), "A footnote is still marked.");
         Require(MarkdownDiff.Merge("[g]: https://a.example \"Old\"\n", "[g]: https://b.example \"New\"\n") == "[g]: https://b.example \"New\"\n",
             "A link reference definition stands unmarked.");
-        // A spec's [[id]] link: a changed target keeps link syntax intact.
-        var spec = MarkdownDiff.Merge("See [[alpha]] now.\n", "See [[beta]] now.\n");
-        Require(MarkdownPreview.Parse("---\nid: s\ntype: task-spec\n---\n" + spec).Descendants<LinkInline>().Count() == 2,
-            "A changed spec link shows the old and the new link: " + spec);
+        // [[name]] is one word to the merge, so a changed name keeps its brackets whole.
+        Require(MarkdownDiff.Merge("See [[alpha]] now.\n", "See [[beta]] now.\n") == "See <del>[[alpha]]</del><ins>[[beta]]</ins> now.\n",
+            "A changed [[name]] is marked with its brackets.");
         // Nested brackets cannot make the merge slow.
         var many = string.Concat(Enumerable.Repeat("[x](y) ", 40));
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -91,7 +90,7 @@ internal static class MarkdownLinkDiffChecks
                 foreach (var focused in new[] { false, true })
                 {
                     var followed = new List<string>();
-                    var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (path, _) => followed.Add(path), 14, 100, true);
+                    var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (path, _) => followed.Add(path), 14, 100, true);
                     var focus = focused ? DiffFocus.Create(before, merged, document, new HashSet<string>(), () => { }, CancellationToken.None) : null;
                     using var preview = new MarkdownPreview(MarkdownPreview.Parse(merged), "README.md", context, renderDiagrams: false, focus);
                     var window = new Window { Width = 900, Height = 300, Content = preview, Background = Ui.Surface };

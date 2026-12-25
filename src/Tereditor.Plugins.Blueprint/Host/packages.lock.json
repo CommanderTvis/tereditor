@@ -28,12 +28,6 @@
         "dependencies": {
           "Tereditor.Plugins.Api": "[1.0.0, )"
         }
-      },
-      "tereditor.plugins.specdialect": {
-        "type": "Project",
-        "dependencies": {
-          "Tereditor.Plugins.Api": "[1.0.0, )"
-        }
       }
     },
     "net11.0/linux-arm64": {},

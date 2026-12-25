@@ -140,7 +140,7 @@ internal static class ChangesReviewChecks
     internal static void Presentation()
     {
         const string diff = "@@ -1,2 +1,2 @@\n context\n-before source\n+after source\n";
-        var context = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         var files = new[] { "README.md", "notes.md", "code.cs" }.Select(path => new GitChange(path, "M", " ", null, 1, 1)).ToArray();
         var choices = new Dictionary<string, string>();
         var state = new ChangesReviewState { ActivePath = "README.md" };
@@ -351,7 +351,7 @@ internal static class ChangesReviewChecks
 
     private static void MarkdownScrolling()
     {
-        var context = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new Tereditor.Plugins.UI.Kit.Markdown.MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         var markdown = string.Join("\n\n", Enumerable.Range(1, 90).Select(index => "Paragraph " + index + " with enough content to review."));
         var state = new ChangesReviewState();
         using var pane = new ChangesReviewPane("Changes", state, false,

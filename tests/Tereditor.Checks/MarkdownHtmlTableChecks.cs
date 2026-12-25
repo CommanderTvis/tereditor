@@ -74,7 +74,7 @@ internal static class MarkdownHtmlTableChecks
         using var png = new MemoryStream();
         using (var bitmap = new SKBitmap(1600, 800)) { bitmap.Erase(SKColors.Red); using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100); data.SaveTo(png); }
         var bytes = png.ToArray();
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(bytes), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(bytes), (_, _) => { }, 14, 100, true);
         var preview = new MarkdownPreview(MarkdownPreview.Parse(source), "README.md", context);
         var window = new Window { Width = width, Height = 600, Content = preview };
         window.Show();

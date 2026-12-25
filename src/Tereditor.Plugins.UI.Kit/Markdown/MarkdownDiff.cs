@@ -447,7 +447,7 @@ public static partial class MarkdownDiff
     [GeneratedRegex(@"^(?:\s*(?:[-*+]\s+(?:\[[ xX]\]\s+)?|\d{1,9}[.)]\s+|#{1,6}\s+|>\s?))*\s*")]
     private static partial Regex BlockPrefix();
 
-    // Atomic groups keep nested brackets from backtracking. A spec's [[id]], a link or image, a reference link (full or shortcut), an autolink, a bare web address, then whitespace, words and single symbols.
+    // Atomic groups keep nested brackets from backtracking. A [[name]], a link or image, a reference link (full or shortcut), an autolink, a bare web address, then whitespace, words and single symbols.
     [GeneratedRegex(@"\[\[[^\[\]\n]+\]\]|!?\[(?>[^\[\]]+|\[[^\[\]]*\](?:\([^()\s]*\))?)*\]\([^()]*(?:\([^()]*\)[^()]*)*\)|!?\[[^\[\]]*\]\[[^\[\]]*\]|!?\[[^\[\]]+\](?![\[(])|<[A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*>|https?://[^\s<>]*[^\s<>.,:;!?""')\]]|\s+|\w+|[^\w\s]")]
     private static partial Regex Token();
 

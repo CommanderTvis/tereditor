@@ -1018,7 +1018,6 @@ public sealed partial class WorkbenchWindow : Window, IDialogOwner
             ShowReady(); errorText.IsVisible = false;
             await RefreshFilesAsync(request);
             if (request != projectRequest) return;
-            toolContent.Remove("specs"); surface.RefreshContents("specs");
             _ = SyncWorkspacesAsync(projectRoot);
             await RefreshGitAsync(request);
         }

@@ -426,7 +426,7 @@ internal static class SyntaxHighlightChecks
         using var code = new CodeDocumentView(new("a.kt", "val message = \"hello\""), root, host,
             () => { }, _ => { }, () => { }, error => failure = error);
         using var markdown = new MarkdownDocumentView("# Heading\n**bold**", "a.md",
-            new((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 80, true));
+            new((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 80, true));
         var window = new Window { Width = 640, Height = 300, Content = code };
         window.Show();
         try

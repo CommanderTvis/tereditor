@@ -61,7 +61,7 @@ internal static class DrawerChecks
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
         var profile = DockFrames.Profile(directory + "-profile");
         // Review is off by default, and these phone workspaces open on its Git tool.
-        E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(directory), directory, profile, E2E.E2eTerminals.Plain, compact: true);
         window.Width = 400; window.Height = 800;
         window.Show();
@@ -252,7 +252,7 @@ internal static class DrawerChecks
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "notes.txt"), "notes");
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
-        E2E.E2eWorkspace.EnableSpecPlugins(DockFrames.Profile(directory + "-profile").OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(DockFrames.Profile(directory + "-profile").OpenState());
         var shell = ShellSwitch.For(400, 800, phone);
         WorkbenchWindow Open(double width, double height)
         {
@@ -365,7 +365,7 @@ internal static class DrawerChecks
         E2E.IsolatedGit.Run(directory, "init", "-q", "-b", "main");
         var profile = DockFrames.Profile(directory + "-profile");
         // Review is off by default, and these phone workspaces open on its Git tool.
-        E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(directory), directory, profile, E2E.E2eTerminals.Plain, compact: true);
         window.Width = 400; window.Height = 800;
         window.Show();
@@ -493,7 +493,7 @@ internal static class DrawerChecks
         var terminals = new E2E.E2eTerminals();
         var profile = DockFrames.Profile(directory + "-profile");
         // Review is off by default, and these phone workspaces open on its Git tool.
-        E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(directory), directory, profile, terminals.Factory, compact: true);
         window.Width = 400; window.Height = 800;
         window.Show();

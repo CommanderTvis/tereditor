@@ -70,9 +70,6 @@ public sealed partial class WorkbenchWindow
         }
         if ((tables & (PluginTables.FileViewers | PluginTables.Roster)) != 0) RefreshViewers();
         if ((tables & (PluginTables.Documents | PluginTables.Roster)) != 0) RefreshPluginDocuments();
-        if (tables.HasFlag(PluginTables.DocumentLinkSlots))
-            foreach (var preview in documentContent.Values.SelectMany(control => control.GetLogicalDescendants().Prepend(control)).OfType<MarkdownPreview>())
-                preview.RefreshSpecLinks();
         if ((tables & (PluginTables.TerminalAccessories | PluginTables.Companions)) != 0)
             foreach (var control in documentContent.Values.ToArray())
             {
@@ -1055,13 +1052,6 @@ public sealed partial class WorkbenchWindow
             workbench.PluginLoader.Editors.Emit(new EditorSelectionEvent(reference, selection.Text.Length == 0 ? null
                 : new EditorSelection(selection.StartLine, selection.StartColumn, selection.EndLine, selection.EndColumn, selection.Text)));
         };
-    }
-
-    // A [[id]] in a rendered spec resolves through the plugins' document-link slot as a spec: link; with no answer it renders disabled.
-    private Func<string, string?> SpecLink()
-    {
-        var workspace = workspaceRoot;
-        return id => Plugins.DocumentLink(workspace, Frontmatter.SpecScheme + Uri.EscapeDataString(id));
     }
 
     // A rendered document's link goes through the plugins' document-link slot first, then core's own resolution.

@@ -13,11 +13,6 @@ const Tereditor.Host.Abstractions.HostSettings.MaxTerminalReplayKb = 1024 -> int
 const Tereditor.Host.Abstractions.HostStateChange.RecentLimit = 10 -> int
 const Tereditor.Host.Abstractions.LifecycleEvent.Projects = "project" -> string!
 const Tereditor.Host.Abstractions.LifecycleEvent.Workspaces = "workspace" -> string!
-const Tereditor.Host.Abstractions.SpecLinks.DependsOn = "depends-on" -> string!
-const Tereditor.Host.Abstractions.SpecLinks.Implements = "implements" -> string!
-const Tereditor.Host.Abstractions.SpecLinks.Parent = "parent" -> string!
-const Tereditor.Host.Abstractions.SpecLinks.References = "references" -> string!
-const Tereditor.Host.Abstractions.SpecLinks.TaskType = "task-spec" -> string!
 const Tereditor.Host.Abstractions.TerminalGrid.Max = 32767 -> int
 const Tereditor.Host.Abstractions.TerminalTab.InitialKey = "terminal:initial" -> string!
 const Tereditor.Host.Abstractions.TerminalTab.InitialTitle = "Terminal 1" -> string!
@@ -141,18 +136,6 @@ override Tereditor.Host.Abstractions.SearchHits.ToString() -> string!
 override Tereditor.Host.Abstractions.TereditorDirectoryStatus.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.TereditorDirectoryStatus.GetHashCode() -> int
 override Tereditor.Host.Abstractions.TereditorDirectoryStatus.ToString() -> string!
-override Tereditor.Host.Abstractions.SpecDocument.Equals(object? obj) -> bool
-override Tereditor.Host.Abstractions.SpecDocument.GetHashCode() -> int
-override Tereditor.Host.Abstractions.SpecDocument.ToString() -> string!
-override Tereditor.Host.Abstractions.SpecDuplicate.Equals(object? obj) -> bool
-override Tereditor.Host.Abstractions.SpecDuplicate.GetHashCode() -> int
-override Tereditor.Host.Abstractions.SpecDuplicate.ToString() -> string!
-override Tereditor.Host.Abstractions.SpecEdge.Equals(object? obj) -> bool
-override Tereditor.Host.Abstractions.SpecEdge.GetHashCode() -> int
-override Tereditor.Host.Abstractions.SpecEdge.ToString() -> string!
-override Tereditor.Host.Abstractions.SpecGraph.Equals(object? obj) -> bool
-override Tereditor.Host.Abstractions.SpecGraph.GetHashCode() -> int
-override Tereditor.Host.Abstractions.SpecGraph.ToString() -> string!
 override Tereditor.Host.Abstractions.TerminalAgent.Equals(object? obj) -> bool
 override Tereditor.Host.Abstractions.TerminalAgent.GetHashCode() -> int
 override Tereditor.Host.Abstractions.TerminalAgent.ToString() -> string!
@@ -578,15 +561,12 @@ Tereditor.Host.Abstractions.IProjectServices.GetDiffSidesAsync(string! path, str
 Tereditor.Host.Abstractions.IProjectServices.GetDiffStatsAsync(string! workspacePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.DiffStats?>
 Tereditor.Host.Abstractions.IProjectServices.GetGitAsync(string! comparisonBranch = "", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken), string! scope = "all") -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.GitSnapshot!>
 Tereditor.Host.Abstractions.IProjectServices.GetTereditorDirectoryAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.TereditorDirectoryStatus!>
-Tereditor.Host.Abstractions.IProjectServices.GetSpecGraphAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.SpecGraph!>
-Tereditor.Host.Abstractions.IProjectServices.HasDurableSpecsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<bool>
 Tereditor.Host.Abstractions.IProjectServices.ImportFilesAsync(Tereditor.Host.Abstractions.FileTransferRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<string!>!>
 Tereditor.Host.Abstractions.IProjectServices.InspectProjectPathAsync(string! path, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.ProjectPathKind>
 Tereditor.Host.Abstractions.IProjectServices.ListBranchesAsync(bool fetchDefault, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.BranchCatalog!>
 Tereditor.Host.Abstractions.IProjectServices.ListCommitsAsync(string! comparisonBranch, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.GitCommit!>!>
 Tereditor.Host.Abstractions.IProjectServices.ListEditorsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.EditorInfo!>!>
 Tereditor.Host.Abstractions.IProjectServices.ListFilesAsync(string! relativePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.ProjectFile!>!>
-Tereditor.Host.Abstractions.IProjectServices.ListSpecsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecDocument!>!>
 Tereditor.Host.Abstractions.IProjectServices.ListWorkspacesAsync(string! projectRoot, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.WorkspaceCatalog!>
 Tereditor.Host.Abstractions.IProjectServices.OpenInEditorAsync(string! editorId, string! worktreePath, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Tereditor.Host.Abstractions.IProjectServices.OpenPrAsync(Tereditor.Host.Abstractions.PrRequest! request, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Tereditor.Host.Abstractions.PrResult!>
@@ -792,58 +772,6 @@ Tereditor.Host.Abstractions.TereditorDirectoryStatus.Tracked.get -> bool
 Tereditor.Host.Abstractions.TereditorDirectoryStatus.Tracked.init -> void
 Tereditor.Host.Abstractions.TereditorDirectoryStatus.Written.get -> bool
 Tereditor.Host.Abstractions.TereditorDirectoryStatus.Written.init -> void
-Tereditor.Host.Abstractions.SpecDocument
-Tereditor.Host.Abstractions.SpecDocument.Deconstruct(out string! Id, out string! Title, out string! Path, out string! Parent, out string! Type) -> void
-Tereditor.Host.Abstractions.SpecDocument.Id.get -> string!
-Tereditor.Host.Abstractions.SpecDocument.Id.init -> void
-Tereditor.Host.Abstractions.SpecDocument.Parent.get -> string!
-Tereditor.Host.Abstractions.SpecDocument.Parent.init -> void
-Tereditor.Host.Abstractions.SpecDocument.Path.get -> string!
-Tereditor.Host.Abstractions.SpecDocument.Path.init -> void
-Tereditor.Host.Abstractions.SpecDocument.SpecDocument(Tereditor.Host.Abstractions.SpecDocument! original) -> void
-Tereditor.Host.Abstractions.SpecDocument.SpecDocument(string! Id, string! Title, string! Path, string! Parent, string! Type) -> void
-Tereditor.Host.Abstractions.SpecDocument.Status.get -> string!
-Tereditor.Host.Abstractions.SpecDocument.Status.init -> void
-Tereditor.Host.Abstractions.SpecDocument.Title.get -> string!
-Tereditor.Host.Abstractions.SpecDocument.Title.init -> void
-Tereditor.Host.Abstractions.SpecDocument.Type.get -> string!
-Tereditor.Host.Abstractions.SpecDocument.Type.init -> void
-Tereditor.Host.Abstractions.SpecDuplicate
-Tereditor.Host.Abstractions.SpecDuplicate.Deconstruct(out string! Id, out System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
-Tereditor.Host.Abstractions.SpecDuplicate.Id.get -> string!
-Tereditor.Host.Abstractions.SpecDuplicate.Id.init -> void
-Tereditor.Host.Abstractions.SpecDuplicate.Paths.get -> System.Collections.Generic.IReadOnlyList<string!>!
-Tereditor.Host.Abstractions.SpecDuplicate.Paths.init -> void
-Tereditor.Host.Abstractions.SpecDuplicate.SpecDuplicate(Tereditor.Host.Abstractions.SpecDuplicate! original) -> void
-Tereditor.Host.Abstractions.SpecDuplicate.SpecDuplicate(string! Id, System.Collections.Generic.IReadOnlyList<string!>! Paths) -> void
-Tereditor.Host.Abstractions.SpecEdge
-Tereditor.Host.Abstractions.SpecEdge.Deconstruct(out string! From, out string! To, out string! Kind) -> void
-Tereditor.Host.Abstractions.SpecEdge.From.get -> string!
-Tereditor.Host.Abstractions.SpecEdge.From.init -> void
-Tereditor.Host.Abstractions.SpecEdge.Kind.get -> string!
-Tereditor.Host.Abstractions.SpecEdge.Kind.init -> void
-Tereditor.Host.Abstractions.SpecEdge.SpecEdge(Tereditor.Host.Abstractions.SpecEdge! original) -> void
-Tereditor.Host.Abstractions.SpecEdge.SpecEdge(string! From, string! To, string! Kind) -> void
-Tereditor.Host.Abstractions.SpecEdge.To.get -> string!
-Tereditor.Host.Abstractions.SpecEdge.To.init -> void
-Tereditor.Host.Abstractions.SpecGraph
-Tereditor.Host.Abstractions.SpecGraph.DanglingLinks.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecEdge!>!
-Tereditor.Host.Abstractions.SpecGraph.DanglingLinks.init -> void
-Tereditor.Host.Abstractions.SpecGraph.Deconstruct(out System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecDocument!>! Specs, out System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecEdge!>! Edges) -> void
-Tereditor.Host.Abstractions.SpecGraph.DuplicateIds.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecDuplicate!>!
-Tereditor.Host.Abstractions.SpecGraph.DuplicateIds.init -> void
-Tereditor.Host.Abstractions.SpecGraph.Edges.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecEdge!>!
-Tereditor.Host.Abstractions.SpecGraph.Edges.init -> void
-Tereditor.Host.Abstractions.SpecGraph.IsValid.get -> bool
-Tereditor.Host.Abstractions.SpecGraph.ParentCycles.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IReadOnlyList<string!>!>!
-Tereditor.Host.Abstractions.SpecGraph.ParentCycles.init -> void
-Tereditor.Host.Abstractions.SpecGraph.Sources(string! id, string! kind) -> System.Collections.Generic.IEnumerable<string!>!
-Tereditor.Host.Abstractions.SpecGraph.SpecGraph(Tereditor.Host.Abstractions.SpecGraph! original) -> void
-Tereditor.Host.Abstractions.SpecGraph.SpecGraph(System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecDocument!>! Specs, System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecEdge!>! Edges) -> void
-Tereditor.Host.Abstractions.SpecGraph.Specs.get -> System.Collections.Generic.IReadOnlyList<Tereditor.Host.Abstractions.SpecDocument!>!
-Tereditor.Host.Abstractions.SpecGraph.Specs.init -> void
-Tereditor.Host.Abstractions.SpecGraph.Targets(string! id, string! kind) -> System.Collections.Generic.IEnumerable<string!>!
-Tereditor.Host.Abstractions.SpecLinks
 Tereditor.Host.Abstractions.TerminalAgent
 Tereditor.Host.Abstractions.TerminalAgent.<Clone>$() -> Tereditor.Host.Abstractions.TerminalAgent!
 Tereditor.Host.Abstractions.TerminalAgent.Deconstruct(out Tereditor.Plugins.Api.TerminalRef! Terminal, out Tereditor.Plugins.Api.TerminalAgentRecord! Record) -> void
@@ -1104,15 +1032,6 @@ static Tereditor.Host.Abstractions.SearchHits.operator !=(Tereditor.Host.Abstrac
 static Tereditor.Host.Abstractions.SearchHits.operator ==(Tereditor.Host.Abstractions.SearchHits? left, Tereditor.Host.Abstractions.SearchHits? right) -> bool
 static Tereditor.Host.Abstractions.TereditorDirectoryStatus.operator !=(Tereditor.Host.Abstractions.TereditorDirectoryStatus? left, Tereditor.Host.Abstractions.TereditorDirectoryStatus? right) -> bool
 static Tereditor.Host.Abstractions.TereditorDirectoryStatus.operator ==(Tereditor.Host.Abstractions.TereditorDirectoryStatus? left, Tereditor.Host.Abstractions.TereditorDirectoryStatus? right) -> bool
-static Tereditor.Host.Abstractions.SpecDocument.operator !=(Tereditor.Host.Abstractions.SpecDocument? left, Tereditor.Host.Abstractions.SpecDocument? right) -> bool
-static Tereditor.Host.Abstractions.SpecDocument.operator ==(Tereditor.Host.Abstractions.SpecDocument? left, Tereditor.Host.Abstractions.SpecDocument? right) -> bool
-static Tereditor.Host.Abstractions.SpecDuplicate.operator !=(Tereditor.Host.Abstractions.SpecDuplicate? left, Tereditor.Host.Abstractions.SpecDuplicate? right) -> bool
-static Tereditor.Host.Abstractions.SpecDuplicate.operator ==(Tereditor.Host.Abstractions.SpecDuplicate? left, Tereditor.Host.Abstractions.SpecDuplicate? right) -> bool
-static Tereditor.Host.Abstractions.SpecEdge.operator !=(Tereditor.Host.Abstractions.SpecEdge? left, Tereditor.Host.Abstractions.SpecEdge? right) -> bool
-static Tereditor.Host.Abstractions.SpecEdge.operator ==(Tereditor.Host.Abstractions.SpecEdge? left, Tereditor.Host.Abstractions.SpecEdge? right) -> bool
-static Tereditor.Host.Abstractions.SpecGraph.operator !=(Tereditor.Host.Abstractions.SpecGraph? left, Tereditor.Host.Abstractions.SpecGraph? right) -> bool
-static Tereditor.Host.Abstractions.SpecGraph.operator ==(Tereditor.Host.Abstractions.SpecGraph? left, Tereditor.Host.Abstractions.SpecGraph? right) -> bool
-static Tereditor.Host.Abstractions.SpecLinks.Kinds.get -> System.Collections.Generic.IReadOnlyList<string!>!
 static Tereditor.Host.Abstractions.TerminalAgent.operator !=(Tereditor.Host.Abstractions.TerminalAgent? left, Tereditor.Host.Abstractions.TerminalAgent? right) -> bool
 static Tereditor.Host.Abstractions.TerminalAgent.operator ==(Tereditor.Host.Abstractions.TerminalAgent? left, Tereditor.Host.Abstractions.TerminalAgent? right) -> bool
 static Tereditor.Host.Abstractions.TerminalAttachRequest.operator !=(Tereditor.Host.Abstractions.TerminalAttachRequest? left, Tereditor.Host.Abstractions.TerminalAttachRequest? right) -> bool
@@ -1262,22 +1181,6 @@ virtual Tereditor.Host.Abstractions.SearchHits.<Clone>$() -> Tereditor.Host.Abst
 virtual Tereditor.Host.Abstractions.SearchHits.EqualityContract.get -> System.Type!
 virtual Tereditor.Host.Abstractions.SearchHits.Equals(Tereditor.Host.Abstractions.SearchHits? other) -> bool
 virtual Tereditor.Host.Abstractions.SearchHits.PrintMembers(System.Text.StringBuilder! builder) -> bool
-virtual Tereditor.Host.Abstractions.SpecDocument.<Clone>$() -> Tereditor.Host.Abstractions.SpecDocument!
-virtual Tereditor.Host.Abstractions.SpecDocument.EqualityContract.get -> System.Type!
-virtual Tereditor.Host.Abstractions.SpecDocument.Equals(Tereditor.Host.Abstractions.SpecDocument? other) -> bool
-virtual Tereditor.Host.Abstractions.SpecDocument.PrintMembers(System.Text.StringBuilder! builder) -> bool
-virtual Tereditor.Host.Abstractions.SpecDuplicate.<Clone>$() -> Tereditor.Host.Abstractions.SpecDuplicate!
-virtual Tereditor.Host.Abstractions.SpecDuplicate.EqualityContract.get -> System.Type!
-virtual Tereditor.Host.Abstractions.SpecDuplicate.Equals(Tereditor.Host.Abstractions.SpecDuplicate? other) -> bool
-virtual Tereditor.Host.Abstractions.SpecDuplicate.PrintMembers(System.Text.StringBuilder! builder) -> bool
-virtual Tereditor.Host.Abstractions.SpecEdge.<Clone>$() -> Tereditor.Host.Abstractions.SpecEdge!
-virtual Tereditor.Host.Abstractions.SpecEdge.EqualityContract.get -> System.Type!
-virtual Tereditor.Host.Abstractions.SpecEdge.Equals(Tereditor.Host.Abstractions.SpecEdge? other) -> bool
-virtual Tereditor.Host.Abstractions.SpecEdge.PrintMembers(System.Text.StringBuilder! builder) -> bool
-virtual Tereditor.Host.Abstractions.SpecGraph.<Clone>$() -> Tereditor.Host.Abstractions.SpecGraph!
-virtual Tereditor.Host.Abstractions.SpecGraph.EqualityContract.get -> System.Type!
-virtual Tereditor.Host.Abstractions.SpecGraph.Equals(Tereditor.Host.Abstractions.SpecGraph? other) -> bool
-virtual Tereditor.Host.Abstractions.SpecGraph.PrintMembers(System.Text.StringBuilder! builder) -> bool
 virtual Tereditor.Host.Abstractions.TerminalAttachRequest.<Clone>$() -> Tereditor.Host.Abstractions.TerminalAttachRequest!
 virtual Tereditor.Host.Abstractions.TerminalAttachRequest.EqualityContract.get -> System.Type!
 virtual Tereditor.Host.Abstractions.TerminalAttachRequest.Equals(Tereditor.Host.Abstractions.TerminalAttachRequest? other) -> bool

@@ -31,7 +31,7 @@ internal static class ProjectPaneChecks
             "Project visibility changes must retain the window's shared side sizes.");
         foreach (var id in initialOrder) layout.Close(top, id);
         layout.SwitchWorkspace("project-a/worktree", "project-a");
-        Require(!Open("files") && Open(DockState.SpecsTool) && layout.Group(lower).Folded && !layout.State.LeftVisible,
+        Require(!Open("files") && Open(DockFrames.TopTool) && layout.Group(lower).Folded && !layout.State.LeftVisible,
             "Workspaces of A must share A's closed tools and hidden panes, independently of B.");
         layout.RestoreTool("files");
         Require(layout.Group(top).Tools.Select(tool => tool.Id).SequenceEqual(initialOrder),

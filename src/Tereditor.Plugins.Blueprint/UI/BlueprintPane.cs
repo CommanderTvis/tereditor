@@ -83,7 +83,7 @@ internal sealed partial class BlueprintPane : UserControl
     {
         var settings = context.Host().AppSettings;
         var preview = new MarkdownPreview(text, BlueprintContract.File, new(
-            async (path, ct) => await context.ReadFileAsync(workspace, path, ct), _ => null,
+            async (path, ct) => await context.ReadFileAsync(workspace, path, ct),
             (path, anchor) => _ = context.Editors.OpenAsync(workspace, path), 14,
             settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded)
         { DocumentIsWorkspaceFile = true })
@@ -156,7 +156,6 @@ internal sealed partial class BlueprintPane : UserControl
             document.Children.Remove(controls[index]); document.Children.Insert(index, controls[index]);
         }
         var headings = this.FindControl<StackPanel>("HeadingList")!;
-        foreach (var preview in previews.Values) preview.RefreshSpecLinks();
         headings.Children.Clear();
         foreach (var block in state.Doc.Blocks.OfType<BlueprintProse>())
             if (previews.TryGetValue(block.Id, out var preview))

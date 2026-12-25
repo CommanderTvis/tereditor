@@ -143,7 +143,6 @@ internal static class ProjectChecks
                 catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException or Tereditor.Host.Protocol.RpcException && !error.Message.Contains("outside", StringComparison.Ordinal)) { }
             }
             Directory.Delete(Path.Combine(fixture, ".git"), recursive: true);
-            Require((await remote.ListSpecsAsync()).SequenceEqual(await local.ListSpecsAsync()), "Remote specs differ.");
             await File.WriteAllTextAsync(Path.Combine(fixture, "haystack.txt"), "alpha\nbeta NEEDLE beta\n");
             var found = await local.SearchAsync("needle");
             Require(found.Hits.Any(hit => hit is { Path: "haystack.txt", Line: 2, Text: "beta NEEDLE beta" }) && !found.Truncated,

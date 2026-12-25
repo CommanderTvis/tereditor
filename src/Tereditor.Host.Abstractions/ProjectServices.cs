@@ -19,11 +19,6 @@ public record FileTransferRequest(string WorkspaceRoot, string? Folder, IReadOnl
 /// <param name="Overwrite">Saves over whatever is on disk instead of failing with <see cref="HostErrorCode.FileChangedOnDisk"/> when it differs from <paramref name="OriginalText"/>; every other refusal still applies.</param>
 public record FileSaveRequest(string WorkspaceRoot, string Path, string OriginalText, string Text, bool Overwrite = false);
 public record ProjectFile(string Path, string Name, bool IsDirectory, bool GitIgnored = false);
-public record SpecDocument(string Id, string Title, string Path, string Parent, string Type)
-{
-    /// <summary>The frontmatter <c>status</c>, empty when the spec has none.</summary>
-    public string Status { get; init; } = "";
-}
 /// <summary>
 /// What the host knows about a resource's bytes: SHA-256 in lowercase hex and byte length (both null when the resource is
 /// absent), whether it is text, and its media type from magic numbers, then the filename. A byte-only resource has no
@@ -176,7 +171,6 @@ public partial interface IProjectServices
         => ValueTask.FromException<IReadOnlyList<string>>(new NotSupportedException("This host cannot import files."));
     ValueTask SaveFileAsync(FileSaveRequest request, CancellationToken cancellationToken = default);
     ValueTask<FileDocument> ReadFileAsync(string relativePath, CancellationToken cancellationToken = default);
-    ValueTask<IReadOnlyList<SpecDocument>> ListSpecsAsync(CancellationToken cancellationToken = default);
     ValueTask<SearchHits> SearchAsync(string query, CancellationToken cancellationToken = default);
     /// <summary>Go to file: files whose path matches <paramref name="query"/> (<see cref="FileNameMatch"/>), best first, at most 200; each hit has line 0 and no text. Since <see cref="HostProtocol.FileNameSearch"/>.</summary>
     ValueTask<SearchHits> FindFilesAsync(string query, CancellationToken cancellationToken = default);

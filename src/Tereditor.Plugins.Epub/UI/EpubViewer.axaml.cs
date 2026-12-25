@@ -176,7 +176,7 @@ internal sealed partial class EpubViewer : UserControl
         var keep = preview is null ? (double?)null : Paged ? location : preview.Offset.Y;
         preview?.Dispose();
         book = opened;
-        preview = new MarkdownPreview(parsed, Document, new(ReadImage, _ => null, Navigate, Ui.FontSize, settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded), renderDiagrams: false, progressive: true)
+        preview = new MarkdownPreview(parsed, Document, new(ReadImage, Navigate, Ui.FontSize, settings.MarkdownLineWidth, settings.MarkdownLineWidthBounded), renderDiagrams: false, progressive: true)
         { Name = "EpubPreview" };
         preview.ScrollChanged += Scrolled;
         var shown = preview;

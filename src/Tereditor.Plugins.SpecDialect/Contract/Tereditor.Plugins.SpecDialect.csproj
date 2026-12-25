@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- The spec dialect's manifest and wire contract: what its two halves, the builtin arrays and a dependent plugin share. -->
-  <ItemGroup>
-    <ProjectReference Include="../../Tereditor.Plugins.Api/Tereditor.Plugins.Api.csproj" />
-  </ItemGroup>
-</Project>

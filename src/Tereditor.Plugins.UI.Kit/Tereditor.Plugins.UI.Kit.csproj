@@ -11,7 +11,6 @@
     <InternalsVisibleTo Include="Tereditor.UI" />
     <InternalsVisibleTo Include="Tereditor.PluginRunner" />
     <EmbeddedResource Include="Editor/Grammars/*.json" />
-    <InternalsVisibleTo Include="Tereditor.Plugins.SpecDialect.UI" />
     <PackageReference Include="Markdig" />
     <PackageReference Include="Svg.Controls.Skia.Avalonia" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />

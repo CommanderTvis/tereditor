@@ -50,14 +50,14 @@ internal static class DockInputChecks
         surface.Rebuild();
         ContentControl HeaderIcon() => Find<Grid>("GroupHeader_" + right[0].Id).GetLogicalDescendants().OfType<ContentControl>()
             .Single(control => control.Width == 14 && control.Height == 14);
-        Require(HeaderIcon().Content is Border { Tag: "resolved:plugin:spec-dialect:specs" },
+        Require(HeaderIcon().Content is Border { Tag: "resolved:lsp" },
             "The initial pane header must use the same plugin-aware icon resolver as its rail entry.");
         Find<Button>("Tab_files").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Pump(() => window.Layout.Selected(right[0].Id)?.Id == "files", "Select the built-in Files tool.");
         Require(HeaderIcon().Content is Control fallback && !Equals(fallback.Tag, "resolved:files"),
             "A null custom icon must keep the built-in pane glyph.");
-        Find<Button>("Tab_plugin_spec-dialect_specs").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Pump(() => HeaderIcon().Content is Border { Tag: "resolved:plugin:spec-dialect:specs" },
+        Find<Button>("Tab_lsp").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pump(() => HeaderIcon().Content is Border { Tag: "resolved:lsp" },
             "Switching tools must refresh the pane header through the plugin-aware icon resolver.");
         window.Layout.Close(right[1].Id, DockState.ReviewTool);
         Require(Find<Button>("RailUnplaced_plugin_review_review").GetLogicalDescendants().OfType<Border>().Any(border => Equals(border.Tag, "resolved:" + DockState.ReviewTool)),
@@ -69,7 +69,7 @@ internal static class DockInputChecks
         var rail = Find<StackPanel>("rightRailEntries");
         var clusters = rail.Children.OfType<StackPanel>().ToArray();
         Require(clusters.Select(cluster => cluster.Name).SequenceEqual(right.Select(group => "RailCluster_" + group.Id)) &&
-            clusters[0].GetLogicalDescendants().OfType<Button>().Select(button => button.Name).SequenceEqual(new[] { "Tab_plugin_spec-dialect_specs", "Tab_files", "Tab_agent" }) &&
+            clusters[0].GetLogicalDescendants().OfType<Button>().Select(button => button.Name).SequenceEqual(new[] { "Tab_lsp", "Tab_files", "Tab_agent" }) &&
             rail.GetLogicalDescendants().OfType<Button>().Count(button => button is ToggleButton { IsChecked: true }) == right.Length,
             "The rail must mirror its panes as separated clusters, with exactly one pressed entry per expanded pane.");
         // Every entry's accent bar shares its icon's vertical centre, and every separator the icon column's horizontal centre.
@@ -235,7 +235,7 @@ internal static class DockInputChecks
             ("SPEC.md", File.ReadAllText(Path.Combine(root, "SPEC.md"))),
             ("hello.txt", File.ReadAllText(Path.Combine(root, "hello.txt"))));
         var profile = DockFrames.Profile(root + "-dock-input");
-        E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(root), root, profile, E2E.E2eTerminals.Plain);
         window.Show();
         var deadline = Awake.Now.AddSeconds(15);
@@ -374,7 +374,7 @@ internal static class DockInputChecks
         Require(topBar.ContextMenu?.IsOpen == true && topBar.ContextMenu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Toggle right")),
             "Right-clicking the top bar's empty space must open the window menu.");
         topBar.ContextMenu!.Close();
-        var rightGroup = window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool));
+        var rightGroup = window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockFrames.TopTool));
         window.Layout.Select(rightGroup.Id, "files");
         projects = Find<Button>("Tab_projects");
         projectsPoint = Bounds(projects).Center;
@@ -416,14 +416,14 @@ internal static class DockInputChecks
             Require(LayoutSession.IsValid(window.Layout.State), "Pointer placement broke layout invariants.");
         }
         window.Layout.Install(DockFrames.TwoRightPanes());
-        var fallbackGroup = window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool));
-        var fallbackTab = Bounds(Find<Button>("Tab_plugin_spec-dialect_specs"));
+        var fallbackGroup = window.Layout.State.Groups.Single(group => group.Tools.Any(tab => tab.Id == DockFrames.TopTool));
+        var fallbackTab = Bounds(Find<Button>("Tab_lsp"));
         var fallbackEpoch = window.Layout.Epoch;
-        Drag(DockState.SpecsTool, new Point(fallbackTab.Center.X, fallbackTab.Top + 4));
-        Require(window.Layout.Epoch == fallbackEpoch && window.Layout.Group(fallbackGroup.Id).Tools.Select(tab => tab.Id).SequenceEqual(new[] { DockState.SpecsTool, "files", "agent" }),
+        Drag(DockFrames.TopTool, new Point(fallbackTab.Center.X, fallbackTab.Top + 4));
+        Require(window.Layout.Epoch == fallbackEpoch && window.Layout.Group(fallbackGroup.Id).Tools.Select(tab => tab.Id).SequenceEqual(new[] { DockFrames.TopTool, "files", "agent" }),
             "A rail entry's own insertion halves are no-ops that paint and commit nothing.");
-        Drag(DockState.SpecsTool, new Point(Bounds(Find<Button>("Tab_files")).Center.X, Bounds(Find<Button>("Tab_files")).Bottom - 4));
-        Require(window.Layout.Group(fallbackGroup.Id).Tools.Select(tab => tab.Id).SequenceEqual(new[] { "files", DockState.SpecsTool, "agent" }) &&
+        Drag(DockFrames.TopTool, new Point(Bounds(Find<Button>("Tab_files")).Center.X, Bounds(Find<Button>("Tab_files")).Bottom - 4));
+        Require(window.Layout.Group(fallbackGroup.Id).Tools.Select(tab => tab.Id).SequenceEqual(new[] { "files", DockFrames.TopTool, "agent" }) &&
             window.Layout.State.Groups.Count(group => group.Region == "right") == 2,
             "An entry's lower half must reorder within its pane without creating a neighboring group.");
         window.Width = 2200; window.Height = 920;
@@ -445,7 +445,7 @@ internal static class DockInputChecks
             "Overlapping compact-pane targets must emphasize the nearer creation target rather than the entire header.");
         window.MouseUp(compactHeader.Center, MouseButton.Left); Dispatcher.UIThread.RunJobs();
         Require(window.Layout.State.Groups.Where(group => group.Region == "right").First().Tools.Single().Id == compactTab &&
-            window.Layout.Group(compactGroup.Id).Tools.Select(tab => tab.Id).SequenceEqual(new[] { DockState.SpecsTool, "files", "agent" }),
+            window.Layout.Group(compactGroup.Id).Tools.Select(tab => tab.Id).SequenceEqual(new[] { DockFrames.TopTool, "files", "agent" }),
             "Corner-distance collision must create a compact pane's nearer neighboring group instead of always preferring its header.");
         window.Width = 1440;
         foreach (var region in new[] { "left" })

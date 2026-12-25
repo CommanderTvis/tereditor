@@ -24,7 +24,7 @@ internal static class AuxiliaryInputChecks
     {
         var profilePath = root + "-auxiliary-input";
         var profile = new ProfileStore(profilePath);
-        E2E.E2eWorkspace.EnableSpecPlugins(profile.OpenState());
+        E2E.E2eWorkspace.EnableOptionalPlugins(profile.OpenState());
         var window = new WorkbenchWindow(new ProjectServices(root), root, profile, E2E.E2eTerminals.Plain);
         window.Show(); window.Width = 1600 + 2 * DockSurface.RailWidth; window.Height = 1000 + window.FindControl<Grid>("WorkbenchRoot")!.RowDefinitions[0].Height.Value;
         var deadline = Awake.Now.AddSeconds(15);

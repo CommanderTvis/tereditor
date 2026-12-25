@@ -85,7 +85,7 @@ internal static class FilesModesE2E
 
             // Another side tab in the same pane and back.
             var group = app.Window.Layout.State.Groups.Single(item => item.Tools.Any(tab => tab.Id == "files")).Id;
-            app.Window.Layout.Select(group, DockState.SpecsTool); Settle();
+            app.Window.Layout.Select(group, DockFrames.TopTool); Settle();
             app.ShowTool("files");
             Require(Expanded(app, "src", "src/auth", "docs"), "Expanded folders must survive a side-tab switch.");
 
@@ -216,7 +216,7 @@ internal static class FilesModesE2E
 
         // From another side tab, Mod+P brings Files back with the box focused.
         var group = app.Window.Layout.State.Groups.Single(item => item.Tools.Any(tab => tab.Id == "files")).Id;
-        app.Window.Layout.Select(group, DockState.SpecsTool); Settle();
+        app.Window.Layout.Select(group, DockFrames.TopTool); Settle();
         Require(!TreeShown(app), "Another side tab must hide Files.");
         app.Window.Focus();
         app.Window.KeyPress(Key.P, command, PhysicalKey.P, "p");

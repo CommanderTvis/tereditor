@@ -5,15 +5,18 @@ namespace Tereditor.Checks;
 
 /// <summary>
 /// The frame the docking and panel checks start from. The default layout has one right pane; these checks need two, with
-/// Review shown under Specs, to move tabs between panes, fold one and read both panels. LayoutChecks covers the default.
+/// Review shown under Code Intelligence, to move tabs between panes, fold one and read both panels. LayoutChecks covers the default.
 /// </summary>
 internal static class DockFrames
 {
+    /// <summary>The tool the upper right pane shows, before Files and Agent.</summary>
+    internal const string TopTool = "lsp";
+
     internal static DockState TwoRightPanes()
     {
         var center = new DockGroup();
         var left = new DockGroup { Region = "left", Tools = [DockState.Tool("projects")] };
-        var top = new DockGroup { Region = "right", Tools = [DockState.Tool(DockState.SpecsTool), DockState.Tool("files"), DockState.Tool("agent")], Weight = 1.25 };
+        var top = new DockGroup { Region = "right", Tools = [DockState.Tool(TopTool), DockState.Tool("files"), DockState.Tool("agent")], Weight = 1.25 };
         var lower = new DockGroup { Region = "right", Tools = [DockState.Tool(DockState.ReviewTool)] };
         return new() { Center = new() { GroupId = center.Id }, Groups = [center, left, top, lower] };
     }

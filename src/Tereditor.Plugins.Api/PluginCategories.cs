@@ -67,7 +67,7 @@ public static class PluginCategories
     public const string VersionControl = "Version Control";
 
     /// <summary>Specifications, diagrams and document viewers.</summary>
-    public const string Documents = "Specs & Documents";
+    public const string Documents = "Documents";
 
     /// <summary>Connections to other services and machines.</summary>
     public const string Integrations = "Integrations";

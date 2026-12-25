@@ -41,10 +41,6 @@ internal static class LiveRefreshE2E
     private static bool HasFile(E2eWorkspace app, string path) =>
         app.Find<DrawnTree>("FilesTree").Rows.Any(item => item.Tag is ProjectFile file && file.Path == path);
 
-    private static bool HasSpec(E2eWorkspace app, string title) =>
-        app.Window.GetLogicalDescendants().OfType<DrawnTree>().Any(tree => tree.Name == "SpecsTree" &&
-            tree.Rows.Any(item => item.Text == title));
-
     private static string PreviewText(E2eWorkspace app) => string.Concat(app.Window.GetLogicalDescendants().OfType<MarkdownPreview>()
         .Where(preview => preview.IsEffectivelyVisible && preview.Name == "MarkdownPreview")
         .SelectMany(preview => preview.GetLogicalDescendants().OfType<SelectableTextBlock>())
@@ -54,12 +50,8 @@ internal static class LiveRefreshE2E
     {
         var (app, worktree) = OpenSample(root, "live-panels", source);
         using var _ = app;
-        app.ShowTool("plugin:spec-dialect:specs");
-        Until(() => HasSpec(app, "Sample Project"));
         Directory.CreateDirectory(Path.Combine(worktree, "module-live"));
-        File.WriteAllText(Path.Combine(worktree, "module-live", "SPEC.md"),
-            "---\nid: sample-live\ntype: module-design\ntitle: Live Module\nparent: sample-root\n---\n\n## Responsibility\n\nWritten on disk mid-session by the e2e suite.\n");
-        Until(() => HasSpec(app, "Live Module"));
+        File.WriteAllText(Path.Combine(worktree, "module-live", "SPEC.md"), "# Live Module\n\nWritten on disk mid-session by the e2e suite.\n");
 
         app.ShowTool("files");
         Until(() => HasFile(app, "README.md"));

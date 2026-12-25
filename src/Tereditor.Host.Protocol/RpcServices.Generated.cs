@@ -26,7 +26,6 @@ public static class RpcServices
         public ValueTask<DocumentReply> ReadFileAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, DocumentReply>("IProjectRpc/ReadFileAsync", request, context);
         public ValueTask<SearchReply> SearchAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, SearchReply>("IProjectRpc/SearchAsync", request, context);
         public ValueTask<SearchReply> FindFilesAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, SearchReply>("IProjectRpc/FindFilesAsync", request, context);
-        public ValueTask<SpecsReply> ListSpecsAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, SpecsReply>("IProjectRpc/ListSpecsAsync", request, context);
         public ValueTask<GitReply> GetGitAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, GitReply>("IProjectRpc/GetGitAsync", request, context);
         public ValueTask<CommitsReply> ListCommitsAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, CommitsReply>("IProjectRpc/ListCommitsAsync", request, context);
         public ValueTask<CommitLookupReply> GetCommitAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, CommitLookupReply>("IProjectRpc/GetCommitAsync", request, context);
@@ -55,8 +54,6 @@ public static class RpcServices
         public ValueTask<HostDirectoryReply> ListHostDirectoryAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, HostDirectoryReply>("IProjectRpc/ListHostDirectoryAsync", request, context);
         public ValueTask<InspectProjectReply> InspectProjectPathAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, InspectProjectReply>("IProjectRpc/InspectProjectPathAsync", request, context);
         public ValueTask<SaveFileReply> PrewarmWorkspaceAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, SaveFileReply>("IProjectRpc/PrewarmWorkspaceAsync", request, context);
-        public ValueTask<SpecGraphReply> GetSpecGraphAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, SpecGraphReply>("IProjectRpc/GetSpecGraphAsync", request, context);
-        public ValueTask<HasSpecsReply> HasDurableSpecsAsync(ProjectRequest request, CallContext context = default) => client.Unary<ProjectRequest, HasSpecsReply>("IProjectRpc/HasDurableSpecsAsync", request, context);
     }
     private sealed class PluginRpcClient(IRpcClient client) : IPluginRpc
     {

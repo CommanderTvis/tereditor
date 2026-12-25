@@ -54,7 +54,7 @@ internal static class NativeEditorFindChecks
                         Control body = code;
                         if (markdown)
                         {
-                            var document = new MarkdownDocumentView(code.Editor.Text, "find.md", new((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 13, 78, true), _ => code);
+                            var document = new MarkdownDocumentView(code.Editor.Text, "find.md", new((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 13, 78, true), _ => code);
                             body = document;
                             window.Content = body;
                             await Task.Delay(100);

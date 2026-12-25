@@ -81,7 +81,6 @@ internal sealed class ToolSwitches(McpConfig config, CallLog? log)
         if (names.Count == 0) return "tereditor with every tool switched off for this run.";
         List<string> areas = [];
         if (names.Any(name => name.StartsWith("lsp_", StringComparison.Ordinal))) areas.Add("language");
-        if (names.Any(name => name.StartsWith("spec_", StringComparison.Ordinal))) areas.Add("spec");
         if (names.Contains("blueprint_check")) areas.Add("Blueprint");
         var text = $"tereditor's {(areas.Count < 2 ? string.Concat(areas) : string.Join(", ", areas[..^1]) + " and " + areas[^1])} tools for the one workspace this server runs in" + (root.Length > 0 ? $" (workspace root: {root})" : "") + ". Paths are relative to its root or absolute inside it. The optional workspace argument is ignored.";
         var navigate = names.Contains("lsp_navigate");
@@ -93,8 +92,8 @@ internal sealed class ToolSwitches(McpConfig config, CallLog? log)
         if ((navigate || diagnostics) && languages.Length > 0)
             text += $" Language servers here: {languages}. Each downloads on first use, so a call may answer initializing: wait and call again, never treat it as no results. Other file types have no server: use grep and Read.";
         if ((navigate || diagnostics) && terms.Length > 0 && names.Contains("accept_terms")) text += " " + terms;
-        if (enabled is not null && new[] { "spec", "blueprint" }.Where(group => !enabled.Contains(group)).ToArray() is { Length: > 0 } off)
-            text += $" The {string.Join(" and ", off)} tools are off by default: start the server with TEREDITOR_TOOLS_ENABLE={string.Join(",", off)} to offer them.";
+        if (enabled is not null && !enabled.Contains("blueprint"))
+            text += " The blueprint_check tool is off by default: start the server with TEREDITOR_TOOLS_ENABLE=blueprint to offer it.";
         return text;
     }
 }

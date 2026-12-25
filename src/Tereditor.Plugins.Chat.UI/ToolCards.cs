@@ -179,7 +179,6 @@ internal static class ToolCards
             "workspace_create" => Pick("description", "name"),
             "set_title" => Pick("title"),
             "visualize" => Pick("title", "type"),
-            _ when tool.StartsWith("spec_", StringComparison.Ordinal) => Pick("id", "query", "title"),
             _ when tool.StartsWith("owned_process_", StringComparison.Ordinal) => Pick("description", "pid"),
             _ => Pick("query", "title", "path")
         };

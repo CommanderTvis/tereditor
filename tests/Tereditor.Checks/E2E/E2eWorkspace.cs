@@ -90,7 +90,7 @@ internal sealed class E2eWorkspace : IDisposable
         var service = new RemoteStateAdapter(endpoint, token);
         remoteState = service;
         // A check may start a client while its relay is cut on purpose; an earlier client of that host enabled them.
-        if (plugins) try { EnableSpecPlugins(service); } catch (Tereditor.Host.Protocol.RpcException) { }
+        if (plugins) try { EnableOptionalPlugins(service); } catch (Tereditor.Host.Protocol.RpcException) { }
         remotePlugins = plugins ? new RemotePluginAdapter(endpoint, token) : null;
         State = null;
         var firstAdapter = new RemoteProjectAdapter(endpoint, token);
@@ -148,7 +148,7 @@ internal sealed class E2eWorkspace : IDisposable
         // Panel checks start from two right panes (see DockFrames); a check of the default layout asks for it.
         var profile = defaultLayout ? new ProfileStore(profileRoot ?? root + "-profile") : DockFrames.Profile(profileRoot ?? root + "-profile");
         State = profile.OpenState();
-        EnableSpecPlugins(State);
+        EnableOptionalPlugins(State);
         // As in App.cs: the app's own host runs its plugins in process, from the profile directory's plugins/.
         // As in the app, plugins can see the host's terminals (process table, revive hooks) when a check asks for it, and the loopback server
         // resolves their MCP tokens, so a plugin can read the tool list the way a session would.
@@ -202,14 +202,13 @@ internal sealed class E2eWorkspace : IDisposable
     }
 
     /// <summary>
-    /// Specs, Blueprint and Review are off by default; fixture projects keep a spec graph and checks use the Review
-    /// tool, so a host without a stored choice for them turns them on explicitly, and a stored choice (a check that disabled one first) is kept. Checks that
+    /// Blueprint and Review are off by default; checks use both, so a host without a stored choice for them turns them on explicitly, and a stored choice (a check that disabled one first) is kept. Checks that
     /// open a workbench window on their own profile call it for that profile's state.
     /// </summary>
-    internal static void EnableSpecPlugins(IHostStateService state) => Task.Run(async () =>
+    internal static void EnableOptionalPlugins(IHostStateService state) => Task.Run(async () =>
     {
         var stored = (await state.GetStateAsync()).PluginSettings;
-        var changes = ((string[])["spec-dialect", "blueprint", "review"]).Where(id => !stored.ContainsKey(id)).Select(id => HostStateChange.PluginEnabled(id, true)).ToList();
+        var changes = ((string[])["blueprint", "review"]).Where(id => !stored.ContainsKey(id)).Select(id => HostStateChange.PluginEnabled(id, true)).ToList();
         if (changes.Count > 0) await state.ChangeAsync(changes);
     }).GetAwaiter().GetResult();
 
@@ -320,7 +319,11 @@ internal sealed class E2eWorkspace : IDisposable
 
     internal Control FileRow(string path)
     {
-        Until(() => Window.GetLogicalDescendants().OfType<DrawnTree>().Any(item => item.Name == "FilesTree"));
+        // A window whose right pane still shows another tool opens Files first, as a user does.
+        bool Tree() => Window.GetLogicalDescendants().OfType<DrawnTree>().Any(item => item.Name == "FilesTree");
+        Until(() => Tree() || Window.GetLogicalDescendants().OfType<ToggleButton>().Any(item => item is { Name: "Tab_files", IsChecked: false }));
+        if (!Tree()) ShowTool("files");
+        Until(Tree);
         var tree = Find<DrawnTree>("FilesTree");
         Until(() => tree.Items.Count > 0);
         return TreeRow(tree, path);
@@ -663,12 +666,6 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
         return workspace;
     }
     public ValueTask<IReadOnlyList<ProjectFile>> ListFilesAsync(string path, CancellationToken ct = default) => inner.ListFilesAsync(path, ct);
-    /// <summary>While set, listing specs fails with this error.</summary>
-    internal Exception? SpecsFailure { get; set; }
-    public ValueTask<IReadOnlyList<SpecDocument>> ListSpecsAsync(CancellationToken ct = default) =>
-        Rules.SpecsFailure is { } failure ? ValueTask.FromException<IReadOnlyList<SpecDocument>>(failure) : inner.ListSpecsAsync(ct);
-    public ValueTask<SpecGraph> GetSpecGraphAsync(CancellationToken ct = default) => inner.GetSpecGraphAsync(ct);
-    public ValueTask<bool> HasDurableSpecsAsync(CancellationToken ct = default) => inner.HasDurableSpecsAsync(ct);
     public ValueTask<ProjectPathKind> InspectProjectPathAsync(string path, CancellationToken ct = default) => inner.InspectProjectPathAsync(path, ct);
     public ValueTask<HostDirectoryListing> ListHostDirectoryAsync(string path, CancellationToken ct = default) => inner.ListHostDirectoryAsync(path, ct);
     public ValueTask PrewarmWorkspaceAsync(string path, CancellationToken ct = default) => inner.PrewarmWorkspaceAsync(path, ct);

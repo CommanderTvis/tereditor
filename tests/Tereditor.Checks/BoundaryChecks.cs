@@ -108,12 +108,12 @@ internal static class BoundaryChecks
         var projects = new[] { "src", "tests" }.Select(area => Path.Combine(root, area)).Where(Directory.Exists)
             .SelectMany(Directory.EnumerateDirectories).SelectMany(directory => Directory.EnumerateFiles(directory, "*.csproj", SearchOption.AllDirectories).Where(project => !Path.GetRelativePath(directory, project).Split(Path.DirectorySeparatorChar).Any(part => Generated.Contains(part) || part.StartsWith('.')))).Order(StringComparer.Ordinal).ToArray();
         var rules = Allowed.ToDictionary();
-        foreach (var plugin in new[] { "Acp", "SpecDialect", "Blueprint", "ClaudeCode", "Discord", "BranchGraph", "Review", "Processes", "Runtimes", "Visualize", "A2ui", "Codex", "Omp", "Pi", "Providers", "OpenAi", "Bedrock", "Vertex", "AirGateway", "AirContext", "Tailscale", "Epub", "CodeIntelligence", "EnvMise", "EnvDirenv", "EnvPython", "EnvJavaScript", "EnvJvm", "Env", "GitHub", "Gitea" })
+        foreach (var plugin in new[] { "Acp", "Blueprint", "ClaudeCode", "Discord", "BranchGraph", "Review", "Processes", "Runtimes", "Visualize", "A2ui", "Codex", "Omp", "Pi", "Providers", "OpenAi", "Bedrock", "Vertex", "AirGateway", "AirContext", "Tailscale", "Epub", "CodeIntelligence", "EnvMise", "EnvDirenv", "EnvPython", "EnvJavaScript", "EnvJvm", "Env", "GitHub", "Gitea" })
         {
             var contract = "Tereditor.Plugins." + plugin;
             rules[contract] = [Api];
-            rules[contract + ".Host"] = [Api, ApiHost, contract, "Tereditor.Plugins.SpecDialect"];
-            rules[contract + ".UI"] = [Api, ApiUi, Kit, Scintilla, contract, "Tereditor.Plugins.SpecDialect", "Tereditor.Plugins.Agent.UI"];
+            rules[contract + ".Host"] = [Api, ApiHost, contract];
+            rules[contract + ".UI"] = [Api, ApiUi, Kit, Scintilla, contract, "Tereditor.Plugins.Agent.UI"];
             rules[Core] = [.. rules[Core], contract, contract + ".Host"];
             rules[UI] = [.. rules[UI], contract, contract + ".UI"];
             rules[Android] = [.. rules[Android], contract, contract + ".UI"];

@@ -17,7 +17,6 @@ using Tereditor.Plugins.ClaudeCode.Host;
 using Tereditor.Plugins.ClaudeCode.Host.Chat;
 using Tereditor.Plugins.Pi;
 using Tereditor.Plugins.Pi.Host;
-using Tereditor.Plugins.SpecDialect;
 
 namespace Tereditor.Checks;
 
@@ -94,14 +93,14 @@ internal static partial class ThreadingRaces
             StateDirectory = Path.Combine(directory, "state"),
             State = state,
             Terminals = terminals,
-            Builtins = [(SpecDialectManifest.Manifest, new SpecDialectHost()), (BlueprintContract.Manifest, new BlueprintHost())],
+            Builtins = [(BlueprintContract.Manifest, new BlueprintHost())],
             Worktrees = (_, _) => Task.FromResult<IReadOnlyList<WorktreeInfo>>([]),
             Log = (_, _, _) => { }
         });
         async Task Call<P, TResult>(PluginMethod<P, TResult> method, P parameters) => await runtime.CallAsync(new("blueprint", method.Name, parameters, "race"));
         Task.Run(async () =>
         {
-            await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(SpecDialectContract.Id, true), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
+            await state.ChangeAsync([HostStateChange.OpenProject(project), HostStateChange.PluginEnabled(BlueprintContract.Id, true)]);
             await runtime.Start();
             await Call(BlueprintContract.Open, new(project, new BlueprintIdea("a race"), BlueprintAgentId.Codex));
             File.WriteAllText(file, document);

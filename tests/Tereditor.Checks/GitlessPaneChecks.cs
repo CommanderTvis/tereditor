@@ -104,6 +104,6 @@ internal static class GitlessPaneChecks
     {
         AssertBlocked(app.Window.Layout);
         Require(!app.Window.GetLogicalDescendants().OfType<Button>().Any(button => GitTools.Any(tool => button.Name == "Tab_" + tool.Replace(':', '_'))), "The rail must have no Git-only entry in a gitless workspace.");
-        Require(app.Window.Layout.Tools.Any(tool => tool.Id == "files") && app.Window.Layout.Tools.Any(tool => tool.Id == DockState.SpecsTool), "Files and Specs remain available without Git.");
+        Require(app.Window.Layout.Tools.Any(tool => tool.Id == "files") && app.Window.Layout.Tools.Any(tool => tool.Id == DockFrames.TopTool), "Files and Code Intelligence remain available without Git.");
     }
 }

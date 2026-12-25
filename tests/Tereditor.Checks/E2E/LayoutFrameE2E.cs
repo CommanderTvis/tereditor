@@ -46,11 +46,11 @@ internal static class LayoutFrameE2E
         Require(Math.Abs(app.Find<Border>("TabStrip_" + right).Bounds.Height - 32) < .1 &&
             !app.Find<Border>("TabStrip_" + right).GetLogicalDescendants().OfType<ScrollViewer>().Any(),
             "A side tool pane's header must be one 32-pixel row without a tab list.");
-        foreach (var tool in DockState.ToolNames.Append(DockState.SpecsTool).Append(DockState.ReviewTool))
+        foreach (var tool in DockState.ToolNames.Append(DockState.ReviewTool))
         {
             if (tool is "lsp" or "forge")
             {
-                // Neither is in this saved layout; restoring it is how an older layout reaches it.
+                // Neither shows in this saved layout; restoring it is how an older layout reaches it.
                 app.Window.Layout.RestoreTool(tool);
                 var restored = tool == "lsp" ? "LspPanel" : "ForgePane";
                 Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == restored));
@@ -161,10 +161,10 @@ internal static class LayoutFrameE2E
         app.ContextAction(app.Find<Button>("Tab_files"), "Close");
         Until(() => !state().Groups.Any(group => group.Tools.Any(tab => tab.Id == "files")));
         ShowTool(app, "files");
-        app.Find<Button>("Tab_plugin_spec-dialect_specs").Focus();
+        app.Find<Button>("Tab_lsp").Focus();
         app.Window.KeyPress(Key.Delete, RawInputModifiers.None, PhysicalKey.Delete, null);
-        Until(() => !state().Groups.Any(group => group.Tools.Any(tab => tab.Id == DockState.SpecsTool)));
-        ShowTool(app, DockState.SpecsTool);
+        Until(() => !state().Groups.Any(group => group.Tools.Any(tab => tab.Id == DockFrames.TopTool)));
+        ShowTool(app, DockFrames.TopTool);
 
         app.ShowTool("files");
         app.Open("README.md", true); app.Open("notes.txt", true); app.Open("LINKS.md", true);

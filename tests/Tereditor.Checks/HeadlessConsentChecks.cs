@@ -431,7 +431,7 @@ internal static partial class HeadlessChecks
         var tools = (await host.ReplyAsync([2], TimeSpan.FromSeconds(60)))[2]["result"]!["tools"]!.AsArray().Select(item => item!["name"]!.GetValue<string>()).ToArray();
         var status = await CallAsync(host, 3, "lsp_status", """{"operation":"servers"}""");
         var kotlin = await CallAsync(host, 5, "lsp_status", """{"operation":"servers"}""");
-        Require(!initialize.Contains("IntelliJ", StringComparison.OrdinalIgnoreCase) && !initialize.Contains("accept_terms", StringComparison.Ordinal) && tools.Length == 14 && !tools.Contains("accept_terms"), "Without the flag the initialize text or the tool list knows IntelliJ.");
+        Require(!initialize.Contains("IntelliJ", StringComparison.OrdinalIgnoreCase) && !initialize.Contains("accept_terms", StringComparison.Ordinal) && tools.Length == 7 && !tools.Contains("accept_terms"), "Without the flag the initialize text or the tool list knows IntelliJ.");
         Require(!TextOf(status).Contains("intellij", StringComparison.OrdinalIgnoreCase) && TextOf(status).Contains("kotlin", StringComparison.Ordinal), "Without the flag the server list shows IntelliJ or lost Kotlin: " + TextOf(status));
         Require(TextOf(status).Contains("\"java\"", StringComparison.Ordinal) && !TextOf(status).Contains("terms", StringComparison.OrdinalIgnoreCase), "Without the flag Java must stay with the Eclipse server and say nothing of terms: " + TextOf(status));
         Require(!Directory.Exists(Path.Combine(state, "language", "consents")) && !Directory.Exists(Path.Combine(state, "language", "agreements")) && !Directory.Exists(Path.Combine(state, "language", "servers", "intellij")), "Without the flag nothing about IntelliJ may be written.");

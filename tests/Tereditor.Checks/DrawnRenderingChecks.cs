@@ -81,7 +81,7 @@ internal static class DrawnRenderingChecks
     private static void Markdown()
     {
         var source = string.Join("\n\n", Enumerable.Range(0, 600).Select(index => $"## Section {index}\n\nParagraph {index} with a [link](target.md) and **bold words**."));
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
         using var preview = new MarkdownPreview(source, "README.md", context);
         var find = new FindBar(() => preview);
         var grid = new Grid(); grid.Children.Add(preview); grid.Children.Add(find);
@@ -136,7 +136,7 @@ internal static class DrawnRenderingChecks
     // A table between a list and a paragraph gets the same gaps as two paragraphs and the paragraphs' left edge.
     internal static void MarkdownTableSpacing()
     {
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
         using var preview = new MarkdownPreview("Intro.\n\nSecond.\n\n- item\n\n| Name | Value |\n| --- | --- |\n| a | b |\n\n**Verified:** done\n", "README.md", context);
         var window = new Window { Width = 800, Height = 600, Content = preview, Background = Ui.Surface };
         window.Show();
@@ -165,7 +165,7 @@ internal static class DrawnRenderingChecks
             string.Concat(Enumerable.Range(1, 1000).Select(item => $"{item}. item {item}\n")) + "\n```text\n" +
             string.Join("\n", Enumerable.Range(0, 1000).Select(line => $"line {line}")) + "\n```\n\n" + last + "\n";
         var source = Large("Closing paragraph.");
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 78, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 78, true);
         using var preview = new MarkdownPreview(source, "README.md", context);
         var find = new FindBar(() => preview);
         var grid = new Grid(); grid.Children.Add(preview); grid.Children.Add(find);

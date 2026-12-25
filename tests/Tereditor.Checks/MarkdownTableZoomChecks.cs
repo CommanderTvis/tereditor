@@ -25,7 +25,7 @@ internal static class MarkdownTableZoomChecks
     internal static void Run()
     {
         var text = Document(first: "alpha", rows: 3, filler: 6);
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         var view = new MarkdownDocumentView(text, "table.md", context);
         var window = new Window { Width = 800, Height = 600, Content = view };
         window.Show();
@@ -105,7 +105,7 @@ internal static class MarkdownTableZoomChecks
     {
         var rows = string.Concat(Enumerable.Range(0, 130).Select(i => $"| row {i} | {i} |\n"));
         var source = "| Name | Value |\n| --- | --- |\n" + rows + "\n" + string.Concat(Enumerable.Range(0, 80).Select(i => $"paragraph {i}\n\n"));
-        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+        var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
         var preview = new MarkdownPreview(source, "big.md", context);
         var window = new Window { Width = 800, Height = 600, Content = preview };
         window.Show(); Settle(window);
@@ -134,7 +134,7 @@ internal static class MarkdownTableZoomChecks
                 foreach (var scale in new[] { 0.6, 1.0, 1.6 })
                 {
                     app.RequestedThemeVariant = variant;
-                    var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), _ => null, (_, _) => { }, 14, 100, true);
+                    var context = new MarkdownContext((_, _) => ValueTask.FromResult<byte[]?>(null), (_, _) => { }, 14, 100, true);
                     var preview = new MarkdownPreview(Document("alpha", 3, 0), "r.md", context);
                     var window = new Window { Width = 800, Height = 420, Content = preview, RequestedThemeVariant = variant };
                     window.Show(); Settle(window);

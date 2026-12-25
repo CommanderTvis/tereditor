@@ -251,7 +251,6 @@ public partial interface IProjectRpc
     ValueTask<SearchReply> SearchAsync(ProjectRequest request, CallContext context = default);
     /// <summary>Go to file: files whose path matches <see cref="ProjectRequest.Path"/>, best first; each hit has line 0 (protocol 23).</summary>
     ValueTask<SearchReply> FindFilesAsync(ProjectRequest request, CallContext context = default);
-    ValueTask<SpecsReply> ListSpecsAsync(ProjectRequest request, CallContext context = default);
     ValueTask<GitReply> GetGitAsync(ProjectRequest request, CallContext context = default);
     ValueTask<CommitsReply> ListCommitsAsync(ProjectRequest request, CallContext context = default);
     ValueTask<CommitLookupReply> GetCommitAsync(ProjectRequest request, CallContext context = default);
@@ -373,23 +372,6 @@ public sealed class OpenInEditorRequest
 {
     [ProtoMember(1)] public string EditorId { get; set; } = "";
     [ProtoMember(2)] public string WorktreePath { get; set; } = "";
-}
-
-[ProtoContract]
-public sealed class SpecReply
-{
-    [ProtoMember(1)] public string Id { get; set; } = "";
-    [ProtoMember(2)] public string Title { get; set; } = "";
-    [ProtoMember(3)] public string Path { get; set; } = "";
-    [ProtoMember(4)] public string Parent { get; set; } = "";
-    [ProtoMember(5)] public string Type { get; set; } = "";
-    [ProtoMember(6)] public string Status { get; set; } = "";
-}
-
-[ProtoContract]
-public sealed class SpecsReply
-{
-    [ProtoMember(1)] public List<SpecReply> Specs { get; set; } = [];
 }
 
 [ProtoContract]

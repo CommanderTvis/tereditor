@@ -95,18 +95,15 @@ internal static class PreviewTabsE2E
             Require(app.Window.Layout.Selected(app.Center)?.Path == "notes.txt" && app.Tabs.Single(tab => tab.Path == "README.md").Preview,
                 "A newer selection must defeat the preview keep timer.");
         });
-        Case("the Specs panel shares the one slot, and closing the preview tab releases it", app =>
+        Case("closing the preview tab releases its slot", app =>
         {
-            app.Open("README.md", true); app.Open("notes.txt"); app.ShowTool("plugin:spec-dialect:specs");
-            Until(() => app.Window.GetLogicalDescendants().OfType<DrawnTree>().Any(tree => tree.Name == "SpecsTree"));
-            var tree = app.Find<DrawnTree>("SpecsTree"); Until(() => tree.Items.Count > 0);
-            app.Click(TreeRow(tree, "SPEC.md"));
+            app.Open("README.md", true); app.Open("SPEC.md");
             Until(() => app.Tabs.Any(tab => tab.Path == "SPEC.md"));
-            Require(app.Tabs.Count == 2 && app.Tabs[0].Path == "README.md" && app.Tabs[1].Preview, "Specs must use the same preview slot.");
+            Require(app.Tabs.Count == 2 && app.Tabs[0].Path == "README.md" && app.Tabs[1].Preview, "The second file must use the preview slot.");
             app.Click(app.Tab("SPEC.md").GetLogicalAncestors().OfType<Grid>().First(grid => grid.Name?.StartsWith("DockTab_", StringComparison.Ordinal) == true)
                 .GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "CloseTab"));
             Require(app.Tabs.Count == 1, "Closing the preview must release its slot.");
-            app.ShowTool("files"); app.Open("notes.txt");
+            app.Open("notes.txt");
             Require(app.Tabs.Count == 2 && app.Tabs[1].Path == "notes.txt" && app.Tabs[1].Preview, "Browsing must refill the released preview slot.");
         });
     }
