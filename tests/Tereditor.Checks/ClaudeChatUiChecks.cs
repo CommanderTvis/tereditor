@@ -427,12 +427,18 @@ internal static partial class ClaudeChatUiChecks
 
             view.Input.Text = "my draft";
             var button = surface!.GetVisualDescendants().OfType<Button>().First(candidate => candidate.Classes.Contains("a2ui-button"));
-            button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            // A real press on the label's words: the row around the surface and the words themselves leave it to the button.
+            var clicks = 0;
+            button.Click += (_, _) => clicks++;
+            A2uiRenderChecks.Press(window, A2uiRenderChecks.Words(button, "Pick this"), touch: false);
             E2eWorkspace.Until(() => chat.Sends.Count == 1, "the inline button press is sent");
+            Require(clicks == 1, $"A press on the label fires the inline button once, got {clicks}.");
             Require(chat.Sends[0].StartsWith("[A2UI action \"pick\" on surface inline]", StringComparison.Ordinal) && chat.Sends[0].Contains("\"Ada\"", StringComparison.Ordinal) && chat.SendParams[0].DraftRevision is null,
                 $"The idle chat gets the action as its own message, got '{chat.Sends[0]}'.");
             Require(view.Input.Text == "my draft" && notes.Count == 0, $"The user's draft stays in the composer and nothing needs saying, got '{view.Input.Text}' and {notes.Count} notes.");
             view.Input.Text = "";
+            A2uiRenderChecks.Press(window, A2uiRenderChecks.Words(button, "Pick this"), touch: true);
+            Require(clicks == 2, $"A touch on the label fires the inline button once, got {clicks - 1}.");
 
             // The plugin turns off: the live surface goes and the plain text comes back.
             registration.Dispose();

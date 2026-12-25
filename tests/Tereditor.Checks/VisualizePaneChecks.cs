@@ -38,7 +38,8 @@ internal static class VisualizePaneChecks
         Column();
         Snapshots();
         Selections();
-        Console.WriteLine("PASS visualize pane: one item fills it, several share one column, changes come into sight, typing and scrolling stay, selections of both kinds reach the agent");
+        Presses();
+        Console.WriteLine("PASS visualize pane: one item fills it, several share one column, changes come into sight, typing and scrolling stay, a press on a button's label reaches the host, selections of both kinds reach the agent");
     }
 
     /// <summary>Both host stores feeding one client's items, as the plugin's two channels do.</summary>
@@ -97,6 +98,7 @@ internal static class VisualizePaneChecks
     {
         internal VisualizationFiles? Files;
         internal readonly List<SelectionReport> Selections = [];
+        internal readonly System.Collections.Concurrent.ConcurrentQueue<A2uiSendParams> Sends = [];
         internal readonly PluginDocumentSelection Current = new();
         private IPluginEditors? editors;
 
@@ -117,12 +119,14 @@ internal static class VisualizePaneChecks
                 {
                     A2uiTranscriptParams transcript => new A2uiTranscriptResult(Files!.Write(transcript.WorkspaceId, transcript.TabKey, transcript.Text, transcript.SurfaceId)),
                     SelectionReport report => Note(report),
+                    A2uiSendParams send => Sent(send),
                     _ => new Ack(true)
                 };
                 return Activator.CreateInstance(method.ReturnType, answer);
             }
             return null;
 
+            A2uiSendResult Sent(A2uiSendParams send) { Sends.Enqueue(send); return new A2uiSendResult(true); }
             Ack Note(SelectionReport report) { Selections.Add(report); return new Ack(true); }
         }
     }
@@ -268,6 +272,27 @@ internal static class VisualizePaneChecks
             Require(agent.Items.Latest(Host).Key == "drawing" && agent.Items.Title(Host, "drawing") == "Again", "The drawing changed last.");
             agent.Send("""[{"version":"1.0","deleteSurface":{"surfaceId":"a"}}]""");
             Require(agent.Items.Keys(Host).SequenceEqual(["drawing", "surface:b"]) && agent.Items.Latest(Host).Key == "drawing", "A deleted surface goes and nothing else changes.");
+        }
+    }
+
+    // A press on a button's label in the pane reaches the host once, with mouse and touch.
+    private static void Presses()
+    {
+        foreach (var touch in new[] { false, true })
+        {
+            var agent = new Agent();
+            agent.Form("form", 1);
+            agent.Send("""[{"version":"1.0","updateComponents":{"surfaceId":"form","components":[{"id":"t0","component":"Button","child":"label","action":{"event":{"name":"send"}}},{"id":"label","component":"Text","text":"Send it"}]}}]""");
+            var (pane, window, context) = Show(agent);
+            try
+            {
+                A2uiRenderChecks.Press(window, A2uiRenderChecks.Words(pane, "Send it"), touch);
+                Until(() => !context.Sends.IsEmpty);
+                Settle();
+                Require(context.Sends.Count == 1 && context.Sends.TryPeek(out var sent) && sent.Messages.GetArrayLength() == 1 && sent.Messages[0].GetProperty("action").GetProperty("name").GetString() == "send",
+                    $"A press on the label reaches the host once ({(touch ? "touch" : "mouse")}), got {context.Sends.Count}.");
+            }
+            finally { window.Close(); }
         }
     }
 

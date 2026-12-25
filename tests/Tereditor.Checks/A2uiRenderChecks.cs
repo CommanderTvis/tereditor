@@ -40,6 +40,7 @@ internal static class A2uiRenderChecks
         Links();
         LinkMenu();
         TextLinks();
+        Presses();
         TabHeaders();
         TextTables();
         TextCode();
@@ -631,6 +632,158 @@ internal static class A2uiRenderChecks
         }
         finally { Ui.Apply(original); }
         Require(!frames[0].SequenceEqual(frames[1]), "The link draws differently in light and dark.");
+    }
+
+    /// <summary>Presses and releases at the middle of a control as a mouse or a finger does; the platform decides what is under the point.</summary>
+    internal static void Press(Window window, Control target, bool touch, double? x = null)
+    {
+        window.UpdateLayout();
+        // Hit testing answers from the last rendered scene.
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var at = target.TranslatePoint(new Point(x ?? target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+        Require(target.IsEffectivelyVisible && new Rect(window.ClientSize).Contains(at), $"The press at {at} is inside the window.");
+        if (touch) window.TouchEnd(window.TouchBegin(at, RawInputModifiers.None), at, RawInputModifiers.None);
+        else
+        {
+            window.MouseMove(at);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+        }
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The text block that shows these words.</summary>
+    internal static SelectableTextBlock Words(Visual holder, string words) =>
+        holder.GetVisualDescendants().OfType<SelectableTextBlock>().First(block => (block.Inlines is { Count: > 0 } inlines ? inlines.Text : block.Text) == words);
+
+    // A press on the words of a clickable control is a press on the control, once, with mouse and touch: buttons (plain, with a link, a
+    // table or code as their label, with an icon beside it), modal triggers, checkbox labels, options and tab headers. A disabled button
+    // stays silent. Words outside such a control, a card's too, stay selectable, and a label that moves out of a button becomes so.
+    private static void Presses()
+    {
+        foreach (var touch in new[] { false, true })
+        {
+            var how = touch ? "touch" : "mouse";
+            var session = new A2uiSession();
+            session.Process([Create("p"),
+                Components("p",
+                    Node("""{"id":"root","component":"Column","children":["go","link","table","code","pair","off","agree","one","chips","tabs","ask","askButton","askOff","card"]}"""),
+                    Node("""{"id":"go","component":"Button","child":"goText","action":{"event":{"name":"go"}}}"""),
+                    Node("""{"id":"goText","component":"Text","text":"Send it"}"""),
+                    Node("""{"id":"link","component":"Button","child":"linkText","action":{"event":{"name":"link"}}}"""),
+                    Node("""{"id":"linkText","component":"Text","text":"[Linked label](https://example.com/a)"}"""),
+                    Node("""{"id":"table","component":"Button","child":"tableText","action":{"event":{"name":"table"}}}"""),
+                    Node("""{"id":"tableText","component":"Text","text":"| head |\n|---|\n| cell |"}"""),
+                    Node("""{"id":"code","component":"Button","child":"codeText","action":{"event":{"name":"code"}}}"""),
+                    Node("""{"id":"codeText","component":"Text","text":"```\nmake all\n```"}"""),
+                    Node("""{"id":"pair","component":"Button","variant":"borderless","child":"pairRow","action":{"event":{"name":"pair"}}}"""),
+                    Node("""{"id":"pairRow","component":"Row","children":["pairIcon","pairText"]}"""),
+                    Node("""{"id":"pairIcon","component":"Icon","name":"home"}"""),
+                    Node("""{"id":"pairText","component":"Text","text":"Go home"}"""),
+                    Node("""{"id":"off","component":"Button","child":"offText","@checks":[{"condition":{"@path":"/ready"},"message":"Not ready"}],"action":{"event":{"name":"off"}}}"""),
+                    Node("""{"id":"offText","component":"Text","text":"Not yet"}"""),
+                    Node("""{"id":"agree","component":"CheckBox","label":"I agree","value":{"@path":"/agree"}}"""),
+                    Node("""{"id":"one","component":"ChoicePicker","variant":"mutuallyExclusive","options":[{"label":"Alpha","value":"a"},{"label":"Beta","value":"b"}],"value":{"@path":"/one"}}"""),
+                    Node("""{"id":"chips","component":"ChoicePicker","variant":"multipleSelection","displayStyle":"chips","options":[{"label":"Red","value":"r"},{"label":"Blue","value":"b"}],"value":{"@path":"/chips"}}"""),
+                    Node("""{"id":"tabs","component":"Tabs","tabs":[{"title":"First tab","child":"tabOne"},{"title":"Second tab","child":"tabTwo"}]}"""),
+                    Node("""{"id":"tabOne","component":"Text","text":"In the first"}"""),
+                    Node("""{"id":"tabTwo","component":"Text","text":"In the second"}"""),
+                    Node("""{"id":"ask","component":"Modal","trigger":"askText","content":"askBody"}"""),
+                    Node("""{"id":"askText","component":"Text","text":"Tell me more"}"""),
+                    Node("""{"id":"askBody","component":"Text","text":"More words"}"""),
+                    Node("""{"id":"askButton","component":"Modal","trigger":"opener","content":"openerBody"}"""),
+                    Node("""{"id":"opener","component":"Button","child":"openerText","action":{"event":{"name":"opener"}}}"""),
+                    Node("""{"id":"openerText","component":"Text","text":"Open the box"}"""),
+                    Node("""{"id":"openerBody","component":"Text","text":"Box words"}"""),
+                    Node("""{"id":"askOff","component":"Modal","trigger":"offOpener","content":"offBody"}"""),
+                    Node("""{"id":"offOpener","component":"Button","child":"offOpenerText","@checks":[{"condition":{"@path":"/ready"},"message":"Not ready"}],"action":{"event":{"name":"offOpener"}}}"""),
+                    Node("""{"id":"offOpenerText","component":"Text","text":"Closed box"}"""),
+                    Node("""{"id":"offBody","component":"Text","text":"Hidden words"}"""),
+                    Node("""{"id":"card","component":"Card","child":"cardText"}"""),
+                    Node("""{"id":"cardText","component":"Text","text":"Words in a card"}""")),
+                Data("p", "/ready", JsonValue.Create(false)), Data("p", "/agree", JsonValue.Create(false)),
+                Data("p", "/one", new JsonArray("a")), Data("p", "/chips", new JsonArray())]);
+            var host = new FakeHost();
+            var (window, view) = Show(session, "p", host, 480, 1100);
+            try
+            {
+                string[] Names() => [.. host.Sent.Select(message => message["action"]?["name"]?.GetValue<string>() ?? "")];
+                bool Modal() => view.GetVisualDescendants().OfType<Button>().Any(button => button.Classes.Contains("a2ui-modal-close") && button.IsEffectivelyVisible);
+                void CloseModal()
+                {
+                    Press(window, view.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("a2ui-modal-close")), touch);
+                    Require(!Modal(), $"{how}: the modal closes.");
+                }
+
+                foreach (var (name, label) in new[] { ("go", "Send it"), ("link", "Linked label"), ("table", "cell"), ("code", "make all"), ("pair", "Go home") })
+                {
+                    host.Sent.Clear();
+                    host.UserAction.Clear();
+                    var words = Words(view, label);
+                    Press(window, words, touch);
+                    Require(Names().SequenceEqual([name]) && host.UserAction.SequenceEqual([true]), $"{how}: a press on the label of '{name}' fires it once, got [{string.Join(", ", Names())}].");
+                    Require(words.SelectedText is null or "" && view.PendingLink is null, $"{how}: the press on '{name}' selects nothing and opens no link of its own.");
+                }
+                host.Sent.Clear();
+                Press(window, (Control)view.ControlFor("go")!, touch, x: 3);
+                Require(Names().SequenceEqual(["go"]), $"{how}: a press on the button's edge fires it once too.");
+                host.Sent.Clear();
+                Press(window, Words(view, "Not yet"), touch);
+                Require(host.Sent.Count == 0, $"{how}: a disabled button stays silent.");
+
+                Press(window, Words(view, "I agree"), touch);
+                Require(host.Edits.Select(edit => $"{edit.Path}={edit.Value?.ToJsonString()}").SequenceEqual(["/agree=true"]), $"{how}: a press on a checkbox label checks it once.");
+                host.Edits.Clear();
+                Press(window, Words(view, "Beta"), touch);
+                Require(host.Edits.Select(edit => $"{edit.Path}={edit.Value?.ToJsonString()}").SequenceEqual(["/one=[\"b\"]"]), $"{how}: a press on an option's words chooses it once.");
+                host.Edits.Clear();
+                Press(window, Words(view, "Red"), touch);
+                Require(host.Edits.Select(edit => $"{edit.Path}={edit.Value?.ToJsonString()}").SequenceEqual(["/chips=[\"r\"]"]), $"{how}: a press on a chip's words chooses it once.");
+                var tabs = (TabControl)view.ControlFor("tabs")!;
+                Press(window, tabs.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == "Second tab"), touch);
+                Require(tabs.SelectedIndex == 1 && Words(view, "In the second").IsEffectivelyVisible, $"{how}: a press on a tab's title opens the tab.");
+
+                host.Sent.Clear();
+                Press(window, Words(view, "Tell me more"), touch);
+                Require(Modal() && Words(view, "More words").IsEffectivelyVisible && Words(view, "Tell me more").SelectedText is null or "", $"{how}: a press on a trigger's words opens the modal.");
+                CloseModal();
+                Press(window, (Control)view.ControlFor("ask")!, touch, x: 300);
+                Require(Modal(), $"{how}: a press beside a trigger's words opens the modal.");
+                Require(Words(view, "More words").IsHitTestVisible && ((Control)view.ControlFor("askBody")!).IsHitTestVisible, $"{how}: the modal's own words stay selectable.");
+                CloseModal();
+                Press(window, Words(view, "Open the box"), touch);
+                Require(Modal() && Words(view, "Box words").IsEffectivelyVisible && Names().SequenceEqual(["opener"]), $"{how}: a trigger's button opens the modal and fires its action once, got [{string.Join(", ", Names())}].");
+                CloseModal();
+                host.Sent.Clear();
+                Press(window, Words(view, "Closed box"), touch);
+                Require(!Modal() && host.Sent.Count == 0, $"{how}: a trigger's disabled button opens nothing.");
+
+                // Words outside a clickable control: a drag selects them, in a card too. A drag over a button's label selects nothing.
+                bool Selects(SelectableTextBlock words)
+                {
+                    var from = words.TranslatePoint(new Point(1, words.Bounds.Height / 2), window)!.Value;
+                    window.MouseDown(from, MouseButton.Left);
+                    window.MouseMove(from + new Vector(30, 0), RawInputModifiers.LeftMouseButton);
+                    window.MouseUp(from + new Vector(30, 0), MouseButton.Left);
+                    Dispatcher.UIThread.RunJobs();
+                    return words.SelectedText is { Length: > 0 };
+                }
+                Require(Selects(Words(view, "Words in a card")) && host.Sent.Count == 0, $"{how}: words in a card stay selectable.");
+                Require(Selects(Words(view, "In the second")), $"{how}: words in a tab stay selectable.");
+                Require(!Selects(Words(view, "Send it")), $"{how}: a drag over a button's label selects nothing.");
+
+                // The same component moves out of its button, and back in: the control is kept, and who takes the press follows.
+                session.Process([Components("p", Node("""{"id":"card","component":"Card","child":"goText"}"""), Node("""{"id":"go","component":"Button","child":"cardText","action":{"event":{"name":"go"}}}"""))]);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Require(Selects(Words(view, "Send it")), $"{how}: a label that moved out of a button is selectable.");
+                host.Sent.Clear();
+                Press(window, Words(view, "Words in a card"), touch);
+                Require(Names().SequenceEqual(["go"]), $"{how}: words that moved into a button press it.");
+            }
+            finally { window.Close(); }
+        }
     }
 
     private static void Click(A2uiSurfaceView view, string key)

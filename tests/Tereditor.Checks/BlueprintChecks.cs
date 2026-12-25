@@ -219,6 +219,29 @@ internal static class BlueprintChecks
         Until(() => ReadFile(project).Contains("  launch: 2027-04-02\n", StringComparison.Ordinal) && ReadFile(project).Contains("Launch: date, 2027-04-02", StringComparison.Ordinal));
         Require(ReferenceEquals(box, In<TextBox>("project")) && box.Text == "Clinic: north", "The field is the same control after every update.");
 
+        // A press on the words of a button or of a dialog's trigger works them, once, with mouse and touch.
+        foreach (var touch in new[] { false, true })
+        {
+            var clicks = 0;
+            void Count(object? sender, Avalonia.Interactivity.RoutedEventArgs args) => clicks++;
+            var save = In<Button>("save");
+            save.Click += Count;
+            save.BringIntoView();
+            Settle();
+            A2uiRenderChecks.Press(app.Window, A2uiRenderChecks.Words(save, "Leaf A"), touch);
+            Require(clicks == 1, $"A press on the button's label fires it once ({(touch ? "touch" : "mouse")}), got {clicks}.");
+            save.Click -= Count;
+            var ask = In<Tereditor.A2ui.Avalonia.A2uiSurfaceView>("ask");
+            ask.BringIntoView();
+            Settle();
+            bool Shows() => ask.GetVisualDescendants().OfType<Button>().Any(button => button.Classes.Contains("a2ui-modal-close") && button.IsEffectivelyVisible);
+            A2uiRenderChecks.Press(app.Window, A2uiRenderChecks.Words(ask, "Leaf A"), touch);
+            Require(Shows(), $"A press on the trigger's words opens the dialog ({(touch ? "touch" : "mouse")}).");
+            ask.GetVisualDescendants().OfType<Button>().Single(button => button.Classes.Contains("a2ui-modal-close")).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Settle();
+            Require(!Shows(), "The dialog closes.");
+        }
+
         // A rewrite by the agent does not take back what the user is typing.
         box.Text = "Clinic: north and south";
         WriteFile(project, ReadFile(project).Replace("Last words.", "Words of the agent.", StringComparison.Ordinal));

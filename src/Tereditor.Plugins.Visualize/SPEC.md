@@ -227,6 +227,9 @@ The plugin is builtin and on by default.
   Markdown drawing. An empty selection, a patch that rewrote the selected text, the Source view and a closed surface report
   none. Selection lives in one text component or table cell at a time: the view has no selection across blocks. Chats that
   show A2UI have no selection forwarding. The files go with their surface or tab.
+- A press anywhere on a clickable control works it once, on its words too: a Button and a Modal's trigger make every Text inside
+  them take no pointer input (`RenderClickable`, decided again at each refresh, since a component can move), and checkbox labels
+  and options are made that way. Such words cannot be selected; all other text, a card's and an open modal's too, can.
 - Tabs headers use the size and density of the app's other tab strips: 12 px text in a 28 px row, one row that scrolls
   sideways when the tabs do not fit (`A2uiStyles.axaml`). Every tab stays reachable by scroll or keyboard.
 

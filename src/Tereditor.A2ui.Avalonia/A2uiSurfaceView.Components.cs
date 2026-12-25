@@ -81,12 +81,14 @@ public sealed partial class A2uiSurfaceView
                 return new Entry(type, new TabControl { Classes = { "a2ui-tabs", "a2ui-leaf" } });
             case "Modal":
                 {
-                    var trigger = new Border { Classes = { "a2ui-modal-trigger" } };
+                    // The background makes the whole trigger answer a press, also between and beside its words.
+                    var trigger = new Border { Classes = { "a2ui-modal-trigger" }, Background = Brushes.Transparent };
                     var entry = new Entry(type, trigger);
                     trigger.AddHandler(Button.ClickEvent, (_, args) => { OpenModal(entry); args.Handled = true; }, RoutingStrategies.Bubble);
                     trigger.Tapped += (_, args) =>
                     {
-                        if (args.Handled) return;
+                        // A button in the trigger answers with its own Click, and a disabled one with nothing.
+                        if (args.Handled || OnButton(trigger, args)) return;
                         OpenModal(entry);
                         args.Handled = true;
                     };
@@ -218,6 +220,8 @@ public sealed partial class A2uiSurfaceView
                 {
                     var text = Text(node, "text");
                     var host = (StackPanel)entry.Root;
+                    // Selectable words take the press, so inside a clickable control they leave the pointer to it.
+                    if (host.IsHitTestVisible != (clickable == 0)) host.IsHitTestVisible = clickable == 0;
                     if (entry.Text != text)
                     {
                         entry.Text = text;
@@ -295,7 +299,7 @@ public sealed partial class A2uiSurfaceView
                 UpdateTabs(entry, node);
                 break;
             case "Modal":
-                Single((Border)entry.Root, node.Slots.TryGetValue("trigger", out var trigger) ? Render(trigger) : null);
+                Single((Border)entry.Root, node.Slots.TryGetValue("trigger", out var trigger) ? RenderClickable(trigger) : null);
                 break;
             case "Divider":
                 Classify(entry.Root, "a2ui-divider-", Enum(node, "axis", "horizontal"));
@@ -303,7 +307,7 @@ public sealed partial class A2uiSurfaceView
             case "Button":
                 {
                     var button = (Button)entry.Root;
-                    Control? child = node.Slots.TryGetValue("child", out var buttonChild) ? Render(buttonChild) : null;
+                    Control? child = node.Slots.TryGetValue("child", out var buttonChild) ? RenderClickable(buttonChild) : null;
                     Single(button, child);
                     Classify(button, "a2ui-variant-", Enum(node, "variant", "default"));
                     var valid = ShowChecks(entry);

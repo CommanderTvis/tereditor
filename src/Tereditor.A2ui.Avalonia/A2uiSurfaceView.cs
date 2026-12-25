@@ -10,9 +10,9 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 using Tereditor.Plugins.UI.Kit;
 
@@ -41,6 +41,8 @@ public sealed partial class A2uiSurfaceView : Grid
     private string? pendingLink;
     private bool scheduled;
     private bool attached;
+    /// <summary>How many clickable controls (a Button, a Modal's trigger) hold the node being rendered.</summary>
+    private int clickable;
 
     public A2uiSurfaceView(A2uiSession session, string surfaceId, IA2uiViewHost host, bool scrolls = true, string rootId = "root")
     {
@@ -203,6 +205,18 @@ public sealed partial class A2uiSurfaceView : Grid
         return entry.Root;
     }
 
+    /// <summary>The control for a node inside a clickable control: its texts leave every press to that control.</summary>
+    private Control RenderClickable(A2uiNode node)
+    {
+        clickable++;
+        try { return Render(node); }
+        finally { clickable--; }
+    }
+
+    /// <summary>Whether a tap landed on a button in the holder, enabled or not (a disabled button takes no pointer events itself).</summary>
+    private static bool OnButton(Control holder, TappedEventArgs args) =>
+        holder.GetVisualDescendants().OfType<Button>().Any(button => button.IsEffectivelyVisible && new Rect(button.Bounds.Size).Contains(args.GetPosition(button)));
+
     /// <summary>Weight, accessibility and the shared leaf margin.</summary>
     private void Common(Entry entry, A2uiNode node)
     {
@@ -307,15 +321,14 @@ public sealed partial class A2uiSurfaceView : Grid
     /// <summary>
     /// Makes the links in a Text component's Markdown real: a click without a drag asks to open the address, a right click offers
     /// Copy link and Open link, and the pointer is a hand over a link. Selection keeps working because the events are only watched.
-    /// Text inside a button leaves the click to the button.
+    /// Text inside a clickable control never gets here: it takes no pointer input.
     /// </summary>
     private void WireTextLinks(SelectableTextBlock block)
     {
         string? pressed = null;
-        bool InButton() => block.GetLogicalAncestors().OfType<Button>().Any();
         block.AddHandler(PointerPressedEvent, (_, args) =>
         {
-            pressed = !InButton() && args.GetCurrentPoint(block).Properties.IsLeftButtonPressed ? A2uiText.LinkAt(block, args.GetPosition(block)) : null;
+            pressed = args.GetCurrentPoint(block).Properties.IsLeftButtonPressed ? A2uiText.LinkAt(block, args.GetPosition(block)) : null;
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
         block.AddHandler(PointerReleasedEvent, (_, args) =>
         {
@@ -324,11 +337,11 @@ public sealed partial class A2uiSurfaceView : Grid
             if (url is not null && block.SelectionStart == block.SelectionEnd && A2uiText.LinkAt(block, args.GetPosition(block)) == url) AskToOpen(url);
         }, RoutingStrategies.Bubble, handledEventsToo: true);
         block.AddHandler(PointerMovedEvent, (_, args) =>
-            block.Cursor = !InButton() && A2uiText.LinkAt(block, args.GetPosition(block)) is not null ? new Cursor(StandardCursorType.Hand) : null,
+            block.Cursor = A2uiText.LinkAt(block, args.GetPosition(block)) is not null ? new Cursor(StandardCursorType.Hand) : null,
             RoutingStrategies.Tunnel, handledEventsToo: true);
         block.AddHandler(ContextRequestedEvent, (_, args) =>
         {
-            if (!InButton() && args.TryGetPosition(block, out var at) && A2uiText.LinkAt(block, at) is { } url) OfferLinkMenu(block, url, args);
+            if (args.TryGetPosition(block, out var at) && A2uiText.LinkAt(block, at) is { } url) OfferLinkMenu(block, url, args);
         }, RoutingStrategies.Tunnel);
     }
 
