@@ -67,7 +67,7 @@ https://antigravity.google/docs/rules-workflows). The agent was not run and nobo
 
 ## The contract
 
-A child is a builtin plugin with a host half; it may also have a UI half for what is not about the pane (Freehand: a terminal launcher and a settings page with the Model source), never for the pane itself. Its manifest says `DependsOn = [new(AcpManifest.Id, AcpContract.WireVersion)]`, so it
+A child is a builtin plugin with a host half; it may also have a UI half for what is not about the pane (Freehand: a terminal launcher and a settings page with the Model source; Antigravity: the same for its CLI, with the tab's status and chips), never for the pane itself. Its manifest says `DependsOn = [new(AcpManifest.Id, AcpContract.WireVersion)]`, so it
 activates after ACP, is switched off with it (the settings cascade), and can call ACP's methods and subscribe to its channels. ACP cannot
 call a child, and no control crosses between plugins, so ACP draws everything with the shared Agent.UI parts from data the child supplies.
 Builtins are compiled in: there is no runtime loading, nothing reflects over a type, and every message is a record in a source-generated
@@ -83,6 +83,10 @@ What a child supplies:
   it on the agent's process to the chat's MCP address and leaves its own `tereditor` entry out of `mcpServers`; the agent's own configuration,
   which the child keeps, names the server) and `InstructionsVariable` (ACP sets it to the workspace's instruction text; the child's own hook in the
   agent reads it). They are set when the process starts, from the child that serves the agent then, and the support line counts them.
+- A terminal program (`AcpChildTerminal`: the terminal record's kind, the command, its version and tereditor support), for a child that also
+  runs its agent's CLI in terminal tabs. The pane then serves those tabs: with the chip of the child's agent when one is set up, else with an
+  entry of its own (origin `terminal`, in `AcpAgentList.Terminals`, never in the agent list or a start menu). That entry has the four tabs
+  and Check usage; what is about an ACP process is left out.
 - Answers about the agent's files: ACP publishes `childAsk` (a query id, the agent id, the workspace folder, the requested launch variables)
   and the child answers with `childAnswer` within a few seconds: context files, skills, hooks, MCP servers, plugins, settings values, the
   workspace's trust state, and notes on what the agent cannot do. Paths, names, descriptions and values only: never a secret, never a token's
@@ -90,6 +94,8 @@ What a child supplies:
 
 What ACP provides for every child:
 
+- A way to start its chat from its own launcher: ACP registers an `IAgentChatSource` with `AgentChats` (Agent UI), which finds the child's agent,
+  gives its icon and starts, continues or resumes a chat with it. No plugin calls another's UI.
 - Matching an agent to a child, and sending the instructions where the profile says when the agent advertises it (support then reads `both`).
 - The plan name from session answers on the Account tab.
 - Check usage, when the profile names `UsageArgs` (and the launch arguments start with `UsageFirstArg`, when set): the Account tab shows a
@@ -152,6 +158,7 @@ Defaults taken: every open question's default below. Status by slice:
    `AcpChildAnswer.Usage` and `AcpChildInfo.CanCheckUsage`, `UsageUnavailable` and `Usage` (`AcpChatHost.Usage.cs`). The Account tab draws the
    quotas with `Account.UsageWindow` (a value as an `Account.Row`, a group as a heading), the reading's age with `Account.Reading`, the text fallback and the
    problem, and the button ("Checking…" while it runs, off the UI thread). The answer to `/usage` in a chat is not read: it is chat text only.
+8. Built. Terminal tabs: `AcpChildProfile.Terminal`, `AcpAgentList.Terminals` and `ChildPlugins` (wire version 9), used by Antigravity. Checks: `--antigravity`, `--acp`.
 
 ## Open questions
 
@@ -159,7 +166,7 @@ Each has the default taken when nobody answers.
 
 1. Share the user's `~/.gemini` or give tereditor's Antigravity its own `GEMINI_HOME`? Default: share, as the Claude Code plugin shares
    `~/.claude`. Skills, hooks and logins then work in both places.
-2. ACP draws a child's data, or a child gets its own chip? Default: ACP draws, so every child looks the same and needs no UI half.
+2. ACP draws a child's data, or a child gets its own chip? Default: ACP draws, so every child looks the same and needs no UI half for its pane.
 3. List Antigravity plugins although the ACP server may not load them? Default: list them, marked "Not confirmed for this agent".
 4. Forms for adding skills, rules, hooks and MCP servers? Default: not now. Open the file in the editor; a missing `AGENTS.md` gets a Create action.
 5. Child on by default? Default: yes. It does nothing until ACP is on and an Antigravity agent is installed.

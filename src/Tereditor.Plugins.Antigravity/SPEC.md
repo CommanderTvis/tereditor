@@ -2,7 +2,7 @@
 id: module-plugin-antigravity
 type: module-design
 status: active
-title: Google Antigravity (Early support), a child of the ACP plugin
+title: Google Antigravity (Early support), a chat through ACP or the agy CLI in a terminal
 parent: module-plugin-acp-children
 depends-on: [module-plugin-acp]
 tags: [plugins, agents]
@@ -11,9 +11,10 @@ tags: [plugins, agents]
 # Google Antigravity (Early support)
 
 A builtin child of the ACP plugin ([Children.SPEC.md](../Tereditor.Plugins.Acp/Children.SPEC.md)) for Google's Antigravity ACP server
-(registry id `antigravity-acp`). It has a host half only: it tells ACP about the agent and reads the agent's own files; ACP sends what it
-says on the wire and draws its data in the agent's pane. The manifest says `Support = early`, `EnabledByDefault = true` (it does nothing until
-ACP is on and an Antigravity agent is set up), `Headless = No`, `UnavailableOn = [pureWeb]` and `DependsOn = [acp at ACP's wire version]`:
+(registry id `antigravity-acp`), and the `agy` CLI in terminal tabs ([Terminal](#terminal)). For the chat it tells ACP about the agent and
+reads the agent's own files; ACP sends what it says on the wire and draws its data in the agent's pane. The UI half holds the launcher, the
+settings page and the terminal tab's parts, never a pane. The manifest says `Support = early`, `EnabledByDefault = true` (it does nothing until
+ACP is on; ACP is off by default), `Headless = No`, `UnavailableOn = [pureWeb]` and `DependsOn = [acp at ACP's wire version]`:
 it starts after ACP and stops before it, and turning ACP off turns it off. Turning it off alone withdraws its profile at once.
 
 Facts come from antigravity-acp 1.5.2 (`agy_acp_server.par`, Linux x86_64, checked against the registry's SHA-256): read from its Python
@@ -34,6 +35,67 @@ modules, never run, and nobody signed in. Where a fact is the harness guide's an
 - Protected folders and files: `.agents`, `.agent`, `_agents`, `_agent`, `.gemini`, `.aiexclude` and `.antigravityignore` anywhere in the workspace. A write the agent makes there through
   `fs/write_text_file` asks on the chat's permission card first, because those folders hold its hooks (which run commands), rules, skills and
   settings.
+
+## Terminal
+
+Facts come from the official Linux x86_64 build of `agy` 1.6.4 (its download matched the published SHA-512), its own help and docs, and runs
+with an empty home. Nobody signed in and no terms were accepted: `agy -p` ran against a local fake of the Gemini endpoint, and the full-screen
+interface only up to its Terms of Service page. What was not seen says so.
+
+### Starting
+
+- `AntigravitySettings.Presentation` is `Chat` (default, as Pi's) or `Terminal`, the first setting of the page. Antigravity signs in and picks
+  models by itself, so the page has no Model source. The start button, the launcher entry, the right-click menu (the shared Continue and
+  Resume presets) and blueprint starts follow it; tabs that are open stay as they are. A chat start goes to ACP through `AgentChats`
+  (Agent UI); with no Antigravity agent in ACP the launcher says to add one. The button is hidden when neither an agent nor `agy` is there.
+- The program is the Launch command (default `agy`), found on PATH or by its path, and probed with `--version`. A missing one shows the reason
+  and a link to antigravity.google, and a start opens no terminal. tereditor never downloads it.
+- The line (`AntigravityLaunch.Line`): `TEREDITOR_UI_LAUNCH=antigravity agy`, then `--settings`, `--no-server`, `--add-dir`, `--model`,
+  `--effort` (none to max), `--mode` (`accept-edits`, `auto`, `plan`; any other stored value is dropped), and one of `--conversation <id>`,
+  `--continue` or `--prompt-interactive <text>`. `--dangerously-skip-permissions` is never passed. A blueprint's system prompt goes at the head
+  of the first message, since the CLI has no flag for one.
+- `--settings` and `--add-dir` need 1.6.0 (`--no-server`) and a POSIX shell. An older version, or Windows, starts plainly and the page says so.
+
+### The terminal's folder (`AntigravitySession`)
+
+Each terminal has one folder in the plugin's state directory (`sessions/<hash of workspace and tab>`), named in `TEREDITOR_ANTIGRAVITY_DIR`,
+readable by the user only, deleted when the tab closes and swept after 14 days. It is all tereditor writes: nothing under `~/.gemini` and
+nothing in the project. A typed `agy` gets the variable, which changes nothing by itself.
+
+- `AGENTS.md`: tereditor's instructions. `--add-dir` makes the folder a workspace folder, and its rules reach the system prompt.
+- `.agents/mcp_config.json`: tereditor's MCP server at the terminal's own address (the CLI expands no variable in `url`).
+- `.agents/hooks.json`: a `PreInvocation` hook that posts to the plugin's `prompt` route. The answer adds the editor selection as a system
+  message before the first model call of a prompt (`invocationNum` 0), and nothing after that.
+- `settings.json`, for `--settings` (this session only): `title.command`, which the CLI runs with the session's state on each change. The script
+  posts the state to the `status` route and prints the window title. The user's own title command, read from their settings, keeps the title.
+
+The CLI blocks a folder's hooks and MCP servers until the folder is trusted. Whether it asks for an `--add-dir` folder was not seen; the page
+says it may. The folder keeps its name for the life of the tab, so one answer should last. The trust list is never set by tereditor.
+
+### State, record and resume
+
+- The state's `agent_state` and `tool_confirmation_pending` give idle, running, blocked, done and failed; an unknown state says nothing. The tab
+  shows them with the shared `AgentStatusBadge`, and an away notification follows. The account address in the state is dropped when it is read.
+  The state of a real turn was not seen.
+- `conversation_id` goes on the terminal's agent record. A revived tab runs `--conversation <id>`; with no id it starts a new session. It never
+  uses `--continue`, whose newest conversation of the folder could be another tab's.
+- "Resume a session…" lists the conversations tereditor's terminals reported for the workspace (50 at most) whose file still exists.
+  `agy conversations list` names no folder, so others are not listed. Picking one that runs in a tab focuses the tab.
+- `AgentWatch` recognizes a typed `agy` too. Its row shows the shared manual launch note, and its id is known only when its command names one.
+
+### Prompts and files
+
+`AntigravityPrompt` reads the prompt box: a line that starts with `>` between two rules. A suggestion list under the box also uses `>`, so
+only an empty box with none counts as empty. Enter is sent only while the reported state is idle or done. The layout is from the CLI's docs
+and its program, not from a signed-in session. File and image paths are typed as `@path` mentions. The chips are model and effort (a click
+types `/model`), tokens, the IDE context switch and attach.
+
+### Pane
+
+The profile names the program (`AcpChildTerminal`), so ACP's pane serves a terminal tab with the chip of the Antigravity agent, or with an entry
+of its own while no agent is set up. All four tabs and Check usage work the same.
+
+The CLI also sends the OSC 7501 and OSC 9;4 sequences. tereditor reads neither.
 
 ## Context (`AntigravityFiles`)
 
@@ -125,11 +187,17 @@ files); plugins are not confirmed for ACP; servers from the IDE's own settings a
 to the agent are another job's work and not repeated here. Settings: shown, never changed; the ACP server starts telemetry at `initialize`, and no
 code in its archive calls `settings.read_telemetry`, so the `telemetry.*` settings may not turn it off (not confirmed: the Go harness was not read). Account: no quota numbers and no cost over ACP (only the text of `/usage`; Check usage asks
 the CLI instead); a login in the macOS keychain is not seen. Notifications: a failed or canceled turn reads "finished". Not reachable at all: subagents (the
-browser subagent's steps carry no parent id), the tool filter (`_meta.antigravity.enabledTools`), a status line and plugin install
+browser subagent's steps carry no parent id), the tool filter (`_meta.antigravity.enabledTools`), a status line in the chat and plugin install
 (Antigravity CLI only), and forms to edit its files (Open in the editor instead). The plugin shows a generic code glyph, not
 Antigravity's own mark, which tereditor does not ship.
 
 ## Checks
+
+`--antigravity` (`AntigravityChecks`): the launch line with every setting, the modes and what never reaches the line, versions, ids read from a
+command; reported states with the account address dropped; the prompt box; the folder's files, modes, scripts without tereditor, and the sweep;
+ACP's terminal entry; revival with and without an id. Then a real terminal with a fixture `agy` (POSIX): a missing program, the start's arguments,
+folder and variables, the badge, record and prompt target, the hook and its switch, the pane, resume by id, continue, a typed `agy`, tools off,
+the switch back to chat, and an unchanged `~/.gemini` and project. `--agent-consistency` holds it to the parts the other agents share.
 
 `--acp` (`AcpChildrenChecks`): ACP and this plugin in the real plugin runtime over the fake agent advertising the field. The child waits for
 ACP, registers when it starts and again after ACP or itself comes back, and withdraws when either stops; the text goes to the field on new and

@@ -62,7 +62,7 @@ the module owns no session, account or terminal state.
   the filter, then the kit's `ScopedSetting.SettingRow` for each.
 - `AgentLaunchMenu` is the right-click menu of an agent's start button: shared presets (`Continue`: "Continue the last session",
   `Resume`: "Resume a session…" (the ellipsis is there because it opens tereditor's list of the workspace's sessions, `ChatSessionPicker` in Chat.UI, before anything starts), `AgentTeams`: "With agent teams", with their action icons), read again each time the menu opens, a click that starts a new session, and on a touch
-  screen a tap that opens the menu with a plain start first (as Codex's button). Pi and omp use it. Claude Code
+  screen a tap that opens the menu with a plain start first (as Codex's button). Pi, omp and Antigravity use it. Claude Code
   and Codex keep their own menus, which add models, forks and permissions; Claude Code's takes the `AgentTeams` preset's label.
 - `Account.Surface` and `Account.Section` lay out every agent's Account tab: small capital headings, 16 between sections, 4 between rows, in the order
   ACCOUNT, USAGE, then the program ("PI CLI") with its Version row. `Account.UsageWindow` shows "42%" beside its label. `Account.Reading` is the age of a
@@ -71,7 +71,7 @@ the module owns no session, account or terminal state.
 - `Account.Version`, `Account.Missing` and `Account.MissingNote` are the Account tab words omp and Pi share: "1.2.3", with "(pinned, managed by
   tereditor)" for the copy tereditor downloads; while the program is missing, the download's progress or error, that the pinned copy is not
   downloaded, or that the command is not installed with its reason, then where the program comes from.
-- `PresentationChoice` is the Presentation setting of an agent that starts in a terminal tab or in the chat view (Claude Code, Pi): two
+- `PresentationChoice` is the Presentation setting of an agent that starts in a terminal tab or in the chat view (Claude Code, Pi, Antigravity): two
   `OptionCards`, Terminal ("Run the agent in a terminal tab.") then Chat with the plugin's own description, card ids `Terminal` and `Chat`.
   It raises the user's pick and saves nothing; `Show` never raises. Where the host has no terminal for the agent (`NoTerminal` with a reason),
   it offers only Chat and shows the reason in the plugin's note line; a saved terminal choice shows as Chat and stays saved.
@@ -100,7 +100,13 @@ the module owns no session, account or terminal state.
   color; the chat's chip strip is exactly the terminal's default background, so the chips float on it in every theme.
   `TerminalFacts.ChipKinds` names the chip kinds agent terminals share under one id each, whichever agent shows them, so the
   terminal strip's gear menu hides a kind in every agent's row; the chats keep their own chip choice under the input, one per agent (Chat spec).
-- `EditorContextTracker` is the editor state an agent's IDE context reads (Codex's `/ide`, omp's prompt context): each workspace's
+- `AgentStatusBadge` is the small mark on an agent's terminal tab (Codex, Antigravity): `AgentTabStatus` running, blocked, done or failed, its
+  accessible name ("Codex is working"), and nothing for none. The provider maps its own states.
+- `AgentIdeUI` is the app's half of an agent's editor context (omp, Antigravity): it answers the host's request from `EditorContextTracker`, keeps
+  each terminal's switch and draws its chip. The host half is `AgentIde` in Agent.Host.
+- `AgentChats` lets an agent plugin start a chat that another plugin serves, without either knowing the other: a source (`IAgentChatSource`, ACP) says
+  which plugin ids it serves, gives an icon and starts, continues or resumes a chat. UI thread only.
+- `EditorContextTracker` is the editor state an agent's IDE context reads (Codex's `/ide`, the prompt context of omp and Antigravity): each workspace's
   open editors, the active one and its last selection, kept per workspace so focusing a terminal keeps them; a closed editor drops its
   selection, a selection that maps to no lines in an editor is dropped, and a standing selection in a plugin's own document
   (`PluginDocumentSelection`) is the active one. `Read` answers from memory on the UI thread, or nothing when the app does not show the
@@ -194,9 +200,9 @@ from the tools:
 | IDE selection | an extension adds it to each prompt, with a tab switch | not yet | see below |
 
 IDE selection for Pi: Pi 1.7.0 has the same `before_agent_start` hook, which may return a message (Pi's own `docs/extensions.md`, in its npm package), so omp's extension
-fits with `event.messageType === "user"` in place of omp's `event.reason` and without omp's `ctx.agent.kind`. It would take moving omp's
-loopback route, token, per-terminal switch and chip (`OmpIde`, `OmpIdeUI`) into Agent.Host and Agent.UI, a Pi terminal variable, the file on
-Pi's `-e` list, and checks for both. That is not small, so it is not built.
+fits with `event.messageType === "user"` in place of omp's `event.reason` and without omp's `ctx.agent.kind`. The switch, the chip and the text are
+shared now (`AgentIde` in Agent.Host, `AgentIdeUI` here). It would still take a route and a terminal variable for Pi, the file on Pi's `-e` list, and
+checks. It is not built.
 
 Generic scoped settings and value composers remain in the general UI kit.
 Provider protocols, configuration, launch behavior and state remain plugin-owned.

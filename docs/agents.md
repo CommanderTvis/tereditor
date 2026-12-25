@@ -1,6 +1,6 @@
 # Agents
 
-Claude Code, Codex and omp run in workspace terminals. tereditor adds a pane for each agent, tools they can use, and
+Claude Code, Codex, omp and Google Antigravity run in workspace terminals. tereditor adds a pane for each agent, tools they can use, and
 the environment their shells start with. [Plugins](plugins.md) lists the plugins behind this.
 
 ## Panes
@@ -180,6 +180,21 @@ Any agent that speaks the [Agent Client Protocol](https://agentclientprotocol.co
   "Sign out" in the same menu deletes the sign-in from this computer.
 - tereditor keeps the sign-in in a private folder on this computer, next to your model provider keys. It gives the agent the access token when a chat starts.
   If the token ends during a long chat, press "Try again" on the message. If you set your own Authorization header, tereditor uses that and offers no sign-in.
+
+## Google Antigravity (Early support)
+
+[Antigravity](https://antigravity.google) runs as a chat or in a terminal. Turn on the ACP plugin first (Settings › Plugins › ACP).
+
+- It opens as a chat by default. The chat uses the Google Antigravity agent you install in Settings › ACP.
+- To use Antigravity's own interface, choose Terminal under Presentation in Settings › Google Antigravity. Every start then runs `agy` in a
+  terminal tab in the workspace folder. Tabs that are already open stay as they are.
+- tereditor does not download `agy`. If it is missing, the settings page links to the install page. You can also enter the path of the program.
+- In a terminal it gets tereditor's tools, instructions and your editor selection. They come from a small folder in tereditor's own data, so your
+  `~/.gemini` files and your project do not change. Antigravity may ask you to trust that folder. This needs `agy` 1.6.0 or later, and it does not work on Windows yet.
+- The tab shows when Antigravity works, waits for you or is done. A tab that comes back after a restart opens its own conversation again.
+- Right-click the start button to continue the last session or pick an earlier one. The list has the conversations that ran in tereditor's terminals.
+- You can choose a model, a reasoning effort and a mode (accept-edits, auto or plan) for new terminals. tereditor never skips permission questions for you.
+- The Agent pane works the same for the chat and the terminal, with Check usage on the Account tab.
 
 ## Pi
 

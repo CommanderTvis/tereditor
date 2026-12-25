@@ -11,6 +11,7 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | --- | --- | --- |
 | Claude Code | Off | Runs Claude Code in the terminal with an IDE bridge, live status and a pane for its context, settings, capabilities and account. |
 | Codex | Off | Runs OpenAI Codex in the terminal with live status and tereditor's MCP tools. |
+| Google Antigravity | On | Early support. Runs Google's Antigravity as a chat or in a terminal with tereditor's MCP tools. It works only while the ACP plugin is on. See [Agents](agents.md#google-antigravity-early-support). |
 | omp | Off | Very early support. Runs [omp](https://omp.sh) in the terminal with tereditor's MCP tools and shows its context files. |
 | Processes | On | Shows language servers, agents and the programs they started as a tree with CPU and memory, and stops the long-running programs agents start when their terminal closes or tereditor quits. |
 | Code Intelligence | On | The language features: Settings > Code Intelligence, the Language tool window, and hover, go to definition, usages and diagnostics in the editor, and hover, go to definition and usages in diffs. The language server plugins and Air Context need it, so switching it off turns them off too, and switching it on again brings back the ones that were on. Agents and headless tereditor keep their language tools. |
