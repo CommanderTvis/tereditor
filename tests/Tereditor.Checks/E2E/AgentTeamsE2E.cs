@@ -24,8 +24,8 @@ namespace Tereditor.Checks.E2E;
 
 /// <summary>
 /// Agent-team teammates in the workbench: a lead terminal whose tmux calls (posted to the plugin's route, as the shim does) start two
-/// teammates shows them as companions beside a visualization, under one header that lists the three items with their icons and live
-/// status. Up and Down switch items, the pane shows the chosen teammate's own terminal, a teammate opens as a tab of its own, and a
+/// teammates shows them as companions beside a visualization, under one header with a chip for each of the three items, with their icons and live
+/// status. A click and the arrow keys switch items, the pane shows the chosen teammate's own terminal, a teammate opens as a tab of its own, and a
 /// killed pane leaves the list. The header renders with one item and with three, and the lead with its teammates, light and dark.
 /// </summary>
 internal static class AgentTeamsE2E
@@ -63,7 +63,7 @@ internal static class AgentTeamsE2E
             .Call(System.Text.Json.Nodes.JsonNode.Parse("""{"type":"diagram","title":"Task board","mermaid":"graph TD;Plan-->Build;"}""")!.AsObject(), CancellationToken.None));
         Require(!drawn.Error, "The lead draws a visualization: " + drawn.Text);
         Until(() => Named(lead, Strip) is not null && lead.Companion is not null);
-        Require(Named(lead, Selector) is null && Named(lead, Strip + "Items") is null, "One item keeps the plain row, with no chevron.");
+        Require(Named(lead, Selector) is null && !Named(lead, Strip)!.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Any(), "One item keeps the plain row, with no chips.");
         Capture(app, lead, "header-one-item");
 
         // Two teammates, through the route the shim posts to with the lead's token.
@@ -105,12 +105,11 @@ internal static class AgentTeamsE2E
         var listed = Entries(lead);
         Require(listed[0].Title == "Task board" && listed[1].Title == "researcher" && listed[2].Title == "tester" && listed.All(entry => entry.HasIcon),
             "The header lists the visualization and both teammates, each with an icon: " + string.Join(", ", listed.Select(entry => entry.Title)));
-        Require(Texts(Named(lead, Selector)!).Contains("Task board", StringComparison.Ordinal) && Texts(Named(lead, Selector)!).Contains("3 items", StringComparison.Ordinal),
-            "The current title stays in place and the count names the items.");
+        Require(Current(lead) == "Task board", "The shown companion's chip is selected.");
 
-        // Choosing a teammate from the list shows its own terminal in the pane.
-        Choose(lead, 1);
-        Until(() => Named(lead, Selector) is { } header && Texts(header).Contains("researcher", StringComparison.Ordinal) && lead.Companion is not null &&
+        // Clicking a teammate's chip shows its own terminal in the pane.
+        app.Click(ChipsOf(lead)[1]);
+        Until(() => Current(lead) == "researcher" && lead.Companion is not null &&
             lead.Companion.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[0]));
         var researcherSession = TerminalLaunch.SessionFor(owner.WorkspaceId, teammateKeys[0]);
         Until(() => app.Terminals.Views.Any(view => view.SessionId == researcherSession && view.Text.Contains("researcher is reviewing the plan", StringComparison.Ordinal)));
@@ -122,24 +121,23 @@ internal static class AgentTeamsE2E
         Require(!TerminalsE2E.TerminalTabs(app).Any(item => teammateKeys.Contains(item.Id)), "Teammates open no tab of their own until asked.");
         Settle();
         Capture(app, lead, "lead-two-teammates");
-        CaptureList(app, lead);
 
-        // Keyboard: focused once, Down moves to the tester, Down again wraps to the task board, Up twice returns to the researcher.
-        var toggle = (Button)Named(lead, Selector + "Toggle")!;
-        toggle.Focus();
-        Until(() => toggle.IsFocused);
-        Press(app, Avalonia.Input.Key.Down);
-        Until(() => Texts(Named(lead, Selector)!).Contains("tester", StringComparison.Ordinal) &&
-            lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[1]));
-        Require(Named(lead, Selector + "Toggle") is { IsFocused: true }, "The rebuilt header keeps the keyboard.");
-        Press(app, Avalonia.Input.Key.Down);
-        Until(() => Texts(Named(lead, Selector)!).Contains("Task board", StringComparison.Ordinal) && !lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any());
-        Press(app, Avalonia.Input.Key.Up);
-        Until(() => Texts(Named(lead, Selector)!).Contains("tester", StringComparison.Ordinal));
-        Press(app, Avalonia.Input.Key.Up);
-        Until(() => Texts(Named(lead, Selector)!).Contains("researcher", StringComparison.Ordinal) &&
+        // Keyboard: focused once, Right moves to the tester and stops there, Left twice returns to the task board, Right to the researcher.
+        var chip = ChipsOf(lead)[1];
+        chip.Focus(NavigationMethod.Tab);
+        Until(() => chip.IsFocused);
+        Press(app, Avalonia.Input.Key.Right);
+        Until(() => Current(lead) == "tester" && lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[1]));
+        Require(ChipsOf(lead)[2].IsFocused, "The rebuilt header keeps the keyboard.");
+        Press(app, Avalonia.Input.Key.Right);
+        Require(Current(lead) == "tester", "The arrows stop at the end.");
+        Press(app, Avalonia.Input.Key.Left);
+        Until(() => Current(lead) == "researcher");
+        Press(app, Avalonia.Input.Key.Left);
+        Until(() => Current(lead) == "Task board" && !lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any());
+        Press(app, Avalonia.Input.Key.Right);
+        Until(() => Current(lead) == "researcher" &&
             lead.Companion!.GetLogicalDescendants().OfType<EmbeddedTerminal>().Any(view => view.TabKey == teammateKeys[0]));
-        Require(CompanionStrip.Step([], 1) is null, "An empty list has nothing to step to.");
 
         // Promote the researcher to a tab of its own: the tab joins the same session, and the pane points to it.
         app.Click(lead.Companion!.GetLogicalDescendants().OfType<Button>().Single(button => button.Name == "ClaudeTeammateOpenTab"));
@@ -154,7 +152,8 @@ internal static class AgentTeamsE2E
         // Claude Code kills the tester's pane: its terminal closes and it leaves the list.
         Tmux("kill-pane", "-t", second);
         Until(() => TeammateKeys().Length == 1 && Entries(lead).Count == 2);
-        Console.WriteLine("PASS agent teams companions: header selector with icons and status, keyboard switching, embedded teammate terminal, tab promotion, killed pane");
+        Require(Named(lead, Selector)!.ContextMenu is { Items.Count: 1 }, "Close Pane is on the header's right click.");
+        Console.WriteLine("PASS agent teams companions: header chips with icons and status, click and keyboard switching, embedded teammate terminal, tab promotion, killed pane");
     }
 
     private static Control? Named(Control root, string name) => root.GetLogicalDescendants().OfType<Control>().FirstOrDefault(control => control.Name == name);
@@ -163,59 +162,24 @@ internal static class AgentTeamsE2E
 
     private sealed record Listed(string Title, string Status, bool HasIcon);
 
-    // The selector's list, as its flyout holds it: title, status words and icon per item.
-    private static IReadOnlyList<Listed> Entries(Control lead) =>
-        Named(lead, Selector + "Items") is Button { Flyout: MenuFlyout menu }
-            ? [.. menu.Items.OfType<MenuItem>().Where(item => item.Name?.StartsWith(Selector + "Item_", StringComparison.Ordinal) == true).Select(item =>
-            {
-                var texts = ((Control)item.Header!).GetLogicalDescendants().OfType<TextBlock>().Select(text => text.Text ?? "").ToArray();
-                return new Listed(texts.Last(), texts.Length > 1 ? texts[0] : "", item.Icon is not null);
-            })]
-            : [];
+    private static IReadOnlyList<Avalonia.Controls.Primitives.ToggleButton> ChipsOf(Control lead) =>
+        Named(lead, Selector) is { } header ? [.. header.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>()] : [];
 
-    private static void Choose(Control lead, int index)
-    {
-        var menu = (MenuFlyout)((Button)Named(lead, Selector + "Items")!).Flyout!;
-        var item = menu.Items.OfType<MenuItem>().Where(entry => entry.Name?.StartsWith(Selector + "Item_", StringComparison.Ordinal) == true).ElementAt(index);
-        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-    }
+    private static string? Current(Control lead) => ChipsOf(lead).SingleOrDefault(chip => chip.IsChecked == true) is { } chip ? Texts(chip) : null;
+
+    // The header's chips: title, status words (in the accessible name) and icon per item.
+    private static IReadOnlyList<Listed> Entries(Control lead) =>
+        [.. ChipsOf(lead).Select(chip =>
+        {
+            var title = Texts(chip);
+            var name = Avalonia.Automation.AutomationProperties.GetName(chip) ?? "";
+            return new Listed(title, name.Length > title.Length ? name[(title.Length + 2)..^1] : "", chip.GetLogicalDescendants().OfType<DockPanel>().Single().Children.Count >= 2);
+        })];
 
     private static void Press(E2eWorkspace app, Key key)
     {
         app.Window.KeyPress(key, RawInputModifiers.None, PhysicalKey.None, null);
         app.Window.KeyRelease(key, RawInputModifiers.None, PhysicalKey.None, null);
-    }
-
-    // The header's open list of three items, light and dark: the popup is a top level of its own.
-    private static void CaptureList(E2eWorkspace app, Control lead)
-    {
-        var original = Ui.Theme;
-        var application = Application.Current!;
-        var variant = application.RequestedThemeVariant;
-        var chevron = (Button)Named(lead, Selector + "Items")!;
-        var menu = (MenuFlyout)chevron.Flyout!;
-        try
-        {
-            foreach (var theme in new[] { "light", "dark" })
-            {
-                Ui.Apply(Tereditor.UI.Rendering.Themes.Resolve(theme));
-                application.RequestedThemeVariant = theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
-                menu.ShowAt(chevron);
-                Until(() => menu.IsOpen && menu.Items.OfType<MenuItem>().First() is { IsEffectivelyVisible: true } first && first.Bounds.Width > 0);
-                Settle();
-                var popup = TopLevel.GetTopLevel(menu.Items.OfType<MenuItem>().First()) ?? throw new InvalidOperationException("The list has no top level.");
-                using (var frame = popup.CaptureRenderedFrame() ?? throw new InvalidOperationException("The list did not render."))
-                    frame.Save(CheckRoot.Artifact("agent-teams", "header-three-items-list-" + theme + ".png"), PngBitmapEncoderOptions.Default);
-                menu.Hide();
-                Until(() => !menu.IsOpen);
-            }
-        }
-        finally
-        {
-            Ui.Apply(original);
-            application.RequestedThemeVariant = variant;
-            Settle();
-        }
     }
 
     // The lead terminal with its header and pane, light and dark, into the checks root's artifacts.

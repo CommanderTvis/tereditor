@@ -354,6 +354,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--terminal-signals` | OSC 9;4 progress, OSC 9 and 777 notifications and bells reach every host client and the workbench; the memory guard's banner. |
 | `--terminal-watch-replay` | A fresh view of a live full-screen program gets its alternate screen and mouse modes back after the snapshot, and not after the program leaves them; locally and over WebSocket RPC. |
 | `--terminal-directory` | A terminal opened from another starts in its reported OSC 7 directory, else in the worktree. |
+| `--companion-header` | The companion strip of terminal and chat tabs on its own: the one-item row; chips for several at two widths, click and arrow switching, the "+N" chip and its menu below it, resize, Close Pane by right click; renders in `artifacts/companion-header`. |
 | `--terminal-resume-hint` | The terminal resume hint on the portable and native renderers, the input hold and the terminal companion's width. |
 | `--shell-integration` | Shell integration scripts: OSC 133 prompt marks and OSC 7 directory locally and remotely, the host's command phase and exit codes; a CI matrix job (`terminals`). |
 | `--native-terminal` | macOS only: the embedded Ghostty terminal, local and remote sessions in a real window; hand-dispatched `slow.yml`. |

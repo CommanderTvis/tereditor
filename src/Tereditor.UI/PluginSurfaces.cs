@@ -498,27 +498,22 @@ public sealed partial class WorkbenchWindow
         return saver;
     }
 
-    // One row per tab: the plain row while its companions hold one item between them, else one selector across all of them.
+    // One row per tab: the plain row while its companions hold one item between them, else chips across all of them.
     private void FillCompanionStrips(Panel strips, string prefix, CompanionHost hostRef, PluginRow<CompanionRegistration>[] available, string? openKey,
         Action<PluginRow<CompanionRegistration>> toggle, Action<PluginRow<CompanionRegistration>> open)
     {
-        // A rebuild (a choice made from the keyboard, a status change) keeps the keyboard on the same button of the new row.
+        // A rebuild (a choice made from the keyboard, a status change) keeps the keyboard on the same chip or button of the new row.
         var focusedName = strips.IsKeyboardFocusWithin ? TopLevel.GetTopLevel(strips)?.FocusManager?.GetFocusedElement() is Control { Name: { } name } ? name : null : null;
         strips.Children.Clear();
         var entries = available.SelectMany(companion => CompanionEntries(companion, hostRef, openKey, () => open(companion))).ToArray();
         if (entries.Length <= 1)
         {
             foreach (var companion in available)
-                strips.Children.Add(CompanionStripFor(prefix, companion, hostRef, openKey, () => toggle(companion), () => open(companion)));
+                strips.Children.Add(CompanionStripFor(prefix, companion, hostRef, openKey, () => toggle(companion)));
             return;
         }
         var shown = available.FirstOrDefault(row => openKey == row.PluginId + ":" + row.Value.Kind);
-        var lead = shown ?? available.FirstOrDefault(row => entries.Any(entry => entry.Current && entry.Key.StartsWith(row.PluginId + "_" + row.Value.Kind + "_", StringComparison.Ordinal))) ?? available[0];
-        var title = (lead.Value.InstanceTitle is { } instance ? Safely(() => instance(hostRef)) : null) ?? lead.Value.Title;
-        var nouns = available.Where(row => entries.Any(entry => entry.Key.StartsWith(row.PluginId + "_" + row.Value.Kind + "_", StringComparison.Ordinal)))
-            .Select(row => row.Value.Title.ToLowerInvariant()).Distinct().ToArray();
-        var selector = CompanionStrip.CreateSelector(prefix + "Selector", PluginIcons.Resolve(lead.Value.Icon, Plugins.Entry(lead.PluginId), Ui.Muted, 14),
-            title, nouns.Length == 1 ? nouns[0] : "item", entries, shown is not null, shown is null ? null : () => toggle(shown));
+        var selector = CompanionStrip.CreateSelector(prefix + "Selector", entries, shown is null ? null : () => toggle(shown));
         strips.Children.Add(selector);
         if (focusedName is not null && selector.GetLogicalDescendants().OfType<Button>().FirstOrDefault(button => button.Name == focusedName) is { } again)
             again.Focus(Avalonia.Input.NavigationMethod.Directional);
@@ -542,14 +537,13 @@ public sealed partial class WorkbenchWindow
         return [new CompanionStrip.Entry(key + "0", () => PluginIcons.Resolve(companion.Value.Icon, entry, Ui.Muted, 14), name, CompanionItemStatus.None, shown, open)];
     }
 
-    private Border CompanionStripFor(string prefix, PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action toggle, Action open)
+    private Border CompanionStripFor(string prefix, PluginRow<CompanionRegistration> companion, CompanionHost hostRef, string? openKey, Action toggle)
     {
         var title = (companion.Value.InstanceTitle is { } instance ? Safely(() => instance(hostRef)) : null) ?? companion.Value.Title;
         var items = companion.Value.Items is { } list ? Safely(() => list(hostRef)) : [];
         return CompanionStrip.Create(prefix + companion.PluginId + "_" + companion.Value.Kind,
             PluginIcons.Resolve(companion.Value.Icon, Plugins.Entry(companion.PluginId), Ui.Muted, 14), title, companion.Value.Title.ToLowerInvariant(), items,
-            openKey == companion.PluginId + ":" + companion.Value.Kind, toggle,
-            index => { open(); if (companion.Value.SelectItem is { } select) Safely(() => select(hostRef, index)); });
+            openKey == companion.PluginId + ":" + companion.Value.Kind, toggle);
     }
 
     private void ToggleCompanion(CompanionDocument document, string pluginId, string kind)

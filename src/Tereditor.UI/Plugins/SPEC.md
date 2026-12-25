@@ -29,7 +29,7 @@ active workspace and editor, opening, revealing, notifying) act on the app's act
   the builtin array unless its composer hands it another list (the checks add their fixture this way).
 - The window-side views the workbench mounts: `PluginProjection.cs` (the read-only app state a UI half sees),
   `PluginSlot.cs` and `PluginHeaderItems.cs` (slot sections and header items), the companion host
-  (`CompanionPane`, `CompanionStrip.cs`, `CompanionDocument.cs`, `EmbeddedTerminal.cs`),
+  (`CompanionPane`, `CompanionStrip.cs`, `CompanionChipRow.cs`, `CompanionDocument.cs`, `EmbeddedTerminal.cs`),
   `PluginWorkspaceWatches.cs`, and the isolated plugin views (`RemoteSurface.cs`, `RemoteSurfaceAutomation.cs`).
 
 ## Boundary
@@ -212,12 +212,19 @@ and roster registration still precede reconciliation, preserving dormant tools a
   header and the frame draws none). It clears that selection, leaving its terminal and its strip available to reopen it.
   A companion shows as a slim strip at the very top of the tab body, full width (a pane header strip tall, so its divider meets the neighboring pane header's), above the transcript or terminal: its icon, the
   drawing's title and "· N visualizations", in muted text on the tab's own background with a divider below. Pressing the strip
-  opens or closes the pane. While a tab's companions hold one item between them the strip looks exactly so; with two or more, across
-  every companion (a visualization and Claude Code's teammates, say), one selector row replaces the strips: the open companion's
-  title stays where it was, the count names the items ("· 3 items", or the one companion's noun), and pressing the row or its
-  chevron lists every item with its icon and live status (Running, Waiting for input, Done: `CompanionRegistration.ItemDetails`,
-  `CompanionItem`), the current one in bold, then Close Pane while one is open. Choosing an item opens its companion and selects it;
-  Up and Down on the focused row switch to the previous or next item, wrapping. `IPluginUIContext.EmbedTerminal` gives a
+  opens or closes the pane. While a tab's companions hold one item between them the strip looks exactly so. With two or more,
+  across every companion (a visualization and Claude Code's teammates, say), one row of chips replaces the strips: one chip per
+  item (the Agent pane's chip: icon and name, `ItemDetails`/`Items` or the companion's title), with a status dot for Running,
+  Waiting for input or Done (the words are in its tooltip and accessible name). The item the pane shows is selected
+  (`CompanionItem.Current`; a companion that lists several titles without `ItemDetails` selects none). A click opens that
+  companion and item at once; a click on the selected chip does nothing. A name is cut with an ellipsis at 200 px, whole in the
+  tooltip. Chips that do not fit one line are left out of the row (not reachable by pointer, Tab or screen reader) behind a "+N"
+  chip: the current chip always stays (cut shorter if it must), the others show in order while they fit. The row decides this
+  during layout (`CompanionChipRow.cs`), so a resize draws no half state. The "+N" menu lists the left-out items with icon and
+  status and opens below that chip, left edges together, kept inside the window. Left, Up, Right and Down on a chip switch to
+  the neighboring item, left-out ones included, stop at the ends, and keep the keyboard on the selected chip. While the pane is
+  open, a right click on either form of the strip offers Close Pane; the pane's own × stays the one close button.
+  `IPluginUIContext.EmbedTerminal` gives a
   companion a view of a terminal tab's host session: its own client id, always yielding, so a tab of the same session keeps it
   and the view watches; it attaches when shown and only detaches when removed. The strip exists only
   while the tab has something to show (no strip, no gap), and is the same on terminals and chat tabs; there is no chip.

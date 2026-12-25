@@ -347,7 +347,7 @@ internal sealed class AgentPane : DockPanel
         return button;
     }
 
-    private static ToggleButton Chip(string name, string label, Control icon, double height)
+    internal static ToggleButton Chip(string name, string label, Control icon, double height)
     {
         var chip = Ui.Segment(name, label);
         // A name wider than a narrow pane is cut with an ellipsis instead of running past the edge; the tooltip has it whole.

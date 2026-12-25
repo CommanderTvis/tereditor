@@ -672,6 +672,13 @@ internal static class Program
             MenuPopupChecks.Run(CheckRoot.Create("menu-popups"));
             return;
         }
+        if (args.SequenceEqual(["--companion-header"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            CompanionHeaderChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--terminal-resume-hint"]))
         {
             AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().AfterSetup(HostHotkeys.Apply).SetupWithoutStarting();
@@ -2400,6 +2407,7 @@ internal static class Program
         Gate.Case("plugin-demo", () => PluginDemoChecks.Run(root));
         Gate.Case("acp-mcp-sign-in", () => { Task.Run(() => AcpMcpSignInChecks.Run(Path.Combine(root, "acp-mcp-sign-in"))).GetAwaiter().GetResult(); AcpMcpSignInChecks.RunUi(); });
         Gate.Case("lsp-switch", () => Task.Run(() => LspSwitchChecks.Run(root)).GetAwaiter().GetResult());
+        Gate.Case("companion-header", CompanionHeaderChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
