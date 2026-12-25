@@ -79,23 +79,32 @@ internal sealed class PiConfigPanel : AgentConfigPane
         var mine = NextRead();
         var id = WorkspaceId;
         readVersion |= status is null;
+        Reading = true;
         _ = Task.Run(async () =>
         {
             PiConfigSnapshot? read = null;
             PiStatus? version = null;
             string failure = "";
-            try { read = await context.RequestAsync(PiContract.Config, new PiConfigParams(id)); }
-            catch (Exception failed) when (failed is not OperationCanceledException) { failure = "Couldn't read Pi's configuration: " + failed.Message; }
-            try { if (readVersion) version = await context.RequestAsync(PiContract.Status, new PiNoParams()); }
-            catch (Exception failed) when (failed is not OperationCanceledException) { }
-            Dispatcher.UIThread.Post(() =>
+            try
             {
-                if (!IsCurrent(mine)) return;
-                snapshot = read ?? snapshot;
-                status = version ?? status;
-                error = failure;
-                Render();
-            });
+                try { read = await context.RequestAsync(PiContract.Config, new PiConfigParams(id)); }
+                catch (Exception failed) when (failed is not OperationCanceledException) { failure = "Couldn't read Pi's configuration: " + failed.Message; }
+                try { if (readVersion) version = await context.RequestAsync(PiContract.Status, new PiNoParams()); }
+                catch (Exception failed) when (failed is not OperationCanceledException) { }
+            }
+            finally
+            {
+                // Also after a canceled read, which leaves what is shown and only stops the reload button.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!IsCurrent(mine)) return;
+                    Reading = false;
+                    snapshot = read ?? snapshot;
+                    status = version ?? status;
+                    error = failure;
+                    Render();
+                });
+            }
         });
     }
 

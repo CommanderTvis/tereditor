@@ -151,7 +151,7 @@ internal static class PaneRetargetChecks
         Until(() => Loaded(Signature(omp)));
         var ompRows = omp.GetLogicalDescendants().OfType<Control>().Where(item => item.Name == "OmpContextRow").ToArray();
         Require(ompRows.Length > 0, "The omp pane must list the workspace's context files.");
-        app.Click(omp.GetLogicalDescendants().OfType<Button>().Single(item => item.Name == "OmpRefresh"));
+        AgentPaneChecks.PressRefresh(app, omp.GetLogicalDescendants().OfType<Button>().Single(item => item.Name == "OmpRefresh"));
         Settle(600);
         Require(omp.GetLogicalDescendants().OfType<Control>().Where(item => item.Name == "OmpContextRow").SequenceEqual(ompRows), "An identical omp context read must keep its rows.");
         var before = Handlers(app);

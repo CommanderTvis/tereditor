@@ -1,5 +1,6 @@
 <DockPanel xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
            xmlns:kit="using:Tereditor.Plugins.UI.Kit"
+           xmlns:agent="clr-namespace:Tereditor.Plugins.Agent.UI;assembly=Tereditor.Plugins.Agent.UI"
            x:Class="Tereditor.Plugins.Codex.UI.CodexPanelFrame" x:ClassModifier="internal"
            Name="CodexConfig" Background="{x:Static kit:Ui.Sidebar}">
   <DockPanel.Styles>
@@ -16,9 +17,7 @@
     </Style>
   </DockPanel.Styles>
   <DockPanel x:Name="CodexConfigHeader" DockPanel.Dock="Top" Margin="0,4,8,0" ZIndex="1">
-    <Button x:Name="CodexConfigRefresh" DockPanel.Dock="Right" VerticalAlignment="Top" Width="24" Height="24" Padding="5"
-            Background="Transparent" BorderThickness="0" CornerRadius="0"
-            ToolTip.Tip="Re-read configuration" AutomationProperties.Name="Re-read configuration" />
+    <agent:RefreshButton x:Name="CodexConfigRefresh" DockPanel.Dock="Right" VerticalAlignment="Top" />
     <StackPanel x:Name="CodexConfigScope" Margin="8,0,8,4" IsVisible="False">
       <TextBlock x:Name="CodexConfigScopeHeading" FontSize="13" Foreground="{x:Static kit:Ui.Muted}" TextWrapping="Wrap" />
       <DockPanel x:Name="CodexConfigScopeLine">

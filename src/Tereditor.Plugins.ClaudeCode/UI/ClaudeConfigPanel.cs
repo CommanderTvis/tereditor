@@ -31,6 +31,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private ClaudeContextUsage? contextUsage;
     private int usageGeneration;
     private bool usagePending;
+    // Reads in flight, for the refresh button: a forced measurement's request, and the latest configuration, subfolder and server reads.
+    private bool measureAsked, configPending, nestedPending, serversPending;
     private DateTimeOffset? requestedAt;
     private readonly ClaudeAutoRefresh auto;
     private DispatcherTimer? minute;
@@ -42,7 +44,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     private readonly StackPanel notices = new();
     private readonly DockPanel headerRow = new() { Margin = new Thickness(0, 4, 8, 0), ZIndex = 1 };
     // One button for every surface: it sits in headerRow, except on Capabilities, whose heading row takes it.
-    private readonly Button refresh;
+    private readonly RefreshButton refresh;
     private readonly ContentControl body = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private Surface surface = Surface.Context;
     private ClaudeConfigSnapshot? snapshot;
@@ -78,10 +80,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         var header = headerRow;
         auto = new ClaudeAutoRefresh(() => DateTimeOffset.UtcNow, () => TopLevel.GetTopLevel(this) is Window { IsActive: true, WindowState: not WindowState.Minimized } && IsEffectivelyVisible,
             () => usagePending || contextUsage?.Running == true || account?.Busy == true, LastRead, Refresh);
-        refresh = Ui.IconButton("refresh", "Refresh usage and context (also runs hourly)", Refresh);
-        refresh.Name = "ClaudeConfigRefresh";
-        refresh.Width = refresh.Height = 24;
-        refresh.Padding = new Thickness(4);
+        refresh = new RefreshButton { Name = "ClaudeConfigRefresh", Tip = "Refresh usage and context (also runs hourly)" };
+        refresh.Click += (_, _) => Refresh();
         refresh.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(refresh, Dock.Right);
         header.Children.Add(refresh);
@@ -114,7 +114,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         if (next == workspaceId) return true;
         workspaceId = next;
         generation++; usageGeneration++;
-        usagePending = false; requestedAt = null;
+        usagePending = measureAsked = configPending = nestedPending = serversPending = false; requestedAt = null;
         nestedRead?.Cancel();
         snapshot = null; nested = null; reached = []; declaredStates = liveStates = []; liveKey = ""; error = null; contextUsage = null; session = activeTab = null; subject = null;
         snapshotKey = nestedKey = reachedKey = memoryKey = ""; settingsQuery = ""; surface = Surface.Context;
@@ -124,6 +124,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         ShowUsage();
         RenderScope();
         Render();
+        Spin();
         // The host watch compares against the old workspace's tab, and the usage channel is keyed by the workspace, so both are
         // registered again for the new one.
         watch?.Dispose(); watch = null;
@@ -237,6 +238,20 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
 
     private void ShowUsage() => usageView.Show(contextUsage);
 
+    // The button turns while what the shown surface draws is being read or measured.
+    private void Spin()
+    {
+        var measuring = surface == Surface.Context && (measureAsked || contextUsage?.Running == true || contextUsage is null && usagePending);
+        var reading = surface switch
+        {
+            Surface.Account => account?.Reading == true,
+            Surface.Context => configPending || nestedPending,
+            Surface.Capabilities => configPending || serversPending,
+            _ => configPending
+        };
+        refresh.Work = measuring ? "Measuring" : reading ? "Refreshing" : null;
+    }
+
     // The button and the hourly tick are the same refresh: on the account surface it also asks Claude Code for fresh usage numbers.
     private void Refresh()
     {
@@ -258,19 +273,28 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     {
         var mine = ++usageGeneration;
         usagePending = true;
+        measureAsked |= refresh;
+        Spin();
+        var owner = workspaceId;
         var tabKey = session?.TabKey;
         _ = Task.Run(async () =>
         {
             ClaudeContextUsage result;
             try { result = await context.RequestAsync(ClaudeCodeContract.ContextUsageGet, new ContextUsageParams(workspaceId) { TabKey = tabKey, Refresh = refresh }); }
-            catch (Exception failure) when (failure is not OperationCanceledException) { result = new(false) { Error = ClaudeParts.ErrorText(failure), Breakdown = contextUsage?.Breakdown }; }
+            catch (Exception failure) { result = new(false) { Error = ClaudeParts.ErrorText(failure), Breakdown = contextUsage?.Breakdown }; }
             var key = PluginJson.Serialize(result.Breakdown);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (mine != usageGeneration) return;
-                usagePending = false;
+                if (mine != usageGeneration)
+                {
+                    // A later read may have been answered before this request started the measurement, so ask once more.
+                    if (refresh && owner == workspaceId) { measureAsked = false; LoadUsage(refresh: false); }
+                    return;
+                }
+                usagePending = measureAsked = false;
                 contextUsage = result;
                 ShowUsage();
+                Spin();
                 if (!refresh) auto.Tick();
                 if (key != memoryKey)
                 {
@@ -286,16 +310,21 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     {
         var mine = ++generation;
         var tabKey = session?.TabKey;
+        configPending = serversPending = true;
+        Spin();
         LoadNestedRules(mine, tabKey);
         _ = Task.Run(async () =>
         {
             ClaudeConfigSnapshot result;
             try { result = await context.RequestAsync(ClaudeCodeContract.ConfigGet, new WorkspaceParams(workspaceId) { TabKey = tabKey }); }
-            catch (Exception failure) when (failure is not OperationCanceledException)
+            catch (Exception failure)
             {
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     if (mine != generation) return;
+                    configPending = serversPending = false;
+                    Spin();
+                    if (failure is OperationCanceledException) return;
                     error = ClaudeParts.ErrorText(failure);
                     Render();
                 });
@@ -305,11 +334,13 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (mine != generation) return;
+                configPending = false;
                 snapshot = result;
                 snapshotKey = key;
                 error = null;
                 RenderScope();
                 Render();
+                Spin();
             });
             // What Claude itself reaches beyond the files costs a health check, so it is asked after and never holds the pane.
             try
@@ -326,6 +357,15 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
                 });
             }
             catch (Exception failure) when (failure is not OperationCanceledException) { }
+            finally
+            {
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (mine != generation) return;
+                    serversPending = false;
+                    Spin();
+                });
+            }
         });
     }
 
@@ -334,6 +374,8 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     {
         nestedRead?.Cancel();
         var token = (nestedRead = new()).Token;
+        nestedPending = true;
+        Spin();
         _ = Task.Run(async () =>
         {
             try
@@ -349,6 +391,15 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
                 });
             }
             catch (Exception failure) when (failure is not OperationCanceledException) { }
+            finally
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (mine != generation) return;
+                    nestedPending = false;
+                    Spin();
+                });
+            }
         });
     }
 
@@ -360,6 +411,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
         surface = next;
         RenderScope();
         Render();
+        Spin();
     }
 
     private static TextBlock Wrapped(TextBlock text) { text.TextWrapping = TextWrapping.Wrap; return text; }
@@ -469,6 +521,7 @@ internal sealed class ClaudeConfigPanel : DockPanel, IClaudeCapabilityHost, ICla
     {
         if (account is not null) return account;
         account = new ClaudeAccountSurface(context) { Name = "ClaudeAccount", Spacing = 16, Margin = new Thickness(8) };
+        account.ReadingChanged += Spin;
         account.Read(refresh: false);
         return account;
     }

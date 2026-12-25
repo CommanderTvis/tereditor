@@ -29,6 +29,7 @@ public abstract class AgentConfigPane : DockPanel
 {
     private IDisposable? watch;
     private int generation;
+    private readonly RefreshButton refresh;
 
     /// <summary>Creates the pane. <paramref name="prefix"/> starts the first row's control names; <paramref name="agent"/> names the agent in words.</summary>
     protected AgentConfigPane(string workspaceId, string prefix, string agent, string? title = null, string? badgeTip = null)
@@ -38,15 +39,13 @@ public abstract class AgentConfigPane : DockPanel
         var header = new AgentPaneHeader();
         var heading = header.FindControl<StackPanel>("Heading")!;
         var badge = header.FindControl<EarlySupportBadge>("Badge")!;
-        var refresh = header.FindControl<Button>("Refresh")!;
+        refresh = header.FindControl<RefreshButton>("Refresh")!;
         heading.Name = prefix + "Heading";
         if (title is not null) heading.Children.Insert(0, Ui.Text(title, Ui.TextBrush, 13));
         badge.Name = prefix + "EarlyBadge";
         ToolTip.SetTip(badge, badgeTip);
         refresh.Name = prefix + "Refresh";
-        refresh.Content = Ui.Icon("refresh");
-        ToolTip.SetTip(refresh, "Re-read " + agent);
-        AutomationProperties.SetName(refresh, "Re-read " + agent);
+        refresh.Tip = "Re-read " + agent;
         refresh.Click += (_, _) => Reload();
         SetDock(header, Dock.Top);
         Children.Add(header);
@@ -63,12 +62,16 @@ public abstract class AgentConfigPane : DockPanel
     /// <summary>Whether a read's reply may still be shown. UI thread.</summary>
     protected bool IsCurrent(int read) => read == generation;
 
+    /// <summary>Whether a read of the shown workspace is running: the reload button turns meanwhile. UI thread.</summary>
+    protected bool Reading { set => refresh.Work = value ? "Refreshing" : null; }
+
     /// <summary>Points the pane at another workspace: the old rows and any reply still in flight for them are dropped.</summary>
     public bool Retarget(string workspaceId)
     {
         if (workspaceId == WorkspaceId) return true;
         WorkspaceId = workspaceId;
         generation++;
+        Reading = false;
         Forget();
         if (TopLevel.GetTopLevel(this) is not null) Reload();
         return true;

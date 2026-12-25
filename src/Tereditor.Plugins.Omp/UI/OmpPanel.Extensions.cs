@@ -65,7 +65,7 @@ internal sealed partial class OmpPanel
     }
 
     // The read runs off the UI thread: the embedded host would otherwise start the work on the caller's thread.
-    private void LoadExtensions(int current, string owner) => _ = Task.Run(async () =>
+    private Task LoadExtensions(int current, string owner) => Task.Run(async () =>
     {
         OmpExtensionsSnapshot? read = null;
         var failure = "";

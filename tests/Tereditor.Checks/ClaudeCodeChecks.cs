@@ -169,7 +169,7 @@ internal static class ClaudeCodeChecks
         AgentPaneChecks.Show(app, "claude");
         E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeConfigPanel"));
         // The pane sits in the layout from the start, so it read the folder before these files existed: reading again is the user's refresh.
-        app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
+        AgentPaneChecks.PressRefresh(app, app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeContextTotal"));
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_capabilities"));
         // The list is read from the host when the tab is shown; the row then holds one count button for the whole list.
@@ -209,7 +209,7 @@ internal static class ClaudeCodeChecks
             "The Context pane shows the right-click hint once, with its exact text.");
         var imported = ContextRow("AGENTS.md")!;
         E2eWorkspace.Settle(500);
-        app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
+        AgentPaneChecks.PressRefresh(app, app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         E2eWorkspace.Settle(500);
         Require(ReferenceEquals(imported, ContextRow("AGENTS.md")), "An unchanged Claude configuration read must retain its context rows.");
         var rows = ((Panel)imported.Parent!).Children;
@@ -321,9 +321,9 @@ internal static class ClaudeCodeChecks
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_account"));
         E2eWorkspace.Until(() => app.Window.GetLogicalDescendants().OfType<Control>().Any(control => control.Name == "ClaudeAccount"));
         var refresh = app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh");
-        app.Click(refresh);
+        AgentPaneChecks.PressRefresh(app, refresh);
         E2eWorkspace.Settle(500);
-        app.Click(refresh);
+        AgentPaneChecks.PressRefresh(app, refresh);
         E2eWorkspace.Settle(500);
         Require(app.Window.GetLogicalDescendants().OfType<Control>().Count(control => control.Name == "ClaudeAccount") == 1,
             "The mounted account surface renders again after each read without renaming itself.");
@@ -416,7 +416,7 @@ internal static class ClaudeCodeChecks
     /// <summary>The Context tab on <c>.claude/rules</c>: the offer while there are none, then which rules exist and when each loads.</summary>
     private static void Rules(E2eWorkspace app, Control pane)
     {
-        void Refresh() => app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
+        void Refresh() => AgentPaneChecks.PressRefresh(app, app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         Button? Offer() => pane.GetLogicalDescendants().OfType<Button>().SingleOrDefault(button => button.Name == "ClaudeOfferRule");
         var general = Path.Combine(app.Root, ".claude", "rules", "general.md");
         E2eWorkspace.Until(() => Offer() is { IsEffectivelyVisible: true });
@@ -582,7 +582,7 @@ internal static class ClaudeCodeChecks
         File.WriteAllText(local, "{\"permissions\":{\"allow\":[\"Read\"]}}\n");
         Control[] Rows() => [.. app.Window.GetLogicalDescendants().OfType<Control>().Where(control => control.Name is "ClaudeSetting" or "ClaudeUnsetSetting")];
         app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_settings"));
-        app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
+        AgentPaneChecks.PressRefresh(app, app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         E2eWorkspace.Until(() => Rows().Any(row => row.Name == "ClaudeSetting" && Equals(row.Tag, "permissions.allow")));
         Require(!Rows().Any(row => row.Name == "ClaudeUnsetSetting") &&
             app.Window.GetLogicalDescendants().OfType<Button>().Any(button => button.Name == "ClaudeSettingShowDocumented"),
@@ -669,7 +669,7 @@ internal static class ClaudeCodeChecks
         Control[] Rows() => [.. app.Window.GetLogicalDescendants().OfType<Control>().Where(control => control.Name is "ClaudeSetting")];
         void Surface(string name) => app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "AgentTab_" + name));
         Surface("settings");
-        app.Click(app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
+        AgentPaneChecks.PressRefresh(app, app.Window.GetLogicalDescendants().OfType<Button>().Single(control => control.Name == "ClaudeConfigRefresh"));
         E2eWorkspace.Settle(500);
         Require(!Rows().Any(row => Equals(row.Tag, "skillOverrides.dataviz")), "The skill is not overridden before the edit.");
         // The write goes through the host on its own, as a second view would make it: the pane runs no dialog and reloads nothing itself.

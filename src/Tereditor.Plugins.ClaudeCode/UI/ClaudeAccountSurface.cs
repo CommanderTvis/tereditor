@@ -17,10 +17,15 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
 {
     private ClaudeAccount? account;
     private string? error;
-    private bool busy;
+    private bool busy, reading;
 
     /// <summary>Whether a forced read is running.</summary>
     public bool Busy => busy;
+
+    /// <summary>Whether any read is running; <see cref="ReadingChanged"/> follows it, on the UI thread.</summary>
+    public bool Reading => reading;
+
+    public event Action? ReadingChanged;
     private int generation;
     private IDisposable? changes;
     private DispatcherTimer? minute;
@@ -49,23 +54,33 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
     public void Read(bool refresh)
     {
         var mine = ++generation;
-        error = null;
         busy = refresh;
-        Render();
+        reading = true;
+        ReadingChanged?.Invoke();
+        // What is shown stays until the answer, so nothing moves; only the first read has nothing to show.
+        if (account is null && error is null) Render();
         _ = Task.Run(async () =>
         {
             ClaudeAccount? next = null;
             string? failure = null;
-            try { next = await context.RequestAsync(ClaudeCodeContract.Account, new AccountParams { Refresh = refresh ? true : null }); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { failure = "Could not read the account."; }
-            Dispatcher.UIThread.Post(() =>
+            try
             {
-                if (mine != generation) return;
-                account = next ?? account;
-                error = failure;
-                busy = false;
-                Render();
-            });
+                next = await context.RequestAsync(ClaudeCodeContract.Account, new AccountParams { Refresh = refresh ? true : null });
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException) { failure = "Could not read the account."; }
+            finally
+            {
+                // Also after a canceled read, which leaves what is shown and only stops the reload button.
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (mine != generation) return;
+                    account = next ?? account;
+                    error = failure;
+                    busy = reading = false;
+                    Render();
+                    ReadingChanged?.Invoke();
+                });
+            }
         });
     }
 
@@ -153,8 +168,7 @@ internal sealed class ClaudeAccountSurface(IPluginUIContext context) : StackPane
         else foreach (var window in account.Usage) usage.Children.Add(UsageBar(window));
         if (account.UsageFetchedAt is { } fetched && DateTimeOffset.TryParse(fetched, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at))
         {
-            var age = ClaudeParts.Wrapped(busy ? "Asking Claude Code for the current numbers…"
-                : $"Claude Code read this {ClaudeParts.Ago(at)}.", Ui.Hint);
+            var age = ClaudeParts.Wrapped($"Claude Code read this {ClaudeParts.Ago(at)}.", Ui.Hint);
             age.Name = "ClaudeUsageAge";
             ToolTip.SetTip(age, ClaudeParts.Absolute(at));
             usage.Children.Add(age);

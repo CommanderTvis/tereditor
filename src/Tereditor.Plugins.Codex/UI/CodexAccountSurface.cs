@@ -26,22 +26,46 @@ public static class CodexAccountSurface
         return line;
     }
 
-    public static Control Create(IPluginUIContext context)
+    public static Control Create(IPluginUIContext context) => Create(context, _ => { }).View;
+
+    /// <summary>The surface and its re-read, which keeps what is shown until the answer; <paramref name="reading"/> hears when a read starts and ends, on the UI thread.</summary>
+    internal static (Control View, Action Reload) Create(IPluginUIContext context, Action<bool> reading)
     {
         var host = new ContentControl { Content = Line("CodexAccountReading", "Reading account…", Ui.Muted), Margin = new Thickness(8) };
-        _ = Load();
-        return host;
+        var running = false;
+        Reload();
+        return (host, Reload);
+
+        void Reload()
+        {
+            if (running) return;
+            running = true;
+            reading(true);
+            // Off the UI thread: the embedded host would otherwise start the read on the caller's thread.
+            _ = Task.Run(Load);
+        }
 
         async Task Load()
         {
+            Func<Control>? next = null;
             try
             {
                 var account = await context.RequestAsync(CodexContract.Account, new CodexNoParams());
-                Dispatcher.UIThread.Post(() => host.Content = Account.WithProvider(account.Provider, "Codex", Render(account)));
+                next = () => Account.WithProvider(account.Provider, "Codex", Render(account));
             }
-            catch (Exception error)
+            // A canceled read leaves what is shown.
+            catch (Exception error) when (error is not OperationCanceledException)
             {
-                Dispatcher.UIThread.Post(() => host.Content = Line("CodexAccountError", error.Message, Ui.Danger));
+                next = () => Line("CodexAccountError", error.Message, Ui.Danger);
+            }
+            finally
+            {
+                Dispatcher.UIThread.Post(() =>
+                {
+                    running = false;
+                    if (next is not null) host.Content = next();
+                    reading(false);
+                });
             }
         }
     }

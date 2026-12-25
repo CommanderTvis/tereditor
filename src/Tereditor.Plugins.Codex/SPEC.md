@@ -44,7 +44,7 @@ Disabled by default. Host and UI communicate only through plugin contracts. Code
   and bookkeeping and reject changes beyond the requested leaf. Instructions follow override/base
   precedence and never overwrite existing files. External file access uses the generic plugin API.
   Each workspace retains its pane and selected surface; unchanged results preserve the body and local
-  input/scroll state. The Account surface retains its control until an explicit account refresh.
+  input/scroll state. The Account surface retains its control; a refresh keeps the shown account until the answer, while the refresh button turns (Agent UI `RefreshButton`), and a canceled read leaves it.
 - Where Codex draws OSC 133 marks itself (`TerminalPromptChanged` with `Foreground`, for a terminal whose agent record
   is Codex's), they set the status: a prompt mark Idle, a command mark Running; an idle mark leaves the hook's Blocked
   or Done. The shell's own marks around Codex and terminals without marks change nothing, and hooks keep reporting.

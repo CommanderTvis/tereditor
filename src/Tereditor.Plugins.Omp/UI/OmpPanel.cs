@@ -110,8 +110,15 @@ internal sealed partial class OmpPanel : AgentConfigPane
         Notes(context.Settings<OmpSettings>());
         provider.Content = Account.Provider(AgentLaunchComposition.ProviderName(context.AgentLaunchContributions(OmpManifest.Id)) ?? "omp's own provider (built in)", "Omp");
         // The reads run off the UI thread: the embedded host would otherwise start them on the caller's thread.
-        _ = Task.Run(Load);
-        LoadExtensions(current, owner);
+        Reading = true;
+        _ = Finish(Task.WhenAll(Task.Run(Load), LoadExtensions(current, owner)));
+
+        // The reload button turns until both reads ended, however they ended.
+        async Task Finish(Task reads)
+        {
+            try { await reads; }
+            finally { Dispatcher.UIThread.Post(() => { if (IsCurrent(current)) Reading = false; }); }
+        }
 
         async Task Load()
         {

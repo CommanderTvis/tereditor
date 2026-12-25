@@ -560,3 +560,11 @@ static Tereditor.Plugins.Agent.UI.AgentInstallDialog.ShowAsync(Avalonia.Controls
 static Tereditor.Plugins.Agent.UI.AgentInstallWords.operator !=(Tereditor.Plugins.Agent.UI.AgentInstallWords? left, Tereditor.Plugins.Agent.UI.AgentInstallWords? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentInstallWords.operator ==(Tereditor.Plugins.Agent.UI.AgentInstallWords? left, Tereditor.Plugins.Agent.UI.AgentInstallWords? right) -> bool
 static Tereditor.Plugins.Agent.UI.AgentSettingsList.Entry(string! key, string? title, string! value, string! scope = "", string? path = null) -> Tereditor.Plugins.UI.Kit.SettingEntry!
+Tereditor.Plugins.Agent.UI.AgentConfigPane.Reading.set -> void
+Tereditor.Plugins.Agent.UI.RefreshButton
+Tereditor.Plugins.Agent.UI.RefreshButton.RefreshButton() -> void
+Tereditor.Plugins.Agent.UI.RefreshButton.Tip.get -> string!
+Tereditor.Plugins.Agent.UI.RefreshButton.Tip.set -> void
+Tereditor.Plugins.Agent.UI.RefreshButton.Turning.get -> bool
+Tereditor.Plugins.Agent.UI.RefreshButton.Work.get -> string?
+Tereditor.Plugins.Agent.UI.RefreshButton.Work.set -> void

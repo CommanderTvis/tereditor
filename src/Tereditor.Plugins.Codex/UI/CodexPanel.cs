@@ -88,8 +88,8 @@ public static class CodexPanel
         string? error = null;
         var surface = Surface.Context;
         var root = new CodexPanelFrame();
-        var refresh = root.FindControl<Button>("CodexConfigRefresh")!;
-        refresh.Content = Ui.Icon("refresh");
+        var refresh = root.FindControl<RefreshButton>("CodexConfigRefresh")!;
+        bool reading = false, readingAccount = false;
         var notices = root.FindControl<StackPanel>("Notices")!;
         var errorText = root.FindControl<TextBlock>("CodexConfigError")!;
         var body = root.FindControl<ScrollViewer>("Body")!;
@@ -104,7 +104,7 @@ public static class CodexPanel
         var generation = 0;
         var snapshotKey = "";
         (Surface, string, string?)? rendered = null;
-        Control? account = null;
+        (Control View, Action Reload)? account = null;
         Focuses.Add(root, tab =>
         {
             var next = (tab as TerminalTabRef)?.TabKey;
@@ -118,23 +118,25 @@ public static class CodexPanel
         ShowTabs.Add(root, tab => { var next = (Surface)(int)tab; if (next == surface) return; surface = next; Render(); });
         refresh.Click += (_, _) =>
         {
-            if (surface == Surface.Account) { account = null; rendered = null; Render(); }
+            if (surface == Surface.Account) account?.Reload();
             else Refresh();
         };
+        void Spin() => refresh.Work = (surface == Surface.Account ? readingAccount : reading) ? "Refreshing" : null;
+        void ReadingAccount(bool value) { readingAccount = value; Spin(); }
 
         // Only the latest read lands, so a slow read for a tab no longer shown cannot overwrite the current one.
-        void Run(Func<Task<CodexConfigSnapshot>> call) => _ = RunAsync(++generation, call);
+        void Run(Func<Task<CodexConfigSnapshot>> call) { reading = true; Spin(); _ = RunAsync(++generation, call); }
         async Task RunAsync(int revision, Func<Task<CodexConfigSnapshot>> call)
         {
             try
             {
                 var next = await call();
                 var key = await Task.Run(() => PluginJson.Serialize(next));
-                Dispatcher.UIThread.Post(() => { if (revision != generation) return; snapshot = next; snapshotKey = key; error = null; Render(); });
+                Dispatcher.UIThread.Post(() => { if (revision != generation) return; reading = false; snapshot = next; snapshotKey = key; error = null; Render(); });
             }
             catch (Exception failure)
             {
-                Dispatcher.UIThread.Post(() => { if (revision != generation) return; error = failure.Message; Render(); });
+                Dispatcher.UIThread.Post(() => { if (revision != generation) return; reading = false; if (failure is not OperationCanceledException) error = failure.Message; Render(); });
             }
         }
         CodexConfigParams Scope() => new(workspaceId) { TabKey = session?.TabKey };
@@ -174,9 +176,8 @@ public static class CodexPanel
 
         void Render()
         {
-            var tip = surface == Surface.Account ? "Refresh account and usage" : "Re-read configuration";
-            ToolTip.SetTip(refresh, tip);
-            Avalonia.Automation.AutomationProperties.SetName(refresh, tip);
+            refresh.Tip = surface == Surface.Account ? "Refresh account and usage" : "Re-read configuration";
+            Spin();
 
             scope.IsVisible = surface == Surface.Context;
             // Without the title block the button would sit alone on a row: the row takes no height, so the button floats over
@@ -223,7 +224,7 @@ public static class CodexPanel
                 notices.Children.Add(problem);
             }
 
-            body.Content = surface == Surface.Account ? account ??= CodexAccountSurface.Create(context)
+            body.Content = surface == Surface.Account ? (account ??= CodexAccountSurface.Create(context, ReadingAccount)).View
                 : snapshot is null ? Padded(Ui.Note("Reading Codex configuration…", Ui.Muted, 13))
                 : surface switch
                 {
@@ -351,6 +352,7 @@ public static class CodexPanel
             workspaceId = next;
             // Rejects the old workspace's reads; the key comparison below would otherwise keep a stale body on screen.
             generation++;
+            reading = false;
             snapshot = null; snapshotKey = ""; error = null; surface = Surface.Context; rendered = null; subject = null;
             (session, activeTab) = Shown(context.Host(), workspaceId, subject);
             Render();

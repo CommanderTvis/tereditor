@@ -272,29 +272,29 @@ internal static class CodexE2E
         var pid = LastPid(log);
 
         Set(new() { Account = identity, Limits = Limits(40) });
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => All<Control>(panel, "CodexUsageWindow") is { Count: > 0 } now && Texts(now[0]).Contains("40%", StringComparison.Ordinal));
         Require(All<Control>(panel, "CodexUsageWindow")[0].GetLogicalDescendants().OfType<ProgressBar>().Single().Value == 40, "the bar follows");
         Require(LastPid(log) == pid, "refresh reuses the server");
 
         Set(new() { Account = identity, Limits = Limits(40), Error = "account/rateLimits/read" });
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => Has(panel, "CodexUsageError"));
         Require(One<TextBlock>(panel, "CodexUsageError").Text!.Contains("Usage temporarily unavailable", StringComparison.Ordinal) &&
             Texts(One<Control>(panel, "CodexAccount")).Contains("codex@example.test", StringComparison.Ordinal) && All<Control>(panel, "CodexUsageWindow").Count == 0,
             "an error keeps the identity, never the old usage");
 
         Set(new() { Account = JsonSerializer.SerializeToElement(new { account = new { type = "apiKey" }, requiresOpenaiAuth = true }) });
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => Has(panel, "CodexUsageEmpty") && One<TextBlock>(panel, "CodexUsageEmpty").Text!.Contains("ChatGPT accounts", StringComparison.Ordinal));
         Set(new() { Account = JsonSerializer.SerializeToElement(new { account = (object?)null, requiresOpenaiAuth = true }) });
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => Has(panel, "CodexAccountSignedOut") && One<TextBlock>(panel, "CodexAccountSignedOut").Text!.Contains("codex login", StringComparison.Ordinal));
 
         // A changed command closes the old server and starts a new one; disabling closes it too.
         codex.Settings(new { command = executable + " --model changed" });
         Set(new() { Account = identity, Limits = Limits(25) });
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => Has(panel, "CodexAccount") && Texts(One<Control>(panel, "CodexAccount")).Contains("codex@example.test", StringComparison.Ordinal));
         var replacement = LastPid(log);
         Require(replacement != pid, "a new command starts a new server");
@@ -408,7 +408,7 @@ internal static class CodexE2E
         File.Delete(instructionsFile);
         var body = One<ScrollViewer>(panel, "Body");
         var contextBody = body.Content;
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Settle(500);
         Require(ReferenceEquals(contextBody, body.Content), "an unchanged Codex configuration read retains the context body");
         var group = codex.App.Window.Layout.State.Groups.First(item => codex.App.Window.Layout.Tabs(item.Id).Any(tab => tab.Path == "AGENTS.md"));
@@ -457,7 +457,7 @@ internal static class CodexE2E
         var hookPath = Path.Combine(codex.Home, "hooks.json");
         Require(File.Exists(hookPath) && !File.ReadAllText(config).Contains("hooks.state", StringComparison.Ordinal), "installing hooks does not grant trust");
         File.AppendAllText(config, "\n[hooks.state]\n" + JsonSerializer.Serialize(hookPath + ":fixture") + " = \"trusted\"\n");
-        codex.App.Click(One<Button>(panel, "CodexConfigRefresh"));
+        AgentPaneChecks.PressRefresh(codex.App, One<Button>(panel, "CodexConfigRefresh"));
         E2eWorkspace.Until(() => Texts(Hooks()).Contains("Installed and trusted.", StringComparison.Ordinal) && !Has(panel, "CodexConfigProblem"));
         codex.App.Click(One<Button>(Server(), "CodexCapabilityPath"));
         E2eWorkspace.Until(() => codex.App.Window.Layout.Selected(codex.App.Center)?.Path == config);

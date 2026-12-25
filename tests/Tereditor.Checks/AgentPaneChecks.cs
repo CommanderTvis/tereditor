@@ -239,6 +239,13 @@ internal static class AgentPaneChecks
         Console.WriteLine("PASS agent pane follows the focused session of one agent");
     }
 
+    /// <summary>Presses an agent pane's refresh button once it is idle: a press while it reads does nothing.</summary>
+    internal static void PressRefresh(E2eWorkspace app, Button button)
+    {
+        E2eWorkspace.Until(() => button is Tereditor.Plugins.Agent.UI.RefreshButton { Work: null });
+        app.Click(button);
+    }
+
     /// <summary>
     /// At narrow and ordinary widths the panel's refresh button sits in the same row as the context title: inside the scope block's
     /// vertical range, to its right, and the scope block (the title wraps) has height, so no row holds the button alone.

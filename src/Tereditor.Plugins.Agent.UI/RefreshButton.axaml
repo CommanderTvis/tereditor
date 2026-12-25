@@ -1,0 +1,17 @@
+<Button xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Tereditor.Plugins.Agent.UI.RefreshButton"
+        Width="24" Height="24" Padding="4" Background="Transparent" BorderThickness="0">
+  <!-- The same style animation as the other spinners: it runs only while the class is set, Avalonia pauses it while the icon is
+       not visible, and nothing ticks otherwise. The 16 px icon fills the padded square, so it turns about the artwork's center. -->
+  <Button.Styles>
+    <Style Selector="Border.turning">
+      <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+      <Style.Animations>
+        <Animation Duration="0:0:1" IterationCount="Infinite">
+          <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+          <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+        </Animation>
+      </Style.Animations>
+    </Style>
+  </Button.Styles>
+</Button>

@@ -43,10 +43,11 @@ internal sealed partial class ClaudeContextUsageView : UserControl
         {
             null or { Running: true, Breakdown: null } => "Measuring with claude /context…",
             { Error: { } error } => "Could not measure the context: " + error,
-            { Running: true } => "Measuring again…",
             _ => ""
         };
-        retry.IsVisible = usage is { Error: not null, Running: false };
+        // While it measures again the failure and its Retry stay where they are, so nothing moves.
+        retry.IsVisible = usage is { Error: not null } and not { Running: true, Breakdown: null };
+        retry.IsEnabled = usage is { Running: false };
         // A finished measurement has no line, so the row goes too rather than leaving an empty gap.
         status.IsVisible = message.Text is { Length: > 0 } || retry.IsVisible;
     }

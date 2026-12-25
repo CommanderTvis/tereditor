@@ -414,6 +414,13 @@ internal static class Program
             LanguageRefactoringChecks.Run(root).GetAwaiter().GetResult();
             return;
         }
+        if (args.SequenceEqual(["--agent-refresh"]))
+        {
+            AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false }).UseSkia().SetupWithoutStarting();
+            SynchronizationContext.SetSynchronizationContext(new AvaloniaSynchronizationContext(Dispatcher.UIThread, DispatcherPriority.Normal));
+            RefreshButtonChecks.Run();
+            return;
+        }
         if (args.SequenceEqual(["--lsp-on-demand"]))
         {
             LanguageOnDemandChecks.Run(root).GetAwaiter().GetResult();
@@ -2291,6 +2298,7 @@ internal static class Program
         Gate.Case("pane-retarget", () => { PaneRetargetChecks.Run(root); PaneRetargetChecks.InstructionSections(); });
         Gate.Case("pi-pane", () => { PiChecks.PaneLive(Path.Combine(root, "pi")); AgentUiChecks.PiPaneHeader(); AgentUiChecks.PiSettings(); AgentUiChecks.ManagedButtons(); AgentUiChecks.PiPresentation(); PiTerminalChecks.RunUi(); });
         Gate.Case("agent-effort-pickers", AgentUiChecks.EffortPickers);
+        Gate.Case("agent-refresh", RefreshButtonChecks.Run);
         Gate.Case("agent-context", AgentContextChecks.Run);
         Gate.Case("content-ui", () => ContentChecks.RunUi(root));
         Gate.Case("claude-chat-e2e", () => { ClaudeChatE2E.TabClicks(root); ClaudeChatE2E.Run(root); ClaudeChatE2E.StartWork(root); ClaudeChatDraftE2E.Run(root); });
