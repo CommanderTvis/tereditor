@@ -589,7 +589,7 @@ jobs:
 
           | Artifact | Purpose |
           |---|---|
-          | tereditor-nightly.dmg | Apple silicon disk image. macOS blocks the first launch: move tereditor to Applications, then run this command in Terminal: xattr -dr com.apple.quarantine /Applications/tereditor.app |
+          | tereditor-nightly.dmg | macOS app for Apple silicon. Move it from the .dmg to Applications, then run in Terminal: xattr -dr com.apple.quarantine /Applications/tereditor.app |
           | tereditor-nightly.apk | Android client for a tereditor host. |
           | tereditor-nightly-linux-x64.AppImage, tereditor-nightly-linux-arm64.AppImage | Linux desktop for glibc 2.35 or newer (Ubuntu 22.04 and newer). Run with --appimage-extract-and-run when FUSE is unavailable. |
           | tereditor-headless-nightly-linux-x64.tar.gz, tereditor-headless-nightly-linux-arm64.tar.gz | Headless host for Linux x64 and ARM64. scripts/headless-cloud-setup.sh installs it. |
