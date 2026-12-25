@@ -7,14 +7,17 @@ using Tereditor.UI.Panels;
 
 namespace Tereditor.Checks;
 
-/// <summary>The shell uninstall's one question, answered on a real terminal: the script is pasted into interactive shells, or piped into one.</summary>
+/// <summary>The shell scripts on a real terminal: pasted into interactive shells, or piped into one.</summary>
 internal static partial class HostLaunchChecks
 {
+    private static (string Path, string Arguments)[] Shells() =>
+        new (string Path, string Arguments)[] { ("/bin/sh", "-i"), ("/bin/bash", "--norc --noprofile -i"), ("/bin/zsh", "-f -i") }
+            .Where(shell => File.Exists(shell.Path)).ToArray();
+
     private static async Task CheckUninstallQuestion(string scratch, string script)
     {
         const string plain = "env -i HOME='{0}' PATH=/usr/bin:/bin:/usr/sbin:/sbin TERM=dumb ";
-        var shells = new (string Path, string Arguments)[] { ("/bin/sh", "-i"), ("/bin/bash", "--norc --noprofile -i"), ("/bin/zsh", "-f -i") }
-            .Where(shell => File.Exists(shell.Path)).ToArray();
+        var shells = Shells();
         await using var terminals = new PtyTerminalService(shell: "/bin/sh");
         var number = 0;
         foreach (var shell in shells)
@@ -107,6 +110,8 @@ internal static partial class HostLaunchChecks
             foreach (var line in text.Split('\n').SkipLast(1))
                 await session.WriteAsync(Encoding.UTF8.GetBytes(line + "\r"));
         }
+
+        public async Task CtrlC() => await session.WriteAsync(new byte[] { 3 });
 
         public async Task Wait(string text, string what)
         {

@@ -187,6 +187,12 @@ internal static partial class HostLaunchChecks
         }
 
         Require(HostLaunch.All.Concat(HostLaunch.Uninstall).All(option => !option.Command.Contains("purge") && !option.Steps.Contains("purge") && !option.Steps.Contains("change ", StringComparison.OrdinalIgnoreCase) && !option.Steps.Contains(" line first")), "No command asks the reader to edit it first.");
+        Require(windowsInstall.StartsWith("& {", StringComparison.Ordinal) && windowsInstall.TrimEnd().EndsWith('}') && !System.Text.RegularExpressions.Regex.IsMatch(windowsInstall, @"\bexit\b"), "The Windows start command runs as one block and never exits the visitor's PowerShell.");
+        foreach (var id in new[] { "macos-script", "linux-script" })
+        {
+            var start = HostLaunch.All.Single(option => option.Id == id).Command;
+            Require(start.StartsWith("start_tereditor_host() (\nset -eu\n", StringComparison.Ordinal) && start.TrimEnd().EndsWith("\n)\nstart_tereditor_host", StringComparison.Ordinal), id + " is one function with a subshell body, called last.");
+        }
         Require(windowsUninstall.Contains("Read-Host") && windowsUninstall.Contains("IsInputRedirected") && windowsUninstall.Contains("$answer -match '^(y|yes)$'") && windowsUninstall.StartsWith("& {", StringComparison.Ordinal) && windowsUninstall.TrimEnd().EndsWith('}'), "The Windows uninstall asks on a console, deletes only on yes and runs as one block.");
         Require(unixUninstall.Contains("read -r answer < /dev/tty") && unixUninstall.TrimEnd().EndsWith("\n)\nuninstall_tereditor_host", StringComparison.Ordinal), "The shell uninstall is one function, called last, that reads its answer from the terminal.");
 
@@ -251,6 +257,7 @@ internal static partial class HostLaunchChecks
             }
             // Off the UI thread: the checks' dispatcher is not pumped while this waits.
             Task.Run(() => CheckUninstallQuestion(scratch, unixUninstall)).GetAwaiter().GetResult();
+            Task.Run(() => CheckStartCommands(scratch, unixUninstall)).GetAwaiter().GetResult();
         }
         finally { Directory.Delete(scratch, true); }
     }

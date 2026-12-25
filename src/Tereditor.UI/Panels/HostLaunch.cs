@@ -39,6 +39,17 @@ public static class HostLaunch
     public const string WindowsDirectory = @"%LOCALAPPDATA%\tereditor-host";
 
     private const string UnixDirLine = "dir=\"" + UnixDirectory + "\"";
+    // The start scripts are pasted into an interactive shell, like the uninstall: one function with a subshell body, called on the
+    // last line, so set -eu, exit and the trap never reach that shell. The host stays a foreground job, so Ctrl+C still stops it.
+    // After the install folder exists, the trap names the step that failed.
+    private const string UnixFailed =
+        "[ $? -eq 0 ] || echo \"The host did not start. This step failed: $step. Run the uninstall command before you try again.\" >&2";
+    private const string UnixHostEnd = """
+        [ "$code" -eq 0 ] || [ "$code" -eq 130 ] || echo "The host stopped with exit code $code." >&2
+        exit "$code"
+        )
+        start_tereditor_host
+        """;
     private const string UnixGuard = """
         set -eu
         [ "$(id -u)" -ne 0 ] || { echo 'Run this as a normal user, not as root.' >&2; exit 1; }
@@ -50,6 +61,7 @@ public static class HostLaunch
         new("windows-script", HostOs.Windows, "PowerShell script",
             "Run in PowerShell as a normal user, in your project folder. It downloads the nightly build, checks it against SHA256SUMS and starts the host. It installs only into " + WindowsDirectory + " and writes manifest.txt there. It adds no service, PATH entry or registry key.",
             $$"""
+            & {
             $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
             $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
             if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'Run this as a normal user, not as administrator.' }
@@ -73,31 +85,42 @@ public static class HostLaunch
             $run = Start-Process "$dir\files\host\tereditor-host.exe" -WorkingDirectory $env:TEREDITOR_ROOT -NoNewWindow -PassThru
             Set-Content -LiteralPath "$dir\host.pid" -Value $run.Id
             $run.WaitForExit()
+            }
             """),
         new("macos-script", HostOs.MacOs, "Shell script",
             "Run in Terminal as a normal user, in your project folder. Needs an Apple silicon Mac. It downloads the nightly disk image, checks it against SHA256SUMS, copies the app into " + UnixDirectory + " and runs its host without a window. It writes manifest.txt there and changes nothing else.",
             $$"""
+            start_tereditor_host() (
             {{UnixGuard}}
             name=tereditor-nightly.dmg
             base=https://github.com/CommanderTvis/tereditor/releases/download/nightly
             {{UnixDirLine}}
             [ ! -e "$dir" ] || { echo "Already installed in $dir. Run the uninstall command first." >&2; exit 1; }
             mkdir -p "$dir"
+            step='writing manifest.txt'
+            trap '{{UnixFailed}}; hdiutil detach -quiet "$dir/mnt" 2>/dev/null || true' EXIT
             printf '%s\n' '{{Marker}}' "source=$base/$name" release=nightly "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "state=$HOME/.tereditor/host" "path=$dir/$name" "path=$dir/SHA256SUMS" "path=$dir/mnt" "path=$dir/tereditor.app" "path=$dir/host.pid" > "$dir/manifest.txt"
-            trap 'hdiutil detach -quiet "$dir/mnt" 2>/dev/null || true' EXIT
+            step="download of $name"
             curl -fsSL -o "$dir/$name" "$base/$name"
+            step='download of SHA256SUMS'
             curl -fsSL -o "$dir/SHA256SUMS" "$base/SHA256SUMS"
+            step="checksum check of $name"
             (cd "$dir" && grep " $name\$" SHA256SUMS | shasum -a 256 -c -)
             echo "sha256=$(grep " $name\$" "$dir/SHA256SUMS" | cut -d' ' -f1)" >> "$dir/manifest.txt"
+            step="copy of the app out of $name"
             hdiutil attach -nobrowse -readonly -quiet -mountpoint "$dir/mnt" "$dir/$name"
             ditto "$dir/mnt/tereditor.app" "$dir/tereditor.app"
             hdiutil detach -quiet "$dir/mnt"
             rm -f -- "$dir/$name"
-            TEREDITOR_ROOT="$PWD" sh -c 'echo $$ >"$0"; exec "$@"' "$dir/host.pid" "$dir/tereditor.app/Contents/MacOS/tereditor" --host-only
+            trap - EXIT
+            code=0
+            TEREDITOR_ROOT="$PWD" sh -c 'echo $$ >"$0"; exec "$@"' "$dir/host.pid" "$dir/tereditor.app/Contents/MacOS/tereditor" --host-only || code=$?
+            {{UnixHostEnd}}
             """),
         new("linux-script", HostOs.Linux, "Shell script",
             "Run in a terminal as a normal user, in your project folder. It downloads the nightly AppImage, checks it against SHA256SUMS, unpacks it into " + UnixDirectory + " and runs its host without a window. It writes manifest.txt there and changes nothing else.",
             $$"""
+            start_tereditor_host() (
             {{UnixGuard}}
             case "$(uname -m)" in x86_64) arch=x64 ;; aarch64 | arm64) arch=arm64 ;; *) echo 'No build for this processor.' >&2; exit 1 ;; esac
             name="tereditor-nightly-linux-$arch.AppImage"
@@ -105,15 +128,24 @@ public static class HostLaunch
             {{UnixDirLine}}
             [ ! -e "$dir" ] || { echo "Already installed in $dir. Run the uninstall command first." >&2; exit 1; }
             mkdir -p "$dir"
+            step='writing manifest.txt'
+            trap '{{UnixFailed}}' EXIT
             printf '%s\n' '{{Marker}}' "source=$base/$name" release=nightly "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "state=$HOME/.tereditor/host" "path=$dir/$name" "path=$dir/SHA256SUMS" "path=$dir/squashfs-root" "path=$dir/host.pid" > "$dir/manifest.txt"
+            step="download of $name"
             curl -fsSL -o "$dir/$name" "$base/$name"
+            step='download of SHA256SUMS'
             curl -fsSL -o "$dir/SHA256SUMS" "$base/SHA256SUMS"
+            step="checksum check of $name"
             (cd "$dir" && grep " $name\$" SHA256SUMS | sha256sum -c -)
             echo "sha256=$(grep " $name\$" "$dir/SHA256SUMS" | cut -d' ' -f1)" >> "$dir/manifest.txt"
+            step="unpacking of $name"
             chmod +x "$dir/$name"
             (cd "$dir" && "./$name" --appimage-extract > /dev/null)
             rm -f -- "$dir/$name"
-            TEREDITOR_ROOT="$PWD" sh -c 'echo $$ >"$0"; exec "$@"' "$dir/host.pid" "$dir/squashfs-root/AppRun" --host-only
+            trap - EXIT
+            code=0
+            TEREDITOR_ROOT="$PWD" sh -c 'echo $$ >"$0"; exec "$@"' "$dir/host.pid" "$dir/squashfs-root/AppRun" --host-only || code=$?
+            {{UnixHostEnd}}
             """),
     ];
 
