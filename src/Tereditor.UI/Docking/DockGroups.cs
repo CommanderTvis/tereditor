@@ -713,6 +713,37 @@ public sealed partial class DockSurface
         };
     }
 
+    // The entries of a tab that stands for one file on disk: empty for other tabs and while the root is not known.
+    private List<Control> PathEntries(DockTab tab, Control geometry)
+    {
+        List<Control> entries = [];
+        if (tab.IsTool || tab.Kind == "terminal" || tab.Path.Length == 0 || WorkspaceRoot?.Invoke() is not { Length: > 0 } root
+            || Uri.TryCreate(tab.Path, UriKind.Absolute, out var uri) && !uri.IsFile) return entries;
+        // Same labels as the Files tree: Copy relative path is workspace-relative, Copy absolute path is the host's path.
+        var rooted = Path.IsPathRooted(tab.Path);
+        var copyRelative = Ui.IconMenu("Copy relative path", () => _ = CopyTextAsync(geometry, rooted ? Path.GetRelativePath(root, tab.Path) : tab.Path), ActionIcon.CopyPath);
+        copyRelative.Name = "TabCopyRelativePath";
+        var copyAbsolute = Ui.IconMenu("Copy absolute path", () => _ = CopyTextAsync(geometry, rooted ? tab.Path : Path.Combine(root, tab.Path)), ActionIcon.CopyAbsolutePath);
+        copyAbsolute.Name = "TabCopyPath";
+        entries.Add(copyRelative);
+        entries.Add(copyAbsolute);
+        // Only a file inside the workspace has a node in the Files tree.
+        var inTree = rooted ? HostPaths.Relative(root, tab.Path) : tab.Path;
+        if (ShowInDirectory is not null && HostPaths.StaysInside(inTree))
+        {
+            var reveal = Ui.Menu("Show in directory", () => ShowInDirectory(inTree.Replace('\\', '/')));
+            reveal.Name = "TabShowInDirectory";
+            entries.Add(reveal);
+        }
+        if (FileManager is var (label, show))
+        {
+            var onDisk = Ui.Menu(label, () => show(tab.Path));
+            onDisk.Name = "TabRevealInFileManager";
+            entries.Add(onDisk);
+        }
+        return entries;
+    }
+
     private ContextMenu TabMenu(DockGroup group, DockTab tab, Control geometry)
     {
         // A terminal's title changes in place (Retitle), so its actions read the tab as it is now.
@@ -738,26 +769,11 @@ public sealed partial class DockSurface
             menu.Items.Add(rename);
         }
         if (tab.Kind is "terminal" or "plugin") AddLazyItems(menu, () => TabMenuItems?.Invoke(Current()) ?? []);
-        if (!tab.IsTool && tab.Kind != "terminal" && tab.Path.Length > 0 && WorkspaceRoot?.Invoke() is { Length: > 0 } root
-            && !(Uri.TryCreate(tab.Path, UriKind.Absolute, out var uri) && !uri.IsFile))
-        {
-            // Same labels as the Files tree: Copy relative path is workspace-relative, Copy absolute path is the host's path.
-            var rooted = Path.IsPathRooted(tab.Path);
-            var copyRelative = Ui.IconMenu("Copy relative path", () => _ = CopyTextAsync(geometry, rooted ? Path.GetRelativePath(root, tab.Path) : tab.Path), ActionIcon.CopyPath);
-            copyRelative.Name = "TabCopyRelativePath";
-            var copyAbsolute = Ui.IconMenu("Copy absolute path", () => _ = CopyTextAsync(geometry, rooted ? tab.Path : Path.Combine(root, tab.Path)), ActionIcon.CopyAbsolutePath);
-            copyAbsolute.Name = "TabCopyPath";
-            menu.Items.Add(copyRelative);
-            menu.Items.Add(copyAbsolute);
-            // Only a file inside the workspace has a node in the Files tree.
-            var inTree = rooted ? HostPaths.Relative(root, tab.Path) : tab.Path;
-            if (ShowInDirectory is not null && !HostPaths.IsAbsolute(inTree) && inTree != ".." && !inTree.StartsWith("../", StringComparison.Ordinal) && !inTree.StartsWith(@"..\", StringComparison.Ordinal))
-            {
-                var reveal = Ui.Menu("Show in directory", () => ShowInDirectory(inTree.Replace('\\', '/')));
-                reveal.Name = "TabShowInDirectory";
-                menu.Items.Add(reveal);
-            }
-        }
+        // A strip restored at startup builds its menus before the host has named the workspace's root, so the path
+        // entries are then added as the menu first opens.
+        var pathEntries = PathEntries(tab, geometry);
+        foreach (var entry in pathEntries) menu.Items.Add(entry);
+        var pathEnd = menu.Items.Count;
         // Removing a group merges its tabs into a neighbour rather than closing them, so the entry shows only where it can act.
         if (RemoveGroupMenuItem(group).IsEnabled) menu.Items.Add(Ui.Menu("Close group", () => RemoveGroup(group.Id)));
         var vertical = group.Region == "center";
@@ -798,6 +814,18 @@ public sealed partial class DockSurface
         }
         ShowMoves();
         menu.Opening += (_, _) => ShowMoves();
+        if (pathEntries.Count == 0)
+        {
+            // Held by the item that follows them: plugin items added above it shift every index.
+            var following = menu.Items[pathEnd];
+            menu.Opening += (_, _) =>
+            {
+                if (pathEntries.Count > 0) return;
+                pathEntries = PathEntries(tab, geometry);
+                var at = menu.Items.IndexOf(following);
+                foreach (var entry in pathEntries) menu.Items.Insert(at++, entry);
+            };
+        }
         // Making a pane is a vertical-strip gesture; managing one works in either orientation.
         if (group.Region == "center" && !tab.IsTool && (vertical || pane is not null))
         {

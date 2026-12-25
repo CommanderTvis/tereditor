@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.Extensions.DependencyInjection;
+
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -92,6 +96,102 @@ internal static class MenuLayoutChecks
         Require(!shell.ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name == "TabShowInDirectory"), "A terminal tab does not offer Show in directory.");
         shell.ContextMenu.Close();
         Console.WriteLine("PASS menu layout: Group with lists every tab and groups a non-neighbor, Show in directory reveals deep files");
+        app.Window.Layout.Close(app.Center, "terminal:menu");
+        FileManagerEntry(root);
+    }
+
+    // A file tab's menu offers the file manager for files inside and outside the workspace, and only where the host's
+    // files are on this computer. Both ways to a real file manager are faked.
+    private static void FileManagerEntry(string root)
+    {
+        var workspace = Path.Combine(root, "tab-reveal", "work");
+        Directory.CreateDirectory(Path.Combine(workspace, "sub"));
+        File.WriteAllText(Path.Combine(workspace, "sub", "in.txt"), "in");
+        var outside = Path.Combine(root, "tab-reveal", "out.txt");
+        File.WriteAllText(outside, "out");
+        var label = Tereditor.Host.Core.FileManagerReveal.Label(OperatingSystem.IsMacOS(), OperatingSystem.IsWindows());
+        using (var app = new Tereditor.Checks.E2E.E2eWorkspace(workspace))
+        {
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => app.Window.WorkspaceMounted);
+            var inside = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            var direct = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            app.Host.Revealing = action => inside.Enqueue(action.Path);
+            app.Window.RevealOutsideWorkspace = direct.Enqueue;
+
+            var menu = TabMenuOf(app, "sub/in.txt");
+            var names = menu.Items.OfType<MenuItem>().Select(item => item.Name).ToList();
+            var reveal = menu.Items.OfType<MenuItem>().Single(item => item.Name == "TabRevealInFileManager");
+            Require(Equals(reveal.Header, label) && names.IndexOf("TabRevealInFileManager") == names.IndexOf("TabShowInDirectory") + 1,
+                $"'{label}' follows Show in directory.");
+            Choose(menu, reveal);
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => !inside.IsEmpty);
+            Require(inside.SequenceEqual(["sub/in.txt"]) && direct.IsEmpty, "A file inside the workspace is revealed through the host, as the Files tree does.");
+
+            // Such a tab comes from a terminal link or a plugin; here its tab is placed as the layout keeps it.
+            app.Window.Layout.Open(app.Tabs.Single(tab => tab.Path == "sub/in.txt") with { Id = "file:" + outside, Title = "out.txt", Path = outside }, true);
+            menu = TabMenuOf(app, outside);
+            Require(!menu.Items.OfType<MenuItem>().Any(item => item.Name == "TabShowInDirectory"), "A file outside the workspace has no node to show.");
+            reveal = menu.Items.OfType<MenuItem>().Single(item => item.Name == "TabRevealInFileManager");
+            Choose(menu, reveal);
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => !direct.IsEmpty);
+            Require(direct.SequenceEqual([outside]) && inside.Count == 1, "A file outside the workspace is revealed by its own path.");
+
+            File.Delete(outside);
+            var error = app.Window.FindControl<TextBlock>("WorkspaceError")!;
+            reveal.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => error.IsVisible && error.Text == $"{outside} no longer exists");
+            Require(direct.Count == 1, "A deleted file is reported, not handed to the file manager.");
+
+            app.Window.Layout.Open(new("terminal:reveal", "Shell", "terminal"), false);
+            var shell = app.Find<Button>("Tab_terminal_reveal");
+            app.Click(shell, mouseButton: Avalonia.Input.MouseButton.Right);
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => shell.ContextMenu!.IsOpen);
+            Require(!shell.ContextMenu!.Items.OfType<MenuItem>().Any(item => item.Name == "TabRevealInFileManager"), "A terminal tab has no file to reveal.");
+            shell.ContextMenu.Close();
+        }
+
+        using (var app = new Tereditor.Checks.E2E.E2eWorkspace(workspace))
+        {
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => app.Window.WorkspaceMounted && app.Tabs.Any(tab => tab.Path == "sub/in.txt"));
+            var menu = TabMenuOf(app, "sub/in.txt");
+            var names = menu.Items.OfType<MenuItem>().Select(item => item.Name).ToList();
+            var first = names.IndexOf("TabCopyRelativePath");
+            Require(first > 0 && names.Skip(first).Take(4).SequenceEqual(["TabCopyRelativePath", "TabCopyPath", "TabShowInDirectory", "TabRevealInFileManager"]),
+                "A file tab restored at startup offers its path entries in order: " + string.Join(", ", names));
+            menu.Close();
+        }
+
+        var server = Tereditor.Host.Remote.RemoteServer.Create(workspace, System.Net.IPAddress.Loopback, 0, "tab-reveal", workspace + "-state");
+        try
+        {
+            Task.Run(() => server.StartAsync()).GetAwaiter().GetResult();
+            var endpoint = new Uri(server.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single());
+            using var terminals = new Tereditor.Host.Client.RemoteTerminalAdapter(endpoint, "tab-reveal");
+            using var app = new Tereditor.Checks.E2E.E2eWorkspace(endpoint, "tab-reveal", workspace, workspace + "-remote-profile", workspace, terminals: new Tereditor.Checks.E2E.E2eTerminals(terminals));
+            Tereditor.Checks.E2E.E2eWorkspace.Until(() => app.Window.WorkspaceMounted);
+            var menu = TabMenuOf(app, "sub/in.txt");
+            Require(menu.Items.OfType<MenuItem>().Any(item => item.Name == "TabCopyPath") && !menu.Items.OfType<MenuItem>().Any(item => item.Name == "TabRevealInFileManager"),
+                "A remote host's files are on another computer, so its tabs offer no file manager.");
+            menu.Close();
+        }
+        finally { Task.Run(async () => { await server.StopAsync(); await server.DisposeAsync(); }).GetAwaiter().GetResult(); }
+        Console.WriteLine("PASS menu layout: a file tab reveals in the file manager, inside and outside the workspace, on a local host only");
+    }
+
+    private static ContextMenu TabMenuOf(Tereditor.Checks.E2E.E2eWorkspace app, string path)
+    {
+        if (!Path.IsPathRooted(path)) _ = app.Window.OpenDocumentAsync(path, true);
+        Tereditor.Checks.E2E.E2eWorkspace.Until(() => app.Tabs.Any(tab => tab.Path == path));
+        var button = app.Tab(path);
+        app.Click(button, mouseButton: Avalonia.Input.MouseButton.Right);
+        Tereditor.Checks.E2E.E2eWorkspace.Until(() => button.ContextMenu!.IsOpen);
+        return button.ContextMenu!;
+    }
+
+    private static void Choose(ContextMenu menu, MenuItem item)
+    {
+        item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+        menu.Close();
     }
 
     internal static void Run()

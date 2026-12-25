@@ -333,6 +333,11 @@ the Files tree; terminal and tool tabs offer neither. They copy the host-side pa
 Right after them a file inside the workspace root also offers Show in directory (no icon): it shows the Files pane
 (restoring or unfolding it as needed), lists and expands the file's parent folders, and selects and scrolls the file's
 node into view. It is hidden for tabs without a workspace file and for files outside the root.
+Next comes the file manager entry, named as in the Files tree (Reveal in Finder, Show in Explorer, Show in file manager).
+It reveals through the same code as the tree's entry, so a deleted file shows the same error. A file outside the root has it
+too, and goes to this computer's file manager directly. A remote host, the browser and Android leave it out.
+A strip restored at startup builds its menus before the workspace root is known: the path entries are then added as the
+menu first opens.
 
 Terminal tab context menus include Rename in Projects and side tool strips. The name prompt
 starts with the current title; cancellation, blank and unchanged names leave it alone. Accepted names

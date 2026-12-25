@@ -16,6 +16,10 @@ internal static class HostPaths
             ? normalizedPath[prefix.Length..] : path;
     }
 
+    /// <summary>Whether <see cref="Relative"/>'s result names something under the root.</summary>
+    internal static bool StaysInside(string relative) => !IsAbsolute(relative) && relative != ".." &&
+        !relative.StartsWith("../", StringComparison.Ordinal) && !relative.StartsWith(@"..\", StringComparison.Ordinal);
+
     // Workspace-relative paths travel with '/' on every host (ThinkRail #775); the Files tree joins and splits them
     // the same way rather than with the client's separator, so a Windows client or host cannot split one path two ways.
     internal static string Parent(string relative)

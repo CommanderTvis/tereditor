@@ -733,7 +733,14 @@ internal sealed class E2eHost(IProjectServices inner, E2eHost? shared = null) : 
     public ValueTask<PrDraft> PreviewPrAsync(CancellationToken ct = default) => inner.PreviewPrAsync(ct);
     public ValueTask<PrResult> OpenPrAsync(PrRequest request, CancellationToken ct = default) => inner.OpenPrAsync(request, ct);
     public ValueTask<IReadOnlyList<EditorInfo>> ListEditorsAsync(CancellationToken ct = default) => inner.ListEditorsAsync(ct);
-    public ValueTask ApplyFileActionAsync(FileAction action, CancellationToken ct = default) => inner.ApplyFileActionAsync(action, ct);
+    /// <summary>When set, a reveal is handed here instead of the host, so no check starts a file manager.</summary>
+    internal Action<FileAction>? Revealing { get; set; }
+    public ValueTask ApplyFileActionAsync(FileAction action, CancellationToken ct = default)
+    {
+        if (action.Kind != "reveal" || Rules.Revealing is not { } fake) return inner.ApplyFileActionAsync(action, ct);
+        fake(action);
+        return default;
+    }
     public ValueTask OpenInEditorAsync(string editorId, string worktreePath, CancellationToken ct = default) => inner.OpenInEditorAsync(editorId, worktreePath, ct);
     /// <summary>Runs as a listing of a project's workspaces reaches the host, off the dispatcher.</summary>
     internal Action<string>? Listing { get; set; }

@@ -185,6 +185,35 @@ public sealed partial class WorkbenchWindow
     // Each platform's file manager has its own name, and the wrong one reads as a bug.
     private static readonly string RevealLabel = Tereditor.Host.Core.FileManagerReveal.Label(OperatingSystem.IsMacOS(), OperatingSystem.IsWindows());
 
+    /// <summary>What the file menus call the file manager; null where the host's files are not on this computer.</summary>
+    private string? FileRevealLabel => remote || OperatingSystem.IsBrowser() || OperatingSystem.IsAndroid() ? null : RevealLabel;
+
+    /// <summary>Shows a file outside the workspace in this computer's file manager; checks replace it.</summary>
+    internal Action<string> RevealOutsideWorkspace { get; set; } = Tereditor.Host.Core.FileManagerReveal.Reveal;
+
+    // The Files tree and the tab menus reveal through here. The host's file actions stay inside the workspace, so a file
+    // outside it, which only a local host offers, goes to the file manager directly, as a plugin's reveal does.
+    private async Task RevealOnDiskAsync(ActionTarget at, string path)
+    {
+        var relative = HostPaths.IsAbsolute(path) ? HostPaths.Relative(at.Workspace, path) : path;
+        if (HostPaths.StaysInside(relative))
+        {
+            await FileActionAsync(at, new("reveal", OperatingSystem.IsWindows() ? relative.Replace('\\', '/') : relative));
+            return;
+        }
+        var reveal = RevealOutsideWorkspace;
+        try
+        {
+            await Task.Run(() =>
+            {
+                var full = Path.GetFullPath(path, at.Workspace);
+                if (!File.Exists(full) && !Directory.Exists(full)) throw new FileNotFoundException($"{path} no longer exists", full);
+                reveal(full);
+            }, lifetime.Token);
+        }
+        catch (Exception error) when (error is not OperationCanceledException) { Report(error); }
+    }
+
     private ContextMenu FileActions(ProjectFile file, Action expand)
     {
         // New creates inside a folder row and beside a file row; a compact chain's row stands for its deepest folder.
@@ -204,7 +233,7 @@ public sealed partial class WorkbenchWindow
         Add("New folder…", "FileNodeNewFolder", () => _ = CreatePathAsync(at, into, true, expand), ActionIcon.NewFolder);
         menu.Items.Add(new Separator());
         // The file lives on the host's machine, so a remote host has no file manager to show it in.
-        if (!remote) Add(RevealLabel, "FileNodeReveal", () => _ = FileActionAsync(at, new("reveal", file.Path)));
+        if (FileRevealLabel is { } revealLabel) Add(revealLabel, "FileNodeReveal", () => _ = RevealOnDiskAsync(at, file.Path));
         Add("Copy relative path", "FileNodeCopyRelativePath", () => _ = CopyTextAsync(file.Path), ActionIcon.CopyPath);
         Add("Copy absolute path", "FileNodeCopyPath", () => _ = CopyTextAsync(Path.Combine(workspaceRoot, file.Path)), ActionIcon.CopyAbsolutePath);
         Add("Rename…", "FileNodeRename", () => _ = RenamePathAsync(at, file));

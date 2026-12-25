@@ -75,6 +75,11 @@ public sealed partial class DockSurface : Grid
     public Func<string>? WorkspaceRoot { get; set; }
     /// <summary>Shows a workspace-relative file in the Files tree; the tab menu offers it for files inside the workspace.</summary>
     public Action<string>? ShowInDirectory { get; set; }
+    /// <summary>
+    /// The platform's name for the file manager and how to show a file tab's path in it, for files inside and outside the
+    /// workspace; null where the host's files are not on this computer.
+    /// </summary>
+    internal (string Label, Action<string> Reveal)? FileManager { get; set; }
     /// <summary>Whether a control under a dragged terminal belongs to another workspace or project, where it is never dropped.</summary>
     public Func<Control, bool>? ForeignWorkspace { get; set; }
     public Func<DockTab, bool>? IsModified { get; set; }
