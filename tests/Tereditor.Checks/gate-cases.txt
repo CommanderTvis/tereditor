@@ -351,3 +351,4 @@ companion-header
 menu-placement
 visualize-pane
 air-context-off
+agent-refresh

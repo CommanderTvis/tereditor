@@ -2307,7 +2307,6 @@ internal static class Program
         Gate.Case("pane-retarget", () => { PaneRetargetChecks.Run(root); PaneRetargetChecks.InstructionSections(); });
         Gate.Case("pi-pane", () => { PiChecks.PaneLive(Path.Combine(root, "pi")); AgentUiChecks.PiPaneHeader(); AgentUiChecks.PiSettings(); AgentUiChecks.ManagedButtons(); AgentUiChecks.PiPresentation(); PiTerminalChecks.RunUi(); });
         Gate.Case("agent-effort-pickers", AgentUiChecks.EffortPickers);
-        Gate.Case("agent-refresh", RefreshButtonChecks.Run);
         Gate.Case("agent-context", AgentContextChecks.Run);
         Gate.Case("content-ui", () => ContentChecks.RunUi(root));
         Gate.Case("claude-chat-e2e", () => { ClaudeChatE2E.TabClicks(root); ClaudeChatE2E.Run(root); ClaudeChatE2E.StartWork(root); ClaudeChatDraftE2E.Run(root); });
@@ -2408,6 +2407,7 @@ internal static class Program
         Gate.Case("menu-placement", MenuPlacementChecks.Run);
         Gate.Case("visualize-pane", VisualizePaneChecks.Run);
         Gate.Case("air-context-off", () => Task.Run(() => AirContextChecks.OffSwitches(root)).GetAwaiter().GetResult());
+        Gate.Case("agent-refresh", RefreshButtonChecks.Run);
         Console.WriteLine("PASS prototype checks and open-world runtime");
     }
 
