@@ -139,7 +139,7 @@ The `lsp_*` tools take a path relative to the root (`demo/Shapes.cs`) or an abso
 
 ### The Blueprint format
 
-`blueprint_check` describes the Blueprint format in brief. An agent gets the full format reference by calling it with `reference: true`.
+A Blueprint is a Markdown file, `BLUEPRINT.md`. It begins with a YAML block that holds the [A2UI](https://a2ui.org) components and their values. A comment in the text shows where a component belongs and says in words what it is. `blueprint_check` lists the components and names every problem with its line. It also describes the format in brief. An agent gets the full format reference by calling it with `reference: true`.
 
 ## Languages
 

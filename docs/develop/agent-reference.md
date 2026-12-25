@@ -325,7 +325,7 @@ Run: `dotnet run --project tests/Tereditor.Checks -c Release -- <mode>`. Modes a
 | `--context` | Air Context consent over direct and WebSocket hosts, the plugin's lifecycle when disabled, migration of older state, and project-wide consent. |
 | `--context-ui` | The Context consent window: unchecked by default, cancel without download, explicit accept and download. |
 | `--air-gateway` | The Air Gateway plugin: detection of `central`, launch contributions, access sources, migration of the old namespace, the host seam over plugin RPC, and its UI (settings, access switching, the header's credits item). |
-| `--blueprint` | Blueprint host and UI: author terminal and companion, staged prose, confirm, raw source, find, narrow layout, start, large ideas and recovery. |
+| `--blueprint` | Blueprint format, host and UI: words of every A2UI component, byte-exact changes, hostile files, concurrent writers, live components in the pane, author terminal and companion, staged prose, confirm, raw source, find, narrow layout, start, large ideas and recovery. |
 | `--blueprint-no-git` | A project without Git starts Blueprint from its Default workspace, and the screen names no branch, change or worktree. |
 | `--discord` | The Discord plugin: presence decisions, IPC against a fake Discord, and status and redaction over WebSocket RPC. |
 | `--visualize`, `--visualize-host` | The Visualize plugin's host (shape validation, revisions, rollback, `visualize_read`, `visualize_clear`, local and remote channels); `--visualize` adds its views and the Mermaid viewer. |

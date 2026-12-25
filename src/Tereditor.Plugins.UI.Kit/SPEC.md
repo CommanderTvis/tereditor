@@ -50,7 +50,7 @@ transcript uses that form. The count reads `3/17` everywhere, and its automation
 ## Frontmatter editor
 
 `FrontmatterEditor` is the one editor for YAML frontmatter, used by the Markdown preview (any `.md`
-file starting with a frontmatter block) and by Blueprint; plugins pass a `FrontmatterBlock`, a commit
+file starting with a frontmatter block); plugins pass a `FrontmatterBlock`, a commit
 callback receiving the whole ordered property list, and optional per-key suggestions. One line per
 property: aligned key column, inline value fields that read as text until hovered or focused, a list as
 small removable chips with a trailing add field, a one-level mapping as nested rows, and a small
@@ -336,6 +336,10 @@ Themes that replace the selected foreground keep Avalonia's existing styled-sele
   thread) rendered to PNG, since the host serves SVG as text. An image that cannot load (unreadable, malformed, unsupported
   scheme) is replaced by a visible `MarkdownImageError` line naming the source and the reason, never a blank gap. The
   drawing is light-themed; a stylesheet's dark media rule is not applied.
+- `MarkdownContext.WebImagesOnClick` makes an image from the web wait: a button names its host, the tooltip its address, and
+  only a click loads it. Blueprint sets it, since an agent writes the text.
+- A document whose first block is a ```yaml fence with a top-level `surfaceId:` is a `BLUEPRINT.md`: that block shows as the closed line
+  "Components and values (YAML)" and opens on a click. HTML comments never show, in any document.
 - Paragraphs containing Markdown images or inline HTML images reserve the full image height,
   including inside table cells, rather than clipping pictures to a fixed text line height.
 - A zoom gesture over a Markdown table scales that table alone (`ZoomableTable`, `MarkdownTableZoom.cs`): trackpad pinch,

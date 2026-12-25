@@ -2,7 +2,7 @@
 
 `Tereditor.A2ui` implements the renderer side of [A2UI](https://a2ui.org) protocol 1.0 with the v1.0 basic catalog
 (`https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json`, MIME type `application/a2ui+json`). It has no UI, host or
-plugin dependency, so the a2ui plugin's host half, its Avalonia renderer (`Tereditor.A2ui.Avalonia`) and the checks share it.
+plugin dependency, so the Agent UI and Blueprint plugins, the Avalonia renderer (`Tereditor.A2ui.Avalonia`) and the checks share it.
 All JSON goes through `System.Text.Json.Nodes`; nothing uses reflection serialization (NativeAOT, browser and Android builds).
 
 ## Versions
@@ -51,12 +51,19 @@ evaluation depth 32, pointer length 1024, `formatString` template depth 100.
 
 ## Tree (`A2uiTree`)
 
-`Build` expands the adjacency list from `root` into `A2uiNode`s. A node's `Key` is the component id plus the template
+`Build` expands the adjacency list from `root`, or from another component a caller names (Blueprint draws each referenced component on its own), into `A2uiNode`s. A node's `Key` is the component id plus the template
 data path it is instantiated for, stable across updates, so a renderer patches the control it made before. `Resolve`
 returns a node's properties evaluated in its scope; `Checks` returns each `@checks` rule's `ValidationResult` (an explicit
 rule message overrides a function's default; a bound result keeps its own); `Accessibility` resolves `@accessibility`;
 `Act` runs an action on a user gesture: an event becomes an `action` message with its context and `userMessage`
 resolved at that moment, a `functionCall` runs locally (with user activation) or routes to the agent.
+
+## Words and media
+
+`A2uiDescription` says what a component is in plain words, one function per catalog kind with its children below it: a choice lists
+its options and what is chosen, an input its label and value, a table its cells. Blueprint writes these into its file.
+`A2uiMediaLoader` reads the images of a surface on the host: local paths only inside the given folders (links resolved first), web
+addresses only as images, 10 MB at most.
 
 ## Checks
 

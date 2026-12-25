@@ -34,7 +34,7 @@ Plugins without restarting the app, where they are grouped by the categories bel
 | --- | --- | --- |
 | Visualize | On | Gives the terminal agent a live drawing surface for Mermaid diagrams and option comparisons. |
 | Agent UI | On | Shows the forms, cards and choices an agent sends with A2UI 1.0, beside its tab. Your answers go back to the agent. See [Agent UI](agent-ui.md). |
-| Blueprint | Off | Authors an interactive `BLUEPRINT.md` with an agent and reacts to your edits. |
+| Blueprint | Off | Writes a plan with an agent in `BLUEPRINT.md`. It is Markdown you can read anywhere, with live controls in the app. The agent hears of your changes. |
 | EPUB Reader | Off | Opens `.epub` books with a table of contents, scrolling and paginated modes, and search. |
 
 ### Version control and integrations
