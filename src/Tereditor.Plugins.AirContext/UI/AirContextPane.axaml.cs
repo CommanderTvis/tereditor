@@ -150,10 +150,11 @@ internal sealed partial class AirContextPane : UserControl
         try
         {
             var result = await Request(context, AirContextContract.Workspace, new(workspace, "check"), current.Token);
-            if (lifetime == current && !current.IsCancellationRequested) ApplyAccount(result);
+            // A sign-in or sign-out started meanwhile owns the text.
+            if (lifetime == current && !current.IsCancellationRequested && !contextBusy) ApplyAccount(result);
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested) { }
-        catch (Exception error) { if (lifetime == current) this.FindControl<TextBlock>("AccountState")!.Text = error.Message; }
+        catch (Exception error) { if (lifetime == current && !contextBusy) this.FindControl<TextBlock>("AccountState")!.Text = error.Message; }
         finally { checking = false; }
     }
 
