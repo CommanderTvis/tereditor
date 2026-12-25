@@ -53,6 +53,8 @@ public sealed class A2uiUI : PluginUIModule
         {
             InstanceTitle = host => clients.Get(host)?.Shown is { } surface ? A2uiClients.Title(surface) : null,
             Items = host => clients.Get(host) is { } client ? [.. client.Surfaces.Select(A2uiClients.Title)] : [],
+            ItemDetails = host => clients.Get(host) is { } client
+                ? [.. client.Surfaces.Select(surface => new CompanionItem(A2uiClients.Title(surface)) { Current = surface == client.Shown })] : [],
             SelectItem = clients.Select
         });
         return () =>
