@@ -1,7 +1,8 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Markup.Xaml;
-using Avalonia.Threading;
+using Avalonia.Media;
 
 using Tereditor.Plugins.UI.Kit;
 
@@ -27,37 +28,42 @@ public sealed partial class HostLaunchView : UserControl
         this.FindControl<TextBlock>("LaunchNotice")!.Text = HostLaunch.LocalNetworkNotice;
         var (first, other) = HostLaunch.Order(os);
         var firstPanel = this.FindControl<StackPanel>("LaunchFirst")!;
-        foreach (var option in first) firstPanel.Children.Add(Card(option));
+        foreach (var option in first) firstPanel.Children.Add(Card(option, option.Title));
         var otherPanel = this.FindControl<StackPanel>("LaunchOther")!;
-        foreach (var option in other) otherPanel.Children.Add(Card(option, withSystem: true));
-        // The uninstall commands sit under the start commands: the visitor's own first, the rest under Other options.
-        var own = HostLaunch.Uninstall.Where(option => option.Os == os).ToArray();
+        foreach (var option in other) otherPanel.Children.Add(Card(option, option.Os + ": " + option.Title));
+        var others = this.FindControl<Expander>("LaunchOtherExpander")!;
+        others.IsVisible = otherPanel.Children.Count > 0;
+        // A visitor whose system is unknown has nothing above, so the choices start open.
+        others.IsExpanded = first.Count == 0;
+        // Uninstall commands: the visitor's own first and unlabeled, the rest named by system.
         var uninstallPanel = this.FindControl<StackPanel>("LaunchUninstall")!;
-        foreach (var option in own) uninstallPanel.Children.Add(Card(option));
-        this.FindControl<TextBlock>("LaunchUninstallHeading")!.IsVisible = own.Length > 0;
-        foreach (var option in HostLaunch.Uninstall.Where(option => option.Os != os)) otherPanel.Children.Add(Card(option, withSystem: true));
-        this.FindControl<Expander>("LaunchOtherExpander")!.IsVisible = otherPanel.Children.Count > 0;
+        foreach (var option in HostLaunch.Uninstall.OrderBy(option => option.Os != os))
+            uninstallPanel.Children.Add(Card(option, option.Os == os ? null : option.Os.ToString()));
     }
 
-    private Control Card(LaunchOption option, bool withSystem = false)
+    private Control Card(LaunchOption option, string? title)
     {
         var card = new StackPanel { Name = "Launch_" + option.Id, Spacing = 8 };
-        card.Children.Add(new TextBlock { Text = withSystem ? option.Os + ": " + option.Title : option.Id.EndsWith("-uninstall") ? "Command" : option.Title, FontSize = 16 });
-        card.Children.Add(new TextBlock { Text = option.Steps, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Ui.Muted });
-        var box = new TextBox { Text = option.Command, IsReadOnly = true, AcceptsReturn = true, FontFamily = Ui.CodeFont, FontSize = 12, MaxHeight = 160, Name = "LaunchCommand_" + option.Id };
-        var copied = new TextBlock { Name = "LaunchCopied_" + option.Id, Text = "Copied", IsVisible = false, Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center };
-        var button = new Button { Name = "LaunchCopy_" + option.Id, Content = "Copy", Height = 36, MinWidth = 72 };
-        button.Click += async (_, _) =>
-        {
-            var ok = await copy(option.Command);
-            copied.Text = ok ? "Copied" : "Copy failed. Select the text and copy it by hand.";
-            copied.IsVisible = true;
-            if (!ok) box.Focus();
-            await Task.Delay(2500);
-            copied.IsVisible = false;
-        };
+        if (title is not null) card.Children.Add(new TextBlock { Text = title, FontSize = 16, TextWrapping = TextWrapping.Wrap });
+        card.Children.Add(new TextBlock { Text = option.Steps, Classes = { "prose" } });
+        // Wrapped, never cut off or scrolled sideways; Copy and selection give the text without the visual breaks.
+        var box = new TextBox { Text = option.Command, IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, FontFamily = Ui.CodeFont, FontSize = 12, MaxHeight = 440, Name = "LaunchCommand_" + option.Id };
+        var copied = new TextBlock { Name = "LaunchCopied_" + option.Id, Text = "Copied", IsVisible = false, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        var button = Ui.Button("Copy", () => _ = CopyAsync(option.Command, box, copied), "copy");
+        button.Name = "LaunchCopy_" + option.Id;
+        Grid.SetColumn(button, 1);
+        card.Children.Add(new Grid { ColumnDefinitions = new("*,Auto"), Children = { copied, button } });
         card.Children.Add(box);
-        card.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { button, copied } });
         return card;
+    }
+
+    private async Task CopyAsync(string command, TextBox box, TextBlock copied)
+    {
+        var ok = await copy(command);
+        copied.Text = ok ? "Copied" : "Copy failed. Select the text and copy it by hand.";
+        copied.IsVisible = true;
+        if (!ok) box.Focus();
+        await Task.Delay(2500);
+        copied.IsVisible = false;
     }
 }

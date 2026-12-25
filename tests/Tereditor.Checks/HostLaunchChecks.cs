@@ -1,8 +1,15 @@
 using System.Diagnostics;
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+
+using Tereditor.Plugins.UI.Kit;
 
 using Tereditor.UI.Panels;
 
@@ -54,12 +61,13 @@ internal static partial class HostLaunchChecks
             Control Named(string name) => all.FirstOrDefault(control => control.Name == name) ?? throw new InvalidOperationException("The view lacks " + name);
             var firstPanel = (Panel)Named("LaunchFirst");
             var otherPanel = (Panel)Named("LaunchOther");
-            Require(((Panel)Named("LaunchUninstall")).Children.Select(card => card.Name).SequenceEqual(["Launch_macos-uninstall"]) && Named("LaunchUninstallHeading").IsVisible, "macOS: its uninstall command sits under the start command.");
+            Require(((Panel)Named("LaunchUninstall")).Children.Select(card => card.Name).SequenceEqual(["Launch_macos-uninstall", "Launch_windows-uninstall", "Launch_linux-uninstall"]), "macOS: its uninstall command comes first.");
+            Require(!((Expander)Named("LaunchUninstallExpander")).IsExpanded && !((Expander)Named("LaunchHelpExpander")).IsExpanded && !((Expander)Named("LaunchOtherExpander")).IsExpanded, "Uninstall, troubleshooting and other options start collapsed.");
             var uninstallCopy = (Button)Named("LaunchCopy_macos-uninstall");
             uninstallCopy.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Require(copied.SequenceEqual([HostLaunch.Uninstall.Single(option => option.Id == "macos-uninstall").Command]), "Copy puts the exact uninstall command on the clipboard.");
             copied.Clear();
-            Require(firstPanel.Children.Single().Name == "Launch_macos-script" && otherPanel.Children.Select(card => card.Name).SequenceEqual(["Launch_windows-script", "Launch_linux-script", "Launch_windows-uninstall", "Launch_linux-uninstall"]), "macOS: its option first, the others under Other options.");
+            Require(firstPanel.Children.Single().Name == "Launch_macos-script" && otherPanel.Children.Select(card => card.Name).SequenceEqual(["Launch_windows-script", "Launch_linux-script"]), "macOS: its option first, the others under Other options.");
             Require(((TextBlock)Named("LaunchNotice")).Text == HostLaunch.LocalNetworkNotice && ((TextBlock)Named("LaunchPairing")).Text == HostLaunch.PairingNotice, "The local-access and pairing notices are on screen.");
             var copy = (Button)Named("LaunchCopy_windows-script");
             var confirmation = (TextBlock)Named("LaunchCopied_windows-script");
@@ -73,14 +81,81 @@ internal static partial class HostLaunchChecks
             var message = (TextBlock)failed.First(control => control.Name == "LaunchCopied_windows-script");
             Require(message.IsVisible && message.Text!.StartsWith("Copy failed"), "A refused clipboard is reported, not hidden.");
             Require(((Panel)failed.First(control => control.Name == "LaunchFirst")).Children.Single().Name == "Launch_windows-script", "Windows: the script comes first.");
-            Require(((Panel)failed.First(control => control.Name == "LaunchUninstall")).Children.Single().Name == "Launch_windows-uninstall", "Windows: its uninstall command is shown.");
+            Require(((Panel)failed.First(control => control.Name == "LaunchUninstall")).Children[0].Name == "Launch_windows-uninstall", "Windows: its uninstall command comes first.");
             var phone = new HostLaunchView(HostOs.Other, _ => Task.FromResult(true));
             window.Content = phone;
             var phoneAll = phone.GetLogicalDescendants().OfType<Control>().ToArray();
             Require(HostLaunch.Uninstall.All(option => phoneAll.Any(control => control.Name == "LaunchCopy_" + option.Id)), "A visitor with no known system still finds every uninstall command.");
+            Require(((Expander)phoneAll.First(control => control.Name == "LaunchOtherExpander")).IsExpanded, "With no system of their own, the visitor sees the start commands open.");
         }
         finally { window.Close(); }
+        CheckLayout();
         Console.WriteLine("PASS host launch: system detection, option order, release asset names, Copy buttons and the local-access notice");
+    }
+
+    // The connect page at a phone's, a laptop's and a wide monitor's width, everything open.
+    private static void CheckLayout()
+    {
+        foreach (var width in new[] { 390, 1000, 1800 })
+        {
+            var view = new HostLaunchView(HostOs.MacOs, _ => Task.FromResult(true));
+            var instructions = new ContentControl { Content = view };
+            var form = new Border { Height = 300 };
+            var columns = new ConnectColumns { Margin = new Thickness(24), Children = { instructions, form } };
+            var window = new Window
+            {
+                Width = width,
+                Height = 3200,
+                Content = new ScrollViewer { Content = columns, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+                RequestedThemeVariant = Ui.Theme.IsLight ? ThemeVariant.Light : ThemeVariant.Dark,
+                Background = Ui.Workspace,
+                Foreground = Ui.TextBrush,
+                FontFamily = Ui.InterfaceFont,
+                FontSize = 14
+            };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                foreach (var expander in view.GetLogicalDescendants().OfType<Expander>()) expander.IsExpanded = expander.Name != "LaunchOtherExpander";
+                Dispatcher.UIThread.RunJobs();
+                Rect In(Visual visual) => new(visual.TranslatePoint(default, window)!.Value, visual.Bounds.Size);
+                var (left, right) = (In(instructions), In(form));
+                var what = $"At {width} px";
+                Require(left.X >= 24 && left.Right <= width - 24 && right.X >= 24 && right.Right <= width - 24, $"{what}: both parts stay inside the margins: {left} {right}");
+                if (width == 390) Require(left.Width == 342 && right.Width == 342 && right.Y >= left.Bottom, $"{what}: one column, instructions first: {left} {right}");
+                else if (width == 1000) Require(left.Width == ConnectColumns.InstructionsWidth && right.Width == ConnectColumns.FormWidth && right.Y >= left.Bottom && Math.Abs(left.Center.X - right.Center.X) <= 1, $"{what}: one centered column, instructions first: {left} {right}");
+                else Require(left.Width == ConnectColumns.InstructionsWidth && right.Width == ConnectColumns.FormWidth && right.X == left.Right + ConnectColumns.ColumnGap && right.Y == left.Y, $"{what}: side by side: {left} {right}");
+
+                var boxes = view.GetVisualDescendants().OfType<TextBox>().Where(box => box.IsEffectivelyVisible).ToArray();
+                Require(boxes.Length >= 4, what + ": the start and uninstall commands are on screen.");
+                foreach (var box in boxes)
+                {
+                    var card = (Panel)box.Parent!;
+                    var copy = card.GetVisualDescendants().OfType<Button>().Single(button => button.Name?.StartsWith("LaunchCopy_", StringComparison.Ordinal) == true);
+                    var (code, button) = (In(box), In(copy));
+                    Require(Math.Abs(button.Right - code.Right) <= 1 && button.Bottom <= code.Y && code.Y - button.Bottom <= 12, $"{what}: Copy sits at the top right of its block: {button} {code}");
+                    var label = copy.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == "Copy");
+                    var icon = copy.GetVisualDescendants().OfType<Border>().Single(border => border.OpacityMask is not null);
+                    var padding = (button.Right - In(label).Right) - (In(icon).X - button.X);
+                    Require(Math.Abs(padding) <= 1 && button.Width < 100, $"{what}: Copy is as wide as its icon and label: {button}");
+                    var scroll = box.GetVisualDescendants().OfType<ScrollViewer>().Single();
+                    Require(scroll.Extent.Width <= scroll.Viewport.Width + 1 && code.X >= left.X && code.Right <= left.Right + 1, $"{what}: no command line is cut off: {scroll.Extent} {scroll.Viewport}");
+                    Require(code.Height > 200 && code.Height <= 440, $"{what}: the command block is tall enough to read: {code}");
+                }
+                foreach (var prose in view.GetVisualDescendants().OfType<TextBlock>().Where(text => text.Classes.Contains("prose") && text.IsEffectivelyVisible))
+                    Require(prose.Bounds.Width <= 540 && In(prose).Right <= left.Right + 1, $"{what}: prose keeps a readable measure: {prose.Bounds}");
+                if (width == 1800)
+                {
+                    // Most lines of the start scripts fit on one row of the block.
+                    var start = boxes.First(box => box.Name == "LaunchCommand_macos-script");
+                    var presenter = start.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single();
+                    var lines = start.Text!.Split('\n').Length;
+                    Require(presenter.TextLayout.TextLines.Count <= lines * 3 / 2, $"{what}: {lines} script lines take {presenter.TextLayout.TextLines.Count} rows.");
+                }
+            }
+            finally { window.Close(); }
+        }
     }
 
     // The scripts are checked as text, parsed with sh -n where a shell exists, and the shell uninstall runs against a fake install in a temp HOME.

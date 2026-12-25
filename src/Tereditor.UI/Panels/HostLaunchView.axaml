@@ -1,15 +1,26 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:kit="using:Tereditor.Plugins.UI.Kit" x:Class="Tereditor.UI.Panels.HostLaunchView">
+  <UserControl.Styles>
+    <!-- Prose keeps a line of about 75 characters; the command blocks use the whole column. -->
+    <Style Selector="TextBlock.prose">
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="MaxWidth" Value="540" />
+      <Setter Property="HorizontalAlignment" Value="Left" />
+      <Setter Property="Foreground" Value="{x:Static kit:Ui.Muted}" />
+    </Style>
+  </UserControl.Styles>
   <StackPanel Spacing="12">
-    <TextBlock Text="Start a host on this computer" FontSize="20" />
-    <TextBlock x:Name="LaunchPairing" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
+    <TextBlock Text="Start a host on this computer" FontSize="20" TextWrapping="Wrap" />
+    <TextBlock x:Name="LaunchPairing" Classes="prose" />
     <StackPanel x:Name="LaunchFirst" Spacing="12" />
-    <TextBlock x:Name="LaunchUninstallHeading" Text="Uninstall the host started from this page" FontSize="16" />
-    <StackPanel x:Name="LaunchUninstall" Spacing="12" />
-    <Expander x:Name="LaunchOtherExpander" Header="Other options">
-      <StackPanel x:Name="LaunchOther" Spacing="12" Margin="0,8,0,0" />
+    <Expander x:Name="LaunchOtherExpander" Header="Other options" HorizontalAlignment="Stretch">
+      <StackPanel x:Name="LaunchOther" Spacing="12" />
     </Expander>
-    <TextBlock Text="If the browser blocks the connection" FontSize="16" />
-    <TextBlock x:Name="LaunchNotice" TextWrapping="Wrap" Foreground="{x:Static kit:Ui.Muted}" />
+    <Expander x:Name="LaunchUninstallExpander" Header="Uninstall the host started from this page" HorizontalAlignment="Stretch">
+      <StackPanel x:Name="LaunchUninstall" Spacing="12" />
+    </Expander>
+    <Expander x:Name="LaunchHelpExpander" Header="If the browser blocks the connection" HorizontalAlignment="Stretch">
+      <TextBlock x:Name="LaunchNotice" Classes="prose" />
+    </Expander>
   </StackPanel>
 </UserControl>

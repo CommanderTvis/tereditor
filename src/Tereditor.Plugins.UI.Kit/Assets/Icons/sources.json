@@ -29,6 +29,7 @@
   "code": "CodeLine",
   "coins": "MoneyDollarCircleLine",
   "collapseVertical": "CollapseVerticalLine",
+  "copy": "FileCopyLine",
   "discord": "DiscordLine",
   "discuss": "DiscussLine",
   "expandVertical": "ExpandVerticalLine",

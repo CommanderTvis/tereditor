@@ -77,9 +77,12 @@ public sealed partial class ConnectWindow : Window
         launch.Click += (_, _) =>
         {
             var body = this.FindControl<ContentControl>("ConnectLaunchBody")!;
-            if (body.Content is not null) { body.Content = null; launch.Content = "Start a host on this computer"; return; }
+            if (body.Content is not null) { body.Content = null; body.IsVisible = false; launch.Content = "Start a host on this computer"; return; }
             var strings = BrowserInterop.PlatformStrings();
             body.Content = new HostLaunchView(HostLaunch.Detect(strings[0] + " " + strings[1], strings[2]), BrowserInterop.CopyText);
+            body.IsVisible = true;
+            // Stacked, the instructions come above the form: show their start.
+            this.FindControl<ScrollViewer>("ConnectScroll")!.Offset = default;
             launch.Content = "Hide the host commands";
         };
         var tailscale = this.FindControl<Button>("ConnectTailscale")!;
