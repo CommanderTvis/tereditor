@@ -221,7 +221,7 @@ and roster registration still precede reconciliation, preserving dormant tools a
   tooltip. Chips that do not fit one line are left out of the row (not reachable by pointer, Tab or screen reader) behind a "+N"
   chip: the current chip always stays (cut shorter if it must), the others show in order while they fit. The row decides this
   during layout (`CompanionChipRow.cs`), so a resize draws no half state. The "+N" menu lists the left-out items with icon and
-  status and opens below that chip, left edges together, kept inside the window. Left, Up, Right and Down on a chip switch to
+  status and opens below that chip at the page zoom's size, left edges together; near the window's edge it slides in and never flips to the chip's right edge. Left, Up, Right and Down on a chip switch to
   the neighboring item, left-out ones included, stop at the ends, and keep the keyboard on the selected chip. While the pane is
   open, a right click on either form of the strip offers Close Pane; the pane's own × stays the one close button.
   `IPluginUIContext.EmbedTerminal` gives a

@@ -29,7 +29,8 @@ internal static class CompanionHeaderChecks
 
     internal static void Run()
     {
-        var window = new Window { Width = 900, Height = 420 };
+        // The app's bundled font, as in the workbench window: the machine's default font would move the chips.
+        var window = new Window { Width = 900, Height = 420, FontFamily = Ui.InterfaceFont };
         var host = new StackPanel();
         window.Content = host;
         window.Show();
@@ -114,7 +115,13 @@ internal static class CompanionHeaderChecks
         Require(state.Chips.Where((_, index) => !visible.Contains(index)).All(chip => !chip.Focusable && !chip.IsHitTestVisible), "A hidden chip takes no input.");
         Require(visible.All(index => Math.Abs(state.Chips[index].Bounds.Width - natural[index]) < 0.5), "A chip that is shown keeps its whole width.");
         Renders(window, state, "narrow");
-        foreach (var theme in new[] { "light", "dark" }) Menu(window, state, theme, titles, visible);
+        foreach (var theme in new[] { "light", "dark" }) Menu(window, state, theme, titles);
+        // Here the menu would also fit with its right edge at the chip's: it still slides in from the window's edge.
+        window.Width = 480;
+        Settle();
+        Menu(window, state, "light", titles, fitsBeforeChip: true);
+        window.Width = 420;
+        Settle();
 
         // The menu picks a hidden item, which then has its chip.
         var pick = Enumerable.Range(0, titles.Length).First(index => !visible.Contains(index));
@@ -147,7 +154,7 @@ internal static class CompanionHeaderChecks
     }
 
     // The menu opens directly below the +N chip, left edges together, and stays inside the window.
-    private static void Menu(Window window, State state, string theme, string[] titles, int[] visible)
+    private static void Menu(Window window, State state, string theme, string[] titles, bool fitsBeforeChip = false)
     {
         var original = Ui.Theme;
         var variant = Application.Current!.RequestedThemeVariant;
@@ -157,7 +164,7 @@ internal static class CompanionHeaderChecks
             Application.Current.RequestedThemeVariant = theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
             Settle();
             var menu = Open(window, state);
-            Require(menu.Items.OfType<MenuItem>().Count() == titles.Length - visible.Length, "The menu lists the items that have no chip.");
+            Require(menu.Items.OfType<MenuItem>().Count() == titles.Length - state.Visible().Length, "The menu lists the items that have no chip.");
             var presenter = menu.Items.OfType<MenuItem>().First().GetVisualAncestors().OfType<MenuFlyoutPresenter>().First();
             // The popup's host is the frame the positioner places and the window draws.
             var titlesLeft = menu.Items.OfType<MenuItem>().Select(item => ((Control)item.Header!).GetVisualDescendants().OfType<TextBlock>()
@@ -166,10 +173,13 @@ internal static class CompanionHeaderChecks
             var frame = presenter.GetVisualAncestors().OfType<Control>().First(control => control is Avalonia.Controls.Primitives.OverlayPopupHost);
             var corner = frame.TranslatePoint(default, window)!.Value;
             var button = state.Overflow.TranslatePoint(new Point(0, state.Overflow.Bounds.Height), window)!.Value;
+            var scale = presenter.TransformToVisual(window)!.Value;
+            Require(scale.M11 == 1 && scale.M22 == 1, $"The menu has its full size, not the pressed chip's: scale {scale.M11}, {scale.M22}.");
+            Require(button.X + state.Overflow.Bounds.Width >= frame.Bounds.Width == fitsBeforeChip, $"The case's width decides whether the menu fits left of the chip's right edge: chip {button.X}, menu {frame.Bounds.Width}.");
             var left = Math.Min(button.X, window.Bounds.Width - frame.Bounds.Width);
             Require(Math.Abs(corner.X - left) < 1.5 && corner.Y >= button.Y - 1 && corner.Y - button.Y < 8 && corner.X >= 0 && corner.X + frame.Bounds.Width <= window.Bounds.Width + 0.5,
                 $"The menu opens below its chip, left aligned unless the window's edge pushes it in: menu {corner} {frame.Bounds.Size}, chip bottom left {button}, window {window.Bounds.Width}.");
-            Render(window, null, "menu-" + theme);
+            Render(window, null, "menu-" + theme + (fitsBeforeChip ? "-wider" : ""));
             menu.Hide();
             Settle();
         }
