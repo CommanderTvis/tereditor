@@ -117,8 +117,7 @@ internal sealed class ProcessesPanel : UserControl
         memoryLimit = Ui.Button("Memory limit for this terminal…", () => { });
         memoryLimit.Name = "ProcessesMemoryLimit";
         memoryLimit.IsVisible = settings is not null && change is not null;
-        memoryLimit.Flyout = new MenuFlyout();
-        ((MenuFlyout)memoryLimit.Flyout).Opening += (_, _) => FillLimitMenu((MenuFlyout)memoryLimit.Flyout);
+        memoryLimit.Flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
         actions.Children.Add(memoryLimit);
         footer.Children.Add(total);
         footer.Children.Add(actions);
@@ -256,6 +255,8 @@ internal sealed class ProcessesPanel : UserControl
         stopSelected.IsEnabled = node?.CanStop == true;
         stopGroup.IsEnabled = GroupOf(selected) is { } group && Find(snapshot!.Groups, group)?.CanStop == true;
         memoryLimit.IsEnabled = TerminalOf(selected) is not null;
+        // Filled ahead of opening: rows added while a flyout opens are not drawn.
+        if (memoryLimit.Flyout is MenuFlyout { IsOpen: false } limits) FillLimitMenu(limits);
     }
 
     /// <summary>The terminal the selected row belongs to: the row of a terminal (an agent, or the parent of its spawned processes) or a row below one; null for a chat, a language server or no row.</summary>
@@ -299,6 +300,7 @@ internal sealed class ProcessesPanel : UserControl
         if (change is null) return;
         try { await change(current => current.WithTerminalLimit(terminal, megabytes)); }
         catch (Exception) { warn("Couldn't save the memory limit for this terminal."); }
+        Buttons();
     }
 
     private sealed class RelayCommand(Action run) : System.Windows.Input.ICommand
