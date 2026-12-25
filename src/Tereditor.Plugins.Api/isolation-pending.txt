@@ -27,6 +27,7 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnFilesChanged(System.Action{Ter
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnInstructionSectionsChanged(System.Action{System.String})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnLanguageChanged(System.Action{System.Boolean})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnTerminal(System.Action{Tereditor.Plugins.Api.Host.TerminalEvent})
+M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnToolsChanged(System.Action)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnUserDisabled(System.Func{System.Threading.Tasks.ValueTask})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnWorkspace(System.Action{Tereditor.Plugins.Api.Host.WorkspaceEvent})
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.OnWorkspaceEnvironment(System.Action{System.String,System.Collections.Generic.IReadOnlyList{Tereditor.Plugins.Api.Host.WorkspaceEnvironmentFact}})
@@ -57,6 +58,7 @@ M:Tereditor.Plugins.Api.Host.IPluginHostContext.TerminalToken(Tereditor.Plugins.
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.Terminals
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ToolGuidance(System.String)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.ToolGuidanceSections
+M:Tereditor.Plugins.Api.Host.IPluginHostContext.ToolsChanged
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.TrackRuntimeProcess(Tereditor.Plugins.Api.Host.RuntimeResolution,System.Int32)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WatchWorkspaceAsync(System.String,System.Threading.CancellationToken)
 M:Tereditor.Plugins.Api.Host.IPluginHostContext.WorkspaceAsync(System.String,System.Threading.CancellationToken)

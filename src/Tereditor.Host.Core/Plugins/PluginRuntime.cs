@@ -113,6 +113,12 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
             foreach (var observer in tables.LanguageObservers) Guard(entry.Id, () => observer(catalog));
     }
 
+    internal void NotifyTools()
+    {
+        foreach (var (entry, tables) in Active())
+            foreach (var observer in tables.ToolObservers) Guard(entry.Id, observer);
+    }
+
     private IReadOnlyList<PluginRosterEntry> Roster()
     {
         var settings = Seams.State.Current.PluginSettings;
@@ -1113,13 +1119,15 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
     /// <summary>The contribution's text with what it adds for <paramref name="workspace"/>, if anything (H20).</summary>
     private string WithWorkspaceText(PromptContribution contribution, string owner, string workspace)
     {
-        if (workspace.Length == 0 || contribution.WorkspaceText is not { } compute) return contribution.Text;
+        var current = contribution.Text;
+        if (contribution.CurrentText is { } now) Guard(owner, () => current = CheckPromptText(now()));
+        if (workspace.Length == 0 || contribution.WorkspaceText is not { } compute) return current;
         string? added = null;
         Guard(owner, () => added = compute(workspace));
-        if (string.IsNullOrWhiteSpace(added)) return contribution.Text;
-        var text = contribution.Text + " " + added.Trim();
+        if (string.IsNullOrWhiteSpace(added)) return current;
+        var text = current + " " + added.Trim();
         try { return CheckPromptText(text); }
-        catch (ArgumentException) { return contribution.Text; }
+        catch (ArgumentException) { return current; }
     }
 
     /// <summary>The full identifier a project's disable-list names: <c>core.&lt;id&gt;</c> or <c>plugin.&lt;plugin&gt;.&lt;id&gt;</c>.</summary>
@@ -1190,9 +1198,30 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
         return Active().FirstOrDefault(active => !ReferenceEquals(active.Tables, self) && active.Tables.Tools.Any(tool => tool.Name == name)).Entry?.Id;
     }
 
-    /// <summary>The active plugins' tools for one terminal's MCP table, bound to its owner and workspace.</summary>
-    public IReadOnlyList<McpServer.McpTool> McpTools(TerminalRef? owner, string cwd) =>
-        Active().SelectMany(active => active.Tables.Tools.Select(tool => new McpServer.McpTool(tool.Name, tool.Label, tool.Description,
+    /// <summary>The active plugins' tools for one terminal's MCP table, bound to its owner and workspace, each with whether it is off there.</summary>
+    public async ValueTask<IReadOnlyList<McpServer.McpTool>> McpToolsAsync(TerminalRef? owner, string cwd, CancellationToken cancellationToken = default)
+    {
+        var off = new Dictionary<PluginToolDefinition, string>(ReferenceEqualityComparer.Instance);
+        var call = new PluginToolContext(cwd, owner?.WorkspaceId ?? cwd, owner);
+        foreach (var (entry, tables) in Active())
+            foreach (var tool in tables.Tools)
+            {
+                if (tool.Off is not { } ask) continue;
+                try
+                {
+                    if (await ask(call, cancellationToken) is { } sentence) off[tool] = sentence;
+                }
+                // A plugin that cannot tell keeps its tool listed; the call then reports what is wrong.
+                catch (Exception error) when (error is not OperationCanceledException) { Log(entry.Id, "warn", $"tool {tool.Name} could not tell whether it is off: {error.Message}", null); }
+            }
+        return McpTools(owner, cwd, off);
+    }
+
+    /// <summary><see cref="McpToolsAsync"/> without asking whether a tool is off: every tool of an active plugin is offered.</summary>
+    public IReadOnlyList<McpServer.McpTool> McpTools(TerminalRef? owner, string cwd) => McpTools(owner, cwd, []);
+
+    private McpServer.McpTool[] McpTools(TerminalRef? owner, string cwd, Dictionary<PluginToolDefinition, string> off) =>
+        Active().SelectMany(active => active.Tables.Tools.Select(tool => new McpServer.McpTool(tool.Name, tool.Label, CurrentDescription(active.Entry.Id, tool),
             active.Tables.ToolSchemas.TryGetValue(tool.Name, out var described) ? (JsonObject)described.DeepClone() : Schema(tool.ParametersType),
             async (arguments, cancellationToken) =>
             {
@@ -1208,7 +1237,15 @@ public sealed partial class PluginRuntime : IPluginService, IAsyncDisposable
                     return (result.Text, result.IsError);
                 }
                 finally { active.Tables.Leave(); }
-            }, active.Entry.Manifest.Label))).ToArray();
+            }, active.Entry.Manifest.Label)
+        { Off = off.TryGetValue(tool, out var sentence) ? () => sentence : null })).ToArray();
+
+    private string CurrentDescription(string owner, PluginToolDefinition tool)
+    {
+        var description = tool.Description;
+        if (tool.CurrentDescription is { } now) Guard(owner, () => description = now());
+        return description;
+    }
 
     private static JsonObject Schema(Type type)
     {

@@ -43,7 +43,11 @@ internal sealed class AgentToolsReader(IPluginHostContext context)
     {
         var reader = new AgentToolsReader(context);
         context.Method(AgentToolsContract.Tools, async (p, _, ct) => await Task.Run(() => reader.ReadAsync(p.WorkspaceId, ct), ct));
+        Announce(context);
     }
+
+    /// <summary>Publishes <see cref="AgentToolsContract.Changed"/> when a plugin says its tools changed, so open tabs read again.</summary>
+    public static void Announce(IPluginHostContext context) => context.OnToolsChanged(() => context.Publish(AgentToolsContract.Changed, new AgentToolsChanged()));
 
     /// <summary>Reads the list for a workspace. Never throws for a server that is missing or answers badly: the reply carries a plain sentence instead.</summary>
     public async Task<ListedTools> ReadAsync(string workspaceId, CancellationToken cancellationToken)

@@ -1,4 +1,18 @@
 #nullable enable
+Tereditor.Plugins.Api.AgentToolsChanged
+Tereditor.Plugins.Api.AgentToolsChanged.<Clone>$() -> Tereditor.Plugins.Api.AgentToolsChanged!
+Tereditor.Plugins.Api.AgentToolsChanged.AgentToolsChanged() -> void
+override Tereditor.Plugins.Api.AgentToolsChanged.Equals(object? obj) -> bool
+Tereditor.Plugins.Api.AgentToolsChanged.Equals(Tereditor.Plugins.Api.AgentToolsChanged? other) -> bool
+override Tereditor.Plugins.Api.AgentToolsChanged.GetHashCode() -> int
+static Tereditor.Plugins.Api.AgentToolsChanged.operator !=(Tereditor.Plugins.Api.AgentToolsChanged? left, Tereditor.Plugins.Api.AgentToolsChanged? right) -> bool
+static Tereditor.Plugins.Api.AgentToolsChanged.operator ==(Tereditor.Plugins.Api.AgentToolsChanged? left, Tereditor.Plugins.Api.AgentToolsChanged? right) -> bool
+override Tereditor.Plugins.Api.AgentToolsChanged.ToString() -> string!
+static readonly Tereditor.Plugins.Api.AgentToolsContract.Changed -> Tereditor.Plugins.Api.PluginChannel<Tereditor.Plugins.Api.AgentToolsChanged!>!
+Tereditor.Plugins.Api.PluginToolDefinition.CurrentDescription.get -> System.Func<string!>?
+Tereditor.Plugins.Api.PluginToolDefinition.CurrentDescription.init -> void
+Tereditor.Plugins.Api.PluginToolDefinition.Off.get -> System.Func<Tereditor.Plugins.Api.PluginToolContext!, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<string?>>?
+Tereditor.Plugins.Api.PluginToolDefinition.Off.init -> void
 abstract Tereditor.Plugins.Api.PluginToolDefinition.RunAsync(object! parameters, Tereditor.Plugins.Api.PluginToolContext! context, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask<Tereditor.Plugins.Api.PluginToolResult!>
 const Tereditor.Plugins.Api.PluginIdentity.IdPattern = "^[a-z0-9]+(?:-[a-z0-9]+)*$" -> string!
 const Tereditor.Plugins.Api.PluginApi.Generation = 3 -> int

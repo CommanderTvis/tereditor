@@ -46,6 +46,18 @@ public abstract class PluginToolDefinition
     /// <summary>Shown to the agent alongside the tool's schema.</summary>
     public string Description { get; }
 
+    /// <summary>
+    /// The description as it reads now, asked each time the tools are listed; null keeps <see cref="Description"/>. It must be quick and
+    /// read memory only. Honored for built-in plugins; an external plugin's tool keeps <see cref="Description"/>.
+    /// </summary>
+    public Func<string>? CurrentDescription { get; init; }
+
+    /// <summary>
+    /// Whether the tool is off where it is called from: null while it is offered, else the sentence a call answers with. An off tool is
+    /// not listed. It is asked for each request, off the UI thread. Honored for built-in plugins; an external plugin's tool is always offered.
+    /// </summary>
+    public Func<PluginToolContext, CancellationToken, ValueTask<string?>>? Off { get; init; }
+
     /// <summary>The record type the call's arguments deserialize into.</summary>
     public Type ParametersType { get; }
 

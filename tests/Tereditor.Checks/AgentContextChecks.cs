@@ -46,6 +46,7 @@ internal static class AgentContextChecks
     {
         internal List<string> Opened { get; } = [];
         internal List<string> Asked { get; } = [];
+        internal List<Delegate> Subscribed { get; } = [];
         internal Dictionary<Type, object> Answers { get; } = [];
         internal object? Settings(Type type) => type.GetConstructor(Type.EmptyTypes) is not null ? Activator.CreateInstance(type) : null;
 
@@ -73,6 +74,7 @@ internal static class AgentContextChecks
                         var result = method.ReturnType.GetGenericArguments()[0];
                         return Activator.CreateInstance(method.ReturnType, Answers.TryGetValue(result, out var answer) ? answer : Settings(result));
                 }
+                if (method.Name == nameof(IPluginUIContext.Subscribe)) Subscribed.Add((Delegate)args![1]!);
                 if (method.ReturnType == typeof(IDisposable)) return Stream.Null;
                 if (method.ReturnType == typeof(void)) return null;
                 if (method.ReturnType.IsValueType) return Activator.CreateInstance(method.ReturnType);

@@ -154,7 +154,7 @@ public sealed record AcpBufferReply(string Id, string? Text);
 
 public static class AcpContract
 {
-    public const int WireVersion = 7;
+    public const int WireVersion = 8;
 
     public const string DocumentScheme = "acp-chat";
 
@@ -221,7 +221,7 @@ public static class AcpContract
 
     /// <summary>The chat contract is shared with the other chat plugins: ACP serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<AcpSettings>(AcpManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged],
+        [.. ChatContract.Methods, ChatContract.SetOption, ChatContract.ActivitySnapshot, Agents, AddAgent, Choose, Registry, InstallPlan, Install, RemoveAgent, Icons, AgentIcon, ChatAgents, AgentToolsContract.Tools, McpServers, SaveMcpServer, RemoveMcpServer, StartMcpSignIn, CancelMcpSignIn, SignOutMcp, SignIn, Authenticate, ChatSignIn, WatchSignIn, BufferReply, ChildRegister, ChildWithdraw, ChildAnswer, Child, ChildCreate, ChildUsage], [ChatContract.Updates, ChatContract.Activity, Buffer, ChildAsk, ChildrenChanged, McpSignInsChanged, AgentToolsContract.Changed],
         AcpJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
 

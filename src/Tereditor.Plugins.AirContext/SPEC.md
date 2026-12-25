@@ -24,6 +24,10 @@ the user's project enablement and consent survive for when it is enabled again.
 
 The tool-guidance item ends, for a session's own workspace, with one line stating whether its project has Air Context enabled ("ENABLED ... you MUST call `context_search` first" or "NOT enabled ... use LSP and text search"), so agents need not check. It is computed once when the session's instructions are composed (`WorkspaceText`, H20), not polled: a later change reaches the next session. The workspace-independent text carries no such line. Sign-in and index readiness are not part of it; `context_status` reports them.
 
+**Enable LSP off.** While Settings' "Enable LSP" is off, neither the guidance, the session line (`CurrentText`, `WorkspaceText`) nor the `context_search` description (`CurrentDescription`) mentions LSP. With it on they are unchanged.
+
+**Off for a project.** The three tools are not listed for a session whose project the user has Air Context off for, and so not in the Capabilities tab's "tereditor tools" popup; a call a session still remembers answers, as an error, that only the user can turn it on (`PluginToolDefinition.Off`). Only the user's per-project switch counts: signed out, unaccepted terms, a missing CLI and indexing keep the tools listed. An enabled project is answered from memory; anything else is resolved against the host's workspaces first, so a worktree outside the worktrees folder follows its project. Enable and disable take effect without a restart, and they call `ToolsChanged`, so an open Capabilities tab reads again.
+
 The host half (`Host/`) registers two methods and a channel (`consent`, `workspace`; `changed`), the agent tools, one tool-guidance
 item (H20) and observers of terminal agent changes and workspace removal. The UI half (`UI/`) contributes no side tool; it uses the slot seam (W23) for two sections of core's Code Intelligence pages,
 present exactly while the plugin is enabled. The account section, in Settings › Code Intelligence, holds what is global to the JetBrains
@@ -118,7 +122,7 @@ through their owned cancellation/process tree. Other hosts' or users' processes 
 never killed or globally stopped. tereditor runs no `watch` command and does not control the native watch daemon, but the CLI is
 expected to start it from `index` (see below).
 
-tereditor's terminal-authenticated namespace and explicit headless MCP route expose, while the plugin is enabled:
+tereditor's terminal-authenticated namespace and explicit headless MCP route expose, while the plugin is enabled and the session's project has Air Context on:
 
 - context_search: descriptive semantic discovery, an optional contained path filter
   and bounded output. It cannot choose an arbitrary upstream tool. All three tools take an optional
@@ -141,7 +145,7 @@ Index command completion is not a proof of complete module coverage. Native sear
 output/status remains authoritative for snapshot availability. Searches may lag working-
 tree edits: tereditor does not register roots with the vendor's global overlay watcher itself (`index` is expected to, see Watch
 daemon and self-update), and unsaved editor drafts remain an LSP/editor responsibility. Agent prompt appendices
-advertise Context for unfamiliar code and LSP for known symbols, then targeted reads.
+advertise Context for unfamiliar code and, while Enable LSP is on, LSP for known symbols, then targeted reads.
 Only tereditor-launched Codex commands receive Context tool approval overrides.
 
 Logs are bounded, workspace-scoped and redacted before retention, including JSON secret

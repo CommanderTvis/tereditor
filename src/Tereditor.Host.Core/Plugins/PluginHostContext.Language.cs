@@ -17,6 +17,13 @@ internal sealed partial class PluginHostContext
 
     public void OnLanguageChanged(Action<bool> handler) => Register(table => table.LanguageObservers = table.LanguageObservers.Add(handler));
 
+    public void ToolsChanged()
+    {
+        if (Live) runtime.NotifyTools();
+    }
+
+    public void OnToolsChanged(Action handler) => Register(table => table.ToolObservers = table.ToolObservers.Add(handler));
+
     public async ValueTask SetLanguageSettingAsync(string key, string value, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(key);

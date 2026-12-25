@@ -337,6 +337,14 @@ public interface IPluginHostContext
     [PluginPermission("language.settings")]
     void OnLanguageChanged(Action<bool> handler) { }
 
+    /// <summary>Says that what this plugin's tools offer changed (<see cref="PluginToolDefinition.Off"/> or a description), so lists shown to the user are read again.</summary>
+    [PluginAmbient]
+    void ToolsChanged() { }
+
+    /// <summary>Calls the handler after any plugin said <see cref="ToolsChanged"/>.</summary>
+    [PluginAmbient]
+    void OnToolsChanged(Action handler) { }
+
     /// <summary>
     /// Saves one language setting through the host state, so every client sees it: <c>lsp-enabled</c>, <c>java-kotlin-provider</c>,
     /// <c>language-limits</c>, <c>language-server:</c> and a server id, or <c>language-tool:</c> and a program's file name. No other key is accepted.

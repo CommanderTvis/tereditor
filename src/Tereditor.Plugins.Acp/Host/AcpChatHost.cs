@@ -426,6 +426,7 @@ internal sealed partial class AcpChatHost(IPluginHostContext context, Func<AcpAg
             return WithSignIns(ListMcpServers());
         });
         context.Method(AgentToolsContract.Tools, async (p, _, ct) => await ToolsAsync(p.WorkspaceId, p.AgentId, ct));
+        AgentToolsReader.Announce(context);
         context.Method(AcpContract.Registry, async (p, _, ct) => (await Cache.LoadAsync(p.Refresh, ct)).View);
         context.Method(AcpContract.Icons, async (p, _, ct) => await IconsAsync(p, ct));
         context.Method(AcpContract.SignIn, async (p, _, ct) => await SignInAsync(p.AgentId, ct));

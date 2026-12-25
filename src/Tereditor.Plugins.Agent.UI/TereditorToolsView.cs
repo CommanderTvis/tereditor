@@ -23,6 +23,7 @@ public sealed class TereditorToolsView : ContentControl
     private (string Workspace, bool Lsp)? loadedFor;
     private IDisposable? watch;
     private bool lsp = true;
+    private IDisposable? changes;
     private int version;
 
     /// <param name="context">The agent plugin's context; its host half serves <see cref="AgentToolsContract.Tools"/>.</param>
@@ -38,7 +39,7 @@ public sealed class TereditorToolsView : ContentControl
     }
 
     /// <summary>Whether the list was asked for: false for an agent that does not get the tools, and before the tab was shown.</summary>
-    public bool Requested => loadedFor is not null;
+    public bool Requested { get; private set; }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -46,6 +47,8 @@ public sealed class TereditorToolsView : ContentControl
         // Enable LSP adds or removes tools: an open tab reads the list again.
         // Watching reads the value at once too, so a tab shown again after a change reads again.
         watch = context.WatchHost(host => lsp = host.AppSettings.LspEnabled, (_, _) => Refresh());
+        // Only while shown: the host says when a tool was turned on or off for a project.
+        if (state == TereditorToolsState.Provided) changes = context.Subscribe(AgentToolsContract.Changed, _ => { loadedFor = null; Load(); });
         Load();
     }
 
@@ -53,6 +56,10 @@ public sealed class TereditorToolsView : ContentControl
     {
         watch?.Dispose();
         watch = null;
+        changes?.Dispose();
+        changes = null;
+        // A change while the view is away is not heard, so the next showing reads again.
+        loadedFor = null;
         base.OnDetachedFromVisualTree(e);
     }
 
@@ -69,6 +76,7 @@ public sealed class TereditorToolsView : ContentControl
         var wanted = (id, lsp);
         if (loadedFor == wanted) return;
         loadedFor = wanted;
+        Requested = true;
         var mine = ++version;
         _ = Task.Run(async () =>
         {
@@ -86,6 +94,7 @@ public sealed class TereditorToolsView : ContentControl
         if (read.Error.Length > 0 || read.Groups.Count == 0)
         {
             loadedFor = null;
+            Requested = false;
             Content = TereditorToolsRow.Create(TereditorToolsState.Unavailable, [], read.Error.Length > 0 ? read.Error : "tereditor lists no tools for this project.", agentName);
             return;
         }

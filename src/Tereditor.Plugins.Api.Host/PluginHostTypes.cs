@@ -203,6 +203,13 @@ public sealed class PromptContribution
     public required string Text { get; init; }
 
     /// <summary>
+    /// The text as it reads now, used in place of <see cref="Text"/> each time instructions are composed; null keeps <see cref="Text"/>.
+    /// It must be quick and read memory only. A throw or text that breaks the bounds of <see cref="Text"/> keeps <see cref="Text"/>.
+    /// Honored for built-in plugins.
+    /// </summary>
+    public Func<string>? CurrentText { get; init; }
+
+    /// <summary>
     /// The short title the instructions view shows, such as <c>Visualize</c>; null shows one derived from <see cref="Id"/>.
     /// Projects turn the text off by its full identifier, <c>plugin.&lt;plugin id&gt;.&lt;Id&gt;</c>.
     /// </summary>

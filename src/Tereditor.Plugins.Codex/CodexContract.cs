@@ -184,7 +184,7 @@ public sealed record CodexWritableRoots(IReadOnlyList<string> Roots, bool Add = 
 
 public static class CodexContract
 {
-    public const int WireVersion = 7;
+    public const int WireVersion = 8;
 
     public static readonly PluginMethod<CodexIdeReply, bool> IdeReply = new("ideReply");
     public static readonly PluginMethod<CodexNoParams, CodexAccount> Account = new("account");
@@ -214,7 +214,7 @@ public static class CodexContract
     public static readonly PluginChannel<InstructionSectionsChanged> InstructionsChanged = PluginChannel<InstructionSectionsChanged>.Event("instructionsChanged");
 
     public static readonly PluginContract Contract = PluginContract.Create<CodexSettings>(CodexManifest.Id, WireVersion,
-        [IdeReply, Account, Models, Daemon, WritableRoots, ConfigGet, SetValue, CreateInstructions, InstallHooks, StatusSnapshot, SystemPromptGet, Installed, InstructionsList, InstructionsSet, AgentToolsContract.Tools], [IdeRequest, Status, InstructionsChanged],
+        [IdeReply, Account, Models, Daemon, WritableRoots, ConfigGet, SetValue, CreateInstructions, InstallHooks, StatusSnapshot, SystemPromptGet, Installed, InstructionsList, InstructionsSet, AgentToolsContract.Tools], [IdeRequest, Status, InstructionsChanged, AgentToolsContract.Changed],
         CodexJson.Default, AgentToolsContract.Json);
 }
 

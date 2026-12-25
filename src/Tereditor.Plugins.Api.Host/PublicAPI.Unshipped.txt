@@ -1,6 +1,10 @@
 #nullable enable
+Tereditor.Plugins.Api.Host.IPluginHostContext.OnToolsChanged(System.Action! handler) -> void
+Tereditor.Plugins.Api.Host.IPluginHostContext.ToolsChanged() -> void
 abstract Tereditor.Plugins.Api.Host.PluginHostModule.ActivateAsync(Tereditor.Plugins.Api.Host.IPluginHostContext! context) -> System.Threading.Tasks.ValueTask<Tereditor.Plugins.Api.Host.PluginDisposer?>
 abstract Tereditor.Plugins.Api.Host.PluginHostModule.Contract.get -> Tereditor.Plugins.Api.PluginContract!
+Tereditor.Plugins.Api.Host.PromptContribution.CurrentText.get -> System.Func<string!>?
+Tereditor.Plugins.Api.Host.PromptContribution.CurrentText.init -> void
 abstract Tereditor.Plugins.Api.Host.TerminalEvent.<Clone>$() -> Tereditor.Plugins.Api.Host.TerminalEvent!
 abstract Tereditor.Plugins.Api.Host.WorkspaceEvent.<Clone>$() -> Tereditor.Plugins.Api.Host.WorkspaceEvent!
 override sealed Tereditor.Plugins.Api.Host.TerminalAgentChanged.Equals(Tereditor.Plugins.Api.Host.TerminalEvent? other) -> bool

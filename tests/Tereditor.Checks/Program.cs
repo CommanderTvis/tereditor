@@ -347,6 +347,7 @@ internal static class Program
             AirContextChecks.Lifecycle(root).GetAwaiter().GetResult();
             AirContextChecks.Migration(root).GetAwaiter().GetResult();
             AirContextChecks.ProjectScope(root).GetAwaiter().GetResult();
+            AirContextChecks.OffSwitches(root).GetAwaiter().GetResult();
             return;
         }
         if (args.SequenceEqual(["--lsp-real-csharp"]))
@@ -2133,6 +2134,7 @@ internal static class Program
         Gate.Case("air-context-lifecycle", () => AirContextChecks.Lifecycle(root).GetAwaiter().GetResult());
         Gate.Case("air-context-migration", () => AirContextChecks.Migration(root).GetAwaiter().GetResult());
         Gate.Case("air-context-project", () => AirContextChecks.ProjectScope(root).GetAwaiter().GetResult());
+        Gate.Case("air-context-off", () => AirContextChecks.OffSwitches(root).GetAwaiter().GetResult());
         Gate.Case("global-jvm-provider", () => GlobalJvmProviderChecks.Run(root).GetAwaiter().GetResult());
 
         Gate.Case("managed-language-servers", () => ManagedLanguageChecks.Run(root).GetAwaiter().GetResult());

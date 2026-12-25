@@ -46,6 +46,23 @@ public sealed class AirContextHost : PluginHostModule
 
     internal const string DisabledNow = "Air Context is NOT enabled for this project (as of this session's start): do not call `context_search`; use LSP and targeted text search.";
 
+    private const string LspFallback = "continue with LSP and targeted text search rather than blocking. Use descriptive queries, inspect the returned locations, then MUST use LSP for exact symbols and relationships.";
+    private const string LspDrafts = "use the editor/LSP for current drafts.";
+
+    /// <summary><see cref="Guidance"/> while "Enable LSP" is off: the same text without LSP.</summary>
+    internal static readonly string GuidanceWithoutLsp = Guidance
+        .Replace(LspFallback, "continue with targeted text search rather than blocking. Use descriptive queries and inspect the returned locations.", StringComparison.Ordinal)
+        .Replace(LspDrafts, "use the editor for current drafts.", StringComparison.Ordinal);
+
+    internal const string DisabledNowWithoutLsp = "Air Context is NOT enabled for this project (as of this session's start): do not call `context_search`; use targeted text search.";
+
+    internal const string SearchDescription = "Semantic code discovery in this enabled workspace. Use a descriptive query when you do not know where behavior lives; follow returned file/line references with targeted reads and LSP navigation. Prefer LSP for known symbols. Indexing sends source chunks to JetBrains; only the user can enable it. If disabled, signed out or indexing, report that state and use other tools. Results may lag working-tree changes; LSP/editor buffers remain authoritative for unsaved code.";
+
+    internal const string SearchDescriptionWithoutLsp = "Semantic code discovery in this enabled workspace. Use a descriptive query when you do not know where behavior lives; follow returned file/line references with targeted reads. Indexing sends source chunks to JetBrains; only the user can enable it. If disabled, signed out or indexing, report that state and use other tools. Results may lag working-tree changes; editor buffers remain authoritative for unsaved code.";
+
+    /// <summary>What a call of a context tool answers in a project the user has Air Context off for.</summary>
+    internal const string OffAnswer = "Air Context is off for this project. Only the user can turn it on, in the Air Context pane.";
+
     /// <summary>The workspace a Context tool call targets: its own, or a sibling worktree of the same project that a subagent works in.</summary>
     internal static async ValueTask<string> ResolveWorkspaceAsync(string calling, string? requested, Func<string, ValueTask<HostWorkspace?>> find, Func<string?, ValueTask<IReadOnlyList<HostWorkspace>>> list)
     {
@@ -90,18 +107,20 @@ public sealed class AirContextHost : PluginHostModule
                 return new ContextRuntime(installed.Installation, workspace, log, store.AuthorizeExecutionAsync);
             });
 
-            context.Prompt(new PromptContribution { Id = "tool-guidance", Title = "Air Context search", Description = "When to search the indexed project with Air Context's context tools.", Text = Guidance, WorkspaceText = workspace => EnabledInMemory(workspace) ? EnabledNow : DisabledNow });
+            context.Prompt(new PromptContribution { Id = "tool-guidance", Title = "Air Context search", Description = "When to search the indexed project with Air Context's context tools.", Text = Guidance, CurrentText = () => LspOn() ? Guidance : GuidanceWithoutLsp, WorkspaceText = workspace => EnabledInMemory(workspace) ? EnabledNow : LspOn() ? DisabledNow : DisabledNowWithoutLsp });
             context.Method(AirContextContract.Consent, async (request, _, token) => await ConsentAsync(request, token));
             context.Method(AirContextContract.Workspace, async (call, _, token) => await WorkspaceAsync(call, token));
-            context.Tool(new PluginTool<ContextSearchParams>("context_search", "context search",
-                "Semantic code discovery in this enabled workspace. Use a descriptive query when you do not know where behavior lives; follow returned file/line references with targeted reads and LSP navigation. Prefer LSP for known symbols. Indexing sends source chunks to JetBrains; only the user can enable it. If disabled, signed out or indexing, report that state and use other tools. Results may lag working-tree changes; LSP/editor buffers remain authoritative for unsaved code.",
-                (arguments, call, token) => RunToolAsync(arguments.Workspace, call, "search", arguments.Query, arguments.Path ?? "", arguments.Limit ?? 20, token)));
+            context.Tool(new PluginTool<ContextSearchParams>("context_search", "context search", SearchDescription,
+                (arguments, call, token) => RunToolAsync(arguments.Workspace, call, "search", arguments.Query, arguments.Path ?? "", arguments.Limit ?? 20, token))
+            { Off = OffAsync, CurrentDescription = () => LspOn() ? SearchDescription : SearchDescriptionWithoutLsp });
             context.Tool(new PluginTool<ContextStatusParams>("context_status", "context status",
                 "Read this workspace's tereditor-managed Context state. Never enables indexing, accepts terms or signs in. Use refresh=true for vendor-reported index status.",
-                (arguments, call, token) => RunToolAsync(arguments.Workspace, call, arguments.Refresh == true ? "refresh" : "status", "", "", 20, token)));
+                (arguments, call, token) => RunToolAsync(arguments.Workspace, call, arguments.Refresh == true ? "refresh" : "status", "", "", 20, token))
+            { Off = OffAsync });
             context.Tool(new PluginTool<ContextIndexParams>("context_index", "context index",
                 "Refresh semantic indexing for this already-enabled workspace. Returns immediately; poll context_status. Source chunks are sent to JetBrains. Cannot enable a workspace or accept terms.",
-                (arguments, call, token) => RunToolAsync(arguments.Workspace, call, "index", "", "", 20, token)));
+                (arguments, call, token) => RunToolAsync(arguments.Workspace, call, "index", "", "", 20, token))
+            { Off = OffAsync });
 
             context.OnTerminal(change =>
             {
@@ -143,6 +162,27 @@ public sealed class AirContextHost : PluginHostModule
                     catch (Exception error) when (error is IOException or InvalidOperationException) { }
                 }
             });
+        }
+
+        private bool LspOn()
+        {
+            // The built-in host answers from memory, so the task is already complete.
+            var settings = context.LanguageSettingsAsync();
+#pragma warning disable RS0030 // Read only once the task has completed, so it never waits.
+            return !settings.IsCompletedSuccessfully || settings.Result.Enabled;
+#pragma warning restore RS0030
+        }
+
+        /// <summary>
+        /// Off only when the user has Air Context off for the workspace's project: sign-in, terms, download and indexing do not count.
+        /// Memory answers for an enabled project; anything else is resolved against the host's workspaces, so a worktree anywhere counts.
+        /// </summary>
+        private async ValueTask<string?> OffAsync(PluginToolContext call, CancellationToken token)
+        {
+            var workspace = call.WorkspaceId ?? call.Cwd;
+            if (EnabledInMemory(workspace)) return null;
+            if (!ValidPath(workspace)) return OffAnswer;
+            return await EnabledAsync(Path.TrimEndingDirectorySeparator(Path.GetFullPath(workspace)), token) ? null : OffAnswer;
         }
 
         internal async ValueTask DisposeAsync()
@@ -317,6 +357,7 @@ public sealed class AirContextHost : PluginHostModule
                         if (changed) Save();
                     }
                     foreach (var path in covered) await active.CloseWorkspaceAsync(path);
+                    context.ToolsChanged();
                     return await active.ExecuteAsync(request with { Operation = "status" }, token);
                 }
                 return await active.ExecuteAsync(request, token);

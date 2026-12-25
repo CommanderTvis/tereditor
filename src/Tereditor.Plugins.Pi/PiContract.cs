@@ -156,7 +156,7 @@ public sealed record PiPackageResult(bool Ok, string Output);
 
 public static class PiContract
 {
-    public const int WireVersion = 5;
+    public const int WireVersion = 6;
 
     public const string DocumentScheme = "pi-chat";
 
@@ -187,7 +187,7 @@ public static class PiContract
 
     /// <summary>The chat contract is shared with the other chat plugins: Pi serves its methods and its updates channel.</summary>
     public static readonly PluginContract Contract = PluginContract.Create<PiSettings>(PiManifest.Id, WireVersion,
-        [.. ChatContract.Methods, ChatContract.ActivitySnapshot, Status, Install, CancelInstall, Remove, Config, PackageInstall, PackageRemove, CancelPackageChange, AgentToolsContract.Tools], [ChatContract.Updates, ChatContract.Activity, ConfigChange], PiJson.Default, ChatContract.Json, AgentToolsContract.Json);
+        [.. ChatContract.Methods, ChatContract.ActivitySnapshot, Status, Install, CancelInstall, Remove, Config, PackageInstall, PackageRemove, CancelPackageChange, AgentToolsContract.Tools], [ChatContract.Updates, ChatContract.Activity, ConfigChange, AgentToolsContract.Changed], PiJson.Default, ChatContract.Json, AgentToolsContract.Json);
 }
 
 [JsonSerializable(typeof(PiSettings))]

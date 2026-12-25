@@ -568,3 +568,7 @@ W28 is the UI side: a provider's UI half contributes its Review panel section (t
 - Serving a plugin's static assets on its HTTP route; the app reads assets
   through `ReadFileAsync` instead.
 - Loading an external plugin's host half, in process or isolated: a plugin with one is listed and refused.
+
+## Tools and prompt text that change with state
+
+For built-in plugins, `PluginToolDefinition.Off` says whether a tool is off where it is called from, and `CurrentDescription` and `PromptContribution.CurrentText` give the wording as it reads now. `McpToolsAsync` asks `Off` for each request (the loopback and headless MCP routes use it; `McpTools` offers every tool), so a change needs no restart. A plugin calls `ToolsChanged` when what it offers changed; hosts that registered `OnToolsChanged` (every agent's, through `AgentToolsReader.Announce`) publish `toolsChanged`, and an open Capabilities tab reads the list again. An external plugin's tools are always offered with their registered description.

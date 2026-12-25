@@ -27,6 +27,9 @@ public sealed record ListedToolGroup(string Source, IReadOnlyList<ListedTool> To
 /// <param name="Support">The agent's recorded tereditor support, or null.</param>
 public sealed record ListedTools(IReadOnlyList<ListedToolGroup> Groups, string Error = "", string? Support = null);
 
+/// <summary>Says that the list may read differently now; the tab asks again.</summary>
+public sealed record AgentToolsChanged;
+
 /// <summary>
 /// The one method every agent plugin serves for its Capabilities tab, so the list is read the same way for all of them: from the server's own
 /// <c>tools/list</c>, which hides the tools of disabled plugins. A contract merges <see cref="Tools"/> and <see cref="Json"/> into its own.
@@ -36,10 +39,14 @@ public static class AgentToolsContract
     /// <summary>The tools tereditor's MCP server lists for a session in a workspace.</summary>
     public static readonly PluginMethod<AgentToolsParams, ListedTools> Tools = new("tools");
 
+    /// <summary>The list may have changed: a tool was turned on or off for a project, or a description changed.</summary>
+    public static readonly PluginChannel<AgentToolsChanged> Changed = PluginChannel<AgentToolsChanged>.Event("toolsChanged");
+
     /// <summary>The JSON metadata of the types above.</summary>
     public static IJsonTypeInfoResolver Json => AgentToolsJson.Default;
 }
 
 [JsonSerializable(typeof(AgentToolsParams))]
 [JsonSerializable(typeof(ListedTools))]
+[JsonSerializable(typeof(AgentToolsChanged))]
 internal sealed partial class AgentToolsJson : JsonSerializerContext;

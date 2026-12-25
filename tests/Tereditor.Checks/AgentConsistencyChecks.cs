@@ -348,6 +348,22 @@ internal static class AgentConsistencyChecks
             Require(Asked() == 1 && Label(provided) == "5 tools…" && provided.Requested, "showing it asks once and counts the host's tools: " + (HasButton(provided) ? Label(provided) : "no button"));
             Require(Find<TextBlock>(provided, text => text.Name == "TereditorToolsStatus").Single().Text == "Provided", "an agent that gets the tools says Provided");
 
+            // The host says the list changed: an open tab reads again, and one that was away reads when it comes back.
+            void Changed()
+            {
+                foreach (var handler in fixture.Subscribed.OfType<Action<AgentToolsChanged>>().TakeLast(1).ToArray()) handler(new());
+                Pump();
+            }
+            Changed();
+            Pump(() => Asked() == 2);
+            Require(Asked() == 2, "an open tab reads again when the list changes");
+            window.Content = null;
+            Pump();
+            Require(Asked() == 2 && provided.Requested, "a tab that is not shown reads nothing");
+            window.Content = provided;
+            Pump(() => Asked() == 3);
+            Require(Asked() == 3, "a tab shown again reads what it may have missed");
+
             // Enable LSP changes under an open tab: it reads the list again.
             var projection = context.Host();
             Func<PluginHostProjection, bool>? lspRead = null;

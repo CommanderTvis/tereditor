@@ -9,7 +9,7 @@ tags: [plugins, host]
 
 # Agent host
 
-Host code that agent plugins share lives in `Tereditor.Plugins.Agent.Host`: `AgentToolsReader` is the one host call behind every agent's Capabilities tab (`AgentToolsContract.Tools` in the plugin API, merged into each agent's contract; one `tools/list` to the address a session of the workspace gets, grouped by the `tereditor/source` each tool names, so a disabled plugin's tools are absent; a missing or bad server is a plain sentence, never a throw); Pi and omp share the download, version probe,
+Host code that agent plugins share lives in `Tereditor.Plugins.Agent.Host`: `AgentToolsReader` is the one host call behind every agent's Capabilities tab (`AgentToolsContract.Tools` in the plugin API, merged into each agent's contract; one `tools/list` to the address a session of the workspace gets, grouped by the `tereditor/source` each tool names, so a disabled plugin's tools are absent; a missing or bad server is a plain sentence, never a throw; `Announce` publishes `toolsChanged` when a plugin says its tools changed); Pi and omp share the download, version probe,
 file writes, the runner of the pane's changes and the session-file reader for the resume list; Codex, omp and Pi (its terminal presentation)
 share the process poll. The host projects of these three plugins reference this module; none depends on another plugin. It is a library, not a plugin: it has no contract and no settings of its own. The only thing it stores is the sign-ins of MCP servers (below).
 

@@ -36,7 +36,7 @@ internal static class PiChecks
     // The Capabilities and Settings tabs at a 260 px pane: packages only on the first, and no row or remark wider than the pane.
     internal static void PackagesLayout()
     {
-        var config = new PiConfigPanel(null!, "workspace");
+        var config = new PiConfigPanel(new AgentContextChecks.Fixture().Context(), "workspace");
         var snapshot = new PiConfigSnapshot("/work", "/agent", "trusted", "/agent/trust.json",
             [new PiConfigItem(PiConfigKinds.Package, PiScopes.User, "npm:@user/pkg", "/agent/settings.json", true, "")],
             [new PiConfigSetting("theme", PiScopes.User, "dark", true)], [], false);
@@ -534,7 +534,7 @@ internal static class PiChecks
             absent.OfType<TextBlock>().Any(text => text.Text == "tereditor uses the pi on your PATH and does not install it.") && absent.Any(control => control.Name == "PiInstall"),
             "A missing Pi reads as omp's missing state: the reason, where it comes from and the install link.");
         Require(!texts.Any(text => text.Text == "Early support"), "The Account tab no longer carries the early-support badge.");
-        var pane = new PiConfigPanel(null!, "workspace");
+        var pane = new PiConfigPanel(new AgentContextChecks.Fixture().Context(), "workspace");
         Require(pane.GetVisualDescendants().OfType<Border>().Count(border => border.Name == "PiEarlyBadge") == 1 && pane.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Early support"),
             "The pane header shows the early-support badge above every tab, as omp's does.");
         Require(Shown(panel, "PiAccountTrust") == "not decided" && texts.Any(text => text.Text == "Set the trust with /trust in a Pi chat."), "The Account tab shows the trust state and where to change it.");
