@@ -24,7 +24,7 @@ records. The host owns parsing, serialization, reconciliation, prompts, records,
 file changes and `blueprint_check`. The UI owns the store, author opening, start
 dialog, file redirect and companion. Each half references only its plugin API entry,
 the contract assembly, the A2UI engine (`Tereditor.A2ui`) and, in the UI, the UI kit and the A2UI renderer
-(`Tereditor.A2ui.Avalonia`). Those two are shared libraries, not the Agent UI plugin: Blueprint works with that plugin off. Neither half imports app or host
+(`Tereditor.A2ui.Avalonia`). Those two are shared libraries, not the Visualize plugin: Blueprint works with that plugin off. Neither half imports app or host
 implementation projects. The app and host register their respective builtin halves.
 The plugin depends on no other plugin and works in a project that holds no other documents.
 It is builtin and disabled by default; a stored explicit choice is kept.
@@ -178,7 +178,7 @@ are sent when the user leaves the field, after 1.5 seconds without a change, or 
 host never takes back a value that is still on its way. Views stay mounted across updates and keep focus and caret.
 A button's action goes to the author's terminal; without one, a notification says so.
 Nothing loads from the web without a click: images in components and in the prose show their address and a load button, in
-every case (the Agent UI setting that loads them does not count here). Links open in the browser on a click.
+every case (the Visualize setting that loads them does not count here). Links open in the browser on a click.
 Passage edits commit on blur or Ctrl/Cmd+Enter, and Escape abandons the
 draft. Text remains staged until Confirm edits; Revert returns to disk. A conflict shows the user's text to copy.
 
@@ -211,7 +211,7 @@ uses the real plugin runtime, exercises host-side delivery and reported session 
 and checks generic WebSocket RPC parity. Its headless UI check opens the file through the
 redirect, edits and confirms prose, changes choices, meets a conflict, opens raw source and verifies
 the companion's identity, then rewrites the file on disk as a terminal author would and
-waits for the mounted pane to show each rewrite through the host's watcher alone. With the Agent UI plugin off it shows every catalog component, changes
+waits for the mounted pane to show each rewrite through the host's watcher alone. With the Visualize plugin off it shows every catalog component, changes
 values in the pane and finds them in the file, and renders a realistic plan to PNG in light, dark and narrow. Start-dialog coverage exercises remote document selection,
 source switching and cancellation, then Draft from Project Home into the Default
 workspace (`--blueprint-no-git` covers an empty folder, a folder with files and a repository without a commit) with launcher prompts, a recorded terminal author and a visible companion. It also

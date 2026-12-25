@@ -14,7 +14,7 @@ namespace Tereditor.Plugins.Blueprint.UI;
 /// <summary>
 /// The components of one blueprint as the pane holds them: one A2UI session every component view draws from. A value the user changes
 /// shows at once and goes to the host, a choice or checkbox right away, text and sliders after a pause; until the host has it in the
-/// file, an update from the host does not take it back. Buttons, media and links go the same way as in the Agent UI pane.
+/// file, an update from the host does not take it back. Buttons, media and links go the same way as in the Visualize pane.
 /// </summary>
 internal sealed class BlueprintLive : IA2uiViewHost
 {

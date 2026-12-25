@@ -186,10 +186,10 @@ internal static class BlueprintChecks
         Console.WriteLine("PASS Blueprint find: Mod+F opens the shared bar, finds option text, steps, scrolls, marks and Escape closes");
     }
 
-    /// <summary>Every catalog component shows live in the pane, values reach the file, and nothing loads from the web without a click. The Agent UI plugin is off.</summary>
+    /// <summary>Every catalog component shows live in the pane, values reach the file, and nothing loads from the web without a click. The Visualize plugin is off.</summary>
     private static void Gallery(E2eWorkspace app, UserControl pane, string project)
     {
-        Require(!app.Workbench.PluginRegistry.Active.Contains("a2ui"), "The Agent UI plugin is off in this check.");
+        Require(!app.Workbench.PluginRegistry.Active.Contains("visualize"), "The Visualize plugin is off in this check.");
         WriteFile(project, BlueprintFormatChecks.Everything() + "\n![web](https://example.invalid/picture.png)\n");
         Until(() => Components(pane).Length == BlueprintFormatChecks.Kinds.Length);
         app.Window.UpdateLayout();
@@ -234,7 +234,7 @@ internal static class BlueprintChecks
         Require(PaneText(pane).Contains("Words of the agent.", StringComparison.Ordinal) && Components(pane).All(view => !view.GetLogicalDescendants().OfType<Tereditor.A2ui.Avalonia.A2uiSurfaceView>().Any()), "The text shows without the components.");
         WriteFile(project, Document);
         Until(() => Components(pane).Length == 2 && Options(pane, "deploy_as").Length == 2);
-        Console.WriteLine("PASS Blueprint shows every A2UI component without the Agent UI plugin, writes values back and keeps text being typed");
+        Console.WriteLine("PASS Blueprint shows every A2UI component without the Visualize plugin, writes values back and keeps text being typed");
     }
 
     /// <summary>A realistic plan in the pane, light, dark and narrow, as PNGs in the check artifacts. Set TEREDITOR_BLUEPRINT_SHOTS to write them to a folder.</summary>
@@ -405,8 +405,8 @@ internal static class BlueprintChecks
         using var app = new E2eWorkspace(project);
         Until(() => app.Workbench.PluginRegistry.Active.Contains("blueprint"));
         // Blueprint stands alone: its components show with the plugin that shows agents' forms off.
-        _ = app.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled("a2ui", false));
-        Until(() => !app.Workbench.PluginRegistry.Active.Contains("a2ui"));
+        _ = app.Workbench.State.ChangeAsync(HostStateChange.PluginEnabled("visualize", false));
+        Until(() => !app.Workbench.PluginRegistry.Active.Contains("visualize"));
         app.Workbench.PluginRegistry.AddLauncher("fixture", new("claude", "Claude Code", "terminal", _ => ":", () => new(true)));
         var opening = app.Window.OpenDocumentAsync("BLUEPRINT.md", true);
         Until(() => opening.IsCompleted); opening.GetAwaiter().GetResult();

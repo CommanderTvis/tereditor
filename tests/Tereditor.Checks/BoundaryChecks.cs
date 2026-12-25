@@ -128,7 +128,7 @@ internal static class BoundaryChecks
                 rules[contract + ".Host"] = [.. rules[contract + ".Host"], A2ui];
                 rules[contract + ".UI"] = [.. rules[contract + ".UI"], A2ui, A2uiUi, ChatUi];
             }
-            // A blueprint holds A2UI components: its host reads them with the engine and its pane draws them, without the Agent UI plugin.
+            // A blueprint holds A2UI components: its host reads them with the engine and its pane draws them, without the Visualize plugin.
             if (plugin is "Blueprint")
             {
                 rules[contract + ".Host"] = [.. rules[contract + ".Host"], A2ui];
