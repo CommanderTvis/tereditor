@@ -52,8 +52,9 @@ public sealed class RefreshSlot : Panel
         var (start, line) = Children.Count > 0 ? (Children[0].Bounds.Top, Children[0].Bounds.Height) : (0, Bounds.Height);
         if (Children.Count > 0 && Children[0] is TextBlock { TextLayout.TextLines: [var first, ..] }) line = first.Height;
         var top = start + (line - Size) / 2;
-        // A heading is lower than the button, which must not reach into the row under it: that row is the section's spacing away.
-        if (Children.Count > 0 && Bounds.Height < Size) top = Math.Min(top, start + line + ((Parent as StackPanel)?.Spacing ?? Gap) - Size);
+        // A heading is lower than the button, which must not reach into the row under it: that row starts the section's spacing below the
+        // slot. The slot's height, not the text's line, which can be a fraction under it.
+        if (Children.Count > 0 && Bounds.Height < Size) top = Math.Min(top, Bounds.Height + ((Parent as StackPanel)?.Spacing ?? Gap) - Size);
         // A row as high as the button holds all of it.
         else top = Math.Max(0, top);
         return new Rect(origin.X + Bounds.Width - Size, Math.Floor(origin.Y + top), Size, Size);

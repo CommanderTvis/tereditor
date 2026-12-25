@@ -37,6 +37,7 @@ internal static class RefreshLayoutChecks
 
     internal static void Run()
     {
+        FractionalHeading();
         var original = Ui.Theme;
         var application = Application.Current!;
         var variant = application.RequestedThemeVariant;
@@ -55,6 +56,24 @@ internal static class RefreshLayoutChecks
     private static void Require(bool condition, string message)
     {
         if (!condition) throw new InvalidOperationException("agent refresh layout: " + message);
+    }
+
+    // A font's line can be a fraction under the height layout gives its heading. The row below starts after the height, so the limit that
+    // keeps the button out of that row counts from there. The line height is set here, so this holds whatever font the machine has.
+    private static void FractionalHeading()
+    {
+        var heading = new TextBlock { Text = "ACCOUNT", FontSize = 10, LineHeight = 12.6 };
+        var slot = new RefreshSlot(heading);
+        var next = new Border { Height = 24 };
+        var button = new RefreshButton();
+        var host = new RefreshHost(new StackPanel { Spacing = 4, Children = { new Border { Height = 36 }, slot, next } });
+        host.Take(button);
+        using var shown = new Shown(host, 260);
+        var line = heading.TextLayout.TextLines[0].Height;
+        Require(line < slot.Bounds.Height && slot.Bounds.Height < 24, $"a heading {line} high by its text is {slot.Bounds.Height} high in layout");
+        var at = button.Bounds;
+        Require(at.Bottom == next.Bounds.Top && Math.Abs(at.Center.Y - (slot.Bounds.Top + line / 2)) <= 2,
+            $"the button at {at} ends where the row at {next.Bounds} starts, level with the line {line} high at {slot.Bounds}");
     }
 
     private static void Panes(double width, string theme)
